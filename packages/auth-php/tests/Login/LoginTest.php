@@ -345,7 +345,7 @@ final class LoginTest extends AuthTestCase
 
     public function testAHookMayNotChangeTheUser(): void
     {
-        $changing = new readonly class($this->clock) implements ZitadelLoginHookInterface {
+        $changing = new readonly class ($this->clock) implements ZitadelLoginHookInterface {
             public function __construct(private \Psr\Clock\ClockInterface $clock) {}
 
             #[\Override]

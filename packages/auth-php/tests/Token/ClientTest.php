@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Token;
 
 use Nyholm\Psr7\Request;
-use Nyholm\Psr7\Stream;
 use Nyholm\Psr7\Response;
+use Nyholm\Psr7\Stream;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
