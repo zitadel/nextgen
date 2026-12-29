@@ -196,14 +196,22 @@ public class LogoutTest
     }
 
     [Fact]
-    public async Task StartAndFinish()
+    public void KeepsTheInternalPartsOutOfThePublicModule() =>
+        Assert.DoesNotContain(typeof(ZitadelAuth).Assembly.GetExportedTypes(), type => type.Name == "BackChannelReceiver");
+
+    [Fact]
+    public async Task ClearsTheCookieAlsoWhenTheMetadataCannotBeRead()
     {
         var down = await World.StartAsync();
         down.Issuer.Answers["/.well-known/openid-configuration"] = () => new(System.Net.HttpStatusCode.InternalServerError);
         var local = await down.Auth.Logout.StartAsync(down.Request, new("/bye"), TestContext.Current.CancellationToken);
         Assert.Equal("/bye", local.Location.OriginalString);
         Assert.Contains("Max-Age=0", local.Cookies[0], StringComparison.Ordinal);
+    }
 
+    [Fact]
+    public async Task EndsTheSessionAndSendsTheUserToTheServer()
+    {
         var world = await World.StartAsync();
         var redirect = await world.Auth.Logout.StartAsync(world.Request, new("/bye"), TestContext.Current.CancellationToken);
         Assert.Equal("/logout", redirect.Location.AbsolutePath);
@@ -211,26 +219,64 @@ public class LogoutTest
         Assert.False(await world.StoredAsync());
         Assert.Contains("Max-Age=0", redirect.Cookies[0], StringComparison.Ordinal);
         Assert.Equal("/bye", await FinishAsync(world, redirect));
-
-        var dotted = await World.StartAsync();
-        Assert.Equal("/bye.html", await FinishAsync(dotted, await dotted.Auth.Logout.StartAsync(dotted.Request, new("/bye.html"), TestContext.Current.CancellationToken)));
-        await Support.CodeAsync("callback_invalid", () => dotted.Auth.Logout.FinishAsync(Support.Get("/auth/logout/callback?state=x")));
-        await Support.CodeAsync("callback_invalid", () => dotted.Auth.Logout.FinishAsync(Support.Get("/auth/logout/callback?state=x", ("cookie", "__Host-zitadel-logout=x./bye"))));
-
-        var revoking = await World.StartAsync();
-        var revoked = await revoking.Auth.Logout.StartAsync(revoking.Request, new(RevokeTokens: true), TestContext.Current.CancellationToken);
-        Assert.Equal("id-token", Query.Parse(revoked.Location.Query).Get("id_token_hint"));
-        Assert.Contains(revoking.Issuer.Requests, r => r.Url.AbsolutePath == "/revoke");
     }
 
     [Fact]
-    public async Task RevocationSkipsAResourceWithoutAToken()
+    public async Task KeepsADotInTheReturnAddress()
+    {
+        var dotted = await World.StartAsync();
+        Assert.Equal("/bye.html", await FinishAsync(dotted, await dotted.Auth.Logout.StartAsync(dotted.Request, new("/bye.html"), TestContext.Current.CancellationToken)));
+    }
+
+    [Fact]
+    public async Task RefusesAReturnWithAWrongState()
+    {
+        var world = await World.StartAsync();
+        await Support.CodeAsync("callback_invalid", () => world.Auth.Logout.FinishAsync(Support.Get("/auth/logout/callback?state=x")));
+    }
+
+    [Theory]
+    [InlineData("shorter")]
+    [InlineData("longer")]
+    [InlineData("in another case")]
+    public async Task RefusesAStateThatIs(string kind)
+    {
+        var world = await World.StartAsync();
+        var redirect = await world.Auth.Logout.StartAsync(world.Request, new("/bye"), TestContext.Current.CancellationToken);
+        var state = Query.Parse(redirect.Location.Query).Get("state")!;
+        var changed = kind switch { "shorter" => state[1..], "longer" => $"{state}x", _ => state.ToUpperInvariant() };
+        var back = Support.Get($"/auth/logout/callback?state={changed}", ("cookie", redirect.Cookies[1].Split(';')[0]));
+        await Support.CodeAsync("callback_invalid", () => world.Auth.Logout.FinishAsync(back));
+    }
+
+    [Fact]
+    public async Task IsRefusedWhenTheApplicationDidNotSealIt()
+    {
+        var world = await World.StartAsync();
+        await Support.CodeAsync("callback_invalid", () => world.Auth.Logout.FinishAsync(Support.Get("/auth/logout/callback?state=x", ("cookie", "__Host-zitadel-logout=x./bye"))));
+    }
+
+    [Fact]
+    public async Task SendsTheIdTokenAndCancelsTheRefreshToken()
+    {
+        var world = await World.StartAsync();
+        var revoked = await world.Auth.Logout.StartAsync(world.Request, new(RevokeTokens: true), TestContext.Current.CancellationToken);
+        Assert.Equal("id-token", Query.Parse(revoked.Location.Query).Get("id_token_hint"));
+        Assert.Contains(world.Issuer.Requests, r => r.Url.AbsolutePath == "/revoke");
+    }
+
+    [Fact]
+    public async Task EndsTheLocalSessionAlsoWhenATokenCannotBeCancelled()
     {
         var failing = await World.StartAsync();
         failing.Issuer.Answers["/revoke"] = () => new(System.Net.HttpStatusCode.InternalServerError);
         await failing.Auth.Logout.StartAsync(failing.Request, new(RevokeTokens: true), TestContext.Current.CancellationToken);
         Assert.False(await failing.StoredAsync());
+    }
 
+    [Fact]
+    public async Task CancelsTheTokensOfEachResourceAndSkipsOneWithoutAToken()
+    {
         var world = await World.StartAsync();
         var session = (await world.Source.ReadAsync(world.Session.Id, TestContext.Current.CancellationToken))!;
         var orders = ZitadelResourceUrl.From("https://orders.example.com");
@@ -246,85 +292,61 @@ public class LogoutTest
     }
 
     [Fact]
-    public async Task StartWithoutSessionAndForeignReturn()
+    public async Task GoesToTheReturnPageWithoutASession()
     {
         var world = await World.StartAsync();
         var redirect = await world.Auth.Logout.StartAsync(Support.Get("/"), new("/bye"), TestContext.Current.CancellationToken);
         Assert.Equal("/bye", redirect.Location.OriginalString);
         Assert.Empty(redirect.Cookies);
+    }
+
+    [Fact]
+    public async Task DoesNotReturnToAForeignAddress()
+    {
+        var world = await World.StartAsync();
         var foreign = await world.Auth.Logout.StartAsync(Support.Get("/"), new("https://evil.example.com"), TestContext.Current.CancellationToken);
         Assert.Equal("/", foreign.Location.OriginalString);
     }
 
-    [Fact]
-    public async Task LogoutOnlyReturnsToThisSite()
+    [Theory]
+    [InlineData("JWT")]
+    [InlineData("logout+jwt")]
+    [InlineData("Logout+JWT")]
+    [InlineData("application/JWT")]
+    public async Task EndsTheSessionsForATokenOfTypeX(string type)
     {
         var world = await World.StartAsync();
-        foreach (var (to, location) in new[]
-        {
-            ("/orders?page=2", "/orders?page=2"), ("/", "/"), ("//evil.example.com", "/"), ("/\\evil.example.com", "/"), ("/%2F%2Fevil.example.com", "/"),
-            ("/%5Cevil.example.com", "/"), ("https://evil.example.com/a", "/"), ("javascript:alert(1)", "/"), ("orders", "/"),
-        })
-            Assert.Equal(location, (await world.Auth.Logout.StartAsync(Support.Get("/logout"), new(to), TestContext.Current.CancellationToken)).Location.OriginalString);
-    }
-
-    [Fact]
-    public async Task AHostedLogoutClearsTheCookieWhenTheServerIsDown()
-    {
-        var auth = new ZitadelAuth(new()
-        {
-            Issuer = "https://id.example.com",
-            ProjectId = "abc",
-            ProjectSecret = ZitadelSecret.From("x"),
-            DefaultReturnTo = "/bye",
-        }, new() { Http = new Stub(_ => throw new HttpRequestException("down")) });
-        var redirect = await auth.Logout.StartAsync(Support.Request("/auth/logout", HttpMethod.Post, ("cookie", "__Host-zitadel_session_abc=tok")),
-            cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal("/bye", redirect.Location.OriginalString);
-        Assert.Equal(["__Host-zitadel_session_abc=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"], redirect.Cookies);
-    }
-
-    [Fact]
-    public async Task FinishRefusesAStateThatIsNotTheSealedOne()
-    {
-        foreach (var change in new Func<string, string>[] { s => s[1..], s => $"{s}x", s => s.ToUpperInvariant() })
-        {
-            var world = await World.StartAsync();
-            var redirect = await world.Auth.Logout.StartAsync(world.Request, new("/bye"), TestContext.Current.CancellationToken);
-            var state = Query.Parse(redirect.Location.Query).Get("state")!;
-            var back = Support.Get($"/auth/logout/callback?state={change(state)}", ("cookie", redirect.Cookies[1].Split(';')[0]));
-            await Support.CodeAsync("callback_invalid", () => world.Auth.Logout.FinishAsync(back));
-        }
-    }
-
-    [Fact]
-    public async Task BackChannel()
-    {
-        foreach (var type in new[] { "JWT", "logout+jwt", "Logout+JWT", "application/JWT" })
-        {
-            var ok = await World.StartAsync();
-            Assert.Equal(200, await ok.PostAsync(type: type));
-            Assert.False(await ok.StoredAsync());
-        }
-        foreach (var claims in new[] { """{"nonce":"n"}""", """{"events":{}}""", """{"events":{"http://schemas.openid.net/event/backchannel-logout":1}}""", """{"jti":null}""", """{"sid":null,"sub":null}""", """{"aud":"x"}""", """{"events":{"http://schemas.openid.net/event/backchannel-logout":[]}}""" })
-        {
-            var bad = await World.StartAsync();
-            Assert.Equal(400, await bad.PostAsync(System.Text.Json.Nodes.JsonNode.Parse(claims)!.AsObject()));
-            Assert.True(await bad.StoredAsync());
-        }
-        var world = await World.StartAsync();
-        world.Store.Fail = true;
-        Assert.Equal(503, await world.PostAsync());
-        Assert.Equal(200, await world.PostAsync());
+        Assert.Equal(200, await world.PostAsync(type: type));
         Assert.False(await world.StoredAsync());
-        Assert.NotNull(await world.Auth.Cache.GetAsync($"zitadel:replay:logout:{Crypto.Sha256(string.Join('\n', world.Issuer.Issuer, "1"))}", TestContext.Current.CancellationToken));
-        Assert.Equal(400, await world.PostAsync());
-        using var get = await world.Auth.Logout.BackChannel().ReceiveAsync(Support.Get("/auth/backchannel-logout"), TestContext.Current.CancellationToken);
-        Assert.Equal(405, (int)get.StatusCode);
-        Assert.Equal(400, await world.SendAsync("nonsense"));
-        var large = await World.StartAsync();
-        Assert.Equal(400, await large.PostAsync(new() { ["padding"] = new string('a', 1024 * 1024) }));
-        Assert.True(await large.StoredAsync());
+    }
+
+    public static TheoryData<string> RefusedClaims => new()
+    {
+        """{"nonce":"n"}""",
+        """{"events":{}}""",
+        """{"events":{"http://schemas.openid.net/event/backchannel-logout":1}}""",
+        """{"jti":null}""",
+        """{"sid":null,"sub":null}""",
+        """{"aud":"x"}""",
+        """{"events":{"http://schemas.openid.net/event/backchannel-logout":[]}}""",
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedClaims))]
+    public async Task RefusesATokenWithTheClaims(string claims)
+    {
+        var bad = await World.StartAsync();
+        Assert.Equal(400, await bad.PostAsync(System.Text.Json.Nodes.JsonNode.Parse(claims)!.AsObject()));
+        Assert.True(await bad.StoredAsync());
+    }
+
+    [Theory]
+    [InlineData("Logout+JWT", 200)]
+    [InlineData("at+jwt", 400)]
+    public async Task AnswersATokenWithTheType(string type, int status)
+    {
+        var world = await World.StartAsync();
+        Assert.Equal(status, await world.PostAsync(type: type));
     }
 
     [Fact]
@@ -336,7 +358,35 @@ public class LogoutTest
     }
 
     [Fact]
-    public async Task TheSameTokenFromTwoIssuersIsNotARepeat()
+    public async Task AcceptsTheSameMessageAgainAfterAFailedDelete()
+    {
+        var world = await World.StartAsync();
+        world.Store.Fail = true;
+        Assert.Equal(503, await world.PostAsync());
+        Assert.Equal(200, await world.PostAsync());
+        Assert.False(await world.StoredAsync());
+    }
+
+    [Fact]
+    public async Task RefusesARepeatedMessageAndAnotherMethod()
+    {
+        var world = await World.StartAsync();
+        Assert.Equal(200, await world.PostAsync());
+        Assert.Equal(400, await world.PostAsync());
+        using var get = await world.Auth.Logout.BackChannel().ReceiveAsync(Support.Get("/auth/backchannel-logout"), TestContext.Current.CancellationToken);
+        Assert.Equal(405, (int)get.StatusCode);
+    }
+
+    [Fact]
+    public async Task MarksALogoutMessageUnderTheSharedReplayKey()
+    {
+        var world = await World.StartAsync();
+        Assert.Equal(200, await world.PostAsync());
+        Assert.NotNull(await world.Auth.Cache.GetAsync($"zitadel:replay:logout:{Crypto.Sha256(string.Join('\n', world.Issuer.Issuer, "1"))}", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task KeepsTheSameMessageIdOfTwoIssuersApart()
     {
         var other = "https://other.example.com";
         var first = await World.StartAsync();
@@ -355,9 +405,61 @@ public class LogoutTest
     }
 
     [Fact]
-    public void BackChannelNeedsAnIndex()
+    public async Task RefusesTextThatIsNoToken()
+    {
+        var world = await World.StartAsync();
+        Assert.Equal(400, await world.SendAsync("nonsense"));
+    }
+
+    [Fact]
+    public async Task RefusesABodyOfMoreThan1MiB()
+    {
+        var large = await World.StartAsync();
+        Assert.Equal(400, await large.PostAsync(new() { ["padding"] = new string('a', 1024 * 1024) }));
+        Assert.True(await large.StoredAsync());
+    }
+
+    [Fact]
+    public void HasNoBackChannelWithTheCookieSession()
     {
         var issuer = new ZitadelFakeIssuer();
         Support.Field("sessionSource", () => new ZitadelAuth(issuer.Config(), issuer.Options()).Logout.BackChannel());
+    }
+
+    [Fact]
+    public async Task GoesToTheReturnPage()
+    {
+        var auth = new ZitadelAuth(new()
+        {
+            Issuer = "https://id.example.com",
+            ProjectId = "abc",
+            ProjectSecret = ZitadelSecret.From("x"),
+            DefaultReturnTo = "/bye",
+        }, new() { Http = new Stub(_ => throw new HttpRequestException("down")) });
+        var redirect = await auth.Logout.StartAsync(Support.Request("/auth/logout", HttpMethod.Post, ("cookie", "__Host-zitadel_session_abc=tok")),
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("/bye", redirect.Location.OriginalString);
+        Assert.Equal(["__Host-zitadel_session_abc=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"], redirect.Cookies);
+    }
+
+    public static TheoryData<string, string> ReturnTargets => new()
+    {
+        { "/orders?page=2", "/orders?page=2" },
+        { "/", "/" },
+        { "//evil.example.com", "/" },
+        { "/\\evil.example.com", "/" },
+        { "/%2F%2Fevil.example.com", "/" },
+        { "/%5Cevil.example.com", "/" },
+        { "https://evil.example.com/a", "/" },
+        { "javascript:alert(1)", "/" },
+        { "orders", "/" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ReturnTargets))]
+    public async Task ReturnsFromToLocation(string returnTo, string location)
+    {
+        var world = await World.StartAsync();
+        Assert.Equal(location, (await world.Auth.Logout.StartAsync(Support.Get("/logout"), new(returnTo), TestContext.Current.CancellationToken)).Location.OriginalString);
     }
 }

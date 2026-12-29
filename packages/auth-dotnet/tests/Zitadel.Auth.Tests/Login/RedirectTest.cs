@@ -573,7 +573,7 @@ public class RedirectTest
     """)!.AsObject();
 
     [Fact]
-    public void ReturnToVectors()
+    public void AcceptsEachSafeValue()
     {
         var file = ReturnToData;
         var origin = file["origin"].Text();
@@ -582,6 +582,13 @@ public class RedirectTest
             var result = ZitadelReturnTo.Resolve(one!["value"].Text(), origin, "/fallback");
             Assert.Equal(one["path"].Text(), new Uri(new Uri(origin), result).AbsolutePath);
         }
+    }
+
+    [Fact]
+    public void RefusesEachVectorValue()
+    {
+        var file = ReturnToData;
+        var origin = file["origin"].Text();
         foreach (var (at, value) in file["refused"].Texts().Index())
         {
             Assert.Equal("/fallback", ZitadelReturnTo.Resolve(value, origin, "/fallback"));
@@ -597,7 +604,7 @@ public class RedirectTest
     }
 
     [Fact]
-    public void AttemptVectors()
+    public void ReadsTheAttemptOfAnotherLibrary()
     {
         var file = CookieData;
         var list = Read(file["secret"].Text(), file["payloads"]!.AsArray().Single(p => p!["name"].Text() == "login attempts")!);
@@ -610,7 +617,7 @@ public class RedirectTest
     }
 
     [Fact]
-    public void ResourceVectorAttempt()
+    public void ReadsTheResourcesAndProjectsOfAnotherLibrary()
     {
         var file = ResourcesData;
         var attempt = Assert.Single(Read(file["secret"].Text(), file["payloads"]!.AsArray()[1]!));
@@ -634,13 +641,19 @@ public class RedirectTest
     }
 
     [Fact]
-    public void PendingSignInVectors()
+    public void HasWorkForTheQuery()
     {
         var file = HostedData["pendingSignIn"]!;
         foreach (var (at, query) in file["pending"].Texts().Index())
         {
             Assert.True(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
         }
+    }
+
+    [Fact]
+    public void HasNoneForTheQuery()
+    {
+        var file = HostedData["pendingSignIn"]!;
         foreach (var (at, query) in file["none"].Texts().Index())
         {
             Assert.False(LoginPages.Pending(new Uri($"https://app.example.com/?{query}")), query);
@@ -651,47 +664,99 @@ public class RedirectTest
     public void NeverNamesAnotherHostInNext() =>
         Assert.Equal("/login?next=%2Fevil.example", LoginPages.Url("/login", new Uri("https://app.example.com//evil.example")));
 
-    [Fact]
-    public void ParseReturnTo()
+    private static string To(string? value) => ZitadelReturnTo.Resolve(value, "https://app.example.com/auth/callback", "/d");
+
+    [Theory]
+    [InlineData("/orders?a=1#b")]
+    [InlineData("/")]
+    public void KeepsTheValue(string value) => Assert.Equal(value, To(value));
+
+    public static TheoryData<string?> UnsafeReturnTargets => new()
     {
-        string To(string? value) => ZitadelReturnTo.Resolve(value, "https://app.example.com/auth/callback", "/d");
-        foreach (var value in new[] { "/orders?a=1#b", "/" }) Assert.Equal(value, To(value));
-        foreach (var value in new[]
-        {
-            null, "https://evil.example", "//evil.example", "/\\evil.com", "\\\\evil.com", "/%5Cevil.com", "/a\tb", "/a\nb", "orders",
-            "http://app.example.com/a", "/%2F%2Fevil", "javascript:alert(1)", "/a\n", " /a", "", "https://u@app.example.com/a", "https://app.example.com//evil",
-        })
-            Assert.True(To(value) == "/d", value);
-        Assert.Equal("/a", To("https://app.example.com/a"));
-    }
+        null, "https://evil.example", "//evil.example", "/\\evil.com", "\\\\evil.com", "/%5Cevil.com", "/a\tb", "/a\nb", "orders",
+        "http://app.example.com/a", "/%2F%2Fevil", "javascript:alert(1)", "/a\n", " /a", "", "https://u@app.example.com/a", "https://app.example.com//evil",
+    };
+
+    [Theory]
+    [MemberData(nameof(UnsafeReturnTargets))]
+    public void RefusesTheValue(string? value) => Assert.True(To(value) == "/d", value);
 
     [Fact]
-    public void AttemptCookie()
+    public void KeepsOnlyThePathOfAnAddressOfItsOwnOrigin() => Assert.Equal("/a", To("https://app.example.com/a"));
+
+    [Fact]
+    public void WritesTheAssuranceInTheFormThatAllLibrariesShare()
     {
         var sealer = new ZitadelSealer([ZitadelSecret.From(new string('a', 32))]);
         var clock = new ZitadelFixedClock();
         var attempts = new AttemptCookie(sealer, clock);
         var attempt = new LoginAttempt { State = "s", Nonce = "n", Verifier = "v", ReturnTo = "/", CreatedAt = clock.Now().ToUnixTimeSeconds() };
-        HttpRequestMessage Of(string header) => Support.Get("/auth/callback", ("cookie", header.Split(';')[0]));
         var header = attempts.Write([attempt with { Assurance = new(true, 2, ["x"]) }]);
         var pair = header.Split(';')[0];
         Assert.Contains("\"assurance\":{\"mfa\":true,\"maxAgeSeconds\":2,\"acrValues\":[\"x\"]}",
             sealer.Open("attempt", pair[(pair.IndexOf('=') + 1)..]), StringComparison.Ordinal);
-        foreach (var (wire, mfa) in new[] { ("{}", false), ("""{"mfa":true,"maxAgeSeconds":3,"acrValues":["x"]}""", true) })
-        {
-            var value = sealer.Seal("attempt", $$"""[{"state":"s","nonce":"n","verifier":"v","return_to":"/","created_at":{{attempt.CreatedAt}},"assurance":{{wire}}}]""");
-            var found = attempts.Read(Of($"__Host-zitadel-attempt={value}")).Single().Assurance;
-            if (mfa) Assert.Equal((true, 3, "x"), (found!.Mfa, found.MaxAgeSeconds, found.Acr!.Single()));
-            else Assert.Null(found);
-        }
+    }
+
+    public static TheoryData<string, bool> AssuranceWires => new()
+    {
+        { "{}", false },
+        { """{"mfa":true,"maxAgeSeconds":3,"acrValues":["x"]}""", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(AssuranceWires))]
+    public void ReadsTheAssurance(string wire, bool mfa)
+    {
+        var sealer = new ZitadelSealer([ZitadelSecret.From(new string('a', 32))]);
+        var clock = new ZitadelFixedClock();
+        var attempts = new AttemptCookie(sealer, clock);
+        var value = sealer.Seal("attempt", $$"""[{"state":"s","nonce":"n","verifier":"v","return_to":"/","created_at":{{clock.Now().ToUnixTimeSeconds()}},"assurance":{{wire}}}]""");
+        var found = attempts.Read(Support.Get("/auth/callback", ("cookie", $"__Host-zitadel-attempt={value}"))).Single().Assurance;
+        if (mfa) Assert.Equal((true, 3, "x"), (found!.Mfa, found.MaxAgeSeconds, found.Acr!.Single()));
+        else Assert.Null(found);
+    }
+
+    [Fact]
+    public void IsAProtectedCookieWithTheHostPrefix()
+    {
+        var sealer = new ZitadelSealer([ZitadelSecret.From(new string('a', 32))]);
+        var clock = new ZitadelFixedClock();
+        var attempts = new AttemptCookie(sealer, clock);
+        var attempt = new LoginAttempt { State = "s", Nonce = "n", Verifier = "v", ReturnTo = "/", CreatedAt = clock.Now().ToUnixTimeSeconds() };
+        var header = attempts.Write([attempt]);
         Assert.StartsWith("__Host-zitadel-attempt=", header, StringComparison.Ordinal);
         Assert.Contains("Secure", header, StringComparison.Ordinal);
         Assert.Contains("HttpOnly", header, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void KeepsTheNewestFiveAttempts()
+    {
+        var sealer = new ZitadelSealer([ZitadelSecret.From(new string('a', 32))]);
+        var clock = new ZitadelFixedClock();
+        var attempts = new AttemptCookie(sealer, clock);
+        var attempt = new LoginAttempt { State = "s", Nonce = "n", Verifier = "v", ReturnTo = "/", CreatedAt = clock.Now().ToUnixTimeSeconds() };
         var many = "abcdefg".Select(state => attempt with { State = state.ToString() }).ToList();
-        Assert.Equal(["c", "d", "e", "f", "g"], attempts.Read(Of(attempts.Write(many))).Select(a => a.State));
-        var request = Of(attempts.Write([attempt]));
+        Assert.Equal(["c", "d", "e", "f", "g"], attempts.Read(Support.Get("/auth/callback", ("cookie", attempts.Write(many).Split(';')[0]))).Select(a => a.State));
+    }
+
+    [Fact]
+    public void ForgetsAnAttemptAfterTenMinutes()
+    {
+        var sealer = new ZitadelSealer([ZitadelSecret.From(new string('a', 32))]);
+        var clock = new ZitadelFixedClock();
+        var attempts = new AttemptCookie(sealer, clock);
+        var attempt = new LoginAttempt { State = "s", Nonce = "n", Verifier = "v", ReturnTo = "/", CreatedAt = clock.Now().ToUnixTimeSeconds() };
+        var request = Support.Get("/auth/callback", ("cookie", attempts.Write([attempt]).Split(';')[0]));
         clock.Advance(TimeSpan.FromMinutes(11));
         Assert.Empty(attempts.Read(request));
+    }
+
+    [Fact]
+    public void ClearsTheCookieForAnEmptyList()
+    {
+        var attempts = new AttemptCookie(new ZitadelSealer([ZitadelSecret.From(new string('a', 32))]), new ZitadelFixedClock());
         Assert.Contains("Max-Age=0", attempts.Write([]), StringComparison.Ordinal);
     }
+
 }

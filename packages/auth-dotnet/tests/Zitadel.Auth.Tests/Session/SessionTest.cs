@@ -38,25 +38,37 @@ public class SessionTest
     }
 
     [Fact]
-    public async Task FreshRenews()
+    public async Task RenewsAnExpiringTokenAndReturnsTheNewCookie()
     {
         var world = await World.StartAsync();
         var opened = await world.OpenAsync();
         Assert.NotEqual("fake-access-token", opened.Session!.AccessToken().Reveal());
         Assert.NotEmpty(opened.Cookies);
+    }
 
+    [Fact]
+    public async Task KeepsTheSessionWhenTheServerIsDown()
+    {
         var down = await World.StartAsync();
         down.Issuer.Answers["/token"] = () => new(System.Net.HttpStatusCode.ServiceUnavailable);
         Assert.Equal("fake-access-token", (await down.OpenAsync()).Session!.AccessToken().Reveal());
         down.Clock.Advance(TimeSpan.FromSeconds(20));
         var later = await down.OpenAsync();
         Support.Code("server_unavailable", () => later.Session!.AccessToken());
+    }
 
+    [Fact]
+    public async Task RenewsAStoredSessionOnceForParallelRequestsAndSavesIt()
+    {
         var stored = await World.StartAsync(true);
         await Task.WhenAll(stored.OpenAsync(), stored.OpenAsync());
         Assert.Equal(1, stored.TokenCalls);
         Assert.Equal("refresh-1", (await stored.Sessions.LoadAsync(stored.Request()))!.Tokens.RefreshToken!.Reveal());
+    }
 
+    [Fact]
+    public async Task SavesTheRenewedTokensOfAStoredSessionWhenTheCallerHasLeft()
+    {
         var left = await World.StartAsync(true);
         using var aborted = new CancellationTokenSource();
         var open = left.Sessions.OpenAsync(left.Request(), aborted.Token);
@@ -64,29 +76,41 @@ public class SessionTest
         try { await open; } catch (OperationCanceledException) { }
         await left.OpenAsync();
         Assert.Equal("refresh-1", (await left.Sessions.LoadAsync(left.Request()))!.Tokens.RefreshToken!.Reveal());
+    }
 
+    [Fact]
+    public async Task DoesNotRenewOnLoadSoThatNoCookieIsLost()
+    {
         var loaded = await World.StartAsync();
         await loaded.Sessions.LoadAsync(loaded.Request(), TestContext.Current.CancellationToken);
         Assert.Empty(loaded.Issuer.Requests);
     }
 
     [Fact]
-    public void PrincipalAndContext()
+    public void DescribesTheCaller()
     {
         var session = ZitadelFakes.User(new ZitadelFixedClock()) with { Amr = ["mfa"], Actor = ZitadelUserId.From("boss") };
         var principal = session.Principal(new ZitadelV4Dialect());
         Assert.Equal(("user-1", "boss"), (principal.Id.Value, principal.Actor?.Value));
         Assert.Equal(["mfa"], principal.Amr);
+    }
+
+    [Fact]
+    public void GivesTheTokenUntilItExpiresThenTryAgain()
+    {
         var clock = new ZitadelFixedClock();
         var one = ZitadelFakes.User(clock);
         Assert.Equal("fake-access-token", one.AccessToken().Reveal());
         clock.Advance(TimeSpan.FromHours(1));
         Support.Code("try_again", () => one.AccessToken());
-        Support.Code("login_required", () => ZitadelFakes.User().AccessTokenFor(ZitadelResourceUrl.From("https://a")));
     }
 
     [Fact]
-    public async Task RefusedRenewalEndsAStoredSession()
+    public void NeedsALoginForAResourceThatItHasNoTokenFor() =>
+        Support.Code("login_required", () => ZitadelFakes.User().AccessTokenFor(ZitadelResourceUrl.From("https://a")));
+
+    [Fact]
+    public async Task EndsAStoredSessionAfterARefusal()
     {
         var world = await World.StartAsync(true);
         world.Refuse();
@@ -94,19 +118,22 @@ public class SessionTest
         Assert.Null(await world.Sessions.LoadAsync(world.Request(), TestContext.Current.CancellationToken));
     }
 
-    [Fact]
-    public async Task RefusedRenewalKeepsTheCookie()
+    [Theory]
+    [InlineData(20, "try_again")]
+    [InlineData(90, "login_required")]
+    public async Task NeverDeletesTheCookieAfterARefusalSecondsLaterGivesTheCode(int seconds, string code)
     {
-        foreach (var (seconds, code) in new[] { (20, "try_again"), (90, "login_required") })
-        {
-            var world = await World.StartAsync();
-            world.Refuse();
-            world.Clock.Advance(TimeSpan.FromSeconds(seconds));
-            var opened = await world.OpenAsync();
-            // An old cookie is not written over one that another server renewed.
-            Assert.Empty(opened.Cookies);
-            Support.Code(code, () => opened.Session!.AccessToken());
-        }
+        var world = await World.StartAsync();
+        world.Refuse();
+        world.Clock.Advance(TimeSpan.FromSeconds(seconds));
+        var opened = await world.OpenAsync();
+        Support.Code(code, () => opened.Session!.AccessToken());
+        Assert.Empty(opened.Cookies);
+    }
+
+    [Fact]
+    public async Task EndsALoginWithoutARefreshTokenWithItsToken()
+    {
         var last = await World.StartAsync();
         var session = ZitadelFakes.User(last.Clock);
         var cookies = await last.Sessions.SaveAsync(session with { Tokens = session.Tokens with { ExpiresAt = last.Clock.Now(), RefreshToken = null } }, TestContext.Current.CancellationToken);
@@ -114,7 +141,7 @@ public class SessionTest
     }
 
     [Fact]
-    public async Task SwitchTeam()
+    public async Task SwitchesOnlyToTheActiveTeamWithoutANewLogin()
     {
         var world = await World.StartAsync();
         var session = ZitadelFakes.User() with { Team = ZitadelTeamId.From("a") };
@@ -123,7 +150,7 @@ public class SessionTest
     }
 
     [Fact]
-    public void TheGrantedScopesOfASessionAreThoseOfItsPrincipal()
+    public void GivesThePrincipalTheGrantedScopes()
     {
         var session = ZitadelFakes.User(new ZitadelFixedClock());
         session = session with { Tokens = session.Tokens with { Scopes = [ZitadelScope.From("orders:read")] } };

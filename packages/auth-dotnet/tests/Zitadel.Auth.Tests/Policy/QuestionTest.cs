@@ -7,44 +7,95 @@ public class QuestionTest
 {
     private const string Url = "https://mcp.example.com/mcp";
 
+    public static TheoryData<ZitadelUrlQuestion> BadQuestions => new()
+    {
+        new("https://evil.example/x", "Connect first."),
+        new("//evil.example/x", "Connect first."),
+        new("/connect/google", ""),
+        new("/connect/google", "Connect first.", 3601),
+    };
+
+    private static ZitadelToolContext ConnectContext(ZitadelFakeIssuer issuer, ZitadelAuth auth, bool opensLinks = true) =>
+        new(ZitadelFakes.User(issuer.Clock).Principal(auth.Dialect), "connect", new JsonObject(), opensLinks);
+
     [Fact]
-    public async Task AskURL()
+    public async Task AsksWithALinkAndTakesTheAnswerOfThatUserOnce()
     {
         var issuer = new ZitadelFakeIssuer();
         var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
         var questions = new UrlQuestions(auth, Url);
-        var principal = ZitadelFakes.User(issuer.Clock).Principal(auth.Dialect);
-        var context = new ZitadelToolContext(principal, "connect", new JsonObject(), true);
+        var context = ConnectContext(issuer, auth);
         var question = new ZitadelUrlQuestion("/connect/google", "Connect first.");
-        Task<ZitadelUrlQuestionState> Ask(ZitadelToolContext? with = null, ZitadelUrlQuestion? what = null) =>
-            questions.AskAsync(with ?? context, what ?? question, TestContext.Current.CancellationToken);
-        async Task<string> Link() => (await Ask()).Result!["inputRequests"]!["url"]!["params"]!["url"]!.GetValue<string>();
+        var asked = await questions.AskAsync(context, question, TestContext.Current.CancellationToken);
+        var link = asked.Result!["inputRequests"]!["url"]!["params"]!["url"]!.GetValue<string>();
+        Assert.StartsWith("https://mcp.example.com/connect/google?question=", link, StringComparison.Ordinal);
+        var request = await ZitadelFakeUser.Named("user-1").RequestAsync(HttpMethod.Get, new Uri(link).AbsolutePath, issuer.Clock);
+        request.RequestUri = new Uri(link);
+        await (await questions.AnswerAsync(request, TestContext.Current.CancellationToken)).CompleteAsync(TestContext.Current.CancellationToken);
+        Assert.True((await questions.AskAsync(context, question, TestContext.Current.CancellationToken)).Answered);
+        Assert.False((await questions.AskAsync(context, question, TestContext.Current.CancellationToken)).Answered);
+    }
+
+    [Fact]
+    public async Task RefusesAnotherUserAChangedLinkAndAnOldQuestion()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var questions = new UrlQuestions(auth, Url);
+        var context = ConnectContext(issuer, auth);
+        var question = new ZitadelUrlQuestion("/connect/google", "Connect first.");
+        var link = (await questions.AskAsync(context, question, TestContext.Current.CancellationToken))
+            .Result!["inputRequests"]!["url"]!["params"]!["url"]!.GetValue<string>();
         async Task<ZitadelUrlAnswer> Open(string address, string user)
         {
             var request = await ZitadelFakeUser.Named(user).RequestAsync(HttpMethod.Get, new Uri(address).AbsolutePath, issuer.Clock);
             request.RequestUri = new Uri(address);
             return await questions.AnswerAsync(request, TestContext.Current.CancellationToken);
         }
-
-        var link = await Link();
-        Assert.StartsWith("https://mcp.example.com/connect/google?question=", link, StringComparison.Ordinal);
-        await (await Open(link, "user-1")).CompleteAsync(TestContext.Current.CancellationToken);
-        Assert.True((await Ask()).Answered);
-        Assert.False((await Ask()).Answered);
-        link = await Link();
         await Support.CodeAsync("permission_missing", () => Open(link, "eve"));
         await Support.CodeAsync("callback_invalid", () => Open(link + "x", "user-1"));
         issuer.Clock.Advance(TimeSpan.FromSeconds(601));
         await Support.CodeAsync("callback_invalid", () => Open(link, "user-1"));
-        var text = (await Ask(context with { OpensLinks = false })).Result!;
+    }
+
+    [Fact]
+    public async Task KeepsTheAnswerOfOneIssuerFromAnsweringTheOther()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var cache = new ZitadelMemoryCache();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with { Cache = cache });
+        var other = new ZitadelAuth(issuer.Config() with { Issuer = "https://other.example.com" }, issuer.Options() with { Cache = cache });
+        var context = ConnectContext(issuer, auth);
+        var question = new ZitadelUrlQuestion("/connect/google", "Connect first.");
+        var first = new UrlQuestions(auth, Url);
+        var second = new UrlQuestions(other, Url);
+        var link = (await first.AskAsync(context, question, TestContext.Current.CancellationToken))
+            .Result!["inputRequests"]!["url"]!["params"]!["url"]!.GetValue<string>();
+        var request = await ZitadelFakeUser.Named("user-1").RequestAsync(HttpMethod.Get, new Uri(link).AbsolutePath, issuer.Clock);
+        request.RequestUri = new Uri(link);
+        await (await first.AnswerAsync(request, TestContext.Current.CancellationToken)).CompleteAsync(TestContext.Current.CancellationToken);
+        Assert.True((await first.AskAsync(context, question, TestContext.Current.CancellationToken)).Answered);
+        Assert.False((await second.AskAsync(context, question, TestContext.Current.CancellationToken)).Answered);
+    }
+
+    [Fact]
+    public async Task GivesTheLinkAsTextToAClientThatCannotOpenOne()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var question = new ZitadelUrlQuestion("/connect/google", "Connect first.");
+        var text = (await new UrlQuestions(auth, Url).AskAsync(ConnectContext(issuer, auth, opensLinks: false), question, TestContext.Current.CancellationToken)).Result!;
         Assert.True(text["isError"]!.GetValue<bool>());
         Assert.Contains("/connect/google?question=", text["content"]![0]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
-        foreach (var bad in new[]
-        {
-            question with { Path = "https://evil.example/x" }, question with { Path = "//evil.example/x" },
-            question with { Message = "" }, question with { TtlSeconds = 3601 },
-        })
-            await Support.CodeAsync("config_invalid", () => Ask(what: bad));
+    }
+
+    [Theory]
+    [MemberData(nameof(BadQuestions))]
+    public async Task RefusesTheQuestion(ZitadelUrlQuestion bad)
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        await Support.CodeAsync("config_invalid", () => new UrlQuestions(auth, Url).AskAsync(ConnectContext(issuer, auth), bad, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -61,27 +112,6 @@ public class QuestionTest
         Assert.NotEqual(first.Result!["requestState"]!.GetValue<string>(), second.Result!["requestState"]!.GetValue<string>());
     }
 
-    [Fact]
-    public async Task AnAnswerUnderOneIssuerDoesNotAnswerTheOther()
-    {
-        var issuer = new ZitadelFakeIssuer();
-        var cache = new ZitadelMemoryCache();
-        var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with { Cache = cache });
-        var other = new ZitadelAuth(issuer.Config() with { Issuer = "https://other.example.com" }, issuer.Options() with { Cache = cache });
-        var principal = ZitadelFakes.User(issuer.Clock).Principal(auth.Dialect);
-        var context = new ZitadelToolContext(principal, "connect", new JsonObject(), true);
-        var question = new ZitadelUrlQuestion("/connect/google", "Connect first.");
-        var first = new UrlQuestions(auth, Url);
-        var second = new UrlQuestions(other, Url);
-        var link = (await first.AskAsync(context, question, TestContext.Current.CancellationToken))
-            .Result!["inputRequests"]!["url"]!["params"]!["url"]!.GetValue<string>();
-        var request = await ZitadelFakeUser.Named("user-1").RequestAsync(HttpMethod.Get, new Uri(link).AbsolutePath, issuer.Clock);
-        request.RequestUri = new Uri(link);
-        await (await first.AnswerAsync(request, TestContext.Current.CancellationToken)).CompleteAsync(TestContext.Current.CancellationToken);
-        Assert.True((await first.AskAsync(context, question, TestContext.Current.CancellationToken)).Answered);
-        Assert.False((await second.AskAsync(context, question, TestContext.Current.CancellationToken)).Answered);
-    }
-
     public class AConsentLinkNeedsAnAllowedOrigin
     {
         private const string Login = "https://issuer.example.com";
@@ -96,6 +126,22 @@ public class QuestionTest
         {
             var issuer = new ZitadelFakeIssuer();
             return new(new ZitadelAuth(issuer.Config(), issuer.Options()), Url);
+        }
+
+        [Fact]
+        public void OffersTheConsentPageOfTheLoginServerAsALink()
+        {
+            var state = Questions().AskConsent(Context(), Refusal(Login + "/consent?r=1"), Listed);
+            var url = state.Result!["inputRequests"]!["url"]!["params"]!;
+            Assert.Equal("url", url["mode"]!.GetValue<string>());
+            Assert.Equal(Login + "/consent?r=1", url["url"]!.GetValue<string>());
+        }
+
+        [Fact]
+        public void OffersALinkOnAListedConsentOrigin()
+        {
+            var state = Questions().AskConsent(Context(), Refusal("https://consent.example.com/page"), ["https://consent.example.com"]);
+            Assert.Equal("https://consent.example.com/page", state.Result!["inputRequests"]!["url"]!["params"]!["url"]!.GetValue<string>());
         }
 
         [Theory]
@@ -115,8 +161,19 @@ public class QuestionTest
             }
         }
 
+        [Theory]
+        [InlineData("https://other.example.com/consent")]
+        [InlineData("http://consent.example.com/page")]
+        [InlineData("https://user:pass@consent.example.com/page")]
+        public void RefusesTheLink(string url)
+        {
+            var state = Questions().AskConsent(Context(), Refusal(url), ["https://consent.example.com"]);
+            Assert.True(state.Result!["isError"]!.GetValue<bool>());
+            Assert.DoesNotContain("example.com", state.Result!.ToJsonString(), StringComparison.Ordinal);
+        }
+
         [Fact]
-        public void AClientWithoutUrlModeGetsAnErrorWithoutTheLink()
+        public void GivesTheTextWithoutALinkToAClientThatCannotOpenOne()
         {
             var state = Questions().AskConsent(Context(opensLinks: false), Refusal(Login + "/consent", "terms"), Listed);
             Assert.True(state.Result!["isError"]!.GetValue<bool>());
