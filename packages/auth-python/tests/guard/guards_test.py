@@ -845,3 +845,35 @@ def test_KeepsTheOptionsThatAGuardUses() -> None:
     guards = ZitadelGuards(_session_parts())
     guards.role(ZitadelRole("admin"), team="acme", callers=("user",))
     guards.reject(problem_details=True)
+
+
+def test_RefusesARoleGuardOfAnAPIToRedirect() -> None:
+    checker = ZitadelDPoPChecker(ZitadelReplayGuard(ZitadelMemoryCache()))
+    guards = ZitadelGuards(_parts(verifier=_Claimed(_bearer_claims())))
+    proofs = ZitadelProofRequirement(_API, [checker])
+    guard = guards.scope(ZitadelScope("a"), expectation=_expect(), proofs=proofs)
+    assert _serve(guard, _bearer()).status == 401
+
+
+def test_DoesNotPassTheLoginOfAnotherInstanceOnTheCallerOfThisOne() -> None:
+    auth, _, cookie, _ = _mixed()
+    other, _, _, _ = _mixed()
+    request = Request(f"{_API}/orders", "GET", Headers({"cookie": cookie}))
+    chain = ZitadelAllGuards(auth.guards.login(), other.guards.login())
+    assert _named(chain, request).status == 302
+
+
+def test_DoesNotPassTheRoleOfAnotherInstanceOnTheCallerOfThisOne() -> None:
+    auth, _, cookie, _ = _mixed()
+    other, _, _, _ = _mixed()
+    request = Request(f"{_API}/orders", "GET", Headers({"cookie": cookie}))
+    chain = ZitadelAllGuards(auth.guards.login(), other.guards.role(_ADMIN))
+    assert _named(chain, request).status != 200
+
+
+def test_DoesNotReuseTheCallerOfThisInstanceOnARejectGuardOfAnother() -> None:
+    auth, _, cookie, _ = _mixed()
+    other, _, _, _ = _mixed()
+    request = Request(f"{_API}/orders", "GET", Headers({"cookie": cookie}))
+    chain = ZitadelAllGuards(auth.guards.reject(), other.guards.reject())
+    assert _named(chain, request).status == 401
