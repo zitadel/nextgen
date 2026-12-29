@@ -673,7 +673,7 @@ public class RedirectTest
 
     public static TheoryData<string?> UnsafeReturnTargets => new()
     {
-        null, "https://evil.example", "//evil.example", "/\\evil.com", "\\\\evil.com", "/%5Cevil.com", "/a\tb", "/a\nb", "orders",
+        (string?)null, "https://evil.example", "//evil.example", "/\\evil.com", "\\\\evil.com", "/%5Cevil.com", "/a\tb", "/a\nb", "orders",
         "http://app.example.com/a", "/%2F%2Fevil", "javascript:alert(1)", "/a\n", " /a", "", "https://u@app.example.com/a", "https://app.example.com//evil",
     };
 

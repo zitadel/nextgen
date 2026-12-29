@@ -1,3 +1,4 @@
+using System.Net;
 using static Zitadel.Auth.Tests.Support;
 
 namespace Zitadel.Auth.Tests;

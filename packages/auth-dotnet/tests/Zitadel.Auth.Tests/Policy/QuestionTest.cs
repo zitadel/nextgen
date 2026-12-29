@@ -9,10 +9,10 @@ public class QuestionTest
 
     public static TheoryData<ZitadelUrlQuestion> BadQuestions => new()
     {
-        new("https://evil.example/x", "Connect first."),
-        new("//evil.example/x", "Connect first."),
-        new("/connect/google", ""),
-        new("/connect/google", "Connect first.", 3601),
+        new ZitadelUrlQuestion("https://evil.example/x", "Connect first."),
+        new ZitadelUrlQuestion("//evil.example/x", "Connect first."),
+        new ZitadelUrlQuestion("/connect/google", ""),
+        new ZitadelUrlQuestion("/connect/google", "Connect first.", 3601),
     };
 
     private static ZitadelToolContext ConnectContext(ZitadelFakeIssuer issuer, ZitadelAuth auth, bool opensLinks = true) =>
