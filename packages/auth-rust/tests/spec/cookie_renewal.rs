@@ -3,7 +3,7 @@ use axum::Router;
 use crate::fixture::app;
 
 #[tokio::test]
-async fn a_renewed_session_is_written_back_into_the_cookie() {
+async fn writes_the_renewed_tokens_back_to_the_cookie() {
     let mut app = app("short").await;
     app.serve(Router::new().route("/orders", app.guarded()));
     app.get("/orders").await;
