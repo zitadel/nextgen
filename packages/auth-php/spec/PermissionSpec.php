@@ -26,6 +26,16 @@ function zitadelDecisions(): array
     return [$app, $auth, $principal];
 }
 
+it('answers a user with the role %s with %i', function (string $role, int $status): void {
+    $app = SpecFixture::start();
+    $app->visit('/orders');
+    $app->protect('/orders', $app->auth->guards->role(new ZitadelRole($role)));
+
+    $response = $app->get('/orders');
+
+    expect($response->getStatusCode())->toBe($status);
+})->with([['admin', 200], ['owner', 403]]);
+
 it('answers a role question without a call', function (): void {
     [$app, $auth, $principal] = zitadelDecisions();
     $calls = count($app->transport->requests);
@@ -59,7 +69,7 @@ it('answers many objects in the order asked', function (): void {
     expect(array_column($answers, 'allowed'))->toBe([false, true]);
 });
 
-it('allows nothing when the decision point cannot be reached', function (): void {
+it('allows nothing', function (): void {
     [$app, $auth, $principal] = zitadelDecisions();
     $app->transport->failNext(1);
 
