@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Tests\Policy;
 
+use Mcp\Schema\Prompt;
+use Mcp\Schema\ResourceDefinition;
+use Mcp\Schema\ResourceTemplate;
 use Mcp\Schema\Tool;
 use Mcp\Server\Capability\Registry;
 use Nyholm\Psr7\Response;
@@ -792,6 +795,123 @@ final class FilterTest extends McpTestCase
         foreach (self::MCP_GATE['visibility']['malformed'] as $at => $rule) {
             yield json_encode($rule) . ' ' . $at => [static fn(self $t) => $t->refusesTheMalformedRule($rule)];
         }
+    }
+
+    #[DataProvider('otherKindsVisibilityCases')]
+    public function testOtherKindsVisibility(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function otherKindsVisibilityCases(): iterable
+    {
+        foreach (array_keys(self::KINDS) as $kind) {
+            yield "lets one entry of $kind be visible to everyone" => [static fn(self $t) => $t->showsTheSharedEntryOf($kind)];
+            yield "lets one entry of $kind stay hidden from the rest" => [static fn(self $t) => $t->keepsTheHiddenEntryOf($kind)];
+        }
+        yield 'never lets prompts/get run because the entry is visible' => [static fn(self $t) => $t->neverRunsTheSharedEntry('prompts', 'prompts/get', ['name' => 'shown'])];
+        yield 'never lets resources/read run because the entry is visible' => [static fn(self $t) => $t->neverRunsTheSharedEntry('resources', 'resources/read', ['uri' => 'note://shown'])];
+        yield 'lists nothing without a token when anonymous listing is off' => [static fn(self $t) => $t->refusesAnonymousListingWhenItIsOff()];
+        yield 'never passes text that is no JSON as a list' => [static fn(self $t) => $t->neverPassesAnAnswerAsAList('secret', 'application/json')];
+        yield 'never passes a result without the list as a list' => [static fn(self $t) => $t->neverPassesAnAnswerAsAList('{"jsonrpc":"2.0","id":1,"result":{"x":"secret"}}', 'application/json')];
+        yield 'never passes a list that is no array as a list' => [static fn(self $t) => $t->neverPassesAnAnswerAsAList('{"jsonrpc":"2.0","id":1,"result":{"tools":"secret"}}', 'application/json')];
+        yield 'never passes another content type as a list' => [static fn(self $t) => $t->neverPassesAnAnswerAsAList('secret', 'text/plain')];
+    }
+
+    private const array KINDS = [
+        'prompts' => ['method' => 'prompts/list', 'member' => 'prompts', 'key' => 'name'],
+        'resources' => ['method' => 'resources/list', 'member' => 'resources', 'key' => 'uri'],
+        'templates' => ['method' => 'resources/templates/list', 'member' => 'resourceTemplates', 'key' => 'uriTemplate'],
+    ];
+
+    private function showsTheSharedEntryOf(string $kind): void
+    {
+        $registry = $this->kindRegistry($kind, [
+            'shown' => ['roles' => ['admin'], 'visibleToEveryone' => true],
+            'hidden' => ['roles' => ['admin']],
+        ]);
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+
+        self::assertSame([$this->entryName($kind, 'shown')], $this->namesOf($kind, $endpoint, $registry, null));
+        self::assertSame([$this->entryName($kind, 'shown')], $this->namesOf($kind, $endpoint, $registry, $this->bearer()));
+    }
+
+    private function keepsTheHiddenEntryOf(string $kind): void
+    {
+        $registry = $this->kindRegistry($kind, [
+            'plain' => null,
+            'shown' => ['roles' => ['admin'], 'visibleToEveryone' => true],
+            'hidden' => ['roles' => ['admin'], 'visibleToEveryone' => false],
+        ]);
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL), visibleToEveryone: true);
+
+        self::assertSame(
+            [$this->entryName($kind, 'plain'), $this->entryName($kind, 'shown')],
+            $this->namesOf($kind, $endpoint, $registry, null),
+        );
+    }
+
+    /** @param array<array-key, mixed> $params */
+    private function neverRunsTheSharedEntry(string $kind, string $method, array $params): void
+    {
+        $registry = $this->kindRegistry($kind, ['shown' => ['roles' => ['admin'], 'visibleToEveryone' => true]]);
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL), visibleToEveryone: true);
+
+        self::assertSame(401, $this->send($endpoint, null, $method, $params)->getStatusCode());
+        self::assertSame(403, $this->send($endpoint, $this->bearer(), $method, $params)->getStatusCode());
+    }
+
+    private function refusesAnonymousListingWhenItIsOff(): void
+    {
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), anonymousListing: false, visibleToEveryone: true);
+
+        self::assertSame(401, $this->send($endpoint, null, 'tools/list')->getStatusCode());
+    }
+
+    private function neverPassesAnAnswerAsAList(string $body, string $type): void
+    {
+        $answer = new Response(200, ['Content-Type' => $type], $body);
+        $text = (string) $this->send($this->guard(), $this->bearer(), 'tools/list', [], $answer)->getBody();
+
+        self::assertStringNotContainsString('secret', $text);
+        self::assertStringContainsString('-32603', $text);
+    }
+
+    /** @param array<string, array<string, mixed>|null> $rules */
+    private function kindRegistry(string $kind, array $rules): Registry
+    {
+        $registry = new Registry();
+        foreach ($rules as $name => $rule) {
+            $meta = $rule === null ? null : [ZitadelPolicy::KEY => $rule];
+            $handler = static fn(): string => '';
+            if ($kind === 'prompts') {
+                $registry->registerPrompt(new Prompt($name, meta: $meta), $handler);
+            } elseif ($kind === 'resources') {
+                $registry->registerResource(new ResourceDefinition($this->entryName($kind, $name), $name, meta: $meta), $handler);
+            } else {
+                $registry->registerResourceTemplate(new ResourceTemplate($this->entryName($kind, $name), $name, meta: $meta), $handler);
+            }
+        }
+
+        return $registry;
+    }
+
+    private function entryName(string $kind, string $name): string
+    {
+        return match ($kind) {
+            'prompts' => $name,
+            'resources' => 'note://' . $name,
+            default => $name . '://{id}',
+        };
+    }
+
+    /** @return list<string> */
+    private function namesOf(string $kind, ZitadelMcpEndpoint $endpoint, Registry $registry, ?string $token): array
+    {
+        $shape = self::KINDS[$kind];
+
+        return self::listed($this->ask($this->server($registry), $endpoint, $token, $shape['method']), $shape['member'], $shape['key']);
     }
 
     /** Tools of which two are public, listed in this order. */
