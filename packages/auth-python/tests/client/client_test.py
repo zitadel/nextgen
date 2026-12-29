@@ -1,4 +1,5 @@
 import json
+import threading
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
@@ -12,6 +13,7 @@ from zitadel_auth.client.store import ZitadelMemoryTokenStore
 from zitadel_auth.config.config import ZitadelAuthConfig
 from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
@@ -106,23 +108,44 @@ def _names_resolve(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(client_module, "resolve_host", lambda host: ["93.184.216.34"])
 
 
-def _client(issuer: ZitadelFakeIssuer) -> ZitadelMcpClient:
+def _client(
+    issuer: ZitadelFakeIssuer,
+    *,
+    published: str = _SERVER,
+    offered: list[Any] | None = None,
+    reply: Callable[[Request], Response] | None = None,
+    **options: Any,
+) -> ZitadelMcpClient:
     def transport(request: Request, timeout: float) -> Response:
         url = urlsplit(request.url)
         if url.netloc != "tools.example.com":
             return issuer(request, timeout)
         if url.path.startswith("/.well-known/"):
-            document = {"resource": _SERVER, "authorization_servers": [issuer.issuer]}
+            document: dict[str, Any] = {
+                "resource": published,
+                "authorization_servers": [issuer.issuer],
+            }
+            if offered is not None:
+                document["scopes_supported"] = offered
             return Response(200, Headers(), json.dumps(document).encode())
         if "authorization" in request.headers:
-            return Response(200, Headers(), b"ok")
+            return reply(request) if reply is not None else Response(200, Headers(), b"ok")
         return Response(401, Headers({"www-authenticate": "Bearer"}))
 
     auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=transport, clock=issuer.clock))
-    options = ZitadelMcpClientOptions(
-        store=ZitadelMemoryTokenStore(), app_client_servers=["https://tools.example.com"]
+    client_options = ZitadelMcpClientOptions(
+        store=ZitadelMemoryTokenStore(),
+        app_client_servers=["https://tools.example.com"],
+        **options,
     )
-    return ZitadelMcpClient(auth, options)
+    return ZitadelMcpClient(auth, client_options)
+
+
+def _log_in(issuer: ZitadelFakeIssuer, client: ZitadelMcpClient, owner: str) -> None:
+    with pytest.raises(ZitadelAuthError, match="login_required") as raised:
+        client.connect(_SERVER, owner=owner)
+    back = issuer(Request(str(raised.value.login_url))).headers.get("location") or ""
+    client.finish(Request(back), owner=owner)
 
 
 def test_ConnectLogsInAndCallsTheServer() -> None:
@@ -319,3 +342,228 @@ def test_AppClientServerVectors() -> None:
     auth = ZitadelAuth(config, ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore()))
+
+
+def test_FinishRefusesAnotherOwner() -> None:
+    issuer = ZitadelFakeIssuer()
+    client = _client(issuer)
+    with pytest.raises(ZitadelAuthError) as raised:
+        client.connect(_SERVER, owner="ada")
+    back = issuer(Request(str(raised.value.login_url))).headers.get("location") or ""
+    with pytest.raises(ZitadelAuthError) as refused:
+        client.finish(Request(back), owner="eve")
+    assert refused.value.code == "callback_invalid"
+
+
+def test_FinishRefusesAnAnswerOfAnotherIssuer() -> None:
+    issuer = ZitadelFakeIssuer()
+    client = _client(issuer)
+    with pytest.raises(ZitadelAuthError) as raised:
+        client.connect(_SERVER, owner="ada")
+    back = issuer(Request(str(raised.value.login_url))).headers.get("location") or ""
+    with pytest.raises(ZitadelAuthError) as refused:
+        client.finish(Request(f"{back}&iss=https%3A%2F%2Fevil.example"), owner="ada")
+    assert refused.value.code == "issuer_mismatch"
+
+
+def test_ServiceTokenUsesTheClientCredentialsGrant() -> None:
+    issuer = ZitadelFakeIssuer()
+    send = _client(issuer).connect_service(_SERVER)
+    assert send(Request(_SERVER)).body == b"ok"
+    grants = [one.body.get("grant_type") for one in issuer.requests if "grant_type" in one.body]
+    assert grants == [["client_credentials"]]
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ({}, "a b c"),
+        (
+            {"server_scopes": [ZitadelScope.from_string("b"), ZitadelScope.from_string("team:t")]},
+            "b team:t",
+        ),
+        ({"server_scopes": []}, ""),
+    ],
+    ids=[
+        "no reserved scope by default",
+        "only the listed server scopes",
+        "no server scope for an empty list",
+    ],
+)
+def test_TakesTheScopesOfTheServer(options: dict[str, Any], expected: str) -> None:
+    offered = [
+        "a b",
+        "urn:zitadel:iam:org:project:id:x:aud",
+        "URN:Zitadel:x",
+        "team:t",
+        "c IdP:g",
+        7,
+    ]
+    issuer = ZitadelFakeIssuer()
+    client = _client(issuer, offered=offered, **options)
+    with pytest.raises(ZitadelAuthError, match="login_required") as raised:
+        client.connect(_SERVER, owner="ada")
+    query = dict(parse_qsl(urlsplit(str(raised.value.login_url)).query))
+    assert query.get("scope", "") == expected
+    client.connect_service(_SERVER)(Request(_SERVER))
+    grants = [
+        one.body for one in issuer.requests if one.body.get("grant_type") == ["client_credentials"]
+    ]
+    assert grants[-1].get("scope", [""])[0] == expected
+
+
+@pytest.mark.parametrize("path", ["..%2fadmin", "%2e%2e%2fadmin", "..%5Cadmin", "a%2Fb"])
+def test_NeverSendsTheTokenToAnEncodedPath(path: str) -> None:
+    send = _client(ZitadelFakeIssuer()).connect_service(_SERVER)
+    with pytest.raises(ZitadelAuthError) as raised:
+        send(Request(f"{_SERVER}/{path}"))
+    assert raised.value.code == "config_invalid"
+
+
+def test_TakesAServerThatPublishesItsAddressWithTheDefaultPort() -> None:
+    client = _client(ZitadelFakeIssuer(), published="https://tools.example.com:443/mcp")
+    with pytest.raises(ZitadelAuthError, match="login_required"):
+        client.connect(_SERVER, owner="ada")
+
+
+@pytest.mark.parametrize("published", ["https://tools.example.com:8443/mcp", "not an address"])
+def test_RefusesAServerThatPublishesAnotherAddress(published: str) -> None:
+    client = _client(ZitadelFakeIssuer(), published=published)
+    with pytest.raises(ZitadelAuthError) as raised:
+        client.connect(_SERVER, owner="ada")
+    assert raised.value.code == "server_refused"
+
+
+def test_RenewsBeforeExpiry() -> None:
+    issuer = ZitadelFakeIssuer()
+    client = _client(issuer)
+    _log_in(issuer, client, "ada")
+    call = client.connect(_SERVER, owner="ada")
+    issuer.clock.advance(280)
+    assert call(Request(_SERVER)).body == b"ok"
+    refreshes = [one for one in issuer.requests if one.body.get("grant_type") == ["refresh_token"]]
+    assert len(refreshes) == 1
+
+
+def test_StartsAStepUpAtMostTwiceInARow() -> None:
+    issuer = ZitadelFakeIssuer()
+    challenge = 'Bearer error="insufficient_scope", scope="more"'
+    client = _client(
+        issuer, reply=lambda request: Response(403, Headers({"www-authenticate": challenge}))
+    )
+
+    def call() -> int:
+        return client.connect(_SERVER, owner="ada")(Request(_SERVER)).status
+
+    for _ in range(3):
+        with pytest.raises(ZitadelAuthError, match="login_required") as raised:
+            call()
+        back = issuer(Request(str(raised.value.login_url))).headers.get("location") or ""
+        client.finish(Request(back), owner="ada")
+    with pytest.raises(ZitadelAuthError, match="permission_missing"):
+        call()
+
+
+def test_AJobGetsPermissionMissingForAnInsufficientScope() -> None:
+    client = _client(
+        ZitadelFakeIssuer(),
+        reply=lambda request: Response(
+            403, Headers({"www-authenticate": 'Bearer error="insufficient_scope"'})
+        ),
+    )
+    send = client.connect_service(_SERVER)
+    with pytest.raises(ZitadelAuthError) as raised:
+        send(Request(_SERVER))
+    assert raised.value.code == "permission_missing"
+
+
+def test_DropsAReservedScopeOfAChallenge() -> None:
+    issuer = ZitadelFakeIssuer()
+    challenge = 'Bearer error="insufficient_scope", scope="a urn:zitadel:x b"'
+    client = _client(
+        issuer, reply=lambda request: Response(403, Headers({"www-authenticate": challenge}))
+    )
+    _log_in(issuer, client, "ada")
+    with pytest.raises(ZitadelAuthError) as raised:
+        client.connect(_SERVER, owner="ada")(Request(_SERVER))
+    assert raised.value.code == "login_required"
+    query = dict(parse_qsl(urlsplit(str(raised.value.login_url)).query))
+    assert query["scope"] == "a b"
+
+
+def test_RefusesAnIssuerThatIsNotAllowed() -> None:
+    client = _client(ZitadelFakeIssuer(), allowed_issuers=[])
+    with pytest.raises(ZitadelAuthError) as raised:
+        client.connect(_SERVER, owner="ada")
+    assert raised.value.code == "issuer_not_allowed"
+
+
+def test_RefusesMetadataWithoutS256() -> None:
+    issuer = ZitadelFakeIssuer()
+    metadata = {
+        "issuer": issuer.issuer,
+        "authorization_endpoint": f"{issuer.issuer}/authorize",
+        "token_endpoint": f"{issuer.issuer}/token",
+        "code_challenge_methods_supported": [],
+    }
+    issuer.answers["/.well-known/openid-configuration"] = lambda: Response(
+        200, Headers({"content-type": "application/json"}), json.dumps(metadata).encode()
+    )
+    client = _client(issuer)
+    with pytest.raises(ZitadelAuthError) as raised:
+        client.connect(_SERVER, owner="ada")
+    assert raised.value.code == "server_refused"
+
+
+@pytest.mark.parametrize(
+    ("options", "setting"),
+    [
+        ({"registrations": []}, "registrations"),
+        ({"redirect_url": "http://app.example.com/cb"}, "redirectUrl"),
+    ],
+    ids=["an empty registration list", "a plain HTTP redirect address"],
+)
+def test_RefusesToStartWith(options: dict[str, Any], setting: str) -> None:
+    auth = ZitadelAuth(ZitadelFakeIssuer().config())
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore(), **options))
+    assert raised.value.setting == setting
+
+
+def test_KeepsATokenRenewedWhileACallRuns() -> None:
+    issuer = ZitadelFakeIssuer()
+    entered, release = threading.Event(), threading.Event()
+    challenge = 'Bearer error="insufficient_scope", scope="a b"'
+
+    def stepped_up() -> Response:
+        return Response(403, Headers({"www-authenticate": challenge}))
+
+    def held() -> Response:
+        entered.set()
+        release.wait(10)
+        return Response(200, Headers(), b"ok")
+
+    replies: list[Callable[[], Response]] = [stepped_up, held]
+
+    def reply(request: Request) -> Response:
+        return replies.pop(0)() if replies else Response(200, Headers(), b"ok")
+
+    client = _client(issuer, reply=reply)
+    _log_in(issuer, client, "ada")
+    with pytest.raises(ZitadelAuthError, match="login_required"):
+        client.connect(_SERVER, owner="ada")(Request(_SERVER))
+    statuses: list[int] = []
+    pending = threading.Thread(
+        target=lambda: statuses.append(
+            client.connect(_SERVER, owner="ada")(Request(_SERVER)).status
+        )
+    )
+    pending.start()
+    assert entered.wait(10)
+    issuer.clock.advance(3600)
+    assert client.connect(_SERVER, owner="ada")(Request(_SERVER)).status == 200
+    release.set()
+    pending.join(10)
+    assert statuses == [200]
+    refreshes = [one for one in issuer.requests if one.body.get("grant_type") == ["refresh_token"]]
+    assert len(refreshes) == 1

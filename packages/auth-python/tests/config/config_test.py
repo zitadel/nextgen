@@ -1,5 +1,8 @@
+from dataclasses import fields, replace
+
 import pytest
 
+import zitadel_auth.config as config_package
 from zitadel_auth.config.config import (
     DEFAULT_LOGIN_PATH,
     ZitadelAuthConfig,
@@ -12,6 +15,7 @@ from zitadel_auth.config.config import (
 )
 from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.options import ZitadelAuthOptions
 
 _HOSTED = {
     "description": "Hosted mode. The project is abc and the login page is /login unless a case says "
@@ -370,3 +374,127 @@ def test_AnApiNeedsNoClientID() -> None:
     assert (
         ZitadelAuthConfig.from_env({"ZITADEL_ISSUER": "https://id.example.com"}).client_id is None
     )
+
+
+def test_KeepsTheInternalPartsOutOfThePublicModule() -> None:
+    for name in ("check_config", "check_sign_in_options"):
+        assert not hasattr(config_package, name)
+
+
+def test_SharedSettingsExistInConfigOrOptions() -> None:
+    names = {field.name for field in fields(ZitadelAuthConfig)} | {
+        field.name for field in fields(ZitadelAuthOptions)
+    }
+    for name in (
+        "issuer",
+        "client_id",
+        "client_secret",
+        "redirect_url",
+        "secrets",
+        "lifetime",
+        "scopes",
+        "default_return_to",
+        "leeway_seconds",
+        "timeout",
+        "mfa_acr_values",
+        "project_id",
+        "project_secret",
+        "login_path",
+        "sign_in",
+        "trust_forwarded_headers",
+        "proxy_timeout",
+    ):
+        assert name in names
+
+
+def test_FromEnvNeedsOnlyTwoVariablesWithoutWebLogin() -> None:
+    config = ZitadelAuthConfig.from_env(
+        {"ZITADEL_ISSUER": "https://id.example.com", "ZITADEL_CLIENT_ID": "app"}
+    )
+    assert config.redirect_url is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "ZITADEL_ISSUER",
+        "ZITADEL_REDIRECT_URL",
+        "ZITADEL_SECRET",
+        "ZITADEL_SESSION_IDLE",
+        "ZITADEL_SESSION_MAX",
+    ],
+)
+def test_FromEnvNamesTheMissingVariable(name: str) -> None:
+    env = {key: value for key, value in _WEB.items() if key != name}
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelAuthConfig.from_env(env)
+    assert raised.value.setting == name
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("ZITADEL_ISSUER", ""),
+        ("ZITADEL_CLIENT_ID", ""),
+        ("ZITADEL_SESSION_IDLE", "x"),
+        ("ZITADEL_SESSION_MAX", "0"),
+        ("ZITADEL_SECRET", "a,,b"),
+    ],
+)
+def test_FromEnvNamesTheWrongVariable(name: str, value: str) -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelAuthConfig.from_env({**_WEB, name: value})
+    assert raised.value.setting == name
+
+
+def test_WithDefaultsKeepsALeewayOfZero() -> None:
+    assert check_config(_valid(leeway_seconds=0)).leeway_seconds == 0
+
+
+@pytest.mark.parametrize(
+    ("setting", "changes"),
+    [
+        ("issuer", {"issuer": "http://id.example.com"}),
+        ("clientId", {"client_id": ""}),
+    ],
+)
+def test_WithDefaultsRefusesAWrongSetting(setting: str, changes: dict[str, object]) -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        check_config(_valid(**changes))
+    assert raised.value.setting == setting
+
+
+def test_ValidateWebLoginRefusesAnIdleTimeOfZero() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        check_config(_valid(lifetime=ZitadelLifetime(0, 5)))
+    assert raised.value.setting == "lifetime.idle"
+
+
+def test_HostedNeedsNoWebSecretWithARedirectAddress() -> None:
+    redirect = "https://app.example.com/auth/callback"
+    config = replace(ZitadelAuthConfig.from_env(_HOSTED_ENV), redirect_url=redirect)
+    assert check_config(config).redirect_url == redirect
+
+
+@pytest.mark.parametrize("name", ["ZITADEL_URL", "ZITADEL_PROJECT_SECRET"])
+def test_HostedSettingsFromEnvNamesTheMissingVariable(name: str) -> None:
+    env = {key: value for key, value in _HOSTED_ENV.items() if key != name}
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelAuthConfig.from_env(env)
+    assert raised.value.setting == name
+
+
+@pytest.mark.parametrize(
+    ("setting", "changes"),
+    [
+        ("projectSecret", {"project_secret": None}),
+        ("proxyTimeout", {"proxy_timeout": 0}),
+        ("proxyTimeout", {"proxy_timeout": -1}),
+        ("flowPurpose", {"sign_in": ZitadelSignInOptions(flow_purpose="other")}),
+    ],
+)
+def test_HostedDefaultsRefusesAWrongSetting(setting: str, changes: dict[str, object]) -> None:
+    config = replace(ZitadelAuthConfig.from_env(_HOSTED_ENV), **changes)
+    with pytest.raises(ZitadelAuthError) as raised:
+        check_config(config)
+    assert raised.value.setting == setting

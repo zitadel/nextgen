@@ -15,6 +15,7 @@ from zitadel_auth.authorize.authorize import (
     assurance_from_wire,
     assurance_to_wire,
     meets_assurance,
+    random_value,
 )
 from zitadel_auth.failure.failure import ZitadelAuthError
 
@@ -69,6 +70,26 @@ def test_PKCEStep() -> None:
     one, two = step.prepare(ZitadelAuthorizeRequest()), step.prepare(ZitadelAuthorizeRequest())
     assert one.verifier != two.verifier and len(one.verifier or "") >= 43
     assert dict(one.params)["code_challenge_method"] == "S256"
+
+
+def test_PKCEStepNeverSendsTheVerifier() -> None:
+    request = ZitadelPkceStep().prepare(ZitadelAuthorizeRequest())
+    assert request.verifier
+    assert request.verifier not in [value for _, value in request.params]
+
+
+def test_PKCEStepRefusesAnAnswerWithoutAVerifier() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelPkceStep().accept(ZitadelAuthorizeAnswer(verifier=""))
+    assert raised.value.code == "callback_invalid"
+
+
+def test_RandomValueFailsWithoutRandomBytes() -> None:
+    def no_random(length: int) -> bytes:
+        raise RuntimeError("no random")
+
+    with pytest.raises(RuntimeError, match="no random"):
+        random_value(no_random)
 
 
 def test_StateStep() -> None:
@@ -128,3 +149,8 @@ def test_AssuranceHasOneJSONForm() -> None:
     wire = assurance_to_wire(assurance)
     assert assurance_from_wire(wire) == assurance
     assert assurance_to_wire(None) is None
+
+
+def test_AssuranceWritesTheSharedNames() -> None:
+    assurance = ZitadelAssurance(mfa=True, max_age_seconds=300, acr=("a",))
+    assert assurance_to_wire(assurance) == {"mfa": True, "maxAgeSeconds": 300, "acrValues": ["a"]}

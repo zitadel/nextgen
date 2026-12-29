@@ -1,5 +1,8 @@
+import json
+
 import pytest
 
+from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.dialect.dialect import (
     ZitadelExpectation,
     ZitadelV4Dialect,
@@ -174,9 +177,36 @@ def test_ServiceIsNeverTakenForAUser() -> None:
         assert _V4.principal(claims, None).kind == "service"
 
 
+def test_KnowsAServiceTokenAndRefusesATokenWithoutASubject() -> None:
+    assert _V4.principal({"sub": "s", "client_id": "s"}, None).kind == "service"
+    with pytest.raises(ZitadelAuthError) as raised:
+        _V4.principal({}, None)
+    assert raised.value.code == "token_invalid"
+
+
 def test_AnIntrospectedMachineIsNotAUser() -> None:
     claims = {"sub": "1", "client_id": "bot", "username": "bot", "amr": ["pwd"], "auth_time": 1}
     assert _V4.principal(claims, None).kind == "service"
+
+
+@pytest.mark.parametrize(
+    ("claims", "kind"),
+    [
+        ({"sub": "1", "client_id": "2@shop", "username": "ada"}, "user"),
+        ({"sub": "job", "client_id": "job", "sid": "s"}, "service"),
+    ],
+    ids=["a person", "a subject with a session"],
+)
+def test_AnIntrospectedTokenIsKindByItsSubject(claims: dict, kind: str) -> None:
+    login = {"amr": ["pwd"], "auth_time": 1_700_000_000}
+    assert _V4.principal({**claims, **login}, None).kind == kind
+
+
+def test_ReadsNoRoleOfAnotherProjectAndKeepsTheTokenOutOfTheJSON() -> None:
+    claims = {"sub": "u", "urn:zitadel:iam:org:project:999:roles": {"owner": {"t1": "x"}}}
+    found = _V4.principal(claims, ZitadelAccessToken("secret-token"))
+    assert not found.has_role(ZitadelRole("owner"))
+    assert "secret-token" not in json.dumps(found.to_dict())
 
 
 def test_AUsernameEqualToTheClientKeepsASessionAUser() -> None:
@@ -189,6 +219,19 @@ def test_ASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience() -> None:
     assert _V4.principal(claims, None).kind == "user"
     assert _V4.principal({**claims, "aud": ["api"]}, None).kind == "service"
     assert _V5.principal(claims, None).kind == "service"
+
+
+@pytest.mark.parametrize(
+    "claims",
+    [
+        {"sub": "1", "client_id": "2"},
+        {"sub": "job", "client_id": "job", "aud": ["job"]},
+        {"sub": "1", "aud": ["7"]},
+    ],
+    ids=["no audience", "own name is the sub", "no client_id, no login"],
+)
+def test_ASignedV4TokenWithoutALoginIsAService(claims: dict) -> None:
+    assert _V4.principal(claims, None).kind == "service"
 
 
 def test_Scopes() -> None:
