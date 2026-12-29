@@ -1,14 +1,16 @@
 package policy
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParse(t *testing.T) {
 	t.Parallel()
 	m, err := parse([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"team_id":"a","Name":"data"}}}`))
-	if err != nil || m.method != "tools/call" || m.name != "x" || m.arguments["team_id"] != "a" {
+	if err != nil || m.method != "tools/call" || m.name != "x" || m.arguments["team_id"] != "a" || m.arguments["Name"] != "data" {
 		t.Fatal(m, err)
 	}
 	for _, bad := range []string{
@@ -28,8 +30,12 @@ func TestParse(t *testing.T) {
 		}
 	}
 	exactNumbers := `{"method":"tools/call","params":{"name":"x","arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}`
-	if _, err := parse([]byte(exactNumbers)); err != nil {
+	parsed, err := parse([]byte(exactNumbers))
+	if err != nil {
 		t.Error(err)
+	}
+	if got, _ := parsed.arguments["n"].([]any); !slices.Equal(got, []any{1.0, 1e30, -1.5e30, 0.0, 0.30000000000000004}) {
+		t.Error(got)
 	}
 }
 
@@ -80,9 +86,28 @@ func TestParseAgreesWithTheServer(t *testing.T) {
 		`{"method":"tools/call","params":{"name":"x","arguments":{"id":1e-400}}}`,
 		`{"method":"tools/call","params":{"name":"x","arguments":{"id":1.5e-9223372036854775808}}}`,
 		`{"method":"tools/call","params":{"name":"x\ud800"}}`,
+		`{"a":1,"a":2}`,
+		`{"method":"x","Method":"y"}`,
+		`{"params":{"NAME":"x"}}`,
+		`{"params":{"arguments":{"Name":"a","name":"b"}}}`,
+		`{"params":{"arguments":{"` + "\u017f" + `ize":1}}}`,
+		`{"params":{"Arguments":{}}}`,
+		strings.Repeat("[", 65) + strings.Repeat("]", 65),
+		`{`,
 	} {
 		if _, err := parse([]byte(bad)); err == nil {
 			t.Error(bad)
 		}
+	}
+}
+
+func TestParseRefusesAStringThatNeverEnds(t *testing.T) {
+	t.Parallel()
+	start := time.Now()
+	if _, err := parse([]byte(`"` + strings.Repeat(`\"`, 100_000))); err == nil {
+		t.Error("an unended string was read")
+	}
+	if elapsed := time.Since(start); elapsed >= time.Second {
+		t.Error(elapsed)
 	}
 }
