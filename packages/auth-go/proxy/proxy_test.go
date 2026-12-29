@@ -33,6 +33,7 @@ type world struct {
 
 type setup struct {
 	app     string
+	project string
 	options []session.ZitadelHostedOption
 	proxy   []proxy.ZitadelProxyOption
 }
@@ -48,7 +49,11 @@ func newWorld(t *testing.T, s setup) *world {
 	}))
 	t.Cleanup(server.Close)
 	secret, _ := credential.NewSecret("project-secret")
-	hosted, err := session.NewHosted("abc", secret, server.Client(), time.Now)
+	project := s.project
+	if project == "" {
+		project = "abc"
+	}
+	hosted, err := session.NewHosted(project, secret, server.Client(), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,6 +143,48 @@ func TestProxyPathVectors(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestOtherPathsAreAnsweredWithNotFound(t *testing.T) {
+	t.Parallel()
+	for _, target := range []string{"/other", "/__nextgen"} {
+		t.Run(target, func(t *testing.T) {
+			w := pinned(t)
+			if res := w.call(http.MethodGet, target); res.Code != http.StatusNotFound || len(w.got) != 0 {
+				t.Error(target, res.Code)
+			}
+		})
+	}
+}
+
+func TestTheServerIsToldNoUserByTheCaller(t *testing.T) {
+	t.Parallel()
+	w := pinned(t)
+	w.call(http.MethodGet, probe, "X-Zitadel-User", "admin")
+	if got := w.got[0].Header.Get("X-Zitadel-User"); got != "" {
+		t.Fatal(got)
+	}
+}
+
+func TestAProjectIDThatAPathEscapesGetsTheSecret(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, setup{app: "https://app.example.com", project: "a b"})
+	w.call(http.MethodPost, "/__nextgen/api/v1/projects/a%20b/sessions/exchange")
+	if len(w.got) != 1 || w.got[0].Header.Get("Authorization") != "Bearer project-secret" {
+		t.Fatal(w.got)
+	}
+}
+
+func TestWhenZitadelCannotBeReachedTheProxyAnswersBadGateway(t *testing.T) {
+	t.Parallel()
+	w := pinned(t)
+	w.reply = func(rw http.ResponseWriter, _ *http.Request) {
+		conn, _, _ := rw.(http.Hijacker).Hijack()
+		_ = conn.Close()
+	}
+	if res := w.call(http.MethodGet, "/__nextgen/api/v1/x"); res.Code != http.StatusBadGateway {
+		t.Fatal(res.Code)
+	}
 }
 
 func TestABodyThatStallsIsGivenUpAfterTheTimeLimit(t *testing.T) {
