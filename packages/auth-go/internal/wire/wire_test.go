@@ -1,7 +1,9 @@
 package wire_test
 
 import (
+	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,6 +24,44 @@ func call(t *testing.T, h http.HandlerFunc) (wire.Response, error) {
 		t.Fatal(err)
 	}
 	return wire.Do(t.Context(), s.Client(), time.Second, req)
+}
+
+func TestDoSendsTheRequestAndKeepsTheAnswer(t *testing.T) {
+	t.Parallel()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "text/plain")
+		w.Header().Set("X-Echo", r.Method)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(r.Header.Get("Authorization") + ":" + string(body)))
+	}))
+	t.Cleanup(s.Close)
+	req, err := http.NewRequest(http.MethodPost, s.URL, strings.NewReader("grant"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer t")
+	r, err := wire.Do(t.Context(), s.Client(), time.Second, req)
+	if err != nil || r.Status != http.StatusCreated || r.Header.Get("X-Echo") != http.MethodPost || string(r.Body) != "Bearer t:grant" {
+		t.Fatal(r.Status, r.Header, string(r.Body), err)
+	}
+}
+
+func TestDoStopsWhenTheContextEnds(t *testing.T) {
+	t.Parallel()
+	s := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	t.Cleanup(s.Close)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wire.Do(ctx, s.Client(), 0, req); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Fatal(err)
+	}
 }
 
 func TestDoDoesNotFollowRedirects(t *testing.T) {
