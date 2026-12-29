@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -150,6 +151,122 @@ public class AspNetCoreTest
         request.Headers.TryAddWithoutValidation("cookie", string.Join("; ", saved.Select(c => c.Split(';')[0])));
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
         Assert.Equal("none", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("api.example.com/other?")]
+    [InlineData("api.example.com#")]
+    [InlineData("user@api.example.com")]
+    public async Task RefusesAHostWithAPathQueryFragmentOrUser(string host)
+    {
+        var (app, client) = await StartAsync(b => { }, a => a.MapGet("/orders", () => "ran"));
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("host", host);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AFailingHandlerAnswers500WithoutTheReason()
+    {
+        var (app, client) = await StartAsync(b => { }, a => a.MapGet("/broken", () => Task.FromException<string>(new InvalidOperationException("secret"))));
+        await using var _ = app;
+        using var response = await client.GetAsync("/broken", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.DoesNotContain("secret", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task DoesNotExposeTheFirstSessionToAnotherInstanceBehindALoginGuard()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var first = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var second = new ZitadelAuth(issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, issuer.Options());
+        var saved = await first.Sessions.SaveAsync(ZitadelFakes.User(issuer.Clock), TestContext.Current.CancellationToken);
+        var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(second), a =>
+        {
+            var branch = ((IApplicationBuilder)a).New();
+            branch.UseZitadel();
+            branch.Run(c => c.Response.WriteAsync(c.GetZitadelPrincipal()?.Id.Value ?? "none"));
+            var inner = branch.Build();
+            a.MapGet("/orders", async (HttpContext c) =>
+            {
+                await inner(c);
+                return Results.Empty;
+            }).RequireZitadel(first.Guards.Login());
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("cookie", Support.CookieHeader(saved));
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal("none", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task GivesTheSessionToTheHandlerBehindTheMiddlewareAndALoginGuard()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var saved = await auth.Sessions.SaveAsync(ZitadelFakes.User(issuer.Clock), TestContext.Current.CancellationToken);
+        var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(auth), a =>
+        {
+            a.UseZitadel();
+            a.MapGet("/orders", (HttpContext c) => c.GetZitadelPrincipal()?.Id.Value ?? "none").RequireZitadel(auth.Guards.Login());
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("cookie", Support.CookieHeader(saved));
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal("user-1", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task TheApiGuardLeavesTheBodyToTheHandler()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var resource = auth.Resource(ZitadelResourceUrl.From("https://api.example.com"));
+        var (app, client) = await StartAsync(b =>
+        {
+            b.Services.AddAuthentication(ZitadelAuthenticationHandler.Scheme).AddZitadel(resource);
+            b.Services.AddAuthorization();
+        }, a =>
+        {
+            a.UseAuthentication();
+            a.UseAuthorization();
+            a.MapPost("/orders", async (HttpContext c) =>
+            {
+                using var reader = new StreamReader(c.Request.Body);
+                return await reader.ReadToEndAsync(c.RequestAborted);
+            }).RequireAuthorization();
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Post, "/orders")
+        {
+            Content = new StringContent("{\"a\":1}", System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.TryAddWithoutValidation("authorization",
+            $"Bearer {await issuer.TokenAsync(new() { ["aud"] = "https://api.example.com" })}");
+        using var answer = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal("{\"a\":1}", await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task AnExceptionReachesTheErrorHandler()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(auth), a =>
+        {
+            a.UseExceptionHandler(errors => errors.Run(c =>
+                c.Response.WriteAsync($"caught {c.Features.Get<IExceptionHandlerFeature>()!.Error.Message}")));
+            a.UseZitadel();
+            a.MapGet("/broken", () => Task.FromException<string>(new InvalidOperationException("secret")));
+        });
+        await using var _ = app;
+        using var response = await client.GetAsync("/broken", TestContext.Current.CancellationToken);
+        Assert.Equal("caught secret", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     private static async Task OneCallerAsync(Func<ZitadelAuth, ZitadelAuth, HttpClient, Func<string, HttpRequestMessage>, Task> check)
