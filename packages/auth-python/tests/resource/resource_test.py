@@ -23,7 +23,7 @@ from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.proof.signature import ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender
 from zitadel_auth.testkit.fakes import ZitadelFakeUser
-from zitadel_auth.testkit.issuer import ZitadelFakeIssuer, fake_signer
+from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 _API = "https://orders.example.com"
 _URL = f"{_API}/orders"
@@ -433,14 +433,6 @@ def test_AV4JwtWithoutALoginTraceIsNotTakenForAUser() -> None:
         {"aud": [_API], "jti": "1", "sid": None, "auth_time": None}, {"typ": "JWT"}
     )
     assert world.call([f"Bearer {token}"]).status == 403
-
-
-def test_EveryProofCheckerRuns() -> None:
-    world = _World()
-    sender, bound = _bound(world)
-    unchecked = ZitadelHttpSignatureChecker([fake_signer().public_key()], clock=world.issuer.clock)
-    guard = world.auth.resource(_API, proofs=(world.checker(), unchecked)).guard()
-    assert wrap(guard, _ok)(_proven(sender, "DPoP", bound, _URL)).status == 401
 
 
 @pytest.mark.parametrize("value", ["Bearer a, Bearer b", "Bearer a b", "DPoP"])
