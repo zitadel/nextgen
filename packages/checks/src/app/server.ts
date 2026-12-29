@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
@@ -213,7 +214,37 @@ function isRunning(child: ChildProcess, posix: boolean): boolean {
   if (child.pid === undefined) {
     return false;
   }
-  return posix ? signalGroup(child.pid, 0) : child.exitCode === null && child.signalCode === null;
+  return posix
+    ? signalGroup(child.pid, 0) && !hasEnded(child.pid)
+    : child.exitCode === null && child.signalCode === null;
+}
+
+/**
+ * Whether everything in a process group has ended, and is only still listed
+ * because nothing asked how it went: in many containers the first process,
+ * which gets what others leave behind, never does. Only Linux says so.
+ */
+function hasEnded(group: number): boolean {
+  const states = processes().flatMap((id) => {
+    try {
+      // Its number and its name in parentheses, then its state, parent and group.
+      const stat = readFileSync(`/proc/${id}/stat`, "utf8");
+      const [state, , of] = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+      return Number(of) === group ? [state] : [];
+    } catch {
+      return [];
+    }
+  });
+  return states.length > 0 && states.every((state) => state === "Z" || state === "X");
+}
+
+/** The process ids there are, where the system lists them as files. */
+function processes(): string[] {
+  try {
+    return readdirSync("/proc").filter((name) => /^\d+$/.test(name));
+  } catch {
+    return [];
+  }
 }
 
 /** Stop a command and everything it started. */

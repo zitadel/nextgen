@@ -14,7 +14,10 @@
  * - `crashes`: answers with an error page when Zitadel refuses somebody;
  * - `busy`: takes nobody's sign-up because of the many before it;
  * - `loading`, `failing`, `missing`: its sign-up page never comes up;
- * - `halfway`: closes sign-up to passwords, and still takes passkeys.
+ * - `halfway`: closes sign-up to passwords, and still takes passkeys;
+ * - `unavailable`, `mails`: its sign-up goes no further, for a reason that does not say
+ *   that it is closed;
+ * - `disowns`: has Zitadel sign people in, and then says that they may not.
  */
 import { pbkdf2Sync, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -47,6 +50,13 @@ const NO_SIGN_UP = {
   loading: { page: "<h1>Loading…</h1>" },
   failing: { page: "<h1>Something went wrong</h1><p>Try again later.</p>" },
   missing: { status: 404, page: "<h1>Not found</h1>" },
+};
+
+/** What a sign-up form that goes no further says. */
+const NO_FURTHER = {
+  halfway: "Password registration is disabled.",
+  unavailable: "Service unavailable.",
+  mails: "Check your email to finish creating an account.",
 };
 
 /** Call Zitadel for a visitor, with the cookies it set for them. */
@@ -84,11 +94,16 @@ async function call(visitor, method, url, body) {
 
 /** Take the visitor on to whatever Zitadel says is next. */
 async function goOn(visitor, flow) {
+  const before = visitor.flow;
   visitor.flow = flow;
   if (flow.handoff_token) {
     const { session } = await call(visitor, "POST", `${project}/sessions/exchange`, {
       handoff_token: flow.handoff_token,
     });
+    if (mistake === "disowns") {
+      visitor.flow = { ...before, step: { ...before.step, error: "Your account is disabled." } };
+      return "/step";
+    }
     const user = await call(visitor, "GET", `${project}/users/${session.user_id}`);
     if (mistake !== "forgets") {
       visitor.email = user.attributes.email;
@@ -232,8 +247,8 @@ async function answer(request, visitor) {
       }
       visitor.typed = values.email ?? visitor.typed;
       const { step } = visitor.flow;
-      if (mistake === "halfway" && step.purpose === "register" && action === "submit") {
-        step.error = "Password registration is disabled.";
+      if (NO_FURTHER[mistake] && step.purpose === "register" && action === "submit") {
+        step.error = NO_FURTHER[mistake];
         return { to: "/step" };
       }
       if (mistake === "trusts") {

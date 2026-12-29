@@ -22,14 +22,30 @@ export interface AskedField {
     enum?: unknown[];
     const?: unknown;
   };
+  /**
+   * What a number has to be. No step says it, and whoever fills in their age
+   * knows it all the same: {@link knowing} adds it.
+   */
+  numbers?: NumberLimits;
   /** What an `object` or a `list` holds at least: one of its properties, or an item. */
   holds?: AskedField;
 }
 
-/** How long a password may be, as far as somebody says. */
+/** How long a password or an email address may be, as far as somebody says. */
 export interface LengthBounds {
   min?: number;
   max?: number;
+}
+
+/** Which numbers are allowed, as far as somebody says. */
+export interface NumberLimits {
+  min?: number;
+  max?: number;
+  /** Numbers it has to stay above and below. */
+  above?: number;
+  below?: number;
+  multipleOf?: number;
+  whole?: boolean;
 }
 
 /** The longest password the server takes, whatever a policy allows. */
@@ -44,30 +60,66 @@ const FIELD_TYPES: Record<string, string> = {
   array: "list",
 };
 
+/** What stands before and after the part of a value that sets people apart. */
+type Frame = readonly [before: string, after: string];
+
+/** The addresses a made-up value can be at, the shorter ones for where there is little room. */
+const EMAILS: readonly Frame[] = [
+  ["", "@outcome.example.com"],
+  ["", "@example.com"],
+  ["", "@a.test"],
+];
+const URLS: readonly Frame[] = [
+  ["https://outcome.example.com/", ""],
+  ["https://a.test/", ""],
+];
+const HOSTS: readonly Frame[] = [
+  ["", ".example.com"],
+  ["", ".test"],
+];
+
+/**
+ * `own` in the first of `frames` that leaves room for all of it, as long as
+ * `min` and `max` say. In the last one its end has to do, since that is what
+ * sets people apart.
+ */
+function framed(frames: readonly Frame[], own: string, { min = 0, max = Infinity }: LengthBounds) {
+  const room = ([before, after]: Frame) => max - before.length - after.length;
+  const [before, after] = frames.find((frame) => room(frame) >= own.length) ??
+    frames.at(-1) ?? ["", ""];
+  const end = own
+    .slice(-Math.max(1, Math.min(room([before, after]), own.length)))
+    .replace(/^-/, "");
+  return `${before}${end.padStart(min - before.length - after.length, "x")}${after}`;
+}
+
 /**
  * A valid value of each format the server checks, by the name the format has
  * in a schema. One that has room for it sets people apart.
  */
-const FORMATS = new Map<string, (person: Pick<Persona, "email" | "tag">) => string>(
+const FORMATS = new Map<
+  string,
+  (person: Pick<Persona, "email" | "tag">, length: LengthBounds) => string
+>(
   Object.entries({
     email: ({ email }) => email,
     "idn-email": ({ email }) => email,
     uuid: ({ tag }) => `8f9c3c5e-3f0a-4c55-9a43-7a${tag}`,
-    uri: ({ tag }) => `https://outcome.example.com/${tag}`,
-    "uri-reference": ({ tag }) => `https://outcome.example.com/${tag}`,
-    "uri-template": ({ tag }) => `https://outcome.example.com/${tag}`,
-    iri: ({ tag }) => `https://outcome.example.com/${tag}`,
-    "iri-reference": ({ tag }) => `https://outcome.example.com/${tag}`,
-    hostname: ({ tag }) => `${tag}.example.com`,
-    "idn-hostname": ({ tag }) => `${tag}.example.com`,
+    uri: ({ tag }, length) => framed(URLS, tag, length),
+    "uri-reference": ({ tag }, length) => framed(URLS, tag, length),
+    "uri-template": ({ tag }, length) => framed(URLS, tag, length),
+    iri: ({ tag }, length) => framed(URLS, tag, length),
+    "iri-reference": ({ tag }, length) => framed(URLS, tag, length),
+    hostname: ({ tag }, length) => framed(HOSTS, tag, length),
+    "idn-hostname": ({ tag }, length) => framed(HOSTS, tag, length),
     ipv4: () => "192.0.2.42",
     ipv6: ({ tag }) => `2001:db8::${tag.slice(0, 4)}:${tag.slice(4, 8)}`,
     date: () => "1990-01-31",
     "date-time": () => "2026-01-31T10:00:00Z",
     time: () => "10:00:00Z",
     duration: () => "P3D",
-    "json-pointer": ({ tag }) => `/${tag}`,
-    "relative-json-pointer": ({ tag }) => `0/${tag}`,
+    "json-pointer": ({ tag }, length) => framed([["/", ""]], tag, length),
+    "relative-json-pointer": ({ tag }, length) => framed([["0/", ""]], tag, length),
   }),
 );
 
@@ -97,6 +149,32 @@ export function fieldFor(property: string, definition: SchemaProperty = {}): Ask
       min_length: definition.minLength,
       max_length: definition.maxLength,
     },
+    ...(type === "number" || type === "integer"
+      ? {
+          numbers: {
+            min: definition.minimum,
+            max: definition.maximum,
+            above: definition.exclusiveMinimum,
+            below: definition.exclusiveMaximum,
+            multipleOf: definition.multipleOf,
+            whole: type === "integer",
+          },
+        }
+      : {}),
+  };
+}
+
+/** A field as a step describes it, with what only the user schema says about a number. */
+export function knowing(field: AskedField, definition: SchemaProperty | undefined): AskedField {
+  const { type, numbers } = fieldFor(field.name, definition);
+  return numbers ? { ...field, type, numbers } : field;
+}
+
+/** How long a value may be that each of these properties gets. */
+export function lengthFor(properties: readonly (SchemaProperty | undefined)[]): LengthBounds {
+  return {
+    min: Math.max(0, ...properties.map((property) => property?.minLength ?? 0)),
+    max: Math.min(...properties.map((property) => property?.maxLength ?? Infinity)),
   };
 }
 
@@ -129,6 +207,12 @@ export const valueAt = (attributes: Record<string, unknown>, path: string): unkn
       attributes,
     );
 
+export interface PersonaOptions {
+  shortestPassword?: boolean;
+  /** How long their address may be. */
+  email?: LengthBounds;
+}
+
 /**
  * A made-up person the checks sign up and sign in as. Every value a step asks
  * for comes from here, so a check that signs up and then signs in uses the
@@ -146,11 +230,11 @@ export class Persona {
   readonly shortestPassword: boolean;
   private password: string | undefined;
 
-  constructor(label: string, options: { shortestPassword?: boolean } = {}) {
+  constructor(label: string, options: PersonaOptions = {}) {
     this.label = label;
     this.shortestPassword = options.shortestPassword ?? false;
     this.tag = randomBytes(5).toString("hex");
-    this.email = `${label}-${this.tag}@outcome.example.com`;
+    this.email = framed(EMAILS, `${label}-${this.tag}`, options.email ?? {});
   }
 
   /** Whether they have a password to type: one they chose on a step, or were given. */
@@ -256,7 +340,7 @@ export function generate(field: AskedField, person: Pick<Persona, "email" | "tag
     case "checkbox":
       return true;
     case "number":
-      return 42;
+      return numberWithin(field.numbers ?? {}, tag);
     case "tel":
       return `+4179${digits(tag, 7)}`;
     case "object":
@@ -268,7 +352,7 @@ export function generate(field: AskedField, person: Pick<Persona, "email" | "tag
   }
   const format = FORMATS.get(TYPE_FORMATS[field.type] ?? rules.format ?? "");
   if (format) {
-    return format(person);
+    return format(person, { min: rules.min_length, max: rules.max_length });
   }
   const min = rules.min_length ?? 1;
   const max = rules.max_length ?? 64;
@@ -276,6 +360,36 @@ export function generate(field: AskedField, person: Pick<Persona, "email" | "tag
   const end = tag.slice(0, max);
   const start = `${field.name.replace(/[^a-z]/gi, "")}-`.slice(0, max - end.length);
   return `${start.padEnd(min - end.length, "x")}${end}`;
+}
+
+/** How many numbers people are spread over where there is no limit to them. */
+const NUMBERS = 1_000_000;
+
+/** One of the numbers `limits` allow, picked by `tag`, so that people have different ones. */
+function numberWithin(limits: NumberLimits, tag: string): number {
+  const { min = -Infinity, max = Infinity, above = -Infinity, below = Infinity } = limits;
+  const { multipleOf = 1, whole } = limits;
+  // The whole multiples of 0.5 are 1 apart, and those of 1.5 are 3.
+  const apart = [1, 2, 3, 4, 5, 10, 100].map((times) => times * multipleOf);
+  const step = (whole && apart.find((size) => Number.isInteger(size))) || multipleOf;
+  const lowest = Math.max(min, above);
+  const highest = Math.min(max, below);
+  let last = Number.isFinite(highest) ? Math.floor(highest / step) : undefined;
+  // Few things are counted below one unless there is no other way.
+  let first = Number.isFinite(lowest)
+    ? Math.ceil(lowest / step)
+    : last === undefined || last >= 1
+      ? 1
+      : last - NUMBERS + 1;
+  last ??= first + NUMBERS - 1;
+  first += first * step <= above ? 1 : 0;
+  last -= last * step >= below ? 1 : 0;
+  if (last < first) {
+    // There is no whole number between them, and there may well be another.
+    return (lowest + highest) / 2;
+  }
+  const count = first + (Number.parseInt(tag, 16) % (last - first + 1));
+  return Number((count * step).toPrecision(15));
 }
 
 /** `length` digits out of a hexadecimal tag. */

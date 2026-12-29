@@ -65,9 +65,9 @@ export class ApplyRefusal extends Error {
 
 /**
  * A throwaway project on the instance under test, holding a copy of the
- * configuration being checked. Each connection in the copy is pointed at the
- * IdP double; nothing else is changed, so what is checked is what the
- * developer wrote.
+ * configuration being checked. The addresses and credentials of each connection
+ * in the copy are the IdP double's; nothing else is changed, so what is checked
+ * is what the developer wrote.
  */
 export class CheckProject {
   readonly target: CheckTarget;
@@ -280,8 +280,7 @@ export async function disposableClientSecrets(zitadelDir: string): Promise<Varia
       clients?: { secret?: unknown }[];
     };
     for (const client of Array.isArray(parsed.clients) ? parsed.clients : []) {
-      const [, name] =
-        typeof client?.secret === "string" ? (VARIABLE_REFERENCE.exec(client.secret) ?? []) : [];
+      const name = variableIn(client?.secret);
       if (name) {
         variables[name] = { value: randomBytes(32).toString("base64url"), secret: true };
       }
@@ -290,10 +289,31 @@ export async function disposableClientSecrets(zitadelDir: string): Promise<Varia
   return variables;
 }
 
+/** The addresses the contract takes for an issuer, and for an endpoint named beside it. */
+export const ISSUER =
+  /^(https:\/\/[^\s/?#]+|http:\/\/(localhost|127\.0\.0\.1)(:[0-9]+)?)(\/[^\s?#]*)?$/;
+export const ENDPOINT =
+  /^(https:\/\/[^\s/?#]+|http:\/\/(localhost|127\.0\.0\.1)(:[0-9]+)?)([/?][^\s#]*)?$/;
+
+/** Where the double answers for each endpoint a connection can name itself. */
+const ENDPOINTS = {
+  authorization_endpoint: "/authorize",
+  token_endpoint: "/token",
+  userinfo_endpoint: "/userinfo",
+  jwks_uri: "/jwks",
+};
+
 /**
- * Point every OIDC connection in the copy at the IdP double, with the
- * double's credentials as variables. Rewrites the copy's files in place, so
- * it must only ever be given a copy made by {@link copyConfiguration}.
+ * Point every OIDC connection in the copy at the IdP double: its addresses
+ * become the double's, and the variables it names get the double's
+ * credentials. Everything else stays as the developer wrote it, and so does
+ * an address or a credential that is missing or that a deploy refuses: the
+ * apply then refuses the copy for the reason it would refuse the original.
+ *
+ * Rewrites the copy's files in place, so it must only ever be given a copy
+ * made by {@link copyConfiguration}.
+ *
+ * @returns The variables the connections name, with the double's values.
  */
 export async function pointConnectionsAtDouble(
   zitadelDir: string,
@@ -305,28 +325,44 @@ export async function pointConnectionsAtDouble(
   for (const file of files.filter((name) => name.endsWith(".json"))) {
     const path = join(dir, file);
     const parsed = JSON.parse(await readFile(path, "utf8")) as {
-      slug: string;
+      slug?: unknown;
       oidc?: Record<string, unknown>;
     };
-    if (!parsed.oidc) {
+    const { oidc } = parsed;
+    if (typeof oidc !== "object" || oidc === null) {
       continue;
     }
-    // A connection's credentials must be variables; the double's are fixed.
-    const name = `OUTCOME_${parsed.slug.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
-    variables[`${name}_CLIENT_ID`] = { value: IdpDouble.clientId, secret: false };
-    variables[`${name}_CLIENT_SECRET`] = { value: IdpDouble.clientSecret, secret: true };
-    const { issuer, scopes, static_authorize_parameters, id_token_mapping, pkce } =
-      parsed.oidc as Record<string, unknown>;
-    parsed.oidc = {
-      issuer: idp.issuer(parsed.slug, typeof issuer === "string" ? issuer : ""),
-      client_id: `\${{ ${name}_CLIENT_ID }}`,
-      client_secret: `\${{ ${name}_CLIENT_SECRET }}`,
-      scopes,
-      ...(static_authorize_parameters ? { static_authorize_parameters } : {}),
-      ...(id_token_mapping !== undefined ? { id_token_mapping } : {}),
-      ...(pkce !== undefined ? { pkce } : {}),
-    };
+    const { issuer, client_id: clientId, client_secret: clientSecret } = oidc;
+    const at = idp.issuer(
+      typeof parsed.slug === "string" ? parsed.slug : "",
+      typeof issuer === "string" ? issuer : "",
+    );
+    if (takes(ISSUER, issuer)) {
+      oidc.issuer = at;
+    }
+    for (const [name, answers] of Object.entries(ENDPOINTS)) {
+      if (takes(ENDPOINT, oidc[name])) {
+        oidc[name] = at + answers;
+      }
+    }
+    const id = variableIn(clientId);
+    if (id) {
+      variables[id] = { value: IdpDouble.clientId, secret: false };
+    } else if (typeof clientId === "string" && /^(?!.*\$\{\{).{1,512}$/s.test(clientId)) {
+      oidc.client_id = IdpDouble.clientId;
+    }
+    const secret = variableIn(clientSecret);
+    if (secret) {
+      variables[secret] = { value: IdpDouble.clientSecret, secret: true };
+    }
     await writeFile(path, JSON.stringify(parsed, null, 2));
   }
   return variables;
 }
+
+const takes = (pattern: RegExp, address: unknown): boolean =>
+  typeof address === "string" && pattern.test(address);
+
+/** The variable a `${{ NAME }}` reference names. */
+const variableIn = (value: unknown): string | undefined =>
+  typeof value === "string" ? VARIABLE_REFERENCE.exec(value)?.[1] : undefined;

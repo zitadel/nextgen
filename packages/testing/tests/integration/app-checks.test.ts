@@ -124,13 +124,21 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
     expect(result?.suggestedFix).toBeTruthy();
   });
 
-  it.each([
+  it.each<{
+    id: string;
+    app: Partial<ReturnType<typeof appWith>>;
+    /** The one way to sign up the promise is about. */
+    way?: string;
+    how?: string;
+    status: string;
+    says: string;
+  }>([
     {
       id: "same",
       app: appWith("forgets"),
       how: "the app loses the session of whoever signs up",
       status: "failed",
-      says: "Zitadel signed them in, and only the app lost them",
+      says: "Zitadel signed them in, and only the app kept them out",
     },
     {
       id: "same",
@@ -157,6 +165,17 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
       status: "unverified",
       says: "does not say that sign-up is closed",
     })),
+    ...[
+      ["unavailable", "its form only says that the service is unavailable"],
+      ["mails", "its form sends people to their email"],
+    ].map(([mistake, how]) => ({
+      id: "same",
+      app: appWith(mistake),
+      way: "password",
+      how,
+      status: "unverified",
+      says: "for a reason that does not say they may not",
+    })),
     {
       id: "16",
       app: appWith("halfway"),
@@ -164,14 +183,30 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
       status: "failed",
       says: "signup:passkey: got in",
     },
-  ])("does not take sign-up for closed because $how", async ({ id, app, status, says }) => {
-    const { configDir } = await prepare(id, app, { promises: [NO_SELF_REGISTRATION] });
+  ])("does not take sign-up for closed because $how", async ({ id, app, way, status, says }) => {
+    const { configDir } = await prepare(id, app, {
+      promises: [{ ...NO_SELF_REGISTRATION, with: way }],
+    });
 
     const report = await runChecks({ configDir, baseUrl: server.baseUrl });
 
     const promise = report.results.find(({ id }) => id === "promise:no-self-registration");
     expect(promise).toMatchObject({ status, reason: expect.stringContaining(says) });
     expect(report.verdict).not.toBe("passed");
+  });
+
+  it("does not take somebody for turned away whom Zitadel signed in", async () => {
+    const { configDir } = await prepare("same", appWith("disowns"), {
+      promises: [{ name: "no-passwords", who: "password", ends: "refused" }],
+    });
+
+    const report = await runChecks({ configDir, baseUrl: server.baseUrl });
+
+    expect(report.results.find(({ id }) => id === "promise:no-passwords")).toMatchObject({
+      status: "failed",
+      reason: expect.stringContaining("Zitadel signed them in"),
+    });
+    expect(report.verdict).toBe("failed");
   });
 
   it("runs nothing when the app does not start, and says what it printed", async () => {

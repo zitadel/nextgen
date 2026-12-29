@@ -20,7 +20,7 @@ import { isProvider, readScreen, type PageInput, type PageScreen } from "./scree
 import type { AppServer } from "./server";
 import type { AppSettings } from "./settings";
 import { Tab, type Authenticator } from "./tab";
-import { isAboutThisTry, saysClosed } from "./words";
+import { saysClosed, turnsAway } from "./words";
 
 /** How many pages somebody goes through before they give up. */
 const MAX_PAGES = 14;
@@ -89,7 +89,7 @@ class Visit {
   /** How much the app had printed when they came, and then when they last pressed something. */
   private printed = 0;
   /** The sessions there were before they came. */
-  private earlier: ReadonlySet<string> = new Set();
+  private earlier: ReadonlySet<string> | undefined;
   /** What they pressed on which page, to notice going round in circles. */
   private readonly been = new Set<string>();
   private readonly detours = new Set<string>();
@@ -112,7 +112,24 @@ class Visit {
     };
   }
 
+  /**
+   * Walk the app from `start`. Where the app does not let them in, whatever
+   * it says and however it broke, Zitadel is asked whether it did.
+   */
   async walk(context: BrowserContext, start: string): Promise<JourneyResult> {
+    const result = await this.go(context, start);
+    if (result.signedIn || !this.earlier) {
+      return result;
+    }
+    try {
+      const session = await this.session();
+      return session ? { ...result, session: session.factors } : result;
+    } catch {
+      return { ...result, inconclusive: true };
+    }
+  }
+
+  private async go(context: BrowserContext, start: string): Promise<JourneyResult> {
     const { origin } = this.app.target;
     try {
       this.earlier = new Set((await this.sessions()).map(({ session_id }) => session_id));
@@ -286,6 +303,7 @@ class Visit {
   /** The page is the same as before they pressed something: what it says about it. */
   private unmoved(tab: Tab, before: PageView, after: PageView): DeadEnd {
     const { name } = this.read(after);
+    const { purpose, from } = this.intent;
     if (tab.crash) {
       return this.crashed(tab.crash);
     }
@@ -296,7 +314,9 @@ class Visit {
           failure: `stuck at page "${name}": ${said}`,
           stopped: "refused",
           error: said,
-          ...(isAboutThisTry(said) ? { inconclusive: true } : {}),
+          ...(turnsAway(said, purpose === "login" || from === "form")
+            ? {}
+            : { inconclusive: true }),
         }
       : {
           why: "unmoved",
@@ -379,7 +399,7 @@ class Visit {
   /** The session Zitadel has for them since they came, whatever the app makes of it. */
   private async session(): Promise<Session | undefined> {
     const found = (await this.sessions()).find(
-      ({ session_id, state }) => state === "active" && !this.earlier.has(session_id),
+      ({ session_id, state }) => state === "active" && !this.earlier?.has(session_id),
     );
     return (
       found && {

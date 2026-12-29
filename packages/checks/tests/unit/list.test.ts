@@ -500,6 +500,55 @@ describe("listChecks", () => {
     expect(named(checks, "signup:password").notes.join(" ")).not.toContain('"closed"');
   });
 
+  it("tries them for any promise about everybody new, and says when they are left out", async () => {
+    const promises = [{ name: "all-in", who: "new", enrolls: "password" }];
+
+    const checks = await listChecks({
+      configDir: await configuration({ calls: true, promises }),
+    });
+
+    expect(named(checks, "signup:passkey").notes.join(" ")).toContain(
+      "Left out when nobody new gets in that way",
+    );
+    expect(named(checks, "signup:password").notes.join(" ")).not.toContain("Left out");
+    expect(named(checks, "promise:all-in").notes).toContain(
+      "Read from what these checks' walks came to: signup:password, signup:passkey.",
+    );
+  });
+
+  it("lists whom a promise is about under a schema the change adds", async () => {
+    const partner = {
+      objectType: "partner",
+      properties: { email: { type: "string", format: "email" } },
+      "x-identifier": "email",
+      "x-auth-methods": { passkey: { enabled: true } },
+    };
+    const listed = async (promises: unknown[], revert = false) => {
+      const before = await configuration({ calls: true, promises });
+      const change = await configuration({ calls: true, promises });
+      await writeFile(
+        join(change, ".zitadel", "schemas", "z-partner.json"),
+        JSON.stringify(partner),
+      );
+      return listChecks({ configDir: change, baselineDir: before, revert });
+    };
+    const holders = { name: "holders", who: "password", ends: "signed_in" };
+    const back = { ...holders, name: "back", after: "revert" };
+
+    const checks = await listed([holders], true);
+    const added = named(checks, "profile:partner:password");
+    expect(added.title).toBe('Someone of "partner" who holds only a password can sign in');
+    expect(added.notes.join(" ")).toContain("The change adds their user schema");
+    expect(added.notes.join(" ")).not.toContain("before the change,");
+    expect(named(checks, "promise:holders").notes).toContain(
+      "Read from what these checks' walks came to: profile:password, profile:partner:password.",
+    );
+    expect(ids(checks)).not.toContain("revert:profile:partner:password");
+
+    expect(ids(await listed([back], true))).toContain("revert:profile:partner:password");
+    expect(ids(await listed([]))).not.toContain("profile:partner:password");
+  });
+
   it("does not let a promise the change adds turn a derived check around", async () => {
     const before = await configuration();
     const change = await configuration({

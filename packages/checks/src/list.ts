@@ -35,9 +35,11 @@ import { chooseLogin } from "./logins";
 import { holders, type Profile } from "./profiles";
 import {
   absent,
+  addedHolders,
   declaredPromises,
   endOf,
   expectedRefusals,
+  isPromised,
   promisedProfiles,
   promisesInForce,
   readPromises,
@@ -102,12 +104,11 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
     : undefined;
   const facts = await readConfigFacts(options.configDir, login, before);
   const revert = options.revert === true && before !== undefined;
+  const promisesMade = promises.map(({ promise }) => promise);
   // Returning users are made before the change where there is one, so the
   // states come from that configuration, as in a run.
-  const returners = holders(
-    before ?? facts,
-    promisedProfiles(promises.map(({ promise }) => promise)),
-  );
+  const returners = holders(before ?? facts, promisedProfiles(promisesMade));
+  const added = addedHolders(facts, before, promisesMade);
   const removed = before ? removals(before, facts) : [];
   const listed: ListedCheck[] = [];
 
@@ -116,17 +117,14 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
   }
   listed.push(applied("apply:change"));
 
-  const tries = signUpTries(
-    facts,
-    before,
-    promises.map(({ promise }) => promise),
-  );
+  const tries = signUpTries(facts, before, promisesMade);
   for (const way of tries.ways) {
     listed.push({
       ...signUpName(way),
       asserts: walked(facts, { proven: howOf(way) }),
       notes: [
         ...(way === facts.signsUpWith ? [] : [ANOTHER_WAY]),
+        ...(tries.extra.has(way) && tries.probes.length === 0 ? [IF_OFFERED] : []),
         ...(login.kind === "calls" ? [] : [OTHER_DOORS]),
         LEFT_BEHIND,
       ],
@@ -183,18 +181,20 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
     }
   }
 
-  for (const holder of returners) {
+  for (const holder of [...returners, ...added]) {
     const { profile } = holder;
     const under = factsFor(facts, holder.facts);
-    const check = profileName(holder, before !== undefined);
+    const isFromBefore = before !== undefined && !added.includes(holder);
+    const check = profileName(holder, isFromBefore);
     listed.push({
       ...check,
       asserts: returning(under, { proven: holding(profile), sameAccount: MADE }),
       notes: [
         `The run creates them through the API${
-          before ? ", under the configuration before the change" : ""
+          isFromBefore ? ", under the configuration before the change" : ""
         }, holding ${profile.phrase}.`,
-        ...(before ? [AS_BEFORE] : []),
+        ...(isFromBefore ? [AS_BEFORE] : []),
+        ...(added.includes(holder) ? [ADDED_SCHEMA] : []),
         "Not verified when the API cannot create them.",
         ...coveredBy(removed, check),
         ...missingProperty(under),
@@ -257,13 +257,17 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
         notes: [`The person of existing:${way} signs in ${back}.`, IF_SIGNED_UP_BEFORE],
       });
     }
-    for (const holder of returners) {
+    for (const holder of [
+      ...returners,
+      ...added.filter((candidate) => isPromised(promisesMade, candidate, "revert")),
+    ]) {
+      const isFromBefore = !added.includes(holder);
       listed.push({
         ...revertProfileName(holder),
         asserts: walked(holder.facts, { proven: ANY_CREDENTIAL, sameAccount: MADE }),
         notes: [
-          `The person of ${profileName(holder, true).id} signs in ${back}.`,
-          AS_BEFORE,
+          `The person of ${profileName(holder, isFromBefore).id} signs in ${back}.`,
+          ...(isFromBefore ? [AS_BEFORE] : []),
           "Runs when the API could create them.",
         ],
       });
@@ -338,7 +342,11 @@ const AFTER_SIGN_UP = "Runs when the sign-up before it got in.";
 const AFTER_SIGN_UP_UNDER_CHANGE = "Runs when their sign-up under the change got in.";
 const IF_SIGNED_UP_BEFORE = "Runs when they could sign up before the change.";
 const ANOTHER_WAY =
-  "This is not how the configuration has new people sign up. They try because a promise names it or says that nobody new signs up, or because it was the way before the change.";
+  "This is not how the configuration has new people sign up. They try because a promise names it or is about everybody new, or because it was the way before the change.";
+const IF_OFFERED =
+  "Left out when nobody new gets in that way: then the promises about everybody new are not about them. Not verified when the sign-up breaks.";
+const ADDED_SCHEMA =
+  "The change adds their user schema, so nobody like them was there before it. They are tried because a promise is about them.";
 const OTHER_DOORS =
   "Where that does not get them in, someone new also starts at the sign-in, as somebody it does not know. That does not make this check pass, and a promise that sign-up is closed is read against it.";
 const AT_SIGN_UP =
@@ -466,6 +474,9 @@ function promised(
     asserts.push(
       "None of them gets a session, and nobody new is left with an account. They are turned away for who they are: a name that is taken, too many requests or a page that does not say so is no refusal, and leaves this unverified.",
     );
+    if (app) {
+      asserts.push("Zitadel has no session for them either, whatever the app's pages say.");
+    }
   }
   if (ends === "signed_in") {
     asserts.push("Each of them gets in, and the check they are read from holds.");

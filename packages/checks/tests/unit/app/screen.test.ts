@@ -26,6 +26,7 @@ const facts: UserFacts = {
     ["plan", { type: "string", enum: ["free", "pro"] }],
     ["terms", { type: "boolean", const: true }],
     ["address.city", { type: "string" }],
+    ["age", { type: "integer", minimum: 18, maximum: 99 }],
   ]),
 };
 
@@ -110,6 +111,24 @@ describe("readScreen", () => {
       { name: "plan", validation: { enum: ["pro"] } },
       { name: "terms", type: "checkbox" },
     ]);
+  });
+
+  it("knows which numbers a field takes, from its property and from the page", () => {
+    const numbers = (more: Partial<PageField>) =>
+      readScreen(page([field({ at: 3, ...more })], []), facts, signUp, me).fields[0];
+
+    expect(numbers({ name: "age" })).toMatchObject({
+      type: "number",
+      numbers: { whole: true, min: 18, max: 99 },
+    });
+    expect(numbers({ name: "age", type: "number", min: 0, max: 35 })).toMatchObject({
+      numbers: { min: 18, max: 35 },
+    });
+    expect(numbers({ name: "seats", type: "number", min: 2, max: 4 })).toMatchObject({
+      type: "number",
+      numbers: { whole: true, min: 2, max: 4 },
+    });
+    expect(numbers({ name: "firstName" })).toMatchObject({ type: "text" });
   });
 
   it("knows a property inside another one by its own name", () => {

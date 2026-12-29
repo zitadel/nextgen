@@ -1,7 +1,7 @@
 import type { Screen } from "../choose";
 import type { ConnectionInfo } from "../configuration";
 import type { JourneyIntent, UserFacts } from "../login";
-import type { AskedField } from "../values";
+import { fieldFor, type AskedField } from "../values";
 import type { PageButton, PageField, PageView } from "./page";
 
 /** A field somebody fills in, and where it is on the page. */
@@ -245,6 +245,7 @@ function asAsked(field: PageField, facts: UserFacts, passwords: number): AskedFi
   }
   const property = propertyOf(field, facts);
   const definition = (property && facts.properties.get(property)) || {};
+  const { numbers } = fieldFor("", definition);
   const options =
     field.options.filter((option) => definition.enum?.includes(option)).length > 0
       ? field.options.filter((option) => definition.enum?.includes(option))
@@ -252,7 +253,10 @@ function asAsked(field: PageField, facts: UserFacts, passwords: number): AskedFi
   return {
     ...base,
     name: property ?? (field.name || field.id || field.label || field.type),
-    type: definition.format === "email" ? "email" : (TYPES[field.type] ?? "text"),
+    type:
+      definition.format === "email"
+        ? "email"
+        : (TYPES[field.type] ?? (numbers ? "number" : "text")),
     autocomplete: field.autocomplete,
     validation: {
       format: definition.format,
@@ -260,6 +264,12 @@ function asAsked(field: PageField, facts: UserFacts, passwords: number): AskedFi
       enum: options.length > 0 ? options : definition.enum,
       min_length: field.minLength ?? definition.minLength,
       max_length: field.maxLength ?? definition.maxLength,
+    },
+    numbers: {
+      whole: true,
+      ...numbers,
+      min: Math.max(field.min ?? -Infinity, numbers?.min ?? -Infinity),
+      max: Math.min(field.max ?? Infinity, numbers?.max ?? Infinity),
     },
   };
 }

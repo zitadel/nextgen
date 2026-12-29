@@ -36,6 +36,9 @@ export interface PageField {
   options: string[];
   minLength?: number;
   maxLength?: number;
+  /** The smallest and the largest number it takes. */
+  min?: number;
+  max?: number;
   /** What the browser says is wrong with the value in it. */
   invalid: string;
 }
@@ -162,6 +165,8 @@ export function readPage(): { view: PageView; elements: Element[] } {
             : [],
       ...(input.minLength > 0 ? { minLength: input.minLength } : {}),
       ...(input.maxLength > 0 ? { maxLength: input.maxLength } : {}),
+      ...(type === "number" && input.min ? { min: Number(input.min) } : {}),
+      ...(type === "number" && input.max ? { max: Number(input.max) } : {}),
       invalid: input.validationMessage ?? "",
     });
   };
