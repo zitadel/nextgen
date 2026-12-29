@@ -13,7 +13,7 @@ import (
 	"go.zitadel.com/auth/proof"
 )
 
-func TestASignedRequestIsAcceptedOnce(t *testing.T) {
+func TestRefusesARequestThatWasSentBefore(t *testing.T) {
 	t.Parallel()
 	key := signer(t)
 	sender, err := proof.NewHTTPSignatureSender(key)
@@ -37,7 +37,7 @@ func TestASignedRequestIsAcceptedOnce(t *testing.T) {
 	}
 }
 
-func TestARequestWithoutAValidSignatureIsRefused(t *testing.T) {
+func TestNeedsTheSignatureWhenTheAPIChecksIt(t *testing.T) {
 	t.Parallel()
 	key := signer(t)
 	sender, err := proof.NewHTTPSignatureSender(key)
@@ -52,6 +52,20 @@ func TestARequestWithoutAValidSignatureIsRefused(t *testing.T) {
 	if _, err := checker.Check(unsigned, nil); err == nil {
 		t.Fatal("accepted without a signature")
 	}
+}
+
+func TestRefusesAChangedRequest(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	sender, err := proof.NewHTTPSignatureSender(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unsigned := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://orders.example.com/x", nil)
 	signed, err := sender.Prove(unsigned.Clone(t.Context()), nil, "")
 	if err != nil {
 		t.Fatal(err)
