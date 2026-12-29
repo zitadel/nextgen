@@ -7,6 +7,7 @@ namespace Zitadel\Auth\Tests\Testkit;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Request;
 use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -49,6 +50,9 @@ use Zitadel\Auth\Grant\ZitadelServiceGrant;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelLoginGuard;
+use Zitadel\Auth\Guard\ZitadelProceed;
+use Zitadel\Auth\Guard\ZitadelRedirect;
+use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -70,11 +74,13 @@ use Zitadel\Auth\Metadata\ZitadelServerMetadata;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelQuestion;
 use Zitadel\Auth\Permission\ZitadelRoleDecider;
+use Zitadel\Auth\Port\ZitadelAddOutcome;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelFileLocker;
 use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelLockerInterface;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Port\ZitadelQuota;
 use Zitadel\Auth\Proof\ZitadelHttpSignatureChecker;
 use Zitadel\Auth\Proof\ZitadelHttpSignatureSender;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
@@ -856,6 +862,118 @@ final class ContractsTest extends TestCase
                     => [$contract, $method->name, array_values($row), in_array($method->name, $refusals, true)];
             }
         }
+    }
+
+    public function testTheTokenStoreContractRefusesAStoreThatGivesAValueTwice(): void
+    {
+        $store = new class (new ZitadelMemoryTokenStore()) implements ZitadelTokenStoreInterface {
+            public function __construct(private ZitadelTokenStoreInterface $store) {}
+
+            #[\Override]
+            public function get(string $key): ?string
+            {
+                return $this->store->get($key);
+            }
+
+            #[\Override]
+            public function put(string $key, string $value, ?int $lifeSeconds = null): void
+            {
+                $this->store->put($key, $value, $lifeSeconds);
+            }
+
+            #[\Override]
+            public function take(string $key): ?string
+            {
+                return $this->store->get($key);
+            }
+        };
+        $contract = new class ('contract') extends ZitadelTokenStoreContract {
+            public ZitadelTokenStoreInterface $part;
+
+            #[\Override]
+            protected function createStore(): ZitadelTokenStoreInterface
+            {
+                return $this->part;
+            }
+        };
+        $contract->part = $store;
+
+        $this->expectException(AssertionFailedError::class);
+        $contract->testKeepsAValueUntilItIsTaken();
+    }
+
+    public function testTheCacheContractRefusesACacheThatAddsAKeyTwice(): void
+    {
+        $cache = new class (new ZitadelMemoryCache()) implements ZitadelCacheInterface {
+            public function __construct(private ZitadelCacheInterface $cache) {}
+
+            #[\Override]
+            public function get(string $key): ?string
+            {
+                return $this->cache->get($key);
+            }
+
+            #[\Override]
+            public function put(string $key, string $value, int $lifeSeconds): void
+            {
+                $this->cache->put($key, $value, $lifeSeconds);
+            }
+
+            #[\Override]
+            public function addIfAbsent(string $key, int $lifeSeconds): bool
+            {
+                return true;
+            }
+
+            #[\Override]
+            public function addWithinLimit(string $key, int $lifeSeconds, ZitadelQuota $quota): ZitadelAddOutcome
+            {
+                return $this->cache->addWithinLimit($key, $lifeSeconds, $quota);
+            }
+        };
+        $contract = new class ('contract') extends ZitadelCacheContract {
+            public ZitadelCacheInterface $part;
+
+            #[\Override]
+            protected function createCache(): ZitadelCacheInterface
+            {
+                return $this->part;
+            }
+        };
+        $contract->part = $cache;
+
+        $this->expectException(AssertionFailedError::class);
+        $contract->testAddsAKeyOnce();
+    }
+
+    public function testTheGuardContractRefusesAGuardThatPassesWithoutCredentials(): void
+    {
+        $guard = new class implements ZitadelGuardInterface {
+            #[\Override]
+            public function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRedirect|ZitadelRefuse
+            {
+                return new ZitadelProceed();
+            }
+        };
+        $contract = new class ('contract') extends ZitadelGuardContract {
+            public ZitadelGuardInterface $part;
+
+            #[\Override]
+            protected function createGuard(): ZitadelGuardInterface
+            {
+                return $this->part;
+            }
+
+            #[\Override]
+            protected function createRequest(): ServerRequestInterface
+            {
+                return new ServerRequest('GET', 'https://app.example.com/private');
+            }
+        };
+        $contract->part = $guard;
+
+        $this->expectException(AssertionFailedError::class);
+        $contract->testStopsARequestWithoutCredentials();
     }
 
     /** @param list<mixed> $arguments */
