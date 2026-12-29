@@ -16,6 +16,6 @@ private struct ReusableTokenStore: ZitadelTokenStore {
     func take(_ key: String) async throws -> String? { try await store.get(key) }
 }
 
-@Test private func FindsATokenStoreThatGivesAValueTwice() async {
+@Test private func FindsAStoreThatGivesAValueTwice() async {
     #expect(await failure(zitadelTokenStoreContract { ReusableTokenStore() }.first) == "take gives a value twice")
 }
