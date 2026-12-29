@@ -22,7 +22,7 @@ public class PermissionSpec
     }
 
     [Fact]
-    public async Task AnActionWithoutADecisionPointIsRefused()
+    public async Task RefusesAnActionWithoutADecisionPoint()
     {
         await using var app = await Can(async (auth, principal) =>
         {
@@ -34,7 +34,7 @@ public class PermissionSpec
     }
 
     [Fact]
-    public async Task AnUnreachableDecisionPointAllowsNothing()
+    public async Task AllowsNothing()
     {
         await using var app = await App.StartAsync();
         var decider = new ZitadelAuthZenDecider(app.Auth, "https://127.0.0.1:1");

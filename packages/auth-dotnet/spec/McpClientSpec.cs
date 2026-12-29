@@ -9,7 +9,7 @@ public class McpClientSpec
     private static ZitadelMcpClient Client(App app) => new(app.Auth, new() { AppClientServers = [app.Url] });
 
     [Fact]
-    public async Task AnAgentLogsInBeforeItCallsAnMcpServer()
+    public async Task LogsInAndReachesAProtectedServer()
     {
         await using var app = await ServeAsync(new() { AllowedPrivateHosts = ["127.0.0.1", "localhost"] });
         var server = ZitadelResourceUrl.From(app.Url + "/mcp");
@@ -24,7 +24,7 @@ public class McpClientSpec
     }
 
     [Fact]
-    public async Task AnAgentRefusesALoginServerThatIsNotAllowed()
+    public async Task RefusesOneThatIsNotAllowed()
     {
         await using var app = await ServeAsync(new() { AllowedPrivateHosts = ["127.0.0.1", "localhost"] });
         var client = new ZitadelMcpClient(app.Auth, new() { AppClientServers = [app.Url], AllowedIssuers = [ZitadelIssuer.From("https://other.example.com")] });
@@ -32,7 +32,7 @@ public class McpClientSpec
     }
 
     [Fact]
-    public async Task AnAgentDoesNotCallALoginServerOnAPrivateAddress()
+    public async Task RefusesAServerWithAPrivateAddress()
     {
         await using var app = await ServeAsync();
         var error = await Assert.ThrowsAsync<ZitadelAuthException>(

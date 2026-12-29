@@ -105,7 +105,7 @@ public class SealerTest
     """)!.AsObject();
 
     [Fact]
-    public void OpenSharedVectors()
+    public void OpensTheValueSealedForEachPurpose()
     {
         var file = CookieData;
         var sealer = new ZitadelSealer([ZitadelSecret.From(file["secret"].Text())]);
@@ -118,7 +118,7 @@ public class SealerTest
     private static ZitadelSecret Secret(char letter) => ZitadelSecret.From(new string(letter, 32));
 
     [Fact]
-    public void SealerNeedsLongSecrets()
+    public void RefusesTheSecretsThatAreEmptyOrShort()
     {
         Support.Field("secrets", () => new ZitadelSealer([]));
         Support.Field("secrets", () => new ZitadelSealer([ZitadelSecret.From("short")]));

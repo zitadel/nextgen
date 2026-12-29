@@ -5,7 +5,7 @@ namespace Zitadel.Auth.Spec;
 public class LoginSpec
 {
     [Fact]
-    public async Task AUserWithoutASessionLogsIn()
+    public async Task LogsAUserWithoutASessionIn()
     {
         await using var app = await App.StartAsync(map: Protect);
         var (response, body) = await app.GetAsync("/orders");
@@ -13,7 +13,7 @@ public class LoginSpec
     }
 
     [Fact]
-    public async Task ALoginNeverReturnsToAnotherSite()
+    public async Task NeverReturnsToAnotherSite()
     {
         await using var app = await App.StartAsync();
         var (response, _) = await app.GetAsync("/auth/login?return_to=https://evil.example.com/");
@@ -21,7 +21,7 @@ public class LoginSpec
     }
 
     [Fact]
-    public async Task ACommandLineToolLogsIn()
+    public async Task LogsACommandLineToolIn()
     {
         await using var app = await App.StartAsync();
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));

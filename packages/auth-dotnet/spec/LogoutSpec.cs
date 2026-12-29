@@ -5,7 +5,7 @@ namespace Zitadel.Auth.Spec;
 public class LogoutSpec
 {
     [Fact]
-    public async Task LogoutEndsTheSessionInTheApplicationAndAtTheServer()
+    public async Task EndsTheSessionInTheApplicationAndAtTheServer()
     {
         await using var app = await App.StartAsync(map: Protect);
         await app.GetAsync("/orders");
@@ -15,13 +15,19 @@ public class LogoutSpec
     }
 
     [Fact]
-    public async Task ALogoutByALinkOrAStrangeReturnIsRefused()
+    public async Task RefusesALogoutByALink()
     {
         await using var app = await App.StartAsync(map: Protect);
         await app.GetAsync("/orders");
-        foreach (var path in new[] { "/auth/logout", "/auth/logout/callback?state=unknown" })
-            Assert.True((int)(await app.SendAsync(HttpMethod.Get, path, app.Cookies())).StatusCode >= 400, path);
+        Assert.True((int)(await app.SendAsync(HttpMethod.Get, "/auth/logout", app.Cookies())).StatusCode >= 400);
         var (response, body) = await app.GetAsync("/orders");
         Assert.Equal((HttpStatusCode.OK, "ada"), (response.StatusCode, body));
+    }
+
+    [Fact]
+    public async Task RefusesAnAnswerThatNoLogoutOfTheBrowserStarted()
+    {
+        await using var app = await App.StartAsync(map: Protect);
+        Assert.True((int)(await app.SendAsync(HttpMethod.Get, "/auth/logout/callback?state=unknown")).StatusCode >= 400);
     }
 }

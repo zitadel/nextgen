@@ -6,14 +6,14 @@ namespace Zitadel.Auth.Spec;
 public class LoopbackSpec
 {
     [Fact]
-    public async Task AToolWhoseBrowserDoesNotOpenIsRefused()
+    public async Task FailsWhenNoBrowserOpens()
     {
         await using var app = await App.StartAsync();
         await Throws(ZitadelErrorCode.LoginRefused, () => new ZitadelLoopbackLogin(app.Auth.Login).LoginAsync(_ => throw new InvalidOperationException("no browser")));
     }
 
     [Fact]
-    public async Task AToolWhoseLoginTheServerRefusesIsRefused()
+    public async Task ReportsALoginThatTheServerRefused()
     {
         await using var app = await App.StartAsync();
         await Throws(ZitadelErrorCode.LoginRefused, () => new ZitadelLoopbackLogin(app.Auth.Login).LoginAsync(address =>

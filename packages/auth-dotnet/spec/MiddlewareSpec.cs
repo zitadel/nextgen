@@ -11,7 +11,14 @@ public class MiddlewareSpec
         web.MapGet("/who", (HttpContext context) => "user=" + context.GetZitadelSession()?.UserId.Value));
 
     [Fact]
-    public async Task TheMiddlewareKeepsTheSessionOfARequest()
+    public async Task ReachesTheHandlerAsAGuest()
+    {
+        await using var app = await Who();
+        Assert.Equal("user=", (await app.GetAsync("/who")).Body);
+    }
+
+    [Fact]
+    public async Task GivesTheSessionToTheApplication()
     {
         await using var app = await Who();
         Assert.Equal("user=", (await app.GetAsync("/who")).Body);
@@ -49,7 +56,7 @@ public class MiddlewareSpec
     }
 
     [Fact]
-    public async Task AnApiGuardLeavesTheBodyToTheHandler()
+    public async Task GuardsAnApiAndLeavesTheBodyToTheHandler()
     {
         await using var app = await Echo();
         var token = Token((await app.GetAsync("/orders")).Response);

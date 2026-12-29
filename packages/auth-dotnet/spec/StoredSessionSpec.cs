@@ -6,7 +6,7 @@ namespace Zitadel.Auth.Spec;
 public class StoredSessionSpec
 {
     [Fact]
-    public async Task AStoredSessionIsGoneAfterLogoutEvenWithTheOldCookie()
+    public async Task IsGoneAfterLogoutEvenWithTheOldCookie()
     {
         await using var app = await App.StartAsync(options: new() { SessionSource = App.Stored() }, map: Protect);
         await app.GetAsync("/orders");
@@ -29,7 +29,7 @@ public class StoredSessionSpec
     }
 
     [Fact]
-    public async Task AStoredSessionTheStoreNoLongerHoldsIsForgotten()
+    public async Task ForgetsASessionThatTheStoreNoLongerHolds()
     {
         await using var app = await App.StartAsync(options: new() { SessionSource = App.Stored() }, map: Protect);
         await app.GetAsync("/orders");

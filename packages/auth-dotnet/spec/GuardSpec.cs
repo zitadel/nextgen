@@ -16,7 +16,7 @@ public class GuardSpec
     }
 
     [Fact]
-    public async Task AServiceIsRefusedWhereOnlyUsersMayCall()
+    public async Task RefusesAServiceWhereOnlyUsersMayCall()
     {
         await using var app = await App.StartAsync(map: (web, auth, _) =>
             web.MapGet("/users", () => Results.NoContent()).RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api),
@@ -25,7 +25,20 @@ public class GuardSpec
     }
 
     [Fact]
-    public async Task AnApiGuardStartsNoLoginForARequestWithoutAToken()
+    public async Task NamesTheScopeThatIsMissing()
+    {
+        await using var app = await App.StartAsync(map: (web, auth, _) =>
+            web.MapGet("/api", () => Results.NoContent()).RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api),
+                callers: [ZitadelPrincipalKind.User, ZitadelPrincipalKind.Service], scopes: [ZitadelScope.From("orders:write")]).Guard()));
+        using var request = new HttpRequestMessage(HttpMethod.Get, app.Url + "/api");
+        request.Headers.TryAddWithoutValidation("authorization", $"Bearer {(await ServiceToken(app)).Reveal()}");
+        using var response = await new HttpClient().SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Contains("scope=\"orders:write\"", string.Join(",", response.Headers.GetValues("www-authenticate")));
+    }
+
+    [Fact]
+    public async Task StartsNoLoginAtAnApiGuard()
     {
         await using var app = await App.StartAsync(map: (web, auth, _) =>
             web.MapGet("/api", () => Results.NoContent()).RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api)).Guard()));
@@ -35,7 +48,7 @@ public class GuardSpec
     }
 
     [Fact]
-    public async Task AnApiAcceptsTheTokenOfTheLogin()
+    public async Task AcceptsTheTokenOfTheLoginAndRefusesOthers()
     {
         var cases = new (string Name, bool Introspect, ZitadelPrincipalKind[]? Callers, string? Role)[]
         {

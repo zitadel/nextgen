@@ -10,7 +10,7 @@ public class ProblemDetailsSpec
         .RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api), problemDetails: problemDetails).Guard()));
 
     [Fact]
-    public async Task ARefusalHasProblemDetails()
+    public async Task IsAProblemDocumentWhenTheApiAsksForIt()
     {
         await using var app = await Api(true);
         var (response, _) = await app.GetAsync("/api");

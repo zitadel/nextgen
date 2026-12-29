@@ -17,7 +17,7 @@ public class RefreshSpec
         (await app.SendAsync(HttpMethod.Get, "/orders", cookies)).StatusCode;
 
     [Fact]
-    public async Task ATokenThatIsDueIsRenewed()
+    public async Task RenewsATokenThatIsDue()
     {
         var (app, faults) = await LoggedIn();
         await using var _ = app;
@@ -26,7 +26,7 @@ public class RefreshSpec
     }
 
     [Fact]
-    public async Task ATokenThatIsNotDueIsKept()
+    public async Task KeepsATokenThatIsNotDue()
     {
         var (app, faults) = await LoggedIn(issuer: "zitadel");
         await using var _ = app;
@@ -35,7 +35,7 @@ public class RefreshSpec
     }
 
     [Fact]
-    public async Task RequestsAtTheSameTimeRenewOnce()
+    public async Task RenewsOnceForParallelRequests()
     {
         var (app, faults) = await LoggedIn();
         await using var _ = app;
@@ -56,7 +56,7 @@ public class RefreshSpec
     }
 
     [Fact]
-    public async Task ARefusedRenewalKeepsACookieSessionWhileItsTokenLasts()
+    public async Task KeepsACookieSessionWhileItsRefusedTokenStillLasts()
     {
         var (app, faults) = await LoggedIn();
         await using var _ = app;
@@ -65,7 +65,7 @@ public class RefreshSpec
     }
 
     [Fact]
-    public async Task ARefusedRenewalEndsACookieSessionAfterItsTokenExpired()
+    public async Task EndsACookieSessionThatCannotBeRenewedAMinuteAfterItsTokenExpired()
     {
         var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
         var (app, faults) = await LoggedIn(new() { Clock = clock });
@@ -76,7 +76,7 @@ public class RefreshSpec
     }
 
     [Fact]
-    public async Task AnOutageAfterTheTokenExpiredAnswersUnavailable()
+    public async Task Answers503DuringAnOutageAfterTheTokenExpired()
     {
         var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
         var (app, faults) = await LoggedIn(new() { Clock = clock });
@@ -87,7 +87,7 @@ public class RefreshSpec
     }
 
     [Fact]
-    public async Task ARefusedTokenThatExpiredRecentlyAsksToTryAgain()
+    public async Task AsksToTryAgainInTheMinuteAfterARefusedTokenExpired()
     {
         var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
         var (app, faults) = await LoggedIn(new() { Clock = clock });
@@ -98,7 +98,7 @@ public class RefreshSpec
     }
 
     [Fact]
-    public async Task AServerOutageKeepsTheSession()
+    public async Task KeepsTheSessionWhenTheServerCannotBeReached()
     {
         var (app, faults) = await LoggedIn();
         await using var _ = app;

@@ -8,7 +8,16 @@ namespace Zitadel.Auth.Spec;
 public class ApiLocalSpec
 {
     [Fact]
-    public async Task AnApiAcceptsTheTokenOfThisApi()
+    public async Task AcceptsATokenForThisApiAndRefusesOneForAnother()
+    {
+        await using var app = await App.StartAsync();
+        var token = await ServiceToken(app);
+        await app.Auth.Resource(ZitadelResourceUrl.From(App.Api)).VerifyAsync(token);
+        await Throws(ZitadelErrorCode.TokenInvalid, () => app.Auth.Resource(ZitadelResourceUrl.From("https://billing.example.com")).VerifyAsync(token));
+    }
+
+    [Fact]
+    public async Task AcceptsAnUnchangedToken()
     {
         await using var app = await App.StartAsync();
         var principal = await app.Auth.Resource(ZitadelResourceUrl.From(App.Api)).VerifyAsync(await ServiceToken(app));
@@ -16,7 +25,7 @@ public class ApiLocalSpec
     }
 
     [Fact]
-    public async Task AnApiRefusesATokenInTheAddress()
+    public async Task RefusesATokenInTheAddress()
     {
         await using var app = await App.StartAsync(map: (web, auth, _) =>
             web.MapGet("/api", () => Results.NoContent()).RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api),
@@ -35,7 +44,7 @@ public class ApiLocalSpec
     }
 
     [Fact]
-    public async Task AnApiRefusesAChangedToken()
+    public async Task RefusesAChangedToken()
     {
         await using var app = await App.StartAsync();
         var resource = app.Auth.Resource(ZitadelResourceUrl.From(App.Api));

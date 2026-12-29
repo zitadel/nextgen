@@ -316,41 +316,35 @@ public class MeTest
     }
     """)!.AsObject();
 
-    [Fact]
-    public async Task MeReadVectors()
+    public static TheoryData<string, string> MeReadRows()
     {
-        var asked = new List<string>();
-        var services = new ZitadelServices(new Stub(r =>
-        {
-            asked.Add(r.RequestUri!.AbsolutePath);
-            return Task.FromResult(Stub.Json("""{"session_id":"s","project_id":"abc","user_id":"ada","user":{}}"""));
-        }));
-        var hosted = new ZitadelHostedSession(ZitadelProjectId.From("abc"), ZitadelSecret.From("x"), services)
-            .ForServer("https://zitadel.example.com", false);
-        var request = new HttpRequestMessage(HttpMethod.Get, "https://app.example.com/");
-        request.Headers.TryAddWithoutValidation("cookie", $"{hosted.CookieNames(null).Own}=tok");
-        var me = hosted.Me((await hosted.ProbeAsync(request)).Session)!;
-        var reads = new Dictionary<string, Func<Task<JsonElement>>>
-        {
-            ["profile"] = () => me.ProfileAsync(),
-            ["userSchema"] = () => me.UserSchemaAsync(),
-            ["sessionDetails"] = () => me.SessionDetailsAsync(),
-            ["sessions"] = () => me.SessionsAsync(),
-            ["passkeys"] = () => me.PasskeysAsync(),
-            ["identityLinks"] = () => me.IdentityLinksAsync(),
-            ["consents"] = () => me.ConsentsAsync(),
-            ["passwordState"] = () => me.PasswordStateAsync(),
-            ["accessTokens"] = () => me.AccessTokensAsync(),
-            ["teams"] = () => me.TeamsAsync(),
-        };
-        var want = HostedData["meReads"]!.AsObject();
-        Assert.Equal(want.Count, reads.Count);
-        foreach (var (name, path) in want)
-        {
-            asked.Clear();
-            await reads[name]();
-            Assert.Equal(path.Text(), asked.Single());
-        }
+        var data = new TheoryData<string, string>();
+        foreach (var (name, path) in HostedData["meReads"]!.AsObject()) data.Add(name, path.Text());
+        return data;
+    }
+
+    private static Task<JsonElement> Read(ZitadelMe me, string name) => name switch
+    {
+        "profile" => me.ProfileAsync(),
+        "userSchema" => me.UserSchemaAsync(),
+        "sessionDetails" => me.SessionDetailsAsync(),
+        "sessions" => me.SessionsAsync(),
+        "passkeys" => me.PasskeysAsync(),
+        "identityLinks" => me.IdentityLinksAsync(),
+        "consents" => me.ConsentsAsync(),
+        "passwordState" => me.PasswordStateAsync(),
+        "accessTokens" => me.AccessTokensAsync(),
+        "teams" => me.TeamsAsync(),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name),
+    };
+
+    [Theory]
+    [MemberData(nameof(MeReadRows))]
+    public async Task ReadsEachMeRead(string name, string path)
+    {
+        var reads = await Reads.StartAsync();
+        await Read(reads.Me, name);
+        Assert.Equal(path, Assert.Single(reads.Calls));
     }
 
     private sealed class Reads
@@ -375,24 +369,23 @@ public class MeTest
     }
 
     [Fact]
-    public async Task MeSendsTheQueryAndTheNamedProject()
+    public async Task NamesTheOtherProjectInThePath()
     {
         var reads = await Reads.StartAsync();
         await reads.Me.SessionsAsync(new Dictionary<string, string> { ["limit"] = "2", ["project_id"] = "other" }, TestContext.Current.CancellationToken);
         Assert.Equal("/api/v1/projects/other/users/me/sessions?limit=2", reads.Calls[0]);
     }
 
-    [Fact]
-    public async Task MeFailsWhenTheServerRefuses()
+    [Theory]
+    [InlineData(401, "server_refused")]
+    [InlineData(502, "server_unavailable")]
+    public async Task MapsEachStatusToItsCode(int status, string code)
     {
-        foreach (var (status, code) in new[] { (401, "server_refused"), (502, "server_unavailable") })
-        {
-            var reads = await Reads.StartAsync();
-            reads.Status = status;
-            await Support.CodeAsync(code, () => reads.Me.ProfileAsync());
-        }
+        var reads = await Reads.StartAsync();
+        reads.Status = status;
+        await Support.CodeAsync(code, () => reads.Me.ProfileAsync());
     }
 
     [Fact]
-    public void MeNeedsASession() => Assert.Null(new ZitadelHostedSession(ZitadelProjectId.From("abc"), ZitadelSecret.From("x"), new ZitadelServices()).Me(null));
+    public void HasNoReadsWithoutOne() => Assert.Null(new ZitadelHostedSession(ZitadelProjectId.From("abc"), ZitadelSecret.From("x"), new ZitadelServices()).Me(null));
 }

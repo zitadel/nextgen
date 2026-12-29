@@ -24,7 +24,7 @@ public class TeamSwitchSpec
     }
 
     [Fact]
-    public async Task AnotherTeamNeedsANewLogin() => Assert.Equal(HttpStatusCode.OK, await Switch("other", needsLogin: true));
+    public async Task NeedsANewLoginForAnotherTeam() => Assert.Equal(HttpStatusCode.OK, await Switch("other", needsLogin: true));
 
     [Fact]
     public async Task TheTeamOfTheSessionNeedsNoNewLogin() => Assert.Equal(HttpStatusCode.OK, await Switch("acme", needsLogin: false));

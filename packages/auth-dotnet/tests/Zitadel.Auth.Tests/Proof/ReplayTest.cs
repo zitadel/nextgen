@@ -13,14 +13,25 @@ public class ReplayTest
     }
 
     [Fact]
-    public async Task ReplayGuard()
+    public async Task AcceptsAValueOnceForEachKind()
     {
         var minute = TimeSpan.FromMinutes(1);
         var guard = new ZitadelReplayGuard(new ZitadelMemoryCache());
         Assert.True(await guard.FirstAsync("a", "v", minute, TestContext.Current.CancellationToken));
         Assert.False(await guard.FirstAsync("a", "v", minute, TestContext.Current.CancellationToken));
         Assert.True(await guard.FirstAsync("b", "v", minute, TestContext.Current.CancellationToken));
-        await Support.CodeAsync("store_unavailable", async () => await new ZitadelReplayGuard(new Down()).FirstAsync("a", "v", minute));
+    }
+
+    [Fact]
+    public async Task FailsClosedWhenTheCacheFails()
+    {
+        await Support.CodeAsync("store_unavailable", async () => await new ZitadelReplayGuard(new Down()).FirstAsync("a", "v", TimeSpan.FromMinutes(1)));
+    }
+
+    [Fact]
+    public async Task FailsClosedWhenTheCacheIsFull()
+    {
+        var minute = TimeSpan.FromMinutes(1);
         var full = new ZitadelReplayGuard(new ZitadelMemoryCache(1));
         Assert.True(await full.FirstAsync("jti", "a", minute, TestContext.Current.CancellationToken));
         await Support.CodeAsync("store_unavailable", async () => await full.FirstAsync("jti", "b", minute));

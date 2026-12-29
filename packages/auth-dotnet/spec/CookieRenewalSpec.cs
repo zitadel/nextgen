@@ -5,7 +5,7 @@ namespace Zitadel.Auth.Spec;
 public class CookieRenewalSpec
 {
     [Fact]
-    public async Task ARenewedSessionIsSavedInTheCookie()
+    public async Task WritesTheRenewedTokensBackToTheCookie()
     {
         await using var app = await App.StartAsync("short", map: Protect);
         await app.GetAsync("/orders");

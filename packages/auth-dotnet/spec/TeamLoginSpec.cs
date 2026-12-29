@@ -20,7 +20,7 @@ public class TeamLoginSpec
         Assert.Contains("urn:zitadel:iam:org:id:acme", await Scope(ZitadelTeamId.From("acme")));
 
     [Fact]
-    public async Task ALoginForATeamGivesASessionOfThatTeam()
+    public async Task GivesASessionOfThatTeam()
     {
         await using var app = await App.StartAsync(map: Spec.Protect);
         var (response, body) = await TeamLogin(app, "acme");
@@ -28,7 +28,7 @@ public class TeamLoginSpec
     }
 
     [Fact]
-    public async Task ALoginForAnotherTeamIsRefused()
+    public async Task IsRefusedWhenTheServerAnswersForAnotherTeam()
     {
         await using var app = await App.StartAsync(map: Spec.Protect);
         var (response, _) = await TeamLogin(app, "other");
@@ -36,5 +36,5 @@ public class TeamLoginSpec
     }
 
     [Fact]
-    public async Task ALoginWithoutATeamAsksForNone() => Assert.DoesNotContain("urn:zitadel:iam:org:id:", await Scope(null));
+    public async Task AsksForNoTeamWhenNoneIsNamed() => Assert.DoesNotContain("urn:zitadel:iam:org:id:", await Scope(null));
 }

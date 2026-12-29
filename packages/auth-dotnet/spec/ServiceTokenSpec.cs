@@ -25,7 +25,7 @@ public class ServiceTokenSpec
     }
 
     [Fact]
-    public async Task AJobWhenTheServerIsDownGetsAnUnavailableError()
+    public async Task FailsWhenTheServerCannotBeReached()
     {
         var faults = new Faults();
         await using var app = await App.StartAsync(options: new() { Http = faults });
