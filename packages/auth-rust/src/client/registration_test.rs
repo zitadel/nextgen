@@ -57,7 +57,7 @@ mod client_document {
     }
 
     #[test]
-    fn lists_the_public_key_of_the_signer() {
+    fn lists_the_public_key_of_a_signer() {
         let signer = crate::testkit::ec_signer();
         let alg = json!(signer.public_key().algorithm());
         let services = crate::testkit::services(
@@ -80,9 +80,9 @@ mod client_document {
     }
 
     #[tokio::test]
-    async fn does_not_apply_without_document_support() {
+    async fn applies_where_the_server_reads_documents() {
         let issuer: ZitadelIssuer = "https://login.example.com".parse().unwrap();
-        let server = ZitadelServerMetadata::new(
+        let mut server = ZitadelServerMetadata::new(
             &issuer,
             Url::parse("https://login.example.com/token").unwrap(),
             Url::parse("https://login.example.com/keys").unwrap(),
@@ -93,6 +93,9 @@ mod client_document {
         )
         .unwrap();
         assert!(document.client(&server).await.unwrap().is_none());
+        server.client_id_metadata_document_supported = true;
+        let client = document.client(&server).await.unwrap().unwrap();
+        assert_eq!(client.client_id.as_str(), "https://a.example.com/oauth/client.json");
     }
 
     #[test]

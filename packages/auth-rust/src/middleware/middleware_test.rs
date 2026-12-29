@@ -229,7 +229,7 @@ async fn after_a_failed_renewal(status: u16) -> Bytes {
 }
 
 #[tokio::test]
-async fn a_refused_renewal_after_expiry_names_no_caller() {
+async fn names_no_caller_after_a_refused_renewal_of_an_expired_token() {
     assert_eq!(after_a_failed_renewal(400).await, "false,false");
 }
 
@@ -569,7 +569,7 @@ mod route_configuration {
     use super::*;
 
     #[tokio::test]
-    async fn a_logout_of_another_site_is_refused() {
+    async fn refuses_a_logout_of_another_site_of_the_same_domain() {
         assert_eq!(logout_with("sec-fetch-site", "cross-site").await, 403);
     }
 
@@ -612,7 +612,7 @@ mod route_configuration {
     }
 
     #[tokio::test]
-    async fn a_bad_callback_is_refused_with_400() {
+    async fn maps_a_bad_callback_to_400() {
         let mut app = App::new(false);
         let response = app
             .route(Method::GET, "/auth/callback?state=x", String::new())
@@ -621,7 +621,7 @@ mod route_configuration {
     }
 
     #[tokio::test]
-    async fn a_refused_login_is_answered_with_403() {
+    async fn answers_a_refused_login_with_403() {
         let mut app = App::new(false);
         let start = app.route(Method::GET, "/auth/login", String::new()).await;
         let location = start.headers()[http::header::LOCATION].to_str().unwrap();
@@ -641,7 +641,7 @@ mod route_configuration {
     }
 
     #[tokio::test]
-    async fn the_login_route_passes_the_hint() {
+    async fn passes_the_login_hint_on() {
         let query = login_query("/auth/login?login_hint=ada%40acme.test").await;
         assert_eq!(values(&query, "login_hint"), ["ada@acme.test"]);
     }
@@ -971,7 +971,7 @@ async fn the_proxied_calls_are_not_probed() {
 }
 
 #[tokio::test]
-async fn refuses_the_session_middleware_behind_a_guard_with_a_different_caller() {
+async fn refuses_two_instances_that_find_different_callers() {
     use crate::dialect::ZitadelDialect as _;
     let mut app = App::new(false);
     app.log_in().await;
@@ -1046,7 +1046,7 @@ async fn ignores_a_session_of_another_user_behind_the_guards_of_two_instances() 
 }
 
 #[tokio::test]
-async fn a_login_guard_does_not_use_the_cookie_next_to_a_valid_token() {
+async fn does_not_use_the_cookie_of_a_login_guard_next_to_a_valid_token() {
     let mut app = App::new(false);
     app.log_in().await;
     let login = app.auth.guards().login().unwrap();
@@ -1150,7 +1150,7 @@ async fn refuses_a_token_of_another_user_behind_the_session_middleware_of_anothe
 }
 
 #[tokio::test]
-async fn a_session_middleware_of_another_instance_does_not_take_the_caller_of_this_one() {
+async fn does_not_take_the_caller_of_this_one() {
     use http_body_util::BodyExt as _;
     let mut app = App::new(false);
     app.log_in().await;

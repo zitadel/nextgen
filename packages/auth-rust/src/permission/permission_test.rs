@@ -61,7 +61,17 @@ mod decide {
     }
 
     #[tokio::test]
-    async fn a_role_in_another_team() {
+    async fn keeps_roles_and_scopes_apart() {
+        let asks = |question: ZitadelQuestion| async move {
+            deciders(None).ask(question).await.unwrap().allowed
+        };
+        assert!(asks(admin()).await);
+        assert!(!asks(ZitadelQuestion::new(ada(), ZitadelScope::new("admin"))).await);
+        assert!(!asks(ZitadelQuestion::new(ada(), ZitadelRole::new("orders:read"))).await);
+    }
+
+    #[tokio::test]
+    async fn looks_at_the_named_team() {
         assert!(!allowed(admin().team(ZitadelTeamId::new("other"))).await);
     }
 
@@ -87,7 +97,7 @@ mod decide {
     }
 
     #[tokio::test]
-    async fn an_action_goes_to_the_application() {
+    async fn gives_an_action_to_the_own_decider() {
         assert!(allowed(edit()).await);
     }
 
@@ -97,7 +107,7 @@ mod decide {
     }
 
     #[tokio::test]
-    async fn ask_refuses_no_answer() {
+    async fn denies_when_a_decider_answers_nothing() {
         let error = deciders(Some(Allow(0))).ask(edit()).await.unwrap_err();
         assert_eq!(error.code(), ZitadelErrorCode::ServerRefused);
     }
@@ -121,13 +131,16 @@ mod decide {
     }
 
     #[tokio::test]
-    async fn an_action_needs_a_decider() {
+    async fn gives_config_invalid_for_a_question_that_nothing_can_answer() {
         let error = deciders(None).ask(edit()).await.unwrap_err();
+        assert_eq!(error.code(), ZitadelErrorCode::ConfigInvalid);
+        let role = ZitadelQuestion::new(ada(), ZitadelRole::new("a")).object(object());
+        let error = deciders(None).ask(role).await.unwrap_err();
         assert_eq!(error.code(), ZitadelErrorCode::ConfigInvalid);
     }
 
     #[tokio::test]
-    async fn the_scope_decider_refuses_a_role() {
+    async fn refuses_a_role_question_to_the_scope_decider() {
         assert!(ZitadelScopeDecider.decide(&[admin()]).await.is_err());
     }
 
@@ -140,11 +153,13 @@ mod decide {
     }
 
     #[tokio::test]
-    async fn empty_names_are_refused() {
+    async fn refuses_empty_names() {
         let action = ZitadelQuestion::new(ada(), ZitadelAction::new(""));
         let named = ZitadelObjectRef::new("document", "");
         let object = ZitadelQuestion::new(ada(), ZitadelAction::new("edit")).object(named);
-        for question in [action, object] {
+        let kind = ZitadelQuestion::new(ada(), ZitadelAction::new("edit"))
+            .object(ZitadelObjectRef::new("", "1"));
+        for question in [action, object, kind] {
             let got = deciders(Some(Allow(1))).ask(question).await;
             assert_eq!(got.unwrap_err().code(), ZitadelErrorCode::ConfigInvalid);
         }

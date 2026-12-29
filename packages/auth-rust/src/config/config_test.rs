@@ -57,8 +57,23 @@ mod from_env {
     use super::*;
 
     #[test]
+    fn reads_every_variable() {
+        let config = read(&full()).unwrap();
+        assert!(config.client_secret.is_none());
+        let web = config.web_login.unwrap();
+        assert_eq!(web.secrets().len(), 2);
+        assert_eq!(web.lifetime().idle, Duration::from_secs(60));
+        assert_eq!(web.lifetime().max, Duration::from_secs(120));
+    }
+
+    #[test]
     fn a_public_client() {
         assert!(read(&full()).unwrap().client_secret.is_none());
+    }
+
+    #[test]
+    fn accepts_complete_web_settings() {
+        assert!(read(&full()).unwrap().web_login.is_some());
     }
 
     #[test]
@@ -79,7 +94,7 @@ mod from_env_names_the_variable {
     use super::*;
 
     #[test]
-    fn a_missing_issuer() {
+    fn names_the_missing_variable_issuer() {
         assert_eq!(field(read(&without("ZITADEL_ISSUER"))), "ZITADEL_ISSUER");
     }
 
@@ -97,7 +112,7 @@ mod from_env_names_the_variable {
     }
 
     #[test]
-    fn an_empty_client_secret() {
+    fn refuses_a_secret_that_is_set_but_empty() {
         assert_eq!(
             field(read(&with("ZITADEL_CLIENT_SECRET", ""))),
             "ZITADEL_CLIENT_SECRET"
@@ -146,7 +161,7 @@ mod from_env_without_a_client {
     }
 
     #[test]
-    fn a_protected_api_needs_no_client_id() {
+    fn needs_no_client_id_to_check_tokens() {
         let config = read(&issuer_only()).unwrap();
         assert_eq!(config.client_id().as_str(), "");
         assert!(!config.is_hosted());
@@ -160,7 +175,7 @@ mod from_env_without_a_client {
     }
 
     #[test]
-    fn a_web_login_needs_a_client_id() {
+    fn refuses_web_settings_without_a_client_id() {
         let mut variables = issuer_only();
         variables.insert(
             "ZITADEL_REDIRECT_URL",
@@ -181,12 +196,12 @@ mod validate_web_login {
     use super::*;
 
     #[test]
-    fn needs_secrets() {
+    fn names_the_missing_variable_secret() {
         assert_eq!(field(read(&without("ZITADEL_SECRET"))), "ZITADEL_SECRET");
     }
 
     #[test]
-    fn needs_an_idle_time() {
+    fn names_the_missing_variable_session_idle() {
         assert_eq!(
             field(read(&without("ZITADEL_SESSION_IDLE"))),
             "ZITADEL_SESSION_IDLE"
@@ -194,20 +209,20 @@ mod validate_web_login {
     }
 
     #[test]
-    fn needs_a_longest_life() {
+    fn names_the_missing_variable_session_max() {
         let got = field(read(&without("ZITADEL_SESSION_MAX")));
         assert_eq!(got, "ZITADEL_SESSION_MAX");
     }
 
     #[test]
-    fn is_off_without_any_setting_of_it() {
+    fn needs_only_two_variables_without_web_login() {
         let mut variables = full();
         variables.retain(|name, _| ["ZITADEL_ISSUER", "ZITADEL_CLIENT_ID"].contains(name));
         assert!(read(&variables).unwrap().web_login.is_none());
     }
 
     #[test]
-    fn needs_a_redirect_address_next_to_the_other_settings() {
+    fn names_the_missing_variable_redirect_url() {
         let got = field(read(&without("ZITADEL_REDIRECT_URL")));
         assert_eq!(got, "ZITADEL_REDIRECT_URL");
     }
@@ -291,13 +306,13 @@ mod with_defaults {
     }
 
     #[test]
-    fn leeway_can_be_zero() {
+    fn keeps_a_leeway_of_0() {
         assert_eq!(config().leeway(Duration::ZERO).leeway, Duration::ZERO);
     }
 
     #[cfg(all(feature = "tokio", feature = "reqwest"))]
     #[test]
-    fn a_leeway_of_5_minutes_is_accepted() {
+    fn keeps_a_leeway_of_5_minutes() {
         let longest = config().leeway(Duration::from_secs(300));
         assert!(ZitadelAuth::builder(longest).build().is_ok());
     }
@@ -316,7 +331,8 @@ mod with_defaults {
     }
 
     #[test]
-    fn return_to_the_root() {
+    fn fills_the_leeway_and_the_return_address() {
+        assert_eq!(config().leeway, Duration::from_secs(60));
         assert_eq!(web().default_return_to, "/");
     }
 
@@ -327,7 +343,7 @@ mod with_defaults {
     }
 
     #[test]
-    fn refuses_a_plain_http_issuer() {
+    fn refuses_a_wrong_issuer() {
         assert_eq!(
             field("http://id.example.com".parse::<ZitadelIssuer>()),
             "issuer"

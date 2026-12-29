@@ -139,7 +139,7 @@ mod service_tokens_are_cached_until_they_expire {
     }
 
     #[tokio::test]
-    async fn a_cancelled_wait_keeps_the_fetch_for_the_other_callers() {
+    async fn rejects_the_cancelled_wait_and_keeps_the_fetch_for_the_other_callers() {
         let app = App::new();
         let source = Arc::new(app.auth.service_tokens(Vec::new(), vec![resource(API)]));
         let cancelled = tokio::spawn({
@@ -231,7 +231,7 @@ mod service_tokens_are_cached_until_they_expire {
 
     /// Other libraries read this value from a shared cache.
     #[tokio::test]
-    async fn the_cache_has_the_shared_format() {
+    async fn has_the_form_and_the_key_that_all_libraries_share() {
         let world = scripted(Some(120));
         world.source.token().await.unwrap();
 
@@ -244,7 +244,7 @@ mod service_tokens_are_cached_until_they_expire {
     }
 
     #[tokio::test]
-    async fn a_token_is_reused_until_30_seconds_before_its_end() {
+    async fn fetches_once_and_again_shortly_before_expiry() {
         let world = scripted(Some(120));
         world.source.token().await.unwrap();
 
@@ -416,7 +416,7 @@ mod access_token_for_another_api {
     }
 
     #[tokio::test]
-    async fn without_a_refresh_token() {
+    async fn needs_a_refresh_token() {
         assert_eq!(code(session(None)).await, "login_required");
     }
 
@@ -726,7 +726,7 @@ async fn bound_tokens_are_not_shared_between_keys() {
 }
 
 #[tokio::test]
-async fn service_tokens_of_two_issuers_are_not_shared() {
+async fn keeps_the_cached_token_of_each_issuer_apart() {
     let clock = ZitadelFixedClock::at(NOW);
     let services = services(Issuing::default(), clock);
     let sealer = ZitadelSealer::new(&[ZitadelSecret::new("s".repeat(32))]).unwrap();
@@ -859,7 +859,7 @@ mod a_revoked_service_token {
     }
 
     #[tokio::test]
-    async fn it_leaves_the_source_and_the_cache() {
+    async fn leaves_the_source_and_the_cache() {
         let world = World::new();
         let (client, _) = client(&world.services);
         let source = world.source(&client);
@@ -879,7 +879,7 @@ mod a_revoked_service_token {
     }
 
     #[tokio::test]
-    async fn it_is_revoked_at_the_server_though_the_cache_fails() {
+    async fn is_revoked_at_the_server_though_the_cache_fails() {
         let world = World::new();
         let (client, _) = client(&world.services);
         let source = world.source(&client);
@@ -895,7 +895,7 @@ mod a_revoked_service_token {
     }
 
     #[tokio::test]
-    async fn it_does_not_stay_in_the_cache_when_it_is_revoked_while_it_is_stored() {
+    async fn does_not_stay_in_the_cache_when_it_is_revoked_while_it_is_stored() {
         let world = World::new();
         let (client, _) = client(&world.services);
         let source = world.source(&client);

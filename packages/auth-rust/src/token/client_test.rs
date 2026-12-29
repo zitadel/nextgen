@@ -61,7 +61,7 @@ mod client_sends_the_token_to_one_origin_only {
     }
 
     #[tokio::test]
-    async fn a_redirect_is_not_followed_with_the_token() {
+    async fn adds_the_token_and_refuses_redirects() {
         let seen = Seen::default();
         let api = "https://api.test/orders".parse().unwrap();
         let client = ZitadelAuthorizedClient::new(seen.clone(), Static, &api).unwrap();
@@ -80,7 +80,7 @@ mod client_sends_the_token_to_one_origin_only {
     }
 
     #[tokio::test]
-    async fn another_host_gets_no_token() {
+    async fn never_sends_the_token_to_another_origin() {
         assert_eq!(sent("https://other.test/").await, "");
     }
 
@@ -154,7 +154,7 @@ fn order(address: &str) -> http::Request<Bytes> {
 }
 
 #[tokio::test]
-async fn client_sends_a_proof_and_the_nonce() {
+async fn learns_the_nonce_sends_the_body_again_and_keeps_the_nonce() {
     let api = Nonces::default();
     let client = proven_client(api.clone());
     let calls = || api.0.lock().unwrap().len();
@@ -174,10 +174,19 @@ async fn client_sends_a_proof_and_the_nonce() {
 }
 
 #[tokio::test]
-async fn a_proof_never_goes_to_another_origin() {
+async fn sends_neither_the_token_nor_a_proof_there() {
     let seen = Seen::default();
     let client = proven_client(seen.clone());
     client.send(order("https://other.test/")).await.unwrap();
     let calls = seen.0.lock().unwrap().clone();
     assert_eq!(calls, [("https://other.test/".to_owned(), String::new())]);
+}
+
+#[tokio::test]
+async fn tries_only_once_more() {
+    let api = Nonces::default();
+    let client = proven_client(api.clone());
+    let response = client.send(order("https://api.test/always")).await.unwrap();
+    assert_eq!(response.status().as_u16(), 401);
+    assert_eq!(api.0.lock().unwrap().len(), 2);
 }

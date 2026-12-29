@@ -60,7 +60,7 @@ mod discover_caches_and_falls_back {
     }
 
     #[tokio::test]
-    async fn keeps_the_openid_document() {
+    async fn reads_the_document_once() {
         let (discovery, transport, _) = found(None);
         twice(&discovery).await;
         assert_eq!(transport.requests().len(), 1);
@@ -68,7 +68,7 @@ mod discover_caches_and_falls_back {
     }
 
     #[tokio::test]
-    async fn falls_back_when_missing() {
+    async fn falls_back_to_the_rfc_8414_address() {
         let (discovery, transport, _) = found(Some(404));
         twice(&discovery).await;
         assert_eq!(transport.requests().len(), 2);
@@ -100,7 +100,7 @@ mod parse_refusals {
     }
 
     #[tokio::test]
-    async fn a_configured_issuer_with_a_trailing_slash() {
+    async fn reports_a_trailing_slash_in_the_configured_issuer_as_a_configuration_error() {
         let body = json!({"issuer": ISSUER});
         let error = read("https://id.example.com/", &body).await.unwrap_err();
         assert_eq!(error.code().as_str(), "config_invalid");
@@ -130,7 +130,7 @@ mod parse_refusals {
     }
 
     #[tokio::test]
-    async fn takes_http_only_on_loopback() {
+    async fn allows_http_only_on_loopback() {
         for (host, accepted) in [
             ("localhost", true),
             ("127.0.0.1", true),
@@ -353,7 +353,7 @@ mod old_copy {
     }
 
     #[tokio::test]
-    async fn is_not_used_after_a_day() {
+    async fn is_not_used_after_24_hours() {
         let (discovery, transport, clock) = expired().await;
         clock.advance(Duration::from_secs(86_400 - 3601));
         transport.answer(503, &json!({}));

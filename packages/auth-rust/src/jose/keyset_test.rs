@@ -29,7 +29,7 @@ mod fixed_key_set {
     use super::*;
 
     #[tokio::test]
-    async fn finds_its_key() {
+    async fn takes_the_key_of_a_fixed_list() {
         fixed().key(Some("a"), "ES256").await.unwrap();
     }
 
@@ -77,7 +77,7 @@ async fn an_unknown_key_id_is_asked_for_also_when_a_key_without_one_matches() {
 }
 
 #[tokio::test]
-async fn a_set_without_keys_is_unavailable() {
+async fn gives_server_unavailable_without_any_key() {
     let transport = ZitadelScriptedTransport::default();
     transport.answer(200, &json!({"keys": []}));
     let set = ZitadelKeySet::remote(url(), services(transport, ZitadelFixedClock::at(1000)));
@@ -251,7 +251,7 @@ fn with_ops(kid: &str, operation: Option<&str>) -> Value {
 }
 
 #[tokio::test]
-async fn a_key_whose_key_ops_lacks_verify_is_skipped() {
+async fn skips_a_key_whose_key_ops_lacks_verify() {
     let transport = ZitadelScriptedTransport::default();
     let keys = [
         with_ops("no", Some("sign")),
@@ -269,7 +269,7 @@ async fn a_key_whose_key_ops_lacks_verify_is_skipped() {
 }
 
 #[tokio::test]
-async fn keys_are_used_for_24_hours_after_their_fetch() {
+async fn uses_the_keys_for_24_hours_after_their_fetch_also_from_the_shared_cache() {
     let transport = ZitadelScriptedTransport::default();
     let clock = ZitadelFixedClock::at(1000);
     let services = services(transport.clone(), clock.clone());
@@ -348,7 +348,7 @@ mod an_answer_without_a_usable_key {
     }
 
     #[tokio::test]
-    async fn in_the_shared_cache_is_not_used() {
+    async fn reads_the_server_when_the_shared_cache_holds_such_a_body() {
         for body in unusable() {
             let transport = ZitadelScriptedTransport::default();
             let mut services = services(transport.clone(), ZitadelFixedClock::at(1000));
@@ -375,7 +375,7 @@ mod key_set_load {
     use super::*;
 
     #[tokio::test]
-    async fn an_unreachable_server() {
+    async fn gives_server_unavailable_when_the_server_cannot_be_reached() {
         let transport = ZitadelScriptedTransport::default();
         transport.fail();
         let set = ZitadelKeySet::remote(url(), services(transport, ZitadelFixedClock::at(1000)));
@@ -383,7 +383,7 @@ mod key_set_load {
     }
 
     #[tokio::test]
-    async fn reads_the_keys() {
+    async fn reads_the_keys_from_the_server() {
         let transport = ZitadelScriptedTransport::default();
         transport.answer(200, &jwks("k1"));
         let set = ZitadelKeySet::remote(
@@ -566,7 +566,7 @@ mod key_set_limits_and_entries {
     }
 
     #[tokio::test]
-    async fn a_null_entry_is_skipped_and_the_other_keys_are_kept() {
+    async fn keeps_the_other_keys_when_one_entry_is_null() {
         let transport = ZitadelScriptedTransport::default();
         let clock = ZitadelFixedClock::at(1000);
         let set = ZitadelKeySet::remote(url(), services(transport.clone(), clock.clone()));
@@ -578,7 +578,7 @@ mod key_set_limits_and_entries {
     }
 
     #[tokio::test]
-    async fn a_failed_first_fetch_is_retried_at_once() {
+    async fn asks_again_at_once_while_it_has_no_key() {
         let transport = ZitadelScriptedTransport::default();
         let clock = ZitadelFixedClock::at(1000);
         let set = ZitadelKeySet::remote(url(), services(transport.clone(), clock.clone()));

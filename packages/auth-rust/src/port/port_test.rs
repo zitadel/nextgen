@@ -25,7 +25,7 @@ mod memory_cache_expires {
     }
 
     #[tokio::test]
-    async fn drops_an_expired_value() {
+    async fn expires_an_entry() {
         let (cache, clock) = cache();
         cache.put("k", Bytes::from("v"), MINUTE).await.unwrap();
         clock.advance(MINUTE);
@@ -37,7 +37,7 @@ mod memory_cache_add_if_absent {
     use super::*;
 
     #[tokio::test]
-    async fn adds_once() {
+    async fn adds_only_if_absent() {
         let (cache, _) = cache();
         assert!(cache.add_if_absent("k", MINUTE).await.unwrap());
         assert!(!cache.add_if_absent("k", MINUTE).await.unwrap());
@@ -65,7 +65,7 @@ mod memory_cache_refuses_when_full {
     }
 
     #[tokio::test]
-    async fn takes_a_new_entry_after_expiry() {
+    async fn frees_expired_entries_before_it_refuses() {
         let (cache, clock) = cache();
         let cache = cache.max_entries(1);
         cache.add_if_absent("a", MINUTE).await.unwrap();
@@ -78,7 +78,7 @@ mod memory_cache_keeps_its_markers {
     use super::*;
 
     #[tokio::test]
-    async fn refuses_a_value_rather_than_evicting_a_marker() {
+    async fn never_evicts_a_marker_to_make_room_for_a_value() {
         let (cache, _) = cache();
         let cache = cache.max_entries(1);
         cache.add_if_absent("a", MINUTE).await.unwrap();
@@ -172,27 +172,31 @@ mod memory_cache_limits_an_owner {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn memory_locker_runs_one_at_a_time() {
-    let locker = ZitadelMemoryLocker::new(ZitadelTokioRuntime, ZitadelSystemClock);
-    let count = Arc::new(AtomicUsize::new(0));
-    let tasks: Vec<_> = (0..50)
-        .map(|_| {
-            let (locker, count) = (locker.clone(), Arc::clone(&count));
-            tokio::spawn(async move {
-                let lease = locker.lock("k", MINUTE, MINUTE).await.unwrap();
-                // Not atomic on purpose: two holders at once lose a count.
-                let seen = count.load(Ordering::SeqCst);
-                tokio::task::yield_now().await;
-                count.store(seen + 1, Ordering::SeqCst);
-                lease.release().await;
+mod memory_locker_runs_one_at_a_time {
+    use super::*;
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn runs_fifty_jobs_of_one_key() {
+        let locker = ZitadelMemoryLocker::new(ZitadelTokioRuntime, ZitadelSystemClock);
+        let count = Arc::new(AtomicUsize::new(0));
+        let tasks: Vec<_> = (0..50)
+            .map(|_| {
+                let (locker, count) = (locker.clone(), Arc::clone(&count));
+                tokio::spawn(async move {
+                    let lease = locker.lock("k", MINUTE, MINUTE).await.unwrap();
+                    // Not atomic on purpose: two holders at once lose a count.
+                    let seen = count.load(Ordering::SeqCst);
+                    tokio::task::yield_now().await;
+                    count.store(seen + 1, Ordering::SeqCst);
+                    lease.release().await;
+                })
             })
-        })
-        .collect();
-    for task in tasks {
-        task.await.unwrap();
+            .collect();
+        for task in tasks {
+            task.await.unwrap();
+        }
+        assert_eq!(count.load(Ordering::SeqCst), 50);
     }
-    assert_eq!(count.load(Ordering::SeqCst), 50);
 }
 
 mod memory_locker_releases_on_failure {
@@ -211,7 +215,7 @@ mod memory_locker_waiter_gives_up {
     use super::*;
 
     #[tokio::test(start_paused = true)]
-    async fn gives_up_while_the_lock_is_held() {
+    async fn gives_try_again_when_the_wait_runs_out() {
         let locker = ZitadelMemoryLocker::new(ZitadelTokioRuntime, ZitadelSystemClock);
         let lease = locker.lock("k", MINUTE, SECOND).await.unwrap();
         assert!(lease.is_held());
@@ -220,7 +224,7 @@ mod memory_locker_waiter_gives_up {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_waiter_that_gives_up_keeps_the_lock_of_the_holder() {
+    async fn keeps_the_lock_after_a_waiter_gives_up_on_timeout() {
         let locker = ZitadelMemoryLocker::new(ZitadelTokioRuntime, ZitadelSystemClock);
         let lease = locker.lock("k", MINUTE, SECOND).await.unwrap();
         let first = locker.lock("k", MINUTE, SECOND).await;
@@ -275,12 +279,12 @@ mod observe {
     }
 
     #[tokio::test]
-    async fn runs_without_a_subscriber() {
+    async fn runs_the_work_unchanged_when_nothing_listens() {
         assert_eq!(run().await, 7);
     }
 
     #[tokio::test]
-    async fn names_the_operation() {
+    async fn publishes_the_operation_to_a_listener() {
         let names = Names::default();
         let guard = tracing::subscriber::set_default(names.clone());
         run().await;
@@ -328,7 +332,7 @@ mod with_defaults {
     }
 
     #[tokio::test]
-    async fn a_passed_timeout_is_kept() {
+    async fn keeps_what_was_passed() {
         let config = ZitadelAuthConfig::new(
             "https://id.example.com".parse().unwrap(),
             "app".parse().unwrap(),

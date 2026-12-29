@@ -62,10 +62,20 @@ mod error_matches_code_and_cause {
         let source = std::error::Error::source(&error).unwrap();
         assert_eq!(source.to_string(), "canceled");
     }
+
+    #[test]
+    fn carries_the_code_the_details_and_the_cause() {
+        let error = canceled();
+        assert_eq!(error.code(), ZitadelErrorCode::ServerUnavailable);
+        let source = std::error::Error::source(&error).unwrap();
+        assert_eq!(source.to_string(), "canceled");
+        let config = ZitadelAuthError::config_invalid("issuer");
+        assert!(matches!(config, ZitadelAuthError::ConfigInvalid { ref field } if field == "issuer"));
+    }
 }
 
 #[test]
-fn error_message_hides_server_description() {
+fn never_puts_the_server_description_into_the_message() {
     let error =
         ZitadelAuthError::server_refused(Some("invalid_grant".into()), Some("code abc123".into()));
     assert!(!error.to_string().contains("abc123"));
@@ -122,7 +132,7 @@ mod codes {
     }
 
     #[test]
-    fn an_unavailable_server_is_temporary() {
+    fn marks_server_unavailable_as_temporary() {
         assert!(ZitadelAuthError::unavailable().is_temporary());
     }
 
@@ -147,7 +157,7 @@ mod code_of {
     }
 
     #[test]
-    fn an_error_of_this_library() {
+    fn reads_the_code_of_an_error_of_this_library_only() {
         let refused = ZitadelAuthError::login_refused("blocked");
         assert_eq!(code(&refused), Some(ZitadelErrorCode::LoginRefused));
     }
@@ -170,12 +180,12 @@ mod problem_write {
     }
 
     #[test]
-    fn refuses_a_success_status() {
+    fn refuses_the_status_200() {
         assert!(ZitadelProblem::new("x", 200).is_err());
     }
 
     #[test]
-    fn refuses_a_status_above_599() {
+    fn refuses_the_status_600() {
         assert!(ZitadelProblem::new("x", 600).is_err());
     }
 
@@ -249,7 +259,7 @@ mod challenge_round_trip {
 }
 
 #[test]
-fn challenge_cannot_inject_header_lines() {
+fn cannot_add_a_header_line_through_the_realm() {
     let header = ZitadelChallenge::bearer()
         .with("realm", "a\r\nX: y")
         .to_string();
@@ -257,7 +267,7 @@ fn challenge_cannot_inject_header_lines() {
 }
 
 #[test]
-fn cannot_add_a_header_line_through_the_error() {
+fn cannot_add_a_header_line() {
     let header = ZitadelChallenge::bearer()
         .with("error", "a\r\nb")
         .to_string();
@@ -265,7 +275,7 @@ fn cannot_add_a_header_line_through_the_error() {
 }
 
 #[test]
-fn parse_challenge_without_bearer() {
+fn reads_only_a_bearer_or_dpop_challenge() {
     assert!(ZitadelChallenge::parse(["Basic realm=\"x\""]).is_none());
 }
 
@@ -361,7 +371,7 @@ fn guard_answers(code: ZitadelErrorCode, want: &Value) {
 }
 
 #[test]
-fn error_vectors() {
+fn has_the_same_codes() {
     let codes = json_errors()
         .pointer("/codes")
         .expect("a section")
@@ -389,7 +399,7 @@ mod challenge_vectors {
     use super::*;
 
     #[test]
-    fn build() {
+    fn builds_each_challenge_vector() {
         for case in json_challenge()
             .pointer("/build")
             .expect("a section")

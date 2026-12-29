@@ -4,7 +4,7 @@ use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::dialect::ZitadelPrincipal;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth::permission::ZitadelSubject;
+use zitadel_auth::permission::{ZitadelAction, ZitadelSubject};
 use zitadel_auth_axum::ZitadelCurrentPrincipal;
 
 use crate::fixture::app;
@@ -57,4 +57,11 @@ async fn answers_a_user_with_the_role_with() {
 
         assert_eq!(response.status(), status, "{role}");
     }
+}
+
+#[tokio::test]
+async fn refuses_an_action_without_a_decision_point() {
+    let app = app("zitadel").await;
+    let action = ZitadelSubject::Action(ZitadelAction::new("read"));
+    assert!(app.auth.guards().permission(action).is_err());
 }
