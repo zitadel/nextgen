@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Session;
 
-use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelServerSessionId;
 use Zitadel\Auth\Identifier\ZitadelSessionId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
-use Zitadel\Auth\Internal\SystemClock;
 
 /**
  * A store and index for tests and development. It lives in one process.
@@ -19,32 +17,27 @@ final class ZitadelMemoryStore implements ZitadelUserSessionStoreInterface, Zita
 
     private const int MAX_RECORDS = 100000;
 
-    /** @var array<string, ZitadelUserSessionRecord> */
+    /** @var array<string, ZitadelUserSessionRecord> the records, oldest inserted first */
     private array $records = [];
 
-    /** @var array<string, array<string, string>> the session ids of each user, oldest first */
+    /** @var array<string, array<string, string>> the session ids of each user, oldest inserted first */
     private array $byUser = [];
-
-    /** @var \SplMinHeap<array{int, string}> the expiry of each stored record, earliest first; stale entries are skipped */
-    private readonly \SplMinHeap $expiries;
-
-    public function __construct()
-    {
-        $this->expiries = new \SplMinHeap();
-    }
 
     #[\Override]
     public function create(ZitadelUserSessionRecord $record): void
     {
         $this->remove($record->id->value);
-        $this->purgeExpired();
-        if (count($this->records) >= self::MAX_RECORDS) {
-            throw new ZitadelStoreUnavailableException('The memory store is full.');
-        }
-        $sessions = $this->byUser[$record->userId->value] ?? [];
-        if (count($sessions) >= self::MAX_PER_USER) {
-            foreach ($sessions as $oldest) {
+        $userId = $record->userId->value;
+        if (count($this->byUser[$userId] ?? []) >= self::MAX_PER_USER) {
+            foreach ($this->byUser[$userId] as $oldest) {
                 $this->remove($oldest);
+
+                break;
+            }
+        }
+        if (count($this->records) >= self::MAX_RECORDS) {
+            foreach ($this->records as $oldest) {
+                $this->remove($oldest->id->value);
 
                 break;
             }
@@ -92,7 +85,7 @@ final class ZitadelMemoryStore implements ZitadelUserSessionStoreInterface, Zita
         }
     }
 
-    /** Stores the record. An update keeps the place of the record in the order of its user. */
+    /** Stores the record. An update adds no index entry: the id is already in the index of its user. */
     private function put(ZitadelUserSessionRecord $record): void
     {
         $id = $record->id->value;
@@ -103,7 +96,6 @@ final class ZitadelMemoryStore implements ZitadelUserSessionStoreInterface, Zita
         }
         $this->records[$id] = $record;
         $this->byUser[$userId][$id] = $id;
-        $this->expiries->insert([$record->expiresAt, $id]);
     }
 
     private function remove(string $id): void
@@ -120,17 +112,6 @@ final class ZitadelMemoryStore implements ZitadelUserSessionStoreInterface, Zita
         unset($this->byUser[$userId][$id]);
         if (($this->byUser[$userId] ?? []) === []) {
             unset($this->byUser[$userId]);
-        }
-    }
-
-    private function purgeExpired(): void
-    {
-        $now = new SystemClock()->now()->getTimestamp();
-        while (!$this->expiries->isEmpty() && $this->expiries->top()[0] <= $now) {
-            [, $id] = $this->expiries->extract();
-            if (isset($this->records[$id]) && $this->records[$id]->expiresAt <= $now) {
-                $this->remove($id);
-            }
         }
     }
 }
