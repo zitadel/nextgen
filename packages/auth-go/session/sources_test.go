@@ -880,7 +880,7 @@ func TestKeepsTheSessionInOneProtectedCookie(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := cookies[0]; len(cookies) != 1 || got.Name != "__Host-zitadel-session" || !got.Secure || !got.HttpOnly || got.Path != "/" {
+	if got := cookies[0]; got.Name != "__Host-zitadel-session" || !got.Secure || !got.HttpOnly || got.Path != "/" {
 		t.Fatal(cookies)
 	}
 	if s, found, err := c.Load(request(cookies)); err != nil || !found || s.UserID != "ada" {

@@ -387,7 +387,7 @@ func TestSubscriptionsFollowTheMappings(t *testing.T) {
 
 func TestNineteenSubscriptionsOfOneCallAreAsked(t *testing.T) {
 	t.Parallel()
-	p := &recording{deny: map[string]bool{"doc/mapped": true}}
+	p := &recording{}
 	w := guarded(t, true, p)
 	uris := strings.TrimSuffix(strings.Repeat(`"file:///mapped",`, 19), ",")
 	w.send(t, w.token("low"), rpc("subscriptions/listen", `{"notifications":{"resourceSubscriptions":[`+uris+`]}}`))

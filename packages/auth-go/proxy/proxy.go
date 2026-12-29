@@ -276,7 +276,7 @@ func (p *ZitadelHostedProxy) peer(r *http.Request) string {
 // isSession reports whether a path names an operation on the sessions of the
 // project, with or without the API prefix.
 func (p *ZitadelHostedProxy) isSession(path, operation string) bool {
-	return strings.TrimPrefix(path, "/api/v1") == "/projects/"+url.PathEscape(string(p.hosted.ProjectID()))+operation
+	return strings.TrimPrefix(path, "/api/v1") == "/projects/"+string(p.hosted.ProjectID())+operation
 }
 
 func (p *ZitadelHostedProxy) needsSecret(r *http.Request, c call) bool {

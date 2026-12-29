@@ -542,14 +542,14 @@ func TestDoesNotAddTheAttributeTwice(t *testing.T) {
 	}
 }
 
-func TestCookiesOnAppLocalhostAreNotSecure(t *testing.T) {
+func TestCookiesOnAppLocalhostAreSecure(t *testing.T) {
 	t.Parallel()
 	insecure := &http.Cookie{Name: "a", Value: "1"}
 	r := get()
 	r.Host = "app.localhost"
 	w := httptest.NewRecorder()
 	guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithCookies(insecure).Write(w, r)
-	if got := w.Result().Cookies(); len(got) != 1 || got[0].Secure {
+	if got := w.Result().Cookies(); len(got) != 1 || !got[0].Secure {
 		t.Error(w.Header())
 	}
 	if insecure.Secure {
