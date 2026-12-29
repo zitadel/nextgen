@@ -74,7 +74,7 @@ def test_Refuses(expression: str) -> None:
         ZitadelCelSubset().evaluate("$" + expression.removeprefix("$"), _INPUT)
 
 
-def test_CoazMappingVectors() -> None:
+def test_AsksTheDecisionPointAsTheSharedMappingSays() -> None:
     [one] = coaz_questions(_FILE["mapping"][COAZ_KEY])
     found = fill_coaz(one, _INPUT)
     assert {
@@ -241,7 +241,7 @@ def test_LetsAPublicToolWithoutAMappingStayOpenNextToADecisionPoint() -> None:
     assert response.status == 200 and b"open" in response.body
 
 
-def test_TakesNineteenSubscriptionsWithTheNotificationsAndTheMappingInTheQuestions() -> None:
+def test_Takes19SubscriptionsWithTheNotificationsAndTheMappingInTheQuestions() -> None:
     policy = Recording()
     world = guarded(policy)
     uris = ["file:///mapped"] * 19
@@ -254,7 +254,7 @@ def test_TakesNineteenSubscriptionsWithTheNotificationsAndTheMappingInTheQuestio
     assert sorted(actions) == sorted(["subscriptions/listen", *["use"] * 19])
 
 
-def test_RefusesTwentySubscriptionsOfOneCallAndAsksNothing() -> None:
+def test_Refuses20SubscriptionsOfOneCallAndAsksNothing() -> None:
     policy = Recording()
     world = guarded(policy)
     before = len(policy.seen)
