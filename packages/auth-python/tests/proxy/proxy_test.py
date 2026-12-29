@@ -285,16 +285,28 @@ def _world(trust: bool = False, peer: str | None = None) -> tuple:
     return call, got
 
 
-def test_ProxyPathVectors() -> None:
+@pytest.mark.parametrize("path", _VECTORS["proxyPaths"]["forwarded"])
+def test_passes_on(path: str) -> None:
     call, got = _world()
-    for path in _VECTORS["proxyPaths"]["forwarded"]:
-        assert call("GET", path).status == 200 and len(got) == 1, path
-    for path in _VECTORS["proxyPaths"]["refused"]:
-        assert call("GET", path).status == 404 and not got, path
+    assert call("GET", path).status == 200 and len(got) == 1
+
+
+@pytest.mark.parametrize("path", _VECTORS["proxyPaths"]["refused"])
+def test_answers_with_404_and_calls_nothing(path: str) -> None:
+    call, got = _world()
+    assert call("GET", path).status == 404 and not got
+
+
+@pytest.mark.parametrize(
+    "path", ["/other", "/__nextgen", "/__nextgen/api%2fv1/x", "/__nextgen/api/v1/%zz"]
+)
+def test_answers_with_404(path: str) -> None:
+    call, got = _world()
+    assert call("GET", path).status == 404 and not got
 
 
 @pytest.mark.parametrize("case", _VECTORS["forwardedFor"], ids=lambda c: c["name"])
-def test_ForwardedForVectors(case: dict) -> None:
+def test_sends_the_chain(case: dict) -> None:
     call, got = _world(case["trust"], case["peer"])
     sent = {"x-forwarded-for": case["sent"]} if case["sent"] else {}
     call("GET", "/__nextgen/api/v1/projects/abc/sessions/me", sent)
@@ -344,19 +356,19 @@ def _cookies(response: Response) -> dict[str, str]:
     return {c.split("=", 1)[0]: c for c in response.headers.get_all("set-cookie")}
 
 
-def test_AnotherIssuerIsRefusedLikeTheServerRefusesIt() -> None:
+def test_answers_as_zitadel_does() -> None:
     response = _custom()[0]("GET", "/__nextgen/oauth/abcd/token")
     assert response.headers.get("cache-control") == "no-store"
     assert b"no authorization server" in response.body
 
 
-def test_TheMetadataOutsideTheReservedPathIsAsked() -> None:
+def test_asks_for_the_metadata_of_the_project() -> None:
     call, got = _custom()
     call("GET", "/.well-known/oauth-authorization-server/__nextgen/oauth/abc")
     assert urlsplit(got[0].url).path == "/.well-known/oauth-authorization-server/oauth/abc"
 
 
-def test_TheServerIsToldHowItWasReached() -> None:
+def test_replaces_what_the_caller_says() -> None:
     call, got = _custom(login_path="/sign-in?lang=de")
     call(
         "GET",
@@ -375,7 +387,7 @@ def test_TheServerIsToldHowItWasReached() -> None:
     assert sent.get("x-zitadel-csrf") == "c"
 
 
-def test_TheLoginPathIsSlashLoginByDefault() -> None:
+def test_tells_zitadel_login() -> None:
     call, got = _custom()
     call("GET", _PROBE)
     assert got[0].headers.get("x-zitadel-login-path") == "/login"
@@ -385,7 +397,7 @@ def test_TheLoginPathIsSlashLoginByDefault() -> None:
     ("trust", "host", "proto"),
     [(False, "app.internal", "http"), (True, "app.example.com", "https")],
 )
-def test_WithoutAFixedAddressTheRequestNamesIt(trust: bool, host: str, proto: str) -> None:
+def test_reads_headers_that_are(trust: bool, host: str, proto: str) -> None:
     call, got = _custom(app=None, trust=trust, per_request=True)
     call("GET", _PROBE, {"x-forwarded-host": "app.example.com", "x-forwarded-proto": "https"})
     sent = got[0].headers
@@ -423,14 +435,14 @@ def test_OtherCallsDoNotGetTheSecret(method: str, path: str, headers: dict[str, 
 
 
 @pytest.mark.parametrize("path", [_EXCHANGE, "/__nextgen/oauth/abc/token"])
-def test_TheAuthorizationOfTheCallerPasses(path: str) -> None:
+def test_keeps_it_on(path: str) -> None:
     call, got = _custom()
     call("POST", path, {"authorization": "Bearer mine", "proxy-authorization": "Basic eA=="})
     assert got[0].headers.get("authorization") == "Bearer mine"
     assert got[0].headers.get("proxy-authorization") is None
 
 
-def test_OnlyTheOwnSessionCookieGoesUp() -> None:
+def test_passes_no_cookie_or_header_that_must_not_reach_zitadel() -> None:
     call, got = _custom()
     cookie = (
         f"{_OWN}=tok; {_SHARED}=planted; __Host-zitadel-session=lib; "
@@ -451,7 +463,7 @@ def test_TheSharedCookieGoesUpWithTheSessionProbeOnly(target: str, want: str | N
     assert got[0].headers.get("cookie") == want
 
 
-def test_TheCookieOfTheServerBecomesTheOneOfTheApplication() -> None:
+def test_renames_it_and_keeps_it_out_of_caches() -> None:
     headers = Headers(
         [
             ("set-cookie", f"{_SHARED}=new; Path=/x; Domain=id.example.com"),
@@ -467,19 +479,19 @@ def test_TheCookieOfTheServerBecomesTheOneOfTheApplication() -> None:
     assert response.headers.get("cache-control") == "private, no-store"
 
 
-def test_AnAnswerWithoutACookieKeepsItsCacheControl() -> None:
+def test_leaves_the_answer_cacheable() -> None:
     headers = Headers({"cache-control": "public, max-age=60"})
     call = _custom(lambda request: Response(200, headers))[0]
     assert call("GET", "/__nextgen/api/v1/x").headers.get("cache-control") == "public, max-age=60"
 
 
-def test_AProbeAnswerThatIsTooLargeIsNotKept() -> None:
+def test_answers_502_and_copies_nothing() -> None:
     call = _custom(lambda request: Response(200, Headers(), b"x" * ((1 << 20) + 1)))[0]
     response = call("GET", _PROBE, {"cookie": f"{_SHARED}=tok"})
     assert (response.status, _cookies(response)) == (502, {})
 
 
-def test_AProbedSharedSessionIsCopied() -> None:
+def test_copies_the_session_and_passes_the_answer_on() -> None:
     call = _custom(lambda request: Response(200, Headers(), _ANSWER))[0]
     response = call("GET", _PROBE, {"cookie": f"{_SHARED}=tok"})
     cookie = _cookies(response)[_OWN]
@@ -496,7 +508,7 @@ def test_AProbedSharedSessionIsCopied() -> None:
         ("DELETE", _PROBE, "abcd", False, False),
     ],
 )
-def test_SigningInOrOutRetiresTheSharedSession(
+def test_handles(
     method: str, path: str, project: str, cleared: bool, revoked: bool
 ) -> None:
     def reply(request: Request) -> Response:
@@ -524,13 +536,13 @@ def test_SigningInOrOutRetiresTheSharedSession(
         ("", None),
     ],
 )
-def test_ARedirectStaysOnTheApplication(to: str, want: str | None) -> None:
+def test_moves_the_redirect(to: str, want: str | None) -> None:
     call = _custom(lambda request: Response(200, Headers({"location": to})))[0]
     response = call("GET", "/__nextgen/idp/google/callback")
     assert response.headers.get("location") == want
 
 
-def test_ASlowServerIsCutOff() -> None:
+def test_answers_502_after_the_time_limit() -> None:
     def reply(request: Request) -> Response:
         raise TimeoutError
 
@@ -544,13 +556,13 @@ def test_OtherPathsAreAnsweredWith404(path: str) -> None:
     assert _custom()[0]("GET", path).status == 404
 
 
-def test_TheExchangeGetsTheSecretForAProjectThatAPathEscapes() -> None:
+def test_adds_it_for_a_project_id_that_a_path_escapes() -> None:
     call, got = _custom(project="a b")
     call("POST", "/__nextgen/api/v1/projects/a%20b/sessions/exchange")
     assert got[0].headers.get("authorization") == "Bearer project-secret"
 
 
-def test_AnUnreachableZitadelIsAnswered502AndALargeBodyWith413() -> None:
+def test_answers_502_when_zitadel_cannot_be_reached_and_413_for_a_large_body() -> None:
     def reply(request: Request) -> Response:
         raise OSError("down")
 
