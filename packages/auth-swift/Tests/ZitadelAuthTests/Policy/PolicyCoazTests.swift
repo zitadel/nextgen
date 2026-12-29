@@ -65,7 +65,7 @@ private func errorOf(_ response: ZitadelHttpResponse) throws -> ZitadelJSON? {
     }
 
     @Test(arguments: [false, true])
-    func answers(_ down: Bool) async throws {
+    func answersWith(_ down: Bool) async throws {
         struct Down: Error {}
         let pdp = Pdp { _, questions in
             if down { throw Down() }
@@ -237,7 +237,7 @@ private func evaluated(_ expression: String) throws -> ZitadelJSON? {
         }
     }
 
-    @Test func refusesTheSharedExpressions() async throws {
+    @Test func refuses() async throws {
         let refused = [
             "token.client_id", "size(token.sub)", "token.sub + 'a'", "other.x", "token",
             "params.arguments.invoiceId.more",
@@ -248,7 +248,7 @@ private func evaluated(_ expression: String) throws -> ZitadelJSON? {
     }
 }
 
-@Test private func CoazMappingVectors() async throws {
+@Test private func asksTheDecisionPointAsTheSharedMappingSays() async throws {
     let mapping: ZitadelJSON = [
         "net.openid.authzen/coaz-mcp": [
             "evaluation": [
