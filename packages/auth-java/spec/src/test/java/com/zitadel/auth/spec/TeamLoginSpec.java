@@ -27,6 +27,18 @@ class TeamLoginSpec {
     }
 
     @Test
+    void aTeamLoginGivesASessionOfThatTeam() {
+        App a = protect(app("zitadel"));
+        a.get("/auth/login?team=acme&return_to=/orders");
+        assertEquals("ada", a.get("/orders").body());
+    }
+
+    @Test
+    void aTeamLoginIsRefusedWhenTheServerAnswersForAnotherTeam() {
+        assertTrue(app("zitadel").get("/auth/login?team=other").status() >= 400);
+    }
+
+    @Test
     void aLoginWithoutATeamAsksForNone() {
         String to = location(ZitadelLoginStartOptions.none());
         assertFalse(to.contains("urn:zitadel:iam:org:id:"), to);
