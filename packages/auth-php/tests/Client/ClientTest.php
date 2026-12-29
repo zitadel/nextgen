@@ -164,15 +164,15 @@ final class ClientTest extends McpTestCase
     /** @return iterable<string, array{string}> */
     public static function refusedAppClientEntryProvider(): iterable
     {
-        yield 'refuses the entry ""' => [''];
-        yield 'refuses the entry "mcp.example.com"' => ['mcp.example.com'];
-        yield 'refuses the entry "http://mcp.example.com"' => ['http://mcp.example.com'];
-        yield 'refuses the entry "ftp://mcp.example.com"' => ['ftp://mcp.example.com'];
-        yield 'refuses the entry "https://mcp.example.com/mcp"' => ['https://mcp.example.com/mcp'];
-        yield 'refuses the entry "https://mcp.example.com?a=1"' => ['https://mcp.example.com?a=1'];
-        yield 'refuses the entry "https://mcp.example.com#a"' => ['https://mcp.example.com#a'];
-        yield 'refuses the entry "https://user@mcp.example.com"' => ['https://user@mcp.example.com'];
-        yield 'refuses the entry "https://*.example.com"' => ['https://*.example.com'];
+        yield 'refuses the entry empty' => [''];
+        yield 'refuses the entry mcp.example.com' => ['mcp.example.com'];
+        yield 'refuses the entry http://mcp.example.com' => ['http://mcp.example.com'];
+        yield 'refuses the entry ftp://mcp.example.com' => ['ftp://mcp.example.com'];
+        yield 'refuses the entry https://mcp.example.com/mcp' => ['https://mcp.example.com/mcp'];
+        yield 'refuses the entry https://mcp.example.com?a=1' => ['https://mcp.example.com?a=1'];
+        yield 'refuses the entry https://mcp.example.com#a' => ['https://mcp.example.com#a'];
+        yield 'refuses the entry https://user@mcp.example.com' => ['https://user@mcp.example.com'];
+        yield 'refuses the entry https://*.example.com' => ['https://*.example.com'];
     }
 
     #[DataProvider('refusedAppClientEntryProvider')]
