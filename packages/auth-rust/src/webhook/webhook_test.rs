@@ -50,7 +50,7 @@ mod verify {
     use super::*;
 
     #[tokio::test]
-    async fn accepts_a_signed_call() {
+    async fn passes_when_one_of_many_signatures_matches() {
         let verifier = guarded(&ZitadelFixedClock::at(10_000)).body_limit(20);
         let good = outcome(&verifier, call("signing", r#"{"a":1}"#, 10_000)).await;
         assert_eq!(good.unwrap(), r#"{"a":1}"#);
@@ -66,7 +66,7 @@ mod verify {
     }
 
     #[tokio::test]
-    async fn replayed_without_a_configured_guard() {
+    async fn refuses_a_repeated_call_without_a_configured_guard() {
         let verifier = verifier(&ZitadelFixedClock::at(10_000));
         let first = outcome(&verifier, call("signing", "{}", 10_000)).await;
         first.unwrap();
@@ -75,7 +75,7 @@ mod verify {
     }
 
     #[tokio::test]
-    async fn replayed_with_the_guard_off() {
+    async fn accepts_a_repeated_call_when_the_guard_is_off() {
         let verifier = verifier(&ZitadelFixedClock::at(10_000)).without_replay_guard();
         let first = outcome(&verifier, call("signing", "{}", 10_000)).await;
         first.unwrap();
@@ -94,12 +94,12 @@ mod verify {
     }
 
     #[tokio::test]
-    async fn just_too_old() {
+    async fn refuses_a_old_call() {
         rejects(call("signing", "{}", 10_000 - 301)).await;
     }
 
     #[tokio::test]
-    async fn tampered() {
+    async fn refuses_a_changed_call() {
         let mut tampered = call("signing", r#"{"a":2}"#, 10_000);
         *tampered.body_mut() = Full::new(Bytes::from_static(br#"{"a":3}"#));
         rejects(tampered).await;
@@ -113,7 +113,7 @@ mod verify {
     }
 
     #[tokio::test]
-    async fn too_large() {
+    async fn refuses_a_too_large_call() {
         let large = format!(r#"{{"a":"{}"}}"#, "x".repeat(30));
         rejects(call("signing", &large, 10_000)).await;
     }
@@ -124,13 +124,48 @@ mod verify {
     }
 
     #[tokio::test]
-    async fn from_the_future() {
+    async fn refuses_a_from_the_future_call() {
         rejects(call("signing", "{}", 10_000 + 301)).await;
     }
 
     #[tokio::test]
-    async fn encrypted_without_a_decrypter() {
+    async fn refuses_a_encrypted_without_a_decrypter_call() {
         rejects(call("signing", "a.b.c.d.e", 10_000)).await;
+    }
+
+    #[tokio::test]
+    async fn returns_the_signed_body() {
+        let verifier = guarded(&ZitadelFixedClock::at(10_000));
+        let body = outcome(&verifier, call("signing", r#"{"a":1}"#, 10_000)).await;
+        assert_eq!(body.unwrap(), r#"{"a":1}"#);
+    }
+
+    #[tokio::test]
+    async fn is_refused_when_none_of_many_signatures_matches() {
+        let mut request = call("signing", "{}", 10_000);
+        request
+            .headers_mut()
+            .insert(SIGNATURE_HEADER, "t=10000,v1=00,v1=ff".parse().unwrap());
+        rejects(request).await;
+    }
+
+    #[tokio::test]
+    async fn refuses_a_repeated_call_and_one_without_a_signature() {
+        let verifier = guarded(&ZitadelFixedClock::at(10_000));
+        outcome(&verifier, call("signing", "1", 10_000)).await.unwrap();
+        let again = outcome(&verifier, call("signing", "1", 10_000)).await;
+        assert_eq!(again, Err("webhook_invalid"));
+        let mut missing = call("signing", "a", 10_000);
+        missing.headers_mut().remove(SIGNATURE_HEADER);
+        let unsigned = outcome(&verifier, missing).await;
+        assert_eq!(unsigned, Err("webhook_invalid"));
+    }
+
+    #[tokio::test]
+    async fn is_refused() {
+        let verifier = verifier(&ZitadelFixedClock::at(1000));
+        let got = outcome(&verifier, call("signing", "plain", 1000)).await;
+        assert_eq!(got, Err("webhook_invalid"));
     }
 
     #[tokio::test]
@@ -147,7 +182,7 @@ mod a_changed_header_is_still_a_replay {
     use super::*;
 
     #[tokio::test]
-    async fn one_more_value() {
+    async fn is_refused_when_the_header_has_one_more_signature() {
         let verifier = guarded(&ZitadelFixedClock::at(1000));
         outcome(&verifier, call("signing", "{}", 1000))
             .await
@@ -201,6 +236,21 @@ async fn answer_to(
 }
 mod encrypted_body {
     use super::*;
+    use crate::testkit::keys;
+
+    #[tokio::test]
+    async fn opens_an_encrypted_body_only_with_a_good_signature_inside() {
+        let (token, keys_good) = signed_user().await;
+        let opened = answer_to(token, keys_good, "a.b.c.d.e").await;
+        assert_eq!(opened, Ok(Bytes::from_static(br#"{"user":"ada"}"#)));
+
+        let (_, keys_other) = signed_user().await;
+        let other = ZitadelJwt::sign(&keys::signer("rsa"), json!({}), &json!({"user": "eve"}))
+            .await
+            .unwrap();
+        let refused = answer_to(other, keys_other, "a.b.c.d.e").await;
+        assert_eq!(refused, Err("webhook_invalid"));
+    }
 
     #[tokio::test]
     async fn opened() {
@@ -232,7 +282,7 @@ mod encrypted_body {
     }
 
     #[tokio::test]
-    async fn keys_not_reachable() {
+    async fn passes_on_that_the_keys_cannot_be_read_now() {
         let (token, _) = signed_user().await;
         let transport = ZitadelScriptedTransport::default();
         transport.fail();
@@ -274,7 +324,7 @@ mod encrypted_body {
     }
 
     #[tokio::test]
-    async fn a_decrypter_refuses_a_body_that_is_not_encrypted() {
+    async fn refuses_a_body_that_is_not_encrypted() {
         let (token, keys) = signed_user().await;
         let got = answer_to(token, keys, r#"{"user":"eve"}"#).await;
         assert_eq!(got, Err("webhook_invalid"));
@@ -323,7 +373,7 @@ mod a_replay_at_the_last_moment_is_refused {
     use super::*;
 
     #[tokio::test]
-    async fn at_the_last_second() {
+    async fn is_refused_at_the_last_moment_of_its_window() {
         replayed_after(120_000).await;
     }
 
