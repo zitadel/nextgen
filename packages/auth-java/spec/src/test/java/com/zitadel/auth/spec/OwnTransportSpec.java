@@ -11,8 +11,9 @@ class OwnTransportSpec {
     @Test
     void carriesEveryCallToTheServer() {
         var counting = new Faults();
-        app("zitadel", ZitadelAuthOptions.builder().http(counting)).auth.ready();
-        assertTrue(counting.calls.get() > 0);
+        App a = protect(app("zitadel", ZitadelAuthOptions.builder().http(counting)));
+        a.get("/orders");
+        assertTrue(counting.tokens.get() > 0);
     }
 
     @Test
