@@ -147,8 +147,9 @@ func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle)
 
 func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (service.BuildReleaseInput, error) {
 	input := service.BuildReleaseInput{
-		ProjectID: projectID,
-		GitDirty:  req.GitDirty.Or(false),
+		ProjectID:     projectID,
+		BaseReleaseID: string(req.BaseReleaseID.Value),
+		GitDirty:      req.GitDirty.Or(false),
 	}
 	if message, ok := req.Message.Get(); ok {
 		input.Message = &message

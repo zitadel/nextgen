@@ -698,6 +698,8 @@ var operationRolesSessionCookie = map[string][]string{
 	AcceptInvitationOperation:                      []string{},
 	AddPlatformOriginOperation:                     []string{},
 	AddProjectOriginOperation:                      []string{},
+	BuildPlatformReleaseOperation:                  []string{},
+	BuildReleaseOperation:                          []string{},
 	CancelInvitationOperation:                      []string{},
 	CompleteMyPasskeyRegistrationOperation:         []string{},
 	CompleteMyPlatformPasskeyRegistrationOperation: []string{},

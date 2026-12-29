@@ -1,9 +1,10 @@
 /**
  * Zitadel as a person who signed in to it calls it: who they are, their teams and projects, and the
- * code that runs when they sign up. Console signs people up with it.
+ * code that runs when they sign up. Console is built with it.
  *
  * It covers the people, teams and projects of Zitadel itself, the ones Console shows. The users of
- * your own app live inside one of those projects, and are not signed up with it.
+ * your own app live inside one of those projects: `signup` sets what they are asked for when they
+ * sign up to it.
  *
  * @module
  */
@@ -15,6 +16,15 @@ import {
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import { TeamNotFirstError } from "@zitadel/api/generated/errors";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
+
+import {
+  getSignupRules,
+  type SignupChange,
+  type SignupRules,
+  updateSignupRules,
+} from "./signup-rules.js";
+
+export type { SignupChange, SignupField, SignupRules } from "./signup-rules.js";
 
 /**
  * The person who is signed in.
@@ -126,6 +136,38 @@ export interface Zitadel {
      */
     create(project: { name: string; team: Pick<ZitadelTeam, "id"> }): Promise<ZitadelOwnedProject>;
   };
+  /**
+   * What signing up to a project takes: what the form asks for, and the password rules. The project
+   * needs a first `zitadel deploy`.
+   */
+  signup: {
+    /**
+     * Reads the rules that are live.
+     *
+     * @param project - The project people sign up to.
+     * @returns Everything the sign-up form asks for, and the password rules.
+     */
+    get(project: Pick<ZitadelOwnedProject, "id">): Promise<SignupRules>;
+    /**
+     * Changes the rules and makes them live at once, on the project's primary origins. Everything
+     * the change doesn't name stays. People who signed up before are not asked again.
+     *
+     * Two changes at once don't overwrite each other: the later one is refused with `dep.conflict`,
+     * so run it again.
+     *
+     * @param project - The project people sign up to. The person must be an admin of it.
+     * @param change - What to change.
+     *
+     * @example
+     * ```ts
+     * await zitadel.signup.update(project, {
+     *   ask: { company_name: { type: "string", required: true } },
+     *   password: { minLength: 12 },
+     * });
+     * ```
+     */
+    update(project: Pick<ZitadelOwnedProject, "id">, change: SignupChange): Promise<void>;
+  };
 }
 
 /**
@@ -173,6 +215,10 @@ export function createZitadel(options: ZitadelOptions): Zitadel {
         const project = await createProject(client, { name, team_id: team.id }, init);
         return { id: project.id, name: project.name };
       },
+    },
+    signup: {
+      get: ({ id }) => getSignupRules(client, id, init),
+      update: ({ id }, change) => updateSignupRules(client, id, change, init),
     },
   };
 }

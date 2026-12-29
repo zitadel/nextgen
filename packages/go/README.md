@@ -47,6 +47,43 @@ and is not run for that person again, so let them create what is missing.
 Whoever creates a team is its admin. `Person.Name` is never empty. The token
 needs the scopes `user.read`, `team.read`, `team.write` and `project.write`.
 
+## What sign-up asks for
+
+`Client.Signup` changes what people are asked for when they sign up to a
+project, and its password rules. The project is one of your own, whose app has
+users, or any other you are an admin of. The change is live when `Update`
+returns: the sign-up form shows the new field at once, and nothing has to be
+restarted.
+
+```go
+client, err := zitadel.New("https://zitadel.example.com", token)
+if err != nil {
+	return err
+}
+project := zitadel.Project{ID: "proj_123"}
+
+err = client.Signup.Update(ctx, project, zitadel.SignupRules{
+	Ask:      map[string]*zitadel.SignupField{"company_name": {Type: "string", Required: true}},
+	Password: zitadel.PasswordRules{MinLength: 12},
+})
+
+rules, err := client.Signup.Get(ctx, project)
+```
+
+Only what you name changes. A field you name is replaced as a whole, and `nil`
+stops asking for it. Answers are stored on the user under the field's name, and
+stay when you stop asking. People who signed up before are not asked again.
+
+`token` is an access token of an admin of the project, or the project secret. An
+access token needs the scopes `deployment.read`, `flow_definition.read`,
+`schema.read` and `policy.read`, and to change something `release.write`,
+`deployment.write` and the `write` scope of what changes: `schema.write` and
+`flow_definition.write` for fields, `policy.write` for the password.
+
+The project needs a first `zitadel deploy`. When its configuration is kept as
+files in `.zitadel/`, change the files instead: the next `zitadel deploy` puts
+back what they say.
+
 ## Every operation
 
 ```go

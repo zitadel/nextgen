@@ -50,7 +50,10 @@ type BuildFlowDefinition struct {
 
 // BuildReleaseInput is the decoded bundle plus metadata for Build.
 type BuildReleaseInput struct {
-	ProjectID       string
+	ProjectID string
+	// BaseReleaseID, when set, names a release of the project the build starts
+	// from: it pins what that release pins, except what the bundle carries.
+	BaseReleaseID   string
 	Schemas         []BuildSchema
 	FlowDefinitions []BuildFlowDefinition
 	IDPs            []BuildIDP
@@ -164,7 +167,19 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			return err
 		}
 
-		preparedFlows, err := s.prepareBundleFlows(ctx, stmts, input, schemaByHandle, failures)
+		content, err := s.baseContent(ctx, stmts, input, schemaByHandle, preparedIDPs, preparedApplications)
+		if err != nil {
+			return err
+		}
+		schemas := maps.Clone(schemaByHandle)
+		for _, schema := range content.Schemas {
+			schemas[*schema.ObjectType] = schema
+		}
+		flowNames := bundleFlowNames(input.FlowDefinitions)
+		for _, flow := range content.FlowDefinitions {
+			flowNames[flow.Name] = true
+		}
+		preparedFlows, err := s.prepareBundleFlows(ctx, stmts, input, schemas, flowNames, failures)
 		if err != nil {
 			return err
 		}
@@ -178,7 +193,6 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			return failures
 		}
 
-		content := domain.ReleaseContent{}
 		for i, prepared := range preparedSchemas {
 			var schema *domain.JSONSchema
 			var err error
@@ -289,6 +303,50 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		return nil, domain.ErrInternal(err).WithMessage("failed to build release")
 	}
 	return out, nil
+}
+
+// baseContent reads what the release starts from: the resources of the base
+// release, without those the bundle carries. It is empty without a base.
+func (s *releaseService) baseContent(
+	ctx context.Context,
+	stmts AllStatements,
+	input BuildReleaseInput,
+	schemas map[string]*domain.JSONSchema,
+	idps []preparedIDP,
+	applications []preparedApplication,
+) (domain.ReleaseContent, error) {
+	if input.BaseReleaseID == "" {
+		return domain.ReleaseContent{}, nil
+	}
+	base, err := getRelease(ctx, stmts, input.ProjectID, input.BaseReleaseID)
+	if err != nil {
+		return domain.ReleaseContent{}, err
+	}
+	flows := bundleFlowNames(input.FlowDefinitions)
+	var kept []CreateReleasePointer
+	for _, pointer := range base.Pointers {
+		var carried bool
+		switch pointer.Kind {
+		case domain.ReleasePointerKindSchema:
+			_, carried = schemas[pointer.Handle]
+		case domain.ReleasePointerKindFlowDefinition:
+			carried = flows[pointer.Handle]
+		case domain.ReleasePointerKindIDP:
+			carried = slices.ContainsFunc(idps, func(idp preparedIDP) bool { return idp.slug == pointer.Handle })
+		case domain.ReleasePointerKindApplication:
+			carried = slices.ContainsFunc(applications, func(app preparedApplication) bool { return app.doc.Slug == pointer.Handle })
+		case domain.ReleasePointerKindPolicy:
+			carried = slices.ContainsFunc(input.Policies, func(policy BuildPolicy) bool { return policy.Name == pointer.Handle })
+		case domain.ReleasePointerKindBranding:
+			carried = input.Branding != nil
+		case domain.ReleasePointerKindOauth:
+			carried = input.OAuth != nil
+		}
+		if !carried {
+			kept = append(kept, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
+		}
+	}
+	return s.loadContent(ctx, stmts, input.ProjectID, kept)
 }
 
 func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
@@ -449,9 +507,9 @@ func (s *releaseService) prepareBundleFlows(
 	stmts AllStatements,
 	input BuildReleaseInput,
 	bundleSchemas map[string]*domain.JSONSchema,
+	bundleFlows map[string]bool,
 	failures *BundleValidationError,
 ) ([]*domain.FlowDefinition, error) {
-	bundleFlows := bundleFlowNames(input.FlowDefinitions)
 	prepared := make([]*domain.FlowDefinition, 0, len(input.FlowDefinitions))
 	for _, flow := range input.FlowDefinitions {
 		if shapeFailed(failures, domain.ReleasePointerKindFlowDefinition, flow.Index) {

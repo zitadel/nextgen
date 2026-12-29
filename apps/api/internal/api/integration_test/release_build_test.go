@@ -429,3 +429,62 @@ func indexOfKind(pointers []api.ReleasePointer, kind api.ReleasePointerKind) int
 	}
 	return 0
 }
+
+// A build that names a base release pins what that release pins, except what
+// the bundle carries, so one changed resource takes a bundle with that one.
+func TestBuildReleaseFromABaseRelease(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+
+	build := func(base string, bundle api.ConfigurationBundle) api.Release {
+		t.Helper()
+		request := &api.BuildReleaseRequest{Bundle: bundle}
+		if base != "" {
+			request.BaseReleaseID = api.NewOptReleaseID(api.ReleaseID(base))
+		}
+		resp, err := client.BuildRelease(t.Context(), request, api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.BuildReleaseCreated{}, resp, helpers.MustMarshal(t, resp))
+		return api.Release(*resp.(*api.BuildReleaseCreated))
+	}
+	pins := func(release api.Release) map[string]string {
+		byHandle := map[string]string{}
+		for _, pointer := range release.Pointers {
+			byHandle[string(pointer.Kind)+"/"+pointer.Handle] = pointer.RevisionID
+		}
+		return byHandle
+	}
+	template := `<zl-page-shell>{% mandatory_gates %}</zl-page-shell>`
+
+	base := build("", api.ConfigurationBundle{
+		FlowDefinitions: []api.FlowDefinition{newFlowDefinitionFixture("base-login", "human-user")},
+		Branding:        api.NewOptBranding(api.Branding{LiquidTemplate: api.NewOptString(template)}),
+	})
+	basePins := pins(base)
+
+	changed := pins(build(string(base.ID), api.ConfigurationBundle{
+		Branding: api.NewOptBranding(api.Branding{
+			LiquidTemplate: api.NewOptString(`<main>` + template + `</main>`),
+		}),
+	}))
+	require.Len(t, changed, len(basePins))
+	for handle, revision := range basePins {
+		if handle == "branding/default" {
+			assert.NotEqual(t, revision, changed[handle], "the bundle's branding replaces the base's")
+			continue
+		}
+		assert.Equal(t, revision, changed[handle], handle)
+	}
+
+	resp, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+		Bundle:        api.ConfigurationBundle{Branding: api.NewOptBranding(api.Branding{LiquidTemplate: api.NewOptString(template)})},
+		BaseReleaseID: api.NewOptReleaseID("rel_unknown"),
+	}, api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)})
+	require.NoError(t, err)
+	assert.IsType(t, &api.BuildReleaseNotFound{}, resp, helpers.MustMarshal(t, resp))
+}

@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -270,7 +269,7 @@ func TestOAuthPlatformIssuerMetadata(t *testing.T) {
 	// The platform release is the server's own, as a start deploys it.
 	deployPlatform := func(oauthEnabled bool) {
 		t.Helper()
-		require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL, time.Now(),
+		require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL,
 			helpers.ConsoleOrigin, platformbootstrap.OAuth{Enabled: oauthEnabled}, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t)))
 	}
 	deployPlatform(false)

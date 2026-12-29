@@ -80,4 +80,4 @@ export const csrf = new SessionCsrf(apiOrigin);
 export const api = createZitadelApi(getClient(project).with({ fetch: platformPaths(csrf.fetch) }));
 
 /** Zitadel as the signed-in person, through the SDK an app would use. */
-export const zitadel = createZitadel({ url: apiBase, fetch: csrf.fetch });
+export const zitadel = createZitadel({ url: apiBase, fetch: platformPaths(csrf.fetch) });

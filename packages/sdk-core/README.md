@@ -54,6 +54,42 @@ rejects and is not run for that person again, so let them create what is missing
 Whoever creates a team is its admin. `person.name` is never empty. The token
 needs the scopes `user.read`, `team.read`, `team.write` and `project.write`.
 
+## What sign-up asks for
+
+`signup` changes what people are asked for when they sign up to a project, and
+its password rules. The project is one of your own, whose app has users, or any
+other you are an admin of. The change is live when `update` resolves: the
+sign-up form shows the new field at once, and nothing has to be restarted.
+
+```ts
+import { createZitadel } from "@zitadel/sdk-core/zitadel";
+
+const zitadel = createZitadel({ url: "https://zitadel.example.com", token });
+const project = { id: "proj_123" };
+
+await zitadel.signup.update(project, {
+  ask: { company_name: { type: "string", required: true } },
+  password: { minLength: 12 },
+});
+
+const { ask, password } = await zitadel.signup.get(project);
+```
+
+Only what you name changes. A field you name is replaced as a whole, and `null`
+stops asking for it: `ask: { company_name: null }`. Answers are stored on the
+user under the field's name, and stay when you stop asking. People who signed
+up before are not asked again.
+
+`token` is an access token of an admin of the project, or the project secret. An
+access token needs the scopes `deployment.read`, `flow_definition.read`,
+`schema.read` and `policy.read`, and to change something `release.write`,
+`deployment.write` and the `write` scope of what changes: `schema.write` and
+`flow_definition.write` for fields, `policy.write` for the password.
+
+The project needs a first `zitadel deploy`. When its configuration is kept as
+files in `.zitadel/`, change the files instead: the next `zitadel deploy` puts
+back what they say.
+
 ## How JWT verification works
 
 This is the canonical description of the verification pipeline every SDK

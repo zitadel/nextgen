@@ -112,7 +112,7 @@ func (s *releaseService) Create(ctx context.Context, input CreateReleaseInput) (
 	ctx, end := startSpan(ctx, "ReleaseService.Create")
 	defer end(&err)
 
-	content, err := s.loadContent(ctx, input.ProjectID, input.Pointers)
+	content, err := s.loadContent(ctx, s.v2Pool.Statements(), input.ProjectID, input.Pointers)
 	if err != nil {
 		return nil, err
 	}
@@ -351,8 +351,7 @@ func (s *releaseService) getByContentHash(ctx context.Context, projectID, conten
 
 // loadContent reads each requested revision from the project; its handle
 // comes from the revision itself.
-func (s *releaseService) loadContent(ctx context.Context, projectID string, requested []CreateReleasePointer) (domain.ReleaseContent, error) {
-	stmts := s.v2Pool.Statements()
+func (s *releaseService) loadContent(ctx context.Context, stmts AllStatements, projectID string, requested []CreateReleasePointer) (domain.ReleaseContent, error) {
 	var content domain.ReleaseContent
 	for _, pointer := range requested {
 		switch pointer.Kind {

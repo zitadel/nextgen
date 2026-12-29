@@ -35,6 +35,9 @@ post:
     in the bundle nor in the project answers `rel.unresolved_reference`,
     naming the pointer and the handle. Add the missing resource to the bundle.
 
+    With `base_release_id`, the build starts from that release and the bundle
+    carries only what changes.
+
     Building writes revisions, so besides `release.write` it needs the write
     scope of every kind the bundle carries a resource of: `schema.write`,
     `flow_definition.write`, `branding.write`, `connection.write`,
@@ -54,6 +57,7 @@ post:
   security:
     - oauth2:
         - release.write
+    - sessionCookie: []
   requestBody:
     required: true
     content:

@@ -92,6 +92,8 @@ type Handler interface {
 	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 	// Add the missing resource to the bundle.
 	//
+	// With `base_release_id`, the build starts from that release and the bundle carries only what changes.
+	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
 	// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
@@ -133,6 +135,8 @@ type Handler interface {
 	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 	// Add the missing resource to the bundle.
+	//
+	// With `base_release_id`, the build starts from that release and the bundle carries only what changes.
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,

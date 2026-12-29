@@ -17674,6 +17674,7 @@ func (*BuildReleaseCreated) buildReleaseRes() {}
 type BuildReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  BuildReleaseForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
@@ -17684,10 +17685,16 @@ type BuildReleaseForbiddenType string
 
 // Possible values for BuildReleaseForbiddenType.
 const (
+	AuthCsrfInvalidBuildReleaseForbidden       BuildReleaseForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchBuildReleaseForbidden   BuildReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientBuildReleaseForbidden BuildReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedBuildReleaseForbidden   BuildReleaseForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthCsrfInvalid reports whether BuildReleaseForbidden is AuthCsrfInvalid.
+func (s BuildReleaseForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidBuildReleaseForbidden
+}
 
 // IsAuthProjectMismatch reports whether BuildReleaseForbidden is AuthProjectMismatch.
 func (s BuildReleaseForbidden) IsAuthProjectMismatch() bool {
@@ -17702,6 +17709,27 @@ func (s BuildReleaseForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether BuildReleaseForbidden is RelPermissionDenied.
 func (s BuildReleaseForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedBuildReleaseForbidden
+}
+
+// SetAuthCsrfInvalid sets BuildReleaseForbidden to AuthCsrfInvalid.
+func (s *BuildReleaseForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidBuildReleaseForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if BuildReleaseForbidden is AuthCsrfInvalid.
+func (s BuildReleaseForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidBuildReleaseForbidden returns new BuildReleaseForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidBuildReleaseForbidden(v AuthCsrfInvalid) BuildReleaseForbidden {
+	var s BuildReleaseForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthProjectMismatch sets BuildReleaseForbidden to AuthProjectMismatch.
@@ -17977,6 +18005,10 @@ func (*BuildReleaseOK) buildReleaseRes() {}
 // Ref: #
 type BuildReleaseRequest struct {
 	Bundle ConfigurationBundle `json:"bundle"`
+	// The release of the project to start from. The new release pins what that one pins, except the
+	// resources the bundle carries, so changing one resource takes a bundle with that one. Omitted, the
+	// release pins the bundle and what it references.
+	BaseReleaseID OptReleaseID `json:"base_release_id"`
 	// A short summary of what the release changes, analogous to a git commit message. Recorded on the
 	// release and shown when listing releases.
 	Message OptString `json:"message"`
@@ -17990,6 +18022,11 @@ type BuildReleaseRequest struct {
 // GetBundle returns the value of Bundle.
 func (s *BuildReleaseRequest) GetBundle() ConfigurationBundle {
 	return s.Bundle
+}
+
+// GetBaseReleaseID returns the value of BaseReleaseID.
+func (s *BuildReleaseRequest) GetBaseReleaseID() OptReleaseID {
+	return s.BaseReleaseID
 }
 
 // GetMessage returns the value of Message.
@@ -18010,6 +18047,11 @@ func (s *BuildReleaseRequest) GetGitDirty() OptBool {
 // SetBundle sets the value of Bundle.
 func (s *BuildReleaseRequest) SetBundle(val ConfigurationBundle) {
 	s.Bundle = val
+}
+
+// SetBaseReleaseID sets the value of BaseReleaseID.
+func (s *BuildReleaseRequest) SetBaseReleaseID(val OptReleaseID) {
+	s.BaseReleaseID = val
 }
 
 // SetMessage sets the value of Message.

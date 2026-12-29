@@ -1,16 +1,13 @@
 import { createFileRoute, useLoaderData, useRouter } from "@tanstack/react-router";
 import { SlidersHorizontal } from "lucide-react";
 
-import { api } from "@/api/zitadel";
+import { api, zitadel } from "@/api/zitadel";
 import { DETAIL_STACK } from "@/components/detail-page";
 import { RenameCard } from "@/components/rename-card";
 import { livePrimaryDeployment } from "@/features/deployments/deployment";
-import { readDeployedPasswordPolicy, readOriginIssuers } from "@/features/project-settings/api";
+import { readOriginIssuers } from "@/features/project-settings/api";
 import { ProjectOrigins } from "@/features/project-settings/components/project-origins";
-import {
-  type PasswordPolicyRead,
-  ProjectPolicies,
-} from "@/features/project-settings/components/project-policies";
+import { ProjectSignup } from "@/features/project-settings/components/project-signup";
 import { ProjectVariables } from "@/features/project-settings/components/project-variables";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { describeError } from "@/lib/api-error";
@@ -18,7 +15,7 @@ import { describeError } from "@/lib/api-error";
 /**
  * Project Settings → General (Vercel's name for it; Overview is the project's
  * landing, D35): the project's name, its origins, its variables and secrets
- * and its policies. The project and its origins come from the Settings layout
+ * and what signing up to it takes. The project and its origins come from the Settings layout
  * (`route.tsx`), which draws the header; this page reads the rest.
  */
 export const Route = createFileRoute("/_authed/project/general")({
@@ -30,35 +27,26 @@ export const Route = createFileRoute("/_authed/project/general")({
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {
     const projectId = requireProjectScope(deps.project);
-    // Read once: the password policy and the issuers both come from what the
-    // primary origins serve now.
-    const live = livePrimaryDeployment(projectId);
-    const [variables, passwordPolicy, issuers] = await Promise.all([
+    const [variables, signup, issuers] = await Promise.all([
       // No kind: every name with its value per kind, which is what the table
       // shows side by side.
       api.listVariables(projectId),
-      // The password policy the primary origins enforce, which is the one
-      // their release pins rather than the newest published revision.
-      // Read-only, so a failed read costs the card its row, not the page its
-      // editable sections.
-      readDeployedPasswordPolicy(projectId, live).then(
-        (read): PasswordPolicyRead => read ?? { deployed: false },
-        (cause): PasswordPolicyRead => ({
-          error: describeError(cause, "The password policy could not be read."),
-        }),
-      ),
+      // A failed read costs the card its rows, not the page its other sections.
+      zitadel.signup.get({ id: projectId }).catch((cause: unknown) => ({
+        error: describeError(cause, "What sign-up asks for could not be read."),
+      })),
       // What each primary origin answers as an OAuth issuer. A failed read
       // costs the origin rows their issuer, not the page.
-      readOriginIssuers(projectId, live),
+      readOriginIssuers(projectId, livePrimaryDeployment(projectId)),
     ]);
-    return { variables, passwordPolicy, issuers };
+    return { variables, signup, issuers };
   },
   component: ProjectGeneral,
 });
 
 function ProjectGeneral() {
   const { project } = useLoaderData({ from: "/_authed/project" });
-  const { variables, passwordPolicy, issuers } = Route.useLoaderData();
+  const { variables, signup, issuers } = Route.useLoaderData();
   const router = useRouter();
   const reload = () => void router.invalidate();
 
@@ -82,7 +70,13 @@ function ProjectGeneral() {
         onChanged={reload}
       />
       <ProjectVariables variables={variables} />
-      <ProjectPolicies password={passwordPolicy} />
+      <ProjectSignup
+        rules={signup}
+        onChange={async (change) => {
+          await zitadel.signup.update(project, change);
+          await router.invalidate();
+        }}
+      />
     </div>
   );
 }

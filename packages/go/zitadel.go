@@ -3,8 +3,9 @@
 // up.
 //
 // It covers the people, teams and projects of Zitadel itself, the ones the
-// console shows. The users of your own app live inside one of those projects,
-// and are not signed up with it. Package api is the client for every operation.
+// console shows. The users of your own app live inside one of those projects:
+// Client.Signup sets what they are asked for when they sign up to it. Package
+// api is the client for every operation.
 package zitadel
 
 import (
@@ -76,6 +77,7 @@ func (e *Error) Error() string { return e.Code + ": " + e.Message }
 type Client struct {
 	Teams    *Teams
 	Projects *Projects
+	Signup   *SignupSettings
 	api      *api.Client
 }
 
@@ -87,7 +89,7 @@ func New(url, token string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{Teams: &Teams{api: client}, Projects: &Projects{api: client}, api: client}, nil
+	return &Client{Teams: &Teams{api: client}, Projects: &Projects{api: client}, Signup: &SignupSettings{api: client}, api: client}, nil
 }
 
 type personToken string
@@ -203,7 +205,7 @@ func OnSignup(handler func(ctx context.Context, s *Signup) error) func(ctx conte
 		if err != nil {
 			return err
 		}
-		client := &Client{Teams: &Teams{api: c.api, signingUp: true}, Projects: c.Projects, api: c.api}
+		client := &Client{Teams: &Teams{api: c.api, signingUp: true}, Projects: c.Projects, Signup: c.Signup, api: c.api}
 		err = handler(ctx, &Signup{Person: *person, Client: client})
 		if refused, ok := errors.AsType[*Error](err); ok && refused.Code == CodeTeamNotFirst {
 			return nil
