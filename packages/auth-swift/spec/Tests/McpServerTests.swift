@@ -48,6 +48,17 @@ func call(_ address: ZitadelResourceUrl, _ http: any ZitadelHttpClient) async th
     #expect(try await call(address, http) == "none")
 }
 
+@Test private func AnMCPServerRefusesACallWithoutATokenAndNamesItsServer() async throws {
+    let app = try await App.start()
+    _ = try serve(app)
+    let answer = try await app.send(
+        "/mcp", method: "POST",
+        headers: [("content-type", "application/json"), ("accept", "application/json, text/event-stream")],
+        body: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list"}}"#)
+    #expect(answer.status == 401)
+    #expect(answer.headers["www-authenticate"]?.contains("resource_metadata=") == true)
+}
+
 @Test private func AnMCPServerRefusesACallWithoutAToken() async throws {
     let address = try serve(try await App.start())
     await #expect(throws: (any Error).self) { _ = try await call(address, ZitadelURLSessionClient()) }
