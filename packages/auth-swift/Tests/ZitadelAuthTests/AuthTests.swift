@@ -56,6 +56,10 @@ private final class Browser: @unchecked Sendable {
     }
 }
 
+private let handWrittenMetadata: [(String, String?)] = [
+    ("https://other.example", "https://a/k"), ("https://issuer.example.com", nil),
+]
+
 private func apiOnly(_ issuer: ZitadelFakeIssuer) throws -> ZitadelAuthConfig {
     var config = try issuer.config()
     config.redirectURL = nil
@@ -82,10 +86,11 @@ private struct OwnCredential: ZitadelCredential {
         try ZitadelAuth(config ?? issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
     }
 
-    @Test func givesItsCacheAndClock() throws {
+    @Test func givesItsCacheAndClockNotItsTransport() throws {
         let auth = try auth()
         #expect(auth.clock as AnyObject === issuer.clock)
         #expect(auth.cache is ZitadelCache)
+        #expect(!Mirror(reflecting: auth).children.contains { $0.label == "http" })
     }
 
     @Test func makesNoCallWhenItIsBuilt() throws {
@@ -107,10 +112,7 @@ private struct OwnCredential: ZitadelCredential {
             } == "config_invalid (clientSecret, credential)")
     }
 
-    @Test(arguments: [
-        ("https://other.example", "https://a/k" as String?), ("https://issuer.example.com", nil),
-    ])
-    func refusesHandWrittenMetadata(_ server: String, _ keys: String?) {
+    @Test(arguments: handWrittenMetadata) func refusesTheHandWrittenMetadata(_ server: String, _ keys: String?) {
         let metadata = ZitadelServerMetadata(issuer: server, tokenEndpoint: "https://a/t", keysURL: keys)
         #expect(
             refusedField {
@@ -208,7 +210,7 @@ private final class Seen: @unchecked Sendable {
         #expect(!browser.issuer.revoked.isEmpty)
     }
 
-    @Test func returnsFromTheLogoutToTheNamedPage() async throws {
+    @Test func returnsFromTheLogoutToTheNamedPageLoggedOut() async throws {
         let browser = try Browser()
         _ = try await browser.follow("\(app)/orders")
         let out = try await browser.logOut()
@@ -250,7 +252,7 @@ private final class Seen: @unchecked Sendable {
     }
 }
 
-@Test private func CrossSiteLogoutIsRefused() async throws {
+@Test private func AnswersACrossSiteLogoutWith403() async throws {
     let browser = try Browser()
     let out = try await browser.send(
         "\(app)/auth/logout", method: "POST", headers: ["sec-fetch-site": "cross-site"])
@@ -325,14 +327,14 @@ private struct Decided {
     }
 }
 
-@Test private func CanAnswersABoolean() async throws {
+@Test private func AnswersTrueOrFalseAndDecideGivesTheWholeAnswer() async throws {
     let all = try Decided()
     #expect(try await all.auth.can(all.principal, all.view, object: all.a))
     #expect(try await !all.auth.can(all.principal, all.view, object: all.b))
     #expect(try await !all.auth.decide(all.principal, all.view, object: all.b).allowed)
 }
 
-@Test private func CanAllIsTrueOnlyWhenEveryObjectIsAllowed() async throws {
+@Test private func AnswersFalseForOneRefusedObjectAndDecideAllKeepsTheOrder() async throws {
     let all = try Decided()
     #expect(try await all.auth.canAll(all.principal, all.view, objects: [all.a]))
     #expect(try await !all.auth.canAll(all.principal, all.view, objects: [all.a, all.b]))
@@ -386,7 +388,7 @@ private struct HostedApp {
     }
 }
 
-@Test private func HostedModeFromTheEnvironment() async throws {
+@Test private func IsReadyWithoutACallAndProtectsAPage() async throws {
     let hosted = try HostedApp()
     try await hosted.auth.ready()
     #expect(try await hosted.send("/orders", cookie: "other").headers["location"] == "/login?next=%2Forders")
@@ -395,11 +397,11 @@ private struct HostedApp {
 }
 
 @Test(arguments: ["/auth/login", "/auth/callback", "/auth/logout/callback", "/auth/backchannel-logout"])
-private func HostedModeHasNoOIDCRoutes(_ path: String) async throws {
+private func ServesNoRoute(_ path: String) async throws {
     #expect(try await HostedApp().send(path).status == 404)
 }
 
-@Test private func MeNeedsTheSessionOfTheRequest() throws {
+@Test private func HasNoReadsWithoutOne() throws {
     #expect(try HostedApp().auth.me(nil) == nil)
 }
 
@@ -420,7 +422,7 @@ private func HostedModeHasNoOIDCRoutes(_ path: String) async throws {
     }
 }
 
-@Test private func AHostedStepUpRefuses() async throws {
+@Test private func Answers401WithoutARedirect() async throws {
     let guarded = try HostedApp().auth.guards.stepUp(ZitadelAssurance(mfa: true))
     let response = await guarded.wrap(
         ZitadelHttpRequest(url: "\(app)/a", headers: ["cookie": "__Host-zitadel_session_abc=tok"])
@@ -428,7 +430,7 @@ private func HostedModeHasNoOIDCRoutes(_ path: String) async throws {
     #expect(response.status == 401 && response.headers["location"] == nil)
 }
 
-@Test private func AHostedTeamSwitchGoesToTheLoginPage() async throws {
+@Test private func NamesTheTeam() async throws {
     let auth = try HostedApp().auth
     let sessions = try auth.sessions
     let session = try #require(
@@ -442,7 +444,7 @@ private func HostedModeHasNoOIDCRoutes(_ path: String) async throws {
     }
 }
 
-@Test private func aChangedKeysAddressIsFollowed() async throws {
+@Test private func keepsTheOldKeysUntilTheNewAddressHasAUsableSet() async throws {
     let issuer = ZitadelFakeIssuer()
     let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
     let address = try ZitadelResourceUrl("https://orders.example.com")

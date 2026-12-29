@@ -84,6 +84,25 @@ private final class Puts: ZitadelCache, @unchecked Sendable {
     }
 }
 
+private let scopeCases: [([String], String)] = [
+    ([], "openid offline_access"), (["email"], "openid email"), (["offline_access"], "openid offline_access"),
+]
+
+private let refusedAnswers: [(String, ZitadelErrorCode)] = [
+    ("code=c&state=wrong", .callbackInvalid),
+    ("error=access_denied&state=STATE", .loginRefused),
+    ("state=STATE", .callbackInvalid),
+    ("code=c&state=STATE&iss=https://evil.example", .issuerMismatch),
+]
+
+private let partyCases: [(ZitadelJSON, Bool)] = [
+    (ZitadelJSON.string("other"), false), (ZitadelJSON(1), false), (ZitadelJSON.string(""), false),
+    (ZitadelJSON.array(["client-1"]), false),
+    (ZitadelJSON.string("client-1"), true),
+]
+
+private let stepChanges: [(String, Bool)] = [("scope", false), ("request", false), ("scope", true), ("state", true)]
+
 @Suite private struct Login {
     @Test func startsWithPKCEStateNonceAndTheScopes() async throws {
         let setup = try Setup()
@@ -101,9 +120,7 @@ private final class Puts: ZitadelCache, @unchecked Sendable {
         #expect(!first.contains(begun.state))
     }
 
-    @Test(arguments: [
-        ([], "openid offline_access"), (["email"], "openid email"), (["offline_access"], "openid offline_access"),
-    ])
+    @Test(arguments: scopeCases)
     func asksForTheConfiguredScopes(_ scopes: [String], _ expected: String) async throws {
         let setup = try Setup(scopes: try scopes.map(ZitadelScope.init))
         let asked = try await setup.begin().location.queryValue("scope") ?? ""
@@ -155,12 +172,7 @@ private final class Puts: ZitadelCache, @unchecked Sendable {
         #expect(await refusal { _ = try await setup.auth.login.finish(begun.answer()) } == .callbackInvalid)
     }
 
-    @Test(arguments: [
-        ("code=c&state=wrong", ZitadelErrorCode.callbackInvalid),
-        ("error=access_denied&state=STATE", .loginRefused),
-        ("state=STATE", .callbackInvalid),
-        ("code=c&state=STATE&iss=https://evil.example", .issuerMismatch),
-    ])
+    @Test(arguments: refusedAnswers)
     func refusesTheAnswer(_ query: String, _ code: ZitadelErrorCode) async throws {
         let setup = try Setup()
         let begun = try await setup.begin()
@@ -214,12 +226,8 @@ private final class Puts: ZitadelCache, @unchecked Sendable {
         #expect(puts.all.contains { $0.0.hasPrefix("zitadel:attempt:") && $0.1 == "" && $0.2 == 1 })
     }
 
-    @Test(arguments: [
-        (ZitadelJSON.string("other"), false), (ZitadelJSON(1), false), (ZitadelJSON.string(""), false),
-        (ZitadelJSON.array(["client-1"]), false),
-        (ZitadelJSON.string("client-1"), true),
-    ])
-    func checksTheAuthorizedPartyOfTheIdToken(_ party: ZitadelJSON, _ accepted: Bool) async throws {
+    @Test(arguments: partyCases)
+    func checksAnIdTokenWhoseAzpNamesTheParty(_ party: ZitadelJSON, _ accepted: Bool) async throws {
         let setup = try Setup()
         setup.issuer.claims["azp"] = party
         let begun = try await setup.begin()
@@ -261,7 +269,7 @@ private struct Changing: ZitadelLoginHook {
     }
 }
 
-@Test private func AssuranceRefused() async throws {
+@Test private func RefusesALoginThatIsTooWeak() async throws {
     let setup = try Setup()
     let begun = try await setup.begin(ZitadelLoginStartOptions(assurance: ZitadelAssurance(mfa: true)))
     #expect(await refusal { _ = try await setup.auth.login.finish(begun.answer()) } == .assuranceRequired)
@@ -279,7 +287,7 @@ private struct Changes: ZitadelAuthorizeStep {
 }
 
 @Suite private struct OwnStepCannotReplaceSecurityValues {
-    @Test(arguments: [("scope", false), ("request", false), ("state", false), ("scope", true), ("state", true)])
+    @Test(arguments: stepChanges)
     func refusesAStepThatChangesIt(_ name: String, _ appends: Bool) async throws {
         let setup = try Setup { $0.authorizeSteps = [Changes(name: name, appends: appends)] }
         do {
@@ -289,9 +297,19 @@ private struct Changes: ZitadelAuthorizeStep {
             #expect(error.field == "authorizeSteps")
         }
     }
+
+    @Test func doesNotLetAnOwnStepReplaceASecurityValue() async throws {
+        let setup = try Setup { $0.authorizeSteps = [Changes(name: "state", appends: false)] }
+        do {
+            _ = try await setup.auth.login.start()
+            Issue.record("accepted")
+        } catch let error as ZitadelAuthError {
+            #expect(error.field == "authorizeSteps")
+        }
+    }
 }
 
-@Test private func SecondTabStaysValid() async throws {
+@Test private func FinishesTheFirstLoginAfterASecondOneStarted() async throws {
     let setup = try Setup()
     let first = try await setup.begin()
     let second = try await setup.auth.login.start(

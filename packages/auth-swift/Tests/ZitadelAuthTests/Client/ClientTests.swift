@@ -276,12 +276,22 @@ private func get(_ url: String = server) -> ZitadelHttpRequest { ZitadelHttpRequ
     }
 }
 
+private let elsewhereURLs = ["https://evil.example/mcp", "https://mcp.example.com/mcpx"]
+
+private let encodedPaths = ["..%2fadmin", "%2e%2e%2fadmin", "..%5Cadmin", "a%2Fb"]
+
 @Suite private struct TheTokenStaysBelowTheServerAddress {
-    @Test(arguments: [
-        "https://evil.example/mcp", "https://mcp.example.com/mcpx", "\(server)/..%2fadmin",
-        "\(server)/%2e%2e%2fadmin", "\(server)/..%5Cadmin", "\(server)/a%2Fb",
-    ])
+    @Test(arguments: elsewhereURLs)
     func neverSendsTheTokenElsewhere(_ url: String) async throws {
+        try await assertRefusedWithoutSending(url)
+    }
+
+    @Test(arguments: encodedPaths)
+    func neverSendsTheTokenToTheEncodedPath(_ path: String) async throws {
+        try await assertRefusedWithoutSending("\(server)/\(path)")
+    }
+
+    private func assertRefusedWithoutSending(_ url: String) async throws {
         let setup = try Setup()
         let http = try await setup.login()
         let before = setup.sent.value.count
@@ -296,7 +306,7 @@ private func get(_ url: String = server) -> ZitadelHttpRequest { ZitadelHttpRequ
     }
 
     @Test(arguments: ["https://mcp.example.com:8443/mcp", "not an address"])
-    func refusesAServerThatPublishesAnotherAddress(_ published: String) async throws {
+    func refusesAServerThatPublishesTheAddress(_ published: String) async throws {
         let setup = try Setup(published: published)
         let error = await refusal { _ = try await setup.client.connect(try setup.target(), owner: "ada") }
         #expect(error?.code == .serverRefused)
@@ -392,36 +402,60 @@ private struct OwnStore: ZitadelTokenStore {
     func take(_ key: String) async throws -> String? { nil }
 }
 
+private struct RefusedConnect: Sendable {
+    let options: ZitadelMcpClientOptions
+    let extra: ZitadelJSONObject
+    let allowed: [String]
+    let target: String
+    let code: ZitadelErrorCode
+}
+
+private func noPKCE() -> ZitadelJSONObject { ZitadelJSONObject([("code_challenge_methods_supported", [])]) }
+
+private let refusedConnects: [RefusedConnect] = [
+    RefusedConnect(
+        options: ZitadelMcpClientOptions(allowedIssuers: []), extra: ZitadelJSONObject(), allowed: allowedHosts,
+        target: server, code: .issuerNotAllowed),
+    RefusedConnect(
+        options: ZitadelMcpClientOptions(), extra: noPKCE(), allowed: allowedHosts, target: server,
+        code: .serverRefused),
+    RefusedConnect(
+        options: ZitadelMcpClientOptions(), extra: ZitadelJSONObject(), allowed: [],
+        target: "https://127.0.0.1/mcp", code: .serverRefused),
+]
+
+private let startRefusals: [(ZitadelMcpClientOptions, String)] = [
+    (ZitadelMcpClientOptions(registrations: []), "registrations"),
+    (ZitadelMcpClientOptions(redirectURL: "http://app.example.com/cb"), "redirectUrl"),
+]
+
 @Suite private struct ConnectRefusesPrivateAndPlainAddresses {
-    @Test func failsWithoutAnAllowedIssuer() async throws {
-        let setup = try Setup(ZitadelMcpClientOptions(allowedIssuers: []))
-        let error = await refusal { _ = try await setup.client.connect(try setup.target(), owner: "ada") }
-        #expect(error?.code == .issuerNotAllowed)
+    @Test(arguments: refusedConnects)
+    func failsWithTheOptionsAndTheExtraByTheCode(_ one: RefusedConnect) async throws {
+        let setup = try Setup(one.options, extra: one.extra, allowed: one.allowed)
+        let error = await refusal {
+            _ = try await setup.client.connect(try ZitadelResourceUrl(one.target), owner: "ada")
+        }
+        #expect(error?.code == one.code)
     }
 
-    @Test func failsForAServerWithoutPKCE() async throws {
-        let setup = try Setup(extra: ZitadelJSONObject([("code_challenge_methods_supported", [])]))
-        let error = await refusal { _ = try await setup.client.connect(try setup.target(), owner: "ada") }
-        #expect(error?.code == .serverRefused)
-    }
-
-    @Test(arguments: ["https://127.0.0.1/mcp", "https://nowhere.invalid/mcp"])
-    func refusesAHostThatIsNotAllowed(_ url: String) async throws {
+    @Test func refusesANameThatDoesNotResolve() async throws {
         let setup = try Setup(allowed: [])
         let error = await refusal {
-            _ = try await setup.client.connect(try ZitadelResourceUrl(url), owner: "ada")
+            _ = try await setup.client.connect(try ZitadelResourceUrl("https://nowhere.invalid/mcp"), owner: "ada")
         }
         #expect(error?.code == .serverRefused)
     }
 
-    @Test(arguments: [
-        (ZitadelMcpClientOptions(registrations: []), "registrations"),
-        (ZitadelMcpClientOptions(redirectURL: "http://app.example.com/cb"), "redirectUrl"),
-        (ZitadelMcpClientOptions(redirectURL: "\(callbackURL)#part"), "redirectUrl"),
-    ])
-    func refusesToStart(_ options: ZitadelMcpClientOptions, _ field: String) async {
+    @Test(arguments: startRefusals)
+    func refusesToStartWithTheOptions(_ options: ZitadelMcpClientOptions, _ field: String) async {
         let error = await refusal { _ = try Setup(options) }
         #expect(error?.field == field)
+    }
+
+    @Test func refusesARedirectAddressWithAFragment() async {
+        let error = await refusal { _ = try Setup(ZitadelMcpClientOptions(redirectURL: "\(callbackURL)#part")) }
+        #expect(error?.field == "redirectUrl")
     }
 
     @Test func needsSecretsForAStoreOfTheApplication() async throws {

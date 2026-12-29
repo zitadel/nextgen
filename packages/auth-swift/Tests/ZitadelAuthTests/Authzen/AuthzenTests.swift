@@ -77,6 +77,32 @@ private func code(_ work: () async throws -> Void) async -> String? {
 
 private func allowed(_ answers: [ZitadelAnswer]) -> [Bool] { answers.map(\.allowed) }
 
+private let longerAnswers = [decisions(true, true, false), decisions(true, true, true)]
+
+private let failingAnswers: [(String, Int)] = [
+    ("{}", 500), ("", 302), (#"{"decision":true}"#, 201), ("{}", 200), (#"{"decision":"true"}"#, 200),
+    ("yes", 200),
+]
+
+private let discoveryCases: [(String, String)] = [
+    ("https://a.example", "https://a.example/.well-known/authzen-configuration"),
+    ("https://a.example/", "https://a.example/.well-known/authzen-configuration"),
+    ("https://a.example/tenant1", "https://a.example/.well-known/authzen-configuration/tenant1"),
+    ("https://a.example/tenant1/", "https://a.example/.well-known/authzen-configuration/tenant1"),
+]
+
+private let metadataDocuments: [String] = [
+    "{\"policy_decision_point\":\"https://other.example\",\"access_evaluation_endpoint\":\"\(endpoint)\"}",
+    #"{"policy_decision_point":"https://a.example"}"#,
+    #"{"policy_decision_point":"https://a.example","access_evaluation_endpoint":"http://pdp.example"}"#,
+]
+
+private let longAnswers: [String] = [
+    #"{"decision":true}{"decision":false}"#,
+    "{\"decision\":true,\"context\":\"\(String(repeating: "a", count: 2 << 20))\"}",
+    "{\"decision\":true}\(String(repeating: " ", count: 2 << 20))x",
+]
+
 @Suite private struct Evaluate {
     @Test func asksOneQuestionAndReadsTheDecision() async throws {
         let (decider, log) = try setup(#"{"decision":true}"#)
@@ -141,17 +167,12 @@ private func allowed(_ answers: [ZitadelAnswer]) -> [Bool] { answers.map(\.allow
         #expect(error?.field == "endpoint")
     }
 
-    @Test(arguments: [decisions(true, true, false), decisions(true, true, true)])
-    func refusesTheLongerAnswer(_ answer: String) async throws {
+    @Test(arguments: longerAnswers) func refusesTheLongerAnswer(_ answer: String) async throws {
         let (decider, _) = try setup(answer)
         #expect(await code { _ = try await decider.evaluate([question, question]) } == "server_unavailable")
     }
 
-    @Test(arguments: [
-        ("{}", 500), ("", 302), (#"{"decision":true}"#, 201), ("{}", 200), (#"{"decision":"true"}"#, 200),
-        ("yes", 200),
-    ])
-    func failsClosed(_ body: String, _ status: Int) async throws {
+    @Test(arguments: failingAnswers) func failsClosedFor(_ body: String, _ status: Int) async throws {
         let (decider, _) = try setup({ _, _ in text(body, status: status) })
         await #expect(throws: ZitadelAuthError.self) { _ = try await decider.evaluate([question]) }
     }
@@ -191,13 +212,7 @@ private func allowed(_ answers: [ZitadelAnswer]) -> [Bool] { answers.map(\.allow
 }
 
 @Suite private struct DiscoveryOfTheDecisionPoint {
-    @Test(arguments: [
-        ("https://a.example", "https://a.example/.well-known/authzen-configuration"),
-        ("https://a.example/", "https://a.example/.well-known/authzen-configuration"),
-        ("https://a.example/tenant1", "https://a.example/.well-known/authzen-configuration/tenant1"),
-        ("https://a.example/tenant1/", "https://a.example/.well-known/authzen-configuration/tenant1"),
-    ])
-    func findsTheEndpoints(_ issuer: String, _ address: String) async throws {
+    @Test(arguments: discoveryCases) func findsTheEndpointsOf(_ issuer: String, _ address: String) async throws {
         let (decider, log) = try discovery(
             issuer, "{\"policy_decision_point\":\"\(issuer)\",\"access_evaluation_endpoint\":\"\(endpoint)\"}")
         #expect(log.requests.isEmpty)
@@ -207,12 +222,7 @@ private func allowed(_ answers: [ZitadelAnswer]) -> [Bool] { answers.map(\.allow
         #expect(log.requests.map(\.url) == [address, endpoint, endpoint, endpoint])
     }
 
-    @Test(arguments: [
-        "{\"policy_decision_point\":\"https://other.example\",\"access_evaluation_endpoint\":\"\(endpoint)\"}",
-        #"{"policy_decision_point":"https://a.example"}"#,
-        #"{"policy_decision_point":"https://a.example","access_evaluation_endpoint":"http://pdp.example"}"#,
-    ])
-    func refusesTheMetadata(_ document: String) async throws {
+    @Test(arguments: metadataDocuments) func refusesTheMetadata(_ document: String) async throws {
         let (decider, log) = try discovery("https://a.example", document)
         #expect(await code { _ = try await decider.evaluate([question]) } == "config_invalid")
         #expect(log.requests.count == 1)
@@ -229,12 +239,7 @@ private func allowed(_ answers: [ZitadelAnswer]) -> [Bool] { answers.map(\.allow
 }
 
 @Suite private struct AnAnswerThatIsTooLongIsNoAnswer {
-    @Test(arguments: [
-        #"{"decision":true}{"decision":false}"#,
-        "{\"decision\":true,\"context\":\"\(String(repeating: "a", count: 2 << 20))\"}",
-        "{\"decision\":true}\(String(repeating: " ", count: 2 << 20))x",
-    ])
-    func refuses(_ answer: String) async throws {
+    @Test(arguments: longAnswers) func refusesAnAnswerThatIs(_ answer: String) async throws {
         let (decider, _) = try setup(answer)
         #expect(await code { _ = try await decider.evaluate([question]) } == "server_unavailable")
     }

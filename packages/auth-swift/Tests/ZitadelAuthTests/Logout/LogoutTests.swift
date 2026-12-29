@@ -248,6 +248,17 @@ private func state(_ redirect: ZitadelRedirect) throws -> String {
     }
 }
 
+private let headerAnswers: [(String, Int)] = [
+    (#"{}"#, 200), (#"{"typ":"Logout+JWT"}"#, 200), (#"{"typ":5}"#, 400), (#"{"typ":"at+jwt"}"#, 400),
+    (#"{"typ":""}"#, 400), (#"{"typ":"application/"}"#, 400),
+]
+
+private let returnTargets: [(String, String)] = [
+    ("/orders?page=2", "/orders?page=2"), ("/", "/"), ("//evil.example.com", "/"), ("/\\evil.example.com", "/"),
+    ("/%2F%2Fevil.example.com", "/"), ("/%5Cevil.example.com", "/"), ("https://evil.example.com/a", "/"),
+    ("javascript:alert(1)", "/"), ("orders", "/"),
+]
+
 @Suite private struct BackChannel {
     @Test(arguments: ["JWT", "logout+jwt"])
     func endsTheSessionsForATokenOfType(_ type: String) async throws {
@@ -268,10 +279,7 @@ private func state(_ redirect: ZitadelRedirect) throws -> String {
         #expect(try await setup.stored())
     }
 
-    @Test(arguments: [
-        (#"{}"#, 200), (#"{"typ":"Logout+JWT"}"#, 200), (#"{"typ":5}"#, 400), (#"{"typ":"at+jwt"}"#, 400),
-        (#"{"typ":""}"#, 400), (#"{"typ":"application/"}"#, 400),
-    ])
+    @Test(arguments: headerAnswers)
     func answersATokenWithTheHeader(_ header: String, _ status: Int) async throws {
         let setup = try await Setup()
         #expect(try await setup.post(header: try ZitadelJSON.parse(header)) == status)
@@ -318,11 +326,12 @@ private func state(_ redirect: ZitadelRedirect) throws -> String {
         #expect(setup.keys.added.contains { $0.wholeMatch(of: /zitadel:replay:logout:[A-Za-z0-9_-]{43}/) != nil })
     }
 
-    @Test func acceptsTheSameIdentifierFromAnotherIssuer() async throws {
+    @Test func keepsTheSameMessageIdOfTwoIssuersApart() async throws {
         let setup = try await Setup()
         let other = "https://other.example.com"
         #expect(try await setup.post() == 200)
         #expect(try await setup.post(["iss": .string(other)], through: setup.other(other)) == 200)
+        #expect(try await setup.post() == 400)
     }
 
     @Test func refusesTextThatIsNoToken() async throws {
@@ -336,7 +345,7 @@ private func state(_ redirect: ZitadelRedirect) throws -> String {
     }
 }
 
-@Test private func BackChannelNeedsAnIndex() throws {
+@Test private func HasNoBackChannelWithTheCookieSession() throws {
     let auth = try ZitadelAuth(ZitadelFakeIssuer().config())
     do {
         _ = try auth.logout.backChannel()
@@ -469,7 +478,7 @@ private func LogoutVectors(_ one: Vector) async throws {
     #expect((response.status == 200) == one["accepted"]?.bool)
 }
 
-@Test private func AHostedLogoutClearsTheCookieWhenTheServerIsDown() async throws {
+@Test private func GoesToTheReturnPage() async throws {
     let auth = try ZitadelAuth(
         ZitadelAuthConfig(
             issuer: try ZitadelIssuer("https://id.example.com"), defaultReturnTo: "/bye",
@@ -484,12 +493,8 @@ private func LogoutVectors(_ one: Vector) async throws {
         redirect.cookies == ["__Host-zitadel_session_abc=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"])
 }
 
-@Test(arguments: [
-    ("/orders?page=2", "/orders?page=2"), ("/", "/"), ("//evil.example.com", "/"), ("/\\evil.example.com", "/"),
-    ("/%2F%2Fevil.example.com", "/"), ("/%5Cevil.example.com", "/"), ("https://evil.example.com/a", "/"),
-    ("javascript:alert(1)", "/"), ("orders", "/"),
-])
-private func LogoutOnlyReturnsToThisSite(_ returnTo: String, _ location: String) async throws {
+@Test(arguments: returnTargets)
+private func ReturnsFromTheReturnAddressToTheLocation(_ returnTo: String, _ location: String) async throws {
     let auth = try await Setup().auth
     let redirect = try await auth.logout.start(
         ZitadelHttpRequest(url: "\(app)/logout"), ZitadelLogoutStartOptions(returnTo: returnTo))

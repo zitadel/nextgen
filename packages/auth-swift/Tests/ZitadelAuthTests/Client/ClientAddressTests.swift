@@ -64,3 +64,32 @@ private func TakesAPublicAddress(_ address: String) {
 @Test("gives the addresses of a host") private func resolvesALiteralAddressToItself() throws {
     #expect(try resolveHost("127.0.0.1") == ["127.0.0.1"])
 }
+
+@Test("sends the body and gives the answer") private func sendsTheBodyAndGivesTheAnswer() async throws {
+    let server = try OneAnswer("HTTP/1.1 200 OK\r\ncontent-length: 2\r\nset-cookie: a=1\r\nset-cookie: b=2\r\n\r\nok")
+    var request = pinned(server)
+    request.method = "POST"
+    request.body = Data("hello".utf8)
+    let answer = try await ZitadelURLSessionClient().send(request)
+    #expect(answer.headers.values("set-cookie") == ["a=1", "b=2"])
+    #expect(answer.body == Data("ok".utf8))
+    #expect(server.request().hasPrefix("POST "))
+    #expect(server.request().hasSuffix("hello"))
+}
+
+@Test("gives no body where there is none, and follows no redirect")
+private func givesNoBodyWhereThereIsNoneAndFollowsNoRedirect() async throws {
+    let empty = try OneAnswer("HTTP/1.1 204 No Content\r\ncontent-length: 0\r\n\r\n")
+    #expect(try await ZitadelURLSessionClient().send(pinned(empty)).body.isEmpty)
+    let moved = try OneAnswer("HTTP/1.1 302 Found\r\nlocation: /x\r\ncontent-length: 0\r\n\r\n")
+    #expect(try await ZitadelURLSessionClient().send(pinned(moved)).status == 302)
+}
+
+@Test private func StopsWithTheReasonOfTheSignal() async throws {
+    let server = try OneAnswer(nil)
+    var request = pinned(server)
+    request.timeout = 0.2
+    await #expect(throws: (any Error).self) {
+        _ = try await ZitadelURLSessionClient().send(request)
+    }
+}
