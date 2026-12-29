@@ -314,7 +314,7 @@ class ZitadelSessions:
             return hosted.probe(request)
         session = self._source.load(request)
         if session is None:
-            return ZitadelOpenedSession(None)
+            return ZitadelOpenedSession(None, tuple(self._lapsed(request)))
         tokens = session.tokens
         # Nothing can renew it, so the login ends with its token.
         if (
@@ -329,6 +329,14 @@ class ZitadelSessions:
 
     def load(self, request: Request) -> ZitadelUserSession | None:
         return self._source.load(request)
+
+    def _lapsed(self, request: Request) -> list[str]:
+        """The cookies that clear a session the source refused because it is past its life."""
+        from zitadel_auth.session.sources import ZitadelCookieSession, ZitadelStoredSession
+
+        if isinstance(self._source, (ZitadelCookieSession, ZitadelStoredSession)):
+            return self._source.lapsed(request)
+        return []
 
     def _open_stored(
         self, source: ZitadelStoredSession, session: ZitadelUserSession

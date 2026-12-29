@@ -98,6 +98,28 @@ class ZitadelCookieSession:
         self._secure = secure
 
     def load(self, request: Request) -> ZitadelUserSession | None:
+        found = self._sealed(request)
+        if found is None:
+            return None
+        session = decode_session(found[0], self._clock)
+        if session is None or _ended(session, self._lifetime, self._clock.now()):
+            return None
+        session.storage.chunks, session.storage.stored = found[1], True
+        return session
+
+    def lapsed(self, request: Request) -> list[str]:
+        """The cookies that clear a session which the request holds, sealed by this library, but
+        which is past its idle or maximum life. Empty for any other request."""
+        found = self._sealed(request)
+        if found is None:
+            return []
+        session = decode_session(found[0], self._clock)
+        if session is not None and not _ended(session, self._lifetime, self._clock.now()):
+            return []
+        return self._cleared()
+
+    def _sealed(self, request: Request) -> tuple[str, int] | None:
+        """The plain session and the number of chunks that hold it, or None."""
         cookies = read_cookies(request)
         name = cookie_name(_SESSION_NAME, self._secure)
         value = cookies.get(name, "")
@@ -110,11 +132,7 @@ class ZitadelCookieSession:
                 value += part
                 chunks = index
         plain = self._sealer.open("session", value) if value else None
-        session = None if plain is None else decode_session(plain, self._clock)
-        if session is None or _ended(session, self._lifetime, self._clock.now()):
-            return None
-        session.storage.chunks, session.storage.stored = chunks, True
-        return session
+        return None if plain is None else (plain, chunks)
 
     def save(self, session: ZitadelUserSession) -> list[str]:
         value = self._sealer.seal("session", encode_session(session))
@@ -141,6 +159,9 @@ class ZitadelCookieSession:
         return out
 
     def end(self, session: ZitadelUserSession) -> list[str]:
+        return self._cleared()
+
+    def _cleared(self) -> list[str]:
         name = cookie_name(_SESSION_NAME, self._secure)
         out = [set_cookie(name, "", 0, self._secure)]
         # Every part, so that a part of an earlier login cannot come back.
@@ -316,6 +337,20 @@ class ZitadelStoredSession:
 
     def end(self, session: ZitadelUserSession) -> list[str]:
         _stored(lambda: self._store.delete(session.id))
+        return self._cleared()
+
+    def lapsed(self, request: Request) -> list[str]:
+        """The cookie that clears a session which the cookie holds, sealed by this library, but
+        which the store no longer holds or holds past its life. The record is deleted too. Empty
+        otherwise."""
+        value = read_cookies(request).get(cookie_name(_SESSION_NAME, self._secure))
+        session_id = None if value is None else self._sealer.open("session-id", value)
+        if not session_id or self.read(session_id) is not None:
+            return []
+        _stored(lambda: self._store.delete(session_id))
+        return self._cleared()
+
+    def _cleared(self) -> list[str]:
         return [set_cookie(cookie_name(_SESSION_NAME, self._secure), "", 0, self._secure)]
 
 
