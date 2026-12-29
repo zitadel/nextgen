@@ -2310,12 +2310,126 @@ mod a_session_belongs_to_one_caller {
     }
 
     #[tokio::test]
-    async fn an_unknown_session() {
+    async fn answers_404_for_a_session_that_a_stateful_transport_does_not_know() {
         let world = guarded(true, None);
         let alice = world.token("alice").await;
         let plain = call("plain", &json!({}));
         let status = world.step(Some(&alice), "POST", "unknown", &plain).await;
         assert_eq!(status, 404);
+    }
+
+    #[tokio::test]
+    async fn gives_a_session_to_its_user_only_for_each_method() {
+        for method in ["GET", "DELETE"] {
+            let world = guarded(true, None);
+            let alice = world.token("alice").await;
+            let bob = world.token("bob").await;
+            let id = world.open(Some(&alice)).await;
+            assert_eq!(
+                world.step(Some(&alice), method, &id, "").await,
+                200,
+                "{method}"
+            );
+            assert_eq!(
+                world.step(Some(&bob), method, &id, "").await,
+                404,
+                "{method}"
+            );
+            assert_eq!(
+                world.step(Some(&alice), method, "other", "").await,
+                404,
+                "{method}"
+            );
+            assert_eq!(world.step(None, method, &id, "").await, 404, "{method}");
+        }
+    }
+
+    #[tokio::test]
+    async fn hides_the_session_of_a_user_from_a_caller_without_a_token() {
+        let world = guarded(true, None);
+        let alice = world.token("alice").await;
+        let id = world.open(Some(&alice)).await;
+        let ping = rpc("ping", &json!({}));
+        assert_eq!(world.step(None, "POST", &id, &ping).await, 404);
+    }
+
+    #[tokio::test]
+    async fn keeps_a_session_without_a_token_for_callers_without_one() {
+        let world = guarded(true, None);
+        let id = world.open(None).await;
+        let ping = rpc("ping", &json!({}));
+        assert_eq!(world.step(None, "POST", &id, &ping).await, 200);
+    }
+
+    #[tokio::test]
+    async fn gives_a_session_without_a_token_to_the_first_caller_with_one() {
+        let world = guarded(true, None);
+        let alice = world.token("alice").await;
+        let bob = world.token("bob").await;
+        let id = world.open(None).await;
+        let ping = rpc("ping", &json!({}));
+        assert_eq!(world.step(Some(&alice), "POST", &id, &ping).await, 200);
+        assert_eq!(world.step(Some(&bob), "POST", &id, &ping).await, 404);
+        assert_eq!(world.step(None, "POST", &id, &ping).await, 404);
+        assert_eq!(world.step(Some(&alice), "POST", &id, &ping).await, 200);
+    }
+
+    #[tokio::test]
+    async fn gives_a_session_opened_by_each_opener_to_one_client_of_the_user_only() {
+        for opened_with_a_token in [true, false] {
+            let world = guarded(true, None);
+            let first = ZitadelFakeUser::new("alice").claim("client_id", json!("first"));
+            let second = ZitadelFakeUser::new("alice").claim("client_id", json!("second"));
+            let first = world.token_of(&first).await;
+            let second = world.token_of(&second).await;
+            let opener = opened_with_a_token.then_some(first.as_str());
+            let id = world.open(opener).await;
+            let ping = rpc("ping", &json!({}));
+            assert_eq!(world.step(Some(&first), "POST", &id, &ping).await, 200);
+            assert_eq!(world.step(Some(&second), "POST", &id, &ping).await, 404);
+            assert_eq!(world.step(Some(&first), "POST", &id, &ping).await, 200);
+        }
+    }
+
+    #[tokio::test]
+    async fn gives_it_to_only_one_of_two_callers_at_the_same_time() {
+        let world = guarded(true, None);
+        let alice = world.token("alice").await;
+        let bob = world.token("bob").await;
+        let id = world.open(None).await;
+        let ping = rpc("ping", &json!({}));
+        let (a, b) = tokio::join!(
+            world.step(Some(&alice), "POST", &id, &ping),
+            world.step(Some(&bob), "POST", &id, &ping),
+        );
+        let mut got = [a, b];
+        got.sort();
+        assert_eq!(got, [200, 404]);
+    }
+
+    #[tokio::test]
+    async fn keeps_the_claim_against_a_caller_without_a_token_at_the_same_time() {
+        let world = guarded(true, None);
+        let alice = world.token("alice").await;
+        let id = world.open(None).await;
+        let ping = rpc("ping", &json!({}));
+        let _ = tokio::join!(
+            world.step(Some(&alice), "POST", &id, &ping),
+            world.step(None, "POST", &id, &ping),
+        );
+        assert_eq!(world.step(None, "POST", &id, &ping).await, 404);
+        assert_eq!(world.step(Some(&alice), "POST", &id, &ping).await, 200);
+    }
+
+    #[tokio::test]
+    async fn does_not_give_it_to_a_caller_that_the_gate_refuses() {
+        let world = guarded(true, None);
+        let machine = ZitadelFakeUser::new("s").claim("client_id", json!("s"));
+        let machine = world.token_of(&machine).await;
+        let id = world.open(None).await;
+        let ping = rpc("ping", &json!({}));
+        assert_eq!(world.step(Some(&machine), "POST", &id, &ping).await, 403);
+        assert_eq!(world.step(None, "POST", &id, &ping).await, 200);
     }
 }
 
