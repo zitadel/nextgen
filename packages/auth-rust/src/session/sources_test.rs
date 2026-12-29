@@ -274,25 +274,14 @@ mod stored_session {
 mod memory_store {
     use super::*;
 
-    fn record(id: &str, user: &str, expires_at: u64) -> ZitadelUserSessionRecord {
+    fn record(id: &str, user: &str) -> ZitadelUserSessionRecord {
         ZitadelUserSessionRecord {
             id: id.parse().unwrap(),
             user_id: user.parse().unwrap(),
             server_session_id: None,
             sealed: Bytes::from_static(b"sealed"),
-            expires_at,
+            expires_at: u64::MAX,
         }
-    }
-
-    #[tokio::test]
-    async fn an_expired_record_is_removed_when_a_record_is_created() {
-        let store = ZitadelMemoryStore::default();
-        store.create(record("old", "ada", 1)).await.unwrap();
-
-        store.create(record("new", "bob", u64::MAX)).await.unwrap();
-
-        assert!(store.read(&"old".parse().unwrap()).await.unwrap().is_none());
-        assert!(store.read(&"new".parse().unwrap()).await.unwrap().is_some());
     }
 
     #[tokio::test]
@@ -300,7 +289,7 @@ mod memory_store {
         let store = ZitadelMemoryStore::default();
         for index in 0..=100 {
             let id = format!("r{index}");
-            store.create(record(&id, "ada", u64::MAX)).await.unwrap();
+            store.create(record(&id, "ada")).await.unwrap();
         }
 
         assert!(store.read(&"r0".parse().unwrap()).await.unwrap().is_none());
@@ -311,31 +300,25 @@ mod memory_store {
     }
 
     #[tokio::test]
-    async fn a_create_is_refused_when_the_store_is_full() {
+    async fn the_oldest_record_is_dropped_at_the_total_limit() {
         let store = ZitadelMemoryStore::default();
         for index in 0..100_000 {
             let id = format!("s{index}");
             let user = format!("u{index}");
-            store.create(record(&id, &user, u64::MAX)).await.unwrap();
+            store.create(record(&id, &user)).await.unwrap();
         }
 
-        let error = store
-            .create(record("over", "late", u64::MAX))
-            .await
-            .unwrap_err();
+        store.create(record("newest", "late")).await.unwrap();
 
-        assert_eq!(error.code().as_str(), "store_unavailable");
+        assert!(store.read(&"s0".parse().unwrap()).await.unwrap().is_none());
         assert!(
             store
-                .read(&"over".parse().unwrap())
+                .read(&"newest".parse().unwrap())
                 .await
                 .unwrap()
-                .is_none()
+                .is_some()
         );
-        for index in 0..100_000 {
-            let id = format!("s{index}");
-            assert!(store.read(&id.parse().unwrap()).await.unwrap().is_some());
-        }
+        assert!(store.read(&"s1".parse().unwrap()).await.unwrap().is_some());
     }
 }
 

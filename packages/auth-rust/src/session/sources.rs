@@ -19,7 +19,7 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 use url::Url;
 
 /// The name of the session cookie over `https`.
@@ -257,20 +257,18 @@ struct MemoryEntry {
     record: ZitadelUserSessionRecord,
 }
 
-/// The records of a memory store, indexed by creation order, expiry and user.
+/// The records of a memory store, indexed by creation order and user.
 #[derive(Default)]
 struct MemoryRecords {
     next: u64,
     entries: HashMap<ZitadelSessionId, MemoryEntry>,
     by_sequence: BTreeMap<u64, ZitadelSessionId>,
-    by_expiry: BTreeSet<(u64, u64)>,
     by_user: HashMap<ZitadelUserId, BTreeSet<u64>>,
 }
 
 impl MemoryRecords {
     fn put(&mut self, record: ZitadelUserSessionRecord, sequence: u64) {
         self.by_sequence.insert(sequence, record.id.clone());
-        self.by_expiry.insert((record.expires_at, sequence));
         self.by_user
             .entry(record.user_id.clone())
             .or_default()
@@ -284,8 +282,6 @@ impl MemoryRecords {
             return;
         };
         self.by_sequence.remove(&entry.sequence);
-        self.by_expiry
-            .remove(&(entry.record.expires_at, entry.sequence));
         if let Some(sequences) = self.by_user.get_mut(&entry.record.user_id) {
             sequences.remove(&entry.sequence);
             if sequences.is_empty() {
@@ -299,40 +295,24 @@ impl MemoryRecords {
         self.by_sequence.get(sequence).cloned()
     }
 
-    fn expire(&mut self, now: u64) {
-        while let Some(&(expires_at, sequence)) = self.by_expiry.first() {
-            if expires_at > now {
-                break;
-            }
-            let Some(id) = self.by_sequence.get(&sequence).cloned() else {
-                break;
-            };
-            self.remove(&id);
-        }
-    }
-
-    fn create(&mut self, record: ZitadelUserSessionRecord, now: u64) -> Result<()> {
+    fn create(&mut self, record: ZitadelUserSessionRecord) {
         self.remove(&record.id);
-        self.expire(now);
-        if self.entries.len() >= MEMORY_RECORDS {
-            return Err(ZitadelAuthError::store_unavailable(std::io::Error::other(
-                "the session store is full",
-            )));
-        }
-        while self
+        if self
             .by_user
             .get(&record.user_id)
             .is_some_and(|sequences| sequences.len() >= MEMORY_RECORDS_PER_USER)
+            && let Some(oldest) = self.oldest(&record.user_id)
         {
-            let Some(oldest) = self.oldest(&record.user_id) else {
-                break;
-            };
+            self.remove(&oldest);
+        }
+        if self.entries.len() >= MEMORY_RECORDS
+            && let Some(oldest) = self.by_sequence.values().next().cloned()
+        {
             self.remove(&oldest);
         }
         let sequence = self.next;
         self.next += 1;
         self.put(record, sequence);
-        Ok(())
     }
 
     fn update(&mut self, record: ZitadelUserSessionRecord) -> bool {
@@ -347,9 +327,8 @@ impl MemoryRecords {
 
 /// A store in memory, for tests and one-process applications.
 ///
-/// It keeps at most 100 records per user and 100000 in total. A create removes the expired
-/// records first, drops the oldest record of a user who holds 100, and fails with
-/// `store_unavailable` when the store is still full.
+/// The memory store keeps at most 100 records per user and 100000 in total; when a limit is
+/// reached, the oldest record is dropped.
 #[derive(Clone, Default)]
 pub struct ZitadelMemoryStore {
     records: Arc<Mutex<MemoryRecords>>,
@@ -364,8 +343,8 @@ impl ZitadelMemoryStore {
 #[async_trait]
 impl ZitadelUserSessionStore for ZitadelMemoryStore {
     async fn create(&self, record: ZitadelUserSessionRecord) -> Result<()> {
-        let now = unix_seconds(SystemTime::now());
-        self.records().create(record, now)
+        self.records().create(record);
+        Ok(())
     }
 
     async fn read(&self, id: &ZitadelSessionId) -> Result<Option<ZitadelUserSessionRecord>> {
