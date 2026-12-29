@@ -46,7 +46,7 @@ public struct ZitadelLocalVerifier: ZitadelTokenVerifier {
         try requireAccessToken(token.reveal(), want.tokenType)
         let claims = try await jwt.verify(
             token.reveal(), keys: keys,
-            expecting: ZitadelJwt.Expectation(issuer: want.issuer.value, audiences: want.audiences.map(\.value)))
+            expecting: ZitadelJwtExpectation(issuer: want.issuer.value, audiences: want.audiences.map(\.value)))
         return try dialect.principal(claims, token: token)
     }
 }

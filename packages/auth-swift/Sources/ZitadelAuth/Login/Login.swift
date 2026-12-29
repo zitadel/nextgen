@@ -10,49 +10,50 @@ private let reserved = [
     "request",
 ]
 
+public struct ZitadelLoginParts: Sendable {
+    public var config: ZitadelAuthConfig
+    public var services: ZitadelServices
+    public var dialect: any ZitadelDialect
+    public var tokenClient: ZitadelTokenClient
+    public var sessions: ZitadelSessions?
+    public var attempts: ZitadelAttemptCookie?
+    public var metadata: ZitadelTokenClient.Metadata
+    public var keys: @Sendable () async throws -> ZitadelKeySet
+    public var algorithms: [any ZitadelAlgorithm]
+    public var steps: [any ZitadelAuthorizeStep]
+    public var hooks: [any ZitadelLoginHook]
+    public var mfaAcrValues: [String]
+
+    public init(
+        config: ZitadelAuthConfig, services: ZitadelServices, dialect: any ZitadelDialect,
+        tokenClient: ZitadelTokenClient, sessions: ZitadelSessions?, attempts: ZitadelAttemptCookie?,
+        metadata: @escaping ZitadelTokenClient.Metadata,
+        keys: @escaping @Sendable () async throws -> ZitadelKeySet,
+        algorithms: [any ZitadelAlgorithm] = ZitadelStandardAlgorithms.all,
+        steps: [any ZitadelAuthorizeStep] = [], hooks: [any ZitadelLoginHook] = [],
+        mfaAcrValues: [String] = ["mfa"]
+    ) {
+        self.config = config
+        self.services = services
+        self.dialect = dialect
+        self.tokenClient = tokenClient
+        self.sessions = sessions
+        self.attempts = attempts
+        self.metadata = metadata
+        self.keys = keys
+        self.algorithms = algorithms
+        self.steps = steps
+        self.hooks = hooks
+        self.mfaAcrValues = mfaAcrValues
+    }
+}
+
 /// The OIDC authorization code flow with PKCE.
 public struct ZitadelLogin: Sendable {
-    public struct Parts: Sendable {
-        public var config: ZitadelAuthConfig
-        public var services: ZitadelServices
-        public var dialect: any ZitadelDialect
-        public var tokenClient: ZitadelTokenClient
-        public var sessions: ZitadelSessions?
-        public var attempts: ZitadelAttemptCookie?
-        public var metadata: ZitadelTokenClient.Metadata
-        public var keys: @Sendable () async throws -> ZitadelKeySet
-        public var algorithms: [any ZitadelAlgorithm]
-        public var steps: [any ZitadelAuthorizeStep]
-        public var hooks: [any ZitadelLoginHook]
-        public var mfaAcrValues: [String]
 
-        public init(
-            config: ZitadelAuthConfig, services: ZitadelServices, dialect: any ZitadelDialect,
-            tokenClient: ZitadelTokenClient, sessions: ZitadelSessions?, attempts: ZitadelAttemptCookie?,
-            metadata: @escaping ZitadelTokenClient.Metadata,
-            keys: @escaping @Sendable () async throws -> ZitadelKeySet,
-            algorithms: [any ZitadelAlgorithm] = ZitadelStandardAlgorithms.all,
-            steps: [any ZitadelAuthorizeStep] = [], hooks: [any ZitadelLoginHook] = [],
-            mfaAcrValues: [String] = ["mfa"]
-        ) {
-            self.config = config
-            self.services = services
-            self.dialect = dialect
-            self.tokenClient = tokenClient
-            self.sessions = sessions
-            self.attempts = attempts
-            self.metadata = metadata
-            self.keys = keys
-            self.algorithms = algorithms
-            self.steps = steps
-            self.hooks = hooks
-            self.mfaAcrValues = mfaAcrValues
-        }
-    }
+    private let parts: ZitadelLoginParts
 
-    private let parts: Parts
-
-    public init(_ parts: Parts) { self.parts = parts }
+    public init(_ parts: ZitadelLoginParts) { self.parts = parts }
 
     /// Builds the redirect to ZITADEL. Give the request so that other tabs stay valid.
     public func start(
@@ -191,7 +192,7 @@ public struct ZitadelLogin: Sendable {
             algorithms: parts.algorithms, clock: services.clock, leewaySeconds: parts.config.leewaySeconds
         ).verify(
             idToken.reveal(), keys: { try await keys.keys($0) },
-            expecting: ZitadelJwt.Expectation(
+            expecting: ZitadelJwtExpectation(
                 issuer: metadata.issuer, audiences: [parts.config.clientId?.value ?? ""]))
         // `azp` names the client that the token was made for.
         let foreign = claims["azp"].map { !sameText($0.string, parts.config.clientId?.value) } ?? false

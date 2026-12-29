@@ -145,7 +145,7 @@ public final class ZitadelAuth: Sendable {
         var login: ZitadelLogin?
         var logout: ZitadelLogout?
         var index: (any ZitadelSessionIndex)?
-        let parts = ZitadelLogin.Parts(
+        let parts = ZitadelLoginParts(
             config: config, services: services, dialect: dialect, tokenClient: client, sessions: nil, attempts: nil,
             metadata: metadata, keys: keySet, algorithms: options.algorithms, steps: options.authorizeSteps,
             hooks: options.loginHooks, mfaAcrValues: options.mfaAcrValues)

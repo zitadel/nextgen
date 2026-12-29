@@ -95,7 +95,7 @@ public struct ZitadelWebhookVerifier: Sendable {
         do {
             let inner = try await decrypter.decrypt(text)
             let claims = try await ZitadelJwt(clock: clock).verify(
-                inner, keys: keys, expecting: ZitadelJwt.Expectation(requireExpiry: false))
+                inner, keys: keys, expecting: ZitadelJwtExpectation(requireExpiry: false))
             return Data(ZitadelJSON.object(claims).text().utf8)
         } catch let error as ZitadelAuthError where error.code.isTemporary {
             // Keys that cannot be read now are not the fault of the caller.

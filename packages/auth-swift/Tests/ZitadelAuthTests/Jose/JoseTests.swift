@@ -24,7 +24,7 @@ private func signed(_ claims: [(String, ZitadelJSON)], _ header: [(String, Zitad
 }
 
 private func code(
-    _ token: String, _ keys: [ZitadelPublicKey], _ want: ZitadelJwt.Expectation = ZitadelJwt.Expectation()
+    _ token: String, _ keys: [ZitadelPublicKey], _ want: ZitadelJwtExpectation = ZitadelJwtExpectation()
 ) async -> String? {
     await errorCode { _ = try await jwt.verify(token, keys: { _ in keys }, expecting: want) }
 }
@@ -71,7 +71,7 @@ private enum Times: Sendable {
         }
     }
 
-    var want: ZitadelJwt.Expectation {
+    var want: ZitadelJwtExpectation {
         switch self {
         case .issuer: .init(issuer: "i")
         case .audience: .init(audiences: ["a"])
