@@ -11,14 +11,17 @@ import com.zitadel.auth.identifier.ZitadelProjectId;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelServerSessionId;
 import com.zitadel.auth.identifier.ZitadelSessionId;
+import com.zitadel.auth.identifier.ZitadelUserId;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class SourcesTest {
@@ -207,7 +210,7 @@ class SourcesTest {
     }
 
     @Test
-    void cookieEnds() {
+    void endsAfterSecondsWithoutUse() {
         var cookies = cookies().save(login(clock, "r"));
         for (var after : List.of(3600, 18000)) {
             var later = new ZitadelFixedClock(10_000 + after);
@@ -418,5 +421,36 @@ class SourcesTest {
         var plain = sealer.open("session", saved);
         assertEquals(Json.parse(Json.write(Json.map(payload.get("json")).get("resources"))),
                 Json.parse(Json.write(Json.object(plain).get("resources"))));
+    }
+
+    @Nested
+    class MemoryStoreLimits {
+        private final ZitadelMemoryStore store = new ZitadelMemoryStore();
+
+        private ZitadelUserSessionRecord record(String id, String user) {
+            return new ZitadelUserSessionRecord(ZitadelSessionId.of(id), ZitadelUserId.of(user), null, "sealed",
+                    Instant.parse("2100-01-01T00:00:00Z"));
+        }
+
+        @Test
+        void dropsTheOldestRecordOfAUserWhoHoldsOneHundred() {
+            for (int index = 0; index <= 100; index++) {
+                store.create(record("session-" + index, "user"));
+            }
+            assertNull(store.read(ZitadelSessionId.of("session-0")));
+            assertNotNull(store.read(ZitadelSessionId.of("session-1")));
+            assertNotNull(store.read(ZitadelSessionId.of("session-100")));
+        }
+
+        @Test
+        void dropsTheOldestRecordOverallWhenTheStoreIsFull() {
+            for (int index = 0; index < 100_000; index++) {
+                store.create(record("session-" + index, "user-" + index));
+            }
+            store.create(record("newest", "user-newest"));
+            assertNull(store.read(ZitadelSessionId.of("session-0")));
+            assertNotNull(store.read(ZitadelSessionId.of("session-1")));
+            assertNotNull(store.read(ZitadelSessionId.of("newest")));
+        }
     }
 }
