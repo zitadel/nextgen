@@ -65,7 +65,12 @@ final class MeTest extends AuthTestCase
     public function testMeFailsWhenTheServerRefuses(): void
     {
         $me = $this->me();
-        foreach ([403 => ZitadelServerRefusedException::class, 500 => ZitadelServerUnavailableException::class] as $status => $want) {
+        foreach ([
+            401 => ZitadelServerRefusedException::class,
+            403 => ZitadelServerRefusedException::class,
+            500 => ZitadelServerUnavailableException::class,
+            502 => ZitadelServerUnavailableException::class,
+        ] as $status => $want) {
             $this->override = static fn(): ResponseInterface => self::json($status, ['code' => 'x']);
             try {
                 self::fail('Read: ' . count($me->profile()));
