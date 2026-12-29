@@ -220,8 +220,9 @@ public struct ZitadelKeyFileSigner: ZitadelSigner {
 
     public init(_ content: String) throws {
         let file = (try? ZitadelJSON.parse(content))?.object
+        let userId = file?["userId"] ?? .null
         guard let key = file?["key"]?.string, let keyId = file?["keyId"]?.string,
-            let subject = ((file?["userId"]).flatMap { $0 == .null ? nil : $0 } ?? file?["clientId"])?.string
+            let subject = (userId == .null ? file?["clientId"] : userId)?.string
         else { throw ZitadelAuthError.config("keyFile") }
         self.subject = subject
         signer = try ZitadelPemSigner(pem: key, algorithm: "RS256", keyId: ZitadelKeyId(keyId))

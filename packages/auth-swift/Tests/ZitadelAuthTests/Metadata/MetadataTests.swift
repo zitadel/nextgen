@@ -57,7 +57,7 @@ import ZitadelAuthTestKit
                     "token_endpoint": "https://zitadel.example.com//oauth/v2/token",
                     "jwks_uri": "https://zitadel.example.com//oauth/v2/keys",
                 ],
-                "error": "config_invalid",
+                "error": "issuer_mismatch",
             ]),
         Vector(
             id: "plain endpoint",
@@ -114,7 +114,7 @@ private func refusal(_ http: any ZitadelHttpClient, _ issuer: String = "https://
 }
 
 private let documentRefusals: [(String, String)] = [
-    (#"{"issuer":"https://id.example.com/"}"#, "config_invalid"),
+    (#"{"issuer":"https://id.example.com/"}"#, "issuer_mismatch"),
     (#"{"issuer":"https://id.example.com","token_endpoint":"http://evil.example"}"#, "server_refused"),
     (#""nope""#, "server_refused"),
 ]
@@ -144,7 +144,7 @@ private let hostHttpCases: [(String, Bool)] = [
         #expect(error?.field == "issuer")
     }
 
-    @Test(arguments: [(#"{"issuer":"x"}"#, "config_invalid"), (#"{"issuer":"i"}"#, "server_refused")])
+    @Test(arguments: [(#"{"issuer":"x"}"#, "issuer_mismatch"), (#"{"issuer":"i"}"#, "server_refused")])
     func refusesAnotherIssuerAndAMissingTokenAddress(_ text: String, _ code: String) async {
         #expect(await errorCode { _ = try parse(text, "i") } == code)
     }

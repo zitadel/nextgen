@@ -490,6 +490,9 @@ private func aCustomListOfAudiencesReplacesTheAddress(
     let issuer = ZitadelFakeIssuer()
     var config = try issuer.config()
     config.clientId = nil
+    config.redirectURL = nil
+    config.secrets = nil
+    config.lifetime = nil
     let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(services: issuer.services))
     var options = ZitadelProtectedResourceOptions()
     options.audiences = [try ZitadelAudience(issuer.clientId)]
