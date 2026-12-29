@@ -297,6 +297,9 @@ func TestAFailingCacheCountsAsEmptyAndTakesNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if n := o.requests.Load(); n != 2 {
+		t.Fatal(n)
+	}
 }
 
 func TestAnUnreadableCacheEntryIsReadAgain(t *testing.T) {
@@ -311,5 +314,57 @@ func TestAnUnreadableCacheEntryIsReadAgain(t *testing.T) {
 		if _, err := d.Discover(t.Context(), o.issuer); err != nil || o.requests.Load() != 1 {
 			t.Fatal(entry, err)
 		}
+	}
+}
+
+func TestParseReportsATrailingSlashInTheConfiguredIssuerAsConfigInvalid(t *testing.T) {
+	t.Parallel()
+	_, err := metadata.Parse([]byte(`{"issuer":"https://id.example.com"}`), identifier.ZitadelIssuer("https://id.example.com/"))
+	if !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestAFailedConnectionIsAnOutage(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.NotFoundHandler())
+	address := identifier.ZitadelIssuer(server.URL)
+	server.Close()
+	d := metadata.NewDiscovery(http.DefaultClient, port.NewMemoryCache(time.Now, 0), time.Now)
+	if _, err := d.Discover(t.Context(), address); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Fatal(err)
+	}
+}
+
+func TestTheCachedDocumentIsTheDocumentOfTheServer(t *testing.T) {
+	t.Parallel()
+	o := newOldCopy(t)
+	cache := port.NewMemoryCache(o.clock.Now, 0)
+	d := metadata.NewDiscovery(http.DefaultClient, cache, o.clock.Now)
+	found, err := d.Discover(t.Context(), o.issuer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, ok, err := cache.Get(t.Context(), "zitadel:metadata:"+string(o.issuer))
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	var entry struct {
+		Document json.RawMessage `json:"document"`
+	}
+	if err := json.Unmarshal(raw, &entry); err != nil {
+		t.Fatal(err)
+	}
+	cached, err := metadata.Parse(entry.Document, o.issuer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := found.Document()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := cached.Document()
+	if err != nil || string(got) != string(want) {
+		t.Fatal(string(got), err)
 	}
 }
