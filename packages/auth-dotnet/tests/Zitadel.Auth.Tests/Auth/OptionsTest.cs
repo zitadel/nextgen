@@ -19,20 +19,29 @@ public class OptionsTest
     [Theory]
     [InlineData("logout-messages", true)]
     [InlineData("/logout", false)]
-    public void MissingPartsAreRefused(string path, bool withoutHandler)
+    public void RefusesEachLogoutReceiverThatCannotWork(string path, bool withoutHandler)
     {
         var receivers = new Dictionary<string, IZitadelLogoutReceiver> { [path] = withoutHandler ? null! : new Receiver() };
         Field("logoutReceivers", () => new ZitadelAuth(new ZitadelFakeIssuer().Config(), new() { LogoutReceivers = receivers }));
     }
 
     [Fact]
-    public void DPoPNeedsAKeyThatItCanUse()
+    public void BuildsWithAnEs256Key()
     {
         var issuer = new ZitadelFakeIssuer();
         var auth = new ZitadelAuth(issuer.Config(), issuer.Options() with { Dpop = ZitadelFakes.Signer() });
         Assert.IsType<ZitadelDPoPSender>(auth.Tokens.Service().Proof);
+    }
+
+    [Fact]
+    public void RefusesAnRs256Key()
+    {
+        var issuer = new ZitadelFakeIssuer();
         using var rsa = System.Security.Cryptography.RSA.Create(2048);
         Field("dpop", () => new ZitadelAuth(issuer.Config(), new() { Dpop = new ZitadelPemSigner(rsa.ExportPkcs8PrivateKeyPem()) }));
-        Field("proofSender", () => new ZitadelAuth(issuer.Config(), new() { Dpop = ZitadelFakes.Signer(), ProofSender = new Proofs() }));
     }
+
+    [Fact]
+    public void RefusesTwoProofs() =>
+        Field("proofSender", () => new ZitadelAuth(new ZitadelFakeIssuer().Config(), new() { Dpop = ZitadelFakes.Signer(), ProofSender = new Proofs() }));
 }
