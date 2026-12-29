@@ -34,13 +34,14 @@ public class IndexTest
 
     private static readonly string[] ReadmeSections =
     [
-        "Supported frameworks", "Quick start", "Protect routes", "Protect an API", "Protect an MCP server", "Sessions and logout",
-        "Hosted login",
+        "Install", "Supported frameworks", "Quick start", "Login", "Protect routes", "Protect an API", "Protect an MCP server",
+        "Sessions and logout", "Hosted login", "Permissions", "Configuration", "Testing", "Examples", "License",
     ];
 
     private static readonly string[] SkillSections =
     [
-        "Getting started", "Protect routes", "Protect an API", "Protect an MCP server", "Sessions and logout", "Hosted login",
+        "Rules", "Getting started", "Login", "Protect routes", "Protect an API", "Protect an MCP server", "Sessions and logout",
+        "Hosted login", "Permissions", "Errors", "Testing",
     ];
 
     private static string Package()

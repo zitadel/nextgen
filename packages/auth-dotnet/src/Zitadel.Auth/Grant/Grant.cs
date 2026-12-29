@@ -249,8 +249,11 @@ public sealed class ZitadelTokenClient
         if (response.IsSuccessStatusCode && (parsed is not null || empty)) return parsed ?? new ZitadelClaims(default);
         var status = (int)response.StatusCode;
         var down = status >= 500 || status == 429 || response.IsSuccessStatusCode;
+        var consent = parsed?.String("error") == "consent_required";
+        var consentUrl = consent && parsed?.String("consent_url") is { } raw && Uri.TryCreate(raw, UriKind.Absolute, out var link) ? link : null;
         throw new ZitadelAuthException(down ? ZitadelErrorCode.ServerUnavailable : ZitadelErrorCode.ServerRefused,
-            serverError: parsed?.String("error"), serverDescription: parsed?.String("error_description"));
+            serverError: parsed?.String("error"), serverDescription: parsed?.String("error_description"),
+            consentUrl: consentUrl, consentCause: consent ? parsed?.String("cause") : null);
     }
 }
 

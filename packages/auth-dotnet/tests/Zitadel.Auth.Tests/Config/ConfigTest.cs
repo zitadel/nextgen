@@ -444,8 +444,8 @@ public class ConfigTest
         Support.Field("issuer", () => (new ZitadelAuthConfig { Issuer = "http://id.example.com", ClientId = "app" }).Check());
 
     [Fact]
-    public void AcceptsAnEmptyClientId() =>
-        Assert.Equal("", (new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "" }).Check().ClientId);
+    public void RefusesAnEmptyClientId() =>
+        Support.Field("clientId", () => (new ZitadelAuthConfig { Issuer = "https://a.example", ClientId = "" }).Check());
 
     [Fact]
     public void RefusesAWrongDefaultReturnTo() =>

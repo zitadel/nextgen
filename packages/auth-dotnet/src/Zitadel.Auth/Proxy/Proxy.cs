@@ -1,3 +1,4 @@
+using System.Text;
 using System.Net;
 using System.Text.RegularExpressions;
 
@@ -308,9 +309,28 @@ public sealed partial class ZitadelHostedProxy
         return end < 0 ? text[start..] : text[start..end];
     }
 
+    [GeneratedRegex("%(?![0-9A-Fa-f]{2})")]
+    private static partial Regex LoneEscape();
+
+    [GeneratedRegex("(?:%[0-9A-Fa-f]{2})+")]
+    private static partial Regex EscapeRun();
+
+    /// <summary>True when every escape is a hex pair and the escaped bytes are UTF-8, as the answer of Node is.</summary>
+    private static bool WellEscaped(string raw)
+    {
+        if (LoneEscape().IsMatch(raw)) return false;
+        foreach (Match run in EscapeRun().Matches(raw))
+        {
+            try { new UTF8Encoding(false, true).GetString(Convert.FromHexString(run.Value.Replace("%", ""))); }
+            catch (DecoderFallbackException) { return false; }
+        }
+        return true;
+    }
+
     private (string? Path, bool Foreign) Allowed(Uri url)
     {
         var raw = RawPath(url);
+        if (!WellEscaped(raw)) return (null, false);
         var path = Uri.UnescapeDataString(raw);
         var clean = !raw.Contains("%2f", StringComparison.OrdinalIgnoreCase) && !Unclean().IsMatch(path);
         var own = $"/oauth/{_hosted.ProjectId}";
