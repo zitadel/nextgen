@@ -225,7 +225,7 @@ class ResourceTest {
     @Nested
     class AnApiNeedsNoClientId {
         @Test
-        void verifiesATokenWithoutAClientId() {
+        void acceptsATokenWithoutAClientId() {
             var api = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).build(),
                     ZitadelAuthOptions.builder().http(issuer).clock(clock).build())
                     .resource(ZitadelResourceUrl.of(ADDRESS), new Values().build());
@@ -284,7 +284,7 @@ class ResourceTest {
     class EveryChallengeNamesTheScopes {
         @ParameterizedTest
         @ValueSource(booleans = {false, true})
-        void namesTheScopesInThe401(boolean sent) {
+        void namesTheScopesInThe401Of(boolean sent) {
             var api = resource(v -> v.scopes = List.of(ZitadelScope.of("orders:read")));
             var result = call(api, sent ? "Bearer " + token(Map.of("aud", "x")) : null);
             assertTrue(challenge(result).contains("scope=\"orders:read\""), challenge(result));
@@ -510,7 +510,7 @@ class ResourceTest {
 
         @ParameterizedTest
         @ValueSource(booleans = {false, true})
-        void refusesTheDPoPSchemeOnAnAPIWithoutAChecker(boolean unbound) {
+        void refusesTheDPoPSchemeWithTheTokenOrUnboundOnAnAPIWithoutAChecker(boolean unbound) {
             var app = new DPoPApp(false, null, false, null);
             var result = app.send("DPoP", unbound ? app.unbound : app.token, ORDERS);
             assertEquals(401, status(result));
