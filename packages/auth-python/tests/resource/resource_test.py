@@ -5,8 +5,10 @@ from typing import Any
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from helpers import code_of
 
 from zitadel_auth.auth import ZitadelAuth
+from zitadel_auth.config.config import ZitadelAuthConfig
 from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
@@ -21,7 +23,7 @@ from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.proof.signature import ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender
 from zitadel_auth.testkit.fakes import ZitadelFakeUser
-from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
+from zitadel_auth.testkit.issuer import ZitadelFakeIssuer, fake_signer
 
 _API = "https://orders.example.com"
 _URL = f"{_API}/orders"
@@ -373,3 +375,91 @@ def test_a_resource_of_another_issuer_reads_the_keys_of_that_issuer() -> None:
     with pytest.raises(ZitadelAuthError):
         resource.verify(ZitadelAccessToken("opaque-token"))
     assert all(one.url.startswith(f"{named.issuer}/") for one in named.requests)
+
+
+def test_ABoundTokenIsAcceptedByABindingCheckerWithItsProof() -> None:
+    world = _World()
+    sender, bound = _bound(world)
+    guard = world.auth.resource(_API, proofs=(world.checker(),)).guard()
+    assert wrap(guard, _ok)(_proven(sender, "DPoP", bound, _URL)).status == 200
+
+
+def test_AResourceNeedsARoleInItsOwnTeamAndAUser() -> None:
+    world = _World()
+    member = ZitadelFakeUser("ada", team="acme")
+    assert (
+        world.call([f"Bearer {world.token(member)}"], roles=(ZitadelRole("admin"),)).status == 403
+    )
+    robot = ZitadelFakeUser("s").as_service()
+    assert world.call([f"Bearer {world.token(robot)}"], roles=(ZitadelRole("admin"),)).status == 403
+
+
+def test_AResourceAcceptsATokenWithoutAClientIdAndRefusesALogin() -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(
+        ZitadelAuthConfig(issuer=issuer.issuer),
+        ZitadelAuthOptions(transport=issuer, clock=issuer.clock),
+    )
+    guard = auth.resource(_API, audiences=(issuer.client_id,)).guard()
+    header = f"Bearer {issuer.token()}"
+    assert wrap(guard, _ok)(Request(_URL, "GET", Headers({"authorization": header}))).status == 200
+    assert code_of(lambda: auth.logout) == "config_invalid"
+
+
+def test_ATokenForThePortlessFormOfAnAddressWithItsDefaultPort() -> None:
+    world = _World()
+    guard = world.auth.resource("https://orders.example.com:443").guard()
+    header = Headers({"authorization": f"Bearer {world.token()}"})
+    assert wrap(guard, _ok)(Request(_URL, "GET", header)).status == 200
+
+
+@pytest.mark.parametrize(
+    ("claims", "status"),
+    [
+        ({"jti": "1", "sid": None, "auth_time": None}, 200),
+        ({"jti": "1"}, 401),
+        ({"sid": None}, 401),
+    ],
+)
+def test_AV4JwtIsAcceptedByItsClaims(claims: dict[str, Any], status: int) -> None:
+    world = _World()
+    token = world.issuer.token({"aud": [_API], **claims}, {"typ": "JWT"})
+    assert world.call([f"Bearer {token}"], callers=("user", "service")).status == status
+
+
+def test_AV4JwtWithoutALoginTraceIsNotTakenForAUser() -> None:
+    world = _World()
+    token = world.issuer.token(
+        {"aud": [_API], "jti": "1", "sid": None, "auth_time": None}, {"typ": "JWT"}
+    )
+    assert world.call([f"Bearer {token}"]).status == 403
+
+
+def test_EveryProofCheckerRuns() -> None:
+    world = _World()
+    sender, bound = _bound(world)
+    unchecked = ZitadelHttpSignatureChecker([fake_signer().public_key()], clock=world.issuer.clock)
+    guard = world.auth.resource(_API, proofs=(world.checker(), unchecked)).guard()
+    assert wrap(guard, _ok)(_proven(sender, "DPoP", bound, _URL)).status == 401
+
+
+@pytest.mark.parametrize("value", ["Bearer a, Bearer b", "Bearer a b", "DPoP"])
+def test_AMalformedAuthorizationIsAnsweredWith400(value: str) -> None:
+    assert _World().call([value]).status == 400
+
+
+def test_AnotherSchemeForNoTokenIsChallengedWithoutAnError() -> None:
+    response = _World().call(["Basic abc"])
+    assert response.status == 401 and "error" not in _challenge(response)
+
+
+def test_ACheckerThatCannotReadItsCacheAnswers503WithoutAChallenge() -> None:
+    world = _World()
+    sender, bound = _bound(world)
+    cache = ZitadelMemoryCache(max_entries=1, clock=world.issuer.clock)
+    checker = ZitadelDPoPChecker(ZitadelReplayGuard(cache), clock=world.issuer.clock)
+    guard = wrap(world.auth.resource(_API, proofs=(checker,)).guard(), _ok)
+    assert guard(_proven(sender, "DPoP", bound, _URL)).status == 200
+    response = guard(_proven(sender, "DPoP", bound, _URL))
+    assert response.status == 503
+    assert response.headers.get("www-authenticate") is None
