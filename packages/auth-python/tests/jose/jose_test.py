@@ -714,6 +714,23 @@ def test_Claims() -> None:
     assert ZitadelJwt.peek(token)["iss"] == "i" and ZitadelJwt.looks_like(token)
 
 
+@pytest.mark.parametrize(
+    ("claims", "accepted"),
+    [
+        ({"iss": "i", "aud": "a"}, True),
+        ({"iss": "i", "aud": ["x", "a"]}, True),
+        ({"iss": "i", "aud": "a/"}, False),
+        ({"iss": "i/", "aud": "a"}, False),
+        ({"iss": "i"}, False),
+    ],
+)
+def test_MatchesTheIssuerAndTheAudienceExactly(claims: dict, accepted: bool) -> None:
+    key = _signer("ES256")
+    token = ZitadelJwt().sign({**claims, "exp": time.time() + 60}, key)
+    expected = "" if accepted else "token_invalid"
+    assert _refusal(token, key, issuer="i", audiences=["a"]) == expected
+
+
 def test_SignerRefusesWrongAlgorithm() -> None:
     pem = ed25519.Ed25519PrivateKey.generate().private_bytes(
         serialization.Encoding.PEM,
