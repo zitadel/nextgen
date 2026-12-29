@@ -644,7 +644,7 @@ mod gate {
     }
 
     #[tokio::test]
-    async fn an_empty_authorization_header_is_no_token() {
+    async fn takes_an_empty_authorization_header_as_none() {
         let world = gate_world();
         let (status, head, text) = world
             .request(
@@ -662,7 +662,7 @@ mod gate {
     }
 
     #[tokio::test]
-    async fn a_refusal_has_an_empty_body() {
+    async fn refuses_each_status_with_each_body_by_an_empty_body() {
         let world = gate_world();
         for (caller, name, status) in [(Caller::Nobody, "plain", 401), (Caller::Ada, "scoped", 403)]
         {
@@ -872,7 +872,7 @@ mod discovery_documents_and_hosts {
         serve(&json!({"scoped": ruled(&json!({"scopes": ["todos:do"]}))}))
     }
 
-    async fn serves(world: &World, kind: ZitadelMcpDocument, path: &str, says: &str) {
+    async fn serves_its_metadata_with_the_scopes_of_the_rules(world: &World, kind: ZitadelMcpDocument, path: &str, says: &str) {
         let (status, _, text) = world.request("GET", path, None, &[], Vec::new()).await;
         assert_eq!(status, 200, "{path}: {text}");
         assert!(text.contains(says), "{path}: {text}");
@@ -1339,7 +1339,7 @@ impl Subscriber for Spans {
 mod a_span_carries_the_reason_of_a_refusal {
     use super::*;
 
-    async fn reason(token: impl FnOnce(String) -> Option<String>) -> Option<String> {
+    async fn publishes_the_code_of_a_refused_call(token: impl FnOnce(String) -> Option<String>) -> Option<String> {
         let world = serve(&json!({"strong": ruled(&json!({"login": {"mfa": true}}))}));
         let ada = world.token("ada").await;
         Spans::install();
@@ -1426,7 +1426,7 @@ mod the_named_entry_is_the_one_that_is_checked {
     }
 
     #[tokio::test]
-    async fn an_unknown_method_that_names_an_entry_is_refused() {
+    async fn refuses_an_unknown_method_that_names_an_entry() {
         let world = serve(&json!({"plain": {}}));
         let ada = world.token("ada").await;
         for member in ["name", "uri", "ref"] {
@@ -1930,7 +1930,7 @@ mod the_nonce_of_a_delete_is_readable {
     use super::*;
 
     #[tokio::test]
-    async fn a_page_can_read_the_nonce_of_a_delete() {
+    async fn lets_a_browser_read_the_nonce() {
         let world = serve(&json!({}));
         let headers = [("origin", "https://mcp.test")];
         let (_, head, _) = world
@@ -2856,7 +2856,7 @@ mod audiences_of_the_resource {
     use super::*;
 
     #[tokio::test]
-    async fn a_portless_address_takes_the_audience_of_its_default_port() {
+    async fn takes_a_token_for_the_portless_form_of_an_address_with_the_default_port() {
         let world = world(Todos::default(), false, |b| {
             b.resource_url("https://mcp.test:443/mcp".parse().unwrap())
         });
@@ -2868,7 +2868,7 @@ mod audiences_of_the_resource {
     }
 
     #[tokio::test]
-    async fn an_empty_audience_list_keeps_the_address() {
+    async fn keeps_the_address_as_the_audience_of_an_empty_list() {
         let world = world(Todos::default(), false, |b| {
             b.audiences(Vec::<ZitadelAudience>::new())
         });
@@ -2884,7 +2884,7 @@ mod decision_options {
     use super::*;
 
     #[test]
-    fn a_decider_and_an_authzen_address_are_refused() {
+    fn refuses_a_decider_and_an_authzen_address_together() {
         let (_, auth) = application(&ZitadelFixedClock::at(START));
         let both = builder(&auth)
             .decider(Policy::default())
@@ -2900,7 +2900,7 @@ mod decision_options {
     }
 
     #[test]
-    fn an_authzen_address_alone_builds_the_endpoint() {
+    fn builds_the_decision_point_from_the_address_alone() {
         let (_, auth) = application(&ZitadelFixedClock::at(START));
         assert!(
             builder(&auth)
