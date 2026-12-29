@@ -61,3 +61,12 @@ it('gives up when no answer arrives', function (): void {
     expect(SpecFixture::watch(fn() => $login->login(static function (): void {}, new ZitadelLoginStartOptions(), new \DateInterval('PT1S'))))
         ->toThrow(ZitadelTryAgainException::class);
 });
+
+it('fails when no browser opens', function (): void {
+    $app = SpecFixture::start(clientSecret: null, web: false);
+    $login = new ZitadelLoopbackLogin($app->auth->login);
+
+    expect(fn() => $login->login(static function (): void {
+        throw new \RuntimeException('no browser');
+    }, new ZitadelLoginStartOptions()))->toThrow(ZitadelLoginRefusedException::class);
+});
