@@ -15,7 +15,7 @@ public class SignedCredentialSpec
     }
 
     [Fact]
-    public async Task ASignedProofThatTheServerRefusesGivesNoToken()
+    public async Task PassesOnTheRefusalOfTheServer()
     {
         await using var app = await App.StartAsync(options: new() { Http = new Faults { Refuse = true } });
         await ServiceTokenSpec.RefusedAsync(Source(app));
