@@ -120,7 +120,9 @@ def test_AllowsTheSharedAddress(address: str) -> None:
     assert not is_private_address(address)
 
 
-@pytest.mark.parametrize("address", ["127.0.0.1", "10.1.2.3", "169.254.169.254", "::1", "fd00::1", "::ffff:7f00:1"])
+@pytest.mark.parametrize(
+    "address", ["127.0.0.1", "10.1.2.3", "169.254.169.254", "::1", "fd00::1", "::ffff:7f00:1"]
+)
 def test_Refuses(address: str) -> None:
     assert is_private_address(address)
 

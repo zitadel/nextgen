@@ -5,7 +5,7 @@ import pytest
 
 from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.port.transport import Headers, Request
-from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelFixedClock, ZitadelScriptedTransport
+from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelScriptedTransport
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 
@@ -40,7 +40,14 @@ def test_BuildsALogoutTokenForAUserThatLoggedIn() -> None:
 
 def test_RecordsRevokedTokens() -> None:
     issuer = ZitadelFakeIssuer()
-    issuer(Request(f"{issuer.issuer}/revoke", "POST", Headers({"content-type": "application/x-www-form-urlencoded"}), b"token=one"))
+    issuer(
+        Request(
+            f"{issuer.issuer}/revoke",
+            "POST",
+            Headers({"content-type": "application/x-www-form-urlencoded"}),
+            b"token=one",
+        )
+    )
     assert issuer.revoked == ["one"]
 
 

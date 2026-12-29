@@ -44,7 +44,9 @@ def test_SignsAnAssertionForTheServer() -> None:
     signer = fake_signer()
     request = ZitadelTokenRequest("https://a.example/token")
     assertion = ZitadelSignedCredential(signer, client_id="app").authenticate(request)
-    claims = ZitadelJwt().verify(assertion.value("client_assertion") or "", lambda kid: [signer.public_key()])
+    claims = ZitadelJwt().verify(
+        assertion.value("client_assertion") or "", lambda kid: [signer.public_key()]
+    )
     assert (claims["iss"], claims["sub"], claims["aud"]) == ("app", "app", "https://a.example")
 
 

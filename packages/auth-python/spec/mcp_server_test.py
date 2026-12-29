@@ -76,7 +76,9 @@ _HEADERS = {"content-type": "application/json", "accept": "application/json, tex
 
 def _call_body(name: str) -> bytes:
     params = {"name": name, "arguments": {}}
-    return json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}).encode()
+    return json.dumps(
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+    ).encode()
 
 
 def _serve_two_tools(app: fixture.App) -> str:

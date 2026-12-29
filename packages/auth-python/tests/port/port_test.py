@@ -19,7 +19,7 @@ def test_FillsTheDefaultsAndFreezesTheResult() -> None:
     services = create_services()
     assert services.timeout == 10.0 and services.clock.now() > 0 and len(services.random(8)) == 8
     with pytest.raises(FrozenInstanceError):
-        setattr(services, "timeout", 1.0)
+        services.timeout = 1.0
 
 
 def test_CreateServicesFreezesTheResult() -> None:

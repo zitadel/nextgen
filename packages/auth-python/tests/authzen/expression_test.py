@@ -102,7 +102,9 @@ def test_RefusesTheMapping(change: dict) -> None:
     assert raised.value.setting == "coaz"
 
 
-@pytest.mark.parametrize(("expression", "value", "present"), _EXPRESSIONS, ids=[row[0] for row in _EXPRESSIONS])
+@pytest.mark.parametrize(
+    ("expression", "value", "present"), _EXPRESSIONS, ids=[row[0] for row in _EXPRESSIONS]
+)
 def test_Expression(expression: str, value: object, present: bool) -> None:
     input = {"token": _FILE_TOKEN, "params": _FILE_PARAMS}
     found = ZitadelCelSubset().evaluate(f"${expression}", input)

@@ -303,10 +303,47 @@ def test_MatchesJS(claims: dict, accepted: bool) -> None:
         ({"sub": "1", "client_id": "2"}, "service"),
         ({"sub": "job", "client_id": "job", "aud": ["job"]}, "service"),
         ({"sub": "1", "aud": ["7"]}, "service"),
-        ({"sub": "3", "client_id": "job", "username": "job", "amr": ["pwd"], "auth_time": 1_700_000_000}, "service"),
-        ({"sub": "1", "client_id": "2@shop", "username": "ada", "amr": ["pwd"], "auth_time": 1_700_000_000}, "user"),
-        ({"sub": "1", "client_id": "ada", "username": "ada", "sid": "s", "amr": ["pwd"], "auth_time": 1_700_000_000}, "user"),
-        ({"sub": "job", "client_id": "job", "sid": "s", "amr": ["pwd"], "auth_time": 1_700_000_000}, "service"),
+        (
+            {
+                "sub": "3",
+                "client_id": "job",
+                "username": "job",
+                "amr": ["pwd"],
+                "auth_time": 1_700_000_000,
+            },
+            "service",
+        ),
+        (
+            {
+                "sub": "1",
+                "client_id": "2@shop",
+                "username": "ada",
+                "amr": ["pwd"],
+                "auth_time": 1_700_000_000,
+            },
+            "user",
+        ),
+        (
+            {
+                "sub": "1",
+                "client_id": "ada",
+                "username": "ada",
+                "sid": "s",
+                "amr": ["pwd"],
+                "auth_time": 1_700_000_000,
+            },
+            "user",
+        ),
+        (
+            {
+                "sub": "job",
+                "client_id": "job",
+                "sid": "s",
+                "amr": ["pwd"],
+                "auth_time": 1_700_000_000,
+            },
+            "service",
+        ),
     ],
     ids=[
         "person",
@@ -359,4 +396,3 @@ def test_UsesTeamClaimsAndScopes() -> None:
     assert [str(s) for s in _V5.scopes("t", None)] == ["team:t"]
     found = _V5.principal({"sub": "u", "sid": "s", "team_id": "t", "roles": ["r"]}, None)
     assert found.has_role(ZitadelRole("r"), "t")
-

@@ -44,10 +44,10 @@ def test_AnswersAUserWithTheRoleWithTheStatus(role: str, status: int) -> None:
 
 def test_AllowsNothing() -> None:
     app = fixture.faked()
-    decider = ZitadelAuthZenDecider(
-        app.auth, ZitadelAuthZenConfig(endpoint="http://127.0.0.1:1")
+    decider = ZitadelAuthZenDecider(app.auth, ZitadelAuthZenConfig(endpoint="http://127.0.0.1:1"))
+    question = ZitadelEvaluation(
+        ZitadelEntity("identity", "ada"), "read", ZitadelEntity("doc", "1")
     )
-    question = ZitadelEvaluation(ZitadelEntity("identity", "ada"), "read", ZitadelEntity("doc", "1"))
     with pytest.raises(ZitadelAuthError) as raised:
         decider.evaluate([question])
     assert raised.value.code == "server_unavailable"

@@ -14,4 +14,3 @@ def test_NamesSevenDifferentMetricsOfTheLibrary() -> None:
     ]
     assert len(metrics) == 7 and len(set(metrics)) == 7
     assert all(value.startswith("zitadel.auth.") for value in metrics)
-

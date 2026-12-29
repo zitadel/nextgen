@@ -1,5 +1,6 @@
 import secrets
 
+import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from helpers import encrypted, pem_of
 
@@ -101,16 +102,24 @@ def _contracts() -> list[tuple[str, contracts.ZitadelContractCase]]:
         ("clock", contracts.clock_contract(lambda: system_clock)),
         ("clock", contracts.clock_contract(ZitadelFixedClock)),
         ("signer", contracts.signer_contract(fake_signer)),
-        ("decrypter", contracts.decrypter_contract(lambda: ZitadelPemDecrypter(pem_of(_RSA)), token, "hello")),
+        (
+            "decrypter",
+            contracts.decrypter_contract(lambda: ZitadelPemDecrypter(pem_of(_RSA)), token, "hello"),
+        ),
         ("credential", contracts.credential_contract(lambda: ZitadelPublicCredential("app"))),
-        ("credential", contracts.credential_contract(lambda: ZitadelSecretCredential("app", secret))),
+        (
+            "credential",
+            contracts.credential_contract(lambda: ZitadelSecretCredential("app", secret)),
+        ),
         ("proofSender", contracts.proof_sender_contract(lambda: sender)),
         (
             "proofChecker",
             contracts.proof_checker_contract(
                 lambda: checker,
                 {},
-                lambda: sender.prove(contracts.Request("https://api.example.com/orders"), None, None),
+                lambda: sender.prove(
+                    contracts.Request("https://api.example.com/orders"), None, None
+                ),
             ),
         ),
         ("sessionSource", contracts.session_source_contract(lambda: cookie)),
@@ -145,7 +154,8 @@ def _contracts() -> list[tuple[str, contracts.ZitadelContractCase]]:
     ]
     groups += [("grant", contracts.grant_contract(lambda grant=grant: grant)) for grant in grants]
     groups += [
-        ("authorizeStep", contracts.authorize_step_contract(lambda step=step: step)) for step in steps
+        ("authorizeStep", contracts.authorize_step_contract(lambda step=step: step))
+        for step in steps
     ]
     return [(label, case) for label, group in groups for case in group]
 

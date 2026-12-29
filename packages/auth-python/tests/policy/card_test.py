@@ -6,7 +6,6 @@ from helpers import code_of
 from zitadel_auth.policy.card import ZitadelServerCard, ai_catalog, server_card
 from zitadel_auth.port.transport import Request
 
-
 _URL = "https://tools.example.com/mcp"
 
 

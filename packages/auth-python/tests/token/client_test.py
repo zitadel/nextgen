@@ -35,7 +35,9 @@ def test_AddsTheTokenAndRefusesRedirects() -> None:
     client, sent = _client(_Source())
     client.send(Request(_API))
     assert sent[0].headers.get("authorization") == "Bearer tok"
-    redirecting, _ = _client(_Source(), lambda count: Response(302, Headers({"location": "https://evil.example.com/"})))
+    redirecting, _ = _client(
+        _Source(), lambda count: Response(302, Headers({"location": "https://evil.example.com/"}))
+    )
     with pytest.raises(OSError):
         redirecting.send(Request(_API))
 
