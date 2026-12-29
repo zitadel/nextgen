@@ -54,14 +54,14 @@ func TestExpression(t *testing.T) {
 		value  any
 		absent bool
 	}{
-		"token.sub":                   {value: "ada"},
-		"params.arguments.invoiceId":  {value: "7"},
-		"params.arguments.amount":     {value: 2.0},
-		"params.name":                 {value: "refund"},
-		"'text'":                      {value: "text"},
-		"12":                          {value: 12.0},
-		"true":                        {value: true},
-		"token.?client_id":            {absent: true},
+		"token.sub":                  {value: "ada"},
+		"params.arguments.invoiceId": {value: "7"},
+		"params.arguments.amount":    {value: 2.0},
+		"params.name":                {value: "refund"},
+		"'text'":                     {value: "text"},
+		"12":                         {value: 12.0},
+		"true":                       {value: true},
+		"token.?client_id":           {absent: true},
 	} {
 		got, present, err := authzen.ZitadelCELSubset{}.Evaluate(expression, token, params)
 		if err != nil || present == c.absent || (!c.absent && got != c.value) {
