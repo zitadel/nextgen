@@ -274,7 +274,8 @@ def test_RefusesABodyThatWasAddedToASignedRequest() -> None:
 )
 def test_RefusesASignedRequestWhoseBodyWas(body: bytes | None) -> None:
     _, _, checker, request = _signed(b'{"amount":1}')
-    assert _code(checker, Request(_API, "POST", request.headers, body)) == "proof_invalid"
+    stripped = Request(_API, "POST", request.headers, **({} if body is None else {"body": body}))
+    assert _code(checker, stripped) == "proof_invalid"
 
 
 def test_RefusesAMultipartBody() -> None:

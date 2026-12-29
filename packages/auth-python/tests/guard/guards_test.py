@@ -41,10 +41,11 @@ from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.resource.resource import ZitadelProtectedResource
 from zitadel_auth.session.session import ZitadelSessions, ZitadelUserSession
 from zitadel_auth.session.sources import ZitadelCookieSession, ZitadelHostedSession
-from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelFixedClock, fake_user
+from zitadel_auth.testkit.fakes import TEST_SECRET, ZitadelFakeUser, ZitadelFixedClock, fake_user
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 _API = "https://orders.example.com"
+_ANOTHER_SECRET = "another-secret-" * 3
 _HOSTED = "__Host-zitadel_session_abc=tok"
 
 
@@ -538,11 +539,12 @@ _ADMIN = ZitadelRole("admin")
 
 
 def _mixed(
-    stored: ZitadelFakeUser | None = None, **claims: Any
+    stored: ZitadelFakeUser | None = None, *, secret: str = TEST_SECRET, **claims: Any
 ) -> tuple[ZitadelAuth, ZitadelProtectedResource, str, str]:
     """An application with the cookie of one caller and the token of another."""
     issuer = ZitadelFakeIssuer()
-    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    config = issuer.config(secrets=(ZitadelSecret(secret),))
+    auth = ZitadelAuth(config, ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
     user = stored or ZitadelFakeUser("ada", team="acme", roles=(_ADMIN,))
     session = fake_user(issuer.clock, user_id=user.name, team="acme", claims=user.claims())
     cookie = cookie_header(auth.sessions.save(session))
@@ -685,8 +687,8 @@ def test_PassesARequestThatEveryGuardPasses() -> None:
 
 def test_StopsAtTheFirstGuardThatDoesNotProceed() -> None:
     guards = ZitadelGuards(_session_parts())
-    refusing = guards.role(ZitadelRole("admin"), team="other")
-    assert _serve(ZitadelAllGuards(refusing, guards.login()), get("/")).status == 403
+    refusing = guards.role(ZitadelRole("auditor"), team="acme")
+    assert _serve(ZitadelAllGuards(refusing, guards.login()), _ada()).status == 403
 
 
 def test_RefusesAnEmptyList() -> None:
@@ -856,7 +858,7 @@ def test_RefusesARoleGuardOfAnAPIToRedirect() -> None:
 
 def test_DoesNotPassTheLoginOfAnotherInstanceOnTheCallerOfThisOne() -> None:
     auth, _, cookie, _ = _mixed()
-    other, _, _, _ = _mixed()
+    other, _, _, _ = _mixed(secret=_ANOTHER_SECRET)
     request = Request(f"{_API}/orders", "GET", Headers({"cookie": cookie}))
     chain = ZitadelAllGuards(auth.guards.login(), other.guards.login())
     assert _named(chain, request).status == 302
@@ -864,7 +866,7 @@ def test_DoesNotPassTheLoginOfAnotherInstanceOnTheCallerOfThisOne() -> None:
 
 def test_DoesNotPassTheRoleOfAnotherInstanceOnTheCallerOfThisOne() -> None:
     auth, _, cookie, _ = _mixed()
-    other, _, _, _ = _mixed()
+    other, _, _, _ = _mixed(secret=_ANOTHER_SECRET)
     request = Request(f"{_API}/orders", "GET", Headers({"cookie": cookie}))
     chain = ZitadelAllGuards(auth.guards.login(), other.guards.role(_ADMIN))
     assert _named(chain, request).status != 200
@@ -872,7 +874,7 @@ def test_DoesNotPassTheRoleOfAnotherInstanceOnTheCallerOfThisOne() -> None:
 
 def test_DoesNotReuseTheCallerOfThisInstanceOnARejectGuardOfAnother() -> None:
     auth, _, cookie, _ = _mixed()
-    other, _, _, _ = _mixed()
+    other, _, _, _ = _mixed(secret=_ANOTHER_SECRET)
     request = Request(f"{_API}/orders", "GET", Headers({"cookie": cookie}))
     chain = ZitadelAllGuards(auth.guards.reject(), other.guards.reject())
     assert _named(chain, request).status == 401

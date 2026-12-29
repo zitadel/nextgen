@@ -65,7 +65,8 @@ def test_RefusesPlainHttpAndKeepsOtherOriginsWithoutAToken() -> None:
     client.send(Request(_API))
     client.send(Request("https://other.example.com/x"))
     assert [r.headers.get("authorization") for r in sent] == ["Bearer tok", None]
-    assert code_of(lambda: client.send(Request("http://api.example.com/x"))) == "config_invalid"
+    fresh, _ = _client(_Source())
+    assert code_of(lambda: fresh.send(Request("http://api.example.com/x"))) == "config_invalid"
     assert len(sent) == 2
 
 

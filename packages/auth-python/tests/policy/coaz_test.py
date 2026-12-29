@@ -92,12 +92,12 @@ def test_AsksTheDeclaredMappingOfAToolFilledFromTheCall() -> None:
     mapping = create(
         coaz=[
             {
-                "action": "refund",
+                "action": {"name": "refund"},
                 "resource": {"type": "invoice", "id": arg("invoice")},
                 "context": {"by": by},
             },
             {
-                "action": "audit",
+                "action": {"name": "audit"},
                 "resource": {"type": "invoice", "id": arg("invoice")},
                 "context": {"by": by},
             },

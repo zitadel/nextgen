@@ -13,6 +13,7 @@ from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelRefreshToke
 from zitadel_auth.dialect.dialect import ZitadelV4Dialect, ZitadelV5Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.identifier.identifier import ZitadelScope
+from zitadel_auth.jose.jose import ZitadelSigner
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.transport import Headers, Response
@@ -471,7 +472,7 @@ def test_asks_for_the_audience_of_each_project() -> None:
 
 
 def test_caches_one_token_per_key() -> None:
-    issuer, auth = world()
+    issuer = ZitadelFakeIssuer()
     count = 0
 
     def next_answer() -> Response:
@@ -481,21 +482,17 @@ def test_caches_one_token_per_key() -> None:
         return answer({"access_token": f"at-{count}", "token_type": token_type, "expires_in": 3600})
 
     issuer.answers["/token"] = next_answer
-    sealer = ZitadelSealer([ZitadelSecret("s" * 32)])
+    cache = ZitadelMemoryCache(clock=issuer.clock)
 
-    def source(proof: ZitadelDPoPSender | None) -> ZitadelServiceTokenSource:
-        return ZitadelServiceTokenSource(
-            client=auth.token_client, services=auth.services, sealer=sealer, proof=proof
+    def token(signer: ZitadelSigner | None) -> str:
+        auth = ZitadelAuth(
+            issuer.config(),
+            ZitadelAuthOptions(transport=issuer, clock=issuer.clock, cache=cache, dpop=signer),
         )
+        return auth.tokens.service().token().reveal()
 
     first, second = fake_signer("1"), fake_signer("2")
-    got = [
-        source(None).token().reveal(),
-        source(ZitadelDPoPSender(first)).token().reveal(),
-        source(ZitadelDPoPSender(second)).token().reveal(),
-        source(ZitadelDPoPSender(first)).token().reveal(),
-        source(None).token().reveal(),
-    ]
+    got = [token(None), token(first), token(second), token(first), token(None)]
     assert got == ["at-1", "at-2", "at-3", "at-2", "at-1"]
     assert len(_token_calls(issuer)) == 3
 

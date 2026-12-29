@@ -126,6 +126,8 @@ class Server(FakeMcpServer):
     ) -> Response:
         if request.method == "DELETE":
             self.deleted.append(request.headers.get("mcp-session-id") or "")
+        if request.method == "GET" and "mcp-session-id" not in request.headers:
+            return Response(405)
         if request.method == "GET":
             stream = Stream()
             self.streams.append(stream)

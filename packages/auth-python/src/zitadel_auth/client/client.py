@@ -131,7 +131,12 @@ class ZitadelMcpClient:
         redirect_url = options.redirect_url or auth.config.redirect_url
         url = urlsplit(str(redirect_url or ""))
         local = url.hostname in LOOPBACK
-        if not redirect_url or not url.hostname or (url.scheme != "https" and not local):
+        if (
+            not redirect_url
+            or not url.hostname
+            or "#" in redirect_url
+            or (url.scheme != "https" and not local)
+        ):
             raise config_invalid("redirectUrl")
         if options.registrations is not None and not options.registrations:
             raise config_invalid("registrations")

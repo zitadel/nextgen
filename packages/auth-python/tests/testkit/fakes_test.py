@@ -42,7 +42,7 @@ def test_PutsTheUserInItsRequest() -> None:
     _, session, _ = _session(ZitadelFakeUser("ada").in_team("acme").with_mfa())
     assert session is not None
     assert (session.user_id, session.team) == ("ada", "acme")
-    assert ZitadelV4Dialect().principal(session.claims, None).amr == ["mfa"]
+    assert ZitadelV4Dialect().principal(session.claims, None).amr == ("mfa",)
 
 
 def test_MakesAUserAndAnOpaqueToken() -> None:

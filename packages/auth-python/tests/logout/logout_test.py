@@ -504,7 +504,7 @@ def test_sends_the_id_token_and_cancels_the_refresh_token() -> None:
 def test_goes_to_the_return_page_without_a_session() -> None:
     auth = _app()[1]
     redirect = auth.logout.start(get("/"), ZitadelLogoutStartOptions(return_to="/bye"))
-    assert redirect.location == "/bye" and redirect.cookies == []
+    assert redirect.location == "/bye" and redirect.cookies == ()
 
 
 def test_refuses_a_return_with_a_wrong_state() -> None:

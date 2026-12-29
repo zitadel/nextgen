@@ -116,6 +116,22 @@ def _client(
     reply: Callable[[Request], Response] | None = None,
     **options: Any,
 ) -> ZitadelMcpClient:
+    authorization_server = {
+        "issuer": issuer.issuer,
+        "authorization_endpoint": f"{issuer.issuer}/authorize",
+        "token_endpoint": f"{issuer.issuer}/token",
+        "code_challenge_methods_supported": ["S256"],
+        "scopes_supported": ["offline_access"],
+    }
+    issuer.answers.setdefault(
+        "/.well-known/oauth-authorization-server",
+        lambda: Response(
+            200,
+            Headers({"content-type": "application/json"}),
+            json.dumps(authorization_server).encode(),
+        ),
+    )
+
     def transport(request: Request, timeout: float) -> Response:
         url = urlsplit(request.url)
         if url.netloc != "tools.example.com":
@@ -396,7 +412,7 @@ def test_TakesTheScopesOfTheServer(options: dict[str, Any], expected: str) -> No
     with pytest.raises(ZitadelAuthError, match="login_required") as raised:
         client.connect(_SERVER, owner="ada")
     query = dict(parse_qsl(urlsplit(str(raised.value.login_url)).query))
-    assert query.get("scope", "") == expected
+    assert query.get("scope", "") == f"{expected} offline_access".strip()
     client.connect_service(_SERVER)(Request(_SERVER))
     grants = [
         one.body for one in issuer.requests if one.body.get("grant_type") == ["client_credentials"]
@@ -473,14 +489,16 @@ def test_DropsAReservedScopeOfAChallenge() -> None:
     issuer = ZitadelFakeIssuer()
     challenge = 'Bearer error="insufficient_scope", scope="a urn:zitadel:x b"'
     client = _client(
-        issuer, reply=lambda request: Response(403, Headers({"www-authenticate": challenge}))
+        issuer,
+        offered=["a"],
+        reply=lambda request: Response(403, Headers({"www-authenticate": challenge})),
     )
     _log_in(issuer, client, "ada")
     with pytest.raises(ZitadelAuthError) as raised:
         client.connect(_SERVER, owner="ada")(Request(_SERVER))
     assert raised.value.code == "login_required"
     query = dict(parse_qsl(urlsplit(str(raised.value.login_url)).query))
-    assert query["scope"] == "a b"
+    assert query["scope"] == "a offline_access b"
 
 
 def test_RefusesAnIssuerThatIsNotAllowed() -> None:
@@ -498,7 +516,7 @@ def test_RefusesMetadataWithoutS256() -> None:
         "token_endpoint": f"{issuer.issuer}/token",
         "code_challenge_methods_supported": [],
     }
-    issuer.answers["/.well-known/openid-configuration"] = lambda: Response(
+    issuer.answers["/.well-known/oauth-authorization-server"] = lambda: Response(
         200, Headers({"content-type": "application/json"}), json.dumps(metadata).encode()
     )
     client = _client(issuer)
