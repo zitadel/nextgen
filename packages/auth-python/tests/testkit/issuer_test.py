@@ -1,7 +1,8 @@
-from urllib.parse import urlencode
+import json
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from zitadel_auth.jose.jose import ZitadelJwt
-from zitadel_auth.port.transport import Request
+from zitadel_auth.port.transport import Headers, Request
 from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelFixedClock, ZitadelScriptedTransport
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
@@ -53,3 +54,34 @@ def test_TheFakeLoginRedirectsOnlyToSafeAddresses() -> None:
         assert clock and issuer(Request(f"{issuer.issuer}/authorize?{query}")).status == status, (
             redirect
         )
+
+
+def test_TheClockMovesForward() -> None:
+    issuer = ZitadelFakeIssuer()
+    before = issuer.clock.now()
+    issuer.clock.advance(3600)
+    assert issuer.clock.now() - before == 3600
+
+
+def test_AServiceTokenForTheClientCredentialsGrant() -> None:
+    issuer = ZitadelFakeIssuer()
+    body = urlencode({"grant_type": "client_credentials", "resource": "https://api.example.com"})
+    answer = issuer(
+        Request(
+            f"{issuer.issuer}/token",
+            "POST",
+            Headers({"content-type": "application/x-www-form-urlencoded"}),
+            body.encode(),
+        )
+    )
+    assert json.loads(answer.body)["expires_in"] == 300
+
+
+def test_AuthorizeSendsTheBrowserBackWithACode() -> None:
+    issuer = ZitadelFakeIssuer()
+    address = f"{issuer.issuer}/authorize?" + urlencode(
+        {"redirect_uri": "https://app.example.com/cb", "state": "s"}
+    )
+    answer = issuer(Request(address))
+    back = parse_qs(urlsplit(answer.headers.get("location") or "").query)
+    assert back["state"] == ["s"] and back["code"][0]

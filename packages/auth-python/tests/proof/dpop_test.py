@@ -1,5 +1,6 @@
 import hashlib
 import os
+from collections.abc import Callable
 from string import Template
 
 import pytest
@@ -998,3 +999,74 @@ def test_DPoPConfiguration_refuses_a_sender_key_for(algorithm: str) -> None:
     signer = ZitadelPemSigner(pem_of(key), algorithm=algorithm)
     with pytest.raises(ZitadelAuthError, match="dpop"):
         ZitadelDPoPSender(signer)
+
+
+def _refusal(work: Callable[[], object]) -> ZitadelAuthError:
+    with pytest.raises(ZitadelAuthError) as raised:
+        work()
+    return raised.value
+
+
+def test_DPoPSender_names_its_key_and_algorithm() -> None:
+    sender = ZitadelDPoPSender(
+        ZitadelPemSigner(pem_of(_KEY), algorithm="EdDSA"), clock=ZitadelFixedClock()
+    )
+    assert sender.thumbprint() == _JKT
+    assert sender.algorithm() == "EdDSA"
+
+
+def test_AProofWorksOnce_keeps_a_used_proof_as_long_as_it_is_fresh() -> None:
+    clock, sender, checker, token, claims = _dpop()
+    clock.advance(300)
+    out = sender.prove(Request(_URL), token)
+    clock.advance(-300)
+    assert _check_code(checker, Request(_URL, "PUT", out.headers), claims) == "invalid_dpop_proof"
+    checker.check(out, claims)
+    for later in (0, 600):
+        clock.advance(later)
+        error = _refusal(lambda: checker.check(out, claims))
+        assert (error.code, error.server_error) == ("proof_repeated", "invalid_dpop_proof")
+
+
+def test_DPoPNonce_asks_for_its_own_nonce_and_renews_it_after_half_a_window() -> None:
+    sealer = ZitadelSealer([ZitadelSecret("n" * 32)])
+    clock, sender, checker, token, claims = _dpop(nonce=sealer)
+
+    def ask(nonce: str | None = None) -> Headers:
+        return checker.check(sender.prove(Request(_URL), token, nonce), claims)
+
+    first = _refusal(lambda: ask())
+    assert first.server_error == "use_dpop_nonce"
+    fresh = first.headers.get("dpop-nonce")  # type: ignore[attr-defined]
+    assert fresh is not None
+    assert sealer.open("dpop-nonce", fresh) == str(int(clock.now()))
+    assert ask(fresh).get("dpop-nonce") is None
+    assert _refusal(lambda: ask("forged")).server_error == "use_dpop_nonce"
+    clock.advance(180)
+    assert ask(fresh).get("dpop-nonce") is not None
+    clock.advance(180)
+    expired = _refusal(lambda: ask(fresh))
+    assert expired.server_error == "use_dpop_nonce"
+    assert expired.headers.get("dpop-nonce") is not None  # type: ignore[attr-defined]
+
+
+def _second_proof(headers: Headers) -> None:
+    headers.add("dpop", headers.get("dpop") or "")
+
+
+def _without_token(headers: Headers) -> None:
+    headers.delete("authorization")
+
+
+def _second_token(headers: Headers) -> None:
+    headers.add("authorization", "DPoP tok")
+
+
+@pytest.mark.parametrize("change", [_second_proof, _without_token, _second_token])
+def test_AProofNeedsOneTokenOfTheDPoPScheme_refuses_a_second_proof_no_token_and_a_second_token(
+    change: Callable[[Headers], None],
+) -> None:
+    _, sender, checker, token, claims = _dpop()
+    headers = sender.prove(Request(_URL), token).headers
+    change(headers)
+    assert _check_code(checker, Request(_URL, "GET", headers), claims) == "invalid_dpop_proof"

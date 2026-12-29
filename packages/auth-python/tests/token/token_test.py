@@ -1,4 +1,5 @@
 import json
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import replace
@@ -16,7 +17,7 @@ from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.transport import Headers, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPSender
-from zitadel_auth.testkit.fakes import fake_user
+from zitadel_auth.testkit.fakes import TEST_SECRET, fake_user
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer, fake_signer
 from zitadel_auth.token.token import ZitadelResourceTokenError, ZitadelServiceTokenSource
 
@@ -392,3 +393,108 @@ def test_an_assertion_token_belongs_to_its_signer() -> None:
     for signer in (fake_signer(), fake_signer()):
         auth.tokens.assertion("machine", signer).token()
     assert len(_token_calls(issuer)) == 2
+
+
+def test_AResourceWithoutAGrantOnZitadelV4KeepsTheRefusal() -> None:
+    issuer, auth = world()
+    issuer.answers["/token"] = lambda: answer({"error": "invalid_target"}, 400)
+    session = _session(auth, issuer, requested_resources={"https://a": None})
+    assert code_of(lambda: auth.tokens.access_token_for(session, "https://a")) == "server_refused"
+
+
+def test_AccessTokenForKeepsARefusalOfTheScope() -> None:
+    issuer, auth = world(dialect=ZitadelV5Dialect())
+    issuer.answers["/token"] = lambda: answer({"error": "invalid_scope"}, 400)
+    session = _session(auth, issuer, requested_resources={"https://a": None})
+    assert code_of(lambda: auth.tokens.access_token_for(session, "https://a")) == "server_refused"
+
+
+def test_AccessTokenForNeedsARefreshToken() -> None:
+    issuer, auth = world()
+    session = fake_user(issuer.clock).replace(requested_resources={"https://a": None})
+    assert code_of(lambda: auth.tokens.access_token_for(session, "https://a")) == "login_required"
+
+
+def test_TheSessionGivesItsAccessToken() -> None:
+    issuer, auth = world()
+    assert auth.tokens.session(fake_user(issuer.clock)).token().reveal() == "fake-access-token"
+
+
+@pytest.mark.parametrize("audience", ["999", "https://api.example"])
+def test_AV4TokenIsRefusedWithoutTheProjectOrWithAnotherAudience(audience: str) -> None:
+    issuer, auth = world()
+    access = issuer.token({"aud": [audience]})
+    issuer.answers["/token"] = lambda: answer(
+        {"access_token": access, "token_type": "Bearer", "expires_in": 60}
+    )
+    session = _session(auth, issuer, requested_resources={"https://api.example": "287"})
+    assert (
+        code_of(lambda: auth.tokens.access_token_for(session, "https://api.example"))
+        == "token_invalid"
+    )
+
+
+def test_AV5TokenWithTheResourceIsAcceptedEvenWithAProject() -> None:
+    issuer, auth = world(dialect=ZitadelV5Dialect())
+    api = "https://api.example"
+    access = issuer.token({"aud": [api]})
+    issuer.answers["/token"] = lambda: answer(
+        {"access_token": access, "token_type": "Bearer", "expires_in": 60}
+    )
+    session = _session(auth, issuer, requested_resources={api: "287"})
+    after = auth.tokens.access_token_for(session, api)
+    assert after.access_token_for(api).reveal() == access
+    assert after.access_token().reveal() == "fake-access-token"
+
+
+def test_TheServiceSourceIsOneForEachSetOfScopes() -> None:
+    _, auth = world()
+    assert auth.tokens.service() is auth.tokens.service()
+
+
+def test_TheServiceTokenIsStoredUnderTheSharedKeyAndForm() -> None:
+    _, cache, create = _hooked()
+    keys: list[str] = []
+    cache.before_put = keys.append
+    token = create().tokens.service().token()
+    [key] = keys
+    assert re.fullmatch(r"zitadel:token:[A-Za-z0-9_-]{43}", key)
+    sealer = ZitadelSealer([ZitadelSecret(TEST_SECRET)])
+    stored = json.loads(sealer.open("service-token", cache.get(key) or ""))
+    assert stored["Token"] == token.reveal() and "Expires" in stored
+
+
+def test_TheServiceTokenAsksForTheAudienceOfEachProject() -> None:
+    issuer, auth = world()
+    auth.tokens.service(projects=["287"]).token()
+    assert "project:id:287:aud" in _token_calls(issuer)[0].body["scope"][0]
+
+
+def test_BoundTokensAreCachedOnePerKey() -> None:
+    issuer, auth = world()
+    count = 0
+
+    def next_answer() -> Response:
+        nonlocal count
+        count += 1
+        token_type = "Bearer" if count == 1 else "DPoP"
+        return answer({"access_token": f"at-{count}", "token_type": token_type, "expires_in": 3600})
+
+    issuer.answers["/token"] = next_answer
+    sealer = ZitadelSealer([ZitadelSecret("s" * 32)])
+
+    def source(proof: ZitadelDPoPSender | None) -> ZitadelServiceTokenSource:
+        return ZitadelServiceTokenSource(
+            client=auth.token_client, services=auth.services, sealer=sealer, proof=proof
+        )
+
+    first, second = fake_signer("1"), fake_signer("2")
+    got = [
+        source(None).token().reveal(),
+        source(ZitadelDPoPSender(first)).token().reveal(),
+        source(ZitadelDPoPSender(second)).token().reveal(),
+        source(ZitadelDPoPSender(first)).token().reveal(),
+        source(None).token().reveal(),
+    ]
+    assert got == ["at-1", "at-2", "at-3", "at-2", "at-1"]
+    assert len(_token_calls(issuer)) == 3
