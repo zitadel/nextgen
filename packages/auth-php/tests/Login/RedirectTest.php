@@ -587,6 +587,10 @@ final class RedirectTest extends AuthTestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $wire
+     * @param array<string, mixed>|null $expected
+     */
     #[TestWith([[], null], 'an empty assurance is none')]
     #[TestWith([['mfa' => true, 'maxAgeSeconds' => 3, 'acrValues' => ['x']], ['mfa' => true, 'maxAgeSeconds' => 3, 'acrValues' => ['x']]], 'the shared form is read')]
     public function testTheAssuranceOfAnAttemptIsReadInTheSharedForm(array $wire, ?array $expected): void
