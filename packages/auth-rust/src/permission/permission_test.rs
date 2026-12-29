@@ -67,7 +67,7 @@ mod decide {
         };
         assert!(asks(admin()).await);
         assert!(!asks(ZitadelQuestion::new(ada(), ZitadelScope::new("admin"))).await);
-        assert!(!asks(ZitadelQuestion::new(ada(), ZitadelRole::new("root"))).await);
+        assert!(!asks(ZitadelQuestion::new(ada(), ZitadelRole::new("orders:read"))).await);
     }
 
     #[tokio::test]
@@ -157,7 +157,9 @@ mod decide {
         let action = ZitadelQuestion::new(ada(), ZitadelAction::new(""));
         let named = ZitadelObjectRef::new("document", "");
         let object = ZitadelQuestion::new(ada(), ZitadelAction::new("edit")).object(named);
-        for question in [action, object] {
+        let kind = ZitadelQuestion::new(ada(), ZitadelAction::new("edit"))
+            .object(ZitadelObjectRef::new("", "1"));
+        for question in [action, object, kind] {
             let got = deciders(Some(Allow(1))).ask(question).await;
             assert_eq!(got.unwrap_err().code(), ZitadelErrorCode::ConfigInvalid);
         }
