@@ -11,6 +11,7 @@ import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.resource.ZitadelSentToken;
 import com.zitadel.auth.session.ZitadelUserSession;
 import java.net.URI;
 import java.util.ArrayList;
@@ -166,7 +167,7 @@ final class UrlQuestions {
         if (left(expires) <= 0) {
             throw new ZitadelAuthException(ZitadelErrorCode.CALLBACK_INVALID);
         }
-        ZitadelUserSession session = auth.sessions().load(request);
+        ZitadelUserSession session = ZitadelSentToken.carries(request) ? null : auth.sessions().load(request);
         if (session == null) {
             throw new ZitadelAuthException(ZitadelErrorCode.LOGIN_REQUIRED);
         }

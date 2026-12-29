@@ -25,6 +25,14 @@ public record ZitadelSentToken(String scheme, String token, boolean invalid) {
         return new ZitadelSentToken(second ? "bearer" : "", null, second);
     }
 
+    /** Whether a Bearer or DPoP scheme is named in any Authorization value, even when its token is missing or bad. */
+    public static boolean carries(ZitadelHttpRequest request) {
+        return request.headerValues("authorization").stream().anyMatch(value -> {
+            String scheme = value.strip().split("\\s+", 2)[0];
+            return scheme.equalsIgnoreCase("bearer") || scheme.equalsIgnoreCase("dpop");
+        });
+    }
+
     @Override
     public String toString() {
         return "ZitadelSentToken[" + scheme + "]";

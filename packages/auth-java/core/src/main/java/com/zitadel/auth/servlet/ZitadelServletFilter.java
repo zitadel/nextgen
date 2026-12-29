@@ -76,8 +76,7 @@ public final class ZitadelServletFilter implements Filter {
             return;
         }
         // The guard filters behind this one take the context, so that the session is opened once.
-        ZitadelGuardContext earlier = request.getAttribute(CONTEXT) instanceof ZitadelGuardContext shared
-                && shared.approved() ? shared : null;
+        ZitadelGuardContext earlier = request.getAttribute(CONTEXT) instanceof ZitadelGuardContext shared ? shared : null;
         ZitadelSessionMiddleware.Opened opened = earlier == null ? middleware.open(found)
                 : middleware.open(found, earlier);
         if (opened.response() != null) {

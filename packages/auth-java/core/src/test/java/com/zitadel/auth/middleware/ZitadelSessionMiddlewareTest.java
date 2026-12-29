@@ -10,6 +10,7 @@ import com.zitadel.auth.credential.ZitadelRefreshToken;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.guard.ZitadelGuard;
 import com.zitadel.auth.guard.ZitadelGuardContext;
+import com.zitadel.auth.guard.ZitadelProceed;
 import com.zitadel.auth.guard.ZitadelRedirect;
 import com.zitadel.auth.guard.ZitadelRefuse;
 import com.zitadel.auth.grant.ZitadelTokenSet;
@@ -160,7 +161,7 @@ class ZitadelSessionMiddlewareTest {
         }
 
         @Test
-        void refusesASessionOfAnotherUserBehindAResourceGuard() {
+        void handsTheTokenCallerToTheHandlerBehindAResourceGuard() {
             var request = besideATokenOfBob(cookie());
             var context = new ZitadelGuardContext();
             var guard = resource();
@@ -168,11 +169,13 @@ class ZitadelSessionMiddlewareTest {
 
             var opened = auth.middleware().open(request, context);
 
-            assertEquals(403, opened.response().status());
+            assertNull(opened.response());
+            assertNull(opened.session());
+            assertTrue(context.approved());
         }
 
         @Test
-        void refusesATokenOfAnotherUserBehindASessionWithoutAPrincipal() {
+        void handsTheTokenCallerToTheHandlerOverASessionWithoutAPrincipal() {
             issuer.answer("/token", 400, "{\"error\":\"invalid_grant\"}");
             var user = ZitadelFakeUser.session(clock).tokens(new ZitadelTokenSet(
                     ZitadelAccessToken.of("fake-access-token"), clock.now().minusSeconds(61),
@@ -183,7 +186,7 @@ class ZitadelSessionMiddlewareTest {
 
             var result = resource().decide(request, opened.context());
 
-            assertEquals(403, ((ZitadelRefuse) result).status());
+            assertEquals("bob", ((ZitadelProceed) result).principal().id().value());
         }
 
         private ZitadelGuard resource() {

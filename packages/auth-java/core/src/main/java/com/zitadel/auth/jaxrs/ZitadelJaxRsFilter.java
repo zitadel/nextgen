@@ -43,8 +43,7 @@ public class ZitadelJaxRsFilter implements ContainerRequestFilter, ContainerResp
             context.abortWith(ZitadelJaxRs.response(routes.handle(found)));
             return;
         }
-        ZitadelGuardContext earlier = context.getProperty(CONTEXT) instanceof ZitadelGuardContext shared
-                && shared.approved() ? shared : null;
+        ZitadelGuardContext earlier = context.getProperty(CONTEXT) instanceof ZitadelGuardContext shared ? shared : null;
         ZitadelSessionMiddleware.Opened opened = earlier == null ? middleware.open(found)
                 : middleware.open(found, earlier);
         if (opened.response() != null) {

@@ -232,14 +232,14 @@ class ZitadelGuardFilterTest {
     }
 
     @Test
-    void refusesASessionOfAnotherUserBehindAResourceGuard() throws Exception {
-        assertNull(behindTheSessionFilter(true, true));
+    void handsTheTokenCallerToTheHandlerNextToASessionOfAnotherUser() throws Exception {
+        assertEquals("bob false", behindTheSessionFilter(true, true));
     }
 
     @Test
-    void refusesASessionOfAnotherUserBehindTheGuardsOfTwoInstances() throws Exception {
+    void letsTheTokenDecideBehindTheGuardsOfTwoInstancesThatFindOneCaller() throws Exception {
         var fixture = new TwoInstances();
-        assertEquals(List.of(403), fixture.run(fixture.resource(fixture.first), fixture.resource(fixture.second),
+        assertEquals(List.of(), fixture.run(fixture.resource(fixture.first), fixture.resource(fixture.second),
                 new ZitadelServletFilter(fixture.first)));
     }
 
@@ -254,9 +254,9 @@ class ZitadelGuardFilterTest {
     }
 
     @Test
-    void refusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance() throws Exception {
+    void refusesATokenNextToTheCookieOfAnotherInstanceAtALoginGuard() throws Exception {
         var fixture = new TwoInstances();
-        assertEquals(List.of(403), fixture.run(new ZitadelGuardFilter(fixture.first.guards().login()),
+        assertEquals(List.of(401), fixture.run(new ZitadelGuardFilter(fixture.first.guards().login()),
                 new ZitadelServletFilter(fixture.second), fixture.resource(fixture.second)));
     }
 
