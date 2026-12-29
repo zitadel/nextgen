@@ -154,7 +154,8 @@ class ProxyTest {
             "/.well-known/oauth-authorization-server/__nextgen/oauth/abcd",
             "/.well-known/oauth-authorization-server/__nextgen/oauth/abc/x",
             "/.well-known/oauth-authorization-server/__nextgen/oauth", "/__nextgen/%6Fauth/abc/token",
-            "/__nextgen/oauth/abc/../abcd/token", "/__nextgen/oauth/abc%2F..%2Fabcd", "/__nextgen/admin"})
+            "/__nextgen/oauth/abc/../abcd/token", "/__nextgen/oauth/abc%2F..%2Fabcd", "/__nextgen/admin",
+            "/__nextgen/api/v1/%ff"})
         void answersPathWith404AndCallsNothing(String path) {
             var world = new World();
             assertEquals(404, world.get(path).status());
@@ -162,9 +163,15 @@ class ProxyTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"/other", "/__nextgen", "/__nextgen/api%2fv1/x", "/__nextgen/api/v1/%zz"})
+        @ValueSource(strings = {"/other", "/__nextgen", "/__nextgen/api%2fv1/x"})
         void answersPathWith404(String path) {
             assertEquals(404, new World().get(path).status());
+        }
+
+        @Test
+        void aMalformedEscapeIsNoUriAndNeverReachesTheProxy() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> ZitadelHttpRequest.of("GET", "http://app.internal/__nextgen/api/v1/%zz"));
         }
     }
 

@@ -173,6 +173,8 @@ class TokenTest {
         assertEquals(first, source.token().reveal());
         assertEquals(first, tokens.service(null, resource, null, null).token().reveal());
         assertEquals(1L, calls.get());
+        issuer.answer("/token", 200, Json.write(Map.of("access_token", issuer.sign(Map.of("aud", "a", "jti", "2")),
+                "token_type", "Bearer", "expires_in", 300)));
         clock.advance(java.time.Duration.ofSeconds(271));
         assertNotEquals(first, source.token().reveal());
         assertEquals(2L, calls.get());
