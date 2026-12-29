@@ -4,6 +4,15 @@ namespace Zitadel.Auth.Spec;
 
 public class CookieSessionSpec
 {
+    private static async Task UseEvery(App app, ZitadelFixedClock clock, TimeSpan gap, int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            clock.Advance(gap);
+            await app.GetAsync("/orders");
+        }
+    }
+
     [Fact]
     public async Task AnExpiringTokenIsRenewed()
     {
