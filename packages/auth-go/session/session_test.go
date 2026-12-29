@@ -89,7 +89,27 @@ func cookieSource(t *testing.T, w *world) *session.ZitadelCookieSession {
 	return c
 }
 
-func TestFreshRenews(t *testing.T) {
+func TestRenewsAnExpiringTokenAndReturnsTheNewCookie(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	w.answer = func(rw http.ResponseWriter) {
+		fmt.Fprint(rw, `{"access_token":"access-new","token_type":"Bearer","expires_in":600,"refresh_token":"refresh-new"}`)
+	}
+	sessions := session.NewSessions(c, renewer(t, w), w.clock, nil)
+	cookies, _ := c.Save(t.Context(), login(w))
+	w.now = w.now.Add(10 * time.Minute)
+	s, found, set, err := sessions.Fresh(request(cookies))
+	if err != nil || !found || len(set) == 0 {
+		t.Fatal(found, err)
+	}
+	token, err := s.AccessToken()
+	if err != nil || token.Reveal() != "access-new" {
+		t.Fatal(err)
+	}
+}
+
+func TestAnAnswerWithoutScopeKeepsTheScopes(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	c := cookieSource(t, w)
@@ -101,16 +121,9 @@ func TestFreshRenews(t *testing.T) {
 	before.Tokens.Scopes = []identifier.ZitadelScope{"orders:read"}
 	cookies, _ := c.Save(t.Context(), before)
 	w.now = w.now.Add(10 * time.Minute)
-	s, found, set, err := sessions.Fresh(request(cookies))
-	if err != nil || !found || len(set) == 0 {
-		t.Fatal(found, err)
-	}
-	token, err := s.AccessToken()
-	if err != nil || token.Reveal() != "access-new" {
-		t.Fatal(err)
-	}
-	if len(s.Tokens.Scopes) != 1 || s.Tokens.Scopes[0] != "orders:read" {
-		t.Fatal("an answer without scope keeps the scopes", s.Tokens.Scopes)
+	s, _, _, err := sessions.Fresh(request(cookies))
+	if err != nil || len(s.Tokens.Scopes) != 1 || s.Tokens.Scopes[0] != "orders:read" {
+		t.Fatal("an answer without scope keeps the scopes", s.Tokens.Scopes, err)
 	}
 }
 
@@ -144,17 +157,45 @@ func TestRefusedRenewalKeepsTheCookie(t *testing.T) {
 			}
 		}
 	}
-	// Without a refresh token the login ends with its token.
+}
+
+func TestEndsALoginWithoutARefreshTokenWithItsToken(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	sessions := session.NewSessions(c, renewer(t, w), w.clock, nil)
 	last := login(w)
 	last.Tokens.RefreshToken = credential.ZitadelRefreshToken{}
-	cookies, _ = c.Save(t.Context(), last)
-	w.now = last.Tokens.ExpiresAt
+	last.Tokens.ExpiresAt = w.now
+	cookies, _ := c.Save(t.Context(), last)
 	if _, found, _, err := sessions.Fresh(request(cookies)); found || err != nil {
 		t.Fatal("an expired login without a refresh token", found, err)
 	}
 }
 
-func TestRefusedRenewalEndsAStoredSession(t *testing.T) {
+func TestNeverDeletesTheCookieAfterARefusalSLaterGives(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	w.answer = func(rw http.ResponseWriter) {
+		rw.WriteHeader(400)
+		fmt.Fprint(rw, `{"error":"invalid_request"}`)
+	}
+	sessions := session.NewSessions(c, renewer(t, w), w.clock, nil)
+	s := login(w)
+	s.Tokens.ExpiresAt = w.now.Add(10 * time.Second)
+	cookies, _ := c.Save(t.Context(), s)
+	w.now = w.now.Add(20 * time.Second)
+	opened, found, set, err := sessions.Fresh(request(cookies))
+	if err != nil || !found || len(set) != 0 {
+		t.Fatal(found, set, err)
+	}
+	if _, err := opened.AccessToken(); !errors.Is(err, failure.CodeTryAgain) {
+		t.Fatal(err)
+	}
+}
+
+func TestEndsAStoredSessionAfterARefusal(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	store := session.NewMemoryStore()
@@ -174,7 +215,7 @@ func TestRefusedRenewalEndsAStoredSession(t *testing.T) {
 	}
 }
 
-func TestSwitchTeam(t *testing.T) {
+func TestSwitchesOnlyToTheActiveTeamWithoutANewLogin(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	to, _ := url.Parse("/auth/login?team=b")
@@ -206,23 +247,50 @@ func TestPrincipalAndContext(t *testing.T) {
 	if _, ok := session.From(t.Context()); ok {
 		t.Fatal("found")
 	}
-	t.Run("the principal is that of the session", func(t *testing.T) {
-		t.Parallel()
-		s := login(newWorld())
-		s.Team, s.Actor, s.ACR, s.AMR = "acme", "support", "mfa", []string{"pwd", "mfa"}
-		s.AuthTime = time.Unix(9_000, 0)
-		p, err := s.Principal(dialect.NewV4())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if p.Claims().String("sid") != "z1" || p.Team() != "acme" || p.Actor() != "support" ||
-			p.ACR() != "mfa" || len(p.AMR()) != 2 || p.AuthTime().Unix() != 9_000 {
-			t.Error(p.Claims(), p.Team(), p.Actor(), p.ACR(), p.AMR(), p.AuthTime())
-		}
-	})
 }
 
-func TestTheGrantedScopesOfASessionAreThoseOfItsPrincipal(t *testing.T) {
+func TestDescribesTheCaller(t *testing.T) {
+	t.Parallel()
+	s := login(newWorld())
+	s.Team, s.Actor, s.ACR, s.AMR = "acme", "support", "mfa", []string{"pwd", "mfa"}
+	s.AuthTime = time.Unix(9_000, 0)
+	p, err := s.Principal(dialect.NewV4())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.ID() != "ada" || p.Claims().String("sid") != "z1" || p.Team() != "acme" || p.Actor() != "support" ||
+		p.ACR() != "mfa" || len(p.AMR()) != 2 || p.AuthTime().Unix() != 9_000 {
+		t.Error(p.ID(), p.Claims(), p.Team(), p.Actor(), p.ACR(), p.AMR(), p.AuthTime())
+	}
+}
+
+func TestGivesTheTokenUntilItExpiresThenTryAgain(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	sessions := session.NewSessions(c, nil, w.clock, nil)
+	cookies, _ := c.Save(t.Context(), login(w))
+	s, found, err := sessions.Load(request(cookies))
+	if err != nil || !found {
+		t.Fatal(found, err)
+	}
+	if token, err := s.AccessToken(); err != nil || token.Reveal() != "access-old" {
+		t.Fatal(err)
+	}
+	w.now = w.now.Add(10 * time.Minute)
+	if _, err := s.AccessToken(); !errors.Is(err, failure.CodeTryAgain) {
+		t.Fatal(err)
+	}
+}
+
+func TestNeedsALoginForAResourceThatItHasNoTokenFor(t *testing.T) {
+	t.Parallel()
+	if _, err := login(newWorld()).AccessTokenFor(identifier.ZitadelResourceURL("https://a")); !errors.Is(err, failure.CodeLoginRequired) {
+		t.Fatal(err)
+	}
+}
+
+func TestGivesThePrincipalTheGrantedScopes(t *testing.T) {
 	t.Parallel()
 	s := login(newWorld())
 	s.Tokens.Scopes = []identifier.ZitadelScope{"orders:read"}
@@ -232,7 +300,7 @@ func TestTheGrantedScopesOfASessionAreThoseOfItsPrincipal(t *testing.T) {
 	}
 }
 
-func TestAServerThatIsDownKeepsTheSession(t *testing.T) {
+func TestKeepsTheSessionWhenTheServerIsDown(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	c := cookieSource(t, w)
@@ -258,7 +326,7 @@ func TestAServerThatIsDownKeepsTheSession(t *testing.T) {
 	}
 }
 
-func TestAStoredSessionRenewsOnceForParallelRequests(t *testing.T) {
+func TestRenewsAStoredSessionOnceForParallelRequestsAndSavesIt(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	c, err := session.NewStored(session.NewMemoryStore(), sealer(t), lifetime, w.clock)
@@ -296,7 +364,7 @@ func TestAStoredSessionRenewsOnceForParallelRequests(t *testing.T) {
 	}
 }
 
-func TestLoadDoesNotRenew(t *testing.T) {
+func TestDoesNotRenewOnLoadSoThatNoCookieIsLost(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	c := cookieSource(t, w)
