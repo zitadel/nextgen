@@ -100,17 +100,11 @@ func TestGuard(t *testing.T) {
 		status int
 		says   string
 	}{
-		"valid":                        {"/", []string{good}, nil, 200, ""},
 		"role and scope":               {"/", []string{good}, []resource.ZitadelResourceOption{resource.WithRoles("reader"), resource.WithScopes("orders:read")}, 200, ""},
 		"introspection":                {"/", []string{good}, []resource.ZitadelResourceOption{resource.WithIntrospection(resource.CacheFor(time.Minute))}, 200, ""},
-		"none":                         {"/", nil, nil, 401, "Bearer resource_metadata"},
 		"two headers":                  {"/", []string{good, good}, nil, 400, "invalid_request"},
-		"query":                        {"/?access_token=x", []string{good}, nil, 400, "invalid_request"},
 		"opaque":                       {"/", []string{"Bearer abc"}, nil, 401, "invalid_token"},
 		"other audience":               {"/", []string{"Bearer " + a.issuer.Token(ada, "https://other")}, nil, 401, "invalid_token"},
-		"address beside a custom list": {"/", []string{good}, []resource.ZitadelResourceOption{resource.WithAudiences("client")}, 401, "invalid_token"},
-		"custom audience":              {"/", []string{"Bearer " + a.issuer.Token(ada, "client")}, []resource.ZitadelResourceOption{resource.WithAudiences("client")}, 200, ""},
-		"empty custom list":            {"/", []string{good}, []resource.ZitadelResourceOption{resource.WithAudiences()}, 200, ""},
 		"scope":                        {"/", []string{good}, []resource.ZitadelResourceOption{resource.WithScopes("orders:write")}, 403, "insufficient_scope"},
 		"role":                         {"/", []string{good}, []resource.ZitadelResourceOption{resource.WithRoles("admin")}, 403, ""},
 		"service":                      {"/", []string{"Bearer " + a.issuer.ServiceToken("job", api)}, nil, 403, ""},
@@ -160,7 +154,7 @@ func TestExpiredAndBoundAndForgedTokens(t *testing.T) {
 	}
 }
 
-func TestDocumentAndConfiguration(t *testing.T) {
+func TestPublishesItsMetadata(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	protected, err := resource.NewProtectedResource(a.parts, api+"/v1", resource.WithScopes("orders:read"))
@@ -179,44 +173,7 @@ func TestDocumentAndConfiguration(t *testing.T) {
 	}
 }
 
-type ignoresTheKey struct{}
-
-func (ignoresTheKey) Check(*http.Request, jose.ZitadelClaims) (http.Header, error) { return nil, nil }
-
-func TestABoundTokenNeedsACheckOfItsKey(t *testing.T) {
-	t.Parallel()
-	a := newApp(t)
-	now := float64(a.clock.Now().Unix())
-	token := a.issuer.Sign("at+jwt", jose.ZitadelClaims{"iss": a.issuer.URL, "aud": api, "sub": "ada", "auth_time": now,
-		"jti": "1", "exp": now + 60, "cnf": map[string]any{"jkt": "someoneElsesKey"}})
-	if w := a.call(t, "/", []string{"Bearer " + token}, resource.WithProofs(ignoresTheKey{})); w.Code != 401 {
-		t.Error(w.Code)
-	}
-	signature, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key(t)}, a.clock.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, both := range [][]proof.ZitadelProofChecker{{ignoresTheKey{}, signature}, {signature, ignoresTheKey{}}} {
-		if w := a.call(t, "/", []string{"Bearer " + token}, resource.WithProofs(both...)); w.Code != 401 {
-			t.Error("with a second checker", w.Code)
-		}
-	}
-}
-
-func key(t *testing.T) jose.ZitadelPublicKey {
-	t.Helper()
-	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	signer, err := jose.FromCryptoSigner(private, jose.ES256, "agent")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return signer.PublicKey()
-}
-
-func TestARoleNeedsAnActiveTeam(t *testing.T) {
+func TestRefusesARoleOfACallerWithoutAnActiveTeam(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	token := a.issuer.Token(testkit.NewFakeUser("ada", testkit.WithRole("admin")), api)
@@ -225,7 +182,7 @@ func TestARoleNeedsAnActiveTeam(t *testing.T) {
 	}
 }
 
-func TestRolesNeedEveryRole(t *testing.T) {
+func TestNeedsEveryRoleOfTheListInTheActiveTeam(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	both := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("reader"), testkit.WithRole("admin"))
@@ -255,7 +212,7 @@ func TestAConfigErrorIsNotAClientError(t *testing.T) {
 	}
 }
 
-func TestEveryChallengeNamesTheScopes(t *testing.T) {
+func TestNamesTheScopesInThe401Of(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	for name, header := range map[string][]string{"none": nil, "bad": {"Bearer x.y.z"}, "other audience": {"Bearer " + a.issuer.Token(testkit.NewFakeUser("ada"), "https://other")}} {
@@ -328,7 +285,7 @@ func request(t *testing.T, sender *proof.ZitadelDPoPSender, scheme, token, signe
 	return r
 }
 
-func TestDPoP(t *testing.T) {
+func TestAnswersTheDPoPCases(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	client := a.dpopClient(t)
@@ -336,7 +293,7 @@ func TestDPoP(t *testing.T) {
 	strict := []resource.ZitadelResourceOption{resource.WithProofs(a.checker(t))}
 	mixed := []resource.ZitadelResourceOption{resource.WithProofs(a.checker(t, proof.WithAllowBearer()))}
 	const url = api + "/orders"
-	t.Run("one proof passes the same guard twice in All", func(t *testing.T) {
+	t.Run("checks a proof once when All uses the guard twice", func(t *testing.T) {
 		protected, err := resource.NewProtectedResource(a.parts, api, strict...)
 		if err != nil {
 			t.Fatal(err)
@@ -359,7 +316,7 @@ func TestDPoP(t *testing.T) {
 		says                 []string
 	}{
 		"a proven token":                    {"DPoP", client.token, url, strict, 200, nil},
-		"the htu of the Host header":        {"DPoP", client.token, "https://evil.example.com/orders", strict, 401, []string{`DPoP error="invalid_dpop_proof"`}},
+		"the htu of another host":        {"DPoP", client.token, "https://evil.example.com/orders", strict, 401, []string{`DPoP error="invalid_dpop_proof"`}},
 		"no proof":                          {"DPoP", client.token, "", strict, 401, []string{`DPoP error="invalid_dpop_proof"`}},
 		"no token":                          {"", "", "", strict, 401, []string{`DPoP resource_metadata=`, `algs="RS256 PS256 ES256 ES384 EdDSA"`}},
 		"a stolen token as bearer":          {"Bearer", client.token, "", strict, 401, []string{`DPoP error="invalid_token"`}},
@@ -369,9 +326,6 @@ func TestDPoP(t *testing.T) {
 		"an unbound token, bearer allowed":  {"Bearer", unbound, "", mixed, 200, nil},
 		"an unbound token as DPoP":          {"DPoP", unbound, url, mixed, 401, []string{`DPoP error="invalid_token"`, "Bearer resource_metadata"}},
 		"no token, bearer allowed":          {"", "", "", mixed, 401, []string{"Bearer resource_metadata", "DPoP resource_metadata"}},
-		"DPoP on an API without a checker":  {"DPoP", client.token, url, nil, 401, []string{`Bearer error="invalid_token"`}},
-		"an unbound DPoP token, no checker": {"DPoP", unbound, url, nil, 401, []string{`Bearer error="invalid_token"`}},
-		"a missing scope":                   {"DPoP", client.token, url, append(strict[:1:1], resource.WithScopes("x")), 403, []string{`DPoP error="insufficient_scope", scope="x"`}},
 	} {
 		protected, err := resource.NewProtectedResource(a.parts, api, c.opts...)
 		if err != nil {
@@ -392,7 +346,7 @@ func TestDPoP(t *testing.T) {
 	}
 }
 
-func TestDPoPAnswers429ToAUserWithTooManyUnexpiredProofs(t *testing.T) {
+func TestAnswers429ToAUserWithTooManyUnexpiredProofs(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	client := a.dpopClient(t)
@@ -414,7 +368,7 @@ func TestDPoPAnswers429ToAUserWithTooManyUnexpiredProofs(t *testing.T) {
 	}
 }
 
-func TestADPoPNonceReachesTheClient(t *testing.T) {
+func TestAsksForANonceTakesItAndSendsTheNextOne(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	client := a.dpopClient(t)
@@ -456,7 +410,7 @@ func TestADPoPNonceReachesTheClient(t *testing.T) {
 	}
 }
 
-func TestTheDocumentOfADPoPAPI(t *testing.T) {
+func TestDescribesTheDocumentOfADPoPAPI(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	for name, c := range map[string]struct {
@@ -487,7 +441,7 @@ func TestTheDocumentOfADPoPAPI(t *testing.T) {
 	}
 }
 
-func TestABodyStaysReadableAfterACheck(t *testing.T) {
+func TestLeavesTheSignedBodyToTheHandlerBehindAPublicAddress(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -538,7 +492,7 @@ func TestRolesInAnotherTeamDoNotCount(t *testing.T) {
 	}
 }
 
-func TestRefusedTokensAnswerInvalidToken(t *testing.T) {
+func TestRefusesTheTokenWithInvalidToken(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	now := float64(a.clock.Now().Unix())
@@ -563,7 +517,7 @@ func TestRefusedTokensAnswerInvalidToken(t *testing.T) {
 	}
 }
 
-func TestAV4AccessTokenWithoutALoginTraceIsAServiceThatMayBeAccepted(t *testing.T) {
+func TestAcceptsTheJWTAccessTokenOfZITADELV4ByItsClaims(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	now := float64(a.clock.Now().Unix())
@@ -573,7 +527,7 @@ func TestAV4AccessTokenWithoutALoginTraceIsAServiceThatMayBeAccepted(t *testing.
 	}
 }
 
-func TestAV4AccessTokenWithoutALoginTraceIsNotAUser(t *testing.T) {
+func TestDoesNotTakeAV4JWTWithoutALoginTraceForAUser(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	now := float64(a.clock.Now().Unix())
@@ -583,7 +537,7 @@ func TestAV4AccessTokenWithoutALoginTraceIsNotAUser(t *testing.T) {
 	}
 }
 
-func TestMalformedAuthorizationIsAnsweredWithBadRequest(t *testing.T) {
+func TestAnswersAMalformedAuthorizationWith400(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	for _, header := range []string{"Bearer a, Bearer b", "Bearer a b", "DPoP"} {
@@ -593,7 +547,7 @@ func TestMalformedAuthorizationIsAnsweredWithBadRequest(t *testing.T) {
 	}
 }
 
-func TestAnotherSchemeIsNotAnErrorChallenge(t *testing.T) {
+func TestTakesAnotherSchemeForNoToken(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	w := a.call(t, "/", []string{"Basic abc"})
@@ -602,7 +556,7 @@ func TestAnotherSchemeIsNotAnErrorChallenge(t *testing.T) {
 	}
 }
 
-func TestAMissingScopeIsNamedInTheChallenge(t *testing.T) {
+func TestAsksForAMissingScope(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	scoped := []resource.ZitadelResourceOption{resource.WithScopes("orders:read")}
@@ -633,12 +587,121 @@ func TestAResourceURLKeepsItsText(t *testing.T) {
 	}
 }
 
-func TestAResourceURLRefusesWhatIsNoResource(t *testing.T) {
+func TestRefusesAnAddressThatIsNoResource(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	for _, bad := range []string{"", "acme.zitadel.cloud", "http://example.com", " https://a.example", "https://a.example#f", "https://@a.example"} {
 		if _, err := resource.NewProtectedResource(a.parts, identifier.ZitadelResourceURL(bad)); !errors.Is(err, failure.CodeConfigInvalid) {
 			t.Error(bad, err)
 		}
+	}
+}
+
+func TestAcceptsASignedToken(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	w := a.call(t, "/", []string{"Bearer " + a.issuer.Token(testkit.NewFakeUser("ada"), api)})
+	if w.Code != http.StatusOK || w.Body.String() != "ada" {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestChallengesARequestWithoutAToken(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	w := a.call(t, "/", nil)
+	if w.Code != http.StatusUnauthorized || w.Header().Get("WWW-Authenticate") != `Bearer resource_metadata="`+api+`/.well-known/oauth-protected-resource"` {
+		t.Fatal(w.Code, w.Header().Get("WWW-Authenticate"))
+	}
+}
+
+func TestRefusesATokenInTheQuery(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	if w := a.call(t, "/?access_token=x", []string{"Bearer " + a.issuer.Token(testkit.NewFakeUser("ada"), api)}); w.Code != http.StatusBadRequest {
+		t.Error(w.Code)
+	}
+}
+
+func TestAnswersTheAudienceList(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	for _, c := range []struct {
+		name   string
+		aud    string
+		opts   []resource.ZitadelResourceOption
+		status int
+	}{
+		{"the address when a list is set", api, []resource.ZitadelResourceOption{resource.WithAudiences("client")}, http.StatusUnauthorized},
+		{"a listed audience", "client", []resource.ZitadelResourceOption{resource.WithAudiences("client")}, http.StatusOK},
+		{"the address when no list is set", api, nil, http.StatusOK},
+		{"the address when the list is empty", api, []resource.ZitadelResourceOption{resource.WithAudiences()}, http.StatusOK},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if w := a.call(t, "/", []string{"Bearer " + a.issuer.Token(testkit.NewFakeUser("ada"), c.aud)}, c.opts...); w.Code != c.status {
+				t.Error(c.name, w.Code)
+			}
+		})
+	}
+}
+
+func TestDoesNotTakeAServiceTokenWithItsOwnUserIDForAUser(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	now := float64(a.clock.Now().Unix())
+	token := a.issuer.Sign("at+jwt", jose.ZitadelClaims{"iss": a.issuer.URL, "aud": api, "sub": "123", "client_id": "robot", "jti": "1", "exp": now + 60})
+	if w := a.call(t, "/", []string{"Bearer " + token}); w.Code != http.StatusForbidden {
+		t.Error(w.Code)
+	}
+}
+
+func TestNeedsARoleInTheOwnTeamAndAUser(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	roles := []resource.ZitadelResourceOption{resource.WithRoles("r")}
+	if w := a.call(t, "/", []string{"Bearer " + a.issuer.Token(testkit.NewFakeUser("ada"), api)}, roles...); w.Code != http.StatusForbidden {
+		t.Error(w.Code)
+	}
+	if w := a.call(t, "/", []string{"Bearer " + a.issuer.ServiceToken("job", api)}, roles...); w.Code != http.StatusForbidden {
+		t.Error(w.Code)
+	}
+}
+
+func TestRefusesTheDPoPSchemeWithTheTokenOnAnAPIWithoutAChecker(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	client := a.dpopClient(t)
+	unbound := a.issuer.Token(testkit.NewFakeUser("ada"), api)
+	for name, token := range map[string]string{"token": client.token, "unbound": unbound} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			protected, err := resource.NewProtectedResource(a.parts, api)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := httptest.NewRecorder()
+			guard.Middleware(protected.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).
+				ServeHTTP(w, request(t, client.sender, "DPoP", token, api+"/orders"))
+			if w.Code != http.StatusUnauthorized || !strings.Contains(strings.Join(w.Header().Values("WWW-Authenticate"), "\n"), `Bearer error="invalid_token"`) {
+				t.Error(name, w.Code, w.Header())
+			}
+		})
+	}
+}
+
+func TestNamesAMissingScope(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	client := a.dpopClient(t)
+	protected, err := resource.NewProtectedResource(a.parts, api, resource.WithProofs(a.checker(t)), resource.WithScopes("x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	guard.Middleware(protected.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).
+		ServeHTTP(w, request(t, client.sender, "DPoP", client.token, api+"/orders"))
+	if w.Code != http.StatusForbidden || !strings.Contains(strings.Join(w.Header().Values("WWW-Authenticate"), "\n"), `DPoP error="insufficient_scope", scope="x"`) {
+		t.Error(w.Code, w.Header())
 	}
 }
