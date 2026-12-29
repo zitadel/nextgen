@@ -274,6 +274,11 @@ def _config() -> Any:
             503,
             id="with problem details",
         ),
+        pytest.param(
+            ZitadelRefuse(409, "try_again", problem=ZitadelProblem(title="try_again", status=409)),
+            409,
+            id="with problem details at 409 (python only)",
+        ),
     ],
 )
 def test_WritesAResult(result: Any, status: int) -> None:
