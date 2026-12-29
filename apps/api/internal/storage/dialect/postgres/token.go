@@ -54,7 +54,12 @@ LEFT JOIN zitadel_nextgen.sessions s
 	ON s.project_id = t.project_id AND s.id = t.session_id
 LEFT JOIN zitadel_nextgen.users u
 	ON u.project_id = t.project_id AND u.id = t.user_id
-WHERE t.project_id = $1 AND t.token_id = $2`
+WHERE t.project_id = $1 AND t.token_id = $2
+	AND EXISTS (SELECT 1 FROM zitadel_nextgen.projects p WHERE p.id = t.project_id AND p.deleted_at IS NULL)`
+
+// tokenProjectNotDeleted refuses a deleted project's tokens, which stay until
+// its purge.
+const tokenProjectNotDeleted = `EXISTS (SELECT 1 FROM zitadel_nextgen.projects p WHERE p.id = tokens.project_id AND p.deleted_at IS NULL)`
 
 type tokenStatements struct{ statement }
 
@@ -134,7 +139,7 @@ func (ts tokenStatements) GetTokenByID(ctx context.Context, projectID, tokenID s
 			database.Equal(database.Col(domain.TokenFieldProjectID), projectID),
 			database.Equal(database.Col(domain.TokenFieldTokenID), tokenID),
 		),
-	}, tokenSchema); err != nil {
+	}, tokenSchema, tokenProjectNotDeleted); err != nil {
 		return nil, err
 	}
 

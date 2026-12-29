@@ -127,7 +127,11 @@ delete:
     Deletes a project and everything in it: its users, teams, sessions,
     applications, releases, deployments and variables. This cannot be undone.
 
-    The project's secrets and every token issued in it stop working at once.
+    The project is gone once the `202` arrives: nobody finds it any more, and
+    its secrets and every token issued in it stop working. The server removes
+    the stored data in the background, usually within minutes. There is
+    nothing to poll for.
+
     The deletion emits one `project.deleted` event. The project's events stay
     stored until their retention ends, but its members can no longer read them,
     since their roles were deleted too.
@@ -142,7 +146,7 @@ delete:
     with `409` and `proj.team_owns_project`: delete that project first.
 
     A second delete of the same project answers `404`. With the project secret
-    it answers `401`, since the secret was deleted with the project.
+    it answers `401`, since the secret stopped working with the project.
   tags:
     - Projects
   parameters:
@@ -152,8 +156,8 @@ delete:
         - project.delete
     - sessionCookie: []
   responses:
-    '204':
-      description: The project was deleted.
+    '202':
+      description: The project was deleted. Its data is removed in the background.
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.

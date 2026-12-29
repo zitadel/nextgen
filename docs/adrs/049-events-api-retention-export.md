@@ -587,11 +587,13 @@ not, and the deployment's sinks ship them.
 ## Amendment (2026-12-29): a deleted project's last events ship
 
 The shipper walked only the projects that exist, and a project's cursors were
-deleted with it. `project.deleted` commits in the transaction that deletes the
-project, so no sink ever got it, nor the events of the seconds before. With
+deleted with it. `project.deleted` commits in the transaction that marks the
+project deleted, from when no list of projects has it, so no sink ever got it, nor the events of the seconds before. With
 `deleteProject` in the API, an external audit log would miss every deletion.
 
-**Decision.** A deleted project ships until each sink has its last event.
+**Decision.** A deleted project ships until each sink has its last event,
+before and after the `projects.purge` job
+([runtime](../design/jobs/runtime.md#projectspurge)) removes its rows.
 
 - `event_sink_cursors.project_id` has no foreign key: the cursor outlives the
   project, as its events do. Without it, a sink would get the project's

@@ -129,7 +129,7 @@ func (h *Handler) DeleteProject(ctx context.Context, params api.DeleteProjectPar
 	if err := h.projectService.Delete(ctx, projectID); err != nil {
 		return nil, err
 	}
-	return &api.DeleteProjectNoContent{}, nil
+	return &api.DeleteProjectAccepted{}, nil
 }
 
 // QueryProjects has no project parameter: results are restricted to the

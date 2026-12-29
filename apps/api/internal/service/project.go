@@ -811,8 +811,6 @@ func (s *projectService) Delete(ctx context.Context, id string) (err error) {
 	}
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
-		// Read while the users and teams still exist, revoked after they are
-		// gone: the order a user delete takes its locks in.
 		held, err := stmts.ListAuthzAssignmentsOnOtherProjects(ctx, id)
 		if err != nil {
 			return err
@@ -826,12 +824,19 @@ func (s *projectService) Delete(ctx context.Context, id string) (err error) {
 		if len(owned) > 0 {
 			return domain.ErrProjectTeamOwnsProject(owned)
 		}
-		changed, err := stmts.DeleteProjectByID(ctx, id)
+		// The mark is what deletes the project: nothing finds it any more and
+		// its tokens are refused. ProjectsPurge deletes its rows.
+		marked, err := stmts.MarkProjectDeleted(ctx, id)
 		if err != nil {
 			return err
 		}
-		if !changed {
+		if !marked {
 			return domain.ErrProjectNotFound()
+		}
+		// The access check and the last-admin checks read the assignments
+		// alone, so these cannot wait for the purge.
+		if err := stmts.DeleteAuthzAssignmentsOfProject(ctx, id); err != nil {
+			return err
 		}
 		for _, asgn := range held {
 			if err := stmts.RevokeAuthzAssignment(ctx, asgn.ProjectID, asgn.ID); err != nil {
@@ -844,8 +849,8 @@ func (s *projectService) Delete(ctx context.Context, id string) (err error) {
 				return err
 			}
 		}
-		// Emit after confirmed delete: events.project_id is not an FK (audit
-		// must outlive the project row).
+		// Emitted with the mark, once: events.project_id is not an FK, since
+		// the audit trail outlives the project row.
 		return audit.Emit(ctx, stmts, audit.EmitSpec{
 			Type:       domain.EventTypeProjectDeleted,
 			Category:   domain.EventCategoryEntity,

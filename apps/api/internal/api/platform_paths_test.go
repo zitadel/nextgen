@@ -184,7 +184,7 @@ type deleteProjectHandler struct {
 
 func (h deleteProjectHandler) DeleteProject(_ context.Context, params api.DeleteProjectParams) (api.DeleteProjectRes, error) {
 	*h.deleted = append(*h.deleted, string(params.ProjectID))
-	return &api.DeleteProjectNoContent{}, nil
+	return &api.DeleteProjectAccepted{}, nil
 }
 
 // TestAnEscapedPlatformProjectPathIsRefused: the generated router undoes the

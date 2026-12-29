@@ -8823,8 +8823,8 @@ func encodeDeletePlatformVariableResponse(response DeletePlatformVariableRes, w 
 
 func encodeDeleteProjectResponse(response DeleteProjectRes, w http.ResponseWriter, span trace.Span) error {
 	switch response := response.(type) {
-	case *DeleteProjectNoContent:
-		w.WriteHeader(204)
+	case *DeleteProjectAccepted:
+		w.WriteHeader(202)
 
 		return nil
 

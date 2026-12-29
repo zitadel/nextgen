@@ -293,6 +293,14 @@ func (s authzAssignmentStatements) GetActiveOwningTeamGrant(ctx context.Context,
 	return assignment, nil
 }
 
+const deleteAuthzAssignmentsOfProjectStmt = `DELETE FROM zitadel_nextgen.authz_assignments WHERE project_id = $1`
+
+// DeleteAuthzAssignmentsOfProject implements [service.AuthzAssignmentStatements].
+func (s authzAssignmentStatements) DeleteAuthzAssignmentsOfProject(ctx context.Context, projectID string) error {
+	_, err := s.client.Exec(ctx, deleteAuthzAssignmentsOfProjectStmt, projectID)
+	return wrapError(err)
+}
+
 // HasActiveOwningTeamGrant implements [service.AuthzAssignmentStatements].
 func (s authzAssignmentStatements) HasActiveOwningTeamGrant(ctx context.Context, teamID string) (bool, error) {
 	var owns bool
@@ -308,7 +316,7 @@ func (s authzAssignmentStatements) ListAuthorizedProjects(ctx context.Context, h
 		opts := opts.WithLimit(limit)
 		var compiler statementCompiler
 		compiler.WriteString(projectQuery)
-		compiler.WriteString(" WHERE id IN (")
+		compiler.WriteString(" WHERE " + projectNotDeleted + " AND id IN (")
 		authz.WriteAuthorizedProjectIDs(&compiler, postgresAuthzEnv(), homeProjectID, userID)
 		compiler.WriteString(")")
 		if err := compileWhereRest(&compiler, opts, projectSchema); err != nil {

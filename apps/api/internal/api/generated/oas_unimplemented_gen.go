@@ -1762,9 +1762,12 @@ func (UnimplementedHandler) DeletePlatformVariable(ctx context.Context, params D
 // Deletes a project and everything in it: its users, teams, sessions, applications, releases,
 // deployments and variables. This cannot be undone.
 //
-// The project's secrets and every token issued in it stop working at once. The deletion emits one
-// `project.deleted` event. The project's events stay stored until their retention ends, but its
-// members can no longer read them, since their roles were deleted too.
+// The project is gone once the `202` arrives: nobody finds it any more, and its secrets and every
+// token issued in it stop working. The server removes the stored data in the background, usually
+// within minutes. There is nothing to poll for.
+//
+// The deletion emits one `project.deleted` event. The project's events stay stored until their
+// retention ends, but its members can no longer read them, since their roles were deleted too.
 //
 // Who may call it: an admin of the project, or the holder of its project secret. A project nobody has
 // claimed yet has no admin, so its secret is the only way to delete it. A person's token needs the
@@ -1775,7 +1778,7 @@ func (UnimplementedHandler) DeletePlatformVariable(ctx context.Context, params D
 // project first.
 //
 // A second delete of the same project answers `404`. With the project secret it answers `401`, since
-// the secret was deleted with the project.
+// the secret stopped working with the project.
 //
 // DELETE /projects/{project_id}
 func (UnimplementedHandler) DeleteProject(ctx context.Context, params DeleteProjectParams) (r DeleteProjectRes, _ error) {

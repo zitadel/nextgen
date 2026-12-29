@@ -22038,9 +22038,9 @@ func decodeDeletePlatformVariableResponse(resp *http.Response) (res DeletePlatfo
 
 func decodeDeleteProjectResponse(resp *http.Response) (res DeleteProjectRes, _ error) {
 	switch resp.StatusCode {
-	case 204:
-		// Code 204.
-		return &DeleteProjectNoContent{}, nil
+	case 202:
+		// Code 202.
+		return &DeleteProjectAccepted{}, nil
 	case 400:
 		// Code 400.
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))

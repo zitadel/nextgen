@@ -844,12 +844,15 @@ func TestEventStatements_DeletedProjectStillShips(t *testing.T) {
 		shipped(started, first)
 		assert.NotContains(t, toShip(fresh), projectID, "a live project is not a deleted one")
 
-		_, err := d.stmts.DeleteProjectByID(t.Context(), projectID)
+		_, err := d.stmts.MarkProjectDeleted(t.Context(), projectID)
 		require.NoError(t, err)
 		last := sampleEvent(projectID, "")
 		last.EventType = domain.EventTypeProjectDeleted
 		require.NoError(t, d.stmts.InsertEvent(t.Context(), last))
 
+		assert.Contains(t, toShip(started), projectID, "it ships before its purge")
+		_, err = d.stmts.DeleteProjectByID(t.Context(), projectID)
+		require.NoError(t, err)
 		assert.Contains(t, toShip(started), projectID)
 		assert.Contains(t, toShip(fresh), projectID)
 

@@ -86,7 +86,7 @@ ON CONFLICT(sink_id, project_id) DO UPDATE SET
     last_created_at = excluded.last_created_at,
     last_event_id = excluded.last_event_id`
 
-	// Events outlive their project's row: a sink still gets them, from
+	// Events outlive their project: a sink still gets them, from
 	// its cursor on, or from the start without one. The event type is a
 	// literal, so the partial index idx_events_project_deleted serves it.
 	listDeletedProjectIDsToShipStmt = `
@@ -94,7 +94,7 @@ SELECT DISTINCT d.project_id
 FROM events d
 LEFT JOIN event_sink_cursors c ON c.sink_id = ? AND c.project_id = d.project_id
 WHERE d.event_type = 'project.deleted'
-  AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = d.project_id)
+  AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = d.project_id AND p.deleted_at IS NULL)
   AND EXISTS (
     SELECT 1 FROM events e
     WHERE e.project_id = d.project_id

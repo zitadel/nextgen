@@ -56,7 +56,16 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 
 const (
 	deleteByIDProjectStmt = `DELETE FROM zitadel_nextgen.projects WHERE id = $1`
-	projectQuery          = "SELECT id, name, password_hash_policy, created_at, updated_at, " + projectOriginsColumn + " FROM zitadel_nextgen.projects"
+
+	markProjectDeletedStmt    = `UPDATE zitadel_nextgen.projects SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL`
+	isProjectDeletedStmt      = `SELECT EXISTS (SELECT 1 FROM zitadel_nextgen.projects WHERE id = $1 AND deleted_at IS NOT NULL)`
+	listDeletedProjectIDsStmt = `SELECT id FROM zitadel_nextgen.projects WHERE deleted_at IS NOT NULL ORDER BY deleted_at, id`
+
+	// projectNotDeleted keeps a project that waits for its purge out of every
+	// read of projects.
+	projectNotDeleted = "deleted_at IS NULL"
+
+	projectQuery = "SELECT id, name, password_hash_policy, created_at, updated_at, " + projectOriginsColumn + " FROM zitadel_nextgen.projects"
 
 	// projectOriginsColumn reads a project's origins in the same statement as
 	// its row, ordered as ListOrigins orders them, so a project read is one
@@ -75,7 +84,7 @@ FROM zitadel_nextgen.project_origins o WHERE o.project_id = projects.id), '[]')`
 	// second caller waits here, then reads the first one's result. A plain SELECT
 	// would not wait at READ COMMITTED, and FOR UPDATE would also hold up every
 	// insert that references the project through a foreign key.
-	lockProjectStmt = `SELECT id FROM zitadel_nextgen.projects WHERE id = $1 FOR NO KEY UPDATE`
+	lockProjectStmt = `SELECT id FROM zitadel_nextgen.projects WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`
 )
 
 // DeleteProjectByID implements [service.ProjectStatements].
@@ -88,12 +97,51 @@ func (ps projectStatements) DeleteProjectByID(ctx context.Context, id string) (b
 	return tag.RowsAffected() > 0, nil
 }
 
+// MarkProjectDeleted implements [service.ProjectStatements].
+func (ps projectStatements) MarkProjectDeleted(ctx context.Context, id string) (bool, error) {
+	tag, err := ps.client.Exec(ctx, markProjectDeletedStmt, id)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+// ListDeletedProjectIDs implements [service.ProjectStatements].
+func (ps projectStatements) ListDeletedProjectIDs(ctx context.Context) ([]string, error) {
+	rows, err := ps.client.Query(ctx, listDeletedProjectIDsStmt)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	return ids, wrapError(err)
+}
+
+// DeleteDeletedProjectRows implements [service.ProjectStatements].
+func (ps projectStatements) DeleteDeletedProjectRows(ctx context.Context, projectID string, limit uint32) (int64, error) {
+	total := int64(0)
+	for _, table := range storageproject.PurgedInBatches {
+		tag, err := ps.client.Exec(ctx, `DELETE FROM zitadel_nextgen.`+table+` WHERE ctid = ANY(ARRAY(`+
+			`SELECT ctid FROM zitadel_nextgen.`+table+` WHERE project_id = $1`+
+			` AND EXISTS (SELECT 1 FROM zitadel_nextgen.projects p WHERE p.id = $1 AND p.deleted_at IS NOT NULL) LIMIT $2))`,
+			projectID, int64(limit)-total)
+		if err != nil {
+			return total, wrapError(err)
+		}
+		// The next table only once this one is empty: its rows may be held by
+		// the ones left here.
+		if total += tag.RowsAffected(); total >= int64(limit) {
+			break
+		}
+	}
+	return total, nil
+}
+
 // GetProjectByID implements [service.ProjectStatements].
 func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*domain.Project, error) {
 	var compiler statementCompiler
 	if err := compileRead(&compiler, projectQuery, &database.ListOptions[domain.ProjectField]{
 		Filter: database.Equal(database.Col(domain.ProjectFieldID), id),
-	}, projectSchema); err != nil {
+	}, projectSchema, projectNotDeleted); err != nil {
 		return nil, err
 	}
 
@@ -109,8 +157,8 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 }
 
 const (
-	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, created_at, updated_at`
-	setProjectPasswordHashPolicyStmt = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
+	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING id, name, password_hash_policy, created_at, updated_at`
+	setProjectPasswordHashPolicyStmt = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING updated_at`
 )
 
 // UpdateProject implements [service.ProjectStatements].
@@ -147,7 +195,7 @@ func (ps projectStatements) ListProjects(ctx context.Context, filter *database.L
 	projects, nextCursor, err := pagination.Page(filter.Pagination, projectSchema, func(limit uint32) ([]*domain.Project, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileRead(&compiler, projectQuery, filter, projectSchema); err != nil {
+		if err := compileRead(&compiler, projectQuery, filter, projectSchema, projectNotDeleted); err != nil {
 			return nil, err
 		}
 
@@ -219,6 +267,7 @@ func writeProjectWithOwningTeam(c *statementCompiler, id string) {
 	authz.WriteActiveOwningTeamID(c, postgresAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
 	c.WriteString(projectWithOwningTeamFrom)
 	c.WriteArg(id)
+	c.WriteString(" AND " + projectNotDeleted)
 }
 
 // GetProject implements [service.ProjectStatements].

@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/events"
 )
@@ -74,7 +76,7 @@ func TestDeleteProjectWithItsSecret(t *testing.T) {
 	owner := clientWithToken(t, created.ProjectSecret)
 	deleted, err := owner.DeleteProject(t.Context(), params)
 	require.NoError(t, err)
-	require.IsType(t, &api.DeleteProjectNoContent{}, deleted, helpers.MustMarshal(t, deleted))
+	require.IsType(t, &api.DeleteProjectAccepted{}, deleted, helpers.MustMarshal(t, deleted))
 
 	for name, secret := range map[string]string{"project secret": created.ProjectSecret, "preview secret": created.PreviewSecret} {
 		got, err := clientWithToken(t, secret).GetProject(t.Context(), api.GetProjectParams{ProjectID: params.ProjectID})
@@ -135,7 +137,7 @@ func TestDeleteProjectAsAPerson(t *testing.T) {
 
 		resp, err := admin.DeleteProject(t.Context(), params)
 		require.NoError(t, err)
-		require.IsType(t, &api.DeleteProjectNoContent{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.DeleteProjectAccepted{}, resp, helpers.MustMarshal(t, resp))
 
 		got, err = admin.GetProject(t.Context(), api.GetProjectParams{ProjectID: params.ProjectID})
 		require.NoError(t, err)
@@ -159,6 +161,63 @@ func TestDeleteProjectAsAPerson(t *testing.T) {
 		assert.IsType(t, &api.DeleteProjectNotFound{}, resp, helpers.MustMarshal(t, resp))
 		assert.Len(t, projectDeletedEvents(t, project.ID), 1)
 	})
+}
+
+// A platform admin reaches a project through no role on it, a person who signs
+// in and an OAuth client's backend through no credential of it. None of them
+// finds a deleted project, whose rows are still there until the purge.
+func TestDeleteProjectClosesEveryWayIn(t *testing.T) {
+	t.Parallel()
+
+	f := newSignInFixture(t)
+	keeper := refreshRun{f: f, clientID: signInKeeperClient}
+	tokens, _ := keeper.grant(t, "offline_access")
+	resp, tokens := keeper.refresh(t, refreshTokenOf(t, tokens))
+	require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
+
+	path := "/api/v1/projects/" + f.project.ID
+	resp, opened := browser(t, http.MethodPost, path+"/flows", []byte(`{"purpose":"login"}`))
+	require.Equal(t, http.StatusCreated, resp.StatusCode, string(opened))
+	var flow flowAnswer
+	require.NoError(t, json.Unmarshal(opened, &flow))
+	cookie := flowCookieFrom(t, resp)
+	resp, shown := browser(t, http.MethodGet, path+"/flows/"+flow.ID, nil, cookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(shown))
+
+	projectID := api.ProjectID(f.project.ID)
+	operator := operatorSessionClient(t)
+	teams, err := operator.QueryTeams(t.Context(), &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: projectID})
+	require.NoError(t, err)
+	require.IsType(t, &api.QueryTeamsResponse{}, teams, helpers.MustMarshal(t, teams))
+	deleted, err := operator.DeleteProject(t.Context(), api.DeleteProjectParams{ProjectID: projectID})
+	require.NoError(t, err)
+	require.IsType(t, &api.DeleteProjectAccepted{}, deleted, helpers.MustMarshal(t, deleted))
+
+	refused := func(t *testing.T) {
+		t.Helper()
+		got, err := operator.GetProject(t.Context(), api.GetProjectParams{ProjectID: projectID})
+		require.NoError(t, err)
+		assert.IsType(t, &api.GetProjectNotFound{}, got, helpers.MustMarshal(t, got))
+		resp, body := browser(t, http.MethodPost, path+"/flows", []byte(`{"purpose":"login"}`))
+		assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
+		resp, body = browser(t, http.MethodGet, path+"/flows/"+flow.ID, nil, cookie)
+		assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
+		resp, body = browser(t, http.MethodPost, path+"/flows/"+flow.ID+"/submit", []byte(`{"action":"submit","fields":{"email":"nobody@example.test"}}`), cookie)
+		assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
+		tokenResp, answer := keeper.refresh(t, refreshTokenOf(t, tokens))
+		assert.Equal(t, http.StatusUnauthorized, tokenResp.StatusCode, answer)
+	}
+	refused(t)
+	teams, err = operator.QueryTeams(t.Context(), &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: projectID})
+	require.NoError(t, err)
+	assert.IsType(t, &api.QueryTeamsNotFound{}, teams, helpers.MustMarshal(t, teams))
+
+	require.NoError(t, service.NewProjectsPurge(harness.EnsureServiceDB(t)).Perform(t.Context()))
+	waiting, err := harness.EnsureServiceDB(t).Statements().ListDeletedProjectIDs(t.Context())
+	require.NoError(t, err)
+	assert.NotContains(t, waiting, f.project.ID)
+	refused(t)
+	assert.Len(t, projectDeletedEvents(t, f.project.ID), 1)
 }
 
 // A role sits on the project it was given on, so the delete of the project its
@@ -196,7 +255,7 @@ func TestDeleteProjectEndsRolesOnOtherProjects(t *testing.T) {
 	require.NoError(t, stmts.RevokeAuthzAssignment(t.Context(), granted.ID, ownership.ID))
 	deleted, err := client.DeleteProject(t.Context(), params)
 	require.NoError(t, err)
-	require.IsType(t, &api.DeleteProjectNoContent{}, deleted, helpers.MustMarshal(t, deleted))
+	require.IsType(t, &api.DeleteProjectAccepted{}, deleted, helpers.MustMarshal(t, deleted))
 
 	ended, err := stmts.GetAuthzAssignment(t.Context(), granted.ID, role.ID)
 	require.NoError(t, err)

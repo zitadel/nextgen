@@ -467,6 +467,10 @@ func (s *recordingAuthzStmts) CheckAuthz(_ context.Context, params domain.AuthzC
 	return allowed, s.foothold, platformOp, nil
 }
 
+func (s *recordingAuthzStmts) IsProjectDeleted(context.Context, string) (bool, error) {
+	return false, nil
+}
+
 func (s *recordingAuthzStmts) CheckPlatformAdmin(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

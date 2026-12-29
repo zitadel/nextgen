@@ -40095,6 +40095,11 @@ type DeletePlatformVariableNoContent struct{}
 
 func (*DeletePlatformVariableNoContent) deletePlatformVariableRes() {}
 
+// DeleteProjectAccepted is response for DeleteProject operation.
+type DeleteProjectAccepted struct{}
+
+func (*DeleteProjectAccepted) deleteProjectRes() {}
+
 // DeleteProjectBadRequest represents sum type.
 type DeleteProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -40363,11 +40368,6 @@ func NewProjPermissionDeniedDeleteProjectForbidden(v ProjPermissionDenied) Delet
 }
 
 func (*DeleteProjectForbidden) deleteProjectRes() {}
-
-// DeleteProjectNoContent is response for DeleteProject operation.
-type DeleteProjectNoContent struct{}
-
-func (*DeleteProjectNoContent) deleteProjectRes() {}
 
 // DeleteProjectNotFound represents sum type.
 type DeleteProjectNotFound struct {

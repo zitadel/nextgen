@@ -140,14 +140,14 @@ func (h *Handler) requireEventsAccess(ctx context.Context, projectID string) (cl
 // need not reach admin.
 func checkEventsAccess(ctx context.Context, stmts service.AuthzResolverStatements, projectID string) (clientVisible bool, err error) {
 	r := resolverFromContext(ctx)
-	dec, err := checkProjectAccess(ctx, r, stmts, projectID, opRead, nil)
+	dec, err := checkAccess(ctx, r, stmts, projectID, eventsAccess, opRead, nil)
 	if err != nil {
 		return false, mapCeilingError(err, eventsAccess, opRead, nil)
 	}
 	if err := mapAuthzDecision(dec, eventsAccess, opRead); err != nil {
 		return false, err
 	}
-	admin, err := checkProjectAccess(ctx, r, stmts, projectID, opAdminRead, nil)
+	admin, err := checkAccess(ctx, r, stmts, projectID, eventsAccess, opAdminRead, nil)
 	if err != nil {
 		return false, err
 	}

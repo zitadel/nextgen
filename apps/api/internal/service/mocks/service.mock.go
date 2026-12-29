@@ -2201,6 +2201,44 @@ func (c *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall) DoAndReturn(f fun
 	return c
 }
 
+// DeleteAuthzAssignmentsOfProject mocks base method.
+func (m *MockAllStatements) DeleteAuthzAssignmentsOfProject(ctx context.Context, projectID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteAuthzAssignmentsOfProject", ctx, projectID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteAuthzAssignmentsOfProject indicates an expected call of DeleteAuthzAssignmentsOfProject.
+func (mr *MockAllStatementsMockRecorder) DeleteAuthzAssignmentsOfProject(ctx, projectID any) *MockAllStatementsDeleteAuthzAssignmentsOfProjectCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAuthzAssignmentsOfProject", reflect.TypeOf((*MockAllStatements)(nil).DeleteAuthzAssignmentsOfProject), ctx, projectID)
+	return &MockAllStatementsDeleteAuthzAssignmentsOfProjectCall{Call: call}
+}
+
+// MockAllStatementsDeleteAuthzAssignmentsOfProjectCall wrap *gomock.Call
+type MockAllStatementsDeleteAuthzAssignmentsOfProjectCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteAuthzAssignmentsOfProjectCall) Return(arg0 error) *MockAllStatementsDeleteAuthzAssignmentsOfProjectCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteAuthzAssignmentsOfProjectCall) Do(f func(context.Context, string) error) *MockAllStatementsDeleteAuthzAssignmentsOfProjectCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteAuthzAssignmentsOfProjectCall) DoAndReturn(f func(context.Context, string) error) *MockAllStatementsDeleteAuthzAssignmentsOfProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeleteAuthzMembershipEdges mocks base method.
 func (m *MockAllStatements) DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error {
 	m.ctrl.T.Helper()
@@ -2312,6 +2350,45 @@ func (c *MockAllStatementsDeleteCompletedCall) Do(f func(context.Context, time.T
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsDeleteCompletedCall) DoAndReturn(f func(context.Context, time.Time) (int64, error)) *MockAllStatementsDeleteCompletedCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DeleteDeletedProjectRows mocks base method.
+func (m *MockAllStatements) DeleteDeletedProjectRows(ctx context.Context, projectID string, limit uint32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteDeletedProjectRows", ctx, projectID, limit)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteDeletedProjectRows indicates an expected call of DeleteDeletedProjectRows.
+func (mr *MockAllStatementsMockRecorder) DeleteDeletedProjectRows(ctx, projectID, limit any) *MockAllStatementsDeleteDeletedProjectRowsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDeletedProjectRows", reflect.TypeOf((*MockAllStatements)(nil).DeleteDeletedProjectRows), ctx, projectID, limit)
+	return &MockAllStatementsDeleteDeletedProjectRowsCall{Call: call}
+}
+
+// MockAllStatementsDeleteDeletedProjectRowsCall wrap *gomock.Call
+type MockAllStatementsDeleteDeletedProjectRowsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteDeletedProjectRowsCall) Return(deleted int64, err error) *MockAllStatementsDeleteDeletedProjectRowsCall {
+	c.Call = c.Call.Return(deleted, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteDeletedProjectRowsCall) Do(f func(context.Context, string, uint32) (int64, error)) *MockAllStatementsDeleteDeletedProjectRowsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteDeletedProjectRowsCall) DoAndReturn(f func(context.Context, string, uint32) (int64, error)) *MockAllStatementsDeleteDeletedProjectRowsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -6987,6 +7064,45 @@ func (c *MockAllStatementsInsertSignupLimitsCall) DoAndReturn(f func(context.Con
 	return c
 }
 
+// IsProjectDeleted mocks base method.
+func (m *MockAllStatements) IsProjectDeleted(ctx context.Context, projectID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsProjectDeleted", ctx, projectID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IsProjectDeleted indicates an expected call of IsProjectDeleted.
+func (mr *MockAllStatementsMockRecorder) IsProjectDeleted(ctx, projectID any) *MockAllStatementsIsProjectDeletedCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsProjectDeleted", reflect.TypeOf((*MockAllStatements)(nil).IsProjectDeleted), ctx, projectID)
+	return &MockAllStatementsIsProjectDeletedCall{Call: call}
+}
+
+// MockAllStatementsIsProjectDeletedCall wrap *gomock.Call
+type MockAllStatementsIsProjectDeletedCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsIsProjectDeletedCall) Return(arg0 bool, arg1 error) *MockAllStatementsIsProjectDeletedCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsIsProjectDeletedCall) Do(f func(context.Context, string) (bool, error)) *MockAllStatementsIsProjectDeletedCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsIsProjectDeletedCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockAllStatementsIsProjectDeletedCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // IsStatements mocks base method.
 func (m *MockAllStatements) IsStatements() {
 	m.ctrl.T.Helper()
@@ -7641,6 +7757,45 @@ func (c *MockAllStatementsListDelegationsCall) Do(f func(context.Context, *datab
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsListDelegationsCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)) *MockAllStatementsListDelegationsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListDeletedProjectIDs mocks base method.
+func (m *MockAllStatements) ListDeletedProjectIDs(ctx context.Context) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDeletedProjectIDs", ctx)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDeletedProjectIDs indicates an expected call of ListDeletedProjectIDs.
+func (mr *MockAllStatementsMockRecorder) ListDeletedProjectIDs(ctx any) *MockAllStatementsListDeletedProjectIDsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeletedProjectIDs", reflect.TypeOf((*MockAllStatements)(nil).ListDeletedProjectIDs), ctx)
+	return &MockAllStatementsListDeletedProjectIDsCall{Call: call}
+}
+
+// MockAllStatementsListDeletedProjectIDsCall wrap *gomock.Call
+type MockAllStatementsListDeletedProjectIDsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListDeletedProjectIDsCall) Return(arg0 []string, arg1 error) *MockAllStatementsListDeletedProjectIDsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListDeletedProjectIDsCall) Do(f func(context.Context) ([]string, error)) *MockAllStatementsListDeletedProjectIDsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListDeletedProjectIDsCall) DoAndReturn(f func(context.Context) ([]string, error)) *MockAllStatementsListDeletedProjectIDsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -9819,6 +9974,45 @@ func (c *MockAllStatementsMarkChallengeCompletedCall) DoAndReturn(f func(context
 	return c
 }
 
+// MarkProjectDeleted mocks base method.
+func (m *MockAllStatements) MarkProjectDeleted(ctx context.Context, id string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MarkProjectDeleted", ctx, id)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// MarkProjectDeleted indicates an expected call of MarkProjectDeleted.
+func (mr *MockAllStatementsMockRecorder) MarkProjectDeleted(ctx, id any) *MockAllStatementsMarkProjectDeletedCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkProjectDeleted", reflect.TypeOf((*MockAllStatements)(nil).MarkProjectDeleted), ctx, id)
+	return &MockAllStatementsMarkProjectDeletedCall{Call: call}
+}
+
+// MockAllStatementsMarkProjectDeletedCall wrap *gomock.Call
+type MockAllStatementsMarkProjectDeletedCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsMarkProjectDeletedCall) Return(changed bool, err error) *MockAllStatementsMarkProjectDeletedCall {
+	c.Call = c.Call.Return(changed, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsMarkProjectDeletedCall) Do(f func(context.Context, string) (bool, error)) *MockAllStatementsMarkProjectDeletedCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsMarkProjectDeletedCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockAllStatementsMarkProjectDeletedCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // MarkSSOCallbackCollision mocks base method.
 func (m *MockAllStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID, userID string) error {
 	m.ctrl.T.Helper()
@@ -11703,6 +11897,45 @@ func (c *MockProjectStatementsCreateProjectCall) DoAndReturn(f func(context.Cont
 	return c
 }
 
+// DeleteDeletedProjectRows mocks base method.
+func (m *MockProjectStatements) DeleteDeletedProjectRows(ctx context.Context, projectID string, limit uint32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteDeletedProjectRows", ctx, projectID, limit)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteDeletedProjectRows indicates an expected call of DeleteDeletedProjectRows.
+func (mr *MockProjectStatementsMockRecorder) DeleteDeletedProjectRows(ctx, projectID, limit any) *MockProjectStatementsDeleteDeletedProjectRowsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDeletedProjectRows", reflect.TypeOf((*MockProjectStatements)(nil).DeleteDeletedProjectRows), ctx, projectID, limit)
+	return &MockProjectStatementsDeleteDeletedProjectRowsCall{Call: call}
+}
+
+// MockProjectStatementsDeleteDeletedProjectRowsCall wrap *gomock.Call
+type MockProjectStatementsDeleteDeletedProjectRowsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectStatementsDeleteDeletedProjectRowsCall) Return(deleted int64, err error) *MockProjectStatementsDeleteDeletedProjectRowsCall {
+	c.Call = c.Call.Return(deleted, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectStatementsDeleteDeletedProjectRowsCall) Do(f func(context.Context, string, uint32) (int64, error)) *MockProjectStatementsDeleteDeletedProjectRowsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectStatementsDeleteDeletedProjectRowsCall) DoAndReturn(f func(context.Context, string, uint32) (int64, error)) *MockProjectStatementsDeleteDeletedProjectRowsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeleteProjectByID mocks base method.
 func (m *MockProjectStatements) DeleteProjectByID(ctx context.Context, id string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -11856,6 +12089,45 @@ func (c *MockProjectStatementsIsStatementsCall) DoAndReturn(f func()) *MockProje
 	return c
 }
 
+// ListDeletedProjectIDs mocks base method.
+func (m *MockProjectStatements) ListDeletedProjectIDs(ctx context.Context) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDeletedProjectIDs", ctx)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDeletedProjectIDs indicates an expected call of ListDeletedProjectIDs.
+func (mr *MockProjectStatementsMockRecorder) ListDeletedProjectIDs(ctx any) *MockProjectStatementsListDeletedProjectIDsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeletedProjectIDs", reflect.TypeOf((*MockProjectStatements)(nil).ListDeletedProjectIDs), ctx)
+	return &MockProjectStatementsListDeletedProjectIDsCall{Call: call}
+}
+
+// MockProjectStatementsListDeletedProjectIDsCall wrap *gomock.Call
+type MockProjectStatementsListDeletedProjectIDsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectStatementsListDeletedProjectIDsCall) Return(arg0 []string, arg1 error) *MockProjectStatementsListDeletedProjectIDsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectStatementsListDeletedProjectIDsCall) Do(f func(context.Context) ([]string, error)) *MockProjectStatementsListDeletedProjectIDsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectStatementsListDeletedProjectIDsCall) DoAndReturn(f func(context.Context) ([]string, error)) *MockProjectStatementsListDeletedProjectIDsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListProjects mocks base method.
 func (m *MockProjectStatements) ListProjects(ctx context.Context, filter *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
 	m.ctrl.T.Helper()
@@ -11968,6 +12240,45 @@ func (c *MockProjectStatementsLockProjectCall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockProjectStatementsLockProjectCall) DoAndReturn(f func(context.Context, string) error) *MockProjectStatementsLockProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// MarkProjectDeleted mocks base method.
+func (m *MockProjectStatements) MarkProjectDeleted(ctx context.Context, id string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MarkProjectDeleted", ctx, id)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// MarkProjectDeleted indicates an expected call of MarkProjectDeleted.
+func (mr *MockProjectStatementsMockRecorder) MarkProjectDeleted(ctx, id any) *MockProjectStatementsMarkProjectDeletedCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkProjectDeleted", reflect.TypeOf((*MockProjectStatements)(nil).MarkProjectDeleted), ctx, id)
+	return &MockProjectStatementsMarkProjectDeletedCall{Call: call}
+}
+
+// MockProjectStatementsMarkProjectDeletedCall wrap *gomock.Call
+type MockProjectStatementsMarkProjectDeletedCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectStatementsMarkProjectDeletedCall) Return(changed bool, err error) *MockProjectStatementsMarkProjectDeletedCall {
+	c.Call = c.Call.Return(changed, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectStatementsMarkProjectDeletedCall) Do(f func(context.Context, string) (bool, error)) *MockProjectStatementsMarkProjectDeletedCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectStatementsMarkProjectDeletedCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockProjectStatementsMarkProjectDeletedCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -18212,6 +18523,44 @@ func (c *MockAuthzAssignmentStatementsCreateAuthzAssignmentCall) DoAndReturn(f f
 	return c
 }
 
+// DeleteAuthzAssignmentsOfProject mocks base method.
+func (m *MockAuthzAssignmentStatements) DeleteAuthzAssignmentsOfProject(ctx context.Context, projectID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteAuthzAssignmentsOfProject", ctx, projectID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteAuthzAssignmentsOfProject indicates an expected call of DeleteAuthzAssignmentsOfProject.
+func (mr *MockAuthzAssignmentStatementsMockRecorder) DeleteAuthzAssignmentsOfProject(ctx, projectID any) *MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAuthzAssignmentsOfProject", reflect.TypeOf((*MockAuthzAssignmentStatements)(nil).DeleteAuthzAssignmentsOfProject), ctx, projectID)
+	return &MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall{Call: call}
+}
+
+// MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall wrap *gomock.Call
+type MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall) Return(arg0 error) *MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall) Do(f func(context.Context, string) error) *MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall) DoAndReturn(f func(context.Context, string) error) *MockAuthzAssignmentStatementsDeleteAuthzAssignmentsOfProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetActiveOwningTeamGrant mocks base method.
 func (m *MockAuthzAssignmentStatements) GetActiveOwningTeamGrant(ctx context.Context, projectID string) (*domain.AuthzAssignment, error) {
 	m.ctrl.T.Helper()
@@ -19516,6 +19865,45 @@ func (c *MockAuthzResolverStatementsHasAuthzProjectFootholdCall) Do(f func(conte
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAuthzResolverStatementsHasAuthzProjectFootholdCall) DoAndReturn(f func(context.Context, string, string, domain.AuthzPrincipalType, string) (bool, error)) *MockAuthzResolverStatementsHasAuthzProjectFootholdCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// IsProjectDeleted mocks base method.
+func (m *MockAuthzResolverStatements) IsProjectDeleted(ctx context.Context, projectID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsProjectDeleted", ctx, projectID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IsProjectDeleted indicates an expected call of IsProjectDeleted.
+func (mr *MockAuthzResolverStatementsMockRecorder) IsProjectDeleted(ctx, projectID any) *MockAuthzResolverStatementsIsProjectDeletedCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsProjectDeleted", reflect.TypeOf((*MockAuthzResolverStatements)(nil).IsProjectDeleted), ctx, projectID)
+	return &MockAuthzResolverStatementsIsProjectDeletedCall{Call: call}
+}
+
+// MockAuthzResolverStatementsIsProjectDeletedCall wrap *gomock.Call
+type MockAuthzResolverStatementsIsProjectDeletedCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzResolverStatementsIsProjectDeletedCall) Return(arg0 bool, arg1 error) *MockAuthzResolverStatementsIsProjectDeletedCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzResolverStatementsIsProjectDeletedCall) Do(f func(context.Context, string) (bool, error)) *MockAuthzResolverStatementsIsProjectDeletedCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzResolverStatementsIsProjectDeletedCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockAuthzResolverStatementsIsProjectDeletedCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
