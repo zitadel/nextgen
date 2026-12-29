@@ -27,7 +27,10 @@ import com.zitadel.auth.grant.ZitadelAssertionGrant;
 import com.zitadel.auth.grant.ZitadelCodeGrant;
 import com.zitadel.auth.grant.ZitadelRefreshGrant;
 import com.zitadel.auth.grant.ZitadelServiceGrant;
+import com.zitadel.auth.client.ZitadelFixedRegistration;
 import com.zitadel.auth.identifier.ZitadelClientId;
+import com.zitadel.auth.identifier.ZitadelIssuer;
+import com.zitadel.auth.metadata.ZitadelServerMetadata;
 import com.zitadel.auth.jose.ZitadelClaims;
 import com.zitadel.auth.jose.ZitadelPemDecrypter;
 import com.zitadel.auth.jose.ZitadelPemSigner;
@@ -86,7 +89,13 @@ class ContractsTest {
                         ZitadelAccessToken.of(ISSUER.sign(Map.of("aud", "app"))), user)),
                 of("guard", () -> ZitadelGuardContract.verify(AUTH.guards().login())),
                 of("dialectV4", () -> ZitadelDialectContract.verify(new ZitadelV4Dialect())),
-                of("dialectV5", () -> ZitadelDialectContract.verify(new ZitadelV5Dialect())));
+                of("dialectV5", () -> ZitadelDialectContract.verify(new ZitadelV5Dialect())),
+                of("registration", () -> ZitadelRegistrationContract.verify(
+                        new ZitadelFixedRegistration(ZitadelIssuer.of("https://issuer.example.com"),
+                                ZitadelClientId.of("c")),
+                        ZitadelServerMetadata.parse(Map.of("issuer", "https://issuer.example.com",
+                                "token_endpoint", "https://issuer.example.com/token"),
+                                "https://issuer.example.com"))));
     }
 
     @ParameterizedTest
