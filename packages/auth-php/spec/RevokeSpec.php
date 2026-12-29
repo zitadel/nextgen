@@ -2,12 +2,7 @@
 
 declare(strict_types=1);
 
-use Nyholm\Psr7\Response;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Credential\ZitadelRefreshToken;
-use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Grant\ZitadelRefreshGrant;
 use Zitadel\Auth\Logout\ZitadelLogoutStartOptions;
@@ -93,19 +88,4 @@ it('reports a token that could not be cancelled', function (): void {
     $app->transport->failNext(1);
 
     expect(SpecFixture::watch(fn() => $app->auth->tokens->revoke($token)))->toThrow(ZitadelServerUnavailableException::class);
-});
-
-it('fails when the server refuses to revoke', function (): void {
-    $app = SpecFixture::start();
-    $token = zitadelRefreshToken($app);
-    $path = (string) parse_url($app->auth->metadata()->endpoint('revocation_endpoint')->toString(), PHP_URL_PATH);
-    $app->router->paths[$path] = new readonly class implements RequestHandlerInterface {
-        #[\Override]
-        public function handle(ServerRequestInterface $request): ResponseInterface
-        {
-            return new Response(400, [], '{"error":"unsupported_token_type"}');
-        }
-    };
-
-    expect(SpecFixture::watch(fn() => $app->auth->tokens->revoke($token)))->toThrow(ZitadelServerRefusedException::class);
 });

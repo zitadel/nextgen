@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-use Nyholm\Psr7\Response;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -24,15 +20,7 @@ it('gets a token without a user and can revoke it', function (): void {
 });
 
 it('passes on the refusal of a client that proves nothing', function (): void {
-    $app = SpecFixture::start();
-    $path = (string) parse_url($app->auth->metadata()->endpoint('token_endpoint')->toString(), PHP_URL_PATH);
-    $app->router->paths[$path] = new readonly class implements RequestHandlerInterface {
-        #[\Override]
-        public function handle(ServerRequestInterface $request): ResponseInterface
-        {
-            return new Response(401, [], '{"error":"invalid_client"}');
-        }
-    };
+    $app = SpecFixture::start(clientSecret: null);
     $error = null;
 
     try {
