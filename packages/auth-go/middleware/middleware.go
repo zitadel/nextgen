@@ -76,9 +76,9 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 			p, principalErr := s.Principal(m.dialect)
 			named := principalErr == nil && tokenErr == nil
 			earlier, has := approval.Principal.(dialect.ZitadelPrincipal)
-			user := string(s.UserID)
+			user, noted := string(s.UserID), requestctx.SessionUser(r.Context(), r)
 			if (has && ((named && !requestctx.SameCaller(earlier, p)) || (!named && earlier.ID() != s.UserID))) ||
-				(!has && approval.User != "" && approval.User != user) {
+				(!has && noted != "" && noted != user) {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
@@ -90,10 +90,8 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 						Principal: p, Owners: []any{m.owner}, Request: requestctx.Credentials(r),
 					})
 				}
-			} else if !has && approval.User == "" {
-				ctx = requestctx.WithApproved(ctx, requestctx.Approval{
-					User: user, Owners: []any{m.owner}, Request: requestctx.Credentials(r),
-				})
+			} else if !has && noted == "" {
+				ctx = requestctx.WithSessionUser(ctx, r, user)
 			}
 			r = r.WithContext(ctx)
 		}

@@ -222,7 +222,8 @@ func chained(r *http.Request, result ZitadelGuardResult) ZitadelGuardResult {
 	approval, _ := requestctx.Approved(r.Context(), r)
 	earlier, approved := approval.Principal.(dialect.ZitadelPrincipal)
 	p, ok := result.Principal()
-	if ok && ((approved && !sameCaller(earlier, p)) || (!approved && approval.User != "" && approval.User != string(p.ID()))) {
+	user := requestctx.SessionUser(r.Context(), r)
+	if ok && ((approved && !sameCaller(earlier, p)) || (!approved && user != "" && user != string(p.ID()))) {
 		return otherCaller(result)
 	}
 	return result
