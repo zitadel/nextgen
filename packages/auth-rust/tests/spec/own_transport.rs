@@ -1,7 +1,7 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
+use axum::Router;
 use bytes::Bytes;
 use zitadel_auth::failure::ZitadelAuthError;
 use zitadel_auth::port::{ZitadelHttpClient, ZitadelReqwestClient};
@@ -10,7 +10,7 @@ use crate::fixture::app_with;
 
 struct Counting {
     inner: ZitadelReqwestClient,
-    calls: Arc<AtomicUsize>,
+    urls: Arc<Mutex<Vec<String>>>,
 }
 
 #[async_trait]
@@ -19,23 +19,26 @@ impl ZitadelHttpClient for Counting {
         &self,
         request: http::Request<Bytes>,
     ) -> Result<http::Response<Bytes>, ZitadelAuthError> {
-        self.calls.fetch_add(1, Ordering::SeqCst);
+        self.urls.lock().unwrap().push(request.uri().to_string());
         self.inner.send(request).await
     }
 }
 
 #[tokio::test]
-async fn every_call_uses_the_transport_of_the_application() {
-    let calls = Arc::new(AtomicUsize::new(0));
+async fn carries_every_call_to_the_server() {
+    let urls = Arc::new(Mutex::new(Vec::new()));
     let transport = Counting {
         inner: ZitadelReqwestClient::new().unwrap(),
-        calls: Arc::clone(&calls),
+        urls: Arc::clone(&urls),
     };
-    let app = app_with("zitadel", |builder| builder.http_client(transport)).await;
+    let mut app = app_with("zitadel", |builder| builder.http_client(transport)).await;
+    app.serve(Router::new().route("/orders", app.guarded()));
 
-    app.auth.ready().await.unwrap();
+    let back = app.callback("/orders").await;
+    app.browser.get(back).send().await.unwrap();
 
-    assert!(calls.load(Ordering::SeqCst) > 0);
+    let urls = urls.lock().unwrap();
+    assert!(urls.iter().any(|url| url.ends_with("/zitadel/token")), "{urls:?}");
 }
 
 #[tokio::test]
