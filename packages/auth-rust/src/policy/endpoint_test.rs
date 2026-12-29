@@ -1992,7 +1992,7 @@ mod another_site_is_refused {
     }
 
     #[tokio::test]
-    async fn a_default_port_names_the_same_origin() {
+    async fn takes_with_origins_each_the_origin_each() {
         for (address, allowed, origins) in [
             (
                 "https://mcp.test:443/mcp",
@@ -2030,16 +2030,37 @@ mod another_site_is_refused {
     }
 
     #[tokio::test]
-    async fn only_accepted_origins_call_the_server() {
+    async fn refuses_the_origin_each_site() {
+        let world = world();
+        for origin in ["https://evil.example", "null", "http://mcp.test"] {
+            let (status, _, text) = world
+                .request("POST", "/mcp", None, &[("origin", origin)], list().into())
+                .await;
+            assert_eq!(status, 403, "{origin}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn refuses_the_other_spelling_each_of_its_origin() {
+        let world = world();
+        for origin in [
+            "https://mcp.test:8443",
+            "https://user@mcp.test",
+            "https://mcp.test/path",
+            "https://mcp.test/",
+        ] {
+            let (status, _, text) = world
+                .request("POST", "/mcp", None, &[("origin", origin)], list().into())
+                .await;
+            assert_eq!(status, 403, "{origin}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn takes_its_own_origin_and_the_configured_ones() {
         let world = world();
         let low = world.token("low").await;
-        for (origin, want) in [
-            ("https://evil.example", 403),
-            ("null", 403),
-            ("https://mcp.test:8443", 403),
-            ("https://app.example.com", 200),
-            ("https://mcp.test", 200),
-        ] {
+        for (origin, want) in [("https://app.example.com", 200), ("https://mcp.test", 200)] {
             let (status, head, text) = world
                 .request(
                     "POST",
@@ -2057,7 +2078,7 @@ mod another_site_is_refused {
     }
 
     #[tokio::test]
-    async fn a_preflight_of_an_accepted_origin() {
+    async fn answers_the_preflight_of_an_allowed_origin_itself_without_a_token() {
         let world = world();
         for origin in ["https://app.example.com", "https://mcp.test"] {
             let (status, head, _) = world
@@ -2085,7 +2106,7 @@ mod another_site_is_refused {
     }
 
     #[tokio::test]
-    async fn a_preflight_allows_the_parameter_headers() {
+    async fn allows_the_parameter_headers_that_the_browser_asks_for_and_no_others() {
         let world = world();
         let asked = "authorization, mcp-param-region, Mcp-Param-Id, x-other";
         let headers = preflight("https://app.example.com", asked);
@@ -2109,6 +2130,32 @@ mod another_site_is_refused {
             .await;
         assert_eq!(status, 403);
         assert!(!head.contains_key("access-control-allow-origin"));
+    }
+
+    #[tokio::test]
+    async fn lets_a_browser_of_an_allowed_origin_read_the_answer_of_each_method() {
+        let world = world();
+        for (body, status) in [(list(), 200), (rpc("logging/setLevel", &json!({})), 401)] {
+            let (got, head, text) = world
+                .request(
+                    "POST",
+                    "/mcp",
+                    None,
+                    &[("origin", "https://app.example.com")],
+                    body.into(),
+                )
+                .await;
+            assert_eq!(got, status, "{text}");
+            assert_eq!(
+                head["access-control-allow-origin"],
+                "https://app.example.com"
+            );
+            assert_eq!(
+                head["access-control-expose-headers"],
+                "Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce"
+            );
+            assert!(head["vary"].to_str().unwrap().contains("Origin"));
+        }
     }
 
     #[tokio::test]
@@ -2149,12 +2196,30 @@ mod the_challenge_names_the_scopes {
     use super::*;
 
     #[tokio::test]
-    async fn every_401_names_the_scopes() {
+    async fn names_the_scopes_in_the_401_of_each_call() {
         let world = guarded_with(false, None, |b| b.scopes(["todos:read".parse().unwrap()]));
-        for token in [None, Some("x.y.z"), Some("bad")] {
-            let (status, text) = world.send(token, call("plain", &json!({}))).await;
+        for body in [
+            call("plain", &json!({})),
+            rpc("logging/setLevel", &json!({})),
+        ] {
+            for token in [None, Some("x.y.z"), Some("bad")] {
+                let (status, text) = world.send(token, body.clone()).await;
+                assert_eq!(status, 401, "{text}");
+                assert!(text.contains("scope=\"todos:read\""), "{token:?}: {text}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn names_the_scopes_of_the_rules_in_the_401_of_each_call() {
+        let world = serve(&json!({"scoped": ruled(&json!({"scopes": ["todos:delete"]}))}));
+        for body in [
+            rpc("logging/setLevel", &json!({})),
+            call("scoped", &json!({})),
+        ] {
+            let (status, text) = world.send(None, body).await;
             assert_eq!(status, 401, "{text}");
-            assert!(text.contains("scope=\"todos:read\""), "{token:?}: {text}");
+            assert!(text.contains(r#"scope="todos:delete""#), "{text}");
         }
     }
 
