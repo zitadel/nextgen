@@ -17,6 +17,7 @@ import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.grant.ZitadelTokenSet;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelSessionId;
+import com.zitadel.auth.internal.Bytes;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.jose.ZitadelJwt;
@@ -189,7 +190,8 @@ class LogoutTest {
     }
 
     private int postWithHeader(Map<String, Object> changes, Map<String, Object> header) {
-        Map<String, Object> claims = new LinkedHashMap<>(Map.of("iss", ISSUER, "sub", "ada", "aud", "app", "sid",
+        Map<String, Object> claims = new LinkedHashMap<>(Map.of("iss", ISSUER, "sub", "ada", "aud", "app",
+                "sid", "server-session-1", "jti", "1", "iat", 10_000, "exp", 10_600, "events",
                 Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of())));
         changes.forEach((key, value) -> {
             if ("".equals(value)) {
@@ -198,8 +200,19 @@ class LogoutTest {
                 claims.put(key, value);
             }
         });
-        var token = new ZitadelJwt(clock).sign(claims, signer, header);
+        var token = header.isEmpty() ? untyped(claims) : new ZitadelJwt(clock).sign(claims, signer, header);
         return auth.logout().backChannel().receive(message(token)).status();
+    }
+
+    private String untyped(Map<String, Object> claims) {
+        var key = signer.publicKey();
+        Map<String, Object> head = new LinkedHashMap<>();
+        head.put("alg", key.algorithm());
+        if (key.keyId() != null) {
+            head.put("kid", key.keyId().value());
+        }
+        String input = Bytes.base64Url(Json.write(head)) + "." + Bytes.base64Url(Json.write(claims));
+        return input + "." + Bytes.base64Url(signer.sign(Bytes.utf8(input)));
     }
 
     @Nested
