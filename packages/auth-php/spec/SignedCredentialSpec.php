@@ -21,7 +21,7 @@ function zitadelSigned(string $pem, string $issuer = 'zitadel'): SpecFixture
     );
 }
 
-it('proves the application with a signed key', function (): void {
+it('gets a token without a client secret', function (): void {
     $app = zitadelSigned(MockServer::clientKey());
 
     $token = $app->auth->serviceTokens()->token();
@@ -37,7 +37,7 @@ it('logs a user in with a signed key', function (): void {
     expect($response->getStatusCode())->toBe(200);
 });
 
-it('is refused with a key that the server does not know', function (): void {
+it('passes on the refusal of the server', function (): void {
     $app = zitadelSigned(MockServer::unknownKey());
 
     expect(SpecFixture::watch(fn() => $app->auth->serviceTokens()->token()))->toThrow(ZitadelServerRefusedException::class);
