@@ -31,7 +31,7 @@ import {
   type ZitadelRegisteredClient,
   type ZitadelRegistration,
 } from "./registration.ts";
-import { ZitadelMemoryTokenStore, type ZitadelTokenStore } from "./store.ts";
+import { ZitadelMemoryTokenStore, putOwned, type ZitadelTokenStore } from "./store.ts";
 
 /**
  * What is stored for one owner and server, and for one login attempt. All
@@ -618,11 +618,7 @@ export class ZitadelMcpClient {
       verifier: request.verifier as string,
       stepUps: earlier.stepUps,
     };
-    await this.#store.put(
-      await this.#key("attempt", state),
-      await this.#seal(attempt),
-      attemptSeconds,
-    );
+    await this.#keep(owner, await this.#key("attempt", state), attempt, attemptSeconds);
     const url = new URL(metadata.authorizationEndpoint);
     const values = {
       ...Object.fromEntries(request.params),
@@ -774,7 +770,16 @@ export class ZitadelMcpClient {
 
   async #put(grant: Stored): Promise<void> {
     const key = await this.#key("token", grant.owner, canonical(grant.server));
-    await this.#store.put(key, await this.#seal(grant), recordSeconds);
+    await this.#keep(grant.owner, key, grant, recordSeconds);
+  }
+
+  async #keep(owner: string, key: string, record: Stored, lifeSeconds: number): Promise<void> {
+    const sealed = await this.#seal(record);
+    if (this.#store instanceof ZitadelMemoryTokenStore) {
+      putOwned(this.#store, owner, key, sealed, lifeSeconds);
+      return;
+    }
+    await this.#store.put(key, sealed, lifeSeconds);
   }
 
   async #save(record: Stored, tokens: ZitadelTokenSet): Promise<Stored> {

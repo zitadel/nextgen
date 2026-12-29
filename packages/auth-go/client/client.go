@@ -305,6 +305,10 @@ func (c *ZitadelMCPClient) save(ctx context.Context, name string, r record, life
 	if err != nil {
 		return err
 	}
+	if memory, ok := c.options.store.(*ZitadelMemoryTokenStore); ok {
+		memory.insert(r.Owner, name, []byte(sealed), life)
+		return nil
+	}
 	return c.options.store.Put(ctx, name, []byte(sealed), life)
 }
 

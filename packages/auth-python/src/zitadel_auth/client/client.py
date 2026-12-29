@@ -457,7 +457,7 @@ class ZitadelMcpClient:
         }
         if earlier.get("stepUps") is not None:
             attempt["stepUps"] = earlier["stepUps"]
-        self._store.put(self._key("attempt", state), self._seal(attempt), _ATTEMPT_SECONDS)
+        self._keep(owner, self._key("attempt", state), attempt, _ATTEMPT_SECONDS)
         url = urlsplit(metadata.authorization_endpoint)
         values = dict(parse_qsl(url.query, keep_blank_values=True))
         values.update((k, v) for k, v in prepared.params if k != "nonce")
@@ -545,6 +545,13 @@ class ZitadelMcpClient:
             server, owner, None, {"scopes": old.get("scopes")}
         )
 
+    def _keep(self, owner: str, key: str, record: Record, life_seconds: float) -> None:
+        sealed = self._seal(record)
+        if isinstance(self._store, ZitadelMemoryTokenStore):
+            self._store._put_owned(owner, key, sealed, life_seconds)
+            return
+        self._store.put(key, sealed, life_seconds)
+
     def _key(self, *parts: str) -> str:
         text = "\0".join(parts).encode("utf-8", "surrogatepass")
         return f"zitadel:mcp:{hashlib.sha256(text).hexdigest()}"
@@ -563,7 +570,7 @@ class ZitadelMcpClient:
 
     def _put(self, grant: Record) -> None:
         key = self._key("token", grant["owner"], _canonical(grant["server"]))
-        self._store.put(key, self._seal(grant), _RECORD_SECONDS)
+        self._keep(grant["owner"], key, grant, _RECORD_SECONDS)
 
     def _save(self, record: Record, tokens: ZitadelTokenSet) -> Record:
         now = self._services.clock.now()

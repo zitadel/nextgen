@@ -22,6 +22,10 @@ final class StoreTest extends McpTestCase
     {
         yield 'takes once and forgets old ones' => [static fn(self $t) => $t->takesAValueOnceAndForgetsOldOnes()];
         yield 'an expired value' => [static fn(self $t) => $t->neverReturnsAnExpiredValue()];
+        yield 'the limit of a user' => [static fn(self $t) => $t->dropsTheOldestRecordOfAUser()];
+        yield 'a record written again' => [static fn(self $t) => $t->dropsNothingWhenARecordIsWrittenAgain()];
+        yield 'a taken record' => [static fn(self $t) => $t->freesThePlaceOfATakenRecord()];
+        yield 'the total limit' => [static fn(self $t) => $t->dropsTheOldestRecordAtTheTotalLimit()];
     }
 
     private function takesAValueOnceAndForgetsOldOnes(): void
@@ -46,5 +50,50 @@ final class StoreTest extends McpTestCase
         $store->put('old', '1', -1);
 
         self::assertNull($store->get('old'));
+    }
+
+    private function filled(): ZitadelMemoryTokenStore
+    {
+        $store = new ZitadelMemoryTokenStore();
+        $store->putOwned('bob', 'other', '1');
+        for ($i = 0; $i < 100; ++$i) {
+            $store->putOwned('ada', "k$i", '1');
+        }
+
+        return $store;
+    }
+
+    private function dropsTheOldestRecordOfAUser(): void
+    {
+        $store = $this->filled();
+        $store->putOwned('ada', 'k100', '1');
+        self::assertNull($store->get('k0'));
+        self::assertSame('1', $store->get('k1'));
+        self::assertSame('1', $store->get('other'));
+    }
+
+    private function dropsNothingWhenARecordIsWrittenAgain(): void
+    {
+        $store = $this->filled();
+        $store->putOwned('ada', 'k99', '2');
+        self::assertSame('1', $store->get('k0'));
+    }
+
+    private function freesThePlaceOfATakenRecord(): void
+    {
+        $store = $this->filled();
+        $store->take('k50');
+        $store->putOwned('ada', 'k100', '1');
+        self::assertSame('1', $store->get('k0'));
+    }
+
+    private function dropsTheOldestRecordAtTheTotalLimit(): void
+    {
+        $store = new ZitadelMemoryTokenStore();
+        for ($i = 0; $i <= 100_000; ++$i) {
+            $store->put("k$i", '1');
+        }
+        self::assertNull($store->get('k0'));
+        self::assertSame('1', $store->get('k1'));
     }
 }

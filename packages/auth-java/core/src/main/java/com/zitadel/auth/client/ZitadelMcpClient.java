@@ -524,8 +524,8 @@ public final class ZitadelMcpClient {
         ZitadelAuthorizeRequest request = new ZitadelStateStep(services.random())
                 .prepare(new ZitadelAuthorizeRequest(new Params(), null, null, null));
         request = new ZitadelPkceStep(services.random()).prepare(request);
-        store.put(key("attempt", request.state()), seal(new Stored(owner, server, resource.issuer(), clientId,
-                List.copyOf(scopes), request.verifier(), null, null, null, stepUps)), ATTEMPT_SECONDS);
+        keep(owner, key("attempt", request.state()), new Stored(owner, server, resource.issuer(), clientId,
+                List.copyOf(scopes), request.verifier(), null, null, null, stepUps), ATTEMPT_SECONDS);
         Map<String, String> values = new LinkedHashMap<>();
         values.put("state", request.state());
         values.put("code_challenge", request.params().get("code_challenge"));
@@ -656,7 +656,15 @@ public final class ZitadelMcpClient {
     }
 
     private void put(Stored grant) {
-        store.put(key("token", grant.owner(), canonical(grant.server())), seal(grant), RECORD_SECONDS);
+        keep(grant.owner(), key("token", grant.owner(), canonical(grant.server())), grant, RECORD_SECONDS);
+    }
+
+    private void keep(String owner, String key, Stored record, long lifeSeconds) {
+        if (store instanceof ZitadelMemoryTokenStore memory) {
+            memory.put(owner, key, seal(record), lifeSeconds);
+            return;
+        }
+        store.put(key, seal(record), lifeSeconds);
     }
 
     private Stored save(Stored record, ZitadelTokenSet tokens) {
