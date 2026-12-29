@@ -38,17 +38,17 @@ def _billed(issuer: str, resource: str) -> tuple[fixture.Faults, str]:
     return faults, app.get("/start")[2]
 
 
-def test_ALoginGetsATokenForAnotherAPIOnce() -> None:
+def test_IsAddedToTheSession() -> None:
     faults, body = _billed("plain", _BILLING)
     assert (body, faults.renewals) == ("token", 1)
 
 
-def test_ATokenForAnAPIThatTheLoginDidNotAskForIsRefused() -> None:
+def test_IsRefusedForAnAPIThatTheLoginDidNotAskFor() -> None:
     faults, body = _billed("plain", "https://payroll.example.com")
     assert (body, faults.renewals) == ("config_invalid", 0)
 
 
-def test_ATokenWithAnotherAudienceIsRefused() -> None:
+def test_IsRefusedWhenTheNewTokenDoesNotNameTheAPI() -> None:
     # This issuer of the mock server names only the orders API in "aud".
     assert _billed("zitadel", _BILLING)[1] == "token_invalid"
 

@@ -11,9 +11,11 @@ def _app(**options: object) -> fixture.App:
     return app
 
 
-def test_ARefusalHasProblemDetails() -> None:
+def test_IsAProblemDocumentWhenTheApiAsksForIt() -> None:
     status, headers, _, _ = _app(problem_details=True).get("/api")
-    assert status == 401 and headers["content-type"] == "application/problem+json"
+    assert status == 401
+    assert headers["content-type"] == "application/problem+json"
+    assert "Bearer" in headers["www-authenticate"]
 
 
 def test_ARefusalHasNoBodyWithoutTheOption() -> None:

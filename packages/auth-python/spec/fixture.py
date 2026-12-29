@@ -6,6 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from dataclasses import replace
 from http.cookiejar import CookieJar
 from socketserver import ThreadingMixIn
 from typing import Any
@@ -70,19 +71,31 @@ class _Stay(urllib.request.HTTPRedirectHandler):
 
 
 class App:
-    def __init__(self, issuer: str = "zitadel", **options: Any) -> None:
+    def __init__(
+        self,
+        issuer: str = "zitadel",
+        *,
+        fake: ZitadelFakeIssuer | None = None,
+        config_changes: dict[str, Any] | None = None,
+        **options: Any,
+    ) -> None:
         self.pages: dict[str, Handler] = {}
         self._web = make_server("127.0.0.1", 0, self._serve, _Threaded, _Quiet)
         self.url = f"http://127.0.0.1:{self._web.server_port}"
         threading.Thread(target=self._web.serve_forever, daemon=True).start()
-        config = ZitadelAuthConfig(
-            issuer=f"{SERVER}/{issuer}",
-            client_id="test-client",
-            client_secret=ZitadelSecret("test-client-secret"),
-            redirect_url=f"{self.url}/auth/callback",
-            secrets=[ZitadelSecret(SEAL)],
-            lifetime=ZitadelFakeIssuer().config().lifetime,
-        )
+        if fake is None:
+            config = ZitadelAuthConfig(
+                issuer=issuer if "://" in issuer else f"{SERVER}/{issuer}",
+                client_id="test-client",
+                client_secret=ZitadelSecret("test-client-secret"),
+                redirect_url=f"{self.url}/auth/callback",
+                secrets=[ZitadelSecret(SEAL)],
+                lifetime=ZitadelFakeIssuer().config().lifetime,
+            )
+        else:
+            config = fake.config(redirect_url=f"{self.url}/auth/callback")
+        config = replace(config, **(config_changes or {}))
+        self.fake = fake
         self.auth = ZitadelAuth(config, ZitadelAuthOptions(**options))
         self.routes = self.auth.routes()
         self.jar = CookieJar()
@@ -159,6 +172,12 @@ def pem() -> str:
 def signer() -> ZitadelPemSigner:
     """A new key of the application."""
     return ZitadelPemSigner(pem(), algorithm="ES256", key_id="key-1")
+
+
+def faked(**options: Any) -> App:
+    """An application at a fake login server, whose answers a test can replace."""
+    fake = ZitadelFakeIssuer()
+    return App(fake=fake, transport=fake, clock=fake.clock, **options)
 
 
 def stored(**options: Any) -> App:

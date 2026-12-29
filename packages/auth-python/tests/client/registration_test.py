@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from zitadel_auth.client.registration import ZitadelClientDocument, ZitadelClientInfo
@@ -9,21 +11,36 @@ from zitadel_auth.testkit.issuer import fake_signer
 _URL = "https://a.example.com/oauth/client.json"
 
 
-def test_ClientDocument() -> None:
+def test_ServesItselfWithALifetime() -> None:
     info = ZitadelClientInfo(name="Agent", redirect_urls=["https://a.example.com/cb"])
-    for bad in (
-        "http://a.example.com/c.json",
-        "https://a.example.com",
-        "https://a.example.com/../c",
-        "https://u@a.example.com/c",
-    ):
-        with pytest.raises(ZitadelAuthError):
-            ZitadelClientDocument(url=bad, info=info)
     url = "https://a.example.com/oauth/client.json"
-    document = ZitadelClientDocument(url=url, info=info, cache_for_seconds=60)
-    answer = document.handler()(Request(url))
+    handle = ZitadelClientDocument(url=url, info=info, cache_for_seconds=60).handler()
+    answer = handle(Request(url))
     assert answer.status == 200
     assert answer.headers.get("cache-control") == "public, max-age=60"
+    body = json.loads(answer.body)
+    assert body["client_id"] == url
+    assert body["application_type"] == "web"
+    assert body["token_endpoint_auth_method"] == "none"
+    assert handle(Request(url, method="POST")).status == 405
+    assert handle(Request("https://a.example.com/oauth/other")).status == 404
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://a.example.com",
+        "http://a.example.com/c.json",
+        "https://a.example.com/../c",
+        "https://u@a.example.com/c.json",
+        "https://a.example.com/c.json#x",
+    ],
+)
+def test_RefusesAnAddressThatIsNotAClientDocumentURL(address: str) -> None:
+    info = ZitadelClientInfo(name="Agent", redirect_urls=["https://a.example.com/cb"])
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelClientDocument(url=address, info=info)
+    assert raised.value.setting == "clientDocument"
 
 
 def test_ClientDocumentRefusesAFragment() -> None:

@@ -1,7 +1,7 @@
 import fixture
 
 
-def test_LogoutEndsTheSessionInTheApplicationAndAtTheServer() -> None:
+def test_EndsTheSessionInTheApplicationAndAtTheServer() -> None:
     app = fixture.App()
     app.protect()
     app.get("/orders")
@@ -10,10 +10,18 @@ def test_LogoutEndsTheSessionInTheApplicationAndAtTheServer() -> None:
     assert app.send("/orders", jar=app.jar)[0] == 302
 
 
-def test_ALogoutByALinkOrAStrangeReturnIsRefused() -> None:
+def test_RefusesALogoutByALink() -> None:
     app = fixture.App()
     app.protect()
     app.get("/orders")
-    for path in ("/auth/logout", "/auth/logout/callback?state=unknown"):
-        assert app.send(path, headers={"cookie": app.cookies()})[0] >= 400, path
+    assert app.send("/auth/logout", headers={"cookie": app.cookies()})[0] >= 400
+    assert app.get("/orders")[2] == "ada"
+
+
+def test_RefusesAnAnswerThatNoLogoutOfTheBrowserStarted() -> None:
+    app = fixture.App()
+    app.protect()
+    app.get("/orders")
+    path = "/auth/logout/callback?state=unknown"
+    assert app.send(path, headers={"cookie": app.cookies()})[0] >= 400
     assert app.get("/orders")[2] == "ada"

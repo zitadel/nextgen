@@ -31,16 +31,28 @@ def _verifier(**options: object) -> ZitadelWebhookVerifier:
     )
 
 
-def test_ASignedCallOfTheServerIsAccepted() -> None:
-    assert _verifier().verify(_call(time.time())) == _BODY.encode()
-
-
-def test_ACallThatIsUnsignedOldChangedOrRepeatedIsRefused() -> None:
+def test_AcceptsASignedCallOnce() -> None:
     verifier = _verifier(replay=ZitadelReplayGuard(ZitadelMemoryCache()))
     now = time.time()
-    for bad in (_call(None), _call(now - 3600), _call(now, _BODY + " ")):
-        with pytest.raises(ZitadelAuthError):
-            verifier.verify(bad)
-    verifier.verify(_call(now))
-    with pytest.raises(ZitadelAuthError):
+    assert verifier.verify(_call(now)) == _BODY.encode()
+    with pytest.raises(ZitadelAuthError) as raised:
         verifier.verify(_call(now))
+    assert raised.value.code == "webhook_invalid"
+
+
+def test_RefusesABodyThatWasChanged() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        _verifier().verify(_call(time.time(), _BODY + " "))
+    assert raised.value.code == "webhook_invalid"
+
+
+def test_RefusesAnOldCall() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        _verifier().verify(_call(time.time() - 3600))
+    assert raised.value.code == "webhook_invalid"
+
+
+def test_RefusesACallWithoutASignature() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        _verifier().verify(_call(None))
+    assert raised.value.code == "webhook_invalid"

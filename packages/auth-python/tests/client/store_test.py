@@ -2,6 +2,7 @@ import pytest
 
 from zitadel_auth.client.store import ZitadelMemoryTokenStore
 from zitadel_auth.client.testkit import token_store_contract
+from zitadel_auth.testkit.fakes import ZitadelFixedClock
 
 
 @pytest.mark.parametrize(
@@ -19,7 +20,18 @@ def _filled() -> ZitadelMemoryTokenStore:
     return store
 
 
-def test_MemoryTokenStore_drops_the_oldest_record_of_a_user_at_its_limit() -> None:
+def test_GivesAValueOnceAndNotAfterItsLife() -> None:
+    clock = ZitadelFixedClock()
+    store = ZitadelMemoryTokenStore(clock=clock)
+    store.put("a", "1", 10)
+    assert store.take("a") == "1"
+    assert store.take("a") is None
+    store.put("b", "2", 10)
+    clock.advance(10)
+    assert store.get("b") is None
+
+
+def test_DropsTheOldestRecordOfAUserAtTheLimitOfTheUser() -> None:
     store = _filled()
     store._put_owned("ada", "k100", "1", 60)
     assert store.get("k0") is None
@@ -27,20 +39,20 @@ def test_MemoryTokenStore_drops_the_oldest_record_of_a_user_at_its_limit() -> No
     assert store.get("other") == "1"
 
 
-def test_MemoryTokenStore_drops_nothing_when_a_record_is_written_again() -> None:
+def test_DropsNothingWhenARecordIsWrittenAgain() -> None:
     store = _filled()
     store._put_owned("ada", "k99", "2", 60)
     assert store.get("k0") == "1"
 
 
-def test_MemoryTokenStore_frees_the_place_of_a_taken_record() -> None:
+def test_FreesThePlaceOfATakenRecord() -> None:
     store = _filled()
     store.take("k50")
     store._put_owned("ada", "k100", "1", 60)
     assert store.get("k0") == "1"
 
 
-def test_MemoryTokenStore_drops_the_oldest_record_at_the_total_limit() -> None:
+def test_DropsTheOldestRecordAtTheTotalLimit() -> None:
     store = ZitadelMemoryTokenStore()
     for index in range(100_001):
         store.put(f"k{index}", "1", 60)

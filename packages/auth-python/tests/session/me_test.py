@@ -273,7 +273,7 @@ _NAMES = {
 
 
 @pytest.mark.parametrize("name", list(_READS))
-def test_MeReadVectors(name: str) -> None:
+def test_ReadsTheMeVector(name: str) -> None:
     calls = []
 
     def transport(request: Request, timeout: float) -> Response:
@@ -304,14 +304,14 @@ def _me(zitadel: Zitadel) -> ZitadelMe:
     return me
 
 
-def test_MeSendsTheQueryAndTheNamedProject() -> None:
+def test_NamesTheOtherProjectInThePath() -> None:
     zitadel = Zitadel()
     _me(zitadel).sessions({"limit": "2", "project_id": "other"})
     assert zitadel.calls == ["GET /api/v1/projects/other/users/me/sessions?limit=2"]
 
 
 @pytest.mark.parametrize(("status", "code"), [(401, "server_refused"), (502, "server_unavailable")])
-def test_MeFailsWhenTheServerRefuses(status: int, code: str) -> None:
+def test_MapsTheStatusToItsErrorCode(status: int, code: str) -> None:
     zitadel = Zitadel()
     me = _me(zitadel)
     zitadel.status = status
@@ -319,5 +319,5 @@ def test_MeFailsWhenTheServerRefuses(status: int, code: str) -> None:
         me.profile()
 
 
-def test_MeNeedsASession() -> None:
+def test_HasNoReadsWithoutOne() -> None:
     assert hosted(Zitadel()).me(None) is None
