@@ -1,4 +1,4 @@
-import { TeamNotFirstError, TeamPermissionDeniedError } from "@zitadel/api/generated/errors";
+import { AuthPermissionDeniedError, TeamNotFirstError } from "@zitadel/api/generated/errors";
 import { it as mockIt } from "@zitadel/api-mock/vitest";
 import { HttpResponse, http } from "msw";
 import { describe, expect, vi } from "vitest";
@@ -90,7 +90,7 @@ describe("onSignup", () => {
     const { handlers } = serve([], { status: 403, code: "auth.permission_denied" });
     server.use(...handlers);
 
-    await expect(welcome(zitadel)).rejects.toBeInstanceOf(TeamPermissionDeniedError);
+    await expect(welcome(zitadel)).rejects.toBeInstanceOf(AuthPermissionDeniedError);
   });
 
   mockIt("asks for the first team once, however many the code creates", async ({ server }) => {

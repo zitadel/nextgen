@@ -29,7 +29,16 @@ export interface SignInInput {
    * The visitor's address and `User-Agent` header, for the project's events and the person's list of
    * sessions. Left out, those show your server.
    */
-  visitor?: { ip?: string; userAgent?: string };
+  visitor?: {
+    /**
+     * Their IP address.
+     */
+    ip?: string;
+    /**
+     * Their browser's `User-Agent` header.
+     */
+    userAgent?: string;
+  };
 }
 
 /**
@@ -50,7 +59,16 @@ export interface SignInNextAction {
    * What to ask for together with a `password`. When it is `readOnly`, show its `value`. Left out, the
    * person is known, so ask for the password alone.
    */
-  identifier?: { value?: string; readOnly?: boolean };
+  identifier?: {
+    /**
+     * What the person entered before, such as their email address.
+     */
+    value?: string;
+    /**
+     * Whether the person can't change it any more.
+     */
+    readOnly?: boolean;
+  };
 }
 
 /**

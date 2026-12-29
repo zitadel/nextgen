@@ -172,6 +172,51 @@ The project secret stays on your server. The project needs a first `zitadel depl
 use `<ZitadelLogin/>` or the
 [sign-in calls](https://preview.zitadel.com/docs/reference/api/sign-in).
 
+## Who did what
+
+`Client.Audit` says what happened in a project, newest first: who did it, which way
+they came in, and what someone tried and was refused.
+
+```go
+client, err := zitadel.New("https://zitadel.example.com", token)
+if err != nil {
+	return err
+}
+project := zitadel.Project{ID: "proj_123"}
+
+entries, err := client.Audit.List(ctx, project, 20)
+if err != nil {
+	return err
+}
+for _, entry := range entries {
+	did := "did"
+	if entry.Denied {
+		did = "was refused"
+	}
+	// user_123 did project.updated via console
+	// user_456 was refused updateProject via mcp
+	fmt.Println(entry.Who, did, entry.Action, "via", entry.Via)
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `At` | When |
+| `Who` | The id of the user. Empty when nobody was signed in, as with the project secret |
+| `Via` | `"console"`, `"cli"`, `"mcp"` for an agent, or `"api"` for any other call, this SDK's included. Empty for what Zitadel did on its own |
+| `Action` | What happened, such as `project.updated` ([every type](https://preview.zitadel.com/docs/reference/api/event-webhooks)). When `Denied`, the operation that was tried, such as `updateProject` |
+| `Target` | What it happened to: its `Type`, such as `project`, and its `ID` |
+| `Denied` | `true` when the person's role didn't allow it. Then nothing changed |
+
+What a person may do is the same whichever way they come in, and so is the error
+when they may not: its `Code` is `auth.permission_denied`. A project they may not
+even know about answers as if it didn't exist, and that try is not in its log.
+
+A project no team owns yet answers with an empty list. A refused try shows up
+within a few seconds, and can be missing when the server is overloaded. `cli` is
+the CLI's own word, which nothing checks. `token` needs the scope `events.read`,
+or is the project secret, on your server only.
+
 ## Every operation
 
 ```go

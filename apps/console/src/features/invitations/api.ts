@@ -1,4 +1,4 @@
-import { InvNotFoundError, InvPermissionDeniedError } from "@zitadel/api/generated/errors";
+import { AuthPermissionDeniedError, InvNotFoundError } from "@zitadel/api/generated/errors";
 
 import { trackEvent } from "@/addon/analytics";
 import { api } from "@/api/zitadel";
@@ -39,7 +39,7 @@ export async function readInvitationsForPage(projectId: string): Promise<Invitat
   try {
     return await readInvitations(projectId);
   } catch (cause) {
-    if (cause instanceof InvPermissionDeniedError || cause instanceof InvNotFoundError) {
+    if (cause instanceof AuthPermissionDeniedError || cause instanceof InvNotFoundError) {
       return { denied: true };
     }
     return { error: describeError(cause, "The invitations could not be read.") };

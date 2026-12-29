@@ -4,7 +4,7 @@
  *
  * It covers the people, teams and projects of Zitadel itself, the ones Console shows. The users of
  * your own app live inside one of those projects: `signup` sets what they are asked for when they
- * sign up to it, and `signIn` signs them in from a login page of your own.
+ * sign up to it, `signIn` signs them in from a login page of your own, and `audit` says who did what.
  *
  * @module
  */
@@ -18,6 +18,7 @@ import { TeamNotFirstError } from "@zitadel/api/generated/errors";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
 
 import { type SignInInput, type SignInResult, signInOnServer } from "./app-sign-in.js";
+import { type AuditEntry, listAudit } from "./audit.js";
 import {
   getSignupRules,
   type SignupChange,
@@ -26,6 +27,7 @@ import {
 } from "./signup-rules.js";
 
 export type { SignInInput, SignInNextAction, SignInResult } from "./app-sign-in.js";
+export type { AuditEntry } from "./audit.js";
 export type { SignupChange, SignupField, SignupRules } from "./signup-rules.js";
 
 /**
@@ -86,8 +88,8 @@ export interface ZitadelOptions {
    */
   url: string;
   /**
-   * The person's access token. For `signIn` and `signup` it may be the project secret, on your
-   * server only. Left out, `fetch` signs the calls: Zitadel's own console sends its
+   * The person's access token. For `signIn`, `signup` and `audit` it may be the project secret,
+   * on your server only. Left out, `fetch` signs the calls: Zitadel's own console sends its
    * session cookie and CSRF token there.
    */
   token?: string;
@@ -172,6 +174,30 @@ export interface Zitadel {
     update(project: Pick<ZitadelOwnedProject, "id">, change: SignupChange): Promise<void>;
   };
   /**
+   * Who did what in a project, and which way they came in: Console, the CLI, an agent over MCP, or
+   * the API. What someone was refused is there too.
+   */
+  audit: {
+    /**
+     * Lists what happened, newest first.
+     *
+     * @param project - The project it happened in.
+     * @param options - `limit` is how many entries to read, 50 when left out.
+     * @returns The entries.
+     *
+     * @example
+     * ```ts
+     * for (const { who, via, action, denied } of await zitadel.audit.list(project)) {
+     *   console.log(`${who} ${denied ? "was refused" : "did"} ${action} via ${via}`);
+     * }
+     * ```
+     */
+    list(
+      project: Pick<ZitadelOwnedProject, "id">,
+      options?: { limit?: number },
+    ): Promise<AuditEntry[]>;
+  };
+  /**
    * Signs a person in to a project from a login page you draw yourself. Call it on your server, with
    * the project secret as `token`.
    *
@@ -241,6 +267,9 @@ export function createZitadel(options: ZitadelOptions): Zitadel {
     signup: {
       get: ({ id }) => getSignupRules(client, id, init),
       update: ({ id }, change) => updateSignupRules(client, id, change, init),
+    },
+    audit: {
+      list: ({ id }, { limit = 50 } = {}) => listAudit(client, id, limit, init),
     },
     signIn: ({ id }, input) => signInOnServer(client, id, input, init),
   };

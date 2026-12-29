@@ -15,7 +15,7 @@ building your own middleware or need the types without a framework wrapper.
 | `@zitadel/sdk-core/types` | The SPA widget contract (`ZitadelLoginStepDetail` and the other widget event/config/handler/props types the SPA SDKs re-export) |
 | `@zitadel/sdk-core/jwt` | `verifyJwt`, `decodeJwt`, `isJwtShaped`, `JWKS_TTL_MS` |
 | `@zitadel/sdk-core/session` | The browser's view of the session: `sessionStore()`, the shared, subscribable read of `GET /projects/{project_id}/sessions/me` that the SPA SDKs bind their hooks to, plus the `signIn()` and `signOut()` functions every SDK re-exports |
-| `@zitadel/sdk-core/zitadel` | Zitadel as a person signed in to it: `createZitadel()`, `onSignup()` for [what happens when they sign up](#when-someone-signs-up), and `signIn` for [your own login page](#your-own-login-page) |
+| `@zitadel/sdk-core/zitadel` | Zitadel as a person signed in to it: `createZitadel()`, `onSignup()` for [what happens when they sign up](#when-someone-signs-up), `signIn` for [your own login page](#your-own-login-page), and `audit` for [who did what](#who-did-what) |
 | `@zitadel/sdk-core/middleware` | The middleware layer: `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelMiddlewareOptions`, route matching (`matchesProtectedRoutes` for the routes that need a session, `matchesRoutes` for those to skip), response-header filtering (`filterResponseHeaders`, `HOP_BY_HOP`), session judgement (`resolveSession`, the opaque session check `checkOpaqueSessionToken`), and the session cookie per project (`sessionCookieName`, `proxySessionCookies`, `serializeSessionCookie`) |
 
 It also exports `resolveZitadelRuntime` / `resolveZitadelRuntimeEnv` and
@@ -166,6 +166,42 @@ person's address and browser instead of your server's.
 `origin` has to be one of the project's origins: `zitadel origin add` adds one. The project secret stays on your server. The project needs a first `zitadel deploy`. For providers such as Google,
 use `<ZitadelLogin/>` or the
 [sign-in calls](https://preview.zitadel.com/docs/reference/api/sign-in).
+
+## Who did what
+
+`audit.list` says what happened in a project, newest first: who did it, which way
+they came in, and what someone tried and was refused.
+
+```ts
+import { createZitadel } from "@zitadel/sdk-core/zitadel";
+
+const zitadel = createZitadel({ url: "https://zitadel.example.com", token });
+const project = { id: "proj_123" };
+
+for (const entry of await zitadel.audit.list(project, { limit: 20 })) {
+  // user_123 did project.updated via console
+  // user_456 was refused updateProject via mcp
+  console.log(entry.who, entry.denied ? "was refused" : "did", entry.action, "via", entry.via);
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `at` | When, as a `Date` |
+| `who` | The id of the user. Left out when nobody was signed in, as with the project secret |
+| `via` | `"console"`, `"cli"`, `"mcp"` for an agent, or `"api"` for any other call, this SDK's included. Left out for what Zitadel did on its own |
+| `action` | What happened, such as `project.updated` ([every type](https://preview.zitadel.com/docs/reference/api/event-webhooks)). When `denied`, the operation that was tried, such as `updateProject` |
+| `target` | What it happened to: `{ type: "project", id: "proj_123" }` |
+| `denied` | `true` when the person's role didn't allow it. Then nothing changed |
+
+What a person may do is the same whichever way they come in, and so is the error
+when they may not: its `code` is `auth.permission_denied`. A project they may not
+even know about answers as if it didn't exist, and that try is not in its log.
+
+`limit` is 50 when left out. A project no team owns yet answers with an empty
+list. A refused try shows up within a few seconds, and can be missing when the
+server is overloaded. `cli` is the CLI's own word, which nothing checks. `token`
+needs the scope `events.read`, or is the project secret, on your server only.
 
 ## How JWT verification works
 

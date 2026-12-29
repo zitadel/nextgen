@@ -4,9 +4,9 @@
 //
 // It covers the people, teams and projects of Zitadel itself, the ones the
 // console shows. The users of your own app live inside one of those projects:
-// Client.Signup sets what they are asked for when they sign up to it, and
-// Client.SignIn signs them in from a login page of your own. Package api is the
-// client for every operation.
+// Client.Signup sets what they are asked for when they sign up to it,
+// Client.SignIn signs them in from a login page of your own, and Client.Audit
+// says who did what. Package api is the client for every operation.
 package zitadel
 
 import (
@@ -79,19 +79,20 @@ type Client struct {
 	Teams    *Teams
 	Projects *Projects
 	Signup   *SignupSettings
+	Audit    *Audit
 	api      *api.Client
 }
 
 // New connects to the Zitadel server at url, such as
 // "https://auth.example.com", as the person token was issued for: their
-// access token or one of their personal access tokens. For SignIn and Signup it
-// may be the project secret, on your server only.
+// access token or one of their personal access tokens. For SignIn, Signup
+// and Audit it may be the project secret, on your server only.
 func New(url, token string) (*Client, error) {
 	client, err := api.New(url, personToken(token))
 	if err != nil {
 		return nil, err
 	}
-	return &Client{Teams: &Teams{api: client}, Projects: &Projects{api: client}, Signup: &SignupSettings{api: client}, api: client}, nil
+	return &Client{Teams: &Teams{api: client}, Projects: &Projects{api: client}, Signup: &SignupSettings{api: client}, Audit: &Audit{api: client}, api: client}, nil
 }
 
 type personToken string
@@ -207,7 +208,7 @@ func OnSignup(handler func(ctx context.Context, s *Signup) error) func(ctx conte
 		if err != nil {
 			return err
 		}
-		client := &Client{Teams: &Teams{api: c.api, signingUp: true}, Projects: c.Projects, Signup: c.Signup, api: c.api}
+		client := &Client{Teams: &Teams{api: c.api, signingUp: true}, Projects: c.Projects, Signup: c.Signup, Audit: c.Audit, api: c.api}
 		err = handler(ctx, &Signup{Person: *person, Client: client})
 		if refused, ok := errors.AsType[*Error](err); ok && refused.Code == CodeTeamNotFirst {
 			return nil
