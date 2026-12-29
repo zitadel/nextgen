@@ -312,12 +312,17 @@ func TestCoazMappingVectors(t *testing.T) {
 	}
 }
 
-func TestAnonymousCallersDoNotSkipThePolicy(t *testing.T) {
+func TestNeedsATokenForAMappedToolWhenADecisionPointDecides(t *testing.T) {
 	t.Parallel()
 	w := guarded(t, true, &recording{deny: map[string]bool{"tool/both": true}})
 	if res, out := w.send(t, "", call("both", "")); res.StatusCode != http.StatusUnauthorized {
 		t.Error(res.StatusCode, out)
 	}
+}
+
+func TestAnonymousCallersDoNotListMappedTools(t *testing.T) {
+	t.Parallel()
+	w := guarded(t, true, &recording{deny: map[string]bool{"tool/both": true}})
 	_, tools := w.send(t, "", rpc("tools/list", `{}`))
 	for _, name := range []string{`"both"`, `"onlist"`, `"secret"`} {
 		if strings.Contains(tools, `"name":`+name) {
@@ -326,6 +331,40 @@ func TestAnonymousCallersDoNotSkipThePolicy(t *testing.T) {
 	}
 	if res, out := w.send(t, "", rpc("resources/list", `{}`)); res.StatusCode != http.StatusOK || strings.Contains(out, "mapped") {
 		t.Error(res.StatusCode, out)
+	}
+}
+
+func TestRefusesAMethodThatTheBindingDoesNotNameAndSkipsPings(t *testing.T) {
+	t.Parallel()
+	p := &recording{}
+	w := guarded(t, true, p)
+	token := w.token("ada")
+	if _, out := w.send(t, token, rpc("other/thing", `{}`)); !strings.Contains(out, "-32001") {
+		t.Error(out)
+	}
+	if _, out := w.send(t, token, rpc("ping", `{}`)); strings.Contains(out, "-32001") || len(p.seen) != 0 {
+		t.Error(out, p.seen)
+	}
+}
+
+func TestDeclaresAMappingWithTheCallerAsTheSubject(t *testing.T) {
+	t.Parallel()
+	meta := policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
+		Action: "read", Resource: policy.ZitadelCoazResource{Type: "doc", ID: "1"},
+	}}})
+	raw, err := json.Marshal(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	coaz, _ := decoded["net.openid.authzen/coaz-mcp"].(map[string]any)
+	evaluation, _ := coaz["evaluation"].(map[string]any)
+	subject, _ := evaluation["subject"].(map[string]any)
+	if subject["id"] != "$token.sub" {
+		t.Fatal(string(raw))
 	}
 }
 
@@ -357,7 +396,7 @@ func TestNineteenSubscriptionsOfOneCallAreAsked(t *testing.T) {
 	}
 }
 
-func TestTwentySubscriptionsOfOneCallAreRefused(t *testing.T) {
+func TestRefuses20SubscriptionsOfOneCallAndAsksNothing(t *testing.T) {
 	t.Parallel()
 	p := &recording{deny: map[string]bool{"doc/mapped": true}}
 	w := guarded(t, true, p)

@@ -34,7 +34,7 @@ import (
 	"strings"
 )
 
-func TestIntrospectionRefusesInactive(t *testing.T) {
+func TestRemoteRefusesAnExpectationWithoutAudience(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	token, _ := credential.NewAccessToken("unknown")
@@ -42,6 +42,12 @@ func TestIntrospectionRefusesInactive(t *testing.T) {
 	if !errors.Is(err, failure.CodeConfigInvalid) {
 		t.Fatal(err)
 	}
+}
+
+func TestRefusesAnInactiveToken(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	token, _ := credential.NewAccessToken("unknown")
 	protected, _ := resource.NewProtectedResource(a.parts, api)
 	if _, err := protected.Verify(t.Context(), token); !errors.Is(err, failure.CodeTokenInvalid) {
 		t.Fatal(err)
@@ -382,8 +388,10 @@ func TestJWTVectors(t *testing.T) {
 	}
 }
 
-func TestIntrospectionNeedsExpiryIssuerAndStart(t *testing.T) {
-	t.Parallel()
+// introspectionVerify starts a server that answers introspection with a good answer,
+// changed by each call. It returns the verify of the protected resource for that answer.
+func introspectionVerify(t *testing.T) func(change func(map[string]any)) error {
+	t.Helper()
 	var mu sync.Mutex
 	var answer map[string]any
 	var server *httptest.Server
@@ -410,29 +418,68 @@ func TestIntrospectionNeedsExpiryIssuerAndStart(t *testing.T) {
 	}
 	now := float64(time.Now().Unix())
 	good := map[string]any{"active": true, "iss": server.URL, "aud": api, "sub": "u", "auth_time": now, "exp": now + 3600}
-	for name, change := range map[string]func(map[string]any){
-		"":             func(map[string]any) {},
-		"no expiry":    func(c map[string]any) { delete(c, "exp") },
-		"no issuer":    func(c map[string]any) { delete(c, "iss") },
-		"not yet":      func(c map[string]any) { c["nbf"] = now + 3600 },
-		"text expiry":  func(c map[string]any) { c["exp"] = "never" },
-		"later issued": func(c map[string]any) { c["iat"] = now + 3600 },
-		"text start":   func(c map[string]any) { c["nbf"] = "never" },
-		"just expired": func(c map[string]any) { c["exp"] = now - 30 },
-		"refresh":      func(c map[string]any) { c["token_type"] = "refresh_token" },
-	} {
+	return func(change func(map[string]any)) error {
 		mu.Lock()
 		answer = maps.Clone(good)
 		change(answer)
 		mu.Unlock()
-		token, _ := credential.NewAccessToken("opaque" + strings.ReplaceAll(name, " ", "-"))
-		if _, err := protected.Verify(t.Context(), token); (err == nil) != (name == "" || name == "later issued" || name == "text start") {
+		token, _ := credential.NewAccessToken("opaque")
+		_, err := protected.Verify(t.Context(), token)
+		return err
+	}
+}
+
+func TestRefusesAToken(t *testing.T) {
+	t.Parallel()
+	verify := introspectionVerify(t)
+	for name, change := range map[string]func(map[string]any){
+		"without exp":           func(c map[string]any) { delete(c, "exp") },
+		"that is not valid yet": func(c map[string]any) { c["nbf"] = float64(time.Now().Unix()) + 3600 },
+	} {
+		if err := verify(change); !errors.Is(err, failure.CodeTokenInvalid) {
 			t.Error(name, err)
 		}
 	}
 }
 
-func TestAPositiveIntrospectionAnswerIsKeptForTheGivenTime(t *testing.T) {
+func TestRefusesARefreshTokenThatIntrospectionCallsActive(t *testing.T) {
+	t.Parallel()
+	verify := introspectionVerify(t)
+	if err := verify(func(c map[string]any) { c["token_type"] = "refresh_token" }); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestRefusesATokenWithoutAnIssuer(t *testing.T) {
+	t.Parallel()
+	verify := introspectionVerify(t)
+	if err := verify(func(c map[string]any) { delete(c, "iss") }); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestIntrospectionNeedsExpiryIssuerAndStart(t *testing.T) {
+	t.Parallel()
+	verify := introspectionVerify(t)
+	now := float64(time.Now().Unix())
+	for name, change := range map[string]func(map[string]any){
+		"":             func(map[string]any) {},
+		"later issued": func(c map[string]any) { c["iat"] = now + 3600 },
+		"text start":   func(c map[string]any) { c["nbf"] = "never" },
+	} {
+		if err := verify(change); err != nil {
+			t.Error(name, err)
+		}
+	}
+	if err := verify(func(c map[string]any) { c["exp"] = "never" }); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Error("a text expiry", err)
+	}
+	if err := verify(func(c map[string]any) { c["exp"] = now - 30 }); !errors.Is(err, failure.CodeTokenExpired) {
+		t.Error("an expired answer", err)
+	}
+}
+
+func TestKeepsAPositiveAnswerForTheGivenTime(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	var hits int

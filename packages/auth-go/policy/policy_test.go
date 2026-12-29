@@ -19,10 +19,15 @@ func TestParseRule(t *testing.T) {
 	if _, ok, err := parseRule(nil); ok || err != nil {
 		t.Fatal("no rule")
 	}
+}
+
+func TestRefusesTheMalformedRule(t *testing.T) {
+	t.Parallel()
 	for name, value := range map[string]any{
 		"unknown key":     map[string]any{"rols": []string{"a"}},
 		"wrong type":      map[string]any{"public": "false"},
 		"empty string":    map[string]any{"roles": []string{""}},
+		"empty scope":     map[string]any{"scopes": []string{""}},
 		"zero age":        map[string]any{"login": map[string]any{"maxAgeSeconds": 0}},
 		"empty callers":   map[string]any{"callers": []string{}},
 		"other caller":    map[string]any{"callers": []string{"robot"}},
@@ -47,7 +52,7 @@ func TestParseRule(t *testing.T) {
 	}
 }
 
-func TestRuleWritesTheWireForm(t *testing.T) {
+func TestWritesTheWireForm(t *testing.T) {
 	t.Parallel()
 	raw, err := json.Marshal(Create(ZitadelPolicy{Roles: []string{"admin"}, Team: ZitadelTeamRule{Argument: "team_id"}}))
 	if want := `{"com.zitadel/access":{"roles":["admin"],"team":{"argument":"team_id"}}}`; err != nil || string(raw) != want {
@@ -65,7 +70,7 @@ func TestRuleWritesTheVisibility(t *testing.T) {
 	}
 }
 
-func TestRuleWritesTheProof(t *testing.T) {
+func TestWritesAndReadsIt(t *testing.T) {
 	t.Parallel()
 	raw, err := json.Marshal(Create(ZitadelPolicy{Proof: ProofDPoP()}))
 	if err != nil || string(raw) != `{"com.zitadel/access":{"proof":"dpop"}}` {
@@ -74,11 +79,19 @@ func TestRuleWritesTheProof(t *testing.T) {
 	if a, ok, err := parseRule(Create(ZitadelPolicy{Proof: ProofDPoP()})); !ok || err != nil || a.Proof != ProofDPoP() {
 		t.Fatal(a, ok, err)
 	}
+}
+
+func TestRefusesTheProof(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []any{"mtls", "", "DPoP", true, nil} {
 		if _, _, err := parseRule(map[string]any{AccessKey: map[string]any{"proof": bad}}); err == nil {
 			t.Error(bad)
 		}
 	}
+}
+
+func TestRefusesAPublicRuleWithAProof(t *testing.T) {
+	t.Parallel()
 	if _, _, err := parseRule(map[string]any{AccessKey: map[string]any{"public": true, "proof": "dpop"}}); err == nil {
 		t.Error("public with a proof")
 	}

@@ -33,37 +33,36 @@ func me(t *testing.T, z *zitadel) (*session.ZitadelMe, map[string]read) {
 	}
 }
 
-func TestMeReadVectors(t *testing.T) {
+func TestReads(t *testing.T) {
 	t.Parallel()
-	v := struct{ MeReads map[string]string }{
-		MeReads: map[string]string{
-			"profile":        "/api/v1/projects/abc/users/me",
-			"userSchema":     "/api/v1/projects/abc/users/me/schema",
-			"sessionDetails": "/api/v1/projects/abc/sessions/me",
-			"sessions":       "/api/v1/projects/abc/users/me/sessions",
-			"passkeys":       "/api/v1/projects/abc/users/me/passkeys",
-			"identityLinks":  "/api/v1/projects/abc/users/me/identity_links",
-			"consents":       "/api/v1/projects/abc/users/me/consents",
-			"passwordState":  "/api/v1/projects/abc/users/me/password",
-			"accessTokens":   "/api/v1/platform/users/me/personal_access_tokens",
-			"teams":          "/api/v1/projects/abc/users/me/teams",
-		},
+	paths := map[string]string{
+		"profile":        "/api/v1/projects/abc/users/me",
+		"userSchema":     "/api/v1/projects/abc/users/me/schema",
+		"sessionDetails": "/api/v1/projects/abc/sessions/me",
+		"sessions":       "/api/v1/projects/abc/users/me/sessions",
+		"passkeys":       "/api/v1/projects/abc/users/me/passkeys",
+		"identityLinks":  "/api/v1/projects/abc/users/me/identity_links",
+		"consents":       "/api/v1/projects/abc/users/me/consents",
+		"passwordState":  "/api/v1/projects/abc/users/me/password",
+		"accessTokens":   "/api/v1/platform/users/me/personal_access_tokens",
+		"teams":          "/api/v1/projects/abc/users/me/teams",
 	}
 	z := &zitadel{}
 	_, reads := me(t, z)
-	if len(v.MeReads) != len(reads) {
-		t.Fatal(len(v.MeReads))
+	if len(paths) != len(reads) {
+		t.Fatal(len(paths))
 	}
-	for name, path := range v.MeReads {
+	for name, path := range paths {
 		z.calls = nil
 		document, err := reads[name](t.Context())
-		if err != nil || len(document) == 0 || len(z.calls) != 1 || z.calls[0] != "GET "+path {
+		var user map[string]any
+		if err != nil || json.Unmarshal(document, &user) != nil || user["user_id"] != "ada" || len(z.calls) != 1 || z.calls[0] != "GET "+path {
 			t.Error(name, z.calls, err)
 		}
 	}
 }
 
-func TestMeSendsTheQueryAndTheNamedProject(t *testing.T) {
+func TestNamesTheOtherProjectInThePath(t *testing.T) {
 	t.Parallel()
 	z := &zitadel{}
 	m, _ := me(t, z)
@@ -75,7 +74,7 @@ func TestMeSendsTheQueryAndTheNamedProject(t *testing.T) {
 	}
 }
 
-func TestMeFailsWhenTheServerRefuses(t *testing.T) {
+func TestMapsTo(t *testing.T) {
 	t.Parallel()
 	z := &zitadel{}
 	m, _ := me(t, z)
@@ -89,7 +88,7 @@ func TestMeFailsWhenTheServerRefuses(t *testing.T) {
 	}
 }
 
-func TestMeNeedsASession(t *testing.T) {
+func TestHasNoReadsWithoutOne(t *testing.T) {
 	t.Parallel()
 	if _, ok := hostedWorld(t, &zitadel{}).Me(session.ZitadelUserSession{}); ok {
 		t.Fatal("reads without a session")

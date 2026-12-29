@@ -3,6 +3,7 @@ package proof_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -11,21 +12,7 @@ import (
 	"go.zitadel.com/auth/proof"
 )
 
-func TestReplayGuard(t *testing.T) {
-	t.Parallel()
-	g := proof.NewReplayGuard(port.NewMemoryCache(time.Now, 1))
-	for i, want := range []bool{true, false} {
-		first, err := g.First(t.Context(), "jti", "a", time.Minute)
-		if err != nil || first != want {
-			t.Fatal(i, first, err)
-		}
-	}
-	if _, err := g.First(t.Context(), "jti", "b", time.Minute); !errors.Is(err, failure.CodeStoreUnavailable) {
-		t.Fatal("a full cache must fail closed", err)
-	}
-}
-
-func TestReplayGuardAcceptsAValueOnceForEachKind(t *testing.T) {
+func TestAcceptsAValueOnceForEachKind(t *testing.T) {
 	t.Parallel()
 	g := proof.NewReplayGuard(port.NewMemoryCache(time.Now, 10))
 	for _, c := range []struct {
@@ -38,18 +25,30 @@ func TestReplayGuardAcceptsAValueOnceForEachKind(t *testing.T) {
 	}
 }
 
-func TestReplayGuardRefusesANewValueOfAnOwnerAtTheLimit(t *testing.T) {
+func TestRefusesANewValueOfAnOwnerAtTheLimit(t *testing.T) {
 	t.Parallel()
 	g := proof.NewReplayGuard(port.NewMemoryCache(time.Now, 10))
 	quota := port.ZitadelQuota{Owner: "alice", Limit: 1}
 	if first, err := g.First(t.Context(), "jti", "a", time.Minute, quota); !first || err != nil {
 		t.Fatal(first, err)
 	}
-	if _, err := g.First(t.Context(), "jti", "b", time.Minute, quota); !errors.Is(err, failure.CodeProofLimitReached) {
+	_, err := g.First(t.Context(), "jti", "b", time.Minute, quota)
+	if !errors.Is(err, failure.CodeProofLimitReached) || failure.CodeProofLimitReached.HTTPStatus() != http.StatusTooManyRequests {
 		t.Fatal(err)
 	}
 	if first, err := g.First(t.Context(), "jti", "a", time.Minute, quota); first || err != nil {
 		t.Fatal(first, err)
+	}
+}
+
+func TestFailsClosedWhenTheCacheIsFull(t *testing.T) {
+	t.Parallel()
+	g := proof.NewReplayGuard(port.NewMemoryCache(time.Now, 1))
+	if first, err := g.First(t.Context(), "jti", "a", time.Minute); !first || err != nil {
+		t.Fatal(first, err)
+	}
+	if _, err := g.First(t.Context(), "jti", "b", time.Minute); !errors.Is(err, failure.CodeStoreUnavailable) {
+		t.Fatal("a full cache must fail closed", err)
 	}
 }
 
@@ -60,7 +59,7 @@ func (strange) AddWithinLimit(context.Context, string, time.Duration, port.Zitad
 	return "true", nil
 }
 
-func TestReplayGuardFailsClosedOnAnAnswerThatItDoesNotKnow(t *testing.T) {
+func TestFailsClosedOnAnAnswerThatItDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	quota := port.ZitadelQuota{Owner: "alice", Limit: 1}
 	_, err := proof.NewReplayGuard(strange{}).First(t.Context(), "jti", "a", time.Minute, quota)
