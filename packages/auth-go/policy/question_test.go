@@ -77,6 +77,37 @@ func TestAnAnswerOfAnotherIssuerDoesNotAnswer(t *testing.T) {
 	}
 }
 
+func TestAskURLRefusesAChangedLinkAndAnOldQuestion(t *testing.T) {
+	t.Parallel()
+	clock := testkit.NewFixedClock(time.Now())
+	a, err := auth.New(testkit.NewFakeIssuer(t, clock).Config(), auth.WithClock(clock.Now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return nil }, policy.WithResourceURL("https://mcp.example.com/mcp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := policy.ZitadelURLQuestion{Path: "/connect/google", Message: "Connect."}
+	asked, err := endpoint.AskURL(context.Background(), toolCall(t, "ada", `{}`), q)
+	if err != nil || asked.Answered {
+		t.Fatal(err)
+	}
+	link := asked.Result().InputRequests["url"].(*mcp.ElicitParams).URL
+	open := func(address string) error {
+		r := httptest.NewRequest(http.MethodGet, address, nil)
+		_, err := endpoint.URLAnswer(r.WithContext(testkit.NewFakeUser("ada").Context(r.Context())))
+		return err
+	}
+	if err := open(link + "x"); !errors.Is(err, failure.CodeCallbackInvalid) {
+		t.Fatal("a changed link", err)
+	}
+	clock.Advance(601 * time.Second)
+	if err := open(link); !errors.Is(err, failure.CodeCallbackInvalid) {
+		t.Fatal("an old question", err)
+	}
+}
+
 func TestAskURL(t *testing.T) {
 	t.Parallel()
 	a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config())
@@ -126,6 +157,14 @@ func TestAskURL(t *testing.T) {
 			t.Error(path)
 		}
 	}
+	for _, bad := range []policy.ZitadelURLQuestion{
+		{Path: "/connect/google", Message: ""},
+		{Path: "/connect/google", Message: "m", TTL: 3601 * time.Second},
+	} {
+		if _, err := endpoint.AskURL(ctx, toolCall(t, "ada", `{}`), bad); err == nil {
+			t.Error(bad)
+		}
+	}
 }
 
 func TestAskConsent(t *testing.T) {
@@ -142,6 +181,10 @@ func TestAskConsent(t *testing.T) {
 	if _, err := policy.Serve(a, func(*http.Request) *mcp.Server { return nil },
 		policy.WithResourceURL("https://mcp.example.com/mcp"), policy.WithConsentOrigins("https://consent.example.com/path")); err == nil {
 		t.Fatal("a consent origin with a path is accepted")
+	}
+	if _, err := policy.Serve(a, func(*http.Request) *mcp.Server { return nil },
+		policy.WithResourceURL("https://mcp.example.com/mcp"), policy.WithConsentOrigins("http://consent.example.com")); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal("a consent origin that is not https is accepted", err)
 	}
 	urlMode := mcp.Meta{mcp.MetaKeyClientCapabilities: map[string]any{"elicitation": map[string]any{"url": map[string]any{}}}}
 	consent := func(link string) *failure.ZitadelAuthError {

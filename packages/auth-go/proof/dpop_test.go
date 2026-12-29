@@ -652,6 +652,18 @@ func TestDPoPTargets(t *testing.T) {
 			Address: "https://api.example.com/a%2Fb/%7e%20x",
 			Htu:     "https://api.example.com/a%2Fb/~%20x",
 		},
+		{
+			Address: "https://a.example/%24%26%2B%3A%3D%40",
+			Htu:     "https://a.example/$&+:=@",
+		},
+		{
+			Address: "https://a.example/!*'();,",
+			Htu:     "https://a.example/%21%2A%27%28%29%3B%2C",
+		},
+		{
+			Address: "https://a.example/%ff%c3%A9",
+			Htu:     "https://a.example/%FF%C3%A9",
+		},
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			r, err := http.NewRequest(http.MethodGet, target.Address, nil)
@@ -947,7 +959,15 @@ func TestDPoPConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, key := range map[string]jose.ZitadelSigner{"RS256": other, "no signer": nil} {
+	ecKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	es384, err := jose.FromCryptoSigner(ecKey, jose.ES384, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, key := range map[string]jose.ZitadelSigner{"RS256": other, "ES384": es384, "no signer": nil} {
 		if _, err := proof.NewDPoPSender(key, nil); !errors.Is(err, failure.CodeConfigInvalid) {
 			t.Error(name, err)
 		}

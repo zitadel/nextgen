@@ -35,10 +35,23 @@ func TestParseRule(t *testing.T) {
 		"empty argument":  map[string]any{"team": map[string]any{"argument": ""}},
 		"other case":      map[string]any{"Roles": []string{"a"}},
 		"inner case":      map[string]any{"login": map[string]any{"MFA": true}},
+		"visible text":    map[string]any{"visibleToEveryone": "yes"},
+		"public and seen": map[string]any{"public": true, "visibleToEveryone": true},
+		"other key":       map[string]any{"other": 1},
+		"public scopes":   map[string]any{"public": true, "scopes": []string{"a"}},
+		"team name":       map[string]any{"team": map[string]any{"name": "x"}},
 	} {
 		if _, _, err := parseRule(map[string]any{AccessKey: value}); err == nil {
 			t.Error(name)
 		}
+	}
+}
+
+func TestRuleWritesTheWireForm(t *testing.T) {
+	t.Parallel()
+	raw, err := json.Marshal(Create(ZitadelPolicy{Roles: []string{"admin"}, Team: ZitadelTeamRule{Argument: "team_id"}}))
+	if want := `{"com.zitadel/access":{"roles":["admin"],"team":{"argument":"team_id"}}}`; err != nil || string(raw) != want {
+		t.Fatal(string(raw), err)
 	}
 }
 
