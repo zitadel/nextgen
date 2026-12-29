@@ -9,7 +9,7 @@ import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
 class LogoutSpec {
     @Test
-    void logoutEndsTheSessionInTheApplicationAndAtTheServer() {
+    void endsTheSessionInTheApplicationAndAtTheServer() {
         App a = protect(app("zitadel"));
         a.get("/orders");
         var out = a.step("POST", "/auth/logout", "");
@@ -18,12 +18,18 @@ class LogoutSpec {
     }
 
     @Test
-    void aLogoutByALinkOrAStrangeReturnIsRefused() {
+    void refusesALogoutByALink() {
         App a = protect(app("zitadel"));
         a.get("/orders");
-        for (String path : new String[] {"/auth/logout", "/auth/logout/callback?state=unknown"}) {
-            assertTrue(a.send("GET", path, a.jar, null).status() >= 400, path);
-        }
+        assertTrue(a.send("GET", "/auth/logout", a.jar, null).status() >= 400);
+        assertEquals("ada", a.get("/orders").body());
+    }
+
+    @Test
+    void refusesAnAnswerThatNoLogoutOfTheBrowserStarted() {
+        App a = protect(app("zitadel"));
+        a.get("/orders");
+        assertTrue(a.send("GET", "/auth/logout/callback?state=unknown", null, null).status() >= 400);
         assertEquals("ada", a.get("/orders").body());
     }
 }
