@@ -3,7 +3,7 @@ import hmac
 from typing import Any
 
 import pytest
-from helpers import Clock
+from helpers import Clock, code_of
 
 from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
@@ -138,6 +138,8 @@ def test_Verify() -> None:
         missing,
         _call("signing", '{"a":"' + "x" * 30 + '"}'),
         _call("signing", "nonsense"),
+        _call("signing", "{}", _NOW + 301),
+        _call("signing", "a.b.c.d.e"),
     ):
         assert _refused(verifier, request)
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
@@ -206,3 +208,36 @@ def test_AReplayAtTheLastMomentIsRefused() -> None:
     verifier.verify(_call("signing", "{}", _NOW + 60))
     clock.time = _NOW + 120
     assert _refused(verifier, _call("signing", "{}", _NOW + 60))
+
+
+def test_ASignatureIsRefusedWhenNoneOfManySignaturesMatches() -> None:
+    verifier = _verifier(Clock(_NOW))
+    request = _call("signing", "{}")
+    request.headers.set("zitadel-signature", _call("other", "{}").headers["zitadel-signature"])
+    assert _refused(verifier, request)
+
+
+def test_AKeysThatCannotBeReadNowAreReportedAsUnavailable() -> None:
+    clock = Clock(_NOW)
+    inner = ZitadelJwt(clock=clock).sign({"user": "ada"}, fake_signer("k"), {})
+
+    def keys(kid: str | None) -> list[Any]:
+        raise ZitadelAuthError("server_unavailable")
+
+    verifier = _verifier(clock, decrypter=_Opens(inner), keys=keys)
+    request = _call("signing", "a.b.c.d.e")
+    assert code_of(lambda: verifier.verify(request)) == "server_unavailable"
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"tolerance_seconds": 0},
+        {"body_limit": 0},
+        {"decrypter": _Opens("")},
+        {"keys": lambda kid: []},
+    ],
+)
+def test_ConfigIsRefusedWhenASettingIsWrong(options: dict[str, Any]) -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        _verifier(Clock(_NOW), **options)
