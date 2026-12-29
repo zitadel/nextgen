@@ -3,7 +3,7 @@ import Testing
 import ZitadelAuth
 import ZitadelAuthTestKit
 
-@Test private func AMachineKeyGetsAToken() async throws {
+@Test("gets a token with a signed assertion") private func GetsATokenWithASignedAssertion() async throws {
     let app = try await App.start()
     let source = try app.auth.tokens.assertion(
         subject: "robot", signer: zitadelFakeSigner(), scopes: [ZitadelScope("openid")],
@@ -11,7 +11,7 @@ import ZitadelAuthTestKit
     #expect(try await !source.token().reveal().isEmpty)
 }
 
-@Test private func AFileThatIsNotAKeyIsRefused() {
+@Test("refuses a file that is not a key") private func RefusesAFileThatIsNotAKey() {
     let error = #expect(throws: ZitadelAuthError.self) {
         _ = try ZitadelKeyFileSigner(#"{"type":"serviceaccount"}"#)
     }
@@ -27,7 +27,7 @@ private func refusal(_ work: () async throws -> Void) async -> ZitadelAuthError?
     }
 }
 
-@Test private func AServerRefusalOfAnAssertionIsServerRefused() async throws {
+@Test("passes on the refusal of the server") private func PassesOnTheRefusalOfTheServer() async throws {
     let faults = Faults()
     let app = try await App.start(options: through(faults))
     faults.state.change { $0.refuse = true }
@@ -35,6 +35,7 @@ private func refusal(_ work: () async throws -> Void) async -> ZitadelAuthError?
         subject: "robot", signer: zitadelFakeSigner(), scopes: [ZitadelScope("openid")],
         resource: ZitadelResourceUrl(api))
     #expect(await errorCode { _ = try await source.token() } == .serverRefused)
+    #expect(await refusal { _ = try await source.token() }?.serverError == "invalid_grant")
 }
 
 @Test private func AServerRefusalOfAnAssertionKeepsTheErrorOfTheServer() async throws {
