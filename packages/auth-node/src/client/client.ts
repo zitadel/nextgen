@@ -24,7 +24,7 @@ import {
 } from "../identifier/identifier.ts";
 import { base64Url } from "../jose/jose.ts";
 import { parseServerMetadata, type ZitadelServerMetadata } from "../metadata/metadata.ts";
-import { checkedFetch, isPrivateAddress, resolveHost } from "../node/address-resolver.ts";
+import { checkedFetch, isPrivateAddress, resolveHost } from "./address.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 import {
   ZitadelFixedRegistration,

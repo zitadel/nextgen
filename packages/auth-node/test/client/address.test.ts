@@ -1,7 +1,7 @@
 import dns from "node:dns";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { checkedFetch, isPrivateAddress, resolveHost } from "../../src/node/address-resolver.ts";
+import { checkedFetch, isPrivateAddress, resolveHost } from "../../src/client/address.ts";
 
 let server: Server;
 let port: number;
