@@ -139,6 +139,16 @@ public class GrantTest
         }
 
         [Fact]
+        public async Task KeepsTheConsentLinkAndCauseOfAConsentRequiredAnswer()
+        {
+            var s = await SetupAsync();
+            Answer(s.Issuer, """{"error":"consent_required","consent_url":"https://login.example/consent","cause":"scope"}""", 400);
+            var error = await CodeAsync("server_refused", () => s.Client.RequestAsync(new ZitadelServiceGrant()));
+            Assert.Equal(new Uri("https://login.example/consent"), error.ConsentUrl);
+            Assert.Equal("scope", error.ConsentCause);
+        }
+
+        [Fact]
         public async Task RefusesAnAnswerOfMoreThan1MiB()
         {
             var s = await SetupAsync();
@@ -392,7 +402,7 @@ public class GrantTest
         [Theory]
         [InlineData("introspect")]
         [InlineData("revoke")]
-        public async Task SendsAProof(string path)
+        public async Task SendsAProofOnThePath(string path)
         {
             var (client, calls) = SignedClient(_ => Active());
             await CallAsync(client, path);
@@ -432,7 +442,7 @@ public class GrantTest
         [Theory]
         [InlineData("introspect")]
         [InlineData("revoke")]
-        public async Task AsksAServerThatListsNoAlgorithm(string path)
+        public async Task AsksOnThePathAServerThatListsNoAlgorithm(string path)
         {
             var (client, calls) = SignedClient(_ => Active(), []);
             await CallAsync(client, path);
@@ -442,7 +452,7 @@ public class GrantTest
         [Theory]
         [InlineData("introspect")]
         [InlineData("revoke")]
-        public async Task SendsNoProofWithoutDPoP(string path)
+        public async Task SendsNoProofOnThePathWithoutDPoP(string path)
         {
             var s = await SetupAsync();
             await CallAsync(s.Client, path);
