@@ -73,6 +73,7 @@ func mock() async throws -> String { try await mockServer.value }
 struct Faults: ZitadelHttpClient {
     struct State {
         var renewals = 0
+        var discoveries = 0
         var refuse = false
         var down = false
         var code = "invalid_grant"
@@ -82,6 +83,9 @@ struct Faults: ZitadelHttpClient {
     init(code: String = "invalid_grant") { state = Locked(State(code: code)) }
 
     func send(_ request: ZitadelHttpRequest) async throws -> ZitadelHttpResponse {
+        if request.address?.path.hasSuffix("/.well-known/openid-configuration") == true {
+            state.change { $0.discoveries += 1 }
+        }
         if state.value.down { throw URLError(.cannotConnectToHost) }
         if request.method == "POST", request.address?.path.hasSuffix("/token") == true {
             if String(decoding: request.body, as: UTF8.self).contains("grant_type=refresh_token") {
