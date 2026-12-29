@@ -120,6 +120,20 @@ final class MiddlewareTest extends AuthTestCase
         self::assertSame(403, $auth->guards->middleware($this->api($auth))->process($request, $second)->getStatusCode());
     }
 
+    public function testRefusesATokenOfAnotherUserBehindASessionWithoutAPrincipal(): void
+    {
+        [$auth, , $request] = $this->twoInstances();
+        $this->clock->advance(400);
+        $this->issuer->answer('/token', ['error' => 'invalid_grant'], 500);
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->issuer->sign(['aud' => 'https://orders.example.com', 'sub' => 'bob', 'auth_time' => $now], $now);
+        $resource = self::chain($auth->guards->middleware($this->api($auth)), self::echoing());
+
+        $response = $auth->sessionMiddleware()->process($request->withHeader('Authorization', 'Bearer ' . $token), $resource);
+
+        self::assertSame(403, $response->getStatusCode());
+    }
+
     public function testRefusesASessionOfAnotherUserBehindAResourceGuard(): void
     {
         [$auth, , $request] = $this->twoInstances();
