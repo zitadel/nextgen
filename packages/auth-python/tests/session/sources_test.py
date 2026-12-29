@@ -36,6 +36,7 @@ from zitadel_auth.session.sources import (
     ZitadelMemoryStore,
     ZitadelStoredSession,
     ZitadelUserSessionRecord,
+    with_cookies,
 )
 
 _COOKIE = {
@@ -480,7 +481,7 @@ def test_CookieVectors(case: dict) -> None:
     assert sealer.open(case["purpose"], sealed) == case["plaintext"]
 
 
-def test_CookieVectorPayloadsAndChunks() -> None:
+def test_HoldsTheSharedClearFormAndChunks() -> None:
     sealer = _sealer(_COOKIE["secret"])
     for one in _COOKIE["payloads"]:
         plain = sealer.open(one["purpose"], one["sealed"])
@@ -509,7 +510,7 @@ def test_CookieVectorPayloadsAndChunks() -> None:
     assert refused.value.code == "session_too_large"
 
 
-def test_ResourceVectorSession() -> None:
+def test_KeepsEachEntryOfAnotherLibrary() -> None:
     sealer = _sealer(_RESOURCES["secret"])
     for one in _RESOURCES["payloads"]:
         plain = sealer.open(one["purpose"], one["sealed"])
@@ -535,7 +536,7 @@ def _hosted(status: int, body: object) -> ZitadelHostedSession:
 
 
 @pytest.mark.parametrize("case", _HOSTED["probe"], ids=lambda c: c["name"])
-def test_ProbeVectors(case: dict) -> None:
+def test_JudgesEachProbeVector(case: dict) -> None:
     source = _hosted(case["status"], case["body"])
     own = "__Host-zitadel_session_abc"
     request = Request("https://app.example.com/", "GET", Headers({"cookie": f"{own}=tok"}))
@@ -554,7 +555,7 @@ def test_ProbeVectors(case: dict) -> None:
 
 
 @pytest.mark.parametrize("case", _HOSTED["cookieNames"])
-def test_CookieNameVectors(case: dict) -> None:
+def test_NamesTheCookiesOfProject(case: dict) -> None:
     source = ZitadelHostedSession(
         project_id=case["project"],
         project_secret=ZitadelSecret("secret"),
@@ -603,8 +604,8 @@ def test_CookieChunksAndLimit() -> None:
         source.save(login(clock, claims={"x": "a" * 40_000}))
 
 
-@pytest.mark.parametrize("after", [3600, 5 * 3600])
-def test_CookieEnds(after: int) -> None:
+@pytest.mark.parametrize("after", [600, 3600, 5 * 3600])
+def test_EndsAfterSecondsWithoutUse(after: int) -> None:
     clock = Clock(10_000)
     cookies = cookie_source(clock).save(login(clock))
     later = Clock(clock.now() + after)
@@ -613,13 +614,14 @@ def test_CookieEnds(after: int) -> None:
     assert cookie_source(clock).load(browser([f"{name}=AQAB{value[4:]}"])) is None
 
 
-def test_StoredSession() -> None:
+def test_KeepsOnlyTheIDInTheCookieAndNeverRevivesADeletedSession() -> None:
     clock = Clock(10_000)
     store = ZitadelMemoryStore()
     source = ZitadelStoredSession(sealer=sealer(), lifetime=LIFETIME, store=store, clock=clock)
     cookies = source.save(login(clock))
     record = store.read("s1")
     assert record is not None and "access-old" not in record.data
+    assert len(cookies[0]) < 200
     session = source.load(browser(cookies))
     assert session is not None
     store.delete_by_server_session("z1")
@@ -634,7 +636,7 @@ def _record(id: str, user_id: str) -> ZitadelUserSessionRecord:
     )
 
 
-def test_AUserKeepsTheNewest100Records() -> None:
+def test_DropsTheOldestRecordOfAUserWhoHoldsOneHundred() -> None:
     store = ZitadelMemoryStore()
     for index in range(101):
         store.create(_record(f"s{index}", "ada"))
@@ -642,7 +644,7 @@ def test_AUserKeepsTheNewest100Records() -> None:
     assert all(store.read(f"s{index}") is not None for index in range(1, 101))
 
 
-def test_TheOldestRecordIsDroppedAtTheTotalLimit() -> None:
+def test_DropsTheOldestRecordOverallWhenTheStoreIsFull() -> None:
     store = ZitadelMemoryStore()
     for index in range(100_000):
         store.create(_record(f"s{index}", f"user{index}"))
@@ -653,15 +655,16 @@ def test_TheOldestRecordIsDroppedAtTheTotalLimit() -> None:
     assert store.read("newest") is not None
 
 
-def test_AHostedSessionNamesItsUser() -> None:
+def test_ReadsTheIdentityOfTheUser() -> None:
     opened = _find(Zitadel(), OWN, "tok")
     session = opened.session
     assert session is not None and not opened.cookies
     assert (session.user_id, session.identifier) == ("ada", "ada@example.com")
     assert (session.identifier_property, session.display) == ("email", "Ada")
+    assert session.access_token().reveal() == "tok"
 
 
-def test_AServerThatIsNotReachedDecidesNothing() -> None:
+def test_FailsWithoutACookieToSet() -> None:
     def transport(request: Request, timeout: float) -> Response:
         raise OSError("refused")
 
@@ -678,7 +681,7 @@ def test_ASessionOfAnotherProjectIsAskedOnce() -> None:
     assert len(zitadel.calls) == 1
 
 
-def test_ASharedSessionIsCopiedToTheCookieOfTheApplication() -> None:
+def test_KeepsTheCookieUntilTheSessionEnds() -> None:
     opened = _find(Zitadel(), SHARED, "tok")
     assert opened.session is not None and len(opened.cookies) == 1
     cookie = opened.cookies[0]
@@ -688,7 +691,7 @@ def test_ASharedSessionIsCopiedToTheCookieOfTheApplication() -> None:
     assert "Domain" not in cookie
 
 
-def test_OnlyARefusedSharedCookieIsCleared() -> None:
+def test_ClearsADeadCookieOfTheServer() -> None:
     opened = _find(Zitadel(401), SHARED, "dead")
     assert len(opened.cookies) == 1
     assert opened.cookies[0].startswith(f"{SHARED}=;") and "Max-Age=0" in opened.cookies[0]
@@ -704,13 +707,13 @@ def test_OnlyARefusedSharedCookieIsCleared() -> None:
         ("127.0.0.2:3000", "", False, OWN),
     ],
 )
-def test_TheCookieNameFollowsTheRequest(host: str, proto: str, trust: bool, want: str) -> None:
+def test_NamesTheCookieForTheRequest(host: str, proto: str, trust: bool, want: str) -> None:
     source = hosted(Zitadel(), per_request_origin=True, trust_forwarded_headers=trust)
     headers = Headers({"x-forwarded-proto": proto} if proto else {})
     assert source.cookies(Request(f"http://{host}/", "GET", headers))[0] == want
 
 
-def test_SignOutEndsTheSessionWithItsCSRFToken() -> None:
+def test_EndsItAtZitadelAndClearsTheCookie() -> None:
     zitadel = Zitadel()
     cookies = hosted(zitadel).sign_out(browser([f"{OWN}=tok"]))
     assert len(cookies) == 1
@@ -729,7 +732,7 @@ def test_SignOutEndsTheSessionWithItsCSRFToken() -> None:
         (401, None, "eyJhbGciOiJSUzI1NiJ9.e30.sig", 1),
     ],
 )
-def test_SignOutRetiresTheSharedSessionOfTheProject(
+def test_HandlesASharedSessionOfTheProject(
     status: int, body: object, shared: str, want: int
 ) -> None:
     source = hosted(Zitadel(status, body))
@@ -737,12 +740,12 @@ def test_SignOutRetiresTheSharedSessionOfTheProject(
     assert len(cookies) == want
 
 
-def test_AHostedSessionNeedsItsSettings() -> None:
+def test_NeedsTheProjectID() -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         ZitadelHostedSession(project_id="", project_secret=ZitadelSecret("x"), transport=Zitadel())
 
 
-def test_ASmallerSessionClearsTheChunksItNoLongerUses() -> None:
+def test_SplitsALargeSessionAndClearsUnusedChunks() -> None:
     clock = Clock(10_000)
     source = cookie_source(clock)
     large = source.save(login(clock, claims={"x": "a" * 9000}))
@@ -753,14 +756,14 @@ def test_ASmallerSessionClearsTheChunksItNoLongerUses() -> None:
     assert len(cleared) == len(chunks)
 
 
-def test_ACookieOverHttpHasNoPrefixAndNoSecure() -> None:
+def test_HasNoPrefixOverHttp() -> None:
     clock = Clock(10_000)
     source = ZitadelCookieSession(sealer=sealer(), lifetime=LIFETIME, clock=clock, secure=False)
     cookies = source.save(login(clock))
     assert cookies[0].startswith("zitadel-session=") and "Secure" not in cookies[0]
 
 
-def test_TheSharedSessionCookieOpensToItsUserTeamAndTokens() -> None:
+def test_OpensTheSharedSessionCookie() -> None:
     payload = next(one for one in _COOKIE["payloads"] if one["purpose"] == "session")
     source = ZitadelCookieSession(
         sealer=_sealer(_COOKIE["secret"]), lifetime=LIFETIME, clock=Clock(payload["now"])
@@ -773,14 +776,14 @@ def test_TheSharedSessionCookieOpensToItsUserTeamAndTokens() -> None:
     assert refresh is not None and refresh.reveal() == "refresh-1"
 
 
-def test_AStoredSessionOffersTheIndexOfItsStore() -> None:
+def test_OffersTheIndexOfItsStore() -> None:
     source = ZitadelStoredSession(
         sealer=sealer(), lifetime=LIFETIME, store=ZitadelMemoryStore(), clock=Clock(10_000)
     )
     assert source.index is not None
 
 
-def test_EndDeletesTheStoredRecord() -> None:
+def test_DeletesTheRecordAtTheEnd() -> None:
     clock = Clock(10_000)
     store = ZitadelMemoryStore()
     source = ZitadelStoredSession(sealer=sealer(), lifetime=LIFETIME, store=store, clock=clock)
@@ -790,7 +793,7 @@ def test_EndDeletesTheStoredRecord() -> None:
     assert store.read("s1") is None
 
 
-def test_AnAnswerIsRememberedByEveryCopyOfTheSource() -> None:
+def test_RemembersTheAnswerInEveryCopy() -> None:
     zitadel = Zitadel(403, {"code": "sess.project_mismatch"})
     source = hosted(zitadel)
     copy = source.for_server("https://id.example.com", False)
@@ -800,7 +803,7 @@ def test_AnAnswerIsRememberedByEveryCopyOfTheSource() -> None:
     assert len(zitadel.calls) == 1
 
 
-def test_ASharedCookieWithoutAnEndHasNoMaxAge() -> None:
+def test_IsACookieOfTheBrowserSessionWithoutAnEnd() -> None:
     body = {key: value for key, value in LIVE.items() if key != "expires_at"}
     opened = ZitadelSessions(source=hosted(Zitadel(200, body))).open(browser([f"{SHARED}=tok"]))
     assert len(opened.cookies) == 1
@@ -810,7 +813,7 @@ def test_ASharedCookieWithoutAnEndHasNoMaxAge() -> None:
         assert flag in cookie
 
 
-def test_ASessionLoadedFromZitadelEndsAtZitadel() -> None:
+def test_DoesTheSameForASessionThatItLoaded() -> None:
     zitadel = Zitadel()
     source = hosted(zitadel)
     session = source.load(browser([f"{OWN}=tok"]))
@@ -820,7 +823,7 @@ def test_ASessionLoadedFromZitadelEndsAtZitadel() -> None:
     assert "DELETE /api/v1/projects/abc/sessions/me" in zitadel.calls
 
 
-def test_AHostedSessionNeedsItsSecretAndFetch() -> None:
+def test_NeedsTheSecretAndFetch() -> None:
     for options in ({"project_secret": None}, {"transport": None}):
         settings = {
             "project_id": "abc",
@@ -830,3 +833,50 @@ def test_AHostedSessionNeedsItsSecretAndFetch() -> None:
         }
         with pytest.raises(ZitadelAuthError, match="config_invalid"):
             ZitadelHostedSession(**settings)
+
+
+def test_KeepsTheSessionInOneProtectedCookie() -> None:
+    clock = Clock(10_000)
+    source = cookie_source(clock)
+    cookies = source.save(login(clock))
+    assert re.fullmatch(
+        r"__Host-zitadel-session=[^;]+; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax; Secure",
+        cookies[0],
+    )
+    session = source.load(browser(cookies))
+    assert session is not None and session.user_id == "ada"
+
+
+def test_TreatsAChangedCookieAsNoSession() -> None:
+    cookies = ["__Host-zitadel-session=abc"]
+    assert cookie_source(Clock(10_000)).load(browser(cookies)) is None
+
+
+def test_ClearsThePartsOfAnEarlierLogin() -> None:
+    clock = Clock(10_000)
+    source = cookie_source(clock)
+    cookies = source.save(login(clock, claims={}))
+    assert len([one for one in cookies if re.search(r"session\.\d=;", one)]) == 9
+    loaded = source.load(browser(cookies))
+    assert loaded is not None
+    assert len(source.end(loaded)) == 10
+
+
+def test_RefusesASessionThatIsTooLarge() -> None:
+    clock = Clock(10_000)
+    with pytest.raises(ZitadelAuthError, match="session_too_large"):
+        cookie_source(clock).save(login(clock, claims={"x": "a" * 40_000}))
+
+
+def test_RoundTripsTheSealedFormAndHidesTheTokensWhenPrinted() -> None:
+    clock = Clock(10_000)
+    session = login(clock)
+    encoded = encode_session(session)
+    assert encode_session(decode_session(encoded, clock)) == encoded
+    assert "access-old" not in repr(session)
+    assert decode_session("junk", clock) is None
+
+
+def test_AddsEachCookie() -> None:
+    response = with_cookies(Response(204, Headers()), ["a=1", "b=2"])
+    assert response.headers.get_all("set-cookie") == ["a=1", "b=2"]
