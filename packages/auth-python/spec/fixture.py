@@ -6,6 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from dataclasses import replace
 from http.cookiejar import CookieJar
 from socketserver import ThreadingMixIn
 from typing import Any
@@ -71,7 +72,12 @@ class _Stay(urllib.request.HTTPRedirectHandler):
 
 class App:
     def __init__(
-        self, issuer: str = "zitadel", *, fake: ZitadelFakeIssuer | None = None, **options: Any
+        self,
+        issuer: str = "zitadel",
+        *,
+        fake: ZitadelFakeIssuer | None = None,
+        config_changes: dict[str, Any] | None = None,
+        **options: Any,
     ) -> None:
         self.pages: dict[str, Handler] = {}
         self._web = make_server("127.0.0.1", 0, self._serve, _Threaded, _Quiet)
@@ -88,6 +94,7 @@ class App:
             )
         else:
             config = fake.config(redirect_url=f"{self.url}/auth/callback")
+        config = replace(config, **(config_changes or {}))
         self.fake = fake
         self.auth = ZitadelAuth(config, ZitadelAuthOptions(**options))
         self.routes = self.auth.routes()
