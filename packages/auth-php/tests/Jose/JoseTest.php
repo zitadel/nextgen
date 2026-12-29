@@ -861,8 +861,14 @@ final class JoseTest extends AuthTestCase
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
         self::assertNotFalse($key);
         $rsa = openssl_pkey_get_details($key)['rsa'] ?? [];
-        $numbers = [$rsa['n'], $rsa['e'], $rsa['d'], $rsa['p'], $rsa['q'], $rsa['dmp1'], $rsa['dmq1'], $rsa['iqmp']];
-        $der = Der::sequence(Der::integer("\0"), ...array_map(Der::integer(...), $numbers));
+        self::assertIsArray($rsa);
+        $numbers = [];
+        foreach (['n', 'e', 'd', 'p', 'q', 'dmp1', 'dmq1', 'iqmp'] as $part) {
+            $number = $rsa[$part] ?? null;
+            assert(is_string($number));
+            $numbers[] = Der::integer($number);
+        }
+        $der = Der::sequence(Der::integer("\0"), ...$numbers);
 
         return "-----BEGIN RSA PRIVATE KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END RSA PRIVATE KEY-----\n";
     }

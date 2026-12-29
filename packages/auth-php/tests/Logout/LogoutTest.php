@@ -303,6 +303,7 @@ final class LogoutTest extends AuthTestCase
         self::assertNull($this->store->read(new ZitadelSessionId('local')));
     }
 
+    /** @param \Closure(string): string $change */
     private function refusesAChangedState(\Closure $change): void
     {
         $auth = $this->stored();

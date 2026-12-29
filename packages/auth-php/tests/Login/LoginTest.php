@@ -79,8 +79,9 @@ final class LoginTest extends AuthTestCase
             self::assertStringContainsString('urn:zitadel:iam:org:id:t1', $query['scope']);
             self::assertSame('a@b.c', $query['login_hint'] ?? null);
             self::assertSame('login', $query['prompt'] ?? null);
-            self::assertStringStartsWith('__Host-zitadel-attempt=', $redirect->cookies[0]);
-            self::assertStringNotContainsString((string) ($query['state'] ?? ''), $redirect->cookies[0]);
+            self::assertStringStartsWith('__Host-zitadel-attempt=', $redirect->cookies[0]->toHeader());
+            self::assertIsString($query['state'] ?? null);
+            self::assertStringNotContainsString($query['state'], $redirect->cookies[0]->toHeader());
         }];
         yield 'keeps offline_access when it is configured' => [static function (self $t): void {
             parse_str((string) $t->configured([new ZitadelScope('offline_access')])->login->start()->location->getRawQuery(), $query);
@@ -344,11 +345,20 @@ final class LoginTest extends AuthTestCase
 
     public function testAHookMayNotChangeTheUser(): void
     {
-        $changing = new readonly class implements ZitadelLoginHookInterface {
+        $changing = new readonly class($this->clock) implements ZitadelLoginHookInterface {
+            public function __construct(private \Psr\Clock\ClockInterface $clock) {}
+
             #[\Override]
             public function afterLogin(ZitadelUserSession $session): ZitadelUserSession
             {
-                return clone($session, ['userId' => new ZitadelUserId('other-user')]);
+                return new ZitadelUserSession(
+                    id: $session->id,
+                    userId: new ZitadelUserId('other-user'),
+                    tokens: $session->tokens,
+                    createdAt: $session->createdAt,
+                    lastUsed: $session->lastUsed,
+                    clock: $this->clock,
+                );
             }
         };
         $this->expectException(ZitadelConfigInvalidException::class);
