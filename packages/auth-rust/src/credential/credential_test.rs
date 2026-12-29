@@ -31,7 +31,7 @@ mod public_credential {
     use super::*;
 
     #[tokio::test]
-    async fn sends_the_client_id() {
+    async fn adds_only_the_client_id_without_a_secret() {
         let done = authenticate(ZitadelPublicCredential, request()).await;
         assert_eq!(field(&done, "client_id"), ["app"]);
     }
@@ -54,21 +54,21 @@ mod secret_credential {
     }
 
     #[tokio::test]
-    async fn goes_into_the_basic_header() {
+    async fn form_encodes_the_basic_header() {
         let done = basic().await;
         // base64 of "app:p+w%3Ad"
         assert_eq!(done.headers["authorization"], "Basic YXBwOnArdyUzQWQ=");
     }
 
     #[tokio::test]
-    async fn leaves_no_field_in_the_form() {
+    async fn sends_no_secret_in_the_body_by_default() {
         let done = basic().await;
         assert_eq!(field(&done, "client_secret").len(), 0);
         assert_eq!(field(&done, "client_id").len(), 0);
     }
 
     #[tokio::test]
-    async fn goes_into_the_body_with_an_own_client_id() {
+    async fn puts_the_secret_into_the_body_on_request() {
         let credential = ZitadelSecretCredential::new(ZitadelSecret::new("p w:d"))
             .client_id("job".parse().unwrap())
             .in_body();
@@ -108,7 +108,7 @@ mod signed_credential {
     }
 
     #[tokio::test]
-    async fn signs_the_claims_of_the_client() {
+    async fn signs_an_assertion_for_the_server() {
         let (claims, _, _) = signed().await;
         assert_eq!(claims.string("aud"), Some("https://id.example.com"));
         assert_eq!(claims.string("sub"), Some("app"));
@@ -116,7 +116,7 @@ mod signed_credential {
     }
 
     #[tokio::test]
-    async fn aud_is_the_issuer_of_the_request() {
+    async fn uses_the_client_id_and_the_issuer_of_the_request() {
         let signer = ec_signer();
         let key = signer.public_key().clone();
         let credential =
@@ -140,7 +140,7 @@ mod signed_credential {
     }
 
     #[tokio::test]
-    async fn has_an_id() {
+    async fn the_assertion_verifies() {
         let (claims, _, _) = signed().await;
         assert!(claims.string("jti").is_some_and(|j| !j.is_empty()));
     }

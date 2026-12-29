@@ -18,6 +18,45 @@ mod fake_issuer_signs_tokens {
     }
 
     #[tokio::test]
+    async fn signs_tokens_that_its_own_keys_verify() {
+        let issuer = issuer(1_800_000_000);
+        let token = issuer
+            .access_token(&ZitadelFakeUser::new("ada"), API, 3600)
+            .await;
+        let jwt = ZitadelJwt::parse(&token).unwrap();
+
+        let verified = jwt.verify(
+            issuer.signer.public_key(),
+            &crate::jose::ZitadelStandardAlgorithms::all(),
+        );
+
+        assert!(verified.is_ok());
+    }
+
+    #[tokio::test]
+    async fn builds_a_logout_token_for_a_user_that_logged_in() {
+        let issuer = issuer(1_800_000_000);
+        issuer.sign_in(ZitadelFakeUser::new("grace").mfa());
+
+        let token = issuer.logout_token(Some("grace"), None).await;
+
+        check(&token, "sub", "grace");
+    }
+
+    #[tokio::test]
+    async fn signs_user_service_and_logout_tokens() {
+        let issuer = issuer(1_800_000_000);
+        let user = issuer
+            .access_token(&ZitadelFakeUser::new("ada"), API, 3600)
+            .await;
+        check(&user, "sub", "ada");
+        let service = issuer.service_token("job", API).await;
+        check(&service, "sub", "job");
+        let logout = issuer.logout_token(Some("ada"), Some("sid")).await;
+        check(&logout, "sid", "sid");
+    }
+
+    #[tokio::test]
     async fn for_a_user() {
         let user = ZitadelFakeUser::new("ada");
         let token = issuer(1_800_000_000).access_token(&user, API, 3600).await;
@@ -48,6 +87,22 @@ mod fake_issuer_signs_tokens {
 mod fake_issuer_serves {
     use super::*;
 
+    #[tokio::test]
+    async fn an_unknown_path_is_not_found() {
+        let issuer = issuer(1_800_000_000);
+        let request = http::Request::get(format!("{}/unknown", ZitadelFakeIssuer::ISSUER))
+            .body(Bytes::new())
+            .unwrap();
+
+        let response = issuer.send(request).await.unwrap();
+
+        assert_eq!(response.status(), 404);
+    }
+}
+
+mod transport_and_issuer {
+    use super::*;
+
     fn form(pairs: &[(&str, &str)]) -> Bytes {
         let mut serializer = url::form_urlencoded::Serializer::new(String::new());
         for (name, value) in pairs {
@@ -63,35 +118,7 @@ mod fake_issuer_serves {
     }
 
     #[tokio::test]
-    async fn the_keys_verify_its_tokens() {
-        let issuer = issuer(1_800_000_000);
-        let token = issuer
-            .access_token(&ZitadelFakeUser::new("ada"), API, 3600)
-            .await;
-        let jwt = ZitadelJwt::parse(&token).unwrap();
-
-        let verified = jwt.verify(
-            issuer.signer.public_key(),
-            &crate::jose::ZitadelStandardAlgorithms::all(),
-        );
-
-        assert!(verified.is_ok());
-    }
-
-    #[tokio::test]
-    async fn an_unknown_path_is_not_found() {
-        let issuer = issuer(1_800_000_000);
-        let request = http::Request::get(format!("{}/unknown", ZitadelFakeIssuer::ISSUER))
-            .body(Bytes::new())
-            .unwrap();
-
-        let response = issuer.send(request).await.unwrap();
-
-        assert_eq!(response.status(), 404);
-    }
-
-    #[tokio::test]
-    async fn revoked_tokens_are_recorded() {
+    async fn records_revoked_tokens() {
         let issuer = issuer(1_800_000_000);
 
         let response = issuer
@@ -103,25 +130,8 @@ mod fake_issuer_serves {
         assert_eq!(issuer.revoked(), ["one"]);
     }
 
-    #[tokio::test]
-    async fn a_token_it_did_not_sign_is_not_active() {
-        let issuer = issuer(1_800_000_000);
-        let stranger = issuer(1_800_000_000);
-        let token = stranger
-            .access_token(&ZitadelFakeUser::new("ada"), API, 3600)
-            .await;
-
-        let response = issuer
-            .send(post("/introspect", form(&[("token", token.as_str())])))
-            .await
-            .unwrap();
-
-        let answer: Value = serde_json::from_slice(response.body()).unwrap();
-        assert_eq!(answer, json!({"active": false}));
-    }
-
     #[test]
-    fn a_browser_is_sent_back_with_a_code_and_the_state() {
+    fn sends_a_browser_back_with_a_code() {
         let issuer = issuer(1_800_000_000);
         let login = "https://issuer.test/authorize?state=s1&nonce=n&code_challenge=c";
 
@@ -132,6 +142,40 @@ mod fake_issuer_serves {
             .collect();
         assert!(pairs.contains(&("code".to_owned(), "code-1".to_owned())));
         assert!(pairs.contains(&("state".to_owned(), "s1".to_owned())));
+    }
+
+    #[tokio::test]
+    async fn does_not_accept_a_token_that_it_did_not_sign() {
+        let server = issuer(1_800_000_000);
+        let stranger = issuer(1_800_000_000);
+        let token = stranger
+            .access_token(&ZitadelFakeUser::new("ada"), API, 3600)
+            .await;
+
+        let response = server
+            .send(post("/introspect", form(&[("token", token.as_str())])))
+            .await
+            .unwrap();
+
+        let answer: Value = serde_json::from_slice(response.body()).unwrap();
+        assert_eq!(answer, json!({"active": false}));
+    }
+
+    #[tokio::test]
+    async fn answers_through_a_broken_transport() {
+        let transport = ZitadelScriptedTransport::over(issuer(1000));
+        transport.fail();
+        let request = || {
+            let address = format!(
+                "{}/.well-known/openid-configuration",
+                ZitadelFakeIssuer::ISSUER
+            );
+            http::Request::get(address).body(Bytes::new()).unwrap()
+        };
+
+        assert!(transport.send(request()).await.is_err());
+
+        assert_eq!(transport.send(request()).await.unwrap().status(), 200);
     }
 }
 
@@ -151,25 +195,8 @@ mod fake_clock {
     }
 }
 
-mod transport_and_issuer {
+mod transport_and_issuer_token {
     use super::*;
-
-    #[tokio::test]
-    async fn a_scripted_failure_comes_before_the_issuer() {
-        let transport = ZitadelScriptedTransport::over(issuer(1000));
-        transport.fail();
-        let request = || {
-            let address = format!(
-                "{}/.well-known/openid-configuration",
-                ZitadelFakeIssuer::ISSUER
-            );
-            http::Request::get(address).body(Bytes::new()).unwrap()
-        };
-
-        assert!(transport.send(request()).await.is_err());
-
-        assert_eq!(transport.send(request()).await.unwrap().status(), 200);
-    }
 
     #[tokio::test]
     async fn a_token_names_its_user() {

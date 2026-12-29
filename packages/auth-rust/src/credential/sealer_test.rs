@@ -77,13 +77,13 @@ mod sealer_needs_long_secrets {
     use super::*;
 
     #[test]
-    fn refuses_no_secret() {
+    fn refuses_the_secrets_when_none_is_given() {
         let error = ZitadelSealer::new(&[]).unwrap_err();
         assert_eq!(error.code(), ZitadelErrorCode::ConfigInvalid);
     }
 
     #[test]
-    fn refuses_a_short_secret() {
+    fn refuses_the_secrets_when_one_is_short() {
         let error = ZitadelSealer::new(&[ZitadelSecret::new("short")]).unwrap_err();
         assert_eq!(error.code(), ZitadelErrorCode::ConfigInvalid);
     }
