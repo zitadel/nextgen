@@ -584,10 +584,11 @@ def test_ChecksTheTokenCallerNextToAWeakerSession() -> None:
     assert (answer_.status, answer_.body) == (200, b"bob")
 
 
-def test_RefusesAResourceGuardThatFindsAnotherCallerThanTheSession() -> None:
-    auth, resource, cookie, authorization = _mixed()
-    chain = ZitadelAllGuards(auth.guards.login(), resource.guard())
-    assert _named(chain, _both(cookie, authorization)).status == 403
+def test_DoesNotUseTheSessionOfALoginGuardNextToAToken() -> None:
+    auth, _, cookie, authorization = _mixed()
+    cookie_only = Request("https://app.example.com/orders", "POST", Headers({"cookie": cookie}))
+    assert _named(auth.guards.login(), cookie_only).status == 200
+    assert _named(auth.guards.login(), _both(cookie, authorization)).status == 401
 
 
 def test_DoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() -> None:

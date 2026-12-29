@@ -14,6 +14,7 @@ from zitadel_auth.dialect.dialect import ZitadelPrincipal
 from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge, ZitadelProblem
 from zitadel_auth.internal.text import host_of, is_local_host
 from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.proof.dpop import carries_token
 from zitadel_auth.session.session import (
     ZitadelOpenedSession,
     ZitadelSessions,
@@ -101,7 +102,10 @@ def refusal(error: BaseException, problem_details: bool = False) -> ZitadelRefus
 
 
 def open_session(sessions: ZitadelSessions, request: Request) -> ZitadelOpenedSession:
-    """The session of a request, opened once for each ``sessions``."""
+    """The session of a request, opened once for each ``sessions``. A request that carries a token
+    is decided by the token alone, so its session cookie is neither read nor renewed."""
+    if carries_token(request):
+        return ZitadelOpenedSession(None)
     opened: dict[ZitadelSessions, ZitadelOpenedSession] = request.__dict__.setdefault(
         "_zitadel_opened", {}
     )

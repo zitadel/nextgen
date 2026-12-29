@@ -63,6 +63,8 @@ def me(context: ZitadelGuardContext = Depends(require(auth.guards.login()))) -> 
 
 Logout is a `POST`.
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 ## APIs
 
 `auth.resource(address)` accepts access tokens whose audience is the address, serves the
