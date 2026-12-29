@@ -31,8 +31,74 @@ use Zitadel\Auth\Tests\AuthTestCase;
 final class GuardTest extends AuthTestCase
 {
     /** @param \Closure(self): void $case */
+    public function testWritesAnEmpty403(): void
+    {
+        $response = new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing)->toResponse($this->factory, $this->factory);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame('', (string) $response->getBody());
+    }
+
+    public function testRefusesToBuildForServicesWithoutAnExpectation(): void
+    {
+        try {
+            new ZitadelRejectGuard($this->auth()->verifiers->local(), [ZitadelPrincipalKind::Service]);
+            self::fail('The guard was built.');
+        } catch (ZitadelConfigInvalidException $e) {
+            self::assertStringContainsString('callers', $e->getMessage());
+        }
+    }
+
+    public function testRefusesToBuildWithoutCallers(): void
+    {
+        try {
+            new ZitadelRejectGuard($this->auth()->verifiers->local(), []);
+            self::fail('The guard was built.');
+        } catch (ZitadelConfigInvalidException $e) {
+            self::assertStringContainsString('callers', $e->getMessage());
+        }
+    }
+
+    public function testReadsTheTokenOfALowerCaseScheme(): void
+    {
+        $guard = $this->serviceGuard();
+
+        self::assertInstanceOf(ZitadelProceed::class, $guard->decide($this->request()->withHeader('Authorization', 'bearer ' . $this->serviceToken())));
+    }
+
+    public function testRefusesATokenInTheQuery(): void
+    {
+        $token = $this->serviceToken();
+        $result = $this->serviceGuard()->decide($this->request(query: ['access_token' => $token]));
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(400, $result->status);
+        self::assertSame('Bearer error="invalid_request"', $result->challenge?->toHeader());
+    }
+
+    public function testIgnoresAnotherScheme(): void
+    {
+        $basic = $this->serviceGuard()->decide($this->request()->withHeader('Authorization', 'Basic abc'));
+
+        self::assertInstanceOf(ZitadelRefuse::class, $basic);
+        self::assertSame(401, $basic->status);
+        self::assertSame(ZitadelErrorCode::LoginRequired, $basic->errorCode);
+    }
+
+    public function testWritesSeveralChallengesOfARefusal(): void
+    {
+        $refused = $this->serve($this->fixed(new ZitadelRefuse(
+            401,
+            ZitadelErrorCode::LoginRequired,
+            new ZitadelChallenge(),
+            alternatives: [new ZitadelChallenge('DPoP')],
+        )));
+
+        self::assertSame(['Bearer', 'DPoP'], $refused->getHeader('WWW-Authenticate'));
+    }
+
     #[DataProvider('resultsCases')]
-    public function testResults(\Closure $case): void
+    public function testWritesAResult(\Closure $case): void
     {
         $case($this);
     }
@@ -40,7 +106,7 @@ final class GuardTest extends AuthTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function resultsCases(): iterable
     {
-        yield 'proceed adds its headers' => [static function (self $t): void {
+        yield 'writes a result that proceeds' => [static function (self $t): void {
             $proceed = $t->serve($t->fixed(new ZitadelProceed(headers: ['X-Checked' => '1'])));
 
             self::assertSame(299, $proceed->getStatusCode());
@@ -56,18 +122,18 @@ final class GuardTest extends AuthTestCase
         yield 'no guard' => [static function (self $t): void {
             self::assertSame(403, $t->serve(new ZitadelAllGuards())->getStatusCode());
         }];
-        yield 'refusal with its headers' => [static function (self $t): void {
+        yield 'writes a result that refuses' => [static function (self $t): void {
             $refused = $t->serve($t->fixed(new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, headers: ['X-A' => 'b'])));
 
             self::assertSame(403, $refused->getStatusCode());
             self::assertSame('b', $refused->getHeaderLine('X-A'));
         }];
-        yield 'a refusal with a success status is a server error' => [static function (self $t): void {
+        yield 'writes a result that refuses with 200' => [static function (self $t): void {
             $response = $t->serve($t->fixed(new ZitadelRefuse(200, ZitadelErrorCode::PermissionMissing)));
 
             self::assertSame(500, $response->getStatusCode());
         }];
-        yield 'refusal with a challenge and a problem' => [static function (self $t): void {
+        yield 'writes a result with problem details' => [static function (self $t): void {
             $problem = $t->serve($t->fixed(new ZitadelRefuse(
                 409,
                 ZitadelErrorCode::TryAgain,
@@ -78,16 +144,6 @@ final class GuardTest extends AuthTestCase
             self::assertSame(409, $problem->getStatusCode());
             self::assertSame('Bearer error="invalid_token"', $problem->getHeaderLine('WWW-Authenticate'));
             self::assertSame('application/problem+json', $problem->getHeaderLine('Content-Type'));
-        }];
-        yield 'refusal with several challenges' => [static function (self $t): void {
-            $refused = $t->serve($t->fixed(new ZitadelRefuse(
-                401,
-                ZitadelErrorCode::LoginRequired,
-                new ZitadelChallenge(),
-                alternatives: [new ZitadelChallenge('DPoP')],
-            )));
-
-            self::assertSame(['Bearer', 'DPoP'], $refused->getHeader('WWW-Authenticate'));
         }];
     }
 
@@ -101,43 +157,9 @@ final class GuardTest extends AuthTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function bearerTokenCases(): iterable
     {
-        yield 'a service token passes' => [static function (self $t): void {
-            $guard = $t->serviceGuard();
-
-            self::assertInstanceOf(ZitadelProceed::class, $guard->decide($t->request()->withHeader('Authorization', 'bearer ' . $t->serviceToken())));
-        }];
-        yield 'empty token' => [static function (self $t): void {
-            $result = $t->serviceGuard()->decide($t->request()->withHeader('Authorization', 'Bearer '));
-
-            self::assertInstanceOf(ZitadelRefuse::class, $result);
-            self::assertSame(400, $result->status);
-            self::assertSame('Bearer error="invalid_request"', $result->challenge?->toHeader());
-        }];
-        yield 'two words' => [static function (self $t): void {
-            $result = $t->serviceGuard()->decide($t->request()->withHeader('Authorization', 'Bearer a b'));
-
-            self::assertInstanceOf(ZitadelRefuse::class, $result);
-            self::assertSame(400, $result->status);
-            self::assertSame('Bearer error="invalid_request"', $result->challenge?->toHeader());
-        }];
-        yield 'a list' => [static function (self $t): void {
-            $result = $t->serviceGuard()->decide($t->request()->withHeader('Authorization', 'Bearer a,b'));
-
-            self::assertInstanceOf(ZitadelRefuse::class, $result);
-            self::assertSame(400, $result->status);
-            self::assertSame('Bearer error="invalid_request"', $result->challenge?->toHeader());
-        }];
         yield 'two headers' => [static function (self $t): void {
             $token = $t->serviceToken();
             $result = $t->serviceGuard()->decide($t->request()->withHeader('Authorization', 'Bearer ' . $token)->withAddedHeader('Authorization', 'Bearer ' . $token));
-
-            self::assertInstanceOf(ZitadelRefuse::class, $result);
-            self::assertSame(400, $result->status);
-            self::assertSame('Bearer error="invalid_request"', $result->challenge?->toHeader());
-        }];
-        yield 'a token in the query' => [static function (self $t): void {
-            $token = $t->serviceToken();
-            $result = $t->serviceGuard()->decide($t->request(query: ['access_token' => $token]));
 
             self::assertInstanceOf(ZitadelRefuse::class, $result);
             self::assertSame(400, $result->status);
@@ -165,13 +187,24 @@ final class GuardTest extends AuthTestCase
             self::assertInstanceOf(ZitadelRefuse::class, $down);
             self::assertSame(503, $down->status);
         }];
-        yield 'another scheme' => [static function (self $t): void {
-            $basic = $t->serviceGuard()->decide($t->request()->withHeader('Authorization', 'Basic abc'));
+    }
 
-            self::assertInstanceOf(ZitadelRefuse::class, $basic);
-            self::assertSame(401, $basic->status);
-            self::assertSame(ZitadelErrorCode::LoginRequired, $basic->errorCode);
-        }];
+    #[DataProvider('refusesTheHeaderCases')]
+    public function testRefusesTheHeader(string $header): void
+    {
+        $result = $this->serviceGuard()->decide($this->request()->withHeader('Authorization', $header));
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(400, $result->status);
+        self::assertSame('Bearer error="invalid_request"', $result->challenge?->toHeader());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function refusesTheHeaderCases(): iterable
+    {
+        yield 'refuses the header "Bearer"' => ['Bearer'];
+        yield 'refuses the header "Bearer a b"' => ['Bearer a b'];
+        yield 'refuses the header "Bearer a,b"' => ['Bearer a,b'];
     }
 
     /** @param \Closure(self): void $case */
@@ -184,22 +217,6 @@ final class GuardTest extends AuthTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function rejectConfigurationCases(): iterable
     {
-        yield 'service without expectation' => [static function (self $t): void {
-            try {
-                new ZitadelRejectGuard($t->auth()->verifiers->local(), [ZitadelPrincipalKind::Service]);
-                self::fail('The guard was built.');
-            } catch (ZitadelConfigInvalidException $e) {
-                self::assertStringContainsString('callers', $e->getMessage());
-            }
-        }];
-        yield 'no callers' => [static function (self $t): void {
-            try {
-                new ZitadelRejectGuard($t->auth()->verifiers->local(), []);
-                self::fail('The guard was built.');
-            } catch (ZitadelConfigInvalidException $e) {
-                self::assertStringContainsString('callers', $e->getMessage());
-            }
-        }];
         yield 'no token' => [static function (self $t): void {
             $result = $t->auth()->guards->reject()->decide($t->request());
 
@@ -226,12 +243,6 @@ final class GuardTest extends AuthTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function aRefusalHasNoBodyWithoutProblemDetailsCases(): iterable
     {
-        yield 'a refusal' => [static function (self $t): void {
-            $response = new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing)->toResponse($t->factory, $t->factory);
-
-            self::assertSame(403, $response->getStatusCode());
-            self::assertSame('', (string) $response->getBody());
-        }];
         yield 'the reject guard' => [static function (self $t): void {
             self::assertSame('', (string) $t->serve($t->auth()->guards->reject())->getBody());
         }];
@@ -278,7 +289,7 @@ final class GuardTest extends AuthTestCase
         return new ZitadelGuardMiddleware($guard, $this->http())->process(new ServerRequest('GET', '/'), $handler);
     }
 
-    public function testABearerTokenIsNotADPoPToken(): void
+    public function testLeavesATokenOfTheDPoPSchemeAlone(): void
     {
         $request = new ServerRequest('GET', '/', ['Authorization' => 'DPoP ' . $this->serviceToken()]);
 
@@ -289,7 +300,7 @@ final class GuardTest extends AuthTestCase
         self::assertSame('Bearer error="invalid_token"', $result->challenge?->toHeader());
     }
 
-    public function testAResultThatPassesCanAddHeaders(): void
+    public function testAddsThemToTheAnswerOfTheHandler(): void
     {
         $response = $this->serve($this->fixed(new ZitadelProceed(headers: ['DPoP-Nonce' => 'n'])));
 
