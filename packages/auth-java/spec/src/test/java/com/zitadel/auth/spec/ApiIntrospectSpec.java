@@ -33,4 +33,13 @@ class ApiIntrospectSpec {
                 () -> verifier.verify(token, auth.resource(API).expectation()));
         assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
     }
+
+    @Test
+    void anApiRefusesAnActiveTokenOfAnotherApi() {
+        var auth = app("zitadel").auth;
+        var verifier = new ZitadelRemoteVerifier(auth.tokenClient(), 0, auth.dialect());
+        var error = assertThrows(ZitadelAuthException.class,
+                () -> verifier.verify(serviceToken(auth), auth.resource(BILLING).expectation()));
+        assertEquals(ZitadelErrorCode.TOKEN_INVALID, error.code());
+    }
 }
