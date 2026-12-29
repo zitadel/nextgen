@@ -66,20 +66,6 @@ func TestRefusesACallbackThatNoLoginOfTheBrowserStarted(t *testing.T) {
 	}
 }
 
-func TestRefusesALoginThatTheLoginServerRefused(t *testing.T) {
-	t.Parallel()
-	a := newApp(t, "zitadel")
-	a.protect()
-	location, err := url.Parse(a.send(t, http.MethodGet, "/orders", nil).Header.Get("Location"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	res := a.send(t, http.MethodGet, "/auth/callback?error=access_denied&state="+location.Query().Get("state"), nil)
-	if res.StatusCode != http.StatusForbidden {
-		t.Fatal(res.StatusCode)
-	}
-}
-
 func TestNeverReturnsToAnotherSite(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
@@ -135,5 +121,24 @@ func TestACommandLineToolGivesUpWithoutAnAnswer(t *testing.T) {
 		func(string) error { return nil }, login.WithTimeout(10*time.Millisecond))
 	if !errors.Is(err, auth.ErrTryAgain) {
 		t.Fatal(err)
+	}
+}
+
+func TestRefusesALoginThatTheLoginServerRefused(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))
+	callback := a.callback(t, "/orders")
+	query := callback.Query()
+	query.Del("code")
+	query.Set("error", "access_denied")
+	callback.RawQuery = query.Encode()
+	res, err := a.browser.Get(callback.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatal(res.StatusCode)
 	}
 }

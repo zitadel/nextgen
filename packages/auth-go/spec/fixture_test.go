@@ -92,7 +92,10 @@ func (a app) get(t *testing.T, path string) (*http.Response, string) {
 type faults struct {
 	renewals     atomic.Int32
 	discoveries  atomic.Int32
+	revocations  atomic.Int32
 	refuse, down atomic.Bool
+	// refuseRevoke makes the revocation endpoint refuse with unsupported_token_type.
+	refuseRevoke atomic.Bool
 	// code is the OAuth error of a refusal, or else invalid_grant.
 	code string
 }
@@ -103,6 +106,14 @@ func (f *faults) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	if strings.HasSuffix(r.URL.Path, "/.well-known/openid-configuration") {
 		f.discoveries.Add(1)
+	}
+	if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/revoke") {
+		f.revocations.Add(1)
+		if f.refuseRevoke.Load() {
+			return &http.Response{StatusCode: http.StatusBadRequest, Request: r,
+				Header: http.Header{"Content-Type": {"application/json"}},
+				Body:   io.NopCloser(strings.NewReader(`{"error":"unsupported_token_type"}`))}, nil
+		}
 	}
 	if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/token") {
 		body, err := io.ReadAll(r.Body)
