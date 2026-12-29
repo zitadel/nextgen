@@ -131,8 +131,12 @@ def cookie_source(clock: Clock) -> ZitadelCookieSession:
     return ZitadelCookieSession(sealer=sealer(), lifetime=LIFETIME, clock=clock)
 
 
-def renewer(clock: Clock, status: int, body: dict[str, Any]) -> ZitadelTokenRenewer:
+def renewer(
+    clock: Clock, status: int, body: dict[str, Any], calls: list[Request] | None = None
+) -> ZitadelTokenRenewer:
     def transport(request: Request, timeout: float) -> Response:
+        if calls is not None:
+            calls.append(request)
         return Response(
             status, Headers({"content-type": "application/json"}), json.dumps(body).encode()
         )

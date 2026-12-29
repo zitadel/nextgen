@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
@@ -10,6 +11,7 @@ from zitadel_auth.dialect.dialect import ZitadelV4Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.grant.grant import ZitadelTokenSet
 from zitadel_auth.identifier.identifier import ZitadelScope
+from zitadel_auth.port.transport import Request
 from zitadel_auth.session.session import ZitadelSessions
 from zitadel_auth.session.sources import ZitadelMemoryStore, ZitadelStoredSession
 
@@ -126,3 +128,71 @@ def test_TheGrantedScopesOfASessionAreThoseOfItsPrincipal() -> None:
     principal = session.principal(ZitadelV4Dialect())
     scopes = [str(s) for s in principal.scopes]
     assert scopes == ["orders:read"]
+
+
+def test_AServerThatIsDownKeepsTheSessionUntilItExpires() -> None:
+    clock = Clock(10_000)
+    source = cookie_source(clock)
+    sessions = ZitadelSessions(source=source, renewer=renewer(clock, 503, {}), clock=clock)
+    cookies = source.save(login(clock))
+    clock.time += 580
+    opened = sessions.open(browser(cookies))
+    assert opened.session is not None and _error(opened.session.access_token) is None
+    clock.time += 20
+    later = sessions.open(browser(cookies))
+    assert later.session is not None
+    assert _error(later.session.access_token) == "server_unavailable"
+
+
+def test_AStoredSessionIsRenewedOnceForParallelRequests() -> None:
+    clock = Clock(10_000)
+    calls: list[Request] = []
+    store = ZitadelMemoryStore()
+    source = ZitadelStoredSession(sealer=sealer(), lifetime=LIFETIME, store=store, clock=clock)
+    answered = {
+        "access_token": "access-new",
+        "token_type": "Bearer",
+        "expires_in": 600,
+        "refresh_token": "refresh-new",
+    }
+    sessions = ZitadelSessions(
+        source=source, renewer=renewer(clock, 200, answered, calls), clock=clock
+    )
+    cookies = source.save(login(clock))
+    clock.time += 580
+    with ThreadPoolExecutor(2) as pool:
+        opened = list(pool.map(lambda _: sessions.open(browser(cookies)), range(2)))
+    assert all(one.session is not None for one in opened)
+    assert len(calls) == 1
+    stored = sessions.load(browser(cookies))
+    assert stored is not None and stored.tokens.refresh_token is not None
+    assert stored.tokens.refresh_token.reveal() == "refresh-new"
+
+
+def test_LoadDoesNotRenew() -> None:
+    clock = Clock(10_000)
+    calls: list[Request] = []
+    source = cookie_source(clock)
+    sessions = ZitadelSessions(
+        source=source, renewer=renewer(clock, 200, {"access_token": "new"}, calls), clock=clock
+    )
+    cookies = source.save(login(clock))
+    clock.time += 580
+    assert sessions.load(browser(cookies)) is not None
+    assert calls == []
+
+
+def test_TheTokenIsGivenUntilItExpiresThenTryAgain() -> None:
+    clock = Clock(10_000)
+    session = login(
+        clock,
+        tokens=ZitadelTokenSet(access_token=ZitadelAccessToken("a"), expires_at=clock.now() + 600),
+    )
+    assert session.access_token().reveal() == "a"
+    clock.time += 600
+    assert _error(session.access_token) == "try_again"
+
+
+def test_AResourceWithoutATokenNeedsALogin() -> None:
+    session = login(Clock(10_000))
+    assert _error(lambda: session.access_token_for("https://api.example.com")) == "login_required"
