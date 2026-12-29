@@ -506,7 +506,7 @@ public class DpopTest
         }
 
         [Theory, MemberData(nameof(Cases))]
-        public async Task RunsTheCase(int index, string name)
+        public async Task GivesTheResultForTheCase(int index, string name)
         {
             var file = DpopData;
             var one = file["cases"]![index]!;
@@ -582,7 +582,7 @@ public class DpopTest
         public static TheoryData<int, string> Cases => Support.Rows(DpopData["targets"]!.AsArray());
 
         [Theory, MemberData(nameof(Cases))]
-        public async Task WritesTheAddress(int index, string name)
+        public async Task WritesTheAddressAsHtu(int index, string name)
         {
             var one = DpopData["targets"]!.AsArray()[index]!;
             Assert.True(one["htu"].Text() == await TargetAsync(one["address"].Text()), name);
@@ -594,7 +594,7 @@ public class DpopTest
         [InlineData("https://a.example/%ff%c3%A9", "https://a.example/%FF%C3%A9")]
         [InlineData("https://bücher.example:8443/a", "https://xn--bcher-kva.example:8443/a")]
         [InlineData("https://[::1]:8443/a", "https://[::1]:8443/a")]
-        public async Task EscapesThePathAsTheOtherLibrariesDo(string address, string htu) =>
+        public async Task EscapesThePathOfAnAddressAsTheOtherLibrariesDo(string address, string htu) =>
             Assert.Equal(htu, await TargetAsync(address));
     }
 
