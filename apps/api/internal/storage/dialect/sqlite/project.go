@@ -20,12 +20,15 @@ VALUES (?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
 	deleteByIDProjectStmt = `DELETE FROM projects WHERE id = ?`
 
 	updateProjectStmt = `UPDATE projects SET name = ?, updated_at = ? WHERE id = ?
-RETURNING id, name, password_hash_policy, created_at, updated_at`
+RETURNING id, name, password_hash_policy, link_target, created_at, updated_at`
 
 	setProjectPasswordHashPolicyStmt = `UPDATE projects SET password_hash_policy = ?, updated_at = ? WHERE id = ?
 RETURNING id`
 
-	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + ` FROM projects`
+	setProjectLinkTargetStmt = `UPDATE projects SET link_target = ?, updated_at = ? WHERE id = ?
+RETURNING id`
+
+	projectQuery = `SELECT id, name, password_hash_policy, link_target, created_at, updated_at, ` + projectOriginsColumn + ` FROM projects`
 
 	// projectOriginsColumn reads a project's origins in the same statement as
 	// its row, ordered as ListOrigins orders them, so a project read is one
@@ -37,7 +40,7 @@ FROM project_origins o WHERE o.project_id = projects.id), '[]')`
 	// projectWithOwningTeamSelect and projectWithOwningTeamFrom frame a
 	// project read with its owning team as an extra column: the owning-team
 	// subquery goes between them, the project id after.
-	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + `, (`
+	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, link_target, created_at, updated_at, ` + projectOriginsColumn + `, (`
 	projectWithOwningTeamFrom   = `) FROM projects WHERE id = `
 
 	// No FOR UPDATE: the dialect begins every transaction with
@@ -141,12 +144,18 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, nullBytesArg(encoded), nowUnixNano(), projectID).Scan(&id))
 }
 
+// SetProjectLinkTarget implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectLinkTarget(ctx context.Context, projectID string, target *domain.LinkTarget) error {
+	var id string
+	return wrapError(ps.client.QueryRow(ctx, setProjectLinkTargetStmt, target, nowUnixNano(), projectID).Scan(&id))
+}
+
 func (ps projectStatements) scanProjectRow(row *sql.Row, project *domain.Project) error {
 	var (
 		policyStr            sql.NullString
 		createdNano, updNano int64
 	)
-	if err := row.Scan(&project.ID, &project.Name, &policyStr, &createdNano, &updNano); err != nil {
+	if err := row.Scan(&project.ID, &project.Name, &policyStr, &project.LinkTarget, &createdNano, &updNano); err != nil {
 		return err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
@@ -214,7 +223,7 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 		originsStr           string
 		createdNano, updNano int64
 	)
-	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano, &originsStr}, extra...)...); err != nil {
+	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &project.LinkTarget, &createdNano, &updNano, &originsStr}, extra...)...); err != nil {
 		return nil, err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))

@@ -132,6 +132,7 @@ func TestProjectUpdate_EventPayloadNameDelta(t *testing.T) {
 	assert.Equal(t, "renamed", payload.Name)
 	assert.Nil(t, payload.Origins)
 	assert.Nil(t, payload.PasswordHashAlgorithm, "a rename says nothing about hashing")
+	assert.Nil(t, payload.LinkTarget, "an empty string would read as a removed link target")
 }
 
 // Changing how a project hashes passwords is a security decision, so the audit
