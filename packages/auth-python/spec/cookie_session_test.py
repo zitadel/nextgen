@@ -5,7 +5,7 @@ import fixture
 from zitadel_auth.testkit.fakes import ZitadelFixedClock
 
 
-def test_AnExpiringTokenIsRenewed() -> None:
+def test_RenewsAnExpiringToken() -> None:
     app = fixture.App("short")
     app.protect()
     first = app.get("/orders")[1]["x-token"]
@@ -13,7 +13,7 @@ def test_AnExpiringTokenIsRenewed() -> None:
     assert body == "ada" and headers["x-token"] and headers["x-token"] != first
 
 
-def test_AStoredSessionKeepsTheTokensOnTheServer() -> None:
+def test_KeepsTheTokensOfAStoredSessionOnTheServer() -> None:
     app = fixture.stored()
     app.protect()
     app.get("/orders")
@@ -28,6 +28,25 @@ def test_AChangedCookieIsNotASession() -> None:
     app.get("/orders")
     changed = "; ".join(f"{c.name}=x{c.value}" for c in app.jar)
     assert app.send("/orders", headers={"cookie": changed})[0] == 302
+
+
+def test_EndsAfterTheIdleLimit() -> None:
+    app = fixture.faked()
+    app.protect()
+    app.get("/orders")
+    app.fake.clock.advance(3601)
+    assert app.send("/orders", jar=app.jar)[0] == 302
+
+
+def test_EndsAfterItsMaximumLifeAlthoughItWasUsed() -> None:
+    app = fixture.faked()
+    app.protect()
+    app.get("/orders")
+    for _ in range(3):
+        app.fake.clock.advance(3000)
+        app.send("/orders", jar=app.jar)
+    assert app.send("/orders", jar=app.jar)[0] == 302
+    assert not any("session" in cookie.name for cookie in app.jar)
 
 
 def test_AnIdleSessionEnds() -> None:
