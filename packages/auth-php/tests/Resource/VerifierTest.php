@@ -216,35 +216,98 @@ final class VerifierTest extends AuthTestCase
         ];
     }
 
-    #[DataProvider('introspections')]
-    public function testIntrospectionRefusesInactive(\Closure $case): void
+    #[DataProvider('refusesAnInactiveTokenCases')]
+    public function testRefusesAnInactiveToken(array $answer): void
     {
-        $case($this);
+        $this->issuer->answer('/introspect', $answer);
+        $this->expectException(ZitadelTokenInvalidException::class);
+        $this->auth()->verifiers->remote()->verify(new ZitadelAccessToken('t'), $this->want());
     }
 
-    /** @return iterable<string, array{\Closure}> */
-    public static function introspections(): iterable
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function refusesAnInactiveTokenCases(): iterable
     {
-        foreach (['inactive' => ['active' => false], 'foreign' => ['active' => true, 'aud' => 'other', 'sub' => 'u']] as $name => $answer) {
-            yield $name => [static function (self $t) use ($answer): void {
-                $t->issuer->answer('/introspect', $answer);
-                $t->expectException(ZitadelTokenInvalidException::class);
-                $t->auth()->verifiers->remote()->verify(new ZitadelAccessToken('t'), $t->want());
-            }];
+        yield 'refuses an inactive token' => [['active' => false]];
+        yield 'refuses a token of another API' => [['active' => true, 'aud' => 'other', 'sub' => 'u']];
+    }
+
+    #[DataProvider('keepsAPositiveAnswerForTheGivenTimeCases')]
+    public function testKeepsAPositiveAnswerForTheGivenTime(?string $time, int $calls): void
+    {
+        $this->issuer->answer('/introspect', ['active' => true, 'aud' => 'api', 'sub' => 'u', 'iss' => $this->issuer->issuer->value, 'exp' => $this->clock->now()->getTimestamp() + 60]);
+        $verifier = $this->auth()->verifiers->remote($time === null ? null : new \DateInterval($time));
+        $verifier->verify(new ZitadelAccessToken('first'), $this->want());
+        $sent = count($this->issuer->requests);
+        $verifier->verify(new ZitadelAccessToken('opaque'), $this->want());
+        $verifier->verify(new ZitadelAccessToken('opaque'), $this->want());
+        self::assertCount($sent + $calls, $this->issuer->requests);
+    }
+
+    /** @return iterable<string, array{?string, int}> */
+    public static function keepsAPositiveAnswerForTheGivenTimeCases(): iterable
+    {
+        yield 'asks every time' => [null, 2];
+        yield 'keeps the answer for the cache time' => ['PT30S', 1];
+    }
+
+    #[DataProvider('refusesATokenCases')]
+    public function testRefusesAToken(array $changes, ?int $start = null): void
+    {
+        $this->refusesTheIncompleteAnswer($changes, $start);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, 1?: int|null}> */
+    public static function refusesATokenCases(): iterable
+    {
+        yield 'refuses a token without exp' => [['exp' => null]];
+        yield 'refuses a token that is not valid yet' => [[], 3600];
+    }
+
+    public function testRefusesATokenWithoutAnIssuer(): void
+    {
+        $this->refusesTheIncompleteAnswer(['iss' => null]);
+    }
+
+    public function testRefusesARefreshTokenThatIntrospectionCallsActive(): void
+    {
+        $this->refusesTheIncompleteAnswer(['token_type' => 'refresh_token']);
+    }
+
+    #[DataProvider('incomplete')]
+    public function testIntrospectionNeedsExpiryIssuerAndStart(array $changes, ?int $start = null, bool $accepted = false): void
+    {
+        if (!$accepted) {
+            $this->refusesTheIncompleteAnswer($changes, $start);
+
+            return;
         }
-        // By default every check asks again; a cache time keeps the answer.
-        foreach (['asks every time' => [null, 2], 'keeps the answer for the cache time' => ['PT30S', 1]] as $name => [$time, $calls]) {
-            yield $name => [static function (self $t) use ($time, $calls): void {
-                $t->issuer->answer('/introspect', ['active' => true, 'aud' => 'api', 'sub' => 'u', 'iss' => $t->issuer->issuer->value, 'exp' => $t->clock->now()->getTimestamp() + 60]);
-                $auth = $t->auth();
-                $verifier = $auth->verifiers->remote($time === null ? null : new \DateInterval($time));
-                $verifier->verify(new ZitadelAccessToken('first'), $t->want());
-                $sent = count($t->issuer->requests);
-                $verifier->verify(new ZitadelAccessToken('opaque'), $t->want());
-                $verifier->verify(new ZitadelAccessToken('opaque'), $t->want());
-                self::assertCount($sent + $calls, $t->issuer->requests);
-            }];
+        $now = $this->clock->now()->getTimestamp();
+        $answer = ['active' => true, 'aud' => 'api', 'sub' => 'u', 'iss' => $this->issuer->issuer->value, 'exp' => $now + 300];
+        $this->issuer->answer('/introspect', array_filter([...$answer, ...$changes], static fn(mixed $v): bool => $v !== null));
+
+        self::assertSame('u', $this->auth()->verifiers->remote()->verify(new ZitadelAccessToken('t'), $this->want())->id->value);
+    }
+
+    /** @param array<string, mixed> $changes */
+    private function refusesTheIncompleteAnswer(array $changes, ?int $start = null): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $answer = ['active' => true, 'aud' => 'api', 'sub' => 'u', 'iss' => $this->issuer->issuer->value, 'exp' => $now + 300];
+        if ($start !== null) {
+            $answer['nbf'] = $now + $start;
         }
+        $this->issuer->answer('/introspect', array_filter([...$answer, ...$changes], static fn(mixed $v): bool => $v !== null));
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        $this->auth()->verifiers->remote()->verify(new ZitadelAccessToken('t'), $this->want());
+    }
+
+    /** @return iterable<string, array{0: array<string, mixed>, 1?: int|null, 2?: bool}> */
+    public static function incomplete(): iterable
+    {
+        yield 'a complete answer' => [[], null, true];
+        yield 'text expiry' => [['exp' => 'never']];
+        yield 'other issuer' => [['iss' => 'https://evil.test']];
     }
 
     #[DataProvider('jwtVectors')]
@@ -298,34 +361,6 @@ final class VerifierTest extends AuthTestCase
     }
 
     /** @param array<string, mixed> $changes */
-    #[DataProvider('incomplete')]
-    public function testIntrospectionNeedsExpiryIssuerAndStart(array $changes, ?int $start = null, bool $accepted = false): void
-    {
-        $now = $this->clock->now()->getTimestamp();
-        $answer = ['active' => true, 'aud' => 'api', 'sub' => 'u', 'iss' => $this->issuer->issuer->value, 'exp' => $now + 300];
-        if ($start !== null) {
-            $answer['nbf'] = $now + $start;
-        }
-        $this->issuer->answer('/introspect', array_filter([...$answer, ...$changes], static fn(mixed $v): bool => $v !== null));
-        if (!$accepted) {
-            $this->expectException(ZitadelTokenInvalidException::class);
-        }
-
-        self::assertSame('u', $this->auth()->verifiers->remote()->verify(new ZitadelAccessToken('t'), $this->want())->id->value);
-    }
-
-    /** @return iterable<string, array{0: array<string, mixed>, 1?: int|null, 2?: bool}> */
-    public static function incomplete(): iterable
-    {
-        yield 'a complete answer' => [[], null, true];
-        yield 'no expiry' => [['exp' => null]];
-        yield 'text expiry' => [['exp' => 'never']];
-        yield 'no issuer' => [['iss' => null]];
-        yield 'other issuer' => [['iss' => 'https://evil.test']];
-        yield 'not yet' => [[], 3600];
-        yield 'refresh' => [['token_type' => 'refresh_token']];
-    }
-
     public function testATokenIdThatIsAnEmptyStringIsAccepted(): void
     {
         $token = $this->issuer->sign(['aud' => 'api', 'sub' => 'u', 'jti' => ''], $this->clock->now()->getTimestamp(), 'JWT');

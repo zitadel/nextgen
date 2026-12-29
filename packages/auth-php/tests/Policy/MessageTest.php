@@ -16,14 +16,14 @@ use Zitadel\Auth\Tests\McpTestCase;
 
 final class MessageTest extends McpTestCase
 {
-    #[DataProvider('parseCases')]
-    public function testParse(\Closure $case): void
+    #[DataProvider('refusesCases')]
+    public function testRefuses(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function parseCases(): iterable
+    public static function refusesCases(): iterable
     {
         foreach (self::badMessages() as $name => $row) {
             yield 'refused: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesABadRequest(...$row)];
@@ -39,8 +39,16 @@ final class MessageTest extends McpTestCase
             '{"method":"ping"} {}',
             '',
         ] as $body) {
-            yield 'bad body: ' . $body => [static fn(self $t) => $t->refusesTheBody($body, 400)];
+            yield 'refuses ' . $body => [static fn(self $t) => $t->refusesTheBody($body, 400)];
         }
+    }
+
+    public function testRefusesAStringThatNeverEnds(): void
+    {
+        $started = hrtime(true);
+
+        $this->refusesTheBody('"' . str_repeat('\\"', 20_000), 400);
+        self::assertLessThan(1_000_000_000, hrtime(true) - $started);
     }
 
     #[DataProvider('parseAgreesWithTheServerCases')]
@@ -87,7 +95,6 @@ final class MessageTest extends McpTestCase
         yield 'not json' => ['x', 'mcp.example.com', 400];
         yield 'too long' => ['{"a":"' . str_repeat('a', 70_000) . '"}', 'mcp.example.com', 413];
         yield 'another host' => ['{}', 'evil.test', 421];
-        yield 'a string that never ends' => ['"' . str_repeat('\\"', 20_000), 'mcp.example.com', 400];
     }
 
     public function testKeepsTheCaseOfToolArguments(): void
