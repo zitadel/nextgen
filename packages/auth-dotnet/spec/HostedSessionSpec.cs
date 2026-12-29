@@ -29,7 +29,7 @@ public class HostedSessionSpec
     }
 
     [Fact]
-    public async Task ASessionThatTheServerHoldsIsRead() =>
+    public async Task AsksTheServerWhoTheUserIs() =>
         Assert.Equal("ada", (await LoadAsync("""{"session_id":"s1","project_id":"p1","user_id":"ada"}"""))?.UserId.Value);
 
     [Fact]
