@@ -10,7 +10,6 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
-	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/session"
 )
 
@@ -60,19 +59,46 @@ func (a app) deliver(t *testing.T, message string) int {
 	return res.StatusCode
 }
 
-func TestALogoutMessageThatWasChangedOrIsNoLogoutMessageIsRefused(t *testing.T) {
+func TestEndsTheStoredSession(t *testing.T) {
 	t.Parallel()
 	a := receiving(t)
-	for name, message := range map[string]string{
-		"changed": logoutToken(t) + "x", "access token": serviceToken(t, a).Reveal(),
-	} {
-		if status := a.deliver(t, message); status != http.StatusBadRequest {
-			t.Error(name, status)
-		}
+	a.protect()
+	if _, body := a.get(t, "/orders"); body != "ada" {
+		t.Fatal(body)
+	}
+	if status := a.deliver(t, logoutToken(t)); status != http.StatusOK {
+		t.Fatal(status)
+	}
+	a.browser.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	if after, _ := a.get(t, "/orders"); after.StatusCode != http.StatusFound {
+		t.Fatal("still logged in", after.StatusCode)
 	}
 }
 
-func TestALogoutMessageIsAcceptedOnce(t *testing.T) {
+func TestRefusesAMessageThatWasChanged(t *testing.T) {
+	t.Parallel()
+	a := receiving(t)
+	a.protect()
+	if _, body := a.get(t, "/orders"); body != "ada" {
+		t.Fatal(body)
+	}
+	if status := a.deliver(t, logoutToken(t)+"x"); status != http.StatusBadRequest {
+		t.Fatal(status)
+	}
+	if after, _ := a.get(t, "/orders"); after.StatusCode != http.StatusOK {
+		t.Fatal("logged out", after.StatusCode)
+	}
+}
+
+func TestRefusesAnAccessTokenAsAMessage(t *testing.T) {
+	t.Parallel()
+	a := receiving(t)
+	if status := a.deliver(t, serviceToken(t, a).Reveal()); status != http.StatusBadRequest {
+		t.Fatal(status)
+	}
+}
+
+func TestRefusesAMessageThatWasReceivedBefore(t *testing.T) {
 	t.Parallel()
 	a := receiving(t)
 	message := logoutToken(t)
@@ -81,33 +107,10 @@ func TestALogoutMessageIsAcceptedOnce(t *testing.T) {
 	}
 }
 
-func TestALogoutMessageEndsTheStoredSession(t *testing.T) {
+func TestIsNotServedWhenSessionsCannotBeFoundByUser(t *testing.T) {
 	t.Parallel()
-	seal, _ := credential.NewSecret("0123456789abcdef0123456789abcdef")
-	sealer, err := credential.NewSealer([]credential.ZitadelSecret{seal})
-	if err != nil {
-		t.Fatal(err)
-	}
-	lifetime := config.ZitadelLifetime{Idle: time.Hour, Max: 2 * time.Hour}
-	source, err := session.NewStored(session.NewMemoryStore(), sealer, lifetime, time.Now, session.Insecure())
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := newApp(t, "zitadel", auth.WithSessionSource(source))
-	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))
-	if _, body := a.get(t, "/orders"); body != "ada" {
-		t.Fatal(body)
-	}
-	res, err := http.PostForm(a.url+"/auth/backchannel-logout", url.Values{"logout_token": {logoutToken(t)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		t.Fatal(res.StatusCode)
-	}
-	a.browser.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	if after, _ := a.get(t, "/orders"); after.StatusCode != http.StatusFound {
-		t.Fatal("still logged in", after.StatusCode)
+	a := newApp(t, "zitadel")
+	if status := a.deliver(t, logoutToken(t)); status != http.StatusNotFound {
+		t.Fatal(status)
 	}
 }
