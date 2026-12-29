@@ -11,7 +11,7 @@ private func setup(_ maxEntries: Int = 10) throws -> (ZitadelMemoryCache, Zitade
 
 private let full = "store_unavailable"
 
-@Test private func MemoryCacheExpires() async throws {
+@Test private func ExpiresAnEntry() async throws {
     let (cache, clock) = try setup()
     try await cache.put("a", "1", lifeSeconds: 10)
     #expect(await cache.get("a") == "1")
@@ -19,7 +19,7 @@ private let full = "store_unavailable"
     #expect(await cache.get("a") == nil)
 }
 
-@Test private func MemoryCacheAddIfAbsent() async throws {
+@Test private func AddsOnlyIfAbsent() async throws {
     let (cache, clock) = try setup()
     #expect(try await cache.addIfAbsent("a", lifeSeconds: 10))
     #expect(try await !cache.addIfAbsent("a", lifeSeconds: 10))
