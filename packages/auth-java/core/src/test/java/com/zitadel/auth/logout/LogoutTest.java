@@ -269,6 +269,18 @@ class LogoutTest {
         }
 
         @Test
+        void acceptsOnlyOneOfTwoEqualMessagesAtTheSameMoment() {
+            var token = new ZitadelJwt(clock).sign(Map.of("iss", ISSUER, "sub", "ada", "aud", "app", "sid",
+                    "server-session-1", "jti", "race", "iat", 10_000, "exp", 10_600, "events",
+                    Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of())), signer,
+                    Map.of("typ", "logout+jwt"));
+            var statuses = java.util.stream.IntStream.range(0, 2).parallel()
+                    .mapToObj(i -> auth.logout().backChannel().receive(message(token)).status())
+                    .sorted().toList();
+            assertEquals(List.of(200, 400), statuses);
+        }
+
+        @Test
         void backChannelTypeIsOptional() {
             var claims = Map.<String, Object>of("iss", ISSUER, "sub", "ada", "aud", "app", "jti", "9", "iat", 10_000,
                     "exp", 10_600, "events", Map.of("http://schemas.openid.net/event/backchannel-logout", Map.of()));
