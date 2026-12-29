@@ -26,20 +26,32 @@ def _deliver(app: fixture.App, message: str) -> int:
     )[0]
 
 
-def test_ALogoutMessageThatWasChangedOrIsNoLogoutMessageIsRefused() -> None:
+def test_RefusesAMessageThatWasChanged() -> None:
+    app = fixture.stored()
+    app.protect()
+    assert app.get("/orders")[2] == "ada"
+    assert _deliver(app, _logout_token() + "x") == 400
+    assert app.send("/orders", jar=app.jar)[0] == 200
+
+
+def test_RefusesAnAccessTokenAsAMessage() -> None:
     app = fixture.stored()
     access = app.auth.tokens.service(resource=fixture.API).token().reveal()
-    for message in (_logout_token() + "x", access):
-        assert _deliver(app, message) == 400
+    assert _deliver(app, access) == 400
 
 
-def test_ALogoutMessageIsAcceptedOnce() -> None:
+def test_RefusesAMessageThatWasReceivedBefore() -> None:
     app = fixture.stored()
     message = _logout_token()
     assert (_deliver(app, message), _deliver(app, message)) == (200, 400)
 
 
-def test_ALogoutMessageEndsTheStoredSession() -> None:
+def test_IsNotServedWhenSessionsCannotBeFoundByUser() -> None:
+    app = fixture.faked()
+    assert _deliver(app, app.fake.logout_token(user_id="user-1")) == 404
+
+
+def test_EndsTheStoredSession() -> None:
     app = fixture.stored()
     app.protect()
     assert app.get("/orders")[2] == "ada"
