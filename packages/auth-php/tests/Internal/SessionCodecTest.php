@@ -41,4 +41,11 @@ final class SessionCodecTest extends TestCase
         self::assertNull(SessionCodec::decode($json, $lifetime, $clock));
         self::assertNull(SessionCodec::decode('{}', $lifetime, $clock));
     }
+
+    public function testJunkGivesNoSession(): void
+    {
+        $lifetime = new ZitadelLifetime(new \DateInterval('PT60S'), new \DateInterval('PT600S'));
+
+        self::assertNull(SessionCodec::decode('junk', $lifetime, new ZitadelFixedClock(1000)));
+    }
 }
