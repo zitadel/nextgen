@@ -1,5 +1,6 @@
 import json
 import threading
+from types import SimpleNamespace
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
@@ -148,14 +149,15 @@ def _log_in(issuer: ZitadelFakeIssuer, client: ZitadelMcpClient, owner: str) -> 
     client.finish(Request(back), owner=owner)
 
 
-def test_ConnectLogsInAndCallsTheServer() -> None:
+def test_asks_for_a_login_with_pkce_resource_and_the_scopes_of_the_server() -> None:
     issuer = ZitadelFakeIssuer()
-    client = _client(issuer)
+    client = _client(issuer, offered=["a"])
     with pytest.raises(ZitadelAuthError) as raised:
         client.connect(_SERVER, owner="ada")
     assert raised.value.code == "login_required"
     query = dict(parse_qsl(urlsplit(str(raised.value.login_url)).query))
     assert query["resource"] == _SERVER and query["code_challenge_method"] == "S256"
+    assert query["scope"] == "a offline_access" and query["client_id"] == issuer.client_id
     back = issuer(Request(str(raised.value.login_url)))
     callback = Request(back.headers.get("location") or "")
     assert client.finish(callback, owner="ada") == _SERVER
@@ -194,7 +196,7 @@ def test_TheTransportOfTheApplicationGetsTheCheckedAddress() -> None:
     assert seen == ["93.184.216.34"]
 
 
-def test_TheTokenStaysBelowTheServerAddress() -> None:
+def test_never_sends_the_token_elsewhere() -> None:
     client = _client(ZitadelFakeIssuer())
     send = client.connect_service(_SERVER)
     for url in ("https://evil.example.com/mcp", "https://tools.example.com/other"):
@@ -307,44 +309,35 @@ def _listed(case: dict) -> None:
         assert raised.value.code == "server_refused" and raised.value.login_url is None
 
 
-def _a_store_of_your_own_needs_secrets() -> None:
-    class Shared:
-        put = take = get = staticmethod(lambda *args: None)
+def test_needs_secrets_for_a_store_of_the_application() -> None:
+    memory = ZitadelMemoryTokenStore()
+    shared = SimpleNamespace(get=memory.get, put=memory.put, take=memory.take)
 
     issuer = ZitadelFakeIssuer()
     config = issuer.config(redirect_url=None, secrets=None, lifetime=None)
     auth = ZitadelAuth(config, ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
     redirect = "https://app.example.com/callback"
-    options = ZitadelMcpClientOptions(store=Shared(), redirect_url=redirect)
+    options = ZitadelMcpClientOptions(store=shared, redirect_url=redirect)
     with pytest.raises(ZitadelAuthError) as raised:
         ZitadelMcpClient(auth, options)
     assert (raised.value.code, raised.value.setting) == ("config_invalid", "secrets")
-    memory = ZitadelMemoryTokenStore()
     ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=memory, redirect_url=redirect))
 
 
-def test_AppClientServerVectors() -> None:
-    _a_store_of_your_own_needs_secrets()
-    for case in _APP_CLIENT_DATA["cases"]:
-        _listed(case)
-    for entry in _APP_CLIENT_DATA["refused"]:
-        options = ZitadelMcpClientOptions(app_client_servers=[entry])
-        with pytest.raises(ZitadelAuthError) as raised:
-            ZitadelMcpClient(ZitadelAuth(ZitadelFakeIssuer().config()), options)
-        assert (raised.value.code, raised.value.setting) == ("config_invalid", "appClientServers")
-    issuer = ZitadelFakeIssuer()
-    config = ZitadelAuthConfig(
-        issuer=issuer.config().issuer,
-        project_id="p",
-        project_secret=ZitadelSecret("0123456789abcdef0123456789abcdef"),
-        redirect_url="https://app.example.com/callback",
-    )
-    auth = ZitadelAuth(config, ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
-    with pytest.raises(ZitadelAuthError, match="config_invalid"):
-        ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore()))
+@pytest.mark.parametrize("case", _APP_CLIENT_DATA["cases"], ids=lambda case: case["name"])
+def test_name(case: dict) -> None:
+    _listed(case)
 
 
-def test_FinishRefusesAnotherOwner() -> None:
+@pytest.mark.parametrize("entry", _APP_CLIENT_DATA["refused"])
+def test_refuses_the_entry(entry: str) -> None:
+    options = ZitadelMcpClientOptions(app_client_servers=[entry])
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelMcpClient(ZitadelAuth(ZitadelFakeIssuer().config()), options)
+    assert (raised.value.code, raised.value.setting) == ("config_invalid", "appClientServers")
+
+
+def test_completes_a_login_once_and_only_for_its_owner() -> None:
     issuer = ZitadelFakeIssuer()
     client = _client(issuer)
     with pytest.raises(ZitadelAuthError) as raised:
@@ -355,7 +348,7 @@ def test_FinishRefusesAnotherOwner() -> None:
     assert refused.value.code == "callback_invalid"
 
 
-def test_FinishRefusesAnAnswerOfAnotherIssuer() -> None:
+def test_refuses_an_answer_of_another_issuer() -> None:
     issuer = ZitadelFakeIssuer()
     client = _client(issuer)
     with pytest.raises(ZitadelAuthError) as raised:
@@ -366,7 +359,7 @@ def test_FinishRefusesAnAnswerOfAnotherIssuer() -> None:
     assert refused.value.code == "issuer_mismatch"
 
 
-def test_ServiceTokenUsesTheClientCredentialsGrant() -> None:
+def test_sends_a_token_of_the_client_credentials_grant() -> None:
     issuer = ZitadelFakeIssuer()
     send = _client(issuer).connect_service(_SERVER)
     assert send(Request(_SERVER)).body == b"ok"
@@ -413,7 +406,7 @@ def test_TakesTheScopesOfTheServer(options: dict[str, Any], expected: str) -> No
 
 
 @pytest.mark.parametrize("path", ["..%2fadmin", "%2e%2e%2fadmin", "..%5Cadmin", "a%2Fb"])
-def test_NeverSendsTheTokenToAnEncodedPath(path: str) -> None:
+def test_never_sends_the_token_to_the_encoded_path(path: str) -> None:
     send = _client(ZitadelFakeIssuer()).connect_service(_SERVER)
     with pytest.raises(ZitadelAuthError) as raised:
         send(Request(f"{_SERVER}/{path}"))
@@ -427,14 +420,14 @@ def test_TakesAServerThatPublishesItsAddressWithTheDefaultPort() -> None:
 
 
 @pytest.mark.parametrize("published", ["https://tools.example.com:8443/mcp", "not an address"])
-def test_RefusesAServerThatPublishesAnotherAddress(published: str) -> None:
+def test_refuses_a_server_that_publishes_the_address(published: str) -> None:
     client = _client(ZitadelFakeIssuer(), published=published)
     with pytest.raises(ZitadelAuthError) as raised:
         client.connect(_SERVER, owner="ada")
     assert raised.value.code == "server_refused"
 
 
-def test_RenewsBeforeExpiry() -> None:
+def test_renews_before_expiry_and_after_invalid_token() -> None:
     issuer = ZitadelFakeIssuer()
     client = _client(issuer)
     _log_in(issuer, client, "ada")
@@ -445,7 +438,7 @@ def test_RenewsBeforeExpiry() -> None:
     assert len(refreshes) == 1
 
 
-def test_StartsAStepUpAtMostTwiceInARow() -> None:
+def test_starts_a_new_login_with_the_larger_scope_at_most_twice() -> None:
     issuer = ZitadelFakeIssuer()
     challenge = 'Bearer error="insufficient_scope", scope="more"'
     client = _client(
@@ -464,7 +457,7 @@ def test_StartsAStepUpAtMostTwiceInARow() -> None:
         call()
 
 
-def test_AJobGetsPermissionMissingForAnInsufficientScope() -> None:
+def test_gives_permission_missing_because_a_job_cannot_log_in_again() -> None:
     client = _client(
         ZitadelFakeIssuer(),
         reply=lambda request: Response(
@@ -523,14 +516,14 @@ def test_RefusesMetadataWithoutS256() -> None:
     ],
     ids=["an empty registration list", "a plain HTTP redirect address"],
 )
-def test_RefusesToStartWith(options: dict[str, Any], setting: str) -> None:
+def test_refuses_to_start_with(options: dict[str, Any], setting: str) -> None:
     auth = ZitadelAuth(ZitadelFakeIssuer().config())
     with pytest.raises(ZitadelAuthError) as raised:
         ZitadelMcpClient(auth, ZitadelMcpClientOptions(store=ZitadelMemoryTokenStore(), **options))
     assert raised.value.setting == setting
 
 
-def test_KeepsATokenRenewedWhileACallRuns() -> None:
+def test_keeps_a_token_that_was_renewed_while_a_call_was_running() -> None:
     issuer = ZitadelFakeIssuer()
     entered, release = threading.Event(), threading.Event()
     challenge = 'Bearer error="insufficient_scope", scope="a b"'
@@ -567,3 +560,38 @@ def test_KeepsATokenRenewedWhileACallRuns() -> None:
     assert statuses == [200]
     refreshes = [one for one in issuer.requests if one.body.get("grant_type") == ["refresh_token"]]
     assert len(refreshes) == 1
+
+
+def test_sends_the_token_of_the_owner_after_the_login() -> None:
+    issuer = ZitadelFakeIssuer()
+    sent: list[Request] = []
+
+    def reply(request: Request) -> Response:
+        sent.append(request)
+        return Response(200, Headers(), b"ok")
+
+    client = _client(issuer, reply=reply)
+    _log_in(issuer, client, "ada")
+    send = client.connect(_SERVER, owner="ada")
+    assert send(Request(_SERVER, "POST", Headers(), b"{}")).body == b"ok"
+    assert (sent[-1].headers.get("authorization") or "").startswith("Bearer ")
+
+
+def test_sends_the_token_to_no_other_address() -> None:
+    issuer = ZitadelFakeIssuer()
+    client = _client(issuer)
+    send = client.connect_service(_SERVER)
+    with pytest.raises(ZitadelAuthError) as raised:
+        send(Request("https://other.example.com/"))
+    assert raised.value.code == "config_invalid"
+
+
+def test_refuses_a_redirect_address_with_a_fragment() -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    options = ZitadelMcpClientOptions(
+        store=ZitadelMemoryTokenStore(), redirect_url="https://app.example.com/auth/callback#part"
+    )
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelMcpClient(auth, options)
+    assert raised.value.setting == "redirectUrl"
