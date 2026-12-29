@@ -1,5 +1,7 @@
 import threading
+from dataclasses import FrozenInstanceError
 
+import pytest
 from helpers import code_of
 
 from zitadel_auth.port.port import (
@@ -8,6 +10,7 @@ from zitadel_auth.port.port import (
     ZitadelQuota,
     create_services,
 )
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.telemetry.telemetry import observe, subscribe_cache, subscribe_operations
 from zitadel_auth.testkit.fakes import ZitadelFixedClock
 
@@ -15,6 +18,24 @@ from zitadel_auth.testkit.fakes import ZitadelFixedClock
 def test_WithDefaults() -> None:
     services = create_services()
     assert services.timeout == 10.0 and services.clock.now() > 0 and len(services.random(8)) == 8
+
+
+def test_CreateServicesFreezesTheResult() -> None:
+    services = create_services()
+    name = "timeout"
+    with pytest.raises(FrozenInstanceError):
+        setattr(services, name, 1.0)
+
+
+def test_CreateServicesKeepsWhatWasPassed() -> None:
+    def transport(request: Request, timeout: float) -> Response:
+        return Response(200, Headers(), b"")
+
+    clock = ZitadelFixedClock()
+    locker = ZitadelMemoryLocker()
+    services = create_services(transport=transport, clock=clock, locker=locker, timeout=1.0)
+    assert services.transport is transport
+    assert services.clock is clock and services.locker is locker and services.timeout == 1.0
 
 
 def test_MemoryCacheExpires() -> None:
@@ -37,6 +58,36 @@ def test_MemoryCacheRefusesWhenFull() -> None:
     assert cache.add_if_absent("marker", 10)
     assert code_of(lambda: cache.add_if_absent("other", 10)) == "store_unavailable"
     assert code_of(lambda: cache.put("value", "v", 10)) == "store_unavailable"
+
+
+def test_MemoryCacheAddsAgainAfterExpiry() -> None:
+    clock = ZitadelFixedClock()
+    cache = ZitadelMemoryCache(clock=clock)
+    assert cache.add_if_absent("k", 10)
+    assert not cache.add_if_absent("k", 10)
+    clock.advance(11)
+    assert cache.add_if_absent("k", 10)
+
+
+def test_MemoryCachePutDropsTheOldestValueWhenFull() -> None:
+    cache = ZitadelMemoryCache(max_entries=1)
+    cache.put("a", "1", 10)
+    assert code_of(lambda: cache.add_if_absent("b", 10)) == "store_unavailable"
+    cache.put("b", "2", 10)
+    assert cache.get("a") is None
+    assert cache.get("b") == "2"
+
+
+def test_MemoryCacheFreesExpiredEntriesBeforeItRefuses() -> None:
+    clock = ZitadelFixedClock()
+    cache = ZitadelMemoryCache(max_entries=1, clock=clock)
+    assert cache.add_if_absent("a", 1)
+    clock.advance(2)
+    assert cache.add_if_absent("b", 1)
+
+
+def test_MemoryCacheRefusesABadSize() -> None:
+    assert code_of(lambda: ZitadelMemoryCache(max_entries=0)) == "config_invalid"
 
 
 def test_MemoryCacheLimitsAnOwner_refuses_a_new_key_at_the_limit_and_still_finds_a_used_one() -> (
@@ -111,6 +162,51 @@ def test_MemoryLockerWaiterGivesUp() -> None:
     with locker.lock("k", lease_seconds=1, wait_seconds=1):
         assert code_of(lambda: _take(locker, 0.01)) == "try_again"
     _take(locker, 0.01)
+
+
+def test_MemoryLockerReleasesTheLockWhenAJobFails() -> None:
+    locker = ZitadelMemoryLocker()
+    with pytest.raises(RuntimeError, match="boom"):
+        with locker.lock("k", lease_seconds=1, wait_seconds=1):
+            raise RuntimeError("boom")
+    ran = False
+    with locker.lock("k", lease_seconds=1, wait_seconds=0):
+        ran = True
+    assert ran
+
+
+def test_MemoryLockerRunsFiftyJobsOfOneKey() -> None:
+    locker = ZitadelMemoryLocker()
+    count = 0
+
+    def job() -> None:
+        nonlocal count
+        with locker.lock("k", lease_seconds=1, wait_seconds=5):
+            count += 1
+
+    threads = [threading.Thread(target=job) for _ in range(50)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert count == 50
+
+
+def test_MemoryLockerKeepsTheLockAfterAWaiterTimesOut() -> None:
+    locker = ZitadelMemoryLocker()
+    order: list[str] = []
+    with locker.lock("k", lease_seconds=1, wait_seconds=1):
+        assert code_of(lambda: _take(locker, 0.01)) == "try_again"
+        later = threading.Thread(target=lambda: (_take(locker, 5), order.append("later")))
+        later.start()
+        assert order == []
+    later.join()
+    assert order == ["later"]
+
+
+def test_ObserveRunsTheWorkWhenNothingListens() -> None:
+    with observe("zitadel.none", {"a": 1}) as seen:
+        assert seen["a"] == 1
 
 
 def test_Observe() -> None:
