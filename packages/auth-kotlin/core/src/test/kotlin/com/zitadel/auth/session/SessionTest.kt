@@ -218,6 +218,25 @@ class SessionTest {
     }
 
     @Test
+    fun `clears the cookie of an expired session`() {
+        val source = cookies()
+        val held = source.save(login(clock, "refresh-old"))
+        clock.advance(Duration.ofSeconds(3601))
+        val opened = sessions(source, null).open(request(held))
+        assertNull(opened.session)
+        assertEquals(10, opened.cookies.size, "the cookie and its nine chunks")
+        assertTrue(opened.cookies.all { it.contains("; Max-Age=0") }, opened.cookies.toString())
+        assertTrue(opened.cookies.any { it.startsWith("__Host-zitadel-session=;") })
+    }
+
+    @Test
+    fun clearsNothingWithoutASession() {
+        val opened = sessions(cookies(), null).open(request(listOf("other=1")))
+        assertNull(opened.session)
+        assertTrue(opened.cookies.isEmpty())
+    }
+
+    @Test
     fun principalAndContext() {
         val principal = login(clock, "r").principal(ZitadelV4Dialect())
         assertEquals("user", principal.kind.wire())

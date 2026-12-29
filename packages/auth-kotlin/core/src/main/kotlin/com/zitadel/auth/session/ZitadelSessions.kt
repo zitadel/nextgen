@@ -52,7 +52,7 @@ class ZitadelSessions(
         if (source is ZitadelHostedSession) {
             return source.probe(request)
         }
-        val loaded = source.load(request) ?: return ZitadelOpenedSession.none()
+        val loaded = source.load(request) ?: return noSession(request)
         val expires = loaded.tokens().expiresAt
         if (
             loaded.tokens().refreshToken == null && expires != null && !expires.isAfter(clock.now())
@@ -74,6 +74,15 @@ class ZitadelSessions(
      * [ZitadelUserSessionSource.load] of the source.
      */
     fun load(request: ZitadelHttpRequest): ZitadelUserSession? = source.load(request)
+
+    /**
+     * No session for the request. A cookie session that has ended gives the cookies that clear it,
+     * so the browser drops the expired cookie with the refusal.
+     */
+    private fun noSession(request: ZitadelHttpRequest): ZitadelOpenedSession {
+        val expired = (source as? ZitadelCookieSession)?.expired(request).orEmpty()
+        return ZitadelOpenedSession(null, expired)
+    }
 
     private fun touch(session: ZitadelUserSession, next: ZitadelUserSession): ZitadelOpenedSession {
         if (next.storage.refused) {

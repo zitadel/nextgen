@@ -72,7 +72,9 @@ class LoginTest {
                     f.tokens(asked.get("nonce"))
                     val back =
                         URI.create(
-                            asked.get("redirect_uri") + "?code=c&state=" + asked.get("state"),
+                            asked.get("redirect_uri") +
+                                "?code=c&iss=https://id.example.com&state=" +
+                                asked.get("state"),
                         )
                     HttpClient.newBuilder()
                         .proxy(HttpClient.Builder.NO_PROXY)
@@ -271,7 +273,9 @@ class LoginTest {
         f.tokens(first.params.get("nonce"))
         val request =
             ZitadelHttpRequest.get(
-                    AuthFixture.CALLBACK + "?code=c&state=" + first.params.get("state"),
+                    AuthFixture.CALLBACK +
+                        "?code=c&iss=https://id.example.com&state=" +
+                        first.params.get("state"),
                 )
                 .withHeader("cookie", cookieOf(second.cookies))
         assertNotNull(f.login.finish(request))
