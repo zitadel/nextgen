@@ -39,6 +39,7 @@ const (
 
 // ZitadelGuardResult is what a guard decided. The zero value writes 500.
 type ZitadelGuardResult struct {
+	owner     any
 	outcome   outcome
 	principal dialect.ZitadelPrincipal
 	session   *session.ZitadelUserSession
@@ -235,7 +236,7 @@ func approve(r *http.Request, g ZitadelGuard, result ZitadelGuardResult) context
 	}
 	approval, _ := requestctx.Approved(r.Context(), r)
 	approval.Principal, approval.Request = p, requestctx.Credentials(r)
-	approval.Owners = append(slices.Clip(approval.Owners), ownerOf(g))
+	approval.Owners = append(slices.Clip(approval.Owners), finderOf(g, result))
 	return requestctx.WithApproved(ctx, approval)
 }
 

@@ -461,6 +461,14 @@ func same(a, b ZitadelGuard) bool {
 	return a != nil && reflect.TypeOf(a).Kind() == reflect.Pointer && a == b
 }
 
+// finderOf is the instance that found the caller of the result, or nil.
+func finderOf(g ZitadelGuard, result ZitadelGuardResult) any {
+	if result.owner != nil {
+		return result.owner
+	}
+	return ownerOf(g)
+}
+
 // ownerOf is the instance that made the guard, or nil.
 func ownerOf(g ZitadelGuard) any {
 	switch w := g.(type) {
@@ -777,7 +785,8 @@ func (a *ZitadelAllGuards) Decide(r *http.Request) ZitadelGuardResult {
 			return otherCaller(result).WithCookies(out.cookies...)
 		}
 		if out.principal.IsZero() && !result.principal.IsZero() {
-			checked.owner = ownerOf(g)
+			checked.owner = finderOf(g, result)
+			out.owner = checked.owner
 		}
 		if out.principal.IsZero() {
 			out.principal = result.principal

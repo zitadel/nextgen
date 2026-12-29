@@ -368,7 +368,8 @@ func TestARequestHasOneCaller(t *testing.T) {
 	})
 	t.Run("refuses a session of another user behind a resource guard", func(t *testing.T) {
 		t.Parallel()
-		h := guard.Middleware(firstAPI.Guard())(firstSession.Handler(who))
+		public := middleware.NewSessionMiddleware(first.Sessions(), first.Dialect())
+		h := guard.Middleware(firstAPI.Guard())(public.Handler(who))
 		if code := serve(h, true).Code; code != http.StatusForbidden {
 			t.Error(code)
 		}

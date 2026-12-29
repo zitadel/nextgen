@@ -76,8 +76,6 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 			p, principalErr := s.Principal(m.dialect)
 			named := principalErr == nil && tokenErr == nil
 			earlier, has := approval.Principal.(dialect.ZitadelPrincipal)
-			// A request has one caller, whichever instance approved it. A session
-			// without a principal names its caller by the user.
 			if has && ((named && !requestctx.SameCaller(earlier, p)) || (!named && earlier.ID() != s.UserID)) {
 				w.WriteHeader(http.StatusForbidden)
 				return
