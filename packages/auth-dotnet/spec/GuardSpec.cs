@@ -19,7 +19,8 @@ public class GuardSpec
     public async Task AServiceIsRefusedWhereOnlyUsersMayCall()
     {
         await using var app = await App.StartAsync(map: (web, auth, _) =>
-            web.MapGet("/users", () => Results.NoContent()).RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api)).Guard()));
+            web.MapGet("/users", () => Results.NoContent()).RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api),
+                verifier: new ZitadelRemoteVerifier(auth.TokenClient, auth.Dialect)).Guard()));
         Assert.Equal(HttpStatusCode.Forbidden, await Bearer(app, "/users", (await ServiceToken(app)).Reveal()));
     }
 
