@@ -364,6 +364,21 @@ mod application_contracts {
         let registration = ZitadelFixedRegistration::new(issuer, "app".parse().unwrap());
         test_registration(&registration, &server).await;
     }
+
+    #[cfg(feature = "mcp")]
+    #[tokio::test]
+    async fn a_registered_credential_signs_a_token_request() {
+        use crate::client::{ZitadelFixedRegistration, ZitadelRegistration as _};
+        let issuer: crate::identifier::ZitadelIssuer = "https://login.test".parse().unwrap();
+        let server = ZitadelServerMetadata::new(
+            &issuer,
+            "https://login.test/token".parse().unwrap(),
+            "https://login.test/keys".parse().unwrap(),
+        );
+        let registration = ZitadelFixedRegistration::new(issuer, "app".parse().unwrap());
+        let registered = registration.client(&server).await.unwrap().unwrap();
+        test_credential(registered.credential.as_ref()).await;
+    }
 }
 
 mod decider_contract {
@@ -391,5 +406,96 @@ mod decider_contract {
     #[tokio::test]
     async fn no_question() {
         test_decider(&ZitadelRoleDecider, &[]).await;
+    }
+}
+
+mod broken_contracts {
+    use super::*;
+    use crate::guard::ZitadelProceed;
+
+    /// A cache that adds every key, also one that is present.
+    struct AddsEveryKey(ZitadelMemoryCache);
+
+    #[async_trait]
+    impl ZitadelCache for AddsEveryKey {
+        async fn get(&self, key: &str) -> Result<Option<Bytes>> {
+            self.0.get(key).await
+        }
+
+        async fn put(&self, key: &str, value: Bytes, life: Duration) -> Result<()> {
+            self.0.put(key, value, life).await
+        }
+
+        async fn add_if_absent(&self, _: &str, _: Duration) -> Result<bool> {
+            Ok(true)
+        }
+
+        async fn add_within_limit(
+            &self,
+            key: &str,
+            life: Duration,
+            quota: &ZitadelQuota,
+        ) -> Result<ZitadelAddOutcome> {
+            self.0.add_within_limit(key, life, quota).await
+        }
+    }
+
+    #[tokio::test]
+    #[should_panic(expected = "one of 1000 parallel adds wins")]
+    async fn a_cache_that_adds_every_key_is_refused() {
+        test_cache(Arc::new(AddsEveryKey(ZitadelMemoryCache::default()))).await;
+    }
+
+    /// A guard that lets every request through, without a caller.
+    struct PassesEverything;
+
+    #[async_trait]
+    impl ZitadelGuard for PassesEverything {
+        async fn decide(&self, _: ZitadelGuardRequest) -> ZitadelGuardResult {
+            ZitadelGuardResult::Proceed(ZitadelProceed {
+                principal: None,
+                session: None,
+                cookies: Vec::new(),
+                headers: http::HeaderMap::new(),
+            })
+        }
+    }
+
+    #[tokio::test]
+    #[should_panic(expected = "passes without a caller")]
+    async fn a_guard_that_passes_without_a_caller_is_refused() {
+        test_guard(&PassesEverything).await;
+    }
+
+    #[cfg(feature = "mcp")]
+    mod token_store {
+        use super::*;
+        use crate::client::ZitadelMemoryTokenStore;
+
+        /// A store that gives the value of a key on every take, and keeps it.
+        struct GivesTwice(ZitadelMemoryTokenStore);
+
+        #[async_trait]
+        impl ZitadelTokenStore for GivesTwice {
+            async fn get(&self, key: &str) -> Result<Option<Bytes>> {
+                self.0.get(key).await
+            }
+
+            async fn put(&self, key: &str, value: Bytes, life: Option<Duration>) -> Result<()> {
+                self.0.put(key, value, life).await
+            }
+
+            async fn take(&self, key: &str) -> Result<Option<Bytes>> {
+                self.0.get(key).await
+            }
+        }
+
+        #[tokio::test]
+        #[should_panic(expected = "still there")]
+        async fn a_store_that_gives_a_value_twice_is_refused() {
+            let clock = Arc::new(ZitadelSystemClock);
+            let store = GivesTwice(ZitadelMemoryTokenStore::new(clock));
+            test_token_store(Arc::new(store)).await;
+        }
     }
 }
