@@ -35,7 +35,7 @@ private func get(_ handler: ZitadelHandler, _ method: String = "GET") async -> Z
         #expect(await get(try zitadelServerCard(mcpURL, card), "POST").status == 405)
     }
 
-    @Test(arguments: ["name", "version", "description"]) func needs(_ field: String) {
+    @Test("needs a %s", arguments: ["name", "version", "description"]) func needs(_ field: String) {
         var broken = card
         if field == "name" { broken.name = "" }
         if field == "version" { broken.version = "" }

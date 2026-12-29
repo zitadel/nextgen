@@ -46,13 +46,13 @@ private func metadata(documents: Bool) throws -> ZitadelServerMetadata {
         #expect(key?["alg"]?.string == (try signer.publicKey().algorithm))
     }
 
-    @Test func appliesWhereTheServerReadsDocuments() async throws {
+    @Test("applies where the server reads documents") func appliesWhereTheServerReadsDocuments() async throws {
         let document = try ZitadelClientDocument(url: address, info: info)
         #expect(try await document.client(metadata(documents: false)) == nil)
         #expect(try await document.client(metadata(documents: true))?.clientId.value == address)
     }
 
-    @Test(arguments: [
+    @Test("refuses %s", arguments: [
         "https://agent.example.com", "http://agent.example.com/c.json", "https://u@agent.example.com/c.json",
         "https://agent.example.com/c.json#x",
     ])

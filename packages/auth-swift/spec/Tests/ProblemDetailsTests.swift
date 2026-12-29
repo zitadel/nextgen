@@ -9,10 +9,12 @@ private func application(_ options: ZitadelProtectedResourceOptions) async throw
     return app
 }
 
-@Test private func ARefusalHasProblemDetails() async throws {
-    let answer = try await application(ZitadelProtectedResourceOptions(problemDetails: true)).get("/api")
+@Test("is a problem document when the API asks for it")
+private func ARefusalHasProblemDetails() async throws {
+    let answer = try await application(ZitadelProtectedResourceOptions(roles: [try ZitadelRole("owner")], problemDetails: true)).get("/api")
     #expect(answer.status == 401)
-    #expect(answer.headers["content-type"] == "application/problem+json")
+    #expect(answer.headers["content-type"]?.contains("application/problem+json") == true)
+    #expect(answer.headers["www-authenticate"]?.contains("Bearer") == true)
 }
 
 @Test private func ARefusalHasNoBodyWithoutTheOption() async throws {

@@ -2,14 +2,14 @@ import Foundation
 import Testing
 import ZitadelAuth
 
-@Test private func EveryCallUsesTheTransportOfTheApplication() async throws {
+@Test("carries every call to the server") private func EveryCallUsesTheTransportOfTheApplication() async throws {
     let calls = Locked<[String]>([])
     let counting = ZitadelClosureHttpClient { request in
         calls.change { $0.append(request.url) }
         return try await ZitadelURLSessionClient().send(request)
     }
     try await App.start(options: through(counting)).auth.ready()
-    #expect(!calls.value.isEmpty)
+    #expect(calls.value.contains { $0.hasSuffix("/zitadel/token") })
 }
 
 @Test private func ACallThatTheTransportCannotMakeFails() async throws {

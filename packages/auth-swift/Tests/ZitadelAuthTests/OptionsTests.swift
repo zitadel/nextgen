@@ -23,26 +23,26 @@ private func refused(_ options: ZitadelAuthOptions) -> String? {
 }
 
 // A receiver without a handler and a key without a public part do not compile.
-@Test(arguments: ["/logout", "{x}", ""])
+@Test("refuses %s", arguments: ["/logout", "{x}", ""])
 private func MissingPartsAreRefused(_ name: String) {
     #expect(
         refused(ZitadelAuthOptions(logoutReceivers: [name: Receiver()])) == "config_invalid (logoutReceivers)")
 }
 
 @Suite private struct DPoPNeedsAKeyThatItCanUse {
-    @Test func buildsWithAnES256Key() throws {
+    @Test("builds with an ES256 key") func buildsWithAnES256Key() throws {
         let auth = try ZitadelAuth(
             ZitadelFakeIssuer().config(), options: ZitadelAuthOptions(dpop: zitadelFakeSigner()))
         #expect(try auth.tokens.service().proof is ZitadelDPoPSender)
     }
 
-    @Test func refusesAnRS256Key() throws {
+    @Test("refuses %s") func refusesAnRS256Key() throws {
         let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
         let signer = try ZitadelPemSigner(pem: key.pemRepresentation)
         #expect(refused(ZitadelAuthOptions(dpop: signer)) == "config_invalid (dpop)")
     }
 
-    @Test func refusesTwoProofs() {
+    @Test("refuses %s") func refusesTwoProofs() {
         let options = ZitadelAuthOptions(proofSender: Sender(), dpop: zitadelFakeSigner())
         #expect(refused(options) == "config_invalid (proofSender)")
     }

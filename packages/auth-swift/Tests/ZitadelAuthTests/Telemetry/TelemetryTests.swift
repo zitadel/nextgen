@@ -3,7 +3,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test private func MetricNames() {
+@Test("names seven different metrics of the library") private func MetricNames() {
     let names = [
         ZitadelAttributes.metricDuration, ZitadelAttributes.metricTokenRequests,
         ZitadelAttributes.metricSessionRenewals, ZitadelAttributes.metricGuardResults,

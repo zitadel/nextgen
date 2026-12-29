@@ -9,7 +9,8 @@ import ZitadelAuth
     #expect(try await app.send(callback, jar: app.jar).status == 400)
 }
 
-@Test private func AnIssuerThatDiffersByATrailingSlashIsAConfigurationError() async throws {
+@Test("is a configuration error when it differs by a trailing slash")
+private func AnIssuerThatDiffersByATrailingSlashIsAConfigurationError() async throws {
     let app = try await App.start("zitadel/")
     #expect(await errorCode { try await app.auth.ready() } == .configInvalid)
 }
