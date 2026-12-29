@@ -112,6 +112,19 @@ mod cookie_round_trip {
         assert_eq!(other.unwrap_err().code().as_str(), "login_required");
     }
 
+    #[test]
+    fn a_cookie_over_http_has_no_prefix() {
+        let http = url::Url::parse("http://localhost:3000/").unwrap();
+        assert_eq!(Cookies::for_address(&http).name(SESSION_COOKIE), "zitadel-session");
+    }
+
+    #[tokio::test]
+    async fn junk_in_the_cookie_is_no_session() {
+        let source = World::new().cookie_source();
+        let junk = [HeaderValue::from_static("__Host-zitadel-session=junk")];
+        assert!(source.load(&request(&junk)).await.unwrap().is_none());
+    }
+
     #[tokio::test]
     async fn debug_text_hides_the_token() {
         let session = loaded().await;
@@ -152,6 +165,49 @@ mod cookie_chunks_and_limit {
         let cleared = source.end(session).await.unwrap();
 
         assert_eq!(cleared.len(), cookies.len());
+    }
+
+    #[tokio::test]
+    async fn a_smaller_session_clears_the_unused_chunks() {
+        let (source, cookies) = saved().await;
+        let parts = cookies
+            .iter()
+            .filter(|c| name(c).starts_with("__Host-zitadel-session.") && !value(c).is_empty())
+            .count();
+        let mut loaded = source.load(&request(&cookies)).await.unwrap().unwrap();
+        loaded.claims = ZitadelClaims::default();
+
+        let small = source.save(&loaded).await.unwrap();
+
+        let cleared = small
+            .iter()
+            .filter(|c| name(c).starts_with("__Host-zitadel-session.") && value(c).is_empty())
+            .count();
+        assert_eq!(cleared, parts);
+    }
+
+    #[tokio::test]
+    async fn a_new_login_clears_all_nine_parts_of_an_earlier_login() {
+        let source = World::new().cookie_source();
+        let cookies = source.save(&login()).await.unwrap();
+
+        let cleared = cookies
+            .iter()
+            .filter(|c| name(c).starts_with("__Host-zitadel-session.") && value(c).is_empty())
+            .count();
+
+        assert_eq!(cleared, 9);
+    }
+
+    #[tokio::test]
+    async fn the_end_of_a_small_login_clears_every_part() {
+        let source = World::new().cookie_source();
+        let cookies = source.save(&login()).await.unwrap();
+        let session = source.load(&request(&cookies)).await.unwrap().unwrap();
+
+        let cleared = source.end(session).await.unwrap();
+
+        assert_eq!(cleared.len(), 10);
     }
 
     #[tokio::test]
@@ -229,6 +285,60 @@ mod stored_session {
         async fn load(&self) -> Option<ZitadelUserSession> {
             self.source.load(&request(&self.cookies)).await.unwrap()
         }
+    }
+
+    struct Down;
+
+    fn down() -> ZitadelAuthError {
+        ZitadelAuthError::store_unavailable(std::io::Error::other("down"))
+    }
+
+    #[async_trait]
+    impl ZitadelUserSessionStore for Down {
+        async fn create(&self, _: ZitadelUserSessionRecord) -> Result<()> {
+            Err(down())
+        }
+
+        async fn read(&self, _: &ZitadelSessionId) -> Result<Option<ZitadelUserSessionRecord>> {
+            Err(down())
+        }
+
+        async fn update_if_present(&self, _: ZitadelUserSessionRecord) -> Result<bool> {
+            Err(down())
+        }
+
+        async fn delete(&self, _: &ZitadelSessionId) -> Result<()> {
+            Err(down())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failing_store_is_store_unavailable() {
+        let world = World::new();
+        let source =
+            ZitadelStoredSession::new(Down, sealer(), LIFETIME, &url(), world.services.clone());
+
+        let error = source.save(&login()).await.unwrap_err();
+
+        assert_eq!(error.code().as_str(), "store_unavailable");
+    }
+
+    #[tokio::test]
+    async fn the_cookie_holds_only_the_id() {
+        let stored = stored().await;
+
+        assert!(stored.cookies[0].as_bytes().len() < 200);
+    }
+
+    #[tokio::test]
+    async fn the_end_deletes_the_record() {
+        let stored = stored().await;
+        let session = stored.load().await.unwrap();
+
+        stored.source.end(session).await.unwrap();
+
+        let id = "s1".parse().unwrap();
+        assert!(stored.store.read(&id).await.unwrap().is_none());
     }
 
     #[tokio::test]
@@ -537,6 +647,22 @@ async fn a_shared_session_is_copied_to_the_cookie_of_the_application() {
 }
 
 #[tokio::test]
+async fn a_shared_session_without_an_end_is_a_browser_cookie() {
+    let endless = r#"{"session_id":"s","project_id":"abc","user_id":"ada","user":{"identifier":"ada@example.com","identifier_property":"email","display":"Ada"}}"#;
+
+    let (session, cookies) = fresh(Zitadel::answering(200, endless).hosted(), SHARED, "tok")
+        .await
+        .unwrap();
+
+    assert!(session.is_some());
+    assert_eq!(cookies.len(), 1);
+    assert_eq!(
+        cookies[0].to_str().unwrap(),
+        format!("{OWN}=tok; Path=/; HttpOnly; SameSite=Lax; Secure")
+    );
+}
+
+#[tokio::test]
 async fn only_a_refused_shared_cookie_is_cleared() {
     let (_, cookies) = fresh(Zitadel::answering(401, "{}").hosted(), SHARED, "dead")
         .await
@@ -587,6 +713,7 @@ fn the_cookie_name_follows_the_request() {
         ("app.example.com", "", false, OWN),
         ("localhost:3000", "https", false, "zitadel_session_abc"),
         ("localhost:3000", "https", true, OWN),
+        ("127.0.0.2:3000", "", false, OWN),
     ];
     for (host, proto, trust, wanted) in cases {
         let mut hosted = Zitadel::live().hosted().per_request_origin();
