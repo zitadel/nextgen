@@ -81,7 +81,7 @@ final class MetadataTest extends AuthTestCase
                 'token_endpoint' => 'https://zitadel.example.com//oauth/v2/token',
                 'jwks_uri' => 'https://zitadel.example.com//oauth/v2/keys',
             ],
-            'error' => 'config_invalid',
+            'error' => 'issuer_mismatch',
         ],
         [
             'name' => 'trailing slash in the configured issuer',
