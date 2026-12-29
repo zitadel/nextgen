@@ -28,17 +28,23 @@ final class QuestionTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function askURLCases(): iterable
     {
-        yield 'asks on a page and accepts once' => [static fn(self $t) => $t->asksTheUserOnAPageAndAcceptsTheAnswerOnce()];
+        yield 'asks with a link, and takes the answer of that user once' => [static fn(self $t) => $t->asksTheUserOnAPageAndAcceptsTheAnswerOnce()];
+        yield 'refuses another user, a changed link and an old question' => [static fn(self $t) => $t->refusesAnotherUserAChangedLinkAndAnOldQuestion()];
         yield 'a question it did not make' => [static fn(self $t) => $t->refusesAQuestionThatItDidNotMake()];
         yield 'an old question is refused' => [static fn(self $t) => $t->refusesAnOldQuestion()];
         yield 'completes only a question' => [static fn(self $t) => $t->completesOnlyAQuestion()];
         yield 'an empty message' => [static fn(self $t) => $t->refusesTheQuestion('/confirm', '', 600)];
         yield 'a life past one hour' => [static fn(self $t) => $t->refusesTheQuestion('/confirm', 'Confirm the deletion.', 3601)];
-        yield 'an answer under one issuer does not answer another' => [static fn(self $t) => $t->answerUnderOneIssuerDoesNotAnswerTheOther()];
+        yield 'keeps the answer of one issuer from answering the other' => [static fn(self $t) => $t->answerUnderOneIssuerDoesNotAnswerTheOther()];
         foreach (self::bad() as $name => $row) {
             yield 'path: ' . self::named($name, $row) => [static fn(self $t) => $t->allowsOnlyALocalPath(...$row)];
         }
-        yield 'consent on the login server asks the user' => [static fn(self $t) => $t->asksForConsentOnAnAllowedLink()];
+        yield 'offers the consent page of the login server as a link' => [static fn(self $t) => $t->asksForConsentOnAnAllowedLink()];
+        yield 'offers a link on a listed consent origin' => [static fn(self $t) => $t->offersALinkOnAListedConsentOrigin()];
+        yield 'refuses the link https://other.example.com/consent' => [static fn(self $t) => $t->refusesTheConsentLink('https://other.example.com/consent')];
+        yield 'refuses the link http://consent.example.com/page' => [static fn(self $t) => $t->refusesTheConsentLink('http://consent.example.com/page')];
+        yield 'refuses the link https://user:pass@consent.example.com/page' => [static fn(self $t) => $t->refusesTheConsentLink('https://user:pass@consent.example.com/page')];
+        yield 'refuses a consent origin that is not an https origin' => [static fn(self $t) => $t->refusesAConsentOriginThatIsNotHttps()];
         yield 'consent on another origin is refused' => [static fn(self $t) => $t->refusesAConsentLinkOnAnotherOrigin()];
         yield 'consent without URL mode says nothing of the link' => [static fn(self $t) => $t->refusesConsentWithoutUrlMode()];
     }
@@ -51,6 +57,10 @@ final class QuestionTest extends McpTestCase
         self::assertFalse($asked->answered);
         self::assertStringContainsString($link, json_encode($asked->result(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
 
+    }
+
+    private function offersALinkOnAListedConsentOrigin(): void
+    {
         $listed = 'https://consent.example.com/page';
         $options = new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['https://consent.example.com']);
         $endpoint = new ZitadelMcpEndpoint($this->auth($options), $this->catalog(), new ZitadelResourceUrl(self::URL));
@@ -58,6 +68,23 @@ final class QuestionTest extends McpTestCase
 
         self::assertFalse($offered->answered);
         self::assertStringContainsString($listed, json_encode($offered->result(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    private function refusesTheConsentLink(string $consent): void
+    {
+        $options = new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['https://consent.example.com']);
+        $endpoint = new ZitadelMcpEndpoint($this->auth($options), $this->catalog(), new ZitadelResourceUrl(self::URL));
+
+        $this->throws(ZitadelServerRefusedException::class, fn() => $endpoint->askConsent($this->context('u', true), new ZitadelServerRefusedException('refused', consentUrl: $consent)));
+    }
+
+    private function refusesAConsentOriginThatIsNotHttps(): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => new ZitadelMcpEndpoint(
+            $this->auth(new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['http://consent.example.com'])),
+            $this->catalog(),
+            new ZitadelResourceUrl(self::URL),
+        ));
     }
 
     private function refusesAConsentLinkOnAnotherOrigin(): void
@@ -123,6 +150,22 @@ final class QuestionTest extends McpTestCase
 
         self::assertFalse($other->askUrl($context, $question)->answered);
         self::assertTrue($endpoint->askUrl($context, $question)->answered);
+    }
+
+    private function refusesAnotherUserAChangedLinkAndAnOldQuestion(): void
+    {
+        $endpoint = $this->endpoint();
+        $context = $this->context('u');
+        $asked = $endpoint->askUrl($context, new ZitadelUrlQuestion('/confirm', 'Confirm the deletion.'));
+        $json = json_encode($asked->result(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        self::assertSame(1, preg_match('#https://mcp\.example\.com/confirm\?question=([A-Za-z0-9_-]+)#', $json, $match));
+        $question = $match[1] ?? '';
+
+        $this->throws(ZitadelPermissionMissingException::class, fn() => $endpoint->urlAnswer($this->request(query: ['question' => $question])->withAttribute(ZitadelUserSession::class, $this->session('eve'))));
+        $this->throws(ZitadelCallbackInvalidException::class, fn() => $endpoint->urlAnswer($this->request(query: ['question' => $question . 'x'])->withAttribute(ZitadelUserSession::class, $this->session('u'))));
+
+        $this->clock->advance(601);
+        $this->throws(ZitadelCallbackInvalidException::class, fn() => $endpoint->urlAnswer($this->request(query: ['question' => $question])->withAttribute(ZitadelUserSession::class, $this->session('u'))));
     }
 
     private function refusesAQuestionThatItDidNotMake(): void
