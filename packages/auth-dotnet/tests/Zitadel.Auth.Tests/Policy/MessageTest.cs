@@ -100,9 +100,6 @@ public class MessageTest
     }
 
     [Fact]
-    public void ABatchIsReadHere()
-    {
-        // A batch is read here and refused by the endpoint, where Node refuses it while parsing.
-        Assert.IsType<JsonArray>(Read("""[{"method":"ping"}]"""));
-    }
+    public void ABatchIsRefusedWhileParsing() =>
+        Assert.Throws<JsonException>(() => Read("""[{"method":"ping"}]"""));
 }

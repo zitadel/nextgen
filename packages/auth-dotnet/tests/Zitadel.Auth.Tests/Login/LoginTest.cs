@@ -7,12 +7,10 @@ public class LoginTest
     public class AClientIdIsNeededToLogIn
     {
         [Fact]
-        public async Task RefusesToStartWithoutOne()
+        public void RefusesWebSettingsWithoutOne()
         {
             var issuer = new ZitadelFakeIssuer();
-            var auth = new ZitadelAuth(issuer.Config() with { ClientId = null }, issuer.Options());
-            var error = await CodeAsync("config_invalid", () => auth.Login.StartAsync());
-            Assert.Equal("clientId", error.Field);
+            Support.Field("clientId", () => new ZitadelAuth(issuer.Config() with { ClientId = null }, issuer.Options()));
         }
     }
 

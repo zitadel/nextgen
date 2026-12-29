@@ -23,7 +23,7 @@ public class AspNetCoreTest
         var app = builder.Build();
         routes(app);
         await app.StartAsync();
-        return (app, new HttpClient { BaseAddress = new Uri(app.Urls.First()) });
+        return (app, new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(app.Urls.First()) });
     }
 
     [Fact]

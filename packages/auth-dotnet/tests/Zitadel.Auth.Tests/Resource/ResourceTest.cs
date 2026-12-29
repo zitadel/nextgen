@@ -498,7 +498,7 @@ public class ResourceTest
     public async Task AnApiVerifiesTokensWithoutAClientId()
     {
         var issuer = new ZitadelFakeIssuer();
-        var auth = new ZitadelAuth(issuer.Config() with { ClientId = null }, issuer.Options());
+        var auth = new ZitadelAuth(issuer.Config() with { ClientId = null, RedirectUrl = null, Secrets = null, Lifetime = null }, issuer.Options());
         var resource = auth.Resource(ZitadelResourceUrl.From(Address), audiences: [ZitadelAudience.From(issuer.ClientId)]);
 
         var principal = await resource.VerifyAsync(ZitadelAccessToken.From(await issuer.TokenAsync()));

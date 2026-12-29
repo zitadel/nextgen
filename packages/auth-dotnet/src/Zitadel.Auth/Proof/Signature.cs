@@ -175,7 +175,8 @@ internal static partial class HttpSignatures
         {
             var at = item.IndexOf('=');
             if (at < 0) return null;
-            parameters[item[..at]] = Unquote(item[(at + 1)..]) ?? item[(at + 1)..];
+            var value = item[(at + 1)..];
+            parameters[item[..at]] = item[..at] is "created" or "expires" ? value : Unquote(value) ?? value;
         }
         return (raw, names, parameters);
     }

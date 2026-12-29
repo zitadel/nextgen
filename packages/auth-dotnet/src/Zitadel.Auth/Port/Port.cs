@@ -334,15 +334,14 @@ public sealed class ZitadelServices
     internal static async Task<string> ReadBoundedAsync(HttpContent content, CancellationToken cancellationToken)
     {
         const int max = 1024 * 1024;
-        await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var buffer = new MemoryStream();
-        var chunk = new byte[8192];
-        int read;
-        while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+        try
         {
-            if (buffer.Length + read > max) throw new IOException("the answer is too large");
-            buffer.Write(chunk, 0, read);
+            await content.LoadIntoBufferAsync(max, cancellationToken).ConfigureAwait(false);
         }
-        return Encoding.UTF8.GetString(buffer.ToArray());
+        catch (HttpRequestException)
+        {
+            throw new IOException("the answer is too large");
+        }
+        return Encoding.UTF8.GetString(await content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false));
     }
 }

@@ -79,7 +79,7 @@ public sealed record ZitadelAuthConfig
         ZitadelIssuer.From(Issuer ?? "");
         var hosted = IsHosted;
         if (hosted && ProjectSecret is null) throw ZitadelAuthException.Config("projectSecret");
-        if (!hosted && !string.IsNullOrEmpty(ClientId)) ZitadelClientId.From(ClientId);
+        if (!hosted && ClientId is not null) ZitadelClientId.From(ClientId);
         var loginPath = string.IsNullOrEmpty(LoginPath) ? DefaultLoginPath : LoginPath;
         if (LocalPath(loginPath) is null) throw ZitadelAuthException.Config("loginPath");
         SignIn?.Check();
@@ -87,6 +87,7 @@ public sealed record ZitadelAuthConfig
         if (RedirectUrl is not null && (!ZitadelServerMetadata.IsSecureUrl(RedirectUrl) || RedirectUrl.Contains('#'))) throw ZitadelAuthException.Config("redirectUrl");
         if (!hosted && (RedirectUrl is not null || Secrets is not null || Lifetime is not null))
         {
+            if (ClientId is null) throw ZitadelAuthException.Config("clientId");
             if (RedirectUrl is null) throw ZitadelAuthException.Config("redirectUrl");
             if (Secrets is not { Count: > 0 } || Secrets.Any(s => Encoding.UTF8.GetByteCount(s.Reveal()) < 32))
                 throw ZitadelAuthException.Config("secrets");
@@ -130,7 +131,7 @@ public sealed record ZitadelAuthConfig
         var config = new ZitadelAuthConfig
         {
             Issuer = Required("ZITADEL_ISSUER"),
-            ClientId = Read("ZITADEL_CLIENT_ID"),
+            ClientId = Read("ZITADEL_CLIENT_ID") is null ? null : Required("ZITADEL_CLIENT_ID"),
             ClientSecret = Read("ZITADEL_CLIENT_SECRET") is null ? null : ZitadelSecret.From(Required("ZITADEL_CLIENT_SECRET")),
         };
         if (new[] { "ZITADEL_REDIRECT_URL", "ZITADEL_SECRET", "ZITADEL_SESSION_IDLE", "ZITADEL_SESSION_MAX" }.Any(n => Read(n) is not null))

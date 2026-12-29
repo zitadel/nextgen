@@ -46,6 +46,18 @@ internal static class Protocol
     /// <summary>Throws <see cref="JsonException"/> for repeated or re-cased keys and for numbers that lose digits.</summary>
     public static JsonNode? ParseStrict(byte[] body)
     {
+        try
+        {
+            return ParseChecked(body);
+        }
+        catch (JsonException error) when (error.GetType() != typeof(JsonException))
+        {
+            throw new JsonException(error.Message, error);
+        }
+    }
+
+    private static JsonNode? ParseChecked(byte[] body)
+    {
         var text = new UTF8Encoding(false, true).GetString(body);
         var bytes = Encoding.UTF8.GetBytes(text.TrimStart('\uFEFF'));
         var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { MaxDepth = MaxDepth });
@@ -111,8 +123,6 @@ internal static class Protocol
             return o;
         }
         if (message is null) throw new JsonException("not a message");
-        // A batch is refused by the endpoint itself.
-        if (message is JsonArray) return;
         var top = Members(message, "method");
         var read = Members(top["params"], "name", "uri", "taskId");
         Members(read["arguments"]);
