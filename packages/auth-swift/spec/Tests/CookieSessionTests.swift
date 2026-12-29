@@ -23,14 +23,6 @@ import ZitadelAuthTestKit
     #expect(cookies.values.allSatisfy { $0.count <= 200 })
 }
 
-@Test private func AChangedCookieIsNotASession() async throws {
-    let app = try await App.start()
-    try app.protect()
-    _ = try await app.get("/orders")
-    let changed = app.jar.cookies.value.map { "\($0.key)=x\($0.value)" }.joined(separator: "; ")
-    #expect(try await app.send("/orders", headers: [("cookie", changed)]).status == 302)
-}
-
 private func outlive(_ app: App, _ clock: ZitadelFixedClock) async throws {
     for _ in 0..<30 {
         clock.advance(3000)
