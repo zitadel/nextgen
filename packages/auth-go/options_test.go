@@ -22,9 +22,9 @@ func TestRefusesMissingParts(t *testing.T) {
 	t.Parallel()
 	cfg := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
 	for name, option := range map[string]auth.ZitadelOption{
-		"a logout receiver without a handler": auth.WithLogoutReceiver("/logout-messages", nil),
+		"a logout receiver without a handler":       auth.WithLogoutReceiver("/logout-messages", nil),
 		"a receiver path that no request can match": auth.WithLogoutReceiver("{name}", http.NotFoundHandler()),
-		"a nil decorator":                     auth.WithDecorator(nil),
+		"a nil decorator":                           auth.WithDecorator(nil),
 	} {
 		if _, err := auth.New(cfg, option); !errors.Is(err, auth.ErrConfigInvalid) {
 			t.Error(name, err)
@@ -76,10 +76,10 @@ func TestRefusesDPoPKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, options := range map[string][]auth.ZitadelOption{
-		"no key":     {auth.WithDPoP(nil)},
-		"ES384":      {auth.WithDPoP(signer(elliptic.P384(), jose.ES384))},
+		"no key":       {auth.WithDPoP(nil)},
+		"ES384":        {auth.WithDPoP(signer(elliptic.P384(), jose.ES384))},
 		"an RS256 key": {auth.WithDPoP(rs256)},
-		"two proofs": {auth.WithDPoP(good), auth.WithProofSender(sender)},
+		"two proofs":   {auth.WithDPoP(good), auth.WithProofSender(sender)},
 	} {
 		if _, err := auth.New(cfg, options...); !errors.Is(err, auth.ErrConfigInvalid) {
 			t.Error(name, err)
