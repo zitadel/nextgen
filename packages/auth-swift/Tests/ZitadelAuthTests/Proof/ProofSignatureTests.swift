@@ -34,7 +34,7 @@ private func code(
     await errorCode { _ = try await checker.check(request, claims: claims) }
 }
 
-@Test private func ABoundTokenNeedsTheKeyOfTheSignature() async throws {
+@Test private func AcceptsABoundTokenOnlyFromTheKeyThatItIsBoundTo() async throws {
     let check = try checker()
     let jkt = try ZitadelThumbprint.of(try signer.publicKey())
     #expect(check.bindsKey)
@@ -45,7 +45,7 @@ private func code(
     }
 }
 
-@Test private func AReplayAtTheLastMomentIsRefused() async throws {
+@Test private func RemembersASignatureUntilAfterTheEndOfItsWindow() async throws {
     let moving = frozen(time - 60)
     let check = try checker(moving)
     let request = try await prove()
@@ -72,7 +72,7 @@ private func secondForm(_ header: String) throws -> String {
     return "sig1=:\(Data(bytes[..<32] + other).base64EncodedString()):"
 }
 
-@Test private func ASecondFormOfTheSignatureIsStillAReplay() async throws {
+@Test private func RefusesAUsedRequestThatHasTheSecondFormOfItsSignature() async throws {
     let check = try checker(replay: ZitadelReplayGuard(try ZitadelMemoryCache()))
     let request = try await prove()
     var again = request
@@ -245,6 +245,10 @@ private func signedWith(_ names: [String], _ headers: [String: String]) async th
     }
 
     // The time is digits only: a fraction is refused before the signature is checked.
+    @Test func acceptsDigits() async throws {
+        #expect(await code(try checker(), try await prove("GET", body: "")) == nil)
+    }
+
     @Test func refusesATimeThatIsNotDigits() async throws {
         let digits = Int(time)
         let forms = [
