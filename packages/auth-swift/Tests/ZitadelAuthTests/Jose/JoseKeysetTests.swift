@@ -82,12 +82,11 @@ private func code(_ set: ZitadelKeySet, _ keyId: String? = nil) async -> String?
     }
 
     @Test(arguments: [(599.0, 1), (601.0, 2)])
-    func readsKnownKeysAgain(_ seconds: Double, _ reads: Int) async throws {
+    func readsKnownKeysAgainSecondsLaterReads(_ seconds: Double, _ reads: Int) async throws {
         let setup = try Setup()
         _ = try await setup.set.keys("key-1")
         setup.clock.advance(seconds)
         _ = try await setup.set.keys("key-1")
-        // The read that renews known keys runs behind the answer.
         for _ in 0..<100 where await setup.server.requests < reads { try await Task.sleep(for: .milliseconds(10)) }
         #expect(await setup.server.requests == reads)
     }
@@ -125,7 +124,7 @@ private func code(_ set: ZitadelKeySet, _ keyId: String? = nil) async -> String?
         #expect(try await second.keys("new").compactMap(\.keyId?.value) == ["new"])
     }
 
-    @Test func readsTheServerForAKeyThatALoadFromTheCacheDoesNotHave() async throws {
+    @Test func readsTheServerForAKeyThatTheSharedCacheDoesNotHave() async throws {
         let (server, services) = try shared()
         _ = try await ZitadelKeySet(url: address, services: services).keys("old")
         await server.publish(["old", "new"])
@@ -138,7 +137,7 @@ private func code(_ set: ZitadelKeySet, _ keyId: String? = nil) async -> String?
     }
 }
 
-@Test private func KeySetLoad() async {
+@Test private func GivesServerUnavailableWhenTheServerCannotBeReached() async {
     let http = ZitadelClosureHttpClient { _ in throw URLError(.cannotConnectToHost) }
     let set = ZitadelKeySet(url: "https://unreachable.example/keys", services: ZitadelServices(http: http))
     #expect(await code(set) == "server_unavailable")
@@ -208,7 +207,7 @@ private func withOps(_ kid: String, _ operation: String?) throws -> ZitadelJSON 
         #expect(try await set.keys().compactMap(\.keyId?.value) == ["yes", "plain"])
     }
 
-    @Test func usesKeysFor24HoursAfterTheirFetch() async throws {
+    @Test func usesTheKeysFor24HoursAfterTheirFetchAlsoFromTheSharedCache() async throws {
         let server = try Server()
         let clock = ZitadelFixedClock()
         let shared = services(server, clock: clock, cache: try ZitadelMemoryCache())
@@ -301,7 +300,8 @@ private struct DownCache: ZitadelCache {
     }
 }
 
-@Test private func keysAreReadWithAFailingCache() async throws {
+@Test private func readsTheKeysFromTheServer() async throws {
     let set = ZitadelKeySet(url: "https://a.example/keys", services: services(try Server(), cache: DownCache()))
     #expect(await code(set, "key-1") == nil)
+    #expect(try await set.keys("key-1").count == 1)
 }
