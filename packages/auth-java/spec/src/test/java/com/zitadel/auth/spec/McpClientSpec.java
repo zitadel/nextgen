@@ -15,7 +15,7 @@ import java.util.List;
 
 class McpClientSpec {
     @Test
-    void anAgentLogsInBeforeItCallsAnMcpServer() {
+    void logsInAndReachesAProtectedServer() {
         App a = app("zitadel", ZitadelAuthOptions.builder().allowedPrivateHosts(List.of("localhost")));
         var address = ZitadelResourceUrl.of(McpServerSpec.serve(a));
         var client = new ZitadelMcpClient(a.auth, new ZitadelMcpClient.Options().appClientServers(a.url));
@@ -28,7 +28,7 @@ class McpClientSpec {
     }
 
     @Test
-    void anAgentDoesNotCallALoginServerOnAPrivateAddress() {
+    void refusesAServerWithAPrivateAddress() {
         App a = app("zitadel");
         var address = ZitadelResourceUrl.of(McpServerSpec.serve(a));
         var client = new ZitadelMcpClient(a.auth, new ZitadelMcpClient.Options().appClientServers(a.url));
