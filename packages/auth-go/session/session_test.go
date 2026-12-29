@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -228,5 +229,82 @@ func TestTheGrantedScopesOfASessionAreThoseOfItsPrincipal(t *testing.T) {
 	p, err := s.Principal(dialect.NewV4())
 	if err != nil || !p.HasScope("orders:read") || p.HasScope("orders:write") {
 		t.Fatal(p.Scopes(), err)
+	}
+}
+
+func TestAServerThatIsDownKeepsTheSession(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	w.answer = func(rw http.ResponseWriter) { rw.WriteHeader(503) }
+	sessions := session.NewSessions(c, renewer(t, w), w.clock, nil)
+	at := w.now
+	cookies, _ := c.Save(t.Context(), login(w))
+	w.now = at.Add(10*time.Minute - time.Second)
+	s, found, _, err := sessions.Fresh(request(cookies))
+	if err != nil || !found {
+		t.Fatal(found, err)
+	}
+	if token, err := s.AccessToken(); err != nil || token.Reveal() != "access-old" {
+		t.Fatal(token.Reveal(), err)
+	}
+	w.now = at.Add(10*time.Minute + 20*time.Second)
+	s, found, _, err = sessions.Fresh(request(cookies))
+	if err != nil || !found {
+		t.Fatal(found, err)
+	}
+	if _, err := s.AccessToken(); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Fatal(err)
+	}
+}
+
+func TestAStoredSessionRenewsOnceForParallelRequests(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c, err := session.NewStored(session.NewMemoryStore(), sealer(t), lifetime, w.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	calls := 0
+	w.answer = func(rw http.ResponseWriter) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+		fmt.Fprint(rw, `{"access_token":"access-new","token_type":"Bearer","expires_in":600,"refresh_token":"refresh-new"}`)
+	}
+	sessions := session.NewSessions(c, renewer(t, w), w.clock, nil)
+	cookies, _ := c.Save(t.Context(), login(w))
+	w.now = w.now.Add(10 * time.Minute)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _, _, _ = sessions.Fresh(request(cookies))
+		}()
+	}
+	wg.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if calls != 1 {
+		t.Fatal(calls)
+	}
+	after, found, err := sessions.Load(request(cookies))
+	if err != nil || !found || after.Tokens.RefreshToken.Reveal() != "refresh-new" {
+		t.Fatal(found, err)
+	}
+}
+
+func TestLoadDoesNotRenew(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	w.answer = func(http.ResponseWriter) { t.Error("a load asked for a renewal") }
+	sessions := session.NewSessions(c, renewer(t, w), w.clock, nil)
+	cookies, _ := c.Save(t.Context(), login(w))
+	w.now = w.now.Add(10*time.Minute + time.Second)
+	if _, _, err := sessions.Load(request(cookies)); err != nil {
+		t.Fatal(err)
 	}
 }
