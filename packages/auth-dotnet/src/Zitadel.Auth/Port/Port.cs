@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -261,6 +262,17 @@ internal sealed class CountedCache(IZitadelCache inner) : IZitadelCache
     }
 }
 
+/// <summary>Asks for HTTP/2 over TLS, and accepts HTTP/1.1 from a server that does not speak it.</summary>
+internal sealed class Http2Negotiation(HttpMessageHandler inner) : DelegatingHandler(inner)
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        request.Version = HttpVersion.Version20;
+        request.VersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
+        return base.SendAsync(request, cancellationToken);
+    }
+}
+
 /// <summary>The parts that reach the outside world. Every part has a default.</summary>
 public sealed class ZitadelServices
 {
@@ -270,7 +282,7 @@ public sealed class ZitadelServices
         Clock = clock ?? SystemClock.Instance;
         Random = random ?? SystemRandom.Instance;
         // A redirect is never followed: it could carry a token or a secret to another host.
-        Http = new HttpMessageInvoker(NoRedirects(http ?? new SocketsHttpHandler { UseCookies = false }), http is null);
+        Http = new HttpMessageInvoker(NoRedirects(http ?? new Http2Negotiation(new SocketsHttpHandler { UseCookies = false })), http is null);
         Cache = cache as CountedCache ?? (IZitadelCache)new CountedCache(cache ?? new ZitadelMemoryCache(clock: Clock));
         Locker = locker ?? new ZitadelMemoryLocker();
         Timeout = timeout ?? TimeSpan.FromSeconds(10);

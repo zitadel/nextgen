@@ -1,7 +1,24 @@
+using System.Net;
+
 namespace Zitadel.Auth.Tests;
 
 public class PortTest
 {
+    [Fact]
+    public async Task DefaultClientAsksForHttp2AndAcceptsOlderVersions()
+    {
+        HttpRequestMessage? seen = null;
+        using var invoker = new HttpMessageInvoker(new Http2Negotiation(new Stub(request =>
+        {
+            seen = request;
+            return Task.FromResult(new HttpResponseMessage());
+        })));
+        using var request = Support.Get("https://issuer.example/token");
+        await invoker.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpVersion.Version20, seen!.Version);
+        Assert.Equal(HttpVersionPolicy.RequestVersionOrLower, seen.VersionPolicy);
+    }
+
     private static readonly TimeSpan Ten = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan Five = TimeSpan.FromSeconds(5);
 

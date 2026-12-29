@@ -83,7 +83,7 @@ public sealed class ZitadelMcpClient
             new ZitadelFixedRegistration(ZitadelIssuer.From(auth.Config.Issuer), ZitadelClientId.From(auth.Config.ClientId ?? ""), auth.Credential),
         ];
         _sealer = new(auth.Config.Secrets ?? [ZitadelSecret.From(Base64Url.Encode(RandomNumberGenerator.GetBytes(32)))]);
-        _checked = new(ZitadelAddresses.CheckedHandler());
+        _checked = new(new Http2Negotiation(ZitadelAddresses.CheckedHandler()));
         var services = auth.Services;
         _services = new ZitadelServices(new Guarded(this), services.Clock, services.Random, services.Cache, services.Locker, services.Timeout);
     }
