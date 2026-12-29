@@ -155,18 +155,6 @@ class RedirectTest {
                 ZitadelAuthOptions.builder().http(new ZitadelScriptedTransport()).sessionSource(source).build());
     }
 
-    private final ZitadelSealer sealer = new ZitadelSealer(List.of(ZitadelSecret.of("a".repeat(32))));
-    private final ZitadelFixedClock clock = new ZitadelFixedClock(10_000);
-    private final ZitadelAttemptCookie attempts = new ZitadelAttemptCookie(sealer, clock, true);
-
-    private static ZitadelLoginAttempt attempt(String state, ZitadelAssurance assurance) {
-        return new ZitadelLoginAttempt(state, "n", "v", "/", 10_000, null, assurance, null, null, null);
-    }
-
-    private static ZitadelHttpRequest holding(String cookie) {
-        return ZitadelHttpRequest.get(CALLBACK).withHeader("cookie", cookie.split(";")[0]);
-    }
-
     private static List<ZitadelLoginAttempt> read(String secret, Map<String, Object> payload) {
         var sealer = new ZitadelSealer(List.of(ZitadelSecret.of(secret)));
         var clock = new ZitadelFixedClock(((Number) payload.get("now")).longValue());

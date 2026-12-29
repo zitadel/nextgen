@@ -97,7 +97,7 @@ class SealerTest {
 
     @Test
     void refusesTheSecrets() {
-        var field = (java.util.function.Function<java.util.function.Executable, String>) run ->
+        var field = (java.util.function.Function<org.junit.jupiter.api.function.Executable, String>) run ->
                 assertThrows(ZitadelAuthException.class, run).field();
         assertEquals("secrets", field.apply(() -> new ZitadelSealer(List.of())));
         assertEquals("secrets", field.apply(() -> new ZitadelSealer(List.of(ZitadelSecret.of("short")))));
