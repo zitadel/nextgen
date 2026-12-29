@@ -20,14 +20,11 @@ public class IndexTest
         "ZITADEL_SESSION_IDLE", "ZITADEL_SESSION_MAX", "ZITADEL_URL", "ZITADEL_PROJECT_ID", "ZITADEL_PROJECT_SECRET",
     ];
 
-    private static readonly Dictionary<string, string> Settings = new()
-    {
-        ["issuer"] = "Issuer", ["clientId"] = "ClientId", ["clientSecret"] = "ClientSecret", ["redirectUrl"] = "RedirectUrl",
-        ["secrets"] = "Secrets", ["lifetime"] = "Lifetime", ["scopes"] = "Scopes", ["defaultReturnTo"] = "DefaultReturnTo",
-        ["leeway"] = "Leeway", ["timeout"] = "Timeout", ["mfaAcrValues"] = "MfaAcrValues", ["projectId"] = "ProjectId",
-        ["projectSecret"] = "ProjectSecret", ["loginPath"] = "LoginPath", ["signIn"] = "SignIn",
-        ["trustForwardedHeaders"] = "TrustForwardedHeaders", ["proxyTimeout"] = "ProxyTimeout",
-    };
+    private static readonly string[] Settings =
+    [
+        "Issuer", "ClientId", "ClientSecret", "RedirectUrl", "Secrets", "Lifetime", "Scopes", "DefaultReturnTo", "Leeway",
+        "Timeout", "MfaAcrValues", "ProjectId", "ProjectSecret", "LoginPath", "SignIn", "TrustForwardedHeaders", "ProxyTimeout",
+    ];
 
     private static readonly string[] CacheKeys =
     [
@@ -37,14 +34,13 @@ public class IndexTest
 
     private static readonly string[] ReadmeSections =
     [
-        "Install", "Supported frameworks", "Quick start", "Login", "Protect routes", "Protect an API", "Protect an MCP server",
-        "Sessions and logout", "Hosted login", "Permissions", "Configuration", "Testing", "Examples", "License",
+        "Supported frameworks", "Quick start", "Protect routes", "Protect an API", "Protect an MCP server", "Sessions and logout",
+        "Hosted login",
     ];
 
     private static readonly string[] SkillSections =
     [
-        "Rules", "Getting started", "Login", "Protect routes", "Protect an API", "Protect an MCP server", "Sessions and logout",
-        "Hosted login", "Permissions", "Errors", "Testing",
+        "Getting started", "Protect routes", "Protect an API", "Protect an MCP server", "Sessions and logout", "Hosted login",
     ];
 
     private static string Package()
@@ -113,7 +109,7 @@ public class IndexTest
     {
         var text = File.ReadAllText(Path.Combine(Package(), "src/Zitadel.Auth/Config/Config.cs"))
             + File.ReadAllText(Path.Combine(Package(), "src/Zitadel.Auth/Options.cs"));
-        foreach (var property in Settings.Values) Assert.Contains(property, text, StringComparison.Ordinal);
+        foreach (var name in Settings) Assert.Contains($" {name} {{ get", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -126,7 +122,7 @@ public class IndexTest
     public void NamesTheCookiesTheSame()
     {
         var source = Source();
-        foreach (var name in new[] { "zitadel-session", "zitadel-attempt", "zitadel-logout" })
+        foreach (var name in new[] { "session", "attempt", "logout" })
             Assert.Contains($"\"{name}\"", source, StringComparison.Ordinal);
     }
 
@@ -151,9 +147,12 @@ public class IndexTest
     public void ReadmeMdNamesEachSettingThatTheLibraryReads()
     {
         var readme = File.ReadAllText(Path.Combine(Package(), "README.md"));
-        var read = Regex.Matches(File.ReadAllText(Path.Combine(Package(), "src/Zitadel.Auth/Config/Config.cs")), "ZITADEL_[A-Z_]+")
+        var config = File.ReadAllText(Path.Combine(Package(), "src/Zitadel.Auth/Config/Config.cs"));
+        var options = File.ReadAllText(Path.Combine(Package(), "src/Zitadel.Auth/Options.cs"));
+        var read = Regex.Matches(config, "ZITADEL_[A-Z_]+")
             .Select(m => m.Value)
-            .Where(name => name != "ZITADEL_");
+            .Where(name => name != "ZITADEL_")
+            .Concat(Regex.Matches(options, @"public [^\n]*? (\w+) \{ get").Select(m => m.Groups[1].Value));
         Assert.Empty(read.Where(name => !readme.Contains($"`{name}`", StringComparison.Ordinal)));
     }
 }

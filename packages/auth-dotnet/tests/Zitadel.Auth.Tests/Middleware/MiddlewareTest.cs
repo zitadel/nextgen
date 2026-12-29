@@ -262,7 +262,7 @@ public class MiddlewareTest
         new(world.Issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, world.Issuer.Options());
 
     [Fact]
-    public async Task DoesNotTakeTheCallerOfThisOne()
+    public async Task RefusesTwoInstancesThatFindDifferentCallers()
     {
         var world = await World.StartAsync();
         var request = Get("/orders", ("cookie", world.Cookie));
