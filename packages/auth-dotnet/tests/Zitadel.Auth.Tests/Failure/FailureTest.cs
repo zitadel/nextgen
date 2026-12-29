@@ -391,6 +391,14 @@ public class FailureTest
     }
 
     [Fact]
+    public void CodesAreTheContractCodes()
+    {
+        var codes = typeof(ZitadelErrorCode).GetFields().Select(f => (string)f.GetRawConstantValue()!).Order();
+        var contract = ErrorsData["codes"]!.AsArray().Select(one => one!["code"].Text()).Order();
+        Assert.Equal(contract, codes);
+    }
+
+    [Fact]
     public void CodeOf()
     {
         Exception error = new ZitadelAuthException("login_refused");
