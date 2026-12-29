@@ -1,6 +1,8 @@
 use crate::dialect::{ZitadelDialect, ZitadelPrincipal, ZitadelV4Dialect};
 use crate::failure::{Result, ZitadelAuthError};
-use crate::guard::{Approved, ZitadelProceed, ZitadelRefuse, owner_of};
+use crate::guard::{
+    Approved, ZitadelProceed, ZitadelRefuse, another_than_earlier, keep_session_caller, owner_of,
+};
 use crate::identifier::{ZitadelResourceUrl, ZitadelTeamId};
 use crate::login::{ZitadelLogin, ZitadelLoginStartOptions, ZitadelRedirect};
 use crate::logout::{ZitadelLogout, ZitadelLogoutReceiver, ZitadelLogoutStartOptions};
@@ -116,10 +118,7 @@ where
                         session: Some(renewed.session.clone()),
                         ..ZitadelProceed::default()
                     };
-                    let another = parts
-                        .extensions
-                        .get::<Approved>()
-                        .and_then(|earlier| checked.another_caller(&earlier.0));
+                    let another = another_than_earlier(&parts.extensions, &checked);
                     // In the minute after expiry another server can still be renewing.
                     let refused = if matches!(token, Err(ZitadelAuthError::TryAgain)) {
                         Some(ZitadelRefuse::from(ZitadelAuthError::TryAgain))
@@ -130,14 +129,8 @@ where
                         let refuse = with_cookies(refuse, renewed.cookies);
                         return Ok(refuse);
                     }
-                    if let Some(principal) = found {
-                        if parts.extensions.get::<Approved>().is_none() {
-                            parts
-                                .extensions
-                                .insert(Approved(principal.clone(), Some(own)));
-                        }
-                        parts.extensions.insert(principal);
-                    }
+                    let user = &renewed.session.user_id;
+                    keep_session_caller(&mut parts.extensions, found, user, own);
                     parts.extensions.insert(renewed.session);
                     renewed.cookies
                 }

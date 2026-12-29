@@ -951,6 +951,22 @@ async fn refuses_a_session_of_another_user_behind_the_guards_of_two_instances() 
 }
 
 #[tokio::test]
+async fn refuses_a_token_of_another_user_behind_a_session_without_a_principal() {
+    let mut app = App::new(false);
+    app.log_in().await;
+    app.auth = ZitadelAuth::builder(app.auth.config().clone())
+        .http_client(Failing(app.issuer.clone(), 500))
+        .clock(app.clock.clone())
+        .build()
+        .unwrap();
+    app.clock.advance(Duration::from_secs(3700));
+    let resource = api(&app.auth).into_layer().layer(Who);
+    let service = app.auth.session_middleware().unwrap().layer(resource);
+
+    assert_eq!(status_of(&app, service).await, 403);
+}
+
+#[tokio::test]
 async fn refuses_a_session_of_another_user_behind_a_resource_guard() {
     let mut app = App::new(false);
     app.log_in().await;

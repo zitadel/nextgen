@@ -18,6 +18,7 @@ use zitadel_auth::failure::ZitadelAuthError;
 use zitadel_auth::guard::{
     ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, ZitadelRefuse,
 };
+use zitadel_auth::identifier::ZitadelUserId;
 use zitadel_auth::port::ZitadelBody;
 use zitadel_auth::session::{ZitadelSessions, ZitadelUserSession};
 
@@ -78,6 +79,9 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
 
 /// The caller that an earlier guard of the request approved.
 struct Approved(ZitadelPrincipal, Option<usize>);
+
+/// The user of a session that named no caller.
+struct SessionUser(ZitadelUserId);
 
 /// The instance of the last guard that let the request on.
 #[derive(Clone, Copy)]
@@ -285,10 +289,15 @@ where
             match guard.decide(seen).await {
                 ZitadelGuardResult::Proceed(proceed) => {
                     // Guards that run after each other are one chain, so they approve one caller.
-                    let another = request
-                        .extensions()
-                        .get::<Approved>()
-                        .and_then(|earlier| proceed.another_caller(&earlier.0));
+                    let another = {
+                        let extensions = request.extensions();
+                        match extensions.get::<Approved>() {
+                            Some(earlier) => proceed.another_caller(&earlier.0),
+                            None => extensions
+                                .get::<SessionUser>()
+                                .and_then(|user| proceed.another_user(&user.0)),
+                        }
+                    };
                     if let Some(refuse) = another {
                         let mut answer = refuse.into_response();
                         secure_headers(&secure, answer.headers_mut());
@@ -421,10 +430,15 @@ where
                     let mut checked = ZitadelProceed::default();
                     checked.principal.clone_from(&found);
                     checked.session = Some(renewed.session.clone());
-                    let another = request
-                        .extensions()
-                        .get::<Approved>()
-                        .and_then(|earlier| checked.another_caller(&earlier.0));
+                    let another = {
+                        let extensions = request.extensions();
+                        match extensions.get::<Approved>() {
+                            Some(earlier) => checked.another_caller(&earlier.0),
+                            None => extensions
+                                .get::<SessionUser>()
+                                .and_then(|user| checked.another_user(&user.0)),
+                        }
+                    };
                     // In the minute after expiry another server can still be renewing.
                     let refused = if matches!(token, Err(ZitadelAuthError::TryAgain { .. })) {
                         token.err().map(ZitadelRefuse::from)
@@ -442,6 +456,11 @@ where
                             request.extensions_mut().insert(approved);
                         }
                         request.extensions_mut().insert(principal);
+                    } else if request.extensions().get::<Approved>().is_none()
+                        && request.extensions().get::<SessionUser>().is_none()
+                    {
+                        let user = SessionUser(renewed.session.user_id.clone());
+                        request.extensions_mut().insert(user);
                     }
                     request.extensions_mut().insert(renewed.session);
                     renewed.cookies

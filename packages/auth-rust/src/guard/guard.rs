@@ -1,5 +1,6 @@
 use crate::dialect::ZitadelPrincipal;
 use crate::failure::{ZitadelAuthError, ZitadelChallenge, ZitadelErrorCode, ZitadelProblem};
+use crate::identifier::ZitadelUserId;
 use crate::login::ZitadelRedirect;
 use crate::port::{BoxError, ZitadelBody, read_limited};
 use crate::session::ZitadelUserSession;
@@ -88,6 +89,20 @@ impl ZitadelProceed {
         if same {
             return None;
         }
+        Some(self.refused_caller())
+    }
+
+    /// The refusal of a chain whose session named no caller, when this one is of another user.
+    #[doc(hidden)]
+    pub fn another_user(&self, user: &ZitadelUserId) -> Option<ZitadelRefuse> {
+        let found = self.principal.as_ref().map(ZitadelPrincipal::id);
+        let found = found.or_else(|| self.session.as_ref().map(|s| &s.user_id));
+        found
+            .is_some_and(|found| found != user)
+            .then(|| self.refused_caller())
+    }
+
+    fn refused_caller(&self) -> ZitadelRefuse {
         let error = ZitadelAuthError::permission_missing(Vec::new());
         let mut refuse = ZitadelRefuse::from(error);
         for cookie in &self.cookies {
@@ -95,7 +110,7 @@ impl ZitadelProceed {
                 .headers
                 .append(http::header::SET_COOKIE, cookie.clone());
         }
-        Some(refuse)
+        refuse
     }
 
     /// The cookie of a guard as the answer to this host carries it. It only travels over
@@ -302,12 +317,44 @@ pub(super) fn refused(mut refuse: ZitadelRefuse, cookies: Vec<HeaderValue>) -> Z
 #[derive(Clone)]
 pub(crate) struct Approved(pub(crate) ZitadelPrincipal, pub(crate) Option<usize>);
 
+/// The user of a session that named no caller.
+#[derive(Clone)]
+pub(crate) struct SessionUser(pub(crate) ZitadelUserId);
+
+/// The refusal of a decision for another caller than the request already has.
+pub(crate) fn another_than_earlier(
+    extensions: &http::Extensions,
+    proceed: &ZitadelProceed,
+) -> Option<ZitadelRefuse> {
+    match extensions.get::<Approved>() {
+        Some(earlier) => proceed.another_caller(&earlier.0),
+        None => extensions
+            .get::<SessionUser>()
+            .and_then(|user| proceed.another_user(&user.0)),
+    }
+}
+
+/// Keeps the caller of a session. A session without a principal names it by the user.
+pub(crate) fn keep_session_caller(
+    extensions: &mut http::Extensions,
+    principal: Option<ZitadelPrincipal>,
+    user: &ZitadelUserId,
+    own: usize,
+) {
+    if let Some(principal) = principal {
+        if extensions.get::<Approved>().is_none() {
+            extensions.insert(Approved(principal.clone(), Some(own)));
+        }
+        extensions.insert(principal);
+    } else if extensions.get::<Approved>().is_none() && extensions.get::<SessionUser>().is_none() {
+        extensions.insert(SessionUser(user.clone()));
+    }
+}
+
 /// Guards that run after each other are one chain, so they approve one caller.
 fn chained(extensions: &http::Extensions, decision: ZitadelGuardResult) -> ZitadelGuardResult {
-    let another = match (&decision, extensions.get::<Approved>()) {
-        (ZitadelGuardResult::Proceed(proceed), Some(Approved(earlier, _))) => {
-            proceed.another_caller(earlier)
-        }
+    let another = match &decision {
+        ZitadelGuardResult::Proceed(proceed) => another_than_earlier(extensions, proceed),
         _ => None,
     };
     another.map_or(decision, ZitadelGuardResult::Refuse)
