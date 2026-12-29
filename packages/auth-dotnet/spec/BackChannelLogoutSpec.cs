@@ -61,4 +61,11 @@ public class BackChannelLogoutSpec
         Assert.Equal(HttpStatusCode.OK, await DeliverAsync(app, await LogoutTokenAsync()));
         Assert.Equal(HttpStatusCode.Found, (await app.GetAsync("/orders", app.Stay)).Response.StatusCode);
     }
+
+    [Fact]
+    public async Task IsNotServedWhenSessionsCannotBeFoundByUser()
+    {
+        await using var app = await App.StartAsync();
+        Assert.Equal(HttpStatusCode.NotFound, await DeliverAsync(app, await LogoutTokenAsync()));
+    }
 }
