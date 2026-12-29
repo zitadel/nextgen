@@ -25,17 +25,14 @@ class PermissionSpec {
     @CsvSource({"admin,200", "owner,403"})
     void answersAUserWithTheRoleWith(String role, int status) {
         App a = app("zitadel");
-        a.on("/can", a.auth.guards().login(), (request, context) -> {
-            var p = context.open(a.auth.sessions(), request).session().principal(a.auth.dialect());
-            return ZitadelHttpResponse.of(a.auth.can(p, ZitadelRole.of(role)) ? 200 : 403);
-        });
-        assertEquals(status, a.get("/can").status());
+        a.on("/orders", a.auth.guards().role(ZitadelRole.of(role)), whoami(a.auth));
+        assertEquals(status, a.get("/orders").status());
     }
 
     @Test
     void allowsNothing() {
         var decider = new ZitadelAuthZenDecider(new ZitadelAuthZenDecider.Source("https://127.0.0.1:1",
-                new ZitadelJdkHttp(), Duration.ofSeconds(2), () -> null),
+                new ZitadelJdkHttp(), Duration.ofSeconds(2), null),
                 new ZitadelAuthZenDecider.Options("https://127.0.0.1:1", null, null, null, Duration.ofSeconds(2)));
         var question = new ZitadelEvaluation(new ZitadelEntity("identity", "ada"), "read",
                 new ZitadelEntity("doc", "1"), Map.of());
