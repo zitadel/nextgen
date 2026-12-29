@@ -444,6 +444,23 @@ mod built_in_guards {
     }
 
     #[tokio::test]
+    async fn login_does_not_use_the_cookie_next_to_a_token() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        assert_eq!(
+            status(&login_guard(&app).decide(browser(&app, Method::POST)).await),
+            200
+        );
+        let mut posted = browser(&app, Method::POST);
+        posted.parts.headers.insert(
+            http::header::AUTHORIZATION,
+            "Bearer nonsense".parse().unwrap(),
+        );
+        let result = login_guard(&app).decide(posted).await;
+        assert_eq!(status(&result), 401);
+    }
+
+    #[tokio::test]
     async fn login_without_session() {
         let mut posted = request(None);
         posted.parts.method = Method::POST;
@@ -1166,6 +1183,14 @@ mod a_chain_checks_the_caller_it_returns {
     async fn refuses_a_token_without_the_role_next_to_the_session_of_an_admin() {
         let app = App::new(false);
         chain([api(&app, json!({})), admin(&app)], ada(), 403).await;
+    }
+
+    #[tokio::test]
+    async fn refuses_two_instances_that_find_different_callers() {
+        let (first, second) = (App::new(false), App::new(false));
+        let other = second.auth.resource(API.parse().unwrap());
+        let other = other.verifier(Claimed(json!({"sub": "alice", "sid": "a"})));
+        chain([api(&first, json!({})), other.into_shared()], ada(), 403).await;
     }
 
     #[tokio::test]

@@ -939,7 +939,7 @@ where
 }
 
 #[tokio::test]
-async fn refuses_a_session_of_another_user_behind_the_guards_of_two_instances() {
+async fn ignores_a_session_of_another_user_behind_the_guards_of_two_instances() {
     let mut app = App::new(false);
     app.log_in().await;
     let other = another_instance(&app);
@@ -947,11 +947,29 @@ async fn refuses_a_session_of_another_user_behind_the_guards_of_two_instances() 
     let second = api(&other).into_layer().layer(session);
     let service = api(&app.auth).into_layer().layer(second);
 
-    assert_eq!(status_of(&app, service).await, 403);
+    assert_eq!(status_of(&app, service).await, 200);
 }
 
 #[tokio::test]
-async fn refuses_a_token_of_another_user_behind_a_session_without_a_principal() {
+async fn refuses_a_bad_token_next_to_a_good_cookie() {
+    let mut app = App::new(false);
+    app.log_in().await;
+    let login = app.auth.guards().login().unwrap();
+    let mut service = login
+        .into_layer()
+        .layer(app.auth.session_middleware().unwrap().layer(Who));
+    let mut request = app.request(Method::GET, "https://app.test/orders", String::new());
+    request.headers_mut().insert(
+        http::header::AUTHORIZATION,
+        "Bearer nonsense".parse().unwrap(),
+    );
+    let response = service.call(request).await.unwrap();
+
+    assert_ne!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn hands_the_handler_the_token_caller_instead_of_a_session_without_a_principal() {
     let mut app = App::new(false);
     app.log_in().await;
     app.auth = ZitadelAuth::builder(app.auth.config().clone())
@@ -963,17 +981,17 @@ async fn refuses_a_token_of_another_user_behind_a_session_without_a_principal() 
     let resource = api(&app.auth).into_layer().layer(Who);
     let service = app.auth.session_middleware().unwrap().layer(resource);
 
-    assert_eq!(status_of(&app, service).await, 403);
+    assert_eq!(status_of(&app, service).await, 200);
 }
 
 #[tokio::test]
-async fn refuses_a_session_of_another_user_behind_a_resource_guard() {
+async fn hands_the_handler_the_token_caller_next_to_a_session_of_another_user() {
     let mut app = App::new(false);
     app.log_in().await;
     let session = app.auth.session_middleware().unwrap().layer(Who);
     let service = api(&app.auth).into_layer().layer(session);
 
-    assert_eq!(status_of(&app, service).await, 403);
+    assert_eq!(status_of(&app, service).await, 200);
 }
 
 #[tokio::test]

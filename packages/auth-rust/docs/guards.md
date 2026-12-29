@@ -2,6 +2,8 @@
 
 A guard decides whether a request can continue. It is a `tower` layer.
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 | Guard | Use |
 | --- | --- |
 | `auth.guards().login()` | a user with a session |
