@@ -502,7 +502,7 @@ private let mcpCases: [Vector] = [
         ],
         "callers": [
             "ada": ["team": "acme", "roles": [], "scopes": [], "mfa": false],
-            "boss": ["team": "acme", "roles": ["owner"], "scopes": ["todos:delete"], "mfa": true],
+            "boss": ["team": "acme", "roles": ["admin", "owner"], "scopes": ["todos:delete"], "mfa": true],
         ],
         "resources": [
             "doc://secret": ["roles": ["owner"]],

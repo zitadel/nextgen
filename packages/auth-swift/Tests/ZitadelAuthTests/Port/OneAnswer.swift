@@ -1,4 +1,7 @@
 import Foundation
+import Testing
+
+@testable import ZitadelAuth
 
 #if canImport(Darwin)
     import Darwin

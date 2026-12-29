@@ -33,7 +33,7 @@ import ZitadelAuth
 
 @Test("names the scope that is missing") private func NamesTheScopeThatIsMissing() async throws {
     let app = try await App.start()
-    let options = ZitadelProtectedResourceOptions(callers: [.user, .service], scopes: [try ZitadelScope("orders:write")])
+    let options = ZitadelProtectedResourceOptions(scopes: [try ZitadelScope("orders:write")], callers: [.user, .service])
     try app.protect("/api", try app.auth.resource(ZitadelResourceUrl(api), options: options))
     let token = try await app.auth.tokens.service(resource: ZitadelResourceUrl(api)).token().reveal()
     let answer = try await app.send("/api", headers: [("authorization", "Bearer \(token)")])

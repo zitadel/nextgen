@@ -13,8 +13,14 @@ private final class Browser: @unchecked Sendable {
     private let routes: ZitadelRouteHandler
     private var jar: [String: String] = [:]
 
-    init() throws {
-        auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
+    init(stored: Bool = false) throws {
+        var options = ZitadelAuthOptions(services: issuer.services)
+        if stored {
+            options.sessionSource = ZitadelStoredSession(
+                store: ZitadelMemoryStore(), sealer: try ZitadelSealer([try ZitadelSecret(zitadelTestSecret)]),
+                lifetime: ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400))
+        }
+        auth = try ZitadelAuth(issuer.config(), options: options)
         routes = try auth.routes()
     }
 
@@ -265,7 +271,7 @@ private final class Seen: @unchecked Sendable {
         ("/auth/logout/callback", "GET", 400), ("/auth/backchannel-logout", "POST", 400),
     ] as [(String, String, Int)])
 private func servesTheRouteWithItsStatus(_ path: String, _ method: String, _ status: Int) async throws {
-    let browser = try Browser()
+    let browser = try Browser(stored: true)
     #expect(try await browser.send("\(app)\(path)", method: method).status == status)
 }
 
