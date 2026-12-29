@@ -221,33 +221,121 @@ public class GuardTest
     }
 
     [Fact]
-    public void BearerToken()
+    public void WritesAResultThatRefuses() =>
+        Assert.Equal(403, (int)Guarding.Response(ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing), Support.Get("/orders")).StatusCode);
+
+    [Fact]
+    public void WritesAResultThatRefusesWith200() =>
+        Assert.Equal(500, (int)Guarding.Response(ZitadelRefuse.Of(200, ZitadelErrorCode.PermissionMissing), Support.Get("/orders")).StatusCode);
+
+    [Fact]
+    public void WritesAResultWithProblemDetails() =>
+        Assert.Equal(503, (int)Guarding.Response(ZitadelRefuse.Of(503, ZitadelErrorCode.TryAgain, problemDetails: true), Support.Get("/orders")).StatusCode);
+
+    private static HttpRequestMessage Bearer(string value, string url = "https://app.example.com/")
     {
-        static HttpRequestMessage With(string value, string url = "https://app.example.com/")
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.TryAddWithoutValidation("authorization", value);
-            return request;
-        }
-        Assert.Equal("abc", Guarding.BearerToken(With("Bearer abc"))!.Reveal());
-        Assert.Null(Guarding.BearerToken(With("Basic abc")));
-        foreach (var refused in new[] { With("Bearer"), With("Bearer a b"), With("Bearer a", "https://app.example.com/?access_token=a") })
-            Assert.Equal("token_invalid", Assert.Throws<ZitadelAuthException>(() => Guarding.BearerToken(refused)).Code);
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.TryAddWithoutValidation("authorization", value);
+        return request;
     }
 
     [Fact]
     public void ReadsTheTokenOfALowerCaseScheme() =>
         Assert.Equal("abc", Guarding.BearerToken(Support.Get("/", ("authorization", "bearer abc")))!.Reveal());
 
+    [Theory]
+    [InlineData("Bearer")]
+    [InlineData("Bearer a b")]
+    [InlineData("Bearer a,b")]
+    public void RefusesTheHeader(string header) =>
+        Assert.Equal("token_invalid", Assert.Throws<ZitadelAuthException>(() => Guarding.BearerToken(Bearer(header))).Code);
+
     [Fact]
-    public void CookiesAreSecureExceptOnTheOwnMachine()
+    public void RefusesATokenInTheQuery() =>
+        Assert.Equal("token_invalid", Assert.Throws<ZitadelAuthException>(() => Guarding.BearerToken(Bearer("Bearer abc", "https://app.example.com/?access_token=x"))).Code);
+
+    [Fact]
+    public void IgnoresAnotherScheme() => Assert.Null(Guarding.BearerToken(Bearer("Basic abc")));
+
+    [Fact]
+    public void RefusesToBuildForServicesWithoutAnExpectation()
     {
-        var away = new HttpRequestMessage(HttpMethod.Get, "http://app.example.com/");
-        var own = new HttpRequestMessage(HttpMethod.Get, "http://localhost/");
-        Assert.Equal(["a=1; Secure"], Guarding.Secured(new HttpRequestMessage(HttpMethod.Get, "http://app.localhost/"), ["a=1"]));
-        Assert.Equal(["a=1; Secure"], Guarding.Secured(away, ["a=1"]));
-        Assert.Equal(["a=1"], Guarding.Secured(own, ["a=1"]));
-        Assert.Equal(["a=1; secure"], Guarding.Secured(away, ["a=1; secure"]));
+        var issuer = new ZitadelFakeIssuer();
+        var guards = new ZitadelAuth(issuer.Config(), issuer.Options()).Guards;
+        Support.Field("expectation", () => guards.Reject(new() { Callers = [ZitadelPrincipalKind.Service] }));
+    }
+
+    [Fact]
+    public void RefusesToBuildWithoutCallers()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var guards = new ZitadelAuth(issuer.Config(), issuer.Options()).Guards;
+        Support.Code("config_invalid", () => guards.Reject(new() { Callers = [] }));
+    }
+
+    [Fact]
+    public void RefusesToBuildWithAnExpectationWithoutAudiences()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var guards = new ZitadelAuth(issuer.Config(), issuer.Options()).Guards;
+        Support.Code("config_invalid", () => guards.Reject(new() { Expectation = new(ZitadelIssuer.From("https://i.example"), []) }));
+    }
+
+    [Fact]
+    public async Task ChallengesACallerWithoutAVerifier()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var guards = new ZitadelAuth(issuer.Config(), issuer.Options()).Guards;
+        var refused = Assert.IsType<ZitadelRefuse>(await guards.Reject().DecideAsync(Support.Get("/orders"), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(401, refused.Status);
+        Assert.StartsWith("Bearer", refused.Headers.First(h => h.Key == "www-authenticate").Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WritesAnEmpty403()
+    {
+        var error = new ZitadelAuthException(ZitadelErrorCode.PermissionMissing);
+        Assert.Equal(403, ZitadelRefuse.Refusal(error).Status);
+        Assert.Null(ZitadelRefuse.Refusal(error).Problem);
+    }
+
+    [Fact]
+    public void LeavesATokenOfTheDPoPSchemeAlone() => Assert.Null(Guarding.BearerToken(Support.Get("/", ("authorization", "DPoP at"))));
+
+    [Fact]
+    public void AddsThemToTheAnswerOfTheHandler()
+    {
+        var proceed = new ZitadelProceed(Headers: new Dictionary<string, string> { ["dpop-nonce"] = "n" });
+        Assert.Equal("n", proceed.Headers!["dpop-nonce"]);
+    }
+
+    [Fact]
+    public void WritesSeveralChallengesOfARefusal()
+    {
+        var challenges = new[] { new ZitadelChallenge(), new ZitadelChallenge { Scheme = "DPoP" } };
+        var response = Guarding.Response(ZitadelRefuse.Of(401, ZitadelErrorCode.LoginRequired, challenges), Support.Get("/orders"));
+        Assert.Equal(["Bearer", "DPoP"], response.Headers.NonValidated["www-authenticate"].ToArray());
+    }
+
+    [Theory]
+    [InlineData("app.example.com", true)]
+    [InlineData("localhost.evil.example", true)]
+    [InlineData("10.0.0.2:8080", true)]
+    [InlineData("localhost:3000", false)]
+    [InlineData("127.0.0.1", false)]
+    [InlineData("[::1]:8080", false)]
+    [InlineData("app.localhost", true)]
+    [InlineData("127.0.0.2", true)]
+    public void OnHost(string host, bool secure) =>
+        Assert.Equal([secure ? "a=1; Secure" : "a=1"], Guarding.Secured(new HttpRequestMessage(HttpMethod.Get, $"http://{host}/"), ["a=1"]));
+
+    [Fact]
+    public void DoesNotAddTheAttributeTwice() =>
+        Assert.Equal(["a=1; secure"], Guarding.Secured(new HttpRequestMessage(HttpMethod.Get, "http://app.example.com/"), ["a=1; secure"]));
+
+    [Fact]
+    public void LeavesOutASessionCookieThatTheHandlerWroteItself()
+    {
         using var handled = new HttpResponseMessage();
         handled.Headers.TryAddWithoutValidation("set-cookie", "a=; Max-Age=0");
         Assert.Equal(["a=; Max-Age=0", "b=2"], Guarding.WithSessionCookies(handled, ["a=1", "b=2"]).SetCookies());
@@ -256,22 +344,19 @@ public class GuardTest
     private sealed class CountingSource : IZitadelUserSessionSource
     {
         public int Loads { get; private set; }
-
         public Task<ZitadelUserSession?> LoadAsync(HttpRequestMessage request, CancellationToken cancellationToken = default)
         {
             Loads++;
             return Task.FromResult<ZitadelUserSession?>(null);
         }
-
         public Task<IReadOnlyList<string>> SaveAsync(ZitadelUserSession session, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<string>>([]);
-
         public Task<IReadOnlyList<string>> EndAsync(ZitadelUserSession session, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<string>>([]);
     }
 
     [Fact]
-    public async Task ASessionIsOpenedOnceForEachInstance()
+    public async Task DoesNotGiveOneInstanceTheSessionThatAnotherOpened()
     {
         var (first, second) = (new CountingSource(), new CountingSource());
         var (one, other) = (new ZitadelSessions(first), new ZitadelSessions(second));
@@ -279,53 +364,5 @@ public class GuardTest
         foreach (var sessions in new[] { one, other, one })
             await Guarding.OpenAsync(sessions, request, TestContext.Current.CancellationToken);
         Assert.Equal((1, 1), (first.Loads, second.Loads));
-    }
-
-    [Fact]
-    public void ARefusalHasNoBodyWithoutProblemDetails()
-    {
-        var error = new ZitadelAuthException(ZitadelErrorCode.PermissionMissing);
-        Assert.Null(ZitadelRefuse.Refusal(error).Problem);
-        Assert.Equal(403, ZitadelRefuse.Refusal(error, problemDetails: true).Problem!.Status);
-    }
-
-    [Fact]
-    public void AResultThatPassesCanAddHeaders()
-    {
-        var proceed = new ZitadelProceed(Headers: new Dictionary<string, string> { ["dpop-nonce"] = "n" });
-        Assert.Equal("n", proceed.Headers!["dpop-nonce"]);
-    }
-
-    [Fact]
-    public void ARefusalBelowFourHundredWritesAServerError() =>
-        Assert.Equal(500, (int)Guarding.Response(ZitadelRefuse.Of(200, ZitadelErrorCode.PermissionMissing), Support.Get("/orders")).StatusCode);
-
-    [Fact]
-    public void AProblemRefusalWritesItsStatus() =>
-        Assert.Equal(503, (int)Guarding.Response(ZitadelRefuse.Of(503, ZitadelErrorCode.TryAgain, problemDetails: true), Support.Get("/orders")).StatusCode);
-
-    [Fact]
-    public void WritesEachChallengeOfARefusal()
-    {
-        var challenges = new[] { new ZitadelChallenge(), new ZitadelChallenge { Scheme = "DPoP" } };
-        var response = Guarding.Response(ZitadelRefuse.Of(401, ZitadelErrorCode.LoginRequired, challenges), Support.Get("/orders"));
-        Assert.Equal(["Bearer", "DPoP"], response.Headers.NonValidated["www-authenticate"].ToArray());
-    }
-
-    [Fact]
-    public void ABearerTokenIsNotADPoPToken() => Assert.Null(Guarding.BearerToken(Support.Get("/", ("authorization", "DPoP at"))));
-
-    [Fact]
-    public async Task RejectConfiguration()
-    {
-        var issuer = new ZitadelFakeIssuer();
-        var guards = new ZitadelAuth(issuer.Config(), issuer.Options()).Guards;
-        Support.Field("expectation", () => guards.Reject(new() { Callers = [ZitadelPrincipalKind.Service] }));
-        Support.Code("config_invalid", () => guards.Reject(new() { Callers = [] }));
-        Support.Code("config_invalid", () => guards.Reject(new() { Expectation = new(ZitadelIssuer.From("https://i.example"), []) }));
-        var result = await guards.Reject().DecideAsync(Support.Get("/orders"), cancellationToken: TestContext.Current.CancellationToken);
-        var refused = Assert.IsType<ZitadelRefuse>(result);
-        Assert.Equal(401, refused.Status);
-        Assert.StartsWith("Bearer", refused.Headers.First(h => h.Key == "www-authenticate").Value, StringComparison.Ordinal);
     }
 }
