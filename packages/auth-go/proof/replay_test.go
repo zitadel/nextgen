@@ -25,6 +25,19 @@ func TestReplayGuard(t *testing.T) {
 	}
 }
 
+func TestReplayGuardAcceptsAValueOnceForEachKind(t *testing.T) {
+	t.Parallel()
+	g := proof.NewReplayGuard(port.NewMemoryCache(time.Now, 10))
+	for _, c := range []struct {
+		kind string
+		want bool
+	}{{"a", true}, {"a", false}, {"b", true}} {
+		if first, err := g.First(t.Context(), c.kind, "v", time.Minute); first != c.want || err != nil {
+			t.Fatal(c.kind, first, err)
+		}
+	}
+}
+
 func TestReplayGuardRefusesANewValueOfAnOwnerAtTheLimit(t *testing.T) {
 	t.Parallel()
 	g := proof.NewReplayGuard(port.NewMemoryCache(time.Now, 10))
