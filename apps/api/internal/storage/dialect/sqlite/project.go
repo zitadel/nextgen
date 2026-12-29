@@ -138,20 +138,36 @@ func (ps projectStatements) ListDeletedProjectIDs(ctx context.Context) ([]string
 
 // DeleteDeletedProjectRows implements [service.ProjectStatements].
 func (ps projectStatements) DeleteDeletedProjectRows(ctx context.Context, projectID string, limit uint32) (int64, error) {
-	total := int64(0)
-	for _, table := range storageproject.PurgedInBatches {
-		deleted, err := execAffected(ctx, ps.client, `DELETE FROM `+table+` WHERE rowid IN (`+
-			`SELECT rowid FROM `+table+` WHERE project_id = ?1`+
-			` AND EXISTS (SELECT 1 FROM projects p WHERE p.id = ?1 AND p.deleted_at IS NOT NULL) LIMIT ?2)`,
-			projectID, int64(limit)-total)
-		if err != nil {
-			return total, err
+	var total int64
+	err := withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
+		total = 0
+		for _, table := range storageproject.PurgedInBatches {
+			var compiler statementCompiler
+			compiler.WriteString("DELETE FROM ")
+			compiler.WriteString(table)
+			compiler.WriteString(" WHERE rowid IN (SELECT rowid FROM ")
+			compiler.WriteString(table)
+			compiler.WriteString(" WHERE project_id = ")
+			compiler.WriteArg(projectID)
+			compiler.WriteString(" AND EXISTS (SELECT 1 FROM projects p WHERE p.id = ")
+			compiler.WriteArg(projectID)
+			compiler.WriteString(" AND p.deleted_at IS NOT NULL) LIMIT ")
+			compiler.WriteArg(int64(limit) - total)
+			compiler.WriteString(")")
+			deleted, err := execAffected(ctx, tx, compiler.String(), compiler.args...)
+			if err != nil {
+				return err
+			}
+			// The next table only once this one is empty: its rows may be held
+			// by the ones left here.
+			if total += deleted; total >= int64(limit) {
+				break
+			}
 		}
-		// The next table only once this one is empty: its rows may be held by
-		// the ones left here.
-		if total += deleted; total >= int64(limit) {
-			break
-		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
 	}
 	return total, nil
 }

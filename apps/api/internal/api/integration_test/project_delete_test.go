@@ -3,9 +3,12 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,7 +22,7 @@ import (
 )
 
 // projectDeletedEvents lists the project's project.deleted events, from the
-// database: a deleted project has nobody left who could list them.
+// database: only a platform admin can list a deleted project's in the API.
 func projectDeletedEvents(t *testing.T, projectID string) []*domain.Event {
 	t.Helper()
 	opts := events.ListOptions(projectID, 10)
@@ -211,13 +214,127 @@ func TestDeleteProjectClosesEveryWayIn(t *testing.T) {
 	teams, err = operator.QueryTeams(t.Context(), &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: projectID})
 	require.NoError(t, err)
 	assert.IsType(t, &api.QueryTeamsNotFound{}, teams, helpers.MustMarshal(t, teams))
+	assertOnlyPlatformAdminReadsDeletion(t, operator, f.project.ID)
 
 	require.NoError(t, service.NewProjectsPurge(harness.EnsureServiceDB(t)).Perform(t.Context()))
 	waiting, err := harness.EnsureServiceDB(t).Statements().ListDeletedProjectIDs(t.Context())
 	require.NoError(t, err)
 	assert.NotContains(t, waiting, f.project.ID)
 	refused(t)
+	assertOnlyPlatformAdminReadsDeletion(t, operator, f.project.ID)
 	assert.Len(t, projectDeletedEvents(t, f.project.ID), 1)
+}
+
+// assertOnlyPlatformAdminReadsDeletion reads the project.deleted event of a
+// deleted project as a platform admin, who sees it in the list and by id, and
+// as a stranger, who does not.
+func assertOnlyPlatformAdminReadsDeletion(t *testing.T, operator *helpers.ApiClient, projectID string) {
+	t.Helper()
+	stored := projectDeletedEvents(t, projectID)
+	require.Len(t, stored, 1)
+	list := api.ListEventsParams{ProjectID: api.ProjectID(projectID)}
+	get := api.GetEventParams{ProjectID: list.ProjectID, EventID: stored[0].ID}
+
+	listed, err := operator.ListEvents(t.Context(), list)
+	require.NoError(t, err)
+	assert.Contains(t, string(helpers.MustMarshal(t, listed)), stored[0].ID)
+	got, err := operator.GetEvent(t.Context(), get)
+	require.NoError(t, err)
+	assert.Contains(t, string(helpers.MustMarshal(t, got)), string(domain.EventTypeProjectDeleted))
+
+	stranger := clientWithPlatformSession(t, platformUser(t))
+	listed, err = stranger.ListEvents(t.Context(), list)
+	require.NoError(t, err)
+	assert.NotContains(t, string(helpers.MustMarshal(t, listed)), stored[0].ID)
+	got, err = stranger.GetEvent(t.Context(), get)
+	require.NoError(t, err)
+	assert.IsType(t, &api.GetEventNotFound{}, got, helpers.MustMarshal(t, got))
+}
+
+// A delete ends every role on the project. A claim that began before the
+// delete committed waits for it, and must not add an owning team after it.
+func TestDeleteProjectRefusesAWaitingClaim(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
+	require.NoError(t, err)
+	harness.CleanupProject(t, project.ID)
+	owner, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, owner, project)
+	challenge := mustInitClaim(t, owner, project.ID).ChallengeID
+	claimer := clientWithPlatformSession(t, harness.CreateUserWithTeam(t, harness.EnsurePlatformProject(t).ID))
+
+	var claimed api.CompleteProjectClaimRes
+	var claimErr error
+	answered := make(chan struct{})
+	db := harness.EnsureServiceDB(t)
+	require.NoError(t, db.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+		marked, err := tx.Statements().MarkProjectDeleted(ctx, project.ID)
+		if err != nil {
+			return err
+		}
+		assert.True(t, marked)
+		if err := tx.Statements().DeleteAuthzAssignmentsOfProject(ctx, project.ID); err != nil {
+			return err
+		}
+		go func() {
+			defer close(answered)
+			claimed, claimErr = claimer.CompleteProjectClaim(t.Context(),
+				&api.CompleteClaimRequest{ChallengeID: challenge},
+				api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
+		}()
+		select {
+		case <-answered:
+			assert.Fail(t, "the claim did not wait for the delete")
+		case <-time.After(500 * time.Millisecond):
+		}
+		return nil
+	}))
+	<-answered
+	require.NoError(t, claimErr)
+	assert.IsType(t, &api.CompleteProjectClaimNotFound{}, claimed, helpers.MustMarshal(t, claimed))
+	_, err = db.Statements().GetActiveOwningTeamGrant(t.Context(), project.ID)
+	require.ErrorAs(t, err, new(*database.NoRowFoundError))
+}
+
+func TestDeleteProjectEndsItsInvitations(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
+	require.NoError(t, err)
+	harness.CleanupProject(t, project.ID)
+	projectID := api.ProjectID(project.ID)
+	ownerID, owningTeamID := harness.CreateUserOwnedByTeam(t, harness.EnsurePlatformProject(t).ID)
+	cleanupPlatformUserAndTeam(t, ownerID)
+	harness.SeedOwningTeam(t, project.ID, owningTeamID)
+	owner := clientWithPlatformSession(t, ownerID)
+
+	invited, err := owner.CreateInvitation(t.Context(),
+		api.NewCreateInvitationProjectMemberRequestCreateInvitationRequest(projectMemberInvitation(api.InvitationProjectMemberPayloadRoleEditor, "Jane Doe")),
+		api.CreateInvitationParams{ProjectID: projectID})
+	require.NoError(t, err)
+	require.IsType(t, &api.CreateInvitationResponse{}, invited, helpers.MustMarshal(t, invited))
+	member, ok := invited.(*api.CreateInvitationResponse).GetCreateInvitationProjectMemberResponse()
+	require.True(t, ok)
+	_, token, ok := strings.Cut(member.Link, "#token=")
+	require.True(t, ok, member.Link)
+
+	deleted, err := owner.DeleteProject(t.Context(), api.DeleteProjectParams{ProjectID: projectID})
+	require.NoError(t, err)
+	require.IsType(t, &api.DeleteProjectAccepted{}, deleted, helpers.MustMarshal(t, deleted))
+
+	colleague := clientWithPlatformSession(t, platformUser(t))
+	request := &api.InvitationTokenRequest{Token: token}
+	lookedUp, err := colleague.LookupInvitation(t.Context(), request)
+	require.NoError(t, err)
+	assert.IsType(t, &api.LookupInvitationNotFound{}, lookedUp, helpers.MustMarshal(t, lookedUp))
+	accepted, err := colleague.AcceptInvitation(t.Context(), request)
+	require.NoError(t, err)
+	assert.IsType(t, &api.AcceptInvitationNotFound{}, accepted, helpers.MustMarshal(t, accepted))
+	rejected, err := colleague.RejectInvitation(t.Context(), request)
+	require.NoError(t, err)
+	assert.IsType(t, &api.RejectInvitationNotFound{}, rejected, helpers.MustMarshal(t, rejected))
 }
 
 // A role sits on the project it was given on, so the delete of the project its

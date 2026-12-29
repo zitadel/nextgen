@@ -24,7 +24,8 @@
 > [the amendment](#amendment-2026-11-10-platform-operators-see-every-project).
 >
 > **Amendment (2026-12-29):** §3's sinks get the last events of a deleted
-> project, `project.deleted` among them. See
+> project, `project.deleted` among them, and platform admins read its events.
+> See
 > [the amendment](#amendment-2026-12-29-a-deleted-projects-last-events-ship).
 
 ## Context
@@ -574,7 +575,8 @@ not, and the deployment's sinks ship them.
   answers with an empty page.
 - An operator's read of an unclaimed project is marked on the request's events
   the way ADR 075 §5 marks an operator's writes.
-- A project that is gone shows nothing, to an operator too.
+- A project that is gone shows nothing, to an operator too (until the
+  [amendment of 2026-12-29](#amendment-2026-12-29-a-deleted-projects-last-events-ship)).
 - Deployment-scoped sinks ship every live project. They are set in the
   server's configuration, which ADR 075 §4 makes the root of operator trust,
   so they belong to the operators. When project-scoped sinks exist, a
@@ -604,3 +606,8 @@ before and after the `projects.purge` job
 - The retention purge deletes the cursors of a deleted project once its last
   event is gone. This is the one write to `event_sink_cursors` that is not the
   shipper's (§2).
+- Platform admins read a deleted project's events, `project.deleted` among
+  them, until retention removes them. Without it, nobody could see in the API
+  who deleted a project. Everyone else's access ends with the project. This
+  replaces the [amendment of 2026-11-10](#amendment-2026-11-10-platform-operators-see-every-project),
+  under which a project that is gone showed nothing to an operator either.

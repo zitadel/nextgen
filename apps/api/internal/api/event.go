@@ -229,7 +229,7 @@ func dropKeys(metadata map[string]json.RawMessage, name string, keys ...string) 
 }
 
 // eventsPlatformAdmin is the events gate's question about a project nobody
-// has claimed: is the caller a platform admin, who reads every project's
+// has claimed, or that is deleted: is the caller a platform admin, who reads every project's
 // events (ADR 049 §4). Only a session homed in the platform project costs a
 // read (platformAdmin). An operator's read is marked on the request's
 // events, as the operator path's Check marks it (ADR 075 §5).
