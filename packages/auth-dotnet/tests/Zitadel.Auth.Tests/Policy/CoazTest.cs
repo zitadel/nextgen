@@ -377,7 +377,7 @@ public class CoazTest
     }
 
     [Fact]
-    public async Task CoazMappingVectors()
+    public async Task AsksTheDecisionPointAsTheSharedMappingSays()
     {
         const string url = "https://mcp.example.com/mcp";
         var file = CoazData;
