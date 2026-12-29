@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestWith;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
@@ -15,10 +14,16 @@ use Zitadel\Auth\ZitadelAuthOptions;
 
 final class OptionsTest extends AuthTestCase
 {
+    /** @return iterable<string, array{list<string>}> */
+    public static function missingReceiverPathsProvider(): iterable
+    {
+        yield 'refuses an empty receiver path' => [['']];
+        yield 'refuses one path twice' => [['own', '/own/']];
+        yield 'refuses the root path' => [['/']];
+    }
+
     /** @param list<string> $paths */
-    #[TestWith([['own', '/own/']], 'one path twice')]
-    #[TestWith([['']], 'refuses a receiver path that no request can match')]
-    #[TestWith([['/']], 'the root path')]
+    #[DataProvider('missingReceiverPathsProvider')]
     public function testMissingPartsAreRefused(array $paths): void
     {
         $receiver = self::createStub(ZitadelLogoutReceiverInterface::class);
@@ -37,23 +42,23 @@ final class OptionsTest extends AuthTestCase
         self::assertInstanceOf(ZitadelDPoPSender::class, $auth->serviceTokens()->proofSender());
     }
 
-    /** @return iterable<string, array{ZitadelAuthOptions}> */
-    public static function refusedDPoPKeys(): iterable
+    /** @return iterable<string, array{ZitadelAuthOptions, string}> */
+    public static function refusedDPoPKeysProvider(): iterable
     {
         $good = DpopKeys::es256();
-        yield 'refuses an RS256 key' => [new ZitadelAuthOptions(dpop: self::rs256())];
-        yield 'refuses two proofs' => [new ZitadelAuthOptions(proofSender: new ZitadelDPoPSender($good), dpop: $good)];
-        yield 'refuses an ES384 key' => [new ZitadelAuthOptions(dpop: DpopKeys::ec('secp384r1', 'ES384'))];
+        yield 'refuses an RS256 key' => [new ZitadelAuthOptions(dpop: self::rs256()), 'dpop'];
+        yield 'refuses an ES384 key' => [new ZitadelAuthOptions(dpop: DpopKeys::ec('secp384r1', 'ES384')), 'dpop'];
+        yield 'refuses two proofs' => [new ZitadelAuthOptions(proofSender: new ZitadelDPoPSender($good), dpop: $good), 'proofSender'];
     }
 
-    #[DataProvider('refusedDPoPKeys')]
-    public function testDPoPNeedsAKeyThatItCanUse(ZitadelAuthOptions $options): void
+    #[DataProvider('refusedDPoPKeysProvider')]
+    public function testDPoPNeedsAKeyThatItCanUse(ZitadelAuthOptions $options, string $field): void
     {
         try {
             $this->auth($options);
             self::fail('Accepted the DPoP key.');
-        } catch (ZitadelConfigInvalidException) {
-            $this->addToAssertionCount(1);
+        } catch (ZitadelConfigInvalidException $error) {
+            self::assertSame($field, $error->field);
         }
     }
 
