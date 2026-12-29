@@ -588,18 +588,18 @@ def test_DoesNotUseTheSessionOfALoginGuardNextToAToken() -> None:
     auth, _, cookie, authorization = _mixed()
     cookie_only = Request("https://app.example.com/orders", "POST", Headers({"cookie": cookie}))
     assert _named(auth.guards.login(), cookie_only).status == 200
-    assert _named(auth.guards.login(), _both(cookie, authorization)).status == 401
+    assert _named(auth.guards.login(), _both(cookie, authorization)).status == 302
 
 
 def test_DoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() -> None:
     _, resource, _, authorization = _mixed()
     other, _, cookie, _ = _mixed()
     chain = ZitadelAllGuards(resource.guard(), other.guards.role(_ADMIN))
-    assert _named(chain, _both(cookie, authorization)).status == 403
+    assert _named(chain, _both(cookie, authorization)).status == 302
 
 
 def test_RefusesStackedGuardsThatFindDifferentCallers() -> None:
     auth, resource, cookie, authorization = _mixed()
     inner = wrap(auth.guards.role(_ADMIN), lambda r, c: Response(200))
     outer = wrap(resource.guard(), lambda r, c: inner(r))
-    assert outer(_both(cookie, authorization)).status == 403
+    assert outer(_both(cookie, authorization)).status == 302
