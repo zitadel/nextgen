@@ -37,3 +37,9 @@ def test_ReplayGuard_fails_closed_on_an_answer_that_it_does_not_know() -> None:
     guard = ZitadelReplayGuard(Odd())
     quota = ZitadelQuota("alice", 1)
     assert code_of(lambda: guard.first("jti", "a", 60, quota)) == "store_unavailable"
+
+
+def test_ReplayGuard_fails_closed_when_the_cache_is_full() -> None:
+    guard = ZitadelReplayGuard(ZitadelMemoryCache(max_entries=1))
+    assert guard.first("jti", "a", 60)
+    assert code_of(lambda: guard.first("jti", "b", 60)) == "store_unavailable"

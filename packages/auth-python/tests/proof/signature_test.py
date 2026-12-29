@@ -1,12 +1,14 @@
 import base64
+from collections.abc import Callable
 
 import pytest
-from helpers import Clock
+from helpers import Clock, code_of
 
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.jose.jose import ZitadelPublicKey, ZitadelThumbprint
+from zitadel_auth.jose.jose import ZitadelPemSigner, ZitadelPublicKey, ZitadelThumbprint
 from zitadel_auth.port.transport import Headers, Request
+from zitadel_auth.proof.dpop import public_request
 from zitadel_auth.proof.signature import (
     ZitadelHttpSignatureChecker,
     ZitadelHttpSignatureSender,
@@ -206,12 +208,12 @@ def test_Signature() -> None:
     changed = Request(_API, "POST", request.headers, b"[]")
     assert _code(checker, changed) == "proof_invalid"
     assert _code(checker, request) is None
-    for form in ["{}.0", "+{}", "-{}", "{}e0", " {}"]:
+    for form in ["{}.0", "+{}", "-{}", "{}e0", " {}", '"{}"', "0x{:x}"]:
         clock, signer, checker, request = _signed()
         created = str(int(clock.now()))
         headers = request.headers.copy()
         changed = headers.get("signature-input").replace(
-            f"created={created}", f"created={form.format(created)}"
+            f"created={created}", f"created={form.format(int(created))}"
         )
         headers.set("signature-input", changed)
         params = changed.removeprefix("sig1=")
@@ -264,3 +266,121 @@ def test_ABoundTokenNeedsTheKeyOfTheSignature() -> None:
     assert _code(checker, request, wrong) == "proof_invalid"
     bound = {"cnf": {"jkt": ZitadelThumbprint.of(signer.public_key())}}
     assert _code(checker, request, bound) is None
+
+
+def _pair() -> tuple[
+    ZitadelFixedClock, ZitadelPemSigner, ZitadelHttpSignatureSender, ZitadelHttpSignatureChecker
+]:
+    clock = ZitadelFixedClock()
+    signer = fake_signer()
+    sender = ZitadelHttpSignatureSender(signer, clock=clock)
+    checker = ZitadelHttpSignatureChecker([signer.public_key()], clock=clock)
+    return clock, signer, sender, checker
+
+
+def test_AddedBodyIsRefused() -> None:
+    _, _, checker, request = _signed(b"", method="GET")
+    added = Request(_API, "POST", request.headers, b"x")
+    assert _code(checker, added) == "proof_invalid"
+
+
+def test_ASignedBodyThatIsRemovedOrEmptiedIsRefused() -> None:
+    _, _, checker, request = _signed(b'{"amount":1}')
+    assert _code(checker, Request(_API, "POST", request.headers)) == "proof_invalid"
+
+
+def test_AMultipartBodyIsRefused() -> None:
+    _, _, sender, checker = _pair()
+    body = b'--x\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n--x--\r\n'
+    request = sender.prove(
+        Request(_API, "POST", Headers({"content-type": "multipart/form-data; boundary=x"}), body),
+        ZitadelAccessToken("t"),
+    )
+    assert _code(checker, request) == "proof_invalid"
+
+
+def test_TwoEqualRequestsOfTheSameSecondAreBothAccepted() -> None:
+    clock, signer, sender, checker = _pair()
+    first = sender.prove(Request(_API, "POST", body=b"{}"), ZitadelAccessToken("t"))
+    second = sender.prove(Request(_API, "POST", body=b"{}"), ZitadelAccessToken("t"))
+    assert _code(checker, first) is None
+    assert _code(checker, second) is None
+
+
+def test_ARequestWithoutABodyIsAccepted() -> None:
+    _, _, checker, request = _signed(b"", method="GET")
+    assert _code(checker, request) is None
+
+
+def test_ANeedsAKey() -> None:
+    assert code_of(lambda: ZitadelHttpSignatureChecker([])) == "config_invalid"
+
+
+def test_ABodyOverOneMebibyteIsNotSigned() -> None:
+    _, _, sender, _ = _pair()
+    big = Request(_API, "POST", body=b"x" * ((1 << 20) + 1))
+    assert code_of(lambda: sender.prove(big, ZitadelAccessToken("t"))) == "proof_invalid"
+
+
+def test_ASignatureMayCoverThirtyTwoNames() -> None:
+    _, signer, checker, request = _signed()
+    names = [
+        "@method",
+        "@authority",
+        "@path",
+        "@query",
+        "authorization",
+        "content-digest",
+    ] + [f"x-{index}" for index in range(26)]
+    for index in range(26):
+        request.headers.set(f"x-{index}", "1")
+    params = request.headers.get("signature-input").removeprefix("sig1=")
+    params = "(" + " ".join(f'"{name}"' for name in names) + ")" + params[params.index(")") + 1 :]
+    covered = _base(request, names, params)
+    assert covered is not None
+    request.headers.set("signature-input", f"sig1={params}")
+    request.headers.set(
+        "signature", f"sig1=:{base64.b64encode(signer.sign(covered)).decode()}:"
+    )
+    assert _code(checker, request) is None
+
+
+def test_ASignedRequestOverTheLimitOfSigningIsRefused() -> None:
+    _, _, sender, _ = _pair()
+    long = Request(f"https://api.example.com/{'a' * 65_536}")
+    assert code_of(lambda: sender.prove(long, ZitadelAccessToken("t"))) == "credential_failed"
+
+
+def test_ASignedAddressWithoutItsDefaultPortIsSigned() -> None:
+    _, _, checker, request = _signed()
+    moved = Request("http://internal:8080/orders", request.method, request.headers, request.body)
+    seen = public_request(moved, "https://api.example.com:443")
+    assert _code(checker, seen) is None
+
+
+def _another_token(request: Request) -> Request:
+    headers = request.headers.copy()
+    headers.set("authorization", "Bearer other")
+    return Request(request.url, request.method, headers, request.body)
+
+
+def _without_signature(request: Request) -> Request:
+    headers = request.headers.copy()
+    headers.delete("signature-input")
+    return Request(request.url, request.method, headers, request.body)
+
+
+_CHANGES: dict[str, Callable[[Request], Request]] = {
+    "another method": lambda r: Request(_API, "PUT", r.headers, r.body),
+    "another address": lambda r: Request(
+        "https://api.example.com/other?a=1", r.method, r.headers, r.body
+    ),
+    "another token": _another_token,
+    "no signature": _without_signature,
+}
+
+
+@pytest.mark.parametrize("name", list(_CHANGES))
+def test_ASignedRequestIsRefusedWhenItChanges(name: str) -> None:
+    _, _, checker, request = _signed()
+    assert _code(checker, _CHANGES[name](request)) == "proof_invalid"
