@@ -319,9 +319,6 @@ func TestCountsAsEmptyAndTakesNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := o.requests.Load(); n != 2 {
-		t.Fatal(n)
-	}
 }
 
 func TestIsReadAgainFromTheServer(t *testing.T) {

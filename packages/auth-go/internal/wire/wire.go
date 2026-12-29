@@ -8,10 +8,8 @@ import (
 	"fmt"
 	"io"
 	"mime"
-	"net"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"go.zitadel.com/auth/failure"
@@ -112,11 +110,8 @@ func Secure(u *url.URL) bool {
 	return u.Scheme == "http" && (host == "localhost" || host == "127.0.0.1" || host == "::1")
 }
 
-// Loopback reports whether the host name is the own machine.
+// Loopback reports whether the host name is the own machine. These three names
+// count and no other.
 func Loopback(host string) bool {
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
 }

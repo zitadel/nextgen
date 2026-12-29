@@ -761,7 +761,20 @@ func TestLogoutReturnsToTheNamedPageLoggedOut(t *testing.T) {
 
 func TestTheRoutesAreAtTheSharedPaths(t *testing.T) {
 	t.Parallel()
-	server, _, _ := serve(t)
+	seal, err := credential.NewSecret("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealer, err := credential.NewSealer([]credential.ZitadelSecret{seal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lifetime := config.ZitadelLifetime{Idle: time.Hour, Max: 2 * time.Hour}
+	source, err := session.NewStored(session.NewMemoryStore(), sealer, lifetime, time.Now, session.Insecure())
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, _, _ := serve(t, auth.WithSessionSource(source))
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	for name, c := range map[string]struct {
 		method, path string

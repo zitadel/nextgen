@@ -565,14 +565,19 @@ func TestStartsAndFinishesALogin(t *testing.T) {
 
 func TestAnswersARefusedLoginWith403(t *testing.T) {
 	t.Parallel()
-	app := routesOfTheApplication(t)
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(issuer.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := a.Routes()
 	start := httptest.NewRecorder()
 	app.ServeHTTP(start, httptest.NewRequest(http.MethodGet, "/auth/login", nil))
 	location, err := url.Parse(start.Header().Get("Location"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	refused := httptest.NewRequest(http.MethodGet, "/auth/callback?error=access_denied&state="+url.QueryEscape(location.Query().Get("state")), nil)
+	refused := httptest.NewRequest(http.MethodGet, "/auth/callback?error=access_denied&iss="+url.QueryEscape(issuer.URL)+"&state="+url.QueryEscape(location.Query().Get("state")), nil)
 	for _, c := range start.Result().Cookies() {
 		refused.AddCookie(c)
 	}

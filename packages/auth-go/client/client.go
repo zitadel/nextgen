@@ -30,6 +30,7 @@ import (
 	"go.zitadel.com/auth/internal/bridge"
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/ids"
+	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
 )
@@ -217,8 +218,7 @@ func secureAddress(u *url.URL) bool {
 	if u.Scheme == "https" {
 		return true
 	}
-	ip, err := netip.ParseAddr(u.Hostname())
-	return u.Scheme == "http" && (u.Hostname() == "localhost" || (err == nil && ip.IsLoopback()))
+	return u.Scheme == "http" && wire.Loopback(u.Hostname())
 }
 
 // listedOrigin reads an entry of WithAppClientServers: an https origin, or an
