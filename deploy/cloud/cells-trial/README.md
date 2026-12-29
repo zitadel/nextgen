@@ -20,7 +20,7 @@ console's `__Host-` session cookie, so nobody can sign in to add a cell.
 
 From the repository root, signed in with `gcloud` to `zitadel-cloud-preview`:
 
-1. The infrastructure and the empty secrets, without the domain, which gives
+1. The infrastructure, the image repository and the empty secrets, without the domain, which gives
    you the address. It creates every cell in `cells.json`, so take out one
    left over from local testing first, and regenerate the URL map.
 
@@ -62,9 +62,13 @@ From the repository root, signed in with `gcloud` to `zitadel-cloud-preview`:
 4. The image, and the platform. Cloud Run runs only `linux/amd64` images,
    which a Mac with Apple silicon does not build by default.
 
+   The `cells-trial` repository it goes to is part of step 1. Pushing needs
+   `roles/artifactregistry.writer` on it, or the project's Owner or Editor.
+   Cloud Run pulls from it without a grant, as it is in the same project.
+
    ```sh
-   gcloud auth configure-docker europe-west3-docker.pkg.dev   # once per machine
-   IMAGE=europe-west3-docker.pkg.dev/zitadel-cloud-infra/cloud/nextgen-cells:trial-$(git rev-parse --short HEAD)
+   IMAGE=$(cd deploy/cloud/cells-trial && tofu output -raw images)/nextgen-cells:trial-$(git rev-parse --short HEAD)
+   gcloud auth configure-docker "${IMAGE%%/*}"   # once per machine
    docker build --platform linux/amd64 -f deploy/cells/Dockerfile -t "$IMAGE" . &&
      docker push "$IMAGE"
    IMAGE=$IMAGE deploy/cloud/cells-trial/deploy.sh eu1
@@ -148,9 +152,12 @@ cd deploy/cloud/cells-trial && tofu destroy
 tofu state list   # empty once everything is gone
 ```
 
-`deploy.sh` replaces and deletes only services with the label `trial=cells`,
-in the project of `tofu output project`. It fails on another service with the
-same name and leaves it alone.
+`tofu destroy` deletes the image repository with its images.
+
+Both scripts work only in the project of `tofu output project`, and stop
+before any cloud call when `PROJECT` names another. `deploy.sh` replaces and
+deletes only services with the label `trial=cells`. It fails on another
+service with the same name and leaves it alone.
 
 Cloud Run releases a deleted service's addresses in the subnet only
 [one to two hours later](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc#cannot-delete-subnet).

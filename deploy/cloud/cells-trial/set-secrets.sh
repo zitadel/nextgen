@@ -18,9 +18,9 @@
 # cell (POST /api/v1/platform/cells, from a platform admin's console
 # session: README.md, "Run it"), read from stdin, as cells-<id>-join-token.
 #
-# Needs gcloud signed in to the try-out's project (PROJECT, default
-# zitadel-cloud-preview) and, for the root account, the workspace's node
-# dependencies. Nothing here prints a secret.
+# Needs gcloud signed in to the try-out's project, tofu with this directory's
+# state, which says which project that is (project.sh), and, for the root
+# account, the workspace's node dependencies. Nothing here prints a secret.
 set -euo pipefail
 umask 077
 
@@ -33,12 +33,6 @@ usage() {
 cell="$1"
 shift
 case "$cell" in [a-z][a-z0-9]*) ;; *) usage ;; esac
-project="${PROJECT:-zitadel-cloud-preview}"
-case "$project" in zitadel-cloud-staging | zitadel-cloud-production)
-  echo "the cells try-out never runs in $project" >&2
-  exit 1
-  ;;
-esac
 email=admin@zitadel.com
 join=
 while [ $# -gt 0 ]; do
@@ -49,7 +43,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-repo="$(cd "$(dirname "$0")/../../.." && pwd)"
+# shellcheck source=project.sh
+. "$(dirname "$0")/project.sh"
+
+repo="$(cd "$here/../../.." && pwd)"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 
@@ -102,8 +99,8 @@ printf 'postgres://zitadel:%s@/zitadel?host=/cloudsql/%s' "$password" "$connecti
 add db-url "$out/db-url"
 echo "database login of $cell set and its URL stored"
 
-# server.master_keys comes only from a config file. An AES-256 key wrap, as
-# base/set-secrets.sh mints. A new key makes the cell's data unreadable, so
+# server.master_keys comes only from a config file. It is an
+# AES-256 key wrap. A new key makes the cell's data unreadable, so
 # one that is stored stays.
 if stored config; then
   echo "master key of $cell kept"

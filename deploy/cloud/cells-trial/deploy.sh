@@ -4,7 +4,7 @@
 # with what `tofu output` says about each and IMAGE, an image built from
 # deploy/cells/Dockerfile. OpenTofu leaves Cloud Run to this script.
 #
-#   IMAGE=REGISTRY/nextgen-cells:TAG deploy/cloud/cells-trial/deploy.sh [CELL_ID...]
+#   IMAGE=$(tofu output -raw images)/nextgen-cells:TAG deploy/cloud/cells-trial/deploy.sh [CELL_ID...]
 #   deploy/cloud/cells-trial/deploy.sh --delete
 #
 # Without CELL_ID it deploys every cell in urlmap.json, the platform first.
@@ -13,27 +13,13 @@
 # its templates set: another service of the same name is never replaced or
 # deleted, and the script fails on it.
 # DRY_RUN=1 renders into OUT_DIR (default a temporary directory), or with
-# --delete names the services it would remove, and calls no gcloud. Needs gcloud signed in to the try-out's project and tofu
-# with this directory's state, which says which project that is. PROJECT, when
-# set, must name the same one.
+# --delete names the services it would remove, and calls no gcloud.
+# Needs gcloud signed in to the try-out's project and tofu with this
+# directory's state, which says which project that is (project.sh).
 set -euo pipefail
 
-here="$(cd "$(dirname "$0")" && pwd)"
-outputs="$(cd "$here" && tofu output -json)"
-field() { # jq-like path into the outputs, via node
-  node -e 'let v=JSON.parse(process.argv[1]);for(const k of process.argv[2].split("."))v=v?.[k];process.stdout.write(v==null?"":typeof v==="object"?JSON.stringify(v):String(v))' "$outputs" "$1"
-}
-project="$(field project.value)"
-[ -n "$project" ] || { echo "tofu's output names no project: run tofu apply in $here" >&2; exit 1; }
-if [ "${PROJECT:-$project}" != "$project" ]; then
-  echo "PROJECT is $PROJECT, but the try-out is in $project" >&2
-  exit 1
-fi
-case "$project" in zitadel-cloud-staging | zitadel-cloud-production)
-  echo "the cells try-out never runs in $project" >&2
-  exit 1
-  ;;
-esac
+# shellcheck source=project.sh
+. "$(dirname "$0")/project.sh"
 
 # found_service says what Cloud Run has under a service's name in a region:
 # "none", "ours" with the try-out's label, or "other". It fails when Cloud Run

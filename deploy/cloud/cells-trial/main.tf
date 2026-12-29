@@ -5,7 +5,8 @@
 # an entry in cells.json, the URL map regenerated, and `tofu apply`.
 #
 # OpenTofu makes the infrastructure and the empty secrets; set-secrets.sh
-# fills them, and deploy.sh runs the Cloud Run services. Nothing here reads a secret's value.
+# fills them, and deploy.sh runs the Cloud Run services. Nothing here reads a
+# secret's value.
 
 locals {
   urlmap = jsondecode(file("${path.module}/../../cells/urlmap.json"))
@@ -26,6 +27,7 @@ locals {
 
 resource "google_project_service" "cells" {
   for_each = toset([
+    "artifactregistry.googleapis.com",
     "compute.googleapis.com",
     "logging.googleapis.com",
     "run.googleapis.com",
@@ -35,4 +37,16 @@ resource "google_project_service" "cells" {
 
   service            = each.key
   disable_on_destroy = false
+}
+
+# The images the services run. In the project itself, where Cloud Run's
+# service agent reads them without a grant of its own. `tofu destroy` deletes
+# them with the repository.
+resource "google_artifact_registry_repository" "images" {
+  location      = local.platform.region
+  repository_id = "cells-trial"
+  description   = "Cells try-out: the images its Cloud Run services run"
+  format        = "DOCKER"
+
+  depends_on = [google_project_service.cells]
 }

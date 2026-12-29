@@ -22,6 +22,11 @@ output "project" {
   value       = var.project
 }
 
+output "images" {
+  description = "The repository the try-out's image is pushed to, and Cloud Run pulls it from: IMAGE is a name and a tag below it."
+  value       = "${google_artifact_registry_repository.images.location}-docker.pkg.dev/${var.project}/${google_artifact_registry_repository.images.repository_id}"
+}
+
 output "network" {
   value = google_compute_network.cells.name
 }

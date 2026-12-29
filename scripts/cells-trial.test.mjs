@@ -281,6 +281,40 @@ if (line.startsWith("secrets versions list")) return { out: "1" };`,
     assert.ok(!existsSync(join(again.home, ".zitadel/cloud/cells-trial/admin.json")));
   });
 
+  test.each([
+    ["a cell's secrets", ["us1"]],
+    ["a join token", ["us1", "--join-token"]],
+  ])("changes nothing for %s in a project the try-out is not in", async (_, args) => {
+    const { result, made } = await run("set-secrets.sh", args, {
+      env: { PROJECT: "another-preview" },
+      gcloud: instance,
+    });
+
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /PROJECT is another-preview, but the try-out is in/);
+    assert.deepEqual(
+      made.filter((call) => call.name !== "tofu"),
+      [],
+    );
+  });
+
+  test("works in the try-out's project alone", async () => {
+    const { result, made, lines } = await run("set-secrets.sh", ["us1"], { gcloud: instance });
+
+    assert.equal(result.code, 0, result.stderr);
+    const calls = lines.filter(
+      (line) => line.startsWith("gcloud ") && !line.startsWith("gcloud auth "),
+    );
+    assert.ok(calls.length > 0);
+    assert.deepEqual(
+      calls.filter((line) => !line.includes("--project=zitadel-cloud-preview")),
+      [],
+    );
+    for (const request of made.filter((call) => call.name === "curl")) {
+      assert.match(request.args.at(-1), /\/v1\/projects\/zitadel-cloud-preview\//);
+    }
+  });
+
   test("puts neither the access token nor the password on a command line", async () => {
     const { result, made, lines } = await run("set-secrets.sh", ["us1"], { gcloud: instance });
 
