@@ -4,12 +4,28 @@ declare(strict_types=1);
 
 use Zitadel\Auth\Spec\SpecFixture;
 
-it('logs in a user who has no session', function (): void {
+it('logs a user without a session in', function (): void {
     $app = SpecFixture::start();
 
     $response = $app->visit('/orders');
 
     expect((string) $response->getBody())->toBe('ada');
+});
+
+it('logs a command-line tool in', function (): void {
+    $tokens = zitadelLoopback();
+
+    expect($tokens->accessToken->reveal())->toStartWith('eyJ');
+});
+
+it('refuses a cookie that was changed', function (): void {
+    $app = SpecFixture::start();
+    $app->visit('/orders');
+    $app->cookies['__Host-zitadel-session'] = substr($app->cookies['__Host-zitadel-session'], 0, -4) . 'AAAA';
+
+    $response = $app->get('/orders');
+
+    expect($response->getStatusCode())->toBe(302);
 });
 
 it('sends the browser to the login server with PKCE', function (): void {
