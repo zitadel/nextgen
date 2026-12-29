@@ -81,6 +81,11 @@ private func pinned(_ server: OneAnswer) -> ZitadelHttpRequest {
         #expect(try await ZitadelURLSessionClient().send(pinned(server)).status == 302)
     }
 
+    @Test func givesNoBodyWhereThereIsNone() async throws {
+        let server = try OneAnswer("HTTP/1.1 204 No Content\r\ncontent-length: 0\r\n\r\n")
+        #expect(try await ZitadelURLSessionClient().send(pinned(server)).body.isEmpty)
+    }
+
     @Test func refusesAnAnswerThatIsTooLarge() async throws {
         let server = try OneAnswer(
             "HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n" + String(repeating: "x", count: 100))
