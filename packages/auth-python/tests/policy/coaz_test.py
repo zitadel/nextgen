@@ -75,8 +75,10 @@ def test_Refuses(expression: str) -> None:
 
 
 def test_AsksTheDecisionPointAsTheSharedMappingSays() -> None:
-    [one] = coaz_questions(_FILE["mapping"][COAZ_KEY])
-    found = fill_coaz(one, _INPUT)
+    policy = Recording()
+    world = World(Server({"refund": _FILE["mapping"]}), decider=policy)
+    assert world.send(world.token("ada"), call("refund", invoiceId="7", amount=2)).status == 200
+    [found] = policy.seen
     assert {
         "subject": {"type": found.subject.type, "id": found.subject.id},
         "action": {"name": found.action},
@@ -86,11 +88,28 @@ def test_AsksTheDecisionPointAsTheSharedMappingSays() -> None:
 
 
 def test_AsksTheDeclaredMappingOfAToolFilledFromTheCall() -> None:
+    by = {"agent": "$token.?missing", "sub": "$token.sub"}
+    mapping = create(
+        coaz=[
+            {
+                "action": "refund",
+                "resource": {"type": "invoice", "id": arg("invoice")},
+                "context": {"by": by},
+            },
+            {
+                "action": "audit",
+                "resource": {"type": "invoice", "id": arg("invoice")},
+                "context": {"by": by},
+            },
+        ]
+    )
     policy = Recording("invoice/7")
-    world = World(Server({"refund": coaz("can_refund", "invoice", arg("invoice"))}), decider=policy)
+    world = World(Server({"refund": mapping}), decider=policy)
     token = world.token()
-    assert b"done" in world.send(token, call("refund", invoice="1")).body or policy.seen
-    assert policy.seen[-1].action == "can_refund" and policy.seen[-1].resource.id == "1"
+    assert world.send(token, call("refund", invoice="i1")).status == 200
+    assert [one.action for one in policy.seen] == ["refund", "audit"]
+    assert [one.resource.id for one in policy.seen] == ["i1", "i1"]
+    assert dict(policy.seen[0].context) == {"by": {"sub": policy.seen[0].subject.id}}
     assert b"-32001" in world.send(token, call("refund", invoice="7")).body
     assert b"-32602" in world.send(token, call("refund", invoice="")).body
 
@@ -132,7 +151,7 @@ def test_AsksTheDefaultQuestionOf(method: str, params: dict, kind: str | None) -
     if kind is None:
         assert policy.seen == []
     else:
-        assert (policy.seen[-1].action, policy.seen[-1].resource.type) == (method, kind)
+        assert (policy.seen[0].action, policy.seen[0].resource.type) == (method, kind)
 
 
 @pytest.mark.parametrize(
@@ -160,6 +179,8 @@ def test_RefusesAMethodThatTheBindingDoesNotNameAndSkipsPings() -> None:
     assert body["error"]["code"] == -32001 and policy.seen == []
     world.send(world.token(), rpc("ping"))
     assert policy.seen == []
+    world.send("", rpc("tools/list"))
+    assert policy.seen == []
 
 
 def test_RefusesAMalformedMapping() -> None:
@@ -170,17 +191,17 @@ def test_RefusesAMalformedMapping() -> None:
 def test_AsksAboutTheURIThatTheSDKServes() -> None:
     policy = Recording()
     world = guarded(policy)
-    world.send(world.token(), rpc("resources/read", {"uri": "file:///docs/a b"}))
-    assert [one.resource.id for one in policy.seen] == ["file:///docs/a%20b"]
+    world.send(world.token(), rpc("resources/read", {"uri": "file:///docs/x y"}))
+    assert [one.resource.id for one in policy.seen] == ["file:///docs/x%20y"]
 
 
 def test_AsksAboutBothFormsOfASubscribedURI() -> None:
     policy = Recording()
     world = guarded(policy)
-    world.send(world.token(), rpc("resources/subscribe", {"uri": "file:///docs/a b"}))
+    world.send(world.token(), rpc("resources/subscribe", {"uri": "file:///docs/x y"}))
     assert [one.resource.id for one in policy.seen] == [
-        "file:///docs/a b",
-        "file:///docs/a%20b",
+        "file:///docs/x y",
+        "file:///docs/x%20y",
     ]
 
 
@@ -191,7 +212,7 @@ def test_DeclaresAMappingWithTheCallerAsTheSubject() -> None:
 
 def test_RefusesAMappingThatHasNoResource() -> None:
     with pytest.raises(ZitadelAuthError) as refused:
-        create(coaz=[{"action": "read"}])
+        create(coaz=[{"action": {"name": "read"}}])
     assert refused.value.code == "config_invalid"
 
 
