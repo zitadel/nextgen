@@ -56,6 +56,10 @@ private final class Browser: @unchecked Sendable {
     }
 }
 
+private let handWrittenMetadata: [(String, String?)] = [
+    ("https://other.example", "https://a/k"), ("https://issuer.example.com", nil),
+]
+
 private func apiOnly(_ issuer: ZitadelFakeIssuer) throws -> ZitadelAuthConfig {
     var config = try issuer.config()
     config.redirectURL = nil
@@ -108,10 +112,7 @@ private struct OwnCredential: ZitadelCredential {
             } == "config_invalid (clientSecret, credential)")
     }
 
-    @Test(arguments: [
-        ("https://other.example", "https://a/k" as String?), ("https://issuer.example.com", nil),
-    ])
-    func refusesTheHandWrittenMetadata(_ server: String, _ keys: String?) {
+    @Test(arguments: handWrittenMetadata) func refusesTheHandWrittenMetadata(_ server: String, _ keys: String?) {
         let metadata = ZitadelServerMetadata(issuer: server, tokenEndpoint: "https://a/t", keysURL: keys)
         #expect(
             refusedField {
