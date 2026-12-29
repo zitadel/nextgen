@@ -25,12 +25,8 @@ class TeamSwitchSpec {
     }
 
     @Test
-    void anotherTeamNeedsANewLogin() {
-        assertEquals(200, switching("other", true).get("/switch").status());
-    }
-
-    @Test
-    void theTeamOfTheSessionNeedsNoNewLogin() {
+    void needsANewLoginForAnotherTeam() {
         assertEquals(200, switching("acme", false).get("/switch").status());
+        assertEquals(200, switching("other", true).get("/switch").status());
     }
 }
