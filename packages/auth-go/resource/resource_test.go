@@ -257,7 +257,7 @@ func TestAConfigErrorIsNotAClientError(t *testing.T) {
 func TestEveryChallengeNamesTheScopes(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
-	for name, header := range map[string][]string{"none": nil, "bad": {"Bearer x.y.z"}} {
+	for name, header := range map[string][]string{"none": nil, "bad": {"Bearer x.y.z"}, "other audience": {"Bearer " + a.issuer.Token(testkit.NewFakeUser("ada"), "https://other")}} {
 		w := a.call(t, "/", header, resource.WithScopes("orders:read"))
 		if got := w.Header().Get("WWW-Authenticate"); w.Code != 401 || !strings.Contains(got, `scope="orders:read"`) {
 			t.Error(name, w.Code, got)
@@ -522,5 +522,95 @@ func TestABodyStaysReadableAfterACheck(t *testing.T) {
 	})).ServeHTTP(w, r)
 	if w.Code != 200 || w.Body.String() != "order" {
 		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestRolesInAnotherTeamDoNotCount(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	now := float64(a.clock.Now().Unix())
+	token := a.issuer.Sign("at+jwt", jose.ZitadelClaims{"iss": a.issuer.URL, "aud": api, "sub": "ada", "auth_time": now,
+		"jti": "1", "exp": now + 60, "urn:zitadel:iam:user:resourceowner:id": "acme",
+		"urn:zitadel:iam:org:project:roles": map[string]any{"admin": map[string]any{"acme": "acme"}, "editor": map[string]any{"other": "other"}}})
+	if w := a.call(t, "/", []string{"Bearer " + token}, resource.WithRoles("admin", "editor")); w.Code != 403 {
+		t.Error(w.Code)
+	}
+}
+
+func TestRefusedTokensAnswerInvalidToken(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	now := float64(a.clock.Now().Unix())
+	claims := func(change func(jose.ZitadelClaims)) jose.ZitadelClaims {
+		c := jose.ZitadelClaims{"iss": a.issuer.URL, "aud": api, "sub": "ada", "auth_time": now, "jti": "1", "exp": now + 60}
+		change(c)
+		return c
+	}
+	for _, c := range []struct {
+		name  string
+		token string
+	}{
+		{"another audience", a.issuer.Sign("at+jwt", claims(func(c jose.ZitadelClaims) { c["aud"] = "x" }))},
+		{"an expired token", a.issuer.Sign("at+jwt", claims(func(c jose.ZitadelClaims) { c["exp"] = now - 120 }))},
+		{"an ID token", a.issuer.Sign("JWT", claims(func(c jose.ZitadelClaims) { c["nonce"] = "n" }))},
+		{"a bound token without a checker", a.issuer.Sign("at+jwt", claims(func(c jose.ZitadelClaims) { c["cnf"] = map[string]any{"jkt": "x"} }))},
+	} {
+		w := a.call(t, "/", []string{"Bearer " + c.token})
+		if w.Code != http.StatusUnauthorized || !strings.Contains(w.Header().Get("WWW-Authenticate"), `error="invalid_token"`) {
+			t.Error(c.name, w.Code, w.Header().Get("WWW-Authenticate"))
+		}
+	}
+}
+
+func TestAV4AccessTokenWithoutALoginTraceIsAServiceThatMayBeAccepted(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	now := float64(a.clock.Now().Unix())
+	token := a.issuer.Sign("at+jwt", jose.ZitadelClaims{"iss": a.issuer.URL, "aud": api, "sub": "ada", "jti": "1", "exp": now + 60})
+	if w := a.call(t, "/", []string{"Bearer " + token}, resource.WithCallers(dialect.UserKind(), dialect.ServiceKind())); w.Code != 200 {
+		t.Error(w.Code)
+	}
+}
+
+func TestAV4AccessTokenWithoutALoginTraceIsNotAUser(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	now := float64(a.clock.Now().Unix())
+	token := a.issuer.Sign("at+jwt", jose.ZitadelClaims{"iss": a.issuer.URL, "aud": api, "sub": "ada", "jti": "1", "exp": now + 60})
+	if w := a.call(t, "/", []string{"Bearer " + token}); w.Code != http.StatusForbidden {
+		t.Error(w.Code)
+	}
+}
+
+func TestMalformedAuthorizationIsAnsweredWithBadRequest(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	for _, header := range []string{"Bearer a, Bearer b", "Bearer a b", "DPoP"} {
+		if w := a.call(t, "/", []string{header}); w.Code != http.StatusBadRequest {
+			t.Error(header, w.Code)
+		}
+	}
+}
+
+func TestAnotherSchemeIsNotAnErrorChallenge(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	w := a.call(t, "/", []string{"Basic abc"})
+	if w.Code != http.StatusUnauthorized || strings.Contains(w.Header().Get("WWW-Authenticate"), "error") {
+		t.Fatal(w.Code, w.Header().Get("WWW-Authenticate"))
+	}
+}
+
+func TestAMissingScopeIsNamedInTheChallenge(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	scoped := []resource.ZitadelResourceOption{resource.WithScopes("orders:read")}
+	w := a.call(t, "/", []string{"Bearer " + a.issuer.Token(testkit.NewFakeUser("ada"), api)}, scoped...)
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Header().Get("WWW-Authenticate"), `error="insufficient_scope", scope="orders:read"`) {
+		t.Fatal(w.Code, w.Header().Get("WWW-Authenticate"))
+	}
+	w = a.call(t, "/", []string{"Bearer " + a.issuer.Token(testkit.NewFakeUser("ada", testkit.WithScope("orders:read")), api)}, scoped...)
+	if w.Code != http.StatusOK {
+		t.Fatal(w.Code)
 	}
 }
