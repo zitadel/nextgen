@@ -1697,7 +1697,7 @@ mod a_resource_address_must_be_in_normal_form {
             let (status, text) = world.send(Some(&low), subscribe).await;
             assert_eq!(status, 403, "{uri}: {text}");
         }
-        assert!(policy.asked().is_empty());
+        assert_eq!(policy.asked(), Vec::<String>::new());
     }
 }
 
@@ -2418,7 +2418,7 @@ mod a_session_belongs_to_one_caller {
             world.step(Some(&bob), "POST", &id, &ping),
         );
         let mut got = [a, b];
-        got.sort();
+        got.sort_unstable();
         assert_eq!(got, [200, 404]);
     }
 

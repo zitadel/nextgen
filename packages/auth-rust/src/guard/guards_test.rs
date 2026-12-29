@@ -675,21 +675,68 @@ mod built_in_guards {
         }
     }
 
+    type Row = (
+        &'static str,
+        Option<(&'static str, &'static str)>,
+        Method,
+        u16,
+    );
+
     #[tokio::test]
     async fn answers_a_session_with() {
         let mut app = App::new(false);
         app.log_in().await;
         let guards = [login_guard(&app), app.auth.guards().reject().into_shared()];
-        let rows: [(&str, Option<(&str, &str)>, Method, u16); 9] = [
-            ("a read of another site", Some(("sec-fetch-site", "cross-site")), Method::GET, 200),
-            ("a write of the own page", Some(("sec-fetch-site", "same-origin")), Method::POST, 200),
-            ("a write that the user typed", Some(("sec-fetch-site", "none")), Method::POST, 200),
+        let rows: [Row; 9] = [
+            (
+                "a read of another site",
+                Some(("sec-fetch-site", "cross-site")),
+                Method::GET,
+                200,
+            ),
+            (
+                "a write of the own page",
+                Some(("sec-fetch-site", "same-origin")),
+                Method::POST,
+                200,
+            ),
+            (
+                "a write that the user typed",
+                Some(("sec-fetch-site", "none")),
+                Method::POST,
+                200,
+            ),
             ("a write without a browser", None, Method::DELETE, 200),
-            ("a write of the own origin", Some(("origin", "https://app.test")), Method::PUT, 200),
-            ("a write of a sibling subdomain", Some(("sec-fetch-site", "same-site")), Method::POST, 403),
-            ("a write of another site", Some(("sec-fetch-site", "cross-site")), Method::PATCH, 403),
-            ("a write of another origin", Some(("origin", "https://evil.example")), Method::POST, 403),
-            ("a write of an opaque origin", Some(("origin", "null")), Method::POST, 403),
+            (
+                "a write of the own origin",
+                Some(("origin", "https://app.test")),
+                Method::PUT,
+                200,
+            ),
+            (
+                "a write of a sibling subdomain",
+                Some(("sec-fetch-site", "same-site")),
+                Method::POST,
+                403,
+            ),
+            (
+                "a write of another site",
+                Some(("sec-fetch-site", "cross-site")),
+                Method::PATCH,
+                403,
+            ),
+            (
+                "a write of another origin",
+                Some(("origin", "https://evil.example")),
+                Method::POST,
+                403,
+            ),
+            (
+                "a write of an opaque origin",
+                Some(("origin", "null")),
+                Method::POST,
+                403,
+            ),
         ];
         for (name, header, method, want) in rows {
             for guard in &guards {
@@ -1619,10 +1666,7 @@ mod node_parity {
             let request = http::Request::get(format!("{ORDERS}/orders"))
                 .body(Bytes::new())
                 .unwrap();
-            let signed = sender
-                .prove(request, Some(&token), None)
-                .await
-                .unwrap();
+            let signed = sender.prove(request, Some(&token), None).await.unwrap();
             let mut parts = signed.into_parts().0;
             parts.uri = "/orders".parse().unwrap();
             let result = guard.decide(ZitadelGuardRequest::new(parts)).await;
@@ -1649,10 +1693,7 @@ mod node_parity {
         let no_expectation = ZitadelRejectGuard::new(dialect()).proofs(address(), [checker()]);
         assert_eq!(code(no_expectation), Some("config_invalid"));
         let no_checker = ZitadelRejectGuard::new(dialect())
-            .tokens(
-                Arc::new(Claimed(json!({"sub": "ada"}))),
-                api_expectation(),
-            )
+            .tokens(Arc::new(Claimed(json!({"sub": "ada"}))), api_expectation())
             .proofs(address(), Vec::<Arc<dyn ZitadelProofChecker>>::new());
         assert_eq!(code(no_checker), Some("config_invalid"));
         assert!(

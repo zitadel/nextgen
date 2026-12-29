@@ -255,7 +255,14 @@ mod guard {
             let answer = call(&app.resource(), "/", &[value.to_owned()]).await;
             assert_eq!(answer.status, 400, "{value}");
         }
-        answers(&app.resource(), "/", &["DPoP".to_owned()], 400, "invalid_request").await;
+        answers(
+            &app.resource(),
+            "/",
+            &["DPoP".to_owned()],
+            400,
+            "invalid_request",
+        )
+        .await;
     }
 
     #[tokio::test]
@@ -1037,7 +1044,8 @@ async fn refuses_the_dpop_scheme_with_the_on_an_api_without_a_checker() {
     let resource = app.resource();
     for token in [bound, unbound] {
         let proof = proof_for(&sender, "https://orders.example.com/orders", &token, None).await;
-        let (status, challenge, _) = received(&resource, &format!("DPoP {token}"), Some(proof)).await;
+        let (status, challenge, _) =
+            received(&resource, &format!("DPoP {token}"), Some(proof)).await;
         assert_eq!(status, 401);
         assert!(
             challenge.starts_with(r#"Bearer error="invalid_token""#),
@@ -1050,8 +1058,8 @@ async fn refuses_the_dpop_scheme_with_the_on_an_api_without_a_checker() {
 async fn accepts_a_token_without_a_client_id_and_refuses_a_login() {
     let clock = ZitadelFixedClock::at(NOW);
     let issuer = ZitadelFakeIssuer::new(clock.clone());
-    let variables = [("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER)]
-        .map(|(k, v)| (k.into(), v.into()));
+    let variables =
+        [("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER)].map(|(k, v)| (k.into(), v.into()));
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
         .http_client(issuer.clone())
         .clock(clock.clone())
@@ -1069,7 +1077,10 @@ async fn accepts_a_token_without_a_client_id_and_refuses_a_login() {
         .audiences(["client".parse().unwrap()]);
     answers(&resource, "/", &headers, 200, "").await;
     let login = app.auth.guards().login();
-    assert_eq!(login.err().map(|e| e.code().as_str()), Some("config_invalid"));
+    assert_eq!(
+        login.err().map(|e| e.code().as_str()),
+        Some("config_invalid")
+    );
 }
 
 #[tokio::test]
@@ -1205,12 +1216,17 @@ mod a_custom_list_of_audiences_replaces_the_address {
 
     #[tokio::test]
     async fn answers_with_the_audience() {
-        of_ada(|a| a.resource().audiences(["client".parse().unwrap()]), 401, "").await;
+        of_ada(
+            |a| a.resource().audiences(["client".parse().unwrap()]),
+            401,
+            "",
+        )
+        .await;
         let app = app();
         let headers = ada(&app, "client").await;
         let listed = app.resource().audiences(["client".parse().unwrap()]);
         answers(&listed, "/", &headers, 200, "").await;
-        of_ada(|a| a.resource(), 200, "").await;
+        of_ada(super::App::resource, 200, "").await;
         of_ada(|a| a.resource().audiences([]), 200, "").await;
     }
 
