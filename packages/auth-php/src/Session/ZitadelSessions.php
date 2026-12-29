@@ -15,6 +15,7 @@ use Zitadel\Auth\Grant\ZitadelRefreshGrant;
 use Zitadel\Auth\Grant\ZitadelTokenRenewer;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Internal\Binding;
 use Zitadel\Auth\Internal\SessionOwner;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Login\ZitadelLogin;
@@ -107,6 +108,10 @@ final readonly class ZitadelSessions
      */
     public function fresh(ServerRequestInterface $request): array
     {
+        // A request with a token gets no session from its cookie, and no cookie is set for it.
+        if (Binding::carriesToken($request)) {
+            return [null, []];
+        }
         $found = $this->opened($request);
         if ($found[0] !== null) {
             SessionOwner::keep($found[0], $this);

@@ -24,6 +24,7 @@ MCP support is part of `zitadel/auth`. In a Laravel or Symfony application, use 
 - ZITADEL v4: set `audiences` to the project ID, and give the API a client secret, because access tokens are opaque. The list replaces the resource address.
 - A `client_id` equal to `sub`, or equal to `username` in a token without `sid`, is a machine, so the caller is a service. Otherwise a token with `auth_time`, `acr`, `amr` or `sid`, or with its `client_id` in `aud`, is a person.
 - Do not write your own token checks. Use a guard, a resource or the endpoint.
+- A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
 - Logout is `POST`.
 
 ## Getting started

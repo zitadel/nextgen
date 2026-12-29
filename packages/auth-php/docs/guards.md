@@ -13,6 +13,8 @@ A guard decides about one request: it proceeds, redirects or refuses. `ZitadelGu
 
 `$auth->guards` needs web login. For an API without it, see [API protection](api-protection.md).
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 ```php
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
