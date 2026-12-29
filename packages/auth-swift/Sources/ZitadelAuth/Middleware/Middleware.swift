@@ -4,10 +4,16 @@ import Foundation
 public struct ZitadelSessionMiddleware: Sendable {
     private let sessions: ZitadelSessions
     private let dialect: (any ZitadelDialect)?
+    private let owner: GuardOwner?
 
     public init(_ sessions: ZitadelSessions, dialect: (any ZitadelDialect)? = nil) {
+        self.init(sessions, dialect: dialect, owner: nil)
+    }
+
+    init(_ sessions: ZitadelSessions, dialect: (any ZitadelDialect)?, owner: GuardOwner?) {
         self.sessions = sessions
         self.dialect = dialect
+        self.owner = owner
     }
 
     public func handle(
@@ -49,12 +55,17 @@ public struct ZitadelSessionMiddleware: Sendable {
         let principal = dialect.flatMap { dialect in
             usable ? session.flatMap { try? $0.principal(dialect) } : nil
         }
-        // A request has one caller. A session without a principal names its caller by the user.
         let credentials = ZitadelApproval.credentials(of: request)
         let approved = ZitadelApproved.caller.flatMap { $0.credentials == credentials ? $0 : nil }
-        if let earlier = approved?.proceed.principal {
-            let another =
-                principal.map { !sameCaller(earlier, $0) } ?? session.map { earlier.id != $0.userId } ?? false
+        if let earlier = approved?.proceed {
+            var another = false
+            if let first = earlier.principal {
+                another =
+                    principal.map { !sameCaller(first, $0) } ?? session.map { first.id != $0.userId } ?? false
+            } else if let first = earlier.session {
+                let found = principal?.id ?? session?.userId
+                another = found.map { $0 != first.userId } ?? false
+            }
             if another {
                 let refused = ZitadelRefuse(status: 403, code: .permissionMissing)
                 return withSessionCookies(refused.response, await state.cookies(request))
@@ -62,11 +73,14 @@ public struct ZitadelSessionMiddleware: Sendable {
         }
         let established =
             approved
-            ?? principal.map {
+            ?? session.map {
                 ZitadelApproval(
-                    proceed: ZitadelProceed(principal: $0, session: session), credentials: credentials)
+                    proceed: ZitadelProceed(principal: principal, session: $0), owners: [], credentials: credentials)
             }
-        let context = ZitadelGuardContext(principal: principal, session: session, state: state)
+        let mine = owner.map { approved?.owners.contains(ObjectIdentifier($0)) == true } ?? false
+        let shown = mine ? approved?.proceed : nil
+        let context = ZitadelGuardContext(
+            principal: principal ?? shown?.principal, session: session ?? shown?.session, state: state)
         let response = try await ZitadelApproved.$caller.withValue(established) {
             try await next(request, context)
         }

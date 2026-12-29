@@ -492,7 +492,7 @@ public final class ZitadelAllGuards: ZitadelGuardInterface, WrappingGuard {
             next.checked = checked
             let result = onCaller(principal ?? checked?.principal, await found.decide(request, context: next))
             guard case .proceed(let proceed) = result else { return result }
-            if principal == nil, proceed.principal != nil { owner = guardOwner(found) }
+            if principal == nil, proceed.principal != nil { owner = proceed.owner ?? guardOwner(found) }
             principal = principal ?? proceed.principal
             session = session ?? proceed.session
             var passed = checked?.passed ?? []
@@ -506,7 +506,9 @@ public final class ZitadelAllGuards: ZitadelGuardInterface, WrappingGuard {
             }
             headers.append(contentsOf: proceed.headers)
         }
-        return .proceed(ZitadelProceed(principal: principal, session: session, headers: headers))
+        var all = ZitadelProceed(principal: principal, session: session, headers: headers)
+        all.owner = owner
+        return .proceed(all)
     }
 }
 
