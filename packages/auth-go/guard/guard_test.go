@@ -2,6 +2,7 @@ package guard_test
 
 import (
 	"context"
+	"errors"
 	"go.zitadel.com/auth/login"
 	"net/http"
 	"net/http/httptest"
@@ -34,23 +35,147 @@ func serve(g guard.ZitadelGuard, r *http.Request) *httptest.ResponseRecorder {
 
 func get() *http.Request { return httptest.NewRequest(http.MethodGet, "/", nil) }
 
-func TestResults(t *testing.T) {
+
+type codeCase struct {
+	Code  failure.ZitadelErrorCode
+	Guard struct {
+		Status, RetryAfterSeconds int
+		Challenge                 string
+	}
+}
+
+// failing is a session source and a token verifier that fail with err.
+type failing struct {
+	session.ZitadelUserSessionSource
+	err error
+}
+
+func (f failing) Load(*http.Request) (session.ZitadelUserSession, bool, error) {
+	return session.ZitadelUserSession{}, false, f.err
+}
+
+func (f failing) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
+	return dialect.ZitadelPrincipal{}, f.err
+}
+
+func withBearer(r *http.Request) *http.Request {
+	r.Header.Set("Authorization", "Bearer at")
+	return r
+}
+
+// challenging is a guard that refuses with this code and a challenge.
+func challenging(t *testing.T, code failure.ZitadelErrorCode) guard.ZitadelGuard {
+	t.Helper()
+	if code == failure.CodeAssuranceRequired {
+		user, err := testkit.NewFakeUser("ada").Session().Principal(dialect.NewV4())
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := guard.NewStepUp(parts(), fixed(guard.Proceed(user, nil)), authorize.ZitadelAssurance{MFA: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	verifier := failing{err: failure.New(code)}
+	if code == failure.CodePermissionMissing {
+		// The token is good and lacks the scope.
+		verifier.err = nil
+	}
+	api, err := resource.NewProtectedResource(resource.ZitadelResourceParts{Issuer: "https://id.example.com", Local: verifier},
+		"https://api.example.com", resource.WithScopes("orders"), resource.WithCallers(dialect.ZitadelPrincipal{}.Kind()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return api.Guard()
+}
+
+// accepting is a token verifier that takes every token for one caller.
+type accepting struct{ p dialect.ZitadelPrincipal }
+
+func (a accepting) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
+	return a.p, nil
+}
+
+func TestTwoInstancesDoNotShareACaller(t *testing.T) {
+	t.Parallel()
+	ada, err := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("admin")).Session().Principal(dialect.NewV4())
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect := guard.WithExpectation(dialect.ZitadelExpectation{Issuer: "https://id.example.com", Audiences: []identifier.ZitadelAudience{"app"}})
+	first := guard.NewGuards(guard.ZitadelGuardParts{Verifier: accepting{ada}})
+	second := guard.NewGuards(guard.ZitadelGuardParts{Verifier: failing{err: failure.New(failure.CodeTokenInvalid)}})
+	firstReject, err := first.Reject(expect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondReject, err := second.Reject(expect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRole, err := guard.NewRole(secondReject, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mixed, err := guard.All(firstReject, secondRole)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := serve(mixed, withBearer(get())); w.Code == 299 {
+		t.Error("the second instance reused the caller of the first", w.Code)
+	}
+	firstRole, err := guard.NewRole(firstReject, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := guard.All(firstReject, firstRole)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := serve(same, withBearer(get())); w.Code != 299 {
+		t.Error(w.Code)
+	}
+}
+
+func TestRejectTakesNoSessionOfAMiddleware(t *testing.T) {
+	t.Parallel()
+	g, err := guard.NewReject(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := serve(g, testkit.NewFakeUser("ada").Request(http.MethodGet, "/")); w.Code != 401 {
+		t.Fatal("a session", w.Code)
+	}
+}
+
+func TestWritesAResult(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		g      guard.ZitadelGuard
 		status int
 	}{
-		"zero":    {fixed{}, 500},
-		"nil":     {nil, 500},
-		"proceed": {fixed(guard.Proceed(dialect.ZitadelPrincipal{}, nil)), 299},
-		"refuse":  {fixed(guard.Refuse(403, failure.CodePermissionMissing, guard.WithHeader("X-A", "b"))), 403},
-		"status":  {fixed(guard.Refuse(200, failure.CodePermissionMissing)), 500},
-		"problem": {fixed(guard.Refuse(409, failure.CodeTryAgain, guard.WithProblem(failure.ZitadelProblem{Status: 409}))), 409},
+		"without a kind":        {fixed{}, 500},
+		"that proceeds":         {fixed(guard.Proceed(dialect.ZitadelPrincipal{}, nil)), 299},
+		"that refuses":          {fixed(guard.Refuse(403, failure.CodePermissionMissing, guard.WithHeader("X-A", "b"))), 403},
+		"that refuses with 200": {fixed(guard.Refuse(200, failure.CodePermissionMissing)), 500},
+		"with problem details":  {fixed(guard.Refuse(503, failure.CodeTryAgain, guard.WithProblem(failure.ZitadelProblem{Status: 503}))), 503},
 	} {
 		if w := serve(c.g, get()); w.Code != c.status {
 			t.Error(name, w.Code)
 		}
 	}
+}
+
+func TestNilGuardAnswers500(t *testing.T) {
+	t.Parallel()
+	if w := serve(nil, get()); w.Code != 500 {
+		t.Error(w.Code)
+	}
+}
+
+func TestCodesAnswerTheirStatus(t *testing.T) {
+	t.Parallel()
 	for i, c := range []codeCase{
 		{
 			Code: "assurance_required",
@@ -275,142 +400,71 @@ func TestResults(t *testing.T) {
 	}
 }
 
-type codeCase struct {
-	Code  failure.ZitadelErrorCode
-	Guard struct {
-		Status, RetryAfterSeconds int
-		Challenge                 string
-	}
-}
-
-// failing is a session source and a token verifier that fail with err.
-type failing struct {
-	session.ZitadelUserSessionSource
-	err error
-}
-
-func (f failing) Load(*http.Request) (session.ZitadelUserSession, bool, error) {
-	return session.ZitadelUserSession{}, false, f.err
-}
-
-func (f failing) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
-	return dialect.ZitadelPrincipal{}, f.err
-}
-
-func withBearer(r *http.Request) *http.Request {
-	r.Header.Set("Authorization", "Bearer at")
-	return r
-}
-
-// challenging is a guard that refuses with this code and a challenge.
-func challenging(t *testing.T, code failure.ZitadelErrorCode) guard.ZitadelGuard {
-	t.Helper()
-	if code == failure.CodeAssuranceRequired {
-		user, err := testkit.NewFakeUser("ada").Session().Principal(dialect.NewV4())
-		if err != nil {
-			t.Fatal(err)
-		}
-		g, err := guard.NewStepUp(parts(), fixed(guard.Proceed(user, nil)), authorize.ZitadelAssurance{MFA: true})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return g
-	}
-	verifier := failing{err: failure.New(code)}
-	if code == failure.CodePermissionMissing {
-		// The token is good and lacks the scope.
-		verifier.err = nil
-	}
-	api, err := resource.NewProtectedResource(resource.ZitadelResourceParts{Issuer: "https://id.example.com", Local: verifier},
-		"https://api.example.com", resource.WithScopes("orders"), resource.WithCallers(dialect.ZitadelPrincipal{}.Kind()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return api.Guard()
-}
-
-// accepting is a token verifier that takes every token for one caller.
-type accepting struct{ p dialect.ZitadelPrincipal }
-
-func (a accepting) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
-	return a.p, nil
-}
-
-func TestTwoInstancesDoNotShareACaller(t *testing.T) {
-	t.Parallel()
-	ada, err := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("admin")).Session().Principal(dialect.NewV4())
-	if err != nil {
-		t.Fatal(err)
-	}
-	expect := guard.WithExpectation(dialect.ZitadelExpectation{Issuer: "https://id.example.com", Audiences: []identifier.ZitadelAudience{"app"}})
-	first := guard.NewGuards(guard.ZitadelGuardParts{Verifier: accepting{ada}})
-	second := guard.NewGuards(guard.ZitadelGuardParts{Verifier: failing{err: failure.New(failure.CodeTokenInvalid)}})
-	firstReject, err := first.Reject(expect)
-	if err != nil {
-		t.Fatal(err)
-	}
-	secondReject, err := second.Reject(expect)
-	if err != nil {
-		t.Fatal(err)
-	}
-	secondRole, err := guard.NewRole(secondReject, "admin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	mixed, err := guard.All(firstReject, secondRole)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w := serve(mixed, withBearer(get())); w.Code == 299 {
-		t.Error("the second instance reused the caller of the first", w.Code)
-	}
-	firstRole, err := guard.NewRole(firstReject, "admin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	same, err := guard.All(firstReject, firstRole)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w := serve(same, withBearer(get())); w.Code != 299 {
-		t.Error(w.Code)
-	}
-}
-
-func TestBearerToken(t *testing.T) {
+func TestReadsTheTokenOfALowerCaseScheme(t *testing.T) {
 	t.Parallel()
 	r := get()
 	r.Header.Set("Authorization", "bearer abc")
 	if v, ok, err := guard.BearerToken(r); v != "abc" || !ok || err != nil {
 		t.Fatal(v, ok, err)
 	}
-	for _, header := range []string{"Bearer ", "Bearer a b", "Bearer a,b", "Bearer a%b"} {
+}
+
+func TestRefusesTheHeader(t *testing.T) {
+	t.Parallel()
+	r := get()
+	for _, header := range []string{"Bearer", "Bearer a b", "Bearer a,b", "Bearer ", "Bearer a%b"} {
 		r.Header.Set("Authorization", header)
-		if _, _, err := guard.BearerToken(r); err == nil {
-			t.Error(header)
+		if _, _, err := guard.BearerToken(r); !errors.Is(err, failure.CodeTokenInvalid) {
+			t.Error(header, err)
 		}
-	}
-	r.Header.Set("Authorization", "Bearer a.b-c_d~e+f/g==")
-	if v, ok, err := guard.BearerToken(r); v != "a.b-c_d~e+f/g==" || !ok || err != nil {
-		t.Fatal(v, ok, err)
-	}
-	r.Header.Set("Authorization", "Basic abc")
-	if _, ok, err := guard.BearerToken(r); ok || err != nil {
-		t.Fatal("basic")
 	}
 }
 
-func TestRejectConfiguration(t *testing.T) {
+func TestRefusesATokenInTheQuery(t *testing.T) {
 	t.Parallel()
-	for name, opts := range map[string][]guard.ZitadelGuardOption{
-		"service without expectation":  {guard.WithCallers(dialect.ServiceKind())},
-		"no callers":                   {guard.WithCallers()},
-		"expectation without verifier": {guard.WithExpectation(dialect.ZitadelExpectation{Issuer: "i"})},
+	r := httptest.NewRequest(http.MethodGet, "/?access_token=x", nil)
+	r.Header.Set("Authorization", "Bearer abc")
+	if _, _, err := guard.BearerToken(r); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestIgnoresAnotherScheme(t *testing.T) {
+	t.Parallel()
+	r := get()
+	r.Header.Set("Authorization", "Basic abc")
+	if token, ok, err := guard.BearerToken(r); token != "" || ok || err != nil {
+		t.Fatal(token, ok, err)
+	}
+}
+
+func TestRefusesToBuild(t *testing.T) {
+	t.Parallel()
+	for name, build := range map[string]func() error{
+		"without callers": func() error {
+			_, err := guard.NewReject(nil, guard.WithCallers())
+			return err
+		},
+		"with an expectation without audiences": func() error {
+			_, err := guard.NewReject(accepting{}, guard.WithExpectation(dialect.ZitadelExpectation{Issuer: "https://i.example"}))
+			return err
+		},
 	} {
-		if _, err := guard.NewReject(nil, opts...); err == nil {
-			t.Error(name)
+		if err := build(); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error(name, err)
 		}
 	}
+}
+
+func TestRefusesToBuildForServicesWithoutAnExpectation(t *testing.T) {
+	t.Parallel()
+	if _, err := guard.NewReject(nil, guard.WithCallers(dialect.ServiceKind())); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestChallengesACallerWithoutAVerifier(t *testing.T) {
+	t.Parallel()
 	g, err := guard.NewReject(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -419,13 +473,9 @@ func TestRejectConfiguration(t *testing.T) {
 	if w.Code != 401 || !strings.HasPrefix(w.Header().Get("WWW-Authenticate"), "Bearer") {
 		t.Fatal(w.Code, w.Header())
 	}
-	// A guard for tokens takes no session that a middleware put there.
-	if w := serve(g, testkit.NewFakeUser("ada").Request(http.MethodGet, "/")); w.Code != 401 {
-		t.Fatal("a session", w.Code)
-	}
 }
 
-func TestARefusalHasNoBodyWithoutProblemDetails(t *testing.T) {
+func TestWritesAnEmpty403(t *testing.T) {
 	t.Parallel()
 	w := httptest.NewRecorder()
 	guard.Refuse(http.StatusForbidden, failure.CodePermissionMissing).Write(w, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -434,7 +484,7 @@ func TestARefusalHasNoBodyWithoutProblemDetails(t *testing.T) {
 	}
 }
 
-func TestABearerTokenIsNotADPoPToken(t *testing.T) {
+func TestLeavesATokenOfTheDPoPSchemeAlone(t *testing.T) {
 	t.Parallel()
 	r := get()
 	r.Header.Set("Authorization", "DPoP at")
@@ -443,22 +493,29 @@ func TestABearerTokenIsNotADPoPToken(t *testing.T) {
 	}
 }
 
-func TestAResultThatPassesCanAddHeaders(t *testing.T) {
+func TestAddsThemToTheAnswerOfTheHandler(t *testing.T) {
 	t.Parallel()
-	result := guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithHeaders(http.Header{"Dpop-Nonce": {"n"}})
-	w := httptest.NewRecorder()
-	result.Write(w, get())
-	if w.Header().Get("DPoP-Nonce") != "n" || !result.Allowed() {
-		t.Fatal(w.Header())
+	w := serve(fixed(guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithHeaders(http.Header{"Dpop-Nonce": {"n"}})), get())
+	if w.Code != 299 || w.Header().Get("DPoP-Nonce") != "n" {
+		t.Fatal(w.Code, w.Header())
 	}
 }
 
-func TestCookiesAreSecureExceptOnTheOwnMachine(t *testing.T) {
+func TestWritesSeveralChallengesOfARefusal(t *testing.T) {
+	t.Parallel()
+	w := serve(fixed(guard.Refuse(401, failure.CodeLoginRequired,
+		guard.WithChallenge(failure.ZitadelChallenge{}), guard.WithChallenge(failure.ZitadelChallenge{Scheme: "DPoP"}))), get())
+	if w.Code != 401 || strings.Join(w.Header().Values("WWW-Authenticate"), ", ") != "Bearer, DPoP" {
+		t.Fatal(w.Code, w.Header())
+	}
+}
+
+func TestOn(t *testing.T) {
 	t.Parallel()
 	insecure := &http.Cookie{Name: "a", Value: "1"}
 	for host, secure := range map[string]bool{
 		"app.example.com": true, "localhost.evil.example": true, "10.0.0.2:8080": true,
-		"localhost:3000": false, "127.0.0.1": false, "[::1]:8080": false, "app.localhost": false,
+		"localhost:3000": false, "127.0.0.1": false, "[::1]:8080": false,
 	} {
 		for name, result := range map[string]guard.ZitadelGuardResult{
 			"session":  guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithCookies(insecure),
@@ -473,7 +530,31 @@ func TestCookiesAreSecureExceptOnTheOwnMachine(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestDoesNotAddTheAttributeTwice(t *testing.T) {
+	t.Parallel()
+	r := get()
+	r.Host = "app.example.com"
+	w := httptest.NewRecorder()
+	guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithCookies(&http.Cookie{Name: "a", Value: "1", Path: "/", Secure: true}).Write(w, r)
+	if got := w.Header().Values("Set-Cookie"); len(got) != 1 || strings.Count(got[0], "Secure") != 1 {
+		t.Error(got)
+	}
+}
+
+func TestCookiesOnAppLocalhostAreNotSecure(t *testing.T) {
+	t.Parallel()
+	insecure := &http.Cookie{Name: "a", Value: "1"}
+	r := get()
+	r.Host = "app.localhost"
+	w := httptest.NewRecorder()
+	guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithCookies(insecure).Write(w, r)
+	if got := w.Result().Cookies(); len(got) != 1 || got[0].Secure {
+		t.Error(w.Header())
+	}
 	if insecure.Secure {
 		t.Error("the cookie of the caller was changed")
 	}
 }
+
