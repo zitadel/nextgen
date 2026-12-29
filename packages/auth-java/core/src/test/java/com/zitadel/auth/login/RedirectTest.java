@@ -23,7 +23,12 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RedirectTest {
     private static final String COOKIE_SECRET =
@@ -122,99 +127,7 @@ class RedirectTest {
         return ZitadelReturnTo.resolve(value, CALLBACK, "/d");
     }
 
-    @Test
-    void parseReturnTo() {
-        assertEquals("/orders?a=1#b", resolve("/orders?a=1#b"));
-        assertEquals("/", resolve("/"));
-        for (var value : new String[] {null, "https://evil.example", "//evil.example", "/\\evil.com", "\\\\evil.com",
-                "/%5Cevil.com", "/a\tb", "/a\nb", "orders", "http://app.example.com/a", "/%2F%2Fevil",
-                "javascript:alert(1)", "/a\n", " /a", "", "https://u@app.example.com/a",
-                "https://app.example.com//evil"}) {
-            assertEquals("/d", resolve(value), String.valueOf(value));
-        }
-        assertEquals("/a", resolve("https://app.example.com/a"));
-    }
-
-    @Test
-    void attemptCookie() {
-        var header = attempts.write(List.of(attempt("s", new ZitadelAssurance(true, 2L, List.of("x")))));
-        assertTrue(header.startsWith("__Host-zitadel-attempt=") && header.contains("Secure")
-                && header.contains("HttpOnly"), header);
-        var value = header.substring(header.indexOf('=') + 1, header.indexOf(';'));
-        var wire = Json.map(Json.list(Json.parse(sealer.open("attempt", value))).get(0));
-        assertEquals(Json.parse("{\"mfa\":true,\"maxAgeSeconds\":2,\"acrValues\":[\"x\"]}"), wire.get("assurance"));
-        var many = "abcdefg".chars().mapToObj(c -> attempt(String.valueOf((char) c), null)).toList();
-        assertEquals(List.of("c", "d", "e", "f", "g"),
-                attempts.read(holding(attempts.write(many))).stream().map(ZitadelLoginAttempt::state).toList());
-        var old = holding(attempts.write(List.of(attempt("s", null))));
-        clock.advance(Duration.ofMinutes(11));
-        assertTrue(attempts.read(old).isEmpty());
-        assertTrue(attempts.write(List.of()).contains("Max-Age=0"));
-    }
-
-    private static List<ZitadelLoginAttempt> read(String secret, Map<String, Object> payload) {
-        var sealer = new ZitadelSealer(List.of(ZitadelSecret.of(secret)));
-        var clock = new ZitadelFixedClock(((Number) payload.get("now")).longValue());
-        return new ZitadelAttemptCookie(sealer, clock, false).read(
-                ZitadelHttpRequest.get("http://localhost/").withHeader("cookie",
-                        "zitadel-attempt=" + payload.get("sealed")));
-    }
-
-    @Test
-    void attemptPayloads() {
-        var payload = Json.list(Json.parse(COOKIE_PAYLOADS)).stream().map(Json::map)
-                .filter(p -> "login attempts".equals(p.get("name"))).findFirst().orElseThrow();
-        var list = read(Json.text(Json.parse(COOKIE_SECRET)), payload);
-        assertEquals(1, list.size());
-        assertEquals("state-1", list.get(0).state());
-        assertEquals("verifier-1", list.get(0).verifier());
-        assertEquals(new ZitadelAssurance(true, 300L, List.of("mfa")), list.get(0).assurance());
-    }
-
-    @Test
-    void resourceAttempt() {
-        var list = read(Json.text(Json.parse(RESOURCES_SECRET)),
-                Json.map(Json.list(Json.parse(RESOURCES_PAYLOADS)).get(1)));
-        assertEquals(1, list.size());
-        assertEquals(2, list.get(0).resources().size());
-        assertEquals("287456", list.get(0).projects().get("https://payroll.example.com"));
-    }
-
-    @Test
-    void returnToCases() {
-        String origin = Json.text(Json.parse(RETURN_TO_ORIGIN));
-        for (var one : Json.list(Json.parse(RETURN_TO_SAFE))) {
-            Map<String, Object> c = Json.map(one);
-            String got = ZitadelReturnTo.resolve(Json.text(c.get("value")), origin, "/fallback");
-            assertEquals(c.get("path"), got.split("[?#]")[0], Json.text(c.get("value")));
-        }
-        for (var one : Json.list(Json.parse(RETURN_TO_REFUSED))) {
-            String value = (String) one;
-            assertEquals("/fallback", ZitadelReturnTo.resolve(value, origin, "/fallback"), value);
-        }
-    }
-
-    @Test
-    void loginPageCases() {
-        for (var one : Json.list(Json.parse(HOSTED_LOGIN_REDIRECTS))) {
-            Map<String, Object> c = Json.map(one);
-            var options = Json.map(c.get("options"));
-            var signIn = new ZitadelSignInOptions(Json.text(options.get("accountName")),
-                    Json.text(options.get("flowPurpose")), Json.text(options.get("teamId")));
-            URI location = URI.create(ZitadelLoginGuard.loginPageUrl(Json.text(c.get("loginPath")),
-                    URI.create("https://app.example.com" + c.get("request")), signIn));
-            assertEquals(c.get("path"), location.getPath(), Json.text(c.get("name")));
-            Params query = Params.parse(location.getRawQuery());
-            var want = Json.map(c.get("query"));
-            assertEquals(want.size(), query.names().size(), Json.text(c.get("name")));
-            want.forEach((key, value) -> assertEquals(value, query.get(key), Json.text(c.get("name"))));
-        }
-        assertEquals("/login?next=%2Fevil.example", ZitadelLoginGuard.loginPageUrl("/login",
-                URI.create("https://app.example.com//evil.example"), new ZitadelSignInOptions(null, null, null)));
-    }
-
-    @Test
-    void pendingSignInCases() {
+    private static ZitadelAuth signedOutAuth() {
         var session = ZitadelUserSession.builder().id("s").userId("ada")
                 .tokens(new com.zitadel.auth.grant.ZitadelTokenSet(
                         com.zitadel.auth.credential.ZitadelAccessToken.of("opaque"), null, null, null, List.of()))
@@ -235,20 +148,203 @@ class RedirectTest {
                 return List.of();
             }
         };
-        var auth = new ZitadelAuth(
+        return new ZitadelAuth(
                 ZitadelAuthConfig.builder().issuer("https://zitadel.example.com").clientId("app")
                         .redirectUrl("https://app.example.com/auth/callback")
                         .secrets("0123456789abcdef0123456789abcdef").lifetime(3600, 86400).build(),
                 ZitadelAuthOptions.builder().http(new ZitadelScriptedTransport()).sessionSource(source).build());
-        var guard = auth.guards().signedOut("/home");
-        for (var one : Json.list(Json.parse(HOSTED_PENDING_PENDING))) {
-            String query = (String) one;
-            var result = guard.decide(ZitadelHttpRequest.get("https://app.example.com/login?" + query));
+    }
+
+    private final ZitadelSealer sealer = new ZitadelSealer(List.of(ZitadelSecret.of("a".repeat(32))));
+    private final ZitadelFixedClock clock = new ZitadelFixedClock(10_000);
+    private final ZitadelAttemptCookie attempts = new ZitadelAttemptCookie(sealer, clock, true);
+
+    private static ZitadelLoginAttempt attempt(String state, ZitadelAssurance assurance) {
+        return new ZitadelLoginAttempt(state, "n", "v", "/", 10_000, null, assurance, null, null, null);
+    }
+
+    private static ZitadelHttpRequest holding(String cookie) {
+        return ZitadelHttpRequest.get(CALLBACK).withHeader("cookie", cookie.split(";")[0]);
+    }
+
+    private static List<ZitadelLoginAttempt> read(String secret, Map<String, Object> payload) {
+        var sealer = new ZitadelSealer(List.of(ZitadelSecret.of(secret)));
+        var clock = new ZitadelFixedClock(((Number) payload.get("now")).longValue());
+        return new ZitadelAttemptCookie(sealer, clock, false).read(
+                ZitadelHttpRequest.get("http://localhost/").withHeader("cookie",
+                        "zitadel-attempt=" + payload.get("sealed")));
+    }
+
+    @Nested
+    class ParseReturnTo {
+        @ParameterizedTest
+        @ValueSource(strings = {"/orders?a=1#b", "/"})
+        void keeps(String value) {
+            assertEquals(value, resolve(value));
+        }
+
+        @ParameterizedTest
+        @NullSource
+        @ValueSource(strings = {"https://evil.example", "//evil.example", "/\\evil.com", "\\\\evil.com",
+            "/%5Cevil.com", "/a\tb", "/a\nb", "orders", "http://app.example.com/a", "/%2F%2Fevil",
+            "javascript:alert(1)", "/a\n", " /a", "", "https://u@app.example.com/a", "https://app.example.com//evil"})
+        void refuses(String value) {
+            assertEquals("/d", resolve(value), String.valueOf(value));
+        }
+
+        @Test
+        void keepsOnlyThePathOfAnAddressOfItsOwnOrigin() {
+            assertEquals("/a", resolve("https://app.example.com/a"));
+        }
+    }
+
+    @Nested
+    class AttemptCookie {
+        @Test
+        void writesTheAssuranceInTheFormThatAllLibrariesShare() {
+            var header = attempts.write(List.of(attempt("s", new ZitadelAssurance(true, 2L, List.of("x")))));
+            var value = header.substring(header.indexOf('=') + 1, header.indexOf(';'));
+            var wire = Json.map(Json.list(Json.parse(sealer.open("attempt", value))).get(0));
+            assertEquals(Json.parse("{\"mfa\":true,\"maxAgeSeconds\":2,\"acrValues\":[\"x\"]}"),
+                    wire.get("assurance"));
+        }
+
+        @Test
+        void readsTheAssuranceFromAnEmptyWire() {
+            var value = sealer.seal("attempt", "[{\"state\":\"s\",\"nonce\":\"n\",\"verifier\":\"v\","
+                    + "\"return_to\":\"/\",\"created_at\":10000,\"assurance\":{}}]");
+            assertNull(attempts.read(holding("__Host-zitadel-attempt=" + value)).get(0).assurance());
+        }
+
+        @Test
+        void readsTheAssuranceFromAWireOfAnotherLibrary() {
+            var value = sealer.seal("attempt", "[{\"state\":\"s\",\"nonce\":\"n\",\"verifier\":\"v\","
+                    + "\"return_to\":\"/\",\"created_at\":10000,\"assurance\":{\"mfa\":true,"
+                    + "\"maxAgeSeconds\":3,\"acrValues\":[\"x\"]}}]");
+            assertEquals(new ZitadelAssurance(true, 3L, List.of("x")),
+                    attempts.read(holding("__Host-zitadel-attempt=" + value)).get(0).assurance());
+        }
+
+        @Test
+        void isAProtectedCookieWithTheHostPrefix() {
+            var header = attempts.write(List.of(attempt("s", null)));
+            assertTrue(header.startsWith("__Host-zitadel-attempt="), header);
+            assertTrue(header.contains("Secure"), header);
+            assertTrue(header.contains("HttpOnly"), header);
+        }
+
+        @Test
+        void keepsTheNewestFiveAttempts() {
+            var many = "abcdefg".chars().mapToObj(c -> attempt(String.valueOf((char) c), null)).toList();
+            assertEquals(List.of("c", "d", "e", "f", "g"),
+                    attempts.read(holding(attempts.write(many))).stream().map(ZitadelLoginAttempt::state).toList());
+        }
+
+        @Test
+        void forgetsAnAttemptAfterTenMinutes() {
+            var old = holding(attempts.write(List.of(attempt("s", null))));
+            clock.advance(Duration.ofMinutes(11));
+            assertTrue(attempts.read(old).isEmpty());
+        }
+
+        @Test
+        void clearsTheCookieForAnEmptyList() {
+            assertTrue(attempts.write(List.of()).contains("Max-Age=0"));
+        }
+    }
+
+    @Nested
+    class ReturnToVectors {
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', value = {"/|/", "/orders|/orders", "/orders?page=2#top|/orders",
+            "https://app.example.com/orders|/orders"})
+        void accepts(String value, String path) {
+            String got = ZitadelReturnTo.resolve(value, CALLBACK, "/fallback");
+            assertEquals(path, got.split("[?#]")[0], value);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "orders", "https://evil.example.com/", "//evil.com", "/\\evil.com",
+            "\\\\evil.com", "/%5Cevil.com", "/\tevil.com", "/\n/evil.com", " /orders",
+            "https://user@app.example.com/", "javascript:alert(1)", "http://app.example.com/orders",
+            "/%2F%2Fevil.com"})
+        void refuses(String value) {
+            assertEquals("/fallback", ZitadelReturnTo.resolve(value, CALLBACK, "/fallback"), value);
+        }
+    }
+
+    @Nested
+    class AttemptVectors {
+        @Test
+        void readsTheAttemptOfAnotherLibrary() {
+        var payload = Json.list(Json.parse(COOKIE_PAYLOADS)).stream().map(Json::map)
+                .filter(p -> "login attempts".equals(p.get("name"))).findFirst().orElseThrow();
+        var list = read(Json.text(Json.parse(COOKIE_SECRET)), payload);
+        assertEquals(1, list.size());
+        assertEquals("state-1", list.get(0).state());
+        assertEquals("verifier-1", list.get(0).verifier());
+        assertEquals(new ZitadelAssurance(true, 300L, List.of("mfa")), list.get(0).assurance());
+    }
+
+    }
+
+    @Nested
+    class ResourceVectorAttempt {
+        @Test
+        void readsTheResourcesAndProjectsOfAnotherLibrary() {
+        var list = read(Json.text(Json.parse(RESOURCES_SECRET)),
+                Json.map(Json.list(Json.parse(RESOURCES_PAYLOADS)).get(1)));
+        assertEquals(1, list.size());
+        assertEquals(2, list.get(0).resources().size());
+        assertEquals("287456", list.get(0).projects().get("https://payroll.example.com"));
+    }
+
+    }
+
+    @Nested
+    class LoginPageVectors {
+        @Test
+        void hasThePathAndTheQueryOfEachCase() {
+        for (var one : Json.list(Json.parse(HOSTED_LOGIN_REDIRECTS))) {
+            Map<String, Object> c = Json.map(one);
+            var options = Json.map(c.get("options"));
+            var signIn = new ZitadelSignInOptions(Json.text(options.get("accountName")),
+                    Json.text(options.get("flowPurpose")), Json.text(options.get("teamId")));
+            URI location = URI.create(ZitadelLoginGuard.loginPageUrl(Json.text(c.get("loginPath")),
+                    URI.create("https://app.example.com" + c.get("request")), signIn));
+            assertEquals(c.get("path"), location.getPath(), Json.text(c.get("name")));
+            Params query = Params.parse(location.getRawQuery());
+            var want = Json.map(c.get("query"));
+            assertEquals(want.size(), query.names().size(), Json.text(c.get("name")));
+            want.forEach((key, value) -> assertEquals(value, query.get(key), Json.text(c.get("name"))));
+        }
+    }
+
+
+        @Test
+        void neverNamesAnotherHostInNext() {
+            assertEquals("/login?next=%2Fevil.example", ZitadelLoginGuard.loginPageUrl("/login",
+                    URI.create("https://app.example.com//evil.example"), new ZitadelSignInOptions(null, null, null)));
+        }
+    }
+
+    @Nested
+    class PendingSignInVectors {
+        @ParameterizedTest
+        @ValueSource(strings = {"auth_request=1", "flow=abc", "flow=", "flow_purpose=profiling",
+            "flow_purpose=reauth", "flow_purpose=link_account"})
+        void hasWorkFor(String query) {
+            var result = signedOutAuth().guards().signedOut("/home")
+                    .decide(ZitadelHttpRequest.get("https://app.example.com/login?" + query));
             assertInstanceOf(ZitadelProceed.class, result, query);
         }
-        for (var one : Json.list(Json.parse(HOSTED_PENDING_NONE))) {
-            String query = (String) one;
-            var result = guard.decide(ZitadelHttpRequest.get("https://app.example.com/login?" + query));
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "flow_purpose=login", "flow_purpose=register", "flow_purpose=recovery",
+            "next=%2Fa"})
+        void hasNoneFor(String query) {
+            var result = signedOutAuth().guards().signedOut("/home")
+                    .decide(ZitadelHttpRequest.get("https://app.example.com/login?" + query));
             assertInstanceOf(ZitadelRedirect.class, result, query);
         }
     }
