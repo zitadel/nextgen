@@ -1,6 +1,7 @@
 import datetime
 import gc
 import http.server
+import socket
 import ssl
 import threading
 from pathlib import Path
@@ -12,9 +13,9 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from zitadel_auth.client import address as address_module
-from zitadel_auth.client.address import is_private_address
+from zitadel_auth.client.address import checked_transport, is_private_address, resolve_host
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.port.transport import Request
+from zitadel_auth.port.transport import Headers, Request
 
 _ADDRESSES = {
     "private": [
@@ -107,6 +108,34 @@ def _an_event_stream_releases_its_socket(port: int, monkeypatch: pytest.MonkeyPa
         assert sock.fileno() == -1
     finally:
         gc.enable()
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["::7f00:1", "0:0:0:0:0:ffff:127.0.0.1", "fe80::1%en0", "not an address"],
+)
+def test_RefusesTheSpecialAddress(address: str) -> None:
+    assert is_private_address(address)
+
+
+def test_ResolveHostGivesTheAddressesOfAHost() -> None:
+    assert resolve_host("127.0.0.1") == ["127.0.0.1"]
+
+
+def test_CheckedTransportRefusesAPrivateAddressAndSendsNothing() -> None:
+    listener = socket.create_server(("127.0.0.1", 0))
+    try:
+        port = listener.getsockname()[1]
+        request = Request(
+            f"https://127.0.0.1:{port}/token", "GET", Headers({"authorization": "Bearer secret"})
+        )
+        with pytest.raises(ZitadelAuthError, match="server_refused"):
+            checked_transport(request, 5)
+        listener.setblocking(False)
+        with pytest.raises(BlockingIOError):
+            listener.accept()
+    finally:
+        listener.close()
 
 
 def test_OnlyPublicAddressesAreDialed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
