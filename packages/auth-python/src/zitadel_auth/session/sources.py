@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import heapq
 import math
 import re
 import threading
@@ -37,6 +38,8 @@ _SERVER_COOKIE = "zitadel_session"
 # The answers of another project are remembered, so that the server is asked once for them.
 _FOREIGN_SECONDS = 5 * 60
 _FOREIGN_MAX = 1024
+_MEMORY_MAX_RECORDS = 100_000
+_MEMORY_MAX_PER_USER = 100
 
 
 def read_cookies(request: Request) -> dict[str, str]:
@@ -172,15 +175,30 @@ class ZitadelSessionIndex(Protocol):
 
 
 class ZitadelMemoryStore:
-    """A store of one process, with the index for back-channel logout."""
+    """A store of one process, with the index for back-channel logout.
+
+    It keeps at most 100 records per user and 100000 records in total. A create removes the
+    expired records first, drops the oldest record of a user who is at the limit, and is refused
+    with ``store_unavailable`` when the store is full of live records.
+    """
 
     def __init__(self) -> None:
         self._records: dict[str, ZitadelUserSessionRecord] = {}
+        self._by_user: dict[str, dict[str, None]] = {}
+        self._expiries: list[tuple[float, str]] = []
         self._lock = threading.Lock()
 
     def create(self, record: ZitadelUserSessionRecord) -> None:
         with self._lock:
-            self._records[record.id] = record
+            self._sweep(system_clock.now())
+            replaced = 1 if record.id in self._records else 0
+            if len(self._records) - replaced >= _MEMORY_MAX_RECORDS:
+                raise ZitadelAuthError("store_unavailable")
+            self._remove(record.id)
+            owned = self._by_user.get(record.user_id, {})
+            if len(owned) >= _MEMORY_MAX_PER_USER:
+                self._remove(next(iter(owned)))
+            self._put(record)
 
     def read(self, id: str) -> ZitadelUserSessionRecord | None:
         with self._lock:
@@ -188,14 +206,17 @@ class ZitadelMemoryStore:
 
     def update_if_present(self, record: ZitadelUserSessionRecord) -> bool:
         with self._lock:
-            if record.id not in self._records:
+            old = self._records.get(record.id)
+            if old is None:
                 return False
-            self._records[record.id] = record
+            if old.user_id != record.user_id:
+                self._unlink(old)
+            self._put(record)
             return True
 
     def delete(self, id: str) -> None:
         with self._lock:
-            self._records.pop(id, None)
+            self._remove(id)
 
     def delete_by_user(self, user_id: str) -> None:
         self._delete_where(lambda r: r.user_id == user_id)
@@ -206,7 +227,32 @@ class ZitadelMemoryStore:
     def _delete_where(self, matches: Callable[[ZitadelUserSessionRecord], bool]) -> None:
         with self._lock:
             for key in [k for k, r in self._records.items() if matches(r)]:
-                del self._records[key]
+                self._remove(key)
+
+    def _put(self, record: ZitadelUserSessionRecord) -> None:
+        # A replaced record keeps its place in the order of creation.
+        self._records[record.id] = record
+        self._by_user.setdefault(record.user_id, {})[record.id] = None
+        heapq.heappush(self._expiries, (record.expires_at, record.id))
+
+    def _remove(self, id: str) -> None:
+        record = self._records.pop(id, None)
+        if record is not None:
+            self._unlink(record)
+
+    def _unlink(self, record: ZitadelUserSessionRecord) -> None:
+        owned = self._by_user[record.user_id]
+        del owned[record.id]
+        if not owned:
+            del self._by_user[record.user_id]
+
+    def _sweep(self, now: float) -> None:
+        # Stale heap entries of records that were removed or renewed are skipped here.
+        while self._expiries and self._expiries[0][0] <= now:
+            _, id = heapq.heappop(self._expiries)
+            record = self._records.get(id)
+            if record is not None and record.expires_at <= now:
+                self._remove(id)
 
 
 def _stored(work: Callable[[], T]) -> T:
