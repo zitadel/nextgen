@@ -118,7 +118,7 @@ export default defineEventHandler((event) => {
 });
 ```
 
-To guard a server route, call `ensureAuthenticated(event)` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. An API route that should answer `401` keeps the `getAuth` check.
+To guard a server route, call `ensureAuthenticated(event)` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` stays. An API route that should answer `401` keeps the `getAuth` check.
 
 The other middleware options (`ignoredRoutes`, `audience`,
 `allowedAlgorithms`, `clockSkewMs`, the timeouts) go under `zitadel` too, and a
@@ -185,6 +185,11 @@ component attributes against the installed version rather than assuming.
   prefix.
 - **`useAuth()` never carries the JWT.** It is omitted so the token is not
   serialized into the SSR payload; use `getAuth(event)` server-side for it.
+- **A cached route renders signed out.** With the route rule `swr`, `cache` or
+  `isr`, and in a `defineCachedEventHandler`, every visitor gets the same stored
+  answer, so `useAuth()` and `getAuth(event)` read as signed out there. Show who
+  is signed in with `useSession`, which reads in the browser. Do not cache a
+  protected route, and do not let a cache vary on `cookie`.
 
 - Reading who is signed in from components: `useSession` from
   `@zitadel/sdk-nuxt/components` (it takes no arguments). It reads in the

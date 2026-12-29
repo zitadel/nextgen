@@ -367,7 +367,7 @@ func TestIdentityLinkLists_ReadUnderThePrimaryRelease(t *testing.T) {
 		t.Parallel()
 
 		pool, statements := newPrimaryRuntimePool(t, projectID, release)
-		statements.EXPECT().GetResourceScope(gomock.Any(), "user_1").Return(&domain.ResourceScope{
+		statements.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, "user_1").Return(&domain.ResourceScope{
 			ResourceID:   "user_1",
 			ResourceKind: domain.ResourceKindUser,
 			ProjectID:    projectID,

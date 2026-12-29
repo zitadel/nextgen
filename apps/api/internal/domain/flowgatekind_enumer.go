@@ -31,7 +31,10 @@ func _FlowGateKindNoOp() {
 var _FlowGateKindValues = []FlowGateKind{FlowGateKindCaptcha}
 
 var _FlowGateKindNameToValueMap = map[string]FlowGateKind{
-	_FlowGateKindName[0:7]:      FlowGateKindCaptcha,
+	_FlowGateKindName[0:7]: FlowGateKindCaptcha,
+}
+
+var _FlowGateKindLowerNameToValueMap = map[string]FlowGateKind{
 	_FlowGateKindLowerName[0:7]: FlowGateKindCaptcha,
 }
 
@@ -46,7 +49,7 @@ func FlowGateKindString(s string) (FlowGateKind, error) {
 		return val, nil
 	}
 
-	if val, ok := _FlowGateKindNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _FlowGateKindLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to FlowGateKind values", s)

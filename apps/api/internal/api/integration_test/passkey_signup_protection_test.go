@@ -43,7 +43,7 @@ func passkeySignupFlowDefinition(userSchema string) api.FlowDefinition {
 // and accepted with one, against the same ceremony.
 func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 	testServer := harness.EnsureTestServer(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(testServer.URL)
 	require.NoError(t, err)
@@ -139,7 +139,7 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 // it, drops the ceremony, and the unspent proof pays for the password sign-up.
 func TestPasskeySignupFallsBackToAPasswordWithTheSignupProof(t *testing.T) {
 	testServer := harness.EnsureTestServer(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(testServer.URL)
 	require.NoError(t, err)

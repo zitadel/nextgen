@@ -3,6 +3,7 @@ import { LocalPath } from "@zitadel/api/runtime/localpath";
 import { fail } from "../fail.js";
 
 import { ZitadelRuntimeError } from "../runtime-error.js";
+import { type ZitadelLoginPageOptions, withLoginPageOptions } from "../sign-in-options.js";
 import { type ZitadelSessionSnapshot, sessionStore } from "./session-store.js";
 import { onPage } from "./store.js";
 
@@ -111,10 +112,10 @@ export function rereadsHeldAnswer(
  *
  * @example
  * ```ts
- * const options: ZitadelSignedInOptions = { loginPath: "/sign-in" };
+ * const options: ZitadelSignedInOptions = { loginPath: "/sign-in", flowPurpose: "register" };
  * ```
  */
-export interface ZitadelSignedInOptions {
+export interface ZitadelSignedInOptions extends ZitadelLoginPageOptions {
   /**
    * The path of the app's sign-in route, as a router URL: without the base path, unlike the
    * `loginPath` of `signIn()`, which navigates the browser and includes it. It may carry a query of
@@ -411,11 +412,13 @@ async function decideSignedIn(
   navigation: ZitadelGuardNavigation & { readonly options: ZitadelSignedInOptions },
 ): Promise<ZitadelGuardResult> {
   const { options, url, chain } = navigation;
+  // Messages name the page by its path only: a query can carry the account name.
+  const [page] = url.split(/[?#]/, 1);
   if (navigation.server ?? !onPage()) {
     const hint = navigation.serverHint ?? "Run this route's guard in the browser only";
     throw new ZitadelRuntimeError(
       "E_ZITADEL_GUARD_SERVER_RENDER",
-      `signedIn() cannot protect "${url}" during server rendering, because the session is read in the browser. ${hint}, or protect the route on the server.`,
+      `signedIn() cannot protect "${page}" during server rendering, because the session is read in the browser. ${hint}, or protect the route on the server.`,
     );
   }
   if (navigation.hashRouting) {
@@ -424,8 +427,8 @@ async function decideSignedIn(
       "signedIn() does not support hash routing, because the sign-in component returns to a path and cannot read a next parameter from the fragment. Use path routing, or write a guard of your own on sessionStore().",
     );
   }
-  const login = localRoute("loginPath", options.loginPath ?? "/login");
-  const key = `signedIn:${login}`;
+  const route = localRoute("loginPath", options.loginPath ?? "/login");
+  const key = `signedIn:${route}`;
   const snapshot = await answer(navigation.session ?? sessionStore(), (status) => {
     return rereadsHeldAnswer("signedIn", status, chain?.signedOut ?? false);
   });
@@ -434,11 +437,12 @@ async function decideSignedIn(
     return { action: "open" };
   }
   if (verdict === "sign_in") {
+    const login = withLoginPageOptions(route, options, "signedIn()");
     const visiting = LocalPath.at(url, window.location.origin);
     if (login.isRoute(visiting) || chain?.guards.has(key)) {
       throw new ZitadelRuntimeError(
         "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
-        `signedIn() sent a signed-out visitor to "${login}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
+        `signedIn() sent a signed-out visitor to "${route}" and was asked again for "${page}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
       );
     }
     const next = LocalPath.at(navigation.href ?? url, window.location.origin);
@@ -450,7 +454,7 @@ async function decideSignedIn(
   }
   throw new ZitadelRuntimeError(
     "E_ZITADEL_GUARD_SESSION_UNKNOWN",
-    `signedIn() could not tell whether a user is signed in, so it did not open "${url}"${snapshot.error ? `: ${snapshot.error.message}` : "."}`,
+    `signedIn() could not tell whether a user is signed in, so it did not open "${page}"${snapshot.error ? `: ${snapshot.error.message}` : "."}`,
   );
 }
 

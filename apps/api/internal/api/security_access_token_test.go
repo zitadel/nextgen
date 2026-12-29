@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -19,6 +20,8 @@ import (
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
+	"github.com/zitadel/nextgen/internal/dpop/dpoptest"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 )
@@ -461,4 +464,101 @@ func TestCredentialOfBearer_AttachContextReusesVerifiedBearer(t *testing.T) {
 		require.True(t, found)
 		assert.Equal(t, "proj_1", scope.ProjectID)
 	})
+}
+
+// withProof is the context of a request that sent token with a proof of key,
+// as the server's middleware leaves it.
+func withProof(t *testing.T, key dpoptest.Key, token string) context.Context {
+	t.Helper()
+	const base = "https://zitadel.example"
+	publicBase, err := url.Parse(base)
+	require.NoError(t, err)
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/users", nil)
+	key.Send(t, request, base+"/api/v1/users", token)
+	var ctx context.Context
+	dpop.Middleware(publicBase, time.Minute)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { ctx = r.Context() })).
+		ServeHTTP(httptest.NewRecorder(), request)
+	return ctx
+}
+
+func requireBindingRefused(t *testing.T, err error, description string) {
+	t.Helper()
+	var refusal *dpop.Error
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, dpop.CodeInvalidToken, refusal.Code)
+	assert.Contains(t, refusal.Description, description)
+}
+
+// A token bound to a key works beside a proof of that key and no other way,
+// and the endpoint's check of it refuses what the operation's own does
+// (ADR 082, amendment of 2026-12-22).
+func TestHandleOAuth2HoldsATokenToItsKey(t *testing.T) {
+	t.Parallel()
+	key := dpoptest.NewKey(t)
+	bound := personToken(testAPIAudience, "user.read")
+	bound.KeyThumbprint = key.Thumbprint
+	unbound := personToken(testAPIAudience, "user.read")
+
+	for name, tt := range map[string]struct {
+		token   *service.AccessToken
+		ctx     context.Context
+		refused string
+	}{
+		"bound, with a proof of its key":     {token: bound, ctx: withProof(t, key, testAccessToken)},
+		"bound, sent as a bearer token":      {token: bound, ctx: t.Context(), refused: "must be sent with the DPoP scheme"},
+		"bound, with a proof of another key": {token: bound, ctx: withProof(t, dpoptest.NewKey(t), testAccessToken), refused: "another key"},
+		"unbound, sent as a bearer token":    {token: unbound, ctx: t.Context()},
+		"unbound, with a proof":              {token: unbound, ctx: withProof(t, key, testAccessToken), refused: "must be sent with the Bearer scheme"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			handler := accessTokenHandler(&stubAccessTokens{token: tt.token})
+			_, err := handler.HandleOAuth2(tt.ctx, api.QueryUsersOperation, api.OAuth2{Token: testAccessToken, Scopes: []string{"user.read"}})
+			_, ok, credentialErr := handler.CredentialOfBearer(tt.ctx, testAccessToken)
+			if tt.refused == "" {
+				require.NoError(t, err)
+				require.NoError(t, credentialErr)
+				assert.True(t, ok)
+				return
+			}
+			requireBindingRefused(t, err, tt.refused)
+			requireBindingRefused(t, credentialErr, tt.refused)
+			assert.False(t, ok)
+		})
+	}
+}
+
+// A token the endpoint verified once is not verified again for the operation,
+// but its key is still asked for.
+func TestHandleOAuth2HoldsAVerifiedTokenToItsKey(t *testing.T) {
+	t.Parallel()
+	key := dpoptest.NewKey(t)
+	bound := personToken(testAPIAudience, "user.read")
+	bound.KeyThumbprint = key.Thumbprint
+	verifier := &stubAccessTokens{token: bound}
+	handler := accessTokenHandler(verifier)
+	proven := withProof(t, key, testAccessToken)
+	credential, ok, err := handler.CredentialOfBearer(proven, testAccessToken)
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	call := func(ctx context.Context) error {
+		_, err := handler.HandleOAuth2(credential.AttachContext(ctx), api.QueryUsersOperation, api.OAuth2{Token: testAccessToken, Scopes: []string{"user.read"}})
+		return err
+	}
+	require.NoError(t, call(proven))
+	requireBindingRefused(t, call(t.Context()), "must be sent with the DPoP scheme")
+	assert.Equal(t, 1, verifier.calls)
+}
+
+// A secret is bound to no key. It is refused before anything reads it, on an
+// operation that takes a secret and on one only a person may call.
+func TestHandleOAuth2RefusesASecretWithAProof(t *testing.T) {
+	t.Parallel()
+	const secret = "a.five.part.encrypted.secret"
+	handler := NewSecurityHandler(mocks.NewMockTokenService(gomock.NewController(t)))
+	for _, operation := range []api.OperationName{api.QueryUsersOperation, api.GetMyUserOperation} {
+		_, err := handler.HandleOAuth2(withProof(t, dpoptest.NewKey(t), secret), operation, api.OAuth2{Token: secret})
+		requireBindingRefused(t, err, "must be sent with the Bearer scheme")
+	}
 }

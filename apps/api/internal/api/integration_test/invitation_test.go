@@ -32,7 +32,7 @@ func projectMemberInvitation(relation api.InvitationProjectMemberPayloadRole, na
 func TestInvitationLifecycle(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	claimProject(t, project.ID)
 
@@ -149,7 +149,7 @@ func TestInvitationLifecycle(t *testing.T) {
 func TestInvitationCreate_UnclaimedProject(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -172,7 +172,7 @@ func TestInvitationAdminLimits(t *testing.T) {
 
 	newProject := func(t *testing.T) (*domain.Project, *helpers.ApiClient) {
 		t.Helper()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		claimProject(t, project.ID)
 		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -327,7 +327,7 @@ func TestInvitationRedeem(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	projectID := api.ProjectID(project.ID)
 
@@ -425,6 +425,15 @@ func TestInvitationRedeem(t *testing.T) {
 		require.True(t, ok)
 		assert.Equal(t, api.InvitationStatusAccepted, member.Status)
 	}
+
+	t.Run("accept by a person whose id a schema of another project has too", func(t *testing.T) {
+		t.Parallel()
+		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleViewer)
+		colleagueID, colleague := newColleague(t)
+		publishSchemaWithID(t, colleagueID)
+
+		accepted(t, accept(t, colleague, token))
+	})
 
 	t.Run("look up and accept", func(t *testing.T) {
 		t.Parallel()

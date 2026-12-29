@@ -16,10 +16,10 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 )
 
-// EventPurger deletes old events across all projects (including orphaned
-// project_id values after hard-delete).
+// EventPurger deletes up to limit old events across all projects (including
+// orphaned project_id values after hard-delete), and returns how many.
 type EventPurger interface {
-	DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error)
+	DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error)
 }
 
 // RetentionConfig controls time-only event purge (ADR 049).
@@ -92,6 +92,11 @@ const retentionCloseTimeout = 5 * time.Second
 // scheduler learns how the run ended.
 const retentionTriggerTimeout = 4*time.Minute + 30*time.Second
 
+// retentionBatchSize is how many events a purge deletes in one statement. Each
+// batch commits on its own, so a purge that runs out of time keeps what it
+// deleted and the next one goes on from there.
+const retentionBatchSize = 10_000
+
 // RetentionJob deletes events older than the retention window: on its own
 // timer, or once per request to its trigger when the config names a
 // trigger secret.
@@ -158,7 +163,7 @@ func (j *RetentionJob) runOnce() {
 	n, err := j.deleteExpired(ctx)
 	if err != nil {
 		failJobSpan(ctx, err)
-		slog.Error("event retention: purge failed", slog.String("error", err.Error()))
+		slog.Error("event retention: purge failed", slog.Int64("deleted", n), slog.String("error", err.Error()))
 		return
 	}
 	if n > 0 {
@@ -166,7 +171,8 @@ func (j *RetentionJob) runOnce() {
 	}
 }
 
-// deleteExpired deletes the events older than the window. A purge waits for
+// deleteExpired deletes the events older than the window, batch by batch, and
+// returns how many it deleted, on an error too. A purge waits for
 // the one this process is running; one that another process runs at the
 // same time deletes what the other leaves, or nothing.
 func (j *RetentionJob) deleteExpired(ctx context.Context) (int64, error) {
@@ -176,7 +182,15 @@ func (j *RetentionJob) deleteExpired(ctx context.Context) (int64, error) {
 		return 0, ctx.Err()
 	}
 	defer func() { <-j.purging }()
-	return j.purge.DeleteEventsOlderThan(ctx, time.Now().UTC().Add(-j.cfg.Retention))
+	createdBefore := time.Now().UTC().Add(-j.cfg.Retention)
+	var deleted int64
+	for {
+		n, err := j.purge.DeleteEventsOlderThan(ctx, createdBefore, retentionBatchSize)
+		deleted += n
+		if err != nil || n < retentionBatchSize {
+			return deleted, err
+		}
+	}
 }
 
 // Trigger is the handler that purges once per GET or POST that carries the
@@ -220,7 +234,7 @@ func (j *RetentionJob) Trigger() http.Handler {
 			failJobSpan(ctx, err)
 			// The request's context, not the purge's: a purge that ran out of
 			// time is an Error, a client that left a Warn.
-			errlog.LogFault(r.Context(), err)
+			errlog.LogFault(r.Context(), err, slog.Int64("deleted", n))
 			http.Error(w, "event retention: purge failed", http.StatusInternalServerError)
 			return
 		}

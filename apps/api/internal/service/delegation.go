@@ -260,9 +260,7 @@ func delegationError(err error, message string) error {
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 		return domain.ErrDelegationNotFound()
 	}
-	if mapped := mapStorageError(err); mapped != err {
-		return mapped
-	}
+	err = mapStorageError(err)
 	if _, ok := errors.AsType[domain.Error](err); ok {
 		return err
 	}

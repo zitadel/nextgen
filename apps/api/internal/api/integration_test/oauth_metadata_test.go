@@ -53,6 +53,8 @@ var rfc8414Fields = map[string]bool{
 	"client_id_metadata_document_supported":          true,
 	// The identity assertion JWT authorization grant draft's.
 	"authorization_grant_profiles_supported": true,
+	// RFC 9449's.
+	"dpop_signing_alg_values_supported": true,
 }
 
 // forwarded is the header set of a request that reached the server through
@@ -120,6 +122,7 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])
 	assert.Contains(t, doc["scopes_supported"], "offline_access", "a client asks for a refresh token only when the document lists the scope")
 	assert.Equal(t, []any{"S256"}, doc["code_challenge_methods_supported"])
+	assert.Equal(t, []any{"ES256", "EdDSA"}, doc["dpop_signing_alg_values_supported"])
 	for field, value := range doc {
 		assert.True(t, rfc8414Fields[field], "field %q is not an RFC 8414 metadata field", field)
 		assert.NotEmpty(t, value, "field %q is empty", field)
@@ -138,7 +141,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 		{Pattern: oauthAppOrigin, Kind: domain.OriginKindPrimary},
 		{Pattern: oauthLoopbackOrigin, Kind: domain.OriginKindPrimary},
 		{Pattern: oauthPreviewPattern, Kind: domain.OriginKindPreview},
-	}, false)
+	}, false, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -182,7 +185,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	assert.Equal(t, release.ID, api.Release(*again.(*api.BuildReleaseOK)).ID)
 
 	// Another project's secret is refused on this project's path.
-	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 	require.NoError(t, err)
 	foreign, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -230,7 +233,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	t.Run("a release that does not enable oauth", func(t *testing.T) {
 		quiet, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), []domain.Origin{
 			{Pattern: oauthAppOrigin, Kind: domain.OriginKindPrimary},
-		}, false)
+		}, false, nil)
 		require.NoError(t, err)
 		deployBundle(t, quiet.ID, service.BuildReleaseInput{
 			ProjectID: quiet.ID,

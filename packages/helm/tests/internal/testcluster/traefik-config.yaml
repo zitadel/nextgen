@@ -1,0 +1,30 @@
+#file: noinspection KubernetesUnknownResourcesInspection
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    logs:
+      general:
+        level: DEBUG
+    additionalArguments:
+      - "--serverstransport.insecureskipverify=true"
+    providers:
+      kubernetesGateway:
+        enabled: true
+    gateway:
+      listeners:
+        web:
+          namespacePolicy: All
+    service:
+      type: NodePort
+    ports:
+      web:
+        nodePort: 30080
+      websecure:
+        nodePort: 30443
+    ingressClass:
+      enabled: true
+      isDefaultClass: true

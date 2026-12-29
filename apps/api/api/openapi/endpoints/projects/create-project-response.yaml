@@ -30,6 +30,14 @@ properties:
     description: |
       The project's origins. An empty list admits no origin except a loopback
       origin, which is admitted without a pattern.
+  link_target:
+    description: |
+      The URL of the login page that a link opens when the server creates
+      the link outside a browser request. Null when the request sent no
+      `link_target`.
+    oneOf:
+      - $ref: link-target.yaml
+      - type: 'null'
   created_at:
     type: string
     format: date-time

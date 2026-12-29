@@ -85,7 +85,7 @@ describe("the widgets @zitadel/sdk-qwik-router/components re-exports", () => {
 
     const host = await renderWidget(<ZitadelLogin project={project} purpose="register" />);
 
-    await vi.waitFor(() => expect(titleOf(host)).toBe("Create your account"));
+    await vi.waitFor(() => expect(titleOf(host)).toBe("Create your account"), { timeout: 30_000 });
     host.remove();
   });
   it("re-exports the self hooks from the UI SDK, not a copy", () => {

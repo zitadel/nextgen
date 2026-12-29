@@ -147,16 +147,34 @@ func (s consentStatements) RevokeConsent(ctx context.Context, projectID, userID,
 		if err != nil {
 			return wrapError(err)
 		}
-		if _, err = tx.Exec(ctx, deleteRefreshGrantsByClientStmt, projectID, userID, revoked.ClientID); err != nil {
-			return wrapError(err)
-		}
-		_, err = tx.Exec(ctx, deleteUnredeemedCodesByClientStmt, projectID, userID, revoked.ClientID)
-		return wrapError(err)
+		_, err = endClientGrants(ctx, tx, projectID, userID, revoked.ClientID)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return revoked, nil
+}
+
+// EndClientGrants implements [service.ConsentStatements].
+func (s consentStatements) EndClientGrants(ctx context.Context, projectID, userID, clientID string) (grants int64, err error) {
+	err = withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		grants, err = endClientGrants(ctx, tx, projectID, userID, clientID)
+		return err
+	})
+	return grants, err
+}
+
+func endClientGrants(ctx context.Context, tx queryExecutor, projectID, userID, clientID string) (int64, error) {
+	if _, err := tx.Exec(ctx, deleteUnredeemedCodesByClientStmt, projectID, userID, clientID); err != nil {
+		return 0, wrapError(err)
+	}
+	res, err := tx.Exec(ctx, deleteRefreshGrantsByClientStmt, projectID, userID, clientID)
+	if err != nil {
+		return 0, wrapError(err)
+	}
+	grants, err := res.RowsAffected()
+	return grants, wrapError(err)
 }
 
 // EndUserGrants implements [service.ConsentStatements].

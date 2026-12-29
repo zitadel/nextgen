@@ -13,9 +13,11 @@ import {
   clearSessionCheckCache,
   filterResponseHeaders,
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   loginRedirectUrl,
+  matchesProtectedRoutes,
   matchesRoutes,
   jwtNamesProject,
   proxyRoute,
@@ -26,6 +28,7 @@ import {
   serializeSessionCookie,
   serverSessionCookieName,
   sessionCookieName,
+  type ZitadelEnsureAuthenticatedOptions,
   type ZitadelProxiedRequest,
   type ZitadelResolveSessionOptions,
 } from "../middleware.js";
@@ -50,6 +53,22 @@ const HOSTILE_PATHS: [string, string][] = [
   ["a dot segment that collapses to two slashes", "/.//evil.example"],
   ["an absolute URL on another origin", "https://evil.example/dashboard"],
 ];
+
+/**
+ * Sign-in options that are refused, as `[name, options]`. A value that starts with `secret-` must
+ * not reach the error message.
+ */
+const REFUSED_OPTIONS: [string, ZitadelEnsureAuthenticatedOptions][] = [
+  ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
+  ["an account name with a control character", { accountName: "secret-ada\n" }],
+  ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
+];
+
+/** The CPU time since `started`: a busy machine stretches wall-clock time, and not this. */
+function cpuMilliseconds(started: NodeJS.CpuUsage): number {
+  const { user, system } = process.threadCpuUsage(started);
+  return (user + system) / 1000;
+}
 
 /** The upstream response headers for one proxied call. */
 function upstream(entries: Record<string, string>): Headers {
@@ -211,10 +230,84 @@ describe("matchesRoutes", () => {
   // takes quadratic time on a long run of slashes; this must stay linear.
   it("matches a pathname of many slashes in linear time", () => {
     const pathname = `/${"/".repeat(200_000)}x`;
-    const started = performance.now();
+    const started = process.threadCpuUsage();
 
     expect(matchesRoutes(pathname, ["/profile"])).toBe(false);
-    expect(performance.now() - started).toBeLessThan(250);
+    expect(cpuMilliseconds(started)).toBeLessThan(250);
+  });
+});
+
+describe("matchesProtectedRoutes", () => {
+  it.each([
+    ["/profile", ["/profile"]],
+    ["/profile/", ["/profile"]],
+    ["/%E0%A4%A", ["/%E0%A4%A"]],
+    ["/anything", ["*"]],
+  ])("matches %s against %j, as matchesRoutes does", (pathname, routes) => {
+    expect(matchesRoutes(pathname, routes)).toBe(true);
+    expect(matchesProtectedRoutes(pathname, routes)).toBe(true);
+  });
+
+  it.each([
+    ["another case", "/PROFILE", ["/profile"]],
+    ["another case in the pattern", "/profile", ["/Profile"]],
+    ["an escaped capital", "/%50rofile", ["/profile"]],
+    ["another case under a wildcard", "/ADMIN/users", ["/admin*"]],
+    ["another case under a wildcard with a slash", "/ADMIN/", ["/admin/*"]],
+    ["another case beyond ASCII", "/%C3%9Cber", ["/\u00fcber"]],
+    ["an escaped question mark", "/profile%3F", ["/profile"]],
+    ["an escaped query", "/profile%3Fx=1", ["/profile"]],
+    ["an escaped fragment", "/profile%23x", ["/profile"]],
+    ["an escaped space at the end", "/profile%20", ["/profile"]],
+    ["an escaped tab", "/pro%09file", ["/profile"]],
+    ["an escaped null", "/pro%00file", ["/profile"]],
+    ["an escaped slash", "/admin%2Fusers", ["/admin/*"]],
+    ["an escaped slash in front", "/%2Fprofile", ["/profile"]],
+    ["an escaped backslash", "/%5Cprofile", ["/profile"]],
+    ["two slashes", "/admin//users", ["/admin/users"]],
+    ["an escaped parent segment", "/login/..%2Fprofile", ["/profile"]],
+    ["a malformed escape behind the match", "/%41dmin/%FF", ["/admin*"]],
+    ["a segment that Next.js prefetches", "/profile.segments/_full.segment", ["/profile"]],
+    ["a segment of the index page", "/index.segments/_tree.segment.rsc", ["/"]],
+    ["the payload of a cached page of Nuxt", "/profile/_payload.json", ["/profile"]],
+    ["the payload of a cached page as a script", "/profile/_payload.js", ["/profile"]],
+    ["the payload of the index page", "/_payload.json", ["/"]],
+    ["an escaped star", "/Files/%2A", ["/files/*"]],
+    ["a star for an escaped one", "/Files/*", ["/files/%2A"]],
+  ])("matches %s: %s against %j", (_name, pathname, routes) => {
+    expect(matchesProtectedRoutes(pathname, routes)).toBe(true);
+  });
+
+  it.each([
+    ["/", ["/profile"]],
+    ["/profiles", ["/profile"]],
+    ["/PROFILES", ["/profile"]],
+    ["/profile/edit", ["/profile"]],
+    ["/Admin", ["/admin/*"]],
+    ["/blog/what%3F", ["/blog"]],
+    ["/blog/what%3Fprofile", ["/profile"]],
+    ["/search%20profile", ["/profile"]],
+    ["/profile", ["/"]],
+    ["/profile", ["profile"]],
+    ["/files/report", ["/files/%2A"]],
+    ["/", [""]],
+    ["/profile", []],
+  ])("does not match %s against %j", (pathname, routes) => {
+    expect(matchesProtectedRoutes(pathname, routes)).toBe(false);
+  });
+
+  it.each([
+    ["slashes", "/"],
+    ["escaped slashes", "%2F"],
+    ["parent segments", "..%2F"],
+    ["malformed escapes", "%F"],
+    ["prefetched segments", ".segments/"],
+  ])("matches a pathname of many %s in linear time", (_name, part) => {
+    const pathname = `/${part.repeat(50_000)}x`;
+    const started = process.threadCpuUsage();
+
+    expect(matchesProtectedRoutes(pathname, ["/profile"])).toBe(false);
+    expect(cpuMilliseconds(started)).toBeLessThan(250);
   });
 });
 
@@ -269,6 +362,44 @@ describe("loginRedirectUrl", () => {
     });
 
     expect(loginRedirectUrl("/login", requested).href).toBe(`${APP}/login?next=%2Fadmin`);
+  });
+
+  it("puts the sign-in options beside next, the same URL ensureAuthenticated() builds", () => {
+    const url = loginRedirectUrl("/login", `${APP}/admin?tab=x`, {
+      accountName: "ada@example.com",
+      flowPurpose: "register",
+      teamId: "team-1",
+    });
+
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      account_name: "ada@example.com",
+      flow_purpose: "register",
+      team_id: "team-1",
+      next: "/admin?tab=x",
+    });
+  });
+
+  it("adds nothing when no option is set, so the query keeps its text", () => {
+    expect(loginRedirectUrl("/login", `${APP}/admin?q=a%20b+c`, {}).href).toBe(
+      loginRedirectUrl("/login", `${APP}/admin?q=a%20b+c`).href,
+    );
+  });
+
+  it.each([
+    ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+    ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+    ["a teamId with a control character", { teamId: "team\n1" }],
+  ])("refuses %s without echoing the value", (_name, options) => {
+    let thrown: unknown;
+    try {
+      loginRedirectUrl("/login", `${APP}/admin`, options as never);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    expect(String((thrown as Error).message)).toContain("protectedRoutes");
+    expect(String((thrown as Error).message)).not.toContain("example.com");
   });
 });
 
@@ -2260,6 +2391,35 @@ describe("the middleware module's imports", () => {
   });
 });
 
+describe("assertSignInOptions", () => {
+  it.each([
+    ["no options", undefined],
+    ["empty options", {}],
+    [
+      "acceptable options",
+      { accountName: "ada@example.com", flowPurpose: "register", teamId: "t" },
+    ],
+  ])("accepts %s", (_name, options) => {
+    expect(() => assertSignInOptions(options as never)).not.toThrow();
+  });
+
+  it.each([
+    ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+    ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+    ["a teamId with a control character", { teamId: "team\n1" }],
+  ])("refuses %s without echoing the value", (_name, options) => {
+    let thrown: unknown;
+    try {
+      assertSignInOptions(options as never);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    expect(String((thrown as Error).message)).not.toContain("example.com");
+  });
+});
+
 describe("assertLoginPath", () => {
   it.each(LOCAL_PATHS)("accepts the shared safe path for %s", (_name, value) => {
     expect(() => assertLoginPath(value)).not.toThrow();
@@ -2345,6 +2505,53 @@ describe("decideEnsureAuthenticated", () => {
         { pageUrl: "/reports?tab=open" },
       ),
     ).toEqual({ action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" });
+  });
+
+  it("puts the sign-in options on the redirect, the same URL signIn() builds", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+      ),
+    ).toEqual({
+      action: "redirect",
+      to: "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
+    });
+  });
+
+  it("adds nothing to the redirect for an omitted sign-in option", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { accountName: undefined, flowPurpose: undefined, teamId: undefined },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports" });
+  });
+
+  it.each(REFUSED_OPTIONS)("refuses %s without echoing it", (_name, options) => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, options);
+    }).toThrow(
+      expect.objectContaining({
+        code: "E_ZITADEL_NAVIGATION_REFUSED",
+        message: expect.stringMatching(/^ensureAuthenticated\(\) refused to navigate: /),
+      }),
+    );
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, options);
+    }).toThrow(expect.objectContaining({ message: expect.not.stringMatching(/secret-/) }));
+  });
+
+  it("opens the page for a signed-in visitor even when an option is not acceptable", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedIn, url: `${APP}/reports` },
+        {
+          accountName: "ada\n",
+          teamId: "t".repeat(129),
+        },
+      ),
+    ).toEqual({ action: "open", auth: signedIn });
   });
 
   it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
@@ -2521,6 +2728,15 @@ describe("decideEnsureUnauthenticated", () => {
     ).toEqual({ action: "open", auth: signedIn });
   });
 
+  it.each(["flow_purpose=foo", "flow_purpose=login", "flow_purpose=register"])(
+    "redirects a signed-in visitor when the purpose needs no signed-in visitor: %s",
+    (query) => {
+      expect(
+        decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
+      ).toBe("redirect");
+    },
+  );
+
   it("redirects a signed-in visitor to the default page", () => {
     expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` })).toEqual({
       action: "redirect",
@@ -2541,7 +2757,13 @@ describe("decideEnsureUnauthenticated", () => {
     });
   });
 
-  it.each(["auth_request=abc", "flow=abc"])("keeps a pending sign-in open: %s", (query) => {
+  it.each([
+    "auth_request=abc",
+    "flow=abc",
+    "flow_purpose=reauth",
+    "flow_purpose=link_account",
+    "flow_purpose=profiling",
+  ])("keeps a pending sign-in open: %s", (query) => {
     expect(
       decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
     ).toBe("open");

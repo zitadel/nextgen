@@ -33,8 +33,8 @@ type AuthRequestService interface {
 	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (code string, err error)
 	// RedeemCode consumes a code and returns the tokens it is exchanged for,
 	// writing auth.token.issued: an access token, and a refresh token when
-	// the request was granted `offline_access`. Neither outlives the
-	// session's ExpiresAt. A refused code is consumed too and writes
+	// the request was granted `offline_access`. Without a refresh token the
+	// access token does not outlive the session's ExpiresAt. A refused code is consumed too and writes
 	// auth.request.exchange.failed with the reason; an unknown code writes
 	// nothing. A server fault leaves the code redeemable.
 	RedeemCode(ctx context.Context, input RedeemCodeInput) (IssuedTokens, error)
@@ -52,6 +52,8 @@ type RedeemCodeInput struct {
 	// Resource is the `resource` the token request names, empty when it
 	// names none. It must be the one the authorization request named.
 	Resource string
+	// Key is what the tokens are bound to.
+	Key KeyBinding
 }
 
 type authRequestService struct {
@@ -235,7 +237,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				Issuer:    request.Issuer,
 				Resource:  request.Resource,
 				Scopes:    request.Scopes,
-			}, now)
+			}, input.Key, now)
 			if err != nil {
 				return err
 			}
@@ -250,6 +252,8 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 			ClientID:  request.ClientID,
 			Resource:  request.Resource,
 			Scopes:    scopes,
+
+			KeyThumbprint: input.Key.Thumbprint,
 		}, session, now)
 		if err != nil {
 			return err

@@ -1,0 +1,10 @@
+.env*
+.turbo/
+tests/
+AGENTS.md
+README.md.gotmpl
+artifacthub-repo.yml
+go.mod
+go.sum
+turbo.json
+skills/

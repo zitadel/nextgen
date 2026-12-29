@@ -85,12 +85,17 @@ func TestConsentService_RevokeMineRecordsTheDisconnectedApp(t *testing.T) {
 // the revoke back with it.
 func TestConsentService_RevokeMineFailsWithItsEvent(t *testing.T) {
 	t.Parallel()
-	svc, stmts := newConsentService(t)
-	stmts.EXPECT().RevokeConsent(gomock.Any(), "proj_1", "user_1", "consent_1").Return(&domain.Consent{ID: "consent_1", ClientID: "client_1"}, nil)
-	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(errors.New("connection reset"))
+	for _, tt := range []struct{ failure, want error }{
+		{failure: errors.New("connection reset"), want: domain.ErrInternal(nil)},
+		{failure: domain.ErrUnavailable(), want: domain.ErrUnavailable()},
+	} {
+		svc, stmts := newConsentService(t)
+		stmts.EXPECT().RevokeConsent(gomock.Any(), "proj_1", "user_1", "consent_1").Return(&domain.Consent{ID: "consent_1", ClientID: "client_1"}, nil)
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(tt.failure)
 
-	err := svc.RevokeMine(t.Context(), service.RevokeMyConsentInput{ProjectID: "proj_1", UserID: "user_1", ConsentID: "consent_1"})
-	assert.ErrorIs(t, err, domain.ErrInternal(nil))
+		err := svc.RevokeMine(t.Context(), service.RevokeMyConsentInput{ProjectID: "proj_1", UserID: "user_1", ConsentID: "consent_1"})
+		assert.ErrorIs(t, err, tt.want)
+	}
 }
 
 // Revoking all ends the person's grants whichever client holds them, and

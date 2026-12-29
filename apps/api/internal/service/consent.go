@@ -227,9 +227,7 @@ func (s *consentService) RevokeMine(ctx context.Context, input RevokeMyConsentIn
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return domain.ErrConsentNotFound()
 		}
-		if mapped := mapStorageError(err); mapped != err {
-			return mapped
-		}
+		err = mapStorageError(err)
 		if _, ok := errors.AsType[domain.Error](err); ok {
 			return err
 		}

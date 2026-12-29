@@ -318,7 +318,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
         [
           AUTHENTICATION_POLICY_NAME,
           {
-            config: { mfa_enabled: true },
+            config: { mfa_enforced: true },
             source: { file: ".zitadel/policies/authentication.json" },
           },
         ],
@@ -329,7 +329,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
       expect(evaluated.map(({ body }) => body)).toEqual([
         {
           policy: AUTHENTICATION_POLICY_NAME,
-          config: { mfa_enabled: true },
+          config: { mfa_enforced: true },
           operation: "auth.attempt.hand_off",
           facts: { completed_factors },
         },

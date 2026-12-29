@@ -14,13 +14,15 @@ import (
 )
 
 // TestEventsAnswerTheRequestClientToAdminsOnly closes ADR 094's escalation
-// path 6 for events: the IP and user agent a request came from are answered
-// to an admin of the project, as a session's are, and dropped for anyone else
-// the events gate lets read, with every other key kept.
+// path 6 for events: the IP and user agent a request came from, and those of
+// the visitor its caller named, are answered to an admin of the project, as a
+// session's are, and dropped for anyone else the events gate lets read, with
+// every other key kept.
 func TestEventsAnswerTheRequestClientToAdminsOnly(t *testing.T) {
 	t.Parallel()
 
-	stored := json.RawMessage(`{"client":{"ip":"203.0.113.9","user_agent":"Mozilla/5.0 (test)","origin":"https://app.example.com"},"trace_id":"abc","parent_span_id":"def"}`)
+	stored := json.RawMessage(`{"client":{"ip":"203.0.113.9","user_agent":"Mozilla/5.0 (test)","origin":"https://app.example.com"},
+		"visitor":{"ip":"198.51.100.7","user_agent":"Mozilla/5.0 (visitor)","origin":"https://login.example.com"},"trace_id":"abc","parent_span_id":"def"}`)
 	getEvent := func(t *testing.T, principal gatePrincipal, adminAllows bool) (*api.RequestAPIEvent, []domain.AuthzCheckParams) {
 		t.Helper()
 		f := newGateFixture(t, true, true, adminAllows)
@@ -46,12 +48,22 @@ func TestEventsAnswerTheRequestClientToAdminsOnly(t *testing.T) {
 		return c
 	}
 
+	visitor := func(t *testing.T, e *api.RequestAPIEvent) api.EventMetadataVisitor {
+		t.Helper()
+		v, ok := e.Metadata.Value.Visitor.Get()
+		require.True(t, ok, "the visitor keeps its other keys")
+		return v
+	}
+
 	for _, p := range gatePrincipals {
 		t.Run(p.name+"/an admin reads where a request came from", func(t *testing.T) {
 			got, checks := getEvent(t, p, true)
 			c := client(t, got)
 			assert.Equal(t, "203.0.113.9", c.IP.Or(""))
 			assert.Equal(t, "Mozilla/5.0 (test)", c.UserAgent.Or(""))
+			v := visitor(t, got)
+			assert.Equal(t, "198.51.100.7", v.IP.Or(""))
+			assert.Equal(t, "Mozilla/5.0 (visitor)", v.UserAgent.Or(""))
 			require.Len(t, checks, 2, "the gate, then the admin question")
 			assert.Equal(t, viewer, checks[0].Relation)
 			assert.Equal(t, admin, checks[1].Relation)
@@ -62,6 +74,10 @@ func TestEventsAnswerTheRequestClientToAdminsOnly(t *testing.T) {
 			assert.False(t, c.IP.Set, "the IP is an admin's to read")
 			assert.False(t, c.UserAgent.Set, "the user agent is an admin's to read")
 			assert.Equal(t, "https://app.example.com", c.Origin.Or(""))
+			v := visitor(t, got)
+			assert.False(t, v.IP.Set, "the visitor's IP is an admin's to read")
+			assert.False(t, v.UserAgent.Set, "the visitor's user agent is an admin's to read")
+			assert.Equal(t, "https://login.example.com", v.Origin.Or(""))
 			md, _ := got.Metadata.Get()
 			assert.Equal(t, "abc", md.TraceID.Or(""), "the other keys are kept")
 			assert.Equal(t, `"def"`, string(md.AdditionalProps["parent_span_id"]), "unknown keys are kept")

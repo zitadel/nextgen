@@ -275,7 +275,7 @@ describe("doctor", () => {
         });
       });
 
-      it("warns about a route mfa_enabled would refuse", async () => {
+      it("warns about a route mfa_enforced would refuse", async () => {
         const app = await aSetUpApp();
         await app.requireMfa();
 

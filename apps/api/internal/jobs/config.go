@@ -99,7 +99,12 @@ func validateLeaseHeartbeat(cfg Config) error {
 
 // WorkerOpts tunes one registered handler. Zero values mean Engine defaults.
 type WorkerOpts struct {
-	// Timeout bounds one Perform. Zero means no extra deadline beyond the
-	// caller's context.
+	// Timeout bounds one Perform: its context ends then, and the job fails.
+	// Zero means defaultWorkerTimeout.
 	Timeout time.Duration
 }
+
+// defaultWorkerTimeout keeps a stuck job from holding its lease and the
+// process's concurrency slot forever. It ends before triggerTimeout, so a job
+// that hangs under a Cron drain fails rather than looks interrupted.
+const defaultWorkerTimeout = 4 * time.Minute

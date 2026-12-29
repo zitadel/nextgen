@@ -29,7 +29,7 @@ type identifierScopeFixture struct {
 
 func newIdentifierScopeFixture(t *testing.T) *identifierScopeFixture {
 	t.Helper()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
 		ProjectID: project.ID,

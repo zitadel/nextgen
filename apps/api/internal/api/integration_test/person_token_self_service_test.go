@@ -25,7 +25,7 @@ func TestSelfServiceThroughAPersonsToken(t *testing.T) {
 	server := newMCPServer(t)
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	ownerID, owningTeamID := harness.CreateUserOwnedByTeam(t, platform.ID)
 	cleanupPlatformUserAndTeam(t, ownerID)

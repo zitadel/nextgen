@@ -15,6 +15,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop/dpoptest"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 )
 
@@ -258,4 +259,15 @@ func TestAProjectSecretIsShownNoPersonalAccessTokenOperation(t *testing.T) {
 		_, err := NewSecurityHandler(tokens).HandleOAuth2(t.Context(), operation, api.OAuth2{Token: "a.five.part.encrypted.secret"})
 		require.ErrorIs(t, err, ogenerrors.ErrSkipServerSecurity, operation)
 	}
+}
+
+// A PAT is bound to no key, so one sent with a proof is refused before the
+// store is read (ADR 082, amendment of 2026-12-22).
+func TestHandleOAuth2RefusesAPersonalAccessTokenWithAProof(t *testing.T) {
+	t.Parallel()
+	verifier := &stubPersonalAccessTokens{token: personalAccessToken("user.read")}
+	_, err := personalAccessTokenHandler(verifier).HandleOAuth2(withProof(t, dpoptest.NewKey(t), testPersonalAccessToken),
+		api.QueryUsersOperation, api.OAuth2{Token: testPersonalAccessToken, Scopes: []string{"user.read"}})
+	requireBindingRefused(t, err, "must be sent with the Bearer scheme")
+	assert.Zero(t, verifier.calls)
 }

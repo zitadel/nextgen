@@ -149,7 +149,7 @@ func TestPolicyService_EvaluateAuthentication(t *testing.T) {
 			Authentication: &service.AuthenticationEvaluation{Operation: operation, Checks: checks},
 		}
 	}
-	required := map[string]any{"mfa_enabled": true}
+	required := map[string]any{"mfa_enforced": true}
 	denied := service.PolicyDecision{Violations: map[string]any{"mfa": true}}
 	for name, tc := range map[string]struct {
 		in   service.EvaluatePolicyInput

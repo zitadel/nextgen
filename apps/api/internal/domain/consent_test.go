@@ -27,20 +27,33 @@ func TestRememberConsent(t *testing.T) {
 		{name: "a declined scope ticked later is granted", remembered: &Consent{Scopes: []string{"user.read"}, Declined: []string{"user.write"}},
 			offered: []string{"user.read", "user.write"}, granted: []string{"user.read", "user.write"},
 			scopes: []string{"user.read", "user.write"}, declined: []string{}},
-		{name: "never remembered either way", offered: []string{"session.write", "user.read", "offline_access"}, granted: []string{"session.write", "user.read"},
-			scopes: []string{"user.read"}, declined: []string{"offline_access"}},
+		{name: "a scope asked about every time is recorded too", offered: []string{"session.write", "user.read", "offline_access"}, granted: []string{"session.write", "user.read"},
+			scopes: []string{"session.write", "user.read"}, declined: []string{"offline_access"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			scopes, declined := RememberConsent(tt.remembered, tt.offered, tt.granted, neverSessionWrite)
+			scopes, declined := RememberConsent(tt.remembered, tt.offered, tt.granted)
 			assert.Equal(t, tt.scopes, scopes)
 			assert.Equal(t, tt.declined, declined)
 		})
 	}
 }
 
+func TestConsentWithdraws(t *testing.T) {
+	// Expired, which its client's refresh grants need not be.
+	consent := &Consent{Scopes: []string{"session.write", "user.read"}, Declined: []string{"user.delete"}}
+	assert.False(t, consent.Withdraws([]string{"user.read", "session.write"}), "the same scopes")
+	assert.False(t, consent.Withdraws([]string{"session.write", "user.delete", "user.read"}), "more")
+	assert.True(t, consent.Withdraws([]string{"user.read"}), "fewer")
+	assert.True(t, consent.Withdraws([]string{"user.read", "user.write"}), "others")
+	assert.True(t, consent.Withdraws(nil), "none")
+	var none *Consent
+	assert.False(t, none.Withdraws(nil))
+}
+
 func TestConsentAnswered(t *testing.T) {
-	consent := &Consent{Scopes: []string{"offline_access", "user.read"}, Declined: []string{"user.delete"}}
+	// session.write is recorded as granted, and still counts as no answer.
+	consent := &Consent{Scopes: []string{"offline_access", "session.write", "user.read"}, Declined: []string{"user.delete"}}
 	tests := []struct {
 		name      string
 		requested []string

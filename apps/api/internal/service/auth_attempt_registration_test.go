@@ -462,7 +462,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 	})
 }
 
-// Under a release whose authentication policy sets mfa_enabled, a
+// Under a release whose authentication policy sets mfa_enforced, a
 // registration asks for user verification when the flow's user schema does
 // not enable password, and prefers it otherwise. Verification then holds the
 // attestation to it.
@@ -487,9 +487,9 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_UserVerification(
 		want      string
 	}{
 		{name: "no release prefers it", want: "preferred"},
-		{name: "mfa_enabled false prefers it", releaseID: releaseID, mfa: `{"mfa_enabled": false}`, want: "preferred"},
-		{name: "mfa_enabled with password prefers it", releaseID: releaseID, mfa: `{"mfa_enabled": true}`, schema: withPassword, want: "preferred"},
-		{name: "mfa_enabled without password requires it", releaseID: releaseID, mfa: `{"mfa_enabled": true}`, schema: passkeyOnly, want: "required"},
+		{name: "mfa_enforced false prefers it", releaseID: releaseID, mfa: `{"mfa_enforced": false}`, want: "preferred"},
+		{name: "mfa_enforced with password prefers it", releaseID: releaseID, mfa: `{"mfa_enforced": true}`, schema: withPassword, want: "preferred"},
+		{name: "mfa_enforced without password requires it", releaseID: releaseID, mfa: `{"mfa_enforced": true}`, schema: passkeyOnly, want: "required"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -682,6 +682,56 @@ func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
 				Challenge: service.PasskeyRegistrationChallenge{RPID: passkeyRPID, RPOrigins: passkeyTestOrigins(t)},
 			})
 			assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		})
+	}
+
+	// The caller sends the user to the provider again, and the enrollment can
+	// still succeed. Another reason is an event with or without that trip.
+	for name, tc := range map[string]struct {
+		factor      domain.AuthCheck
+		reauthAhead bool
+		passkeys    []*domain.UserPasskey
+		writes      []string
+	}{
+		"an external sign-in that is not recent, before the trip to the provider": {
+			factor: &domain.AuthFactorSSO{LinkID: "l"}, reauthAhead: true,
+		},
+		"an external sign-in that is not recent, without a trip": {
+			factor: &domain.AuthFactorSSO{LinkID: "l"}, writes: []string{domain.PasskeyEnrollmentRefusedExternalSignInNotRecent},
+		},
+		"another reason before a trip": {
+			factor: &domain.AuthFactorPassword{}, reauthAhead: true, passkeys: existing,
+			writes: []string{domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+				Return(&domain.AuthAttempt{
+					ProjectID: "proj", ID: "att-1",
+					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, tc.factor},
+				}, nil)
+			expectListUserPasskeys(stmts, tc.passkeys)
+			// Registered before the service's catch-all InsertEvent, so it
+			// sees every event.
+			var written []string
+			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+					var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
+					require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+					written = append(written, payload.Reason)
+					return nil
+				}).AnyTimes()
+
+			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+				ProjectID: "proj",
+				AttemptID: "att-1",
+				Challenge: service.PasskeyRegistrationChallenge{RPID: passkeyRPID, RPOrigins: passkeyTestOrigins(t), SSOReauthFollows: tc.reauthAhead},
+			})
+			assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+			assert.Equal(t, tc.writes, written)
 		})
 	}
 

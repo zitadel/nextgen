@@ -38,15 +38,18 @@ properties:
     example: https://zitadel.example.com/api/v1
   scopes:
     type: array
-    description: The scopes the user granted.
+    description: |
+      The scopes the user granted, those included that the consent step asks
+      about every time, such as a scope that returns a credential.
     items:
       type: string
     example: [user.read, offline_access]
   declined_scopes:
     type: array
     description: |
-      The scopes the user was offered and left unticked. A client that asks
-      for no other scopes is answered without the consent step.
+      The scopes the user was offered and left unticked. A client on the web
+      that asks only for scopes the user answered for is answered without the
+      consent step, unless the step asks about one of them every time.
     items:
       type: string
     example: [user.write]

@@ -24,7 +24,7 @@ func (h *Harness) EnsureSchemaService(t testing.TB) *service.SchemaService {
 	if h.schemaService.value == nil {
 		h.schemaService.value = service.NewSchemaService(
 			h.EnsureServiceDB(t),
-			h.EnsureSchemaResolver(t),
+			domain.NewJSONSchemaResolver(nil, 0, 0, h.EnsureHttpClient(t), mustParseURL(t, BuiltinSchemaBaseURL)),
 			h.EnsureSchemaValidator(t),
 			BuiltinSchemaBases(),
 		)
@@ -49,6 +49,8 @@ func (h *Harness) EnsureSchemaStore(t testing.TB) domain.JSONSchemaStore {
 	return h.schemaStore.value
 }
 
+// EnsureSchemaResolver is the resolver that reads stored schemas. The schema
+// service has one of its own, which fetches the documents it does not hold yet.
 func (h *Harness) EnsureSchemaResolver(t testing.TB) *domain.JSONSchemaResolver {
 	t.Helper()
 	h.schemaResolver.mutex.Lock()
@@ -62,7 +64,7 @@ func (h *Harness) EnsureSchemaResolver(t testing.TB) *domain.JSONSchemaResolver 
 			cache,
 			0,
 			0,
-			h.EnsureHttpClient(t),
+			nil,
 			mustParseURL(t, BuiltinSchemaBaseURL),
 		)
 	}

@@ -52,6 +52,10 @@ func ErrOriginKindConflict() Error {
 	return newError(PrefixOrigin.ErrorCodePrefix("kind_conflict"), "origin: the pattern is already stored with a different kind", nil, nil)
 }
 
+func ErrOriginUsedByLinkTarget() Error {
+	return newError(PrefixOrigin.ErrorCodePrefix("used_by_link_target"), "origin: the project's link target uses this origin, change or remove the link target first", nil, nil)
+}
+
 func ErrOriginPermissionDenied() Error {
 	return newError(PrefixOrigin.ErrorCodePrefix("permission_denied"), "origin: permission denied", nil, nil)
 }

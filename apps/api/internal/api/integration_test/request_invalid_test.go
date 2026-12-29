@@ -21,7 +21,7 @@ import (
 // agent, learns which field to fix.
 func TestRequestInvalidNamesTheFieldABodyGotWrong(t *testing.T) {
 	t.Parallel()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	refusal := func(t *testing.T, path, body string) (int, string, []string) {
@@ -59,8 +59,8 @@ func TestRequestInvalidNamesTheFieldABodyGotWrong(t *testing.T) {
 		{name: "a field the body has no property for", path: "/branding", body: `{"layuot":"split"}`, fields: []string{"layuot"}},
 		{name: "a value of the wrong type below the top", path: "/branding", body: `{"typography":{"font_family":5}}`, fields: []string{"typography.font_family"}},
 		{name: "fields missing below the top", path: "/applications", body: `{"application":{"slug":"shop"}}`, fields: []string{"application.name", "application.clients"}},
-		{name: "an authentication dry run without its operation", path: "/policies/evaluate", body: `{"policy":"authentication","config":{"mfa_enabled":true}}`, fields: []string{"operation"}},
-		{name: "an authentication dry run with its checks outside facts", path: "/policies/evaluate", body: `{"policy":"authentication","config":{"mfa_enabled":true},"operation":"auth.attempt.hand_off","completed_factors":[]}`, fields: []string{"completed_factors"}},
+		{name: "an authentication dry run without its operation", path: "/policies/evaluate", body: `{"policy":"authentication","config":{"mfa_enforced":true}}`, fields: []string{"operation"}},
+		{name: "an authentication dry run with its checks outside facts", path: "/policies/evaluate", body: `{"policy":"authentication","config":{"mfa_enforced":true},"operation":"auth.attempt.hand_off","completed_factors":[]}`, fields: []string{"completed_factors"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

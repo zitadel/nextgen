@@ -82,7 +82,8 @@ Use your app's origin in place of `http://localhost:3000`. It answers with the m
   "response_modes_supported": ["query"],
   "grant_types_supported": ["authorization_code", "refresh_token"],
   "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
-  "code_challenge_methods_supported": ["S256"]
+  "code_challenge_methods_supported": ["S256"],
+  "dpop_signing_alg_values_supported": ["ES256", "EdDSA"]
 }
 ```
 
@@ -106,6 +107,19 @@ A client granted `offline_access` stays connected with refresh tokens after the 
 A signed-in user lists their consents with `listMyConsents` (`GET /projects/{project_id}/users/me/consents`) and ends one with `revokeMyConsent` (`DELETE /projects/{project_id}/users/me/consents/{consent_id}`), from their session. A token issued for the user with `user.read` can list them too. Revoking ends the client's refresh tokens, and the client asks again at its next sign-in. `revokeMyConsents` (`DELETE /projects/{project_id}/users/me/consents`) disconnects every app at once: it revokes every consent and ends every refresh token issued for the user, including those of your project's own clients, which never ask for consent. In the console it is **Disconnect all apps** under **Connected apps** on the account page. An administrator who may set a user's password does the same for that user with `revokeUserConsents` (`DELETE /projects/{project_id}/users/{user_id}/consents`), for an account they fear someone else connected an app to.
 
 A client ends its own connection by revoking its refresh token at the issuer's `revocation_endpoint` ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)), authenticated as at the token endpoint. Any refresh token of the connection ends all of it, and every access token issued from it is refused from its next call. An access token cannot be revoked by itself: the endpoint answers `unsupported_token_type`.
+
+## Bind tokens to a client's key
+
+An access token normally works for whoever holds it, so a leaked one is good until it expires. With DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)), a client holds a key pair and signs a short proof with it for each request. Its tokens work only beside such a proof.
+
+The client decides, and you turn nothing on. A token request with a proof in the `DPoP` header gets bound tokens. One without gets bearer tokens as before. An OAuth library with DPoP support makes the proofs for you, such as `oauth4webapi` in JavaScript.
+
+- The answer's `token_type` is `DPoP`, and the access token's `cnf.jkt` claim names the key.
+- Zitadel's API and MCP endpoint take a bound token only as `Authorization: DPoP <token>`, with a proof made for that request.
+- An API of your own that receives a bound token must check the proof itself, as [RFC 9449 section 7](https://www.rfc-editor.org/rfc/rfc9449#section-7) describes. Checking the token's signature alone treats it as a bearer token.
+- The refresh token of a client without a secret needs a proof of the same key at each refresh. Without one, the token endpoint answers `invalid_grant`, and the grant stays for the client that holds the key. A client with a secret may change its key.
+
+A proof the server refuses answers `invalid_dpop_proof` and says why, and no token is issued. Make a new proof for each request: the token endpoint takes each one once, for `<zitadel-url>/oauth/<project-id>/token`, within a minute of the time it was signed. If the error names a time, check the client's clock.
 
 ## Turn it off
 

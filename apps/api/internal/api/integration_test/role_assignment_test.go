@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -59,7 +60,7 @@ func TestRoleAssignmentCreateGetRevoke(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	claimProject(t, project.ID)
 
@@ -160,7 +161,7 @@ func TestRoleAssignmentCreateGetRevoke(t *testing.T) {
 	t.Run("foreign project secret is refused before any lookup", func(t *testing.T) {
 		t.Parallel()
 
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		foreign, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -254,11 +255,29 @@ func TestRoleAssignmentCreateGetRevoke(t *testing.T) {
 	})
 }
 
+// publishSchemaWithID publishes a schema whose `$id` is id in a project of its
+// own.
+func publishSchemaWithID(t *testing.T, id string) {
+	t.Helper()
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
+	require.NoError(t, err)
+	harness.CreateUserSchema(t, project, fmt.Sprintf(`{
+		"$schema": "https://json-schema.org/draft/2020-12/schema",
+		"$id": %q,
+		"objectType": "customer",
+		"metaSchema": "%s/user-schema.json",
+		"kind": "user-schema",
+		"type": "object",
+		"x-auth-methods": { "passkey": { "enabled": true } },
+		"properties": { "givenName": { "type": "string" } }
+	}`, id, helpers.BuiltinSchemaBaseURL))
+}
+
 func TestRoleAssignmentCreateLocators(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	claimProject(t, project.ID)
 
@@ -310,11 +329,26 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 		assert.False(t, created.Team.Value.Name.IsSet())
 	})
 
+	t.Run("create by the id of a team that a schema of another project has too", func(t *testing.T) {
+		t.Parallel()
+		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
+			ProjectID: platform.ID,
+			Name:      helpers.TeamName(),
+		})
+		require.NoError(t, err)
+		cleanupPlatformTeam(t, platform.ID, team.ID)
+		publishSchemaWithID(t, team.ID)
+
+		createResp, err := client.CreateRoleAssignment(t.Context(), teamIDRoleAssignment(team.ID, api.CreateRoleAssignmentRequestRoleViewer), params)
+		require.NoError(t, err)
+		require.IsType(t, &api.RoleAssignment{}, createResp, helpers.MustMarshal(t, createResp))
+	})
+
 	t.Run("unknown identifier is accepted without a row", func(t *testing.T) {
 		t.Parallel()
 		// Own project: sibling t.Parallel() creates on the shared project
 		// would otherwise make a global QueryRoleAssignments length assertion race.
-		isolated, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		isolated, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		claimProject(t, isolated.ID)
 		isolatedClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -528,7 +562,7 @@ func TestRoleAssignmentQuery(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -707,7 +741,7 @@ func TestRoleAssignmentQueryExpand(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	claimProject(t, project.ID)
 
@@ -958,7 +992,7 @@ func TestRoleAssignmentSessionCaller(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	claimProject(t, project.ID)
 

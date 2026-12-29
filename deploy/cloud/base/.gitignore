@@ -1,5 +1,0 @@
-.terraform/
-tfplan
-plan.json
-*.tfstate
-*.tfstate.*

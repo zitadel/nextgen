@@ -18,7 +18,7 @@ import (
 func TestBuildRelease(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -80,7 +80,7 @@ func TestBuildRelease(t *testing.T) {
 	})
 
 	t.Run("reuses a flow whose gate declares no config", func(t *testing.T) {
-		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -171,7 +171,7 @@ func TestBuildRelease(t *testing.T) {
 	})
 
 	t.Run("allocates a new branding revision only when content changes", func(t *testing.T) {
-		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -227,7 +227,7 @@ func TestBuildRelease(t *testing.T) {
 	})
 
 	t.Run("allocates a new idp revision only when content changes", func(t *testing.T) {
-		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -281,7 +281,7 @@ func TestBuildRelease(t *testing.T) {
 	})
 
 	t.Run("publishes a bundled policy, revising it only when its config changes", func(t *testing.T) {
-		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -339,8 +339,8 @@ func TestBuildRelease(t *testing.T) {
 		assert.Equal(t, 12, applied(t))
 	})
 
-	t.Run("refuses mfa_enabled for a schema without passkeys", func(t *testing.T) {
-		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	t.Run("refuses mfa_enforced for a schema without passkeys", func(t *testing.T) {
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -365,7 +365,7 @@ func TestBuildRelease(t *testing.T) {
 				Policies: []api.PublishPolicyRequest{
 					api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
 						Policy: api.AuthenticationPolicyNameAuthentication,
-						Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+						Config: api.AuthenticationConfig{MfaEnforced: api.NewOptBool(true)},
 					}),
 					api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
 						Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,

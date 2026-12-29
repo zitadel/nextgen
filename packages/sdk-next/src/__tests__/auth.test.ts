@@ -481,6 +481,25 @@ describe("ensureAuthenticated", { timeout: 30_000 }, () => {
     });
   });
 
+  it("puts the sign-in options on the redirect, the same URL signIn() builds", async () => {
+    mockHeadersMap.set("x-zitadel-request-url", "https://app.example.com/reports");
+    const { ensureAuthenticated } = await importAuthModule();
+    expect(
+      await thrown(() =>
+        ensureAuthenticated({
+          ...OPTIONS,
+          accountName: "ada@example.com",
+          flowPurpose: "register",
+          teamId: "team-1",
+        }),
+      ),
+    ).toMatchObject({
+      digest: expect.stringContaining(
+        "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
+      ),
+    });
+  });
+
   it("defaults to the loginPath of the middleware", async () => {
     mockHeadersMap.set("x-zitadel-request-url", "https://app.example.com/reports");
     mockHeadersMap.set("x-zitadel-ensure-login-path", "/sign-in");

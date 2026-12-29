@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -235,6 +236,51 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 	asked, _ = client.signIn(t, nil)
 	require.Equal(t, "consent", asked.Step.Name, "a revoked consent asks again")
 	assert.Equal(t, map[string]bool{"offline_access": true}, ticked(asked), "as if nothing was ever answered")
+}
+
+// TestOAuthDecliningAScopeEndsTheOlderGrant is a person unticking, on a later
+// consent step, a permission they gave the client before (ADR 082, amendment
+// of 2026-12-02): the refresh token the client got with it stops working,
+// and the client goes on with what the new answer grants.
+func TestOAuthDecliningAScopeEndsTheOlderGrant(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	harness.AdmitClientDocuments(t, f.project.ID)
+	client := documentClient{
+		f: f,
+		clientID: harness.EnsureClientDocumentHost(t).Publish(t, "/"+helpers.RandString(10)+"/client-metadata.json", map[string]any{
+			"client_name":                "Example Agent",
+			"redirect_uris":              []string{"https://agent.example.com/callback"},
+			"grant_types":                []string{"authorization_code", "refresh_token"},
+			"token_endpoint_auth_method": "none",
+		}),
+		redirectURI: "https://agent.example.com/callback",
+	}
+	// answer accepts the step with scopes ticked and redeems the code.
+	answer := func(t *testing.T, scopes ...string) map[string]any {
+		t.Helper()
+		asked, cookie := client.signIn(t, map[string]string{"prompt": "consent"})
+		done := client.accept(t, asked, cookie, scopes...)
+		redirect, err := url.Parse(done.RedirectURI)
+		require.NoError(t, err)
+		f.exchange(t, signedIn{flowAnswer: done})
+		resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {redirect.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
+		require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
+		return tokens
+	}
+
+	older := refreshTokenOf(t, answer(t, "offline_access"))
+	refreshTokenOf(t, answer(t, "offline_access"))
+	resp, renewed := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {older}})
+	require.Equal(t, http.StatusOK, resp.StatusCode, "the same answer again ends nothing: %v", renewed)
+
+	tokens := answer(t)
+	assert.NotEmpty(t, tokens["access_token"], "the client goes on with what it was granted now")
+	assert.NotContains(t, tokens, "refresh_token")
+
+	resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshTokenOf(t, renewed)}})
+	requireInvalidGrant(t, resp, body)
+	assert.Equal(t, []string{domain.AuthTokenRevokedReasonScopesDeclined}, revokedReasons(t, f), "one event for both grants")
 }
 
 // TestOAuthRevokingEveryApp is a person disconnecting every app at once

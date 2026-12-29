@@ -180,6 +180,33 @@ export class LocalPath {
   }
 
   /**
+   * This path with the query parameters set, such as the sign-in options. A parameter that is
+   * `undefined` or empty adds nothing, and one the path already has is replaced.
+   *
+   * @param params - The names and values to set.
+   * @returns A new path.
+   *
+   * @example
+   * ```ts
+   * LocalPath.parse("/login")?.withParams({ team_id: "t1" }).toString(); // "/login?team_id=t1"
+   * ```
+   */
+  withParams(params: Readonly<Record<string, string | undefined>>): LocalPath {
+    const entries = Object.entries(params).filter((entry): entry is [string, string] => {
+      return Boolean(entry[1]);
+    });
+    if (entries.length === 0) {
+      return this;
+    }
+    const [pathname, query, hash] = split(this.#path);
+    const merged = new URLSearchParams(query);
+    for (const [name, value] of entries) {
+      merged.set(name, value);
+    }
+    return new LocalPath(`${pathname}?${merged}${hash}`);
+  }
+
+  /**
    * This path as an address on `base`'s origin.
    *
    * @param base - The address of the page or request.

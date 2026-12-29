@@ -5,6 +5,7 @@
   "pages": [
     "errors",
     "---Runtime auth---",
+    "sign-in",
     "flows",
     "authentication-attempts",
     "sessions",

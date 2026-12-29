@@ -13,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/jobs"
@@ -45,6 +46,8 @@ type Config struct {
 	// HTTPClient configures the hardened egress client used for every fetch
 	// of a URL a platform user can inject (see the egress-policy ADR).
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
+	// Captcha configures how a sign-up's captcha token is checked.
+	Captcha CaptchaConfig `mapstructure:"captcha"`
 	// Origins configures write validation for project origin patterns.
 	Origins OriginsConfig `mapstructure:"origins"`
 	// ServicePing reports the deployment's version and dialect to Vercel
@@ -52,6 +55,13 @@ type Config struct {
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
 	// Console configures the console the server embeds.
 	Console ConsoleConfig `mapstructure:"console"`
+}
+
+// CaptchaConfig configures how a sign-up's captcha token is checked.
+type CaptchaConfig struct {
+	// TurnstileVerifyURL replaces Cloudflare's siteverify address, for a test
+	// without the network. Empty asks Cloudflare.
+	TurnstileVerifyURL string `mapstructure:"turnstile_verify_url"`
 }
 
 // ConsoleConfig configures the embedded console.
@@ -99,6 +109,11 @@ type OAuthConfig struct {
 	// this long before it signs, reading this same value, or a verifier's
 	// cached set misses its kid.
 	JWKSMaxAge time.Duration `mapstructure:"jwks_max_age"`
+	// DPoPProofWindow is how far the time of a DPoP proof may be from the
+	// server's, either way (ADR 082, amendment of 2026-12-22). A captured
+	// request can be sent again for as long, so it is a minute by default. A
+	// deployment whose clients' clocks are off may allow up to five.
+	DPoPProofWindow time.Duration `mapstructure:"dpop_proof_window"`
 	// ClientDocuments lets the platform project's issuer serve a client
 	// nobody registered, which presents the URL of its client ID metadata
 	// document as its client ID (ADR 082 §9). On by default; off, only the
@@ -135,6 +150,9 @@ func (c OAuthConfig) Validate() error {
 	// A unitless number in the YAML file loads as nanoseconds: 300 is 300ns.
 	if c.JWKSMaxAge > 0 && c.JWKSMaxAge < time.Second {
 		return fmt.Errorf("oauth.jwks_max_age %s must be 0 or at least 1s; a number needs a unit, such as 300s", c.JWKSMaxAge)
+	}
+	if c.Enabled && (c.DPoPProofWindow < time.Second || c.DPoPProofWindow > dpop.MaxWindow) {
+		return fmt.Errorf("oauth.dpop_proof_window %s must be between 1s and %s; a number needs a unit, such as 60s", c.DPoPProofWindow, dpop.MaxWindow)
 	}
 	if err := c.validateFirstPartyClients(); err != nil {
 		return err
@@ -403,9 +421,14 @@ type ServerConfig struct {
 	// front of that balancer, such as an SDK's, appends one more: counted or
 	// not, the entry taken is then that proxy's address, not the client's.
 	TrustedProxyHops int `mapstructure:"trusted_proxy_hops"`
+	// TLS lets the server terminate TLS itself; see TLSConfig.
+	TLS TLSConfig `mapstructure:"tls"`
 }
 
 func (c ServerConfig) Validate() error {
+	if err := c.TLS.Validate(); err != nil {
+		return err
+	}
 	if c.TrustedProxyHops < 0 {
 		return fmt.Errorf("server.trusted_proxy_hops must not be negative, got %d", c.TrustedProxyHops)
 	}
@@ -456,8 +479,8 @@ type KeysConfig struct {
 type SchemaConfig struct {
 	BuiltinPublicBase string `mapstructure:"builtin_public_base"`
 	LRUCacheSize      int    `mapstructure:"lru_cache_size"`
-	// ResolveTimeout bounds one whole schema ingest including every $ref it
-	// follows, so recursion depth cannot multiply the per-request
+	// ResolveTimeout bounds all schema fetches of one request, every $ref
+	// included, so recursion depth cannot multiply the per-request
 	// httpclient.timeout into sequential waits.
 	ResolveTimeout time.Duration `mapstructure:"resolve_timeout"`
 }

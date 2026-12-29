@@ -56,6 +56,8 @@
         "demo-nuxt/playwright-report",
         "journey/test-output",
         "journey/.vitest",
+        "oauth/test-results",
+        "oauth/playwright-report",
         "test-output",
         "schemas/test-results"
       ]
@@ -174,6 +176,23 @@
       "dependsOn": ["console-base", "real-instance"],
       "env": ["ZITADEL_*", "NEXTGEN_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*"],
       "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_*", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
+    },
+    // The OAuth clients people connect (an OAuth library, the CLI, an MCP
+    // client) against a real instance, through its login and its console. The
+    // script turns the server's OAuth on; the ports are 8098 and 8099.
+    "oauth-clients": {
+      "inputs": [
+        "oauth/**",
+        "package.json",
+        "playwright.shared.ts",
+        "!**/test-results/**",
+        "!**/playwright-report/**",
+        "!**/.zitadel-testing/**",
+        "!**/AGENTS.md"
+      ],
+      "dependsOn": ["install-browsers", "real-instance"],
+      "env": ["ZITADEL_*", "NEXTGEN_*", "OAUTH_*", "!ZITADEL_TELEMETRY*"],
+      "passThroughEnv": ["ZITADEL_TELEMETRY*", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*"]
     },
     // The hosted cloud's console on a deployment, which CLOUD_URL names
     // (VERCEL_AUTOMATION_BYPASS_SECRET opens its protection); the root's

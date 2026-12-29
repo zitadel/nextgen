@@ -35,8 +35,9 @@ type Consent struct {
 	// `resource`. Empty for a request that named none.
 	Resource string
 	// Scopes are the scopes the person granted, and Declined the ones they
-	// were offered and left unticked. Both are answers; neither holds a
-	// scope that is never remembered.
+	// were offered and left unticked. Both record every answer, one to a
+	// scope that is never remembered too: such an answer is shown to the
+	// person, but ticks nothing and skips no step.
 	Scopes   []string
 	Declined []string
 	// ClientDigest is the client as the server read it when the person
@@ -92,12 +93,21 @@ func (c *Consent) Answered(requested []string, never func(string) bool) (granted
 	return granted, true
 }
 
+// Withdraws reports whether an answer that leaves the client scopes takes
+// back one the consent grants. It reads what the consent holds, not whether
+// it still counts: a refresh grant outlives an expired consent, and the
+// client's document changing.
+func (c *Consent) Withdraws(scopes []string) bool {
+	return c != nil && slices.ContainsFunc(c.Scopes, func(scope string) bool {
+		return !slices.Contains(scopes, scope)
+	})
+}
+
 // RememberConsent is what a consent holds after the person answered the
 // step: for each scope the step offered, their answer, granted or declined;
-// for each scope it did not offer, the answer remembered before. A scope for
-// which never reports true is not remembered either way. Both results are
-// sorted.
-func RememberConsent(remembered *Consent, offered, granted []string, never func(string) bool) (scopes, declined []string) {
+// for each scope it did not offer, the answer it held before. Both results
+// are sorted.
+func RememberConsent(remembered *Consent, offered, granted []string) (scopes, declined []string) {
 	scopes, declined = []string{}, []string{}
 	if remembered != nil {
 		for _, scope := range remembered.Scopes {
@@ -118,8 +128,6 @@ func RememberConsent(remembered *Consent, offered, granted []string, never func(
 			declined = append(declined, scope)
 		}
 	}
-	drop := func(scope string) bool { return never != nil && never(scope) }
-	scopes, declined = slices.DeleteFunc(scopes, drop), slices.DeleteFunc(declined, drop)
 	slices.Sort(scopes)
 	slices.Sort(declined)
 	return slices.Compact(scopes), slices.Compact(declined)

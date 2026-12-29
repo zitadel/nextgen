@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -48,6 +49,7 @@ import (
 	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -61,6 +63,7 @@ import (
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/securityheaders"
+	"github.com/zitadel/nextgen/internal/server"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/serviceping"
 	"github.com/zitadel/nextgen/internal/staticui/console"
@@ -252,6 +255,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		slog.Info("shut down application")
 	}()
 
+	// Loaded first, so a wrong certificate path stops the start before the
+	// database and the rest are set up.
+	var tlsConfig *tls.Config
+	if cfg.Server.TLS.Enabled() {
+		tlsConfig, err = cfg.Server.TLS.Server()
+		if err != nil {
+			return fmt.Errorf("failed to set up TLS: %w", err)
+		}
+	}
+
 	slog.Info("building server")
 
 	telemetry, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
@@ -326,7 +339,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// A client span for every fetch, so a trace shows the time another host
 	// took (an identity provider, a schema's host).
 	egressClient.Transport = zotel.ClientSpans(egressClient.Transport)
-	schemaResolverWithHTTP := domain.NewJSONSchemaResolver(schemaCache, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
+	// It has no cache: what it resolves is stored only after it was fetched, and
+	// may not be stored at all.
+	schemaResolverWithHTTP := domain.NewJSONSchemaResolver(nil, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
 	// storageSchemaResolver without an HTTP client to fetch tenant schemas from the cache/storage
 	storageSchemaResolver := domain.NewJSONSchemaResolver(schemaCache, 10, 0, nil, builtinPublicBase)
 	// The config string rather than the parsed URL: an empty base is the
@@ -563,6 +578,21 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	signupProtection := service.NewSignupProtection(serviceDBPool, keyService, userCreatePolicy)
+	signInService := service.NewSignInService(service.SignInDeps{
+		DB:          serviceDBPool,
+		Attempts:    authAttemptSvc,
+		Sessions:    sessionService,
+		Users:       userService,
+		Schemas:     schemaStore,
+		Hashers:     projectHashers,
+		Passwords:   passwordPolicy,
+		SignUps:     userCreatePolicy,
+		ProofOfWork: signupProtection,
+		Variables:   variableService,
+		Keys:        keyService,
+		Turnstile:   service.NewTurnstileVerifier(egressClient, cfg.Captcha.TurnstileVerifyURL),
+		Root:        cfg.Platform.RootAccount(),
+	})
 	// A client of an OAuth request is an application's, or one that presents
 	// the URL of its metadata document (ADR 082 §9). That URL is an unknown
 	// caller's choice, so it is fetched with the egress policy, without a
@@ -630,6 +660,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Hashers:        projectHashers,
 		Passwords:      passwordPolicy,
 		Protection:     signupProtection,
+		SignUps:        userCreatePolicy,
 		HTTPClient:     egressClient,
 		Root:           cfg.Platform.RootAccount(),
 	})
@@ -712,7 +743,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform admin path (ADR 075).
-	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
+	securityHandler := api.NewSecurityHandler(tokenService).
+		WithPlatformProject(cfg.Platform.ResolvedProjectID()).
+		WithLocalSignIn(cfg.Server.PublicBase)
 	// Personal access tokens belong to the people of the reserved platform
 	// project, and live there (ADR 095 §1). A deployment without it serves
 	// none, as it signs no access token for a person either, and neither
@@ -751,6 +784,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPersonalTeamEnsurer(personalTeams).
 			WithBuiltinSchemaBases(builtinBases).
 			WithRuntimeResolver(runtimeResolver).
+			WithSignInService(signInService).
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
@@ -828,6 +862,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			},
 			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
 			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
+			// A client that signs DPoP proofs gets tokens bound to its key.
+			Proofs:      service.NewDPoPProofService(serviceDBPool),
+			ProofWindow: cfg.OAuth.DPoPProofWindow,
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
@@ -837,6 +874,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			securityHandler.WithAccessTokens(
 				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
 				apiAudience(publicBase), endpointAudience(publicBase))
+			apiServers.Proofs = dpop.Middleware(publicBase, cfg.OAuth.DPoPProofWindow)
 			// A client that holds no credential learns from the endpoint
 			// where to sign a person in (RFC 9728): the metadata names the
 			// platform project's issuer and the scopes a person's token can
@@ -886,25 +924,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The idle flush wraps the server span, so the span it flushes has ended.
 	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
 		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
-	httpServer := &http.Server{
-		Addr:              cfg.Server.Address,
-		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
-	}
-
-	serverErr := make(chan error, 1)
-
-	go func() {
-		slog.Info("server listening for requests", slog.String("address", httpServer.Addr))
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serverErr <- err
+	servers := listeners(cfg.Server, tlsConfig, func(address string) *http.Server {
+		return &http.Server{
+			Addr:              address,
+			Handler:           handler,
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       30 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
 		}
-		slog.Debug("stopped listening")
-		close(serverErr)
-	}()
+	})
 
 	// Re-wraps what a master key that is being rotated out still wraps. With
 	// one master key configured it has nothing to look for and returns at once.
@@ -919,18 +948,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 	}()
 
-	select {
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		if err := httpServer.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("shutdown server: %w", err)
-		}
-		slog.Info("server shut down")
-		return nil
-	case err := <-serverErr:
-		return err
-	}
+	return server.Run(ctx, servers...)
 }
 
 // startJobsEngine builds the shared jobs.Engine, optionally registers
@@ -1163,6 +1181,11 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("server.public_base", "https://nextgen.zitadel.cloud")
 	v.SetDefault("server.console_origins", []string{})
 	v.SetDefault("server.idle_timeout", 60*time.Second)
+	// TLS stays off until a certificate is configured; the plain listener
+	// stays on beside it unless turned off.
+	v.SetDefault("server.tls.address", ":8443")
+	v.SetDefault("server.tls.min_version", "1.2")
+	v.SetDefault("server.tls.plain_disabled", false)
 	// Generation on by default: a first local start has to work with no
 	// configuration at all. Production turns it off, per ADR 029.
 	v.SetDefault("server.generate_master_key", true)
@@ -1187,32 +1210,33 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 		crypto.HashNameDrupal7,
 	})
 	// The limits bound what a stored hash may cost: too cheap and it is not
-	// protecting anything, too dear and reading one back is a denial of service.
-	// They apply to hashes arriving from an import and to a hashing method a
-	// project picks for itself (ADR 029 §Hashing) -- the deployment says what is
-	// acceptable, a project chooses inside it. An algorithm left at zero here
-	// accepts nothing, which is why every algorithm with a verifier a project
-	// may hash with carries a range. Each spans passwap's recommended
-	// parameters: bcrypt 12, argon2id t=3/m=64MiB/p=4, scrypt ln=15,
-	// pbkdf2 290k rounds, sha2 5k rounds.
-	v.SetDefault("password_hasher.limits", crypto.HashLimitsConfig{
-		Bcrypt: crypto.BcryptLimitsConfig{MinCost: 10, MaxCost: 16},
-		Argon2: crypto.Argon2LimitsConfig{
-			MinTime: 1, MaxTime: 10,
-			MinMemory: 8 * 1024, MaxMemory: 512 * 1024,
-			MinThreads: 1, MaxThreads: 16,
-		},
-		Scrypt: crypto.ScryptLimitsConfig{
-			MinLN: 12, MaxLN: 20,
-			MinR: 8, MaxR: 8,
-			MinP: 1, MaxP: 4,
-		},
-		PBKDF2: crypto.PBKDF2LimitsConfig{MinRounds: 100_000, MaxRounds: 5_000_000},
-		Sha2: crypto.Sha2LimitsConfig{
-			MinSha256Rounds: 5_000, MaxSha256Rounds: 1_000_000,
-			MinSha512Rounds: 5_000, MaxSha512Rounds: 1_000_000,
-		},
-	})
+	// protecting anything, too dear and it holds up everything else that hashes
+	// in this process. They apply to hashes arriving from an import and to a
+	// hashing method a project picks for itself (ADR 029 §Hashing) -- the
+	// deployment says what is acceptable, a project chooses inside it. A maximum
+	// of zero leaves a project no choice, and an imported or stored hash the
+	// library's own maximum. Each range spans passwap's recommended parameters
+	// (bcrypt 12, argon2id t=3/m=64MiB/p=4, scrypt ln=15, pbkdf2 290k rounds,
+	// sha2 5k rounds) and what is commonly imported (bcrypt 14 from classic
+	// Zitadel, 1.5M rounds of pbkdf2 from Django, 656k of sha2 from passlib). It
+	// ends where one hash takes about a second of one CPU and 128 MiB. Each limit
+	// has a default of its own, so a configuration that sets one keeps the others.
+	for limit, value := range map[string]int{
+		"bcrypt.min_cost": 10, "bcrypt.max_cost": 14,
+		"argon2.min_time": 1, "argon2.max_time": 4,
+		"argon2.min_memory": 8 * 1024, "argon2.max_memory": 128 * 1024, // KiB
+		"argon2.min_threads": 1, "argon2.max_threads": 16,
+		"scrypt.min_ln": 12, "scrypt.max_ln": 17,
+		"scrypt.min_r": 8, "scrypt.max_r": 8,
+		"scrypt.min_p": 1, "scrypt.max_p": 4,
+		"pbkdf2.min_rounds": 100_000, "pbkdf2.max_rounds": 1_500_000,
+		"sha2.min_sha256_rounds": 5_000, "sha2.max_sha256_rounds": 656_000,
+		"sha2.min_sha512_rounds": 5_000, "sha2.max_sha512_rounds": 656_000,
+		"phpass.min_rounds": 7, "phpass.max_rounds": 20, // powers of two
+		"drupal7.min_iterations": 1_000, "drupal7.max_iterations": 500_000,
+	} {
+		v.SetDefault("password_hasher.limits."+limit, value)
+	}
 	// How much hashing runs at once in this process: one hash per CPU it
 	// may use, inside a memory budget sized from the container's memory
 	// limit. A hash that finds no slot within max_wait is refused with a 429
@@ -1283,6 +1307,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("personal_access_tokens.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
+	v.SetDefault("oauth.dpop_proof_window", time.Minute)
 	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
 	// admits any client that presents its metadata document.
 	v.SetDefault("oauth.client_documents", true)
@@ -1337,6 +1362,11 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Zero: no request waits for an export. The cloud launcher sets it on
 	// Vercel, which pauses an idle instance.
 	v.SetDefault("instrumentation.idle_flush", time.Duration(0))
+
+	// The names many tools use for a certificate and its key also work. The
+	// prefixed name is listed first, so it wins when both are set.
+	mustBindEnv(v, "server.tls.cert_file", "NEXTGEN_SERVER_TLS_CERT_FILE", "TLS_CERT_FILE")
+	mustBindEnv(v, "server.tls.key_file", "NEXTGEN_SERVER_TLS_KEY_FILE", "TLS_KEY_FILE")
 
 	// AutomaticEnv only resolves nested keys viper already knows about
 	// (via default, config file, fields of config struct or explicit BindEnv).
@@ -1436,9 +1466,10 @@ func stringToRegexpHookFunc() mapstructure.DecodeHookFunc {
 
 // mustBindEnv panics on viper's documented "this can't fail in
 // normal use" BindEnv error path. Keeps the env wiring readable
-// without sprinkling error handling at every binding.
-func mustBindEnv(v *viper.Viper, key string) {
-	if err := v.BindEnv(key); err != nil {
+// without sprinkling error handling at every binding. With names, the
+// key reads those variables in order, as written and without the prefix.
+func mustBindEnv(v *viper.Viper, key string, names ...string) {
+	if err := v.BindEnv(append([]string{key}, names...)...); err != nil {
 		panic(fmt.Errorf("bind env %q: %w", key, err))
 	}
 }
@@ -1621,8 +1652,16 @@ func buildHTTPMux(
 	api.MountAPI(mux, chain, observe, apiServers)
 	// Each request's server span is named after the pattern that takes it,
 	// but for the API's catch-alls, where an operation names it or nothing.
-	return securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")), nil
+	return http.MaxBytesHandler(
+		securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")),
+		maxRequestBody,
+	), nil
 }
+
+// maxRequestBody is how many bytes of a request's body the server reads. The
+// largest requests are release bundles, whose login template has 128 KiB, and
+// patches of a project's variables, which a client can split.
+const maxRequestBody = 4 << 20
 
 // platformLoginPath is the path of the Console's sign-in page on the public
 // base's origin, which is where the platform project's issuer sends a browser
@@ -1726,8 +1765,9 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			return fmt.Errorf("build the MCP endpoint: %w", err)
 		}
 		// The endpoint, and the URLs below it that choose its tool sets.
-		mux.Handle(mcp.Path, observe(handler))
-		mux.Handle(mcp.Path+"/", observe(handler))
+		endpoint := servers.WithProofs(observe(handler))
+		mux.Handle(mcp.Path, endpoint)
+		mux.Handle(mcp.Path+"/", endpoint)
 		// The endpoint's metadata, and that of each URL below it, at paths
 		// of their own ahead of the OAuth server's well-known subtree.
 		// Public: it is what a client reads before it has a credential.

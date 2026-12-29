@@ -48,6 +48,10 @@ type ProjectPayload struct {
 	// stay out of the audit trail -- the algorithm is what a reader is checking,
 	// and the full method is readable from the project.
 	PasswordHashAlgorithm *string `json:"password_hash_algorithm,omitempty"`
+	// LinkTarget is the URL the link target was set to. Like
+	// PasswordHashAlgorithm it is a pointer: nil when the request did not send
+	// link_target, the empty string when the link target was removed.
+	LinkTarget *string `json:"link_target,omitempty"`
 }
 
 // OriginPayload is the allowlisted body for origin.added and origin.removed.
@@ -132,7 +136,8 @@ type AuthTokenIssuedPayload struct {
 type AuthTokenRevokedPayload struct {
 	// Reason is why the tokens ended: "password_set", "passkey_removed",
 	// "apps_disconnected", "app_disconnected", "admin_revoked",
-	// "client_revoked" or "user_deleted".
+	// "client_revoked", "user_deleted", "identity_unlinked",
+	// "scopes_declined" or "client_not_admitted".
 	Reason string `json:"reason,omitempty"`
 	// Type is the kind of token that ended: "personal_access_token".
 	Type string `json:"type,omitempty"`
@@ -174,6 +179,16 @@ const AuthTokenRevokedReasonClientRevoked = "client_revoked"
 // AuthTokenRevokedReasonUserDeleted is the reason of the events that end a
 // deleted user's tokens, sessions and refresh grants with them.
 const AuthTokenRevokedReasonUserDeleted = "user_deleted"
+
+// AuthTokenRevokedReasonScopesDeclined is the reason of the event that ends
+// the refresh grants an app holds for a person when their answer on the
+// consent step leaves it without a scope they had granted it before.
+const AuthTokenRevokedReasonScopesDeclined = "scopes_declined"
+
+// AuthTokenRevokedReasonClientNotAdmitted is the reason of the event that
+// ends a refresh grant when its client refreshes it and the project does not
+// admit it any more.
+const AuthTokenRevokedReasonClientNotAdmitted = "client_not_admitted"
 
 type SessionEstablishedPayload struct {
 	UserID string `json:"user_id,omitempty"`

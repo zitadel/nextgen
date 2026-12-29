@@ -1,0 +1,58 @@
+title: SignIn
+type: object
+description: |
+  Where a sign-in stands. When `state` is `done`, set `session_token` as your
+  session cookie. Otherwise draw what `actions` lists.
+required:
+  - attempt_id
+  - state
+  - actions
+  - expires_at
+properties:
+  attempt_id:
+    $ref: ../../components/schemas/attempt-id.yaml
+  state:
+    type: string
+    enum:
+      - in_progress
+      - done
+    description: Whether the person is signed in.
+  actions:
+    type: array
+    items:
+      $ref: sign-in-action.yaml
+    description: |
+      What the person can do next. Any one of them takes the sign-in further, so
+      draw them all and let the person choose. Until a first proof succeeded
+      they depend on the project only and say nothing about the person signing
+      in. Empty once `state` is `done`.
+  captcha:
+    title: SignUpCaptcha
+    type: object
+    description: |
+      What the person has to solve before `createSignUp` creates their account.
+      Set only when you asked what the sign-up page has to show.
+    required:
+      - provider
+    properties:
+      provider:
+        type: string
+        enum:
+          - zitadel_pow
+          - turnstile
+        description: |
+          `turnstile` is a Cloudflare Turnstile widget with your own site key.
+          `zitadel_pow` is built in: the browser solves `challenge` without
+          showing anything, for example with `solveSignupPow` of
+          `@zitadel/components`.
+      challenge:
+        $ref: ../../components/flows/pow-challenge.yaml
+  session:
+    $ref: ../sessions/session-response.yaml
+  session_token:
+    type: string
+    description: The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie.
+  expires_at:
+    type: string
+    format: date-time
+    description: When this sign-in can no longer be continued.

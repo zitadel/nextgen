@@ -1,0 +1,926 @@
+## @section Common parameters
+
+# Settings shared with other charts in the same release.
+global:
+  # Registry host that replaces the one at the start of image.repository.
+  imageRegistry: ""
+  # Pull secrets for every pod, before pod.imagePullSecrets.
+  imagePullSecrets: []
+  compatibility:
+    openshift:
+      # Leave the user, group and seccomp fields out of the security contexts so
+      # OpenShift assigns them: auto detects OpenShift, force always does, disabled never.
+      adaptSecurityContext: auto
+# Namespace for every resource; the release namespace when empty.
+namespaceOverride: ""
+nameOverride: ""
+fullnameOverride: ""
+commonLabels: {}
+commonAnnotations: {}
+
+## @section Diagnostic mode (replaces debug container)
+
+diagnosticMode:
+  enabled: false
+  command: ["sleep"]
+  args: ["infinity"]
+
+## @section Zitadel application parameters
+
+zitadel:
+  # Master key as an AES-256 JWK, {"kty":"oct","k":"<32 bytes, base64url>"}.
+  # If empty, one is generated on first install and kept in an immutable Secret
+  # that is never overwritten on upgrade. Under GitOps tools that render the
+  # chart without a cluster (Argo CD, `helm template`) generation cannot see
+  # that Secret and mints a new key each render: set masterkeyRef there.
+  masterkey: ""
+  # Reference an existing Secret instead of providing the master key inline.
+  # Its key holds the JWK; the server reads it as the file master-key.jwk.
+  masterkeyRef:
+    name: ""
+    key: "masterkey"
+
+  # Bootstrap users the server imports when it seeds, by file name and JSON
+  # content (a string, or a map written as YAML). The chart stores them in a
+  # Secret and passes each as --user-file to the seed job, or to the server when
+  # no seed job runs.
+  userFiles: {}
+  # Or reference an existing Secret whose listed keys are the user files.
+  userFilesRef:
+    name: ""
+    keys: []
+
+  # The origin browsers reach this deployment at, such as https://id.example.com.
+  # It feeds the URLs the server hands out. Empty, it comes from the ingress
+  # hostname, else the first HTTPRoute hostname (https), else the OpenShift
+  # route host, else http://localhost:<service port> for a port-forward: set it
+  # for a deployment exposed any other way.
+  publicBase: ""
+  # Number of X-Forwarded-For entries the proxies in front append, counted from
+  # the right. Unset, the first entry is taken, for an edge that overwrites the
+  # header. A Google load balancer appends two: set 2.
+  # @schema type:[null,integer]
+  trustedProxyHops: null
+  # Header a proxy sets to its own request ID (such as x-vercel-id). Only behind
+  # a proxy that overwrites it.
+  requestIdHeader: ""
+  # How long an idle connection stays open, such as 60s. Keep it longer than
+  # the proxy's. Set through the environment, like logging below.
+  idleTimeout: ""
+
+  # Every setting below is written to the config file only when set; unset, the
+  # server's default applies (the comment names it).
+  console:
+    # Serve the embedded console (default true).
+    # @schema type:[null,boolean]
+    enabled: null
+    # Path it is served at (default /ui/console).
+    path: ""
+    # Other origins the console is reached at, beside publicBase.
+    origins: []
+  consoleAnalytics:
+    # Let the console send page views to Zitadel's product analytics (default true).
+    # @schema type:[null,boolean]
+    enabled: null
+  platform:
+    # Create the platform project when the server seeds (default false). Without
+    # a platform project the console signs in to the first project created.
+    # @schema type:[null,boolean]
+    bootstrapProject: null
+    projectId: ""
+    # Users, by id, who administer every project.
+    operators: []
+    # The last-resort platform admin, by user id.
+    rootUserId: ""
+  oauth:
+    # Mount the OAuth 2.0 authorization server (default false).
+    # @schema type:[null,boolean]
+    enabled: null
+    # How long a verifier may cache a project's JWKS (default 5m).
+    jwksMaxAge: ""
+    # Admit clients that present a client ID metadata document (default true).
+    # @schema type:[null,boolean]
+    clientDocuments: null
+    # Narrow which hosts those documents may be served from (default: any).
+    clientDocumentHosts: []
+    # Let a remembered consent skip the consent step (default true).
+    # @schema type:[null,boolean]
+    consentSkip: null
+    # Clients of the platform issuer that are asked no consent, by client ID.
+    firstPartyClients: []
+  personalAccessTokens:
+    # Let people create personal access tokens (default false).
+    # @schema type:[null,boolean]
+    enabled: null
+  mcp:
+    # Serve the MCP endpoint (default true).
+    # @schema type:[null,boolean]
+    enabled: null
+  session:
+    # Default and maximum session lifetime, such as 24h and 720h.
+    defaultTtl: ""
+    maxTtl: ""
+    gc:
+      # Delete expired sessions (default true).
+      # @schema type:[null,boolean]
+      enabled: null
+      # How often the cleanup runs (default 1m).
+      period: ""
+      # Sessions deleted per run (default 100).
+      # @schema type:[null,integer]
+      batchSize: null
+  # Platform settings: set through NEXTGEN_* environment variables, which
+  # outrank the configuration file.
+  logging:
+    # debug, info, warn or error (default info).
+    level: ""
+    # text or json (default text). json suits a log collector.
+    format: ""
+    # Add the source file to each line (default true).
+    # @schema type:[null,boolean]
+    addSource: null
+    # Which log streams are written (default: runtime, ready, request, service, storage).
+    streams: []
+    errors:
+      # Add the code location to an error (default true).
+      # @schema type:[null,boolean]
+      reportLocation: null
+      # Add a stack trace to an error (default false).
+      # @schema type:[null,boolean]
+      stackTrace: null
+
+  # Server settings below are written to the config file only when set; unset,
+  # the server's own default applies (each comment names it). Every key is the
+  # server's snake_case key in camelCase.
+  passwordHasher:
+    hasher:
+      # argon2id, bcrypt, scrypt, pbkdf2 and others (default argon2id).
+      algorithm: ""
+      # Argon2 iterations (default 3).
+      # @schema type:[null,integer]
+      time: null
+      # Argon2 memory in KiB (default 65536).
+      # @schema type:[null,integer]
+      memory: null
+      # Argon2 parallelism (default 4).
+      # @schema type:[null,integer]
+      threads: null
+    concurrency:
+      # Hashes that run at once (default: one per CPU the process may use).
+      # @schema type:[null,integer]
+      maxOperations: null
+      # Bytes shared by every running hash (default: derived from the memory limit).
+      # @schema type:[null,integer]
+      memoryBudget: null
+      # How long a hash waits for a slot before it fails, such as 5s.
+      maxWait: ""
+  schema:
+    # Cached JSON schemas (default 1000).
+    # @schema type:[null,integer]
+    lruCacheSize: null
+    # Base URL of the built-in schemas.
+    builtinPublicBase: ""
+    # How long resolving a schema may take, such as 10s.
+    resolveTimeout: ""
+  keys:
+    # Cached entries of each key cache (default 1000).
+    # @schema type:[null,integer]
+    crypterLruCacheSize: null
+    # @schema type:[null,integer]
+    signingKeyLruCacheSize: null
+    # @schema type:[null,integer]
+    publicSigningKeyLruCacheSize: null
+  # The hardened client for fetches of URLs a user can supply.
+  httpclient:
+    # Largest body it reads, in bytes (default 1048576).
+    # @schema type:[null,integer]
+    maxBodySize: null
+    # Request timeout, such as 10s (default 10s).
+    timeout: ""
+    # Redirects it follows (default 5).
+    # @schema type:[null,integer]
+    maxRedirects: null
+    # Allow a redirect from HTTPS to HTTP (default false).
+    # @schema type:[null,boolean]
+    allowHttpsDowngrade: null
+    # Address ranges it refuses (default: private, loopback and link-local ranges).
+    denyList: []
+    # Address ranges it allows despite the deny list (default: none).
+    allowList: []
+  origins:
+    # Hosts that several projects share, by host name, each with a pattern.
+    sharedHosts: {}
+  jobs:
+    # Workers that run background jobs (default 1).
+    # @schema type:[null,integer]
+    concurrency: null
+    # How often a worker looks for work, such as 1s (default 1s).
+    pollInterval: ""
+    # Jobs taken per poll (default 1).
+    # @schema type:[null,integer]
+    takeBatchSize: null
+    # How long a worker holds a job before another may take it (default 30s).
+    leaseDuration: ""
+    # How often a worker renews its lease (default 10s).
+    heartbeatInterval: ""
+    # Attempts before a job is given up (default 5).
+    # @schema type:[null,integer]
+    maxAttempts: null
+    # Longest wait between attempts (default 1h).
+    backoffCap: ""
+    # How long finished jobs are kept (default 168h).
+    retain: ""
+    # Who takes leases (default engine).
+    leaseBy: ""
+    # Secret that authorizes the job trigger endpoint, from an existing Secret.
+    triggerSecretRef:
+      name: ""
+      key: "trigger-secret"
+  events:
+    request:
+      # How long the request log waits before it flushes (default 0).
+      flushWait: ""
+    retention:
+      # Delete events older than window (default true).
+      # @schema type:[null,boolean]
+      enabled: null
+      # Age after which events are deleted (default 720h).
+      window: ""
+      # How often the deletion runs (default 1h).
+      interval: ""
+      # Secret that authorizes the retention trigger endpoint, from an existing Secret.
+      triggerSecretRef:
+        name: ""
+        key: "trigger-secret"
+    export:
+      # Export events to the audit shipper (default false).
+      # @schema type:[null,boolean]
+      enabled: null
+      # How often events are exported (default 5s).
+      interval: ""
+    policy:
+      # Which policy decisions are recorded as events: deny or all (default deny).
+      decisions: ""
+  servicePing:
+    # Report the version and database dialect to the product analytics (default false).
+    # @schema type:[null,boolean]
+    enabled: null
+    vercelEndpoint: ""
+    mixpanelEndpoint: ""
+    # How often it reports (default 24h).
+    interval: ""
+    # Mixpanel token, from an existing Secret.
+    mixpanelTokenRef:
+      name: ""
+      key: "mixpanel-token"
+  instrumentation:
+    # Name that spans and logs carry (default Zitadel).
+    serviceName: ""
+    # How long the exporters wait before they flush when idle.
+    idleFlush: ""
+    trace:
+      # Fraction of requests that are traced, 0 to 1 (default 1).
+      # @schema type:[null,number]
+      fraction: null
+      # Trust the sampling decision of an incoming trace (default false).
+      # @schema type:[null,boolean]
+      trustRemoteSpans: null
+  # Any other server setting, in the server's own snake_case keys (see
+  # docs/operations/nextgen.example.yaml). It is merged over everything above.
+  # The database connection is not set here: the chart passes it through the
+  # NEXTGEN_DATABASE_POSTGRES and PGPASSWORD variables, so the password stays
+  # out of the ConfigMap. Telemetry is a platform setting: use the standard
+  # OTEL_* variables through env. Proxies, extra CA
+  # certificates and the time zone have their own values above.
+  config: {}
+
+  # Time zone for log timestamps, as TZ (an IANA name such as Europe/Berlin).
+  # Unset, the server logs in UTC. The image must carry tzdata, or Go falls back
+  # to UTC.
+  timezone: ""
+  # Outbound HTTP proxy for the server's calls to identity providers and
+  # webhooks, as the standard HTTP_PROXY, HTTPS_PROXY and NO_PROXY variables
+  # (Go reads them itself). Unset, no proxy is used. noProxy defaults to
+  # localhost, 127.0.0.1, .svc and .cluster.local once a proxy is set.
+  proxy:
+    http: ""
+    https: ""
+    noProxy: ""
+  # Extra CA certificates the server trusts for outbound TLS, such as a private
+  # identity provider. Name a Secret or a ConfigMap whose files are PEM
+  # certificates; they are mounted at /etc/zitadel/ca and added through
+  # SSL_CERT_DIR, so the system bundle stays trusted.
+  trustedCA:
+    secretName: ""
+    configMapName: ""
+
+  ## @subsection Database
+  # With no host, dsnRef, config.database.postgres or NEXTGEN_DATABASE_POSTGRES
+  # in env, the server runs standalone: one
+  # replica keeps its data in a SQLite file on the persistence volume, and the
+  # migrate and seed jobs do not run. Set one of these to use PostgreSQL.
+  # @schema additionalProperties: false
+  database:
+    # Reference an existing Secret that holds the full PostgreSQL DSN, for
+    # example postgres://user:password@host:5432/zitadel?sslmode=require.
+    # Use it instead of host, port, user and passwordRef.
+    dsnRef:
+      name: ""
+      key: "dsn"
+    host: ""
+    port: 5432
+    user: postgres
+    # The password is not set here. Reference an existing Secret with
+    # passwordRef (preferred), or set password. Neither works with dsnRef.
+    # @schema type:[null,string]
+    password: null
+    passwordRef:
+      name: ""
+      key: "password"
+    database: zitadel
+    # How the connection uses TLS: disable, allow, prefer (use TLS when the server
+    # offers it), require, verify-ca or verify-full. Setting a CA or client
+    # certificate needs require or stricter. A dsnRef carries its own sslmode.
+    # @schema enum:[disable,allow,prefer,require,verify-ca,verify-full]
+    sslmode: prefer
+    tls:
+      # CA certificate for verifying the database server (sslmode verify-ca / verify-full).
+      caCertRef:
+        name: ""
+        key: "ca.crt"
+      # Client certificate for mutual TLS authentication.
+      clientCertRef:
+        name: ""
+        key: "tls.crt"
+      # Client private key for mutual TLS authentication.
+      clientKeyRef:
+        name: ""
+        key: "tls.key"
+
+## @section Persistence
+
+# The volume for the SQLite file of a standalone install (no external
+# database). Ignored when zitadel.database.host or zitadel.database.dsnRef is set.
+persistence:
+  # Use this existing claim instead of creating one.
+  existingClaim: ""
+  size: 1Gi
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: ""
+  volumeName: ""
+  volumeAttributesClassName: ""
+  selector: {}
+  dataSource: {}
+  dataSourceRef: {}
+  labels: {}
+  # The claim holds the SQLite database, which the kept master key Secret
+  # unwraps, so uninstall keeps both. Set the policy to null to let helm
+  # uninstall delete the claim.
+  annotations:
+    helm.sh/resource-policy: keep
+
+## @section TLS
+
+# The server listens on plain HTTP: terminate TLS at the ingress or the gateway.
+
+## @section Environment variables
+
+# Variables for the server and the setup jobs.
+# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar
+env: []
+# - name: OTEL_EXPORTER_OTLP_ENDPOINT
+#   value: "http://otel-collector:4318"
+# - name: OTEL_EXPORTER_OTLP_PROTOCOL
+#   value: "http/protobuf"
+# - name: SSL_CERT_FILE
+#   value: "/etc/ssl/custom/ca.crt"
+
+## @section Image
+
+image:
+  repository: ghcr.io/zitadel/nextgen
+  tag: ""
+  # Pin the image by digest, such as sha256:abc...; the tag stays in the name.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+## @section Deployment
+
+deployment:
+  # A standalone install (SQLite) runs exactly one replica.
+  replicas: 1
+  # Pause the rollout: the Deployment controller stops acting on changes.
+  paused: false
+  # A standalone install (SQLite) always uses Recreate, whatever is set here.
+  strategy:
+    type: RollingUpdate
+  # @schema type:[null,integer,string]
+  progressDeadlineSeconds: ""
+  revisionHistoryLimit: 10
+  minReadySeconds: 0
+  # Labels and annotations of the Deployment.
+  labels: {}
+  annotations: {}
+
+## @section Pod
+
+pod:
+  labels: {}
+  annotations: {}
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.PodSecurityContext
+  securityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 0
+    fsGroup: 1000
+    # Any other field of the Kubernetes PodSecurityContext goes here as well:
+    # fsGroupChangePolicy, supplementalGroups, sysctls, seLinuxOptions,
+    # seccompProfile, appArmorProfile, windowsOptions.
+  nodeSelector: {}
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
+  tolerations: []
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity
+  affinity: {}
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint
+  topologySpreadConstraints: []
+
+  priorityClassName: ""
+  schedulerName: ""
+  # @schema type:[null,string]
+  dnsPolicy: ""
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.PodDNSConfig
+  dnsConfig: {}
+  hostNetwork: false
+  hostPID: false
+  hostIPC: false
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.HostAlias
+  hostAliases: []
+  # @schema type:[null,boolean]
+  hostUsers: null
+  runtimeClassName: ""
+  shareProcessNamespace: false
+  # @schema type:[null,boolean]
+  setHostnameAsFQDN: null
+  preemptionPolicy: ""
+  os: {}
+  readinessGates: []
+  schedulingGates: []
+  resourceClaims: []
+  # Spread replicas over nodes: soft prefers, hard requires. Ignored when affinity is set.
+  podAntiAffinityPreset: ""
+  # Prefer or require nodes by label: type soft or hard, one label key, its values.
+  nodeAffinityPreset:
+    type: ""
+    key: ""
+    values: []
+  # Resources for the whole pod (Kubernetes 1.34 and later). The container
+  # requests and limits below still apply.
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
+  resources: {}
+
+  # @schema type:[null,integer,string]
+  terminationGracePeriodSeconds: ""
+  enableServiceLinks: false
+  automountServiceAccountToken: false
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.LocalObjectReference
+  imagePullSecrets: []
+
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
+  initContainers: []
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
+  sidecars: []
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Volume
+  extraVolumes: []
+
+## @section Container
+
+container:
+  # Setting command or args replaces the arguments the chart generates, so
+  # --migrate, --require-schema, --seed=false and --user-file are not added.
+  command: []
+  args: []
+  # Arguments added after the ones the chart generates.
+  extraArgs: []
+  # Port the server listens on (server.address). The Service, the probes and the
+  # container port follow it.
+  ports:
+    http: 8080
+  # Set POD_NAME, POD_NAMESPACE, POD_IP and NODE_NAME from the downward API, so
+  # logs and telemetry (OTEL_RESOURCE_ATTRIBUTES) can name the pod.
+  podIdentityEnv: true
+  extraEnvVarsCM: ""
+  extraEnvVarsSecret: ""
+
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
+  resources: {}
+  # Any other field of the Kubernetes SecurityContext goes here as well:
+  # procMount, seLinuxOptions, appArmorProfile, windowsOptions.
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.SecurityContext
+  securityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 0
+    readOnlyRootFilesystem: true
+    privileged: false
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+    seccompProfile:
+      type: RuntimeDefault
+
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+    successThreshold: 1
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+    successThreshold: 1
+  startupProbe:
+    enabled: true
+    initialDelaySeconds: 0
+    periodSeconds: 1
+    timeoutSeconds: 5
+    failureThreshold: 30
+    successThreshold: 1
+  customLivenessProbe: {}
+  customReadinessProbe: {}
+  customStartupProbe: {}
+
+  lifecycle: {}
+  terminationMessagePolicy: ""
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.VolumeMount
+  extraVolumeMounts: []
+
+## @section Config map and secrets
+
+# Labels and annotations of the ConfigMap.
+configMap:
+  labels: {}
+  annotations: {}
+  # An immutable object cannot change, so its name carries a hash of its
+  # content: a change creates a new object and rolls the pods, and Helm removes
+  # the old one. The same holds for the two Secrets below.
+  immutable: false
+# The Secret the chart generates for the master key.
+masterkeySecret:
+  labels: {}
+  annotations: {}
+# The Secret the chart builds from the database host fields.
+databaseSecret:
+  labels: {}
+  annotations: {}
+  immutable: false
+# The Secret the chart builds from zitadel.userFiles.
+userFilesSecret:
+  labels: {}
+  annotations: {}
+  immutable: false
+
+## @section Migrate and seed jobs
+
+# Where the database migrates, with an external PostgreSQL database only; a
+# standalone install migrates and seeds when the server starts.
+#   initContainer  every pod runs `migrate` before the server starts. The
+#                  server serializes concurrent runs with a database lock, so
+#                  pods starting together apply each migration once, and a pod
+#                  that finds nothing pending continues at once. The server
+#                  seeds as it starts. Everything the chart renders is a normal
+#                  release resource, so uninstall removes it.
+#   job            a Helm hook job runs `migrate`, then `seed`, before each
+#                  install and upgrade, and the server refuses a database that
+#                  is not ready (--require-schema). The ConfigMap, Secrets and
+#                  ServiceAccount are hooks too, so uninstall leaves them.
+#   server         every replica applies the migrations as it starts (--migrate).
+#                  Migrations longer than the startup probe allows restart the
+#                  pod.
+# @schema enum:[initContainer,job,server]
+migrationMode: initContainer
+
+# The migrate job runs `migrate` before each install and upgrade in the job
+# migration mode. `resources` also sizes the migrate init container; unset, the
+# init container uses `container.resources`, so the pod keeps its QoS class.
+migrateJob:
+  labels: {}
+  # Scheduling for this job; unset, it follows the top-level setting.
+  nodeSelector: {}
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity
+  affinity: {}
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
+  tolerations: []
+  # A Job pod failure policy: set rules to react to exit codes or pod conditions.
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.batch.v1.PodFailurePolicy
+  podFailurePolicy:
+    rules: []
+  podReplacementPolicy: ""
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+    helm.sh/hook-weight: "1"
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
+  resources: {}
+  backoffLimit: 5
+  # @schema type:[null,integer,string]
+  completions: ""
+  # @schema type:[null,integer,string]
+  parallelism: ""
+  completionMode: ""
+  suspend: false
+  successPolicy: {}
+  activeDeadlineSeconds: 300
+  # @schema type:[null,integer,string]
+  ttlSecondsAfterFinished: ""
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
+  initContainers: []
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
+  sidecars: []
+  pod:
+    annotations: {}
+    labels: {}
+
+# Runs `seed` after the migration: the platform project, bootstrap users and
+# platform admins. Needs the master key the servers use. Disabled, the server
+# seeds when it starts.
+seedJob:
+  enabled: true
+  labels: {}
+  # Scheduling for this job; unset, it follows the top-level setting.
+  nodeSelector: {}
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity
+  affinity: {}
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
+  tolerations: []
+  # A Job pod failure policy: set rules to react to exit codes or pod conditions.
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.batch.v1.PodFailurePolicy
+  podFailurePolicy:
+    rules: []
+  podReplacementPolicy: ""
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+    helm.sh/hook-weight: "2"
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
+  resources: {}
+  backoffLimit: 5
+  # @schema type:[null,integer,string]
+  completions: ""
+  # @schema type:[null,integer,string]
+  parallelism: ""
+  completionMode: ""
+  suspend: false
+  successPolicy: {}
+  activeDeadlineSeconds: 300
+  # @schema type:[null,integer,string]
+  ttlSecondsAfterFinished: ""
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
+  initContainers: []
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
+  sidecars: []
+  pod:
+    annotations: {}
+    labels: {}
+
+## @section Service
+
+service:
+  type: ClusterIP
+  ports:
+    http: 8080
+  nodePorts:
+    # @schema type:[null,integer,string]
+    http: ""
+  clusterIP: ""
+  externalTrafficPolicy: ""
+  internalTrafficPolicy: ""
+  loadBalancerIP: ""
+  loadBalancerSourceRanges: []
+  loadBalancerClass: ""
+  # @schema type:[null,integer,string]
+  healthCheckNodePort: ""
+  trafficDistribution: ""
+  appProtocol: ""
+  ipFamilyPolicy: ""
+  ipFamilies: []
+  clusterIPs: []
+  externalIPs: []
+  sessionAffinityConfig: {}
+  # @schema type:[null,boolean,string]
+  allocateLoadBalancerNodePorts: ""
+  publishNotReadyAddresses: false
+  sessionAffinity: None
+  annotations: {}
+  labels: {}
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ServicePort
+  extraPorts: []
+
+## @section Ingress
+
+ingress:
+  enabled: false
+  ingressClassName: ""
+  hostname: ""
+  path: /
+  pathType: Prefix
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.networking.v1.IngressBackend
+  defaultBackend: {}
+  annotations: {}
+  labels: {}
+  tls: false
+  tlsSecretName: ""
+  extraHosts: []
+  extraPaths: []
+  extraTls: []
+  extraRules: []
+
+## @section Gateway API
+
+httpRoute:
+  enabled: false
+  annotations: {}
+  labels: {}
+  parentRefs: []
+  hostnames: []
+  paths:
+    - path: /
+      pathType: PathPrefix
+  rules: []
+  filters: []
+  timeouts: {}
+
+## @section OpenShift Route
+
+# A Route for OpenShift, in place of an Ingress.
+route:
+  enabled: false
+  host: ""
+  path: ""
+  weight: 100
+  wildcardPolicy: None
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  annotations: {}
+  labels: {}
+
+## @section Network policy
+
+networkPolicy:
+  enabled: false
+  annotations: {}
+  labels: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  allowExternal: true
+  # true allows all outbound traffic. false allows only DNS and, with PostgreSQL,
+  # the database port, so the server cannot reach an identity provider or
+  # webhook; add rules for those (and for the Kubernetes API if you need it)
+  # through extraEgress.
+  allowExternalEgress: true
+  # Database port the deny mode allows; defaults to zitadel.database.port. Set
+  # it when a dsn names another port.
+  # @schema type:[null,integer]
+  databasePort: null
+  extraIngress: []
+  extraEgress: []
+
+## @section ServiceAccount
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  labels: {}
+  automountServiceAccountToken: false
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.LocalObjectReference
+  imagePullSecrets: []
+
+## @section PDB
+
+pdb:
+  create: false
+  # With minAvailable and maxUnavailable both empty, maxUnavailable is 1.
+  annotations: {}
+  labels: {}
+  # @schema type:[null,integer,string]
+  minAvailable: ""
+  # @schema type:[null,integer,string]
+  maxUnavailable: ""
+  unhealthyPodEvictionPolicy: ""
+
+## @section Autoscaling
+
+autoscaling:
+  enabled: false
+  annotations: {}
+  labels: {}
+  minReplicas: 3
+  maxReplicas: 10
+  # @schema type:[null,integer,string]
+  targetCPU: ""
+  # @schema type:[null,integer,string]
+  targetMemory: ""
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.autoscaling.v2.MetricSpec
+  metrics: []
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.autoscaling.v2.HorizontalPodAutoscalerBehavior
+  behavior: {}
+
+## @section Vertical autoscaling
+
+# A VerticalPodAutoscaler for the server. Needs the VPA custom resource
+# definition in the cluster. Do not scale the same resource with autoscaling
+# (the HPA) at the same time.
+vpa:
+  enabled: false
+  annotations: {}
+  labels: {}
+  # How the autoscaler applies its advice: updateMode (quote "Off"; also Initial, Recreate
+  # or InPlaceOrRecreate), minReplicas and evictionRequirements.
+  updatePolicy: {}
+  # Per container: containerName, mode, minAllowed, maxAllowed,
+  # controlledResources and controlledValues.
+  resourcePolicy: {}
+  # Names of non-default recommenders.
+  recommenders: []
+
+## @section Metrics
+
+# Enabling this selects the server's Prometheus exporter, which serves
+# GET /metrics on the main address with no authentication. Block /metrics at
+# the public ingress; the ServiceMonitor scrapes the Service inside the cluster.
+metrics:
+  enabled: false
+  # Alerting rules for the Prometheus Operator.
+  prometheusRule:
+    enabled: false
+    # Namespace of the rule; the release namespace when empty.
+    namespace: ""
+    labels: {}
+    annotations: {}
+    # Rule groups, as in the PrometheusRule spec.
+    groups: []
+  serviceMonitor:
+    enabled: false
+    namespace: ""
+    annotations: {}
+    labels: {}
+    jobLabel: ""
+    interval: ""
+    scrapeTimeout: ""
+    scheme: ""
+    tlsConfig: {}
+    basicAuth: {}
+    bearerTokenSecret: {}
+    authorization: {}
+    selector: {}
+    namespaceSelector: {}
+    attachMetadata: {}
+    bodySizeLimit: ""
+    relabelings: []
+    metricRelabelings: []
+    honorLabels: false
+    honorTimestamps: true
+    targetLabels: []
+    podTargetLabels: []
+    # @schema type:[null,integer,string]
+    sampleLimit: ""
+    # @schema type:[null,integer,string]
+    targetLimit: ""
+    path: ""
+    port: ""
+    # @schema type:[null,integer,string]
+    labelLimit: ""
+    # @schema type:[null,integer,string]
+    labelNameLengthLimit: ""
+    # @schema type:[null,integer,string]
+    labelValueLengthLimit: ""
+    # @schema type:[null,boolean]
+    keepDroppedTargets: null
+    scrapeClass: ""
+    scrapeProtocols: []
+    fallbackScrapeProtocol: ""
+    params: {}
+    proxyUrl: ""
+    # @schema type:[null,boolean]
+    followRedirects: null
+    # @schema type:[null,boolean]
+    enableHttp2: null
+    # @schema type:[null,boolean]
+    filterRunning: null
+    oauth2: {}
+    # @schema type:[null,boolean]
+    trackTimestampsStaleness: null
+
+## @section Extra resources
+
+extraDeploy: []

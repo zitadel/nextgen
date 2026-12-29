@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { signIn } from "../session.js";
+import { signIn, type ZitadelSignInOptions } from "../session.js";
 
 const LOCAL_PATHS: [string, string, string][] = [
   [
@@ -21,6 +21,16 @@ const HOSTILE_PATHS: [string, string][] = [
   ["a tab between the slashes", "/\t/evil.example"],
   ["a dot segment that collapses to two slashes", "/.//evil.example"],
   ["an absolute URL on another origin", "https://evil.example/dashboard"],
+];
+
+/**
+ * Sign-in options that are refused, as `[name, options]`.
+ */
+const REFUSED_OPTIONS: [string, ZitadelSignInOptions][] = [
+  ["an account name of 255 characters", { accountName: "a".repeat(255) }],
+  ["an account name with a line feed", { accountName: "ada\n@example.com" }],
+  ["an account name with a NUL", { accountName: "ada\u0000" }],
+  ["a team id of 129 characters", { teamId: "t".repeat(129) }],
 ];
 
 /**
@@ -177,5 +187,52 @@ describe("signIn()", () => {
     expect(() => {
       signIn();
     }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NO_BROWSER" }));
+  });
+});
+
+describe("signIn() options", () => {
+  onPage("puts the account name, the purpose and the team on the login page", ({ location }) => {
+    signIn({ accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" });
+
+    expect(location.href).toBe(
+      "https://app.example.com/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1",
+    );
+  });
+
+  onPage("puts the options next to next and the query of loginPath", ({ location }) => {
+    signIn({
+      loginPath: "/login?theme=dark",
+      redirectTo: "/reports",
+      flowPurpose: "recovery",
+    });
+
+    expect(location.href).toBe(
+      "https://app.example.com/login?theme=dark&flow_purpose=recovery&next=%2Freports",
+    );
+  });
+
+  onPage("adds nothing for an omitted or empty option", ({ location }) => {
+    signIn({ accountName: "", flowPurpose: undefined, teamId: "" });
+
+    expect(location.href).toBe("https://app.example.com/login");
+  });
+
+  onPage("accepts an account name of 254 characters", ({ location }) => {
+    signIn({ accountName: "a".repeat(254) });
+
+    expect(new URL(location.href).searchParams.get("account_name")).toBe("a".repeat(254));
+  });
+
+  onPage.for(REFUSED_OPTIONS)("refuses %s and stays on the page", ([, options], { location }) => {
+    expect(() => {
+      signIn(options);
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NAVIGATION_REFUSED" }));
+    expect(location.href).toBe(PAGE);
+  });
+
+  onPage("never puts the account name in the error message", () => {
+    expect(() => {
+      signIn({ accountName: `secret-${"a".repeat(260)}` });
+    }).toThrow(expect.objectContaining({ message: expect.not.stringContaining("secret") }));
   });
 });

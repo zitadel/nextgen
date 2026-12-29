@@ -69,7 +69,7 @@ func publishRawPolicy(t *testing.T, token, projectID, body string) (int, api.Err
 func TestPolicies(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	deployPrimary(t, project.ID)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -164,7 +164,7 @@ func TestPolicies(t *testing.T) {
 	})
 
 	t.Run("a project without a policy lists none", func(t *testing.T) {
-		empty, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		empty, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		deployPrimary(t, empty.ID)
 		emptyClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -215,7 +215,7 @@ func TestPolicies(t *testing.T) {
 	})
 
 	t.Run("another project's credentials cannot publish", func(t *testing.T) {
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		deployPrimary(t, other.ID)
 		otherClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -235,7 +235,7 @@ func TestPolicies(t *testing.T) {
 	})
 
 	t.Run("a revision of another project is not found", func(t *testing.T) {
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		deployPrimary(t, other.ID)
 		otherClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -253,7 +253,7 @@ func TestPolicies(t *testing.T) {
 	})
 
 	t.Run("the project's own credentials naming another project are refused", func(t *testing.T) {
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		deployPrimary(t, other.ID)
 
@@ -271,7 +271,7 @@ func TestPolicies(t *testing.T) {
 	})
 
 	t.Run("a policy of another project is not found", func(t *testing.T) {
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		deployPrimary(t, other.ID)
 		otherClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -306,7 +306,7 @@ func TestPolicies(t *testing.T) {
 		}
 		params := api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)}
 
-		authenticationConfig := api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)}
+		authenticationConfig := api.AuthenticationConfig{MfaEnforced: api.NewOptBool(true)}
 		resp, err := client.PublishPolicy(t.Context(), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
 			Policy: api.AuthenticationPolicyNameAuthentication,
 			Config: authenticationConfig,
@@ -343,7 +343,7 @@ func TestPolicies(t *testing.T) {
 func TestPasswordPolicyEnforced(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	deployPrimary(t, project.ID)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -428,7 +428,7 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 	t.Parallel()
 
 	const origin = "https://policy.acme.test"
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	deployPrimary(t, project.ID)
 	_, err = harness.EnsureProjectService(t).AddOrigin(t.Context(), project.ID, domain.Origin{Pattern: origin, Kind: domain.OriginKindPrimary})
@@ -492,7 +492,7 @@ func TestPasswordPolicyFollowsTheNewestPrimaryDeployment(t *testing.T) {
 	t.Parallel()
 
 	const origin = "https://password-default.acme.test"
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	_, err = harness.EnsureProjectService(t).AddOrigin(t.Context(), project.ID, domain.Origin{Pattern: origin, Kind: domain.OriginKindPrimary})
 	require.NoError(t, err)
@@ -523,7 +523,7 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 
 	const primaryOrigin = "https://password-origin.acme.test"
 	const previewURL = "https://password-git-sso-acmeinc.vercel.app"
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	for _, origin := range []domain.Origin{
 		{Pattern: primaryOrigin, Kind: domain.OriginKindPrimary},
@@ -653,7 +653,7 @@ func evaluatePasswordPolicy(t *testing.T, client *helpers.ApiClient, projectID s
 func TestEvaluatePolicy(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -710,7 +710,7 @@ func TestEvaluatePolicy(t *testing.T) {
 			factor.VerifiedAt = time.Now()
 			resp, err := client.EvaluatePolicy(t.Context(), api.NewAuthenticationEvaluateRequestEvaluatePolicyRequest(api.AuthenticationEvaluateRequest{
 				Policy:    api.AuthenticationPolicyNameAuthentication,
-				Config:    api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+				Config:    api.AuthenticationConfig{MfaEnforced: api.NewOptBool(true)},
 				Operation: api.AuthenticationEvaluateOperationAuthAttemptHandOff,
 				Facts:     api.NewOptAuthenticationEvaluateFacts(api.AuthenticationEvaluateFacts{CompletedFactors: []api.CompletedFactor{factor}}),
 			}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})

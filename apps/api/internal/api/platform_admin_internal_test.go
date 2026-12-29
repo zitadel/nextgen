@@ -2,6 +2,10 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -151,6 +155,122 @@ func TestCheckProjectAccess_PlatformAdmin(t *testing.T) {
 		assertDomainCode(t, err, domain.ErrProjectNotFound().Code)
 		assert.Empty(t, asked)
 	})
+}
+
+// insertedEvents receives what a request buffer writes.
+type insertedEvents chan *domain.Event
+
+func (c insertedEvents) InsertEvents(_ context.Context, events []*domain.Event) error {
+	for _, ev := range events {
+		c <- ev
+	}
+	return nil
+}
+
+// requestEventMetadata is the metadata of the request.api event of a request
+// whose handler does do.
+func requestEventMetadata(t *testing.T, do func(ctx context.Context)) domain.EventMetadata {
+	t.Helper()
+	ins := make(insertedEvents, 1)
+	buf := audit.NewRequestBuffer(ins, audit.RequestBufferConfig{BatchSize: 1, Capacity: 1})
+	t.Cleanup(buf.Close)
+	audit.WithRequestEventMiddleware(buf, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		do(audit.WithActorContext(r.Context(), audit.ActorContext{ProjectID: testPlatformProject}))
+	})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+
+	var meta domain.EventMetadata
+	require.NoError(t, json.Unmarshal((<-ins).Metadata, &meta))
+	return meta
+}
+
+// TestCheckAccess_NamesTheTargetProject: a request is an event of its caller's
+// project, and names the one it acted on when that is another.
+func TestCheckAccess_NamesTheTargetProject(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		stmts       stubAuthzStmts
+		pathProject string
+		projectID   string
+		want        string
+	}{
+		{"by a grant", stubAuthzStmts{allowCheck: new(true), foothold: new(true)}, "proj_customer", "proj_customer", "proj_customer"},
+		{"as a platform admin", stubAuthzStmts{allowCheck: new(false), foothold: new(false), operator: true}, "proj_customer", "proj_customer", "proj_customer"},
+		{"refused, on a project the caller may know", stubAuthzStmts{allowCheck: new(false), foothold: new(true)}, "proj_customer", "proj_customer", "proj_customer"},
+		{"not on a project hidden from the caller", stubAuthzStmts{allowCheck: new(false), foothold: new(false)}, "proj_customer", "proj_customer", ""},
+		{"not on the caller's own project", stubAuthzStmts{allowCheck: new(true), foothold: new(true)}, testPlatformProject, testPlatformProject, ""},
+		{"not on a project the path does not name", stubAuthzStmts{allowCheck: new(true), foothold: new(true)}, "", "proj_customer", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			meta := requestEventMetadata(t, func(ctx context.Context) {
+				if tc.pathProject != "" {
+					ctx = withPathProject(ctx, tc.pathProject)
+				}
+				_ = requireProjectAccess(WithScopeContext(ctx, operatorScope), tc.stmts, tc.projectID, projectAccess, opRead)
+			})
+			assert.Equal(t, tc.want, meta.TargetProjectID)
+		})
+	}
+}
+
+// gateStatements are a pool's statements that answer the access gate's
+// questions with the stub, and no others.
+type gateStatements struct {
+	stubAuthzStmts
+	otherStatements
+}
+
+type otherStatements struct{ service.AllStatements }
+
+// TestRequestEvent_NamesTheTargetProject drives requests of a platform admin's
+// session through the router, the security handler and the event middleware.
+func TestRequestEvent_NamesTheTargetProject(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ name, method, target, body string }{
+		{"in the path", http.MethodGet, "/projects/proj_customer", ""},
+		{"named to a search", http.MethodPost, "/platform/search?project_id=proj_customer", `{"query":"a","types":["user"]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			tokens := servicemocks.NewMockTokenService(ctrl)
+			tokens.EXPECT().IntrospectToken(gomock.Any(), "raw-cookie").Return(&domain.Token{
+				ProjectID: testPlatformProject,
+				TokenID:   "token-1",
+				UserID:    "user_op",
+				Type:      domain.TokenTypeSessionToken,
+				SessionID: new("session-1"),
+			}, nil).AnyTimes()
+			pool := servicemocks.NewMockPool(ctrl)
+			pool.EXPECT().Statements().Return(gateStatements{allowCheck: new(false), foothold: new(false), operator: true}).AnyTimes()
+			projects := servicemocks.NewMockProjectService(ctrl)
+			projects.EXPECT().Get(gomock.Any(), "proj_customer", gomock.Any()).Return(&domain.Project{ID: "proj_customer"}, nil).AnyTimes()
+			srv, err := api.NewServer(&Handler{pool: service.NewPool(pool), projectService: projects},
+				NewSecurityHandler(tokens).WithPlatformProject(testPlatformProject),
+				api.WithErrorHandler(OgenErrorHandler(0)))
+			require.NoError(t, err)
+
+			ins := make(insertedEvents, 1)
+			buf := audit.NewRequestBuffer(ins, audit.RequestBufferConfig{BatchSize: 1, Capacity: 1})
+			t.Cleanup(buf.Close)
+			req := httptest.NewRequest(tc.method, tc.target, strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Sec-Fetch-Site", "same-origin")
+			req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "raw-cookie"})
+			rec := httptest.NewRecorder()
+			audit.WithRequestEventMiddleware(buf, WithCSRFRequest(withPathProjects(srv, "", testPlatformProject))).ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			ev := <-ins
+			assert.Equal(t, testPlatformProject, ev.ProjectID)
+			var meta domain.EventMetadata
+			require.NoError(t, json.Unmarshal(ev.Metadata, &meta))
+			assert.Equal(t, "proj_customer", meta.TargetProjectID)
+		})
+	}
 }
 
 // operatorHandler is a Handler whose statements answer the platform admin

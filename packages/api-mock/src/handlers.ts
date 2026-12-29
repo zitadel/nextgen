@@ -19,11 +19,11 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * vitest harness clears all five before each test.
  */
 import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
+import { CreateFlowBodyPurpose } from "@zitadel/api/generated/model";
 import type {
   CreateFlow201,
   CreateFlow201StepPurpose,
   CreateFlowBody,
-  CreateFlowBodyPurpose,
   ExchangeHandoff200,
   ExchangeHandoffBody,
   SubmitFlowStepBody,
@@ -181,6 +181,13 @@ export type MockHandle = {
 };
 
 const FLOW_ID = "flow_mock";
+
+/**
+ * The purposes the default flow serves, which are the keys of `purposes` in
+ * `packages/config/defaults/default-login.json` (`default-conformance.spec.ts` keeps the two in
+ * step). A project with no flow definition for another purpose answers 404 `flowdef.not_found`.
+ */
+export const SERVED_PURPOSES: readonly CreateFlowBodyPurpose[] = ["login", "register"];
 
 /** The purpose a step of the default flow serves, where the step decides it. */
 const STEP_PURPOSES: Partial<Record<FlowStepName, CreateFlow201StepPurpose>> = {
@@ -378,6 +385,12 @@ export function setupMockHandlers(
   // A failed provider return parks its key here, and the next render of the
   // originating step shows it once, as the engine's replay guard does.
   let pendingStepError: string | null = null;
+  /**
+   * The identifier the flow was started with, from `hint.login_name`. As on the engine it fills the
+   * email field of the steps that ask for an identifier until the caller types one, and is never
+   * submitted for them.
+   */
+  let loginHint: string | undefined;
 
   /**
    * Which branch the provider's return takes.
@@ -418,6 +431,7 @@ export function setupMockHandlers(
   function reset(): void {
     actor = startFlowActor();
     pendingStepError = null;
+    loginHint = undefined;
     captured = [];
     submitError = undefined;
     submitDelay = undefined;
@@ -548,7 +562,23 @@ export function setupMockHandlers(
    * response even though project enablement has not changed.
    */
   function withOverlays(step: CreateFlow201): CreateFlow201 {
-    return withClient(withPurpose(withPasskey(withSsoProviders(step))));
+    return withLoginHint(withClient(withPurpose(withPasskey(withSsoProviders(step)))));
+  }
+
+  /**
+   * `value` on the email field of a step that asks for an identifier, from `hint.login_name`, as
+   * the engine pre-fills it. A field that already carries a value keeps it.
+   */
+  function withLoginHint(response: CreateFlow201): CreateFlow201 {
+    if (!loginHint || !["identifier", "register"].includes(response.step.name)) {
+      return response;
+    }
+    const fields = response.step.fields?.map((field) => {
+      return field.name === "email" && field.value === undefined
+        ? { ...field, value: loginHint }
+        : field;
+    });
+    return { ...response, step: { ...response.step, fields } };
   }
 
   /**
@@ -693,7 +723,28 @@ export function setupMockHandlers(
           { status: 400 },
         );
       }
+      // As on the engine: the request decoder refuses a value that is no purpose at all with
+      // `req.invalid` naming the field, and a purpose that no active flow definition serves
+      // starts nothing.
+      if (!Object.values(CreateFlowBodyPurpose).includes(body.purpose)) {
+        return HttpResponse.json(
+          {
+            code: "req.invalid",
+            message:
+              "The request is invalid and fails base validation (missing required fields, wrong types, failed regex, etc.). Check the details for more information.",
+            details: { details: { fields: ["purpose"] } },
+          },
+          { status: 400 },
+        );
+      }
+      if (!SERVED_PURPOSES.includes(body.purpose)) {
+        return HttpResponse.json(
+          { code: "flowdef.not_found", message: "flow definition: not found" },
+          { status: 404 },
+        );
+      }
       startFlow(body.purpose, answered);
+      loginHint = body.hint?.login_name;
       return HttpResponse.json(await currentResponse(), { status: 201 });
     }),
     // Hand-written rather than the generated wrapper: that one answers 200
@@ -887,6 +938,10 @@ export function setupMockHandlers(
         if (provider && linkEmail) {
           ssoIdentities.link(provider, linkEmail);
         }
+      }
+      // The caller typed an identifier, so the hint no longer pre-fills it, as on the engine.
+      if (submitted.email) {
+        loginHint = undefined;
       }
       actor.send({
         type: "SUBMIT",

@@ -101,7 +101,7 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -146,7 +146,7 @@ func (UnimplementedHandler) BuildPlatformRelease(ctx context.Context, req *Build
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -338,6 +338,9 @@ func (UnimplementedHandler) CompleteUserPasskeyRegistration(ctx context.Context,
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -371,7 +374,7 @@ func (UnimplementedHandler) CreateAuthAttemptChallenge(ctx context.Context, req 
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -705,6 +708,9 @@ func (UnimplementedHandler) CreatePlatformAdmin(ctx context.Context, req *Create
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -744,7 +750,7 @@ func (UnimplementedHandler) CreatePlatformAuthAttemptChallenge(ctx context.Conte
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -904,7 +910,7 @@ func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateF
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -939,6 +945,9 @@ func (UnimplementedHandler) CreatePlatformRelease(ctx context.Context, req *Crea
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -971,8 +980,8 @@ func (UnimplementedHandler) CreatePlatformSession(ctx context.Context, req *Crea
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // The platform's own `createTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -1147,7 +1156,7 @@ func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params Creat
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -1212,6 +1221,9 @@ func (UnimplementedHandler) CreateRoleAssignment(ctx context.Context, req *Creat
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -1233,6 +1245,46 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 	return r, ht.ErrNotImplemented
 }
 
+// CreateSignIn implements createSignIn operation.
+//
+// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+// With a correct password and no second factor required, this one call returns the session.
+//
+// Call it from your server with the project secret. A wrong password and an unknown login name answer
+// the same `403` with `sign_in.refused`.
+//
+// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// POST /projects/{project_id}/sign_ins
+func (UnimplementedHandler) CreateSignIn(ctx context.Context, req *CreateSignInRequest, params CreateSignInParams) (r CreateSignInRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateSignUp implements createSignUp operation.
+//
+// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+// your application already knows.
+//
+// Call it without `attributes` before you draw the page. It creates no account and answers what the
+// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
+// the `attempt_id` of that answer.
+//
+// With a `password`, this call creates the account. Without one, it answers the action
+// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+// together with the passkey the person set up.
+//
+// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+// `sign_up.captcha_refused`.
+//
+// Call it from your server with the project secret.
+//
+// POST /projects/{project_id}/sign_ups
+func (UnimplementedHandler) CreateSignUp(ctx context.Context, req *CreateSignUpRequest, params CreateSignUpParams) (r CreateSignUpRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateTeam implements createTeam operation.
 //
 // Creates a team in the project, with a name no other team in the project has.
@@ -1241,8 +1293,8 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // POST /projects/{project_id}/teams
 func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamRequest, params CreateTeamParams) (r CreateTeamRes, _ error) {
@@ -1605,8 +1657,8 @@ func (UnimplementedHandler) DeletePlatformTeamMembership(ctx context.Context, pa
 
 // DeletePlatformTeamRole implements deletePlatformTeamRole operation.
 //
-// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-// ([ADR 099] §2).
+// Takes a member's role on a team away; they stay a member, which gives nothing on the team's
+// projects. See [ADR 099] §2.
 //
 // The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
 // role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
@@ -2004,8 +2056,7 @@ func (UnimplementedHandler) GetApplicationRevision(ctx context.Context, params G
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (UnimplementedHandler) GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (r GetAuthAttemptRes, _ error) {
@@ -2348,7 +2399,8 @@ func (UnimplementedHandler) GetOAuthSettings(ctx context.Context, params GetOAut
 
 // GetPlatform implements getPlatform operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -2402,8 +2454,7 @@ func (UnimplementedHandler) GetPlatformApplicationRevision(ctx context.Context, 
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -2786,7 +2837,8 @@ func (UnimplementedHandler) GetPolicyRevision(ctx context.Context, params GetPol
 
 // GetProject implements getProject operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -3073,7 +3125,8 @@ func (UnimplementedHandler) ListDeployments(ctx context.Context, params ListDepl
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -3464,7 +3517,8 @@ func (UnimplementedHandler) ListPlatformDeployments(ctx context.Context, params 
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -4449,6 +4503,10 @@ func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *Invitatio
 // history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
 //
+// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+// pattern.
+//
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 //
 // The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
@@ -4485,6 +4543,10 @@ func (UnimplementedHandler) RemovePlatformPreview(ctx context.Context, req *Remo
 // Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
 // history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
+//
+// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+// pattern.
 //
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 //
@@ -5060,7 +5122,7 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 // SetPlatformTeamRole implements setPlatformTeamRole operation.
 //
 // Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+// they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 //
 // The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
 // is changed by its admins and platform admins only (`403 team.permission_denied`, reason
@@ -5290,9 +5352,8 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -5304,8 +5365,25 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
 //
+// A submission of another action may carry `return_target` too. The server reads it only after the
+// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+//     when the sign-in after the return is not recent either, the step is returned with
+//     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
+//
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -5375,9 +5453,8 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -5389,8 +5466,25 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
 //
+// A submission of another action may carry `return_target` too. The server reads it only after the
+// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+//     when the sign-in after the return is not recent either, the step is returned with
+//     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
+//
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -5506,11 +5600,16 @@ func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRe
 
 // UpdatePlatform implements updatePlatform operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target. A link target is rejected with
+// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+// project cannot have a link target, and a request that sets one is rejected with the same code.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
@@ -5579,11 +5678,16 @@ func (UnimplementedHandler) UpdatePlatformUser(ctx context.Context, req *PatchUs
 
 // UpdateProject implements updateProject operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target. A link target is rejected with
+// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+// project cannot have a link target, and a request that sets one is rejected with the same code.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
@@ -5689,5 +5793,16 @@ func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req 
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (UnimplementedHandler) VerifyPlatformAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (r VerifyPlatformAuthAttemptChallengeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// VerifySignIn implements verifySignIn operation.
+//
+// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+//
+// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+func (UnimplementedHandler) VerifySignIn(ctx context.Context, req *VerifySignInRequest, params VerifySignInParams) (r VerifySignInRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

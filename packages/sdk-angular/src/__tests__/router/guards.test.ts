@@ -633,7 +633,7 @@ describe("a guard whose redirect comes back to it", () => {
 });
 
 describe("signedOut()", () => {
-  it.each(["auth_request=abc", "flow=abc"])(
+  it.each(["auth_request=abc", "flow=abc", "flow_purpose=reauth"])(
     "opens the page for a signed-in visitor when the URL carries %s",
     async (query) => {
       await answeredWith(SIGNED_IN);
@@ -681,7 +681,7 @@ describe("signedOut()", () => {
     },
   );
 
-  it.each(["auth_request=abc", "flow=abc"])(
+  it.each(["auth_request=abc", "flow=abc", "flow_purpose=reauth"])(
     "opens the page under hash routing when the page URL carries %s",
     async (query) => {
       await answeredWith(SIGNED_IN);
@@ -801,6 +801,7 @@ describeRouteGuards({
         path: router.url.split("?")[0] ?? "",
         next: (queryParams.next as string | undefined) ?? null,
         tab: (queryParams.tab as string | undefined) ?? null,
+        query: router.url.split("?")[1] ?? "",
         error: reported,
       };
     };

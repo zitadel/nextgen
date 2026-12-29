@@ -3,6 +3,7 @@ import { LocalPath } from "@zitadel/api/runtime/localpath";
 
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
+import { type ZitadelLoginPageOptions, withLoginPageOptions } from "./sign-in-options.js";
 
 /**
  * The login page of an app that names none, the same default as the `loginPath` of the server
@@ -17,10 +18,16 @@ const DEFAULT_LOGIN_PATH = "/login";
  * ```ts
  * import type { ZitadelSignInOptions } from "@zitadel/sdk-core/session";
  *
- * const options: ZitadelSignInOptions = { redirectTo: "/reports?tab=open", loginPath: "/login" };
+ * const options: ZitadelSignInOptions = {
+ *   redirectTo: "/reports?tab=open",
+ *   loginPath: "/login",
+ *   accountName: "ada@example.com",
+ *   flowPurpose: "register",
+ *   teamId: "team-1",
+ * };
  * ```
  */
-export interface ZitadelSignInOptions {
+export interface ZitadelSignInOptions extends ZitadelLoginPageOptions {
   /**
    * The path to return to after sign-in, such as `/reports?tab=open`.
    *
@@ -63,10 +70,13 @@ function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRu
  *
  * It runs in the browser only. On a server, redirect with the framework's own response instead.
  *
- * @param options - Where the login page is, and where to return to afterwards.
+ * @param options - Where the login page is, where to return to afterwards, and the account name,
+ * screen and team to open it with. They travel to the login page in the `account_name`,
+ * `flow_purpose` and `team_id` query parameters, next to `next`; an omitted one adds nothing.
  * @throws `ZitadelRuntimeError` with the code `E_ZITADEL_NO_BROWSER` when called on a server, or
- * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` or `redirectTo` is not a path on this origin.
- * Nothing is navigated then.
+ * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` or `redirectTo` is not a path on this origin,
+ * `flowPurpose` is not a known purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ * has more than 128 characters or a control or bidirectional control character. Nothing is navigated then.
  *
  * @example
  * ```ts
@@ -74,6 +84,9 @@ function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRu
  *
  * signIn({ redirectTo: "/reports?tab=open" });
  * // the browser goes to /login?next=%2Freports%3Ftab%3Dopen
+ *
+ * signIn({ accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" });
+ * // the browser goes to /login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1
  * ```
  */
 export function signIn(options: ZitadelSignInOptions = {}): void {
@@ -92,5 +105,5 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
     ? (LocalPath.of(options.redirectTo, page) ?? fail(refused("redirectTo", "/reports")))
     : undefined;
 
-  login.withNext(next).go();
+  withLoginPageOptions(login, options, "signIn()").withNext(next).go();
 }

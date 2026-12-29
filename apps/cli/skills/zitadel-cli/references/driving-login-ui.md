@@ -102,7 +102,9 @@ decision (`allowed`, optionally `code` and exactly the `violations`). A case
 of `authentication.test.json` has an `operation` and
 `facts.completed_factors` instead of an `input`. A sign-in that does not
 meet that policy stays on its step with
-`error.unmet_authentication_requirements`. For the other policies the
+`error.unmet_authentication_requirements`. Creating a passkey after a
+provider-only sign-in can first send the browser to the provider again; the
+passkey step shows once more after the return. For the other policies the
 decision and rules hold in the login too; `code` is the API's answer, and a
 flow shows each rule as `error.x-auth-methods#password_<rule>` instead.
 `policy test [policy]` evaluates every case on the server against the

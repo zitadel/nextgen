@@ -18,7 +18,7 @@
  * import { ZitadelLogin } from "@zitadel/sdk-remix/components";
  *
  * export function SignIn() {
- *   return () => <ZitadelLogin purpose="login" postSignInUrl="/profile" />;
+ *   return () => <ZitadelLogin postSignInUrl="/profile" />;
  * }
  * ```
  *

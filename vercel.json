@@ -2,12 +2,21 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "server": {
+      "root": ".",
+      "entrypoint": "apps/api/cmd/cloud-launcher/Dockerfile",
+      "functions": {
+        "apps/api/cmd/cloud-launcher/Dockerfile": {
+          "regions": ["fra1"]
+        }
+      }
+    },
+    "database": {
       "root": "apps/api",
       "framework": "go",
-      "entrypoint": "cmd/cloud-launcher/main.go",
-      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "entrypoint": "cmd/cloud-database/main.go",
+      "buildCommand": "cd ../.. && export GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" && pnpm -w run install:cloud && node_modules/.bin/turbo run seed --filter=@zitadel/cloud && go -C apps/api build -trimpath -o \"$VERCEL_OUTPUT_FILE\" ./cmd/cloud-database",
       "functions": {
-        "cmd/cloud-launcher/main.go": {
+        "cmd/cloud-database/main.go": {
           "regions": ["fra1"]
         }
       }
@@ -120,6 +129,21 @@
           ]
         }
       ]
+    }
+  },
+  "daemons": {
+    "jobs": {
+      "root": ".",
+      "entrypoint": "apps/api/cmd/cloud-launcher/Dockerfile",
+      "command": ["/launcher", "daemon"],
+      "instances": { "fra1": 1 },
+      "resources": { "requests": { "memory": "1Gi" } },
+      "livenessProbe": {
+        "httpGet": { "port": 8080, "path": "/livez" },
+        "initialDelaySeconds": 10,
+        "periodSeconds": 30,
+        "timeoutSeconds": 5
+      }
     }
   },
   "headers": [

@@ -155,6 +155,20 @@ func TestFlowSSORedirectIssuer_Issue(t *testing.T) {
 		}, u.Query())
 	})
 
+	t.Run("a reauthentication sends max_age=0 to the provider", func(t *testing.T) {
+		t.Parallel()
+		attempts := &fakeAuthAttempts{issueSSOState: &domain.SSOState{State: "state-1", BindingNonce: "bind-1", OIDCNonce: "nonce-1"}}
+		in := ssoIssueInput
+		in.Reauthenticate = true
+
+		out, err := ssoIssuer(t, ssoConnectionDocument(false), attempts, nil, nil, nil).Issue(ssoRuntime(t, t.Context()), in)
+		require.NoError(t, err)
+
+		u, err := url.Parse(out.RedirectURL)
+		require.NoError(t, err)
+		assert.Equal(t, "0", u.Query().Get("max_age"))
+	})
+
 	t.Run("a client_id reference is filled from the deployment's frozen variables", func(t *testing.T) {
 		t.Parallel()
 		set, err := domain.NewVariableSet("proj-1", []*domain.Variable{{Name: "GOOGLE_CLIENT_ID", Value: "client-from-variable"}})

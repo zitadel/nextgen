@@ -22,7 +22,7 @@ import (
 // TestCoverCheckWithoutAnOperator, which owns that harness.
 func TestManagementThroughAPersonsToken(t *testing.T) {
 	t.Parallel()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 	require.NoError(t, err)
 
 	// member is a platform person holding relation on projectID, with a token

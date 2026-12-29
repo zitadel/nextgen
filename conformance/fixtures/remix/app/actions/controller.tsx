@@ -38,7 +38,7 @@ export default createController(routes, {
     login(context) {
       return context.render(
         <Page title="Sign in">
-          <ZitadelLogin purpose="login" postSignInUrl="/profile" />
+          <ZitadelLogin postSignInUrl="/profile" />
         </Page>,
       );
     },

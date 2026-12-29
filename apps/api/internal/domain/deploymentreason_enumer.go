@@ -33,9 +33,12 @@ func _DeploymentReasonNoOp() {
 var _DeploymentReasonValues = []DeploymentReason{DeploymentReasonDeploy, DeploymentReasonRollback}
 
 var _DeploymentReasonNameToValueMap = map[string]DeploymentReason{
-	_DeploymentReasonName[0:6]:       DeploymentReasonDeploy,
+	_DeploymentReasonName[0:6]:  DeploymentReasonDeploy,
+	_DeploymentReasonName[6:14]: DeploymentReasonRollback,
+}
+
+var _DeploymentReasonLowerNameToValueMap = map[string]DeploymentReason{
 	_DeploymentReasonLowerName[0:6]:  DeploymentReasonDeploy,
-	_DeploymentReasonName[6:14]:      DeploymentReasonRollback,
 	_DeploymentReasonLowerName[6:14]: DeploymentReasonRollback,
 }
 
@@ -51,7 +54,7 @@ func DeploymentReasonString(s string) (DeploymentReason, error) {
 		return val, nil
 	}
 
-	if val, ok := _DeploymentReasonNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _DeploymentReasonLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to DeploymentReason values", s)

@@ -787,12 +787,12 @@ and carried the operation's name.
 
 The change comes from the MFA requirements of
 [#3166](https://github.com/zitadel/nextgen/issues/3166). They add an
-`authentication` policy with four settings: `mfa_enabled`,
+`authentication` policy with four settings: `mfa_enforced`,
 `phishing_resistance_enabled`, `max_age_seconds` and `recent_check_seconds`.
 The server compares all four when a sign-in attempt is handed off, and only
-`mfa_enabled` and `phishing_resistance_enabled` on a token refresh and on a
+`mfa_enforced` and `phishing_resistance_enabled` on a token refresh and on a
 session read. With one policy per operation, a project would repeat
-`mfa_enabled` and `phishing_resistance_enabled` in three policy files.
+`mfa_enforced` and `phishing_resistance_enabled` in three policy files.
 
 The `operation` key of a policy file and of its template becomes `policy`,
 and the policy file is `.zitadel/policies/<policy>.json`. The policy name is
@@ -831,7 +831,7 @@ following example illustrates `operations` in the `authentication` template.
 
 An operation evaluates only the rules listed for it, and its request context
 needs only the fields that those rules read. The rule `mfa` reads the setting
-`mfa_enabled` and the rule `phishing_resistance` reads the setting
+`mfa_enforced` and the rule `phishing_resistance` reads the setting
 `phishing_resistance_enabled`, so `token.refresh` enforces those two settings
 and no other. A template of an existing policy lists its one operation with
 every rule, so the three existing policies behave as before. `policy.New()`
@@ -842,7 +842,7 @@ A rule no longer has to have the name of the setting it reads. A setting is
 named after what the project sets, and a rule is named after what the server
 enforces. A boolean setting is a switch and its name ends in `_enabled`, and
 its rule has the name without the ending: the rule `mfa` reads the setting
-`mfa_enabled`. A setting that holds a limit and its rule keep one name, such
+`mfa_enforced`. A setting that holds a limit and its rule keep one name, such
 as `max_age_seconds`, and so do the rules of the three existing policies.
 
 The server no longer checks that a rule and its setting have the same name.
@@ -856,7 +856,7 @@ A client sees the rule name, not the setting name, in three places.
   `error.x-auth-methods#password_min_length` for the rule `min_length`.
 
 The value beside the rule name is the value of the rule's setting. A project
-sets `mfa_enabled` to `true`, and a denial by the rule `mfa` has this body.
+sets `mfa_enforced` to `true`, and a denial by the rule `mfa` has this body.
 
 ```json
 { "violations": { "mfa": true } }
@@ -883,7 +883,7 @@ operation. This dry run of the `authentication` policy evaluates `mfa` and
 {
   "policy": "authentication",
   "operation": "token.refresh",
-  "config": { "mfa_enabled": true, "phishing_resistance_enabled": true }
+  "config": { "mfa_enforced": true, "phishing_resistance_enabled": true }
 }
 ```
 
@@ -940,7 +940,7 @@ only the context for those rules.
 
 This ADR also lists "Duplication across operations" as a risk. The risk is
 smaller now. The operations that list a rule from the server version that
-ships it share one setting: `mfa_enabled` is set once for the hand-off, the
+ships it share one setting: `mfa_enforced` is set once for the hand-off, the
 token refresh and the session read. An operation that needs the same control
 later cannot list the rule, because a server upgrade never adds an earlier
 rule to a list, and gets a setting of its own.

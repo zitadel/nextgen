@@ -149,7 +149,7 @@ func TestUserCreatePolicy_RecordsItsDecision(t *testing.T) {
 
 func TestAuthenticationPolicy_RecordsTheDecisionItRefusesOn(t *testing.T) {
 	f := newDecisionFixture(t, service.NoPolicyResolver{})
-	gate, err := service.NewAuthenticationPolicy(service.NewPolicyGates(mustPolicyEngine(t), userCreatePolicy{config: map[string]any{"mfa_enabled": true}}, f.recorder), "auth.attempt.hand_off")
+	gate, err := service.NewAuthenticationPolicy(service.NewPolicyGates(mustPolicyEngine(t), userCreatePolicy{config: map[string]any{"mfa_enforced": true}}, f.recorder), "auth.attempt.hand_off")
 	require.NoError(t, err)
 	password := []domain.AuthCheck{&domain.AuthFactorPassword{}}
 	passkey := []domain.AuthCheck{&domain.AuthFactorPasskey{UserVerified: true}}

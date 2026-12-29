@@ -473,7 +473,7 @@ func (s *recordingAuthzStmts) CheckPlatformAdmin(_ context.Context, params domai
 	return s.operator, nil
 }
 
-func (s *recordingAuthzStmts) GetResourceScope(_ context.Context, resourceID string) (*domain.ResourceScope, error) {
+func (s *recordingAuthzStmts) GetResourceScope(_ context.Context, _ domain.ResourceKind, resourceID string) (*domain.ResourceScope, error) {
 	row, ok := s.rsi[resourceID]
 	if !ok {
 		return nil, new(database.NoRowFoundError)
@@ -493,7 +493,7 @@ func (s *recordingAuthzStmts) GetResourceScopeInProject(ctx context.Context, kin
 }
 
 func (s *recordingAuthzStmts) GetResourceScopeByIDInProject(ctx context.Context, projectID, resourceID string) (*domain.ResourceScope, error) {
-	row, err := s.GetResourceScope(ctx, resourceID)
+	row, err := s.GetResourceScope(ctx, "", resourceID)
 	if err != nil {
 		return nil, err
 	}
