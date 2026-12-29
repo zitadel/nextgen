@@ -24,6 +24,14 @@ public class McpClientSpec
     }
 
     [Fact]
+    public async Task AnAgentRefusesALoginServerThatIsNotAllowed()
+    {
+        await using var app = await ServeAsync(new() { AllowedPrivateHosts = ["127.0.0.1", "localhost"] });
+        var client = new ZitadelMcpClient(app.Auth, new() { AppClientServers = [app.Url], AllowedIssuers = [ZitadelIssuer.From("https://other.example.com")] });
+        await Throws(ZitadelErrorCode.IssuerNotAllowed, () => client.ConnectAsync(ZitadelResourceUrl.From(app.Url + "/mcp"), "ada"));
+    }
+
+    [Fact]
     public async Task AnAgentDoesNotCallALoginServerOnAPrivateAddress()
     {
         await using var app = await ServeAsync();
