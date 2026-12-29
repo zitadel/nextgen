@@ -31,6 +31,7 @@ final class ZitadelMemoryStoreTest extends TestCase
 
     public function testOldestRecordOverallIsDroppedAtTheTotalLimit(): void
     {
+        ini_set('memory_limit', '512M');
         $store = new ZitadelMemoryStore();
         for ($i = 0; $i < self::TOTAL_RECORDS; $i++) {
             $store->create(self::record('s' . $i, 'user' . $i, time() + 3600));
