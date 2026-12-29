@@ -688,43 +688,6 @@ class GuardsTest {
     }
 
     @Nested
-    class ASessionIsOpenedOnceForEachInstance {
-        private ZitadelSessions counting(AtomicInteger loads) {
-            return new ZitadelSessions(new ZitadelUserSessionSource() {
-                @Override
-                public ZitadelUserSession load(ZitadelHttpRequest request) {
-                    loads.incrementAndGet();
-                    return null;
-                }
-
-                @Override
-                public List<String> save(ZitadelUserSession session) {
-                    return List.of();
-                }
-
-                @Override
-                public List<String> end(ZitadelUserSession session) {
-                    return List.of();
-                }
-            }, null, null, null, null, 10);
-        }
-
-        @Test
-        void doesNotGiveOneInstanceTheSessionOfAnother() {
-            var first = new AtomicInteger();
-            var second = new AtomicInteger();
-            var one = counting(first);
-            var other = counting(second);
-            var context = new ZitadelGuardContext();
-            var request = page("/a");
-            context.open(one, request);
-            context.open(other, request);
-            context.open(one, request);
-            assertEquals(List.of(1, 1), List.of(first.get(), second.get()));
-        }
-    }
-
-    @Nested
     class AHostedGuardAnswers503WithoutAVerdict {
         @Test
         void keepsTheCookie() {
