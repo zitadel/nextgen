@@ -50,6 +50,27 @@ class DependencyInjectionSpec {
     }
 
     @Test
+    void usesTheLoginHookOfTheApplication() {
+        var seen = new java.util.concurrent.atomic.AtomicInteger();
+        App a = protect(app("zitadel", ZitadelAuthOptions.builder().loginHooks(java.util.List.of(session -> {
+            seen.incrementAndGet();
+            return session;
+        }))));
+        assertEquals("ada", a.get("/orders").body());
+        assertTrue(seen.get() > 0);
+    }
+
+    @Test
+    void endsALoginThatTheHookRefuses() {
+        App a = protect(app("zitadel", ZitadelAuthOptions.builder().loginHooks(java.util.List.of(session -> {
+            throw new IllegalStateException("blocked");
+        }))));
+        String path = App.pathOf(a.callback("/orders"));
+        assertTrue(a.step("GET", path, null).status() >= 400);
+        assertTrue(a.jar.keySet().stream().noneMatch(name -> name.contains("session")), a.jar.keySet().toString());
+    }
+
+    @Test
     void aGuardOfTheApplicationWorksLikeABuiltInOne() {
         App a = app("zitadel");
         a.on("/closed", (request, context) -> ZitadelRefuse.of(418, ZitadelErrorCode.PERMISSION_MISSING),
