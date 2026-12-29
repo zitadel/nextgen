@@ -138,7 +138,7 @@ final class FileCacheTest extends ZitadelCacheContract
 
 ## Another transport
 
-`ZitadelHttp` takes any PSR-18 client, such as one with a proxy or your own certificates. The library does not pick the HTTP version, so set HTTP/2 on your own client: `'version' => 2.0` in Guzzle (its default is `1.1`), or `'http_version' => '2.0'` in Symfony HttpClient, which needs libcurl 8.10 or newer on `https`.
+`ZitadelHttp` takes any PSR-18 client, such as one with a proxy or your own certificates. Set HTTP/2 on the PSR-18 client you pass in, because the library does not set the protocol version: `'version' => 2.0` in Guzzle (its default is `1.1`, and libcurl then falls back to HTTP/1.1 when the server lacks HTTP/2), or leave Symfony HttpClient's `http_version` unset, which negotiates HTTP/2 on `https` when libcurl supports it, and use `'http_version' => '2.0'` only when the server must speak it, since that needs libcurl 8.10 or newer.
 
 ```php
 use Psr\Http\Client\ClientInterface;
