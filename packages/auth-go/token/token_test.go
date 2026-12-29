@@ -620,3 +620,42 @@ func TestATokenRevokedWhileItIsCachedDoesNotStayThere(t *testing.T) {
 		t.Fatal("the cache holds the revoked token")
 	}
 }
+
+func TestASessionGivesItsAccessToken(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	got, err := a.tokens.Session(testkit.NewFakeUser("ada").Session()).Token(t.Context())
+	if err != nil || got.Reveal() != "fake-access-token-ada" {
+		t.Fatal(err, got.Reveal())
+	}
+}
+
+func TestAccessTokenForRefusesANewTokenOnOtherServersWithoutTheResource(t *testing.T) {
+	t.Parallel()
+	const payroll = "https://payroll.example.com"
+	access := newApp(t).issuer.Sign("at+jwt", jose.ZitadelClaims{"aud": "https://other.example.com"})
+	tokens := answering(t, access, dialect.NewV5())
+	s := testkit.NewFakeUser("ada").Session().WithResourceTokens(payroll, grant.ZitadelTokenSet{})
+	s.Tokens.RefreshToken, _ = credential.NewRefreshToken("r")
+	if _, err := tokens.AccessTokenFor(t.Context(), s, payroll); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestAServiceTokenIsFetchedAgainShortlyBeforeItExpires(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	s, err := a.tokens.Service(nil, token.WithResource("https://api.example.com"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := get(t, s)
+	a.clock.Advance(3569 * time.Second)
+	if get(t, s) != first {
+		t.Fatal("renewed too early")
+	}
+	a.clock.Advance(2 * time.Second)
+	if get(t, s) == first {
+		t.Fatal("not renewed shortly before expiry")
+	}
+}
