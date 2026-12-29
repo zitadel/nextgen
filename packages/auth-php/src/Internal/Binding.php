@@ -59,11 +59,10 @@ final class Binding
      */
     public static function carriesToken(ServerRequestInterface $request): bool
     {
-        return array_any($request->getHeader('Authorization'), static function (string $value): bool {
-            [$name] = preg_split('/\s+/', trim($value), 2) ?: [''];
-
-            return in_array(strtolower($name), ['bearer', 'dpop'], true);
-        });
+        return array_any(
+            $request->getHeader('Authorization'),
+            static fn(string $value): bool => preg_match('/^\s*(bearer|dpop)(\s|$)/i', $value) === 1,
+        );
     }
 
     /**
