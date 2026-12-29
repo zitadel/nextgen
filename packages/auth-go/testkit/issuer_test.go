@@ -12,7 +12,7 @@ import (
 	"go.zitadel.com/auth/testkit"
 )
 
-func TestFakeIssuerSignsTokens(t *testing.T) {
+func TestSignsUserServiceAndLogoutTokens(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1_800_000_000, 0)))
 	for name, c := range map[string]struct{ token, claim, want string }{
@@ -65,7 +65,7 @@ func TestFakeIssuerAnswersNotFoundForAnUnknownPath(t *testing.T) {
 	}
 }
 
-func TestFakeIssuerGivesTheLogoutTokenOfTheUser(t *testing.T) {
+func TestBuildsALogoutTokenForAUserThatLoggedIn(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
 	issuer.LogIn(testkit.NewFakeUser("grace", testkit.WithMFA()))
@@ -75,7 +75,7 @@ func TestFakeIssuerGivesTheLogoutTokenOfTheUser(t *testing.T) {
 	}
 }
 
-func TestFakeIssuerRecordsRevokedTokens(t *testing.T) {
+func TestRecordsRevokedTokens(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
 	res, err := http.PostForm(issuer.URL+"/revoke", url.Values{"token": {"one"}})
@@ -88,7 +88,7 @@ func TestFakeIssuerRecordsRevokedTokens(t *testing.T) {
 	}
 }
 
-func TestFakeIssuerSendsTheBrowserBackWithACode(t *testing.T) {
+func TestSendsABrowserBackWithACode(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -105,7 +105,7 @@ func TestFakeIssuerSendsTheBrowserBackWithACode(t *testing.T) {
 	}
 }
 
-func TestFakeIssuerDoesNotAcceptATokenItDidNotSign(t *testing.T) {
+func TestDoesNotAcceptATokenItDidNotSign(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
 	res, err := http.PostForm(issuer.URL+"/introspect", url.Values{"token": {"nonsense"}})
@@ -119,7 +119,7 @@ func TestFakeIssuerDoesNotAcceptATokenItDidNotSign(t *testing.T) {
 	}
 }
 
-func TestTransportAndIssuer(t *testing.T) {
+func TestAnswersThroughABrokenTransport(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
 	transport := testkit.NewScriptedTransport(t)
@@ -142,7 +142,7 @@ func TestTransportAndIssuer(t *testing.T) {
 	}
 }
 
-func TestTheFakeLoginRedirectsOnlyToSafeAddresses(t *testing.T) {
+func TestAnswersWith(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
