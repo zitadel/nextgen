@@ -191,6 +191,39 @@ public class LoginTest
         public ValueTask<ZitadelAuthorizeAnswer> AcceptAsync(ZitadelAuthorizeAnswer answer, CancellationToken cancellationToken = default) => new(answer);
     }
 
+    private sealed class Sets(string name) : IZitadelAuthorizeStep
+    {
+        public ValueTask<ZitadelAuthorizeRequest> PrepareAsync(ZitadelAuthorizeRequest request, CancellationToken cancellationToken = default) =>
+            new(request with { Params = [.. request.Params.Where(p => p.Key != name), new(name, "mine")] });
+        public ValueTask<ZitadelAuthorizeAnswer> AcceptAsync(ZitadelAuthorizeAnswer answer, CancellationToken cancellationToken = default) => new(answer);
+    }
+
+    [Fact]
+    public async Task OwnStepCannotSetAScopeOrRequest()
+    {
+        foreach (var name in new[] { "scope", "request" })
+        {
+            var world = new World(o => o with { AuthorizeSteps = [new Sets(name)] });
+            await CodeAsync("config_invalid", () => world.Auth.Login.StartAsync());
+        }
+    }
+
+    [Fact]
+    public async Task OwnStepCannotAppendAState()
+    {
+        var world = new World(o => o with { AuthorizeSteps = [new Adds("state")] });
+        await CodeAsync("config_invalid", () => world.Auth.Login.StartAsync());
+    }
+
+    [Fact]
+    public async Task AnAzpThatIsNotTextIsRefused()
+    {
+        var world = new World();
+        var one = await world.BeginAsync();
+        world.Issuer.Claims["azp"] = 1;
+        await CodeAsync("token_invalid", () => world.Auth.Login.FinishAsync(one.Answer()));
+    }
+
     [Fact]
     public async Task OwnStepCannotReplaceSecurityValues()
     {
