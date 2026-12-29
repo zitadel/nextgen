@@ -1,0 +1,16 @@
+{
+  "promises": [
+    {
+      "name": "developers-sign-up",
+      "who": "new",
+      "does": "sign_up",
+      "with": "password",
+      "ends": "signed_in"
+    },
+    {
+      "name": "operators-sign-in",
+      "who": "password",
+      "ends": "signed_in"
+    }
+  ]
+}

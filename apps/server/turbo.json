@@ -21,7 +21,8 @@
       "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
     // The drift tests also read the events catalog, the configuration
-    // guide's metrics table and the SDKs' skills, and the proof-of-work tests
+    // guide's metrics table, the SDKs' skills and the platform project's
+    // sign-in as the cloud's login checks hold it, and the proof-of-work tests
     // its vectors.
     "go-tests": {
       "inputs": [
@@ -47,6 +48,7 @@
         "$TURBO_ROOT$/vercel.json",
         "$TURBO_ROOT$/apps/cloud/build-launcher.sh",
         "$TURBO_ROOT$/apps/cloud/go-import/**",
+        "$TURBO_ROOT$/apps/cloud/checks/.zitadel/**",
         "$TURBO_ROOT$/apps/console/index.html",
         "$TURBO_ROOT$/packages/api/scripts/docs-links.ts",
         "$TURBO_ROOT$/apps/console/src/lib/docs.ts"
