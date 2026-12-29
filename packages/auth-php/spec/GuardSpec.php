@@ -2,11 +2,35 @@
 
 declare(strict_types=1);
 
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\Spec\SpecFixture;
+
+it('accepts the token of the login and refuses others', function (): void {
+    $app = SpecFixture::start();
+    $app->visit('/orders');
+    $token = $app->session()->accessToken()->reveal();
+    $api = new ZitadelResourceUrl(SpecFixture::API);
+    $status = static function (ZitadelProtectedResource $resource, ?string $bearer) use ($app): int {
+        $app->protect('/api', $resource->guard());
+        $headers = $bearer === null ? [] : ['Authorization' => 'Bearer ' . $bearer];
+
+        return $app->send('GET', '/api', $headers)->getStatusCode();
+    };
+
+    expect([
+        $status($app->auth->resource($api), $token),
+        $status($app->auth->resource($api, callers: [ZitadelPrincipalKind::Service], verifier: $app->auth->verifiers->remote()), $token),
+        $status($app->auth->resource($api, roles: [new ZitadelRole('admin')]), $token),
+        $status($app->auth->resource($api, roles: [new ZitadelRole('owner')]), $token),
+        $status($app->auth->resource($api), $token . 'x'),
+        $status($app->auth->resource($api), null),
+    ])->toBe([200, 200, 200, 403, 401, 401]);
+});
 
 it('sends a browser without a session to the login page', function (): void {
     $app = SpecFixture::start();
