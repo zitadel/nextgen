@@ -589,3 +589,201 @@ mod without_a_client_id {
         assert_eq!(code(finished), "config_invalid");
     }
 }
+
+mod node_parity {
+    use super::*;
+
+    struct NamedParameter(&'static str);
+
+    #[async_trait]
+    impl ZitadelAuthorizeStep for NamedParameter {
+        async fn prepare(&self, request: ZitadelAuthorizeRequest) -> Result<ZitadelAuthorizeRequest> {
+            request.parameter(self.0, "mine")
+        }
+
+        async fn accept(&self, answer: ZitadelAuthorizeAnswer) -> Result<ZitadelAuthorizeAnswer> {
+            Ok(answer)
+        }
+    }
+
+    async fn own_scopes_of(configured: &[&str]) -> Vec<String> {
+        let app = app_with(configured, |builder| builder);
+        let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+        asked(&redirect, "scope")
+            .split(' ')
+            .filter(|s| !s.starts_with("urn:"))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn the_login_page_gets_state_nonce_scopes_and_hints() {
+        let app = app();
+        let options = ZitadelLoginStartOptions::new()
+            .team("t1".parse().unwrap())
+            .login_hint("a@b.c")
+            .prompt(ZitadelPrompt::Login);
+
+        let redirect = app.start(options).await;
+
+        let scope = asked(&redirect, "scope");
+        assert!(scope.contains("openid offline_access"));
+        assert!(scope.contains("urn:zitadel:iam:org:id:t1"));
+        assert_eq!(asked(&redirect, "login_hint"), "a@b.c");
+        assert_eq!(asked(&redirect, "prompt"), "login");
+        assert!(!asked(&redirect, "state").is_empty());
+        assert!(!asked(&redirect, "nonce").is_empty());
+        let cookie = redirect.cookies[0].to_str().unwrap();
+        assert!(cookie.starts_with(&format!("{}=", crate::login::ATTEMPT_COOKIE)));
+        assert!(!cookie.contains(&asked(&redirect, "state")));
+    }
+
+    #[tokio::test]
+    async fn offline_access_is_kept_when_it_is_configured() {
+        assert_eq!(
+            own_scopes_of(&["offline_access"]).await,
+            ["openid", "offline_access"]
+        );
+    }
+
+    #[tokio::test]
+    async fn offline_access_is_kept_when_the_list_is_empty() {
+        assert_eq!(own_scopes_of(&[]).await, ["openid", "offline_access"]);
+    }
+
+    #[tokio::test]
+    async fn the_callback_sends_the_verifier_and_sets_the_session_cookie() {
+        let app = app();
+        let redirect = app.start(ZitadelLoginStartOptions::new().return_to("/orders")).await;
+
+        let result = app.finish(&redirect).await.unwrap();
+
+        let sent = app.server.last.lock().unwrap().clone();
+        assert!(sent.iter().any(|(name, value)| name == "code_verifier" && !value.is_empty()));
+        assert!(
+            result
+                .cookies
+                .iter()
+                .any(|c| c.to_str().unwrap().starts_with(&format!("{}=", crate::session::SESSION_COOKIE)))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_callback_without_a_code_is_refused_without_a_token_request() {
+        let app = app();
+        let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+        let query = app.server.issuer.authorize(&redirect.location.to_string());
+        let pairs: Vec<(String, String)> = url::form_urlencoded::parse(query.as_bytes())
+            .into_owned()
+            .filter(|(name, _)| name != "code")
+            .collect();
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(pairs)
+            .finish();
+
+        let result = app.auth.login().finish(callback(&query, &redirect.cookies)).await;
+
+        assert_eq!(code(result), "callback_invalid");
+        assert!(app.server.last.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_attempt_older_than_ten_minutes_is_refused() {
+        let clock = ZitadelFixedClock::at(1_700_000_000);
+        let server = Recording {
+            issuer: ZitadelFakeIssuer::new(clock.clone()),
+            last: Arc::default(),
+        };
+        server.issuer.sign_in(ZitadelFakeUser::new("ada"));
+        let auth = ZitadelAuth::builder(config(&[]))
+            .http_client(server.clone())
+            .clock(clock.clone())
+            .build()
+            .unwrap();
+        let app = App { auth, server };
+        let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+
+        clock.advance(Duration::from_secs(601));
+
+        assert_eq!(code(app.finish(&redirect).await), "callback_invalid");
+    }
+
+    #[tokio::test]
+    async fn a_refusal_of_a_hook_keeps_its_cause() {
+        let app = app_with(&[], |builder| builder.login_hook(Refusing));
+        let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+
+        let error = app.finish(&redirect).await.err().unwrap();
+
+        assert_eq!(
+            error.to_string(),
+            ZitadelAuthError::login_refused("no").to_string()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_step_cannot_set_or_append_the_scope() {
+        let app = app_with(&[], |builder| builder.authorize_step(NamedParameter("scope")));
+
+        let result = app.auth.login().start(ZitadelLoginStartOptions::new()).await;
+
+        assert_eq!(code(result), "config_invalid");
+    }
+
+    #[tokio::test]
+    async fn an_azp_of_another_client_is_refused() {
+        let app = app();
+        let mut user = ZitadelFakeUser::new("ada");
+        user.claims.insert("azp".into(), serde_json::json!("other"));
+        app.server.issuer.sign_in(user);
+        let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+
+        assert_eq!(code(app.finish(&redirect).await), "token_invalid");
+    }
+
+    #[tokio::test]
+    async fn an_azp_of_the_own_client_passes() {
+        let app = app();
+        let mut user = ZitadelFakeUser::new("ada");
+        user.claims.insert("azp".into(), serde_json::json!("client"));
+        app.server.issuer.sign_in(user);
+        let redirect = app.start(ZitadelLoginStartOptions::new()).await;
+
+        assert_eq!(code(app.finish(&redirect).await), "ok");
+    }
+
+    #[tokio::test]
+    async fn the_scope_asks_for_the_audience_of_the_project_of_a_resource() {
+        let app = app();
+        let payroll: ZitadelResourceUrl = PAYROLL.parse().unwrap();
+        let options = ZitadelLoginStartOptions::new()
+            .resource(payroll.clone())
+            .project(payroll, "287".parse().unwrap());
+
+        let redirect = app.start(options).await;
+
+        assert!(asked(&redirect, "scope").contains("project:id:287:aud"));
+    }
+
+    #[tokio::test]
+    async fn a_project_of_a_resource_that_is_not_asked_is_refused() {
+        let app = app();
+        let payroll: ZitadelResourceUrl = PAYROLL.parse().unwrap();
+        let options = ZitadelLoginStartOptions::new().project(payroll, "287".parse().unwrap());
+
+        let result = app.auth.login().start(options).await;
+
+        assert_eq!(code(result), "config_invalid");
+    }
+
+    #[tokio::test]
+    async fn a_browser_that_cannot_be_opened_is_a_refused_login() {
+        let app = app();
+
+        let refused = ZitadelLoopbackLogin::new(app.auth.login())
+            .login(|_| Err("no browser".into()))
+            .await;
+
+        assert_eq!(code(refused), "login_refused");
+    }
+}

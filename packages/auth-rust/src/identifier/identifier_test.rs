@@ -118,3 +118,135 @@ mod strings_and_from_round_trip {
         }
     }
 }
+
+mod text_identifiers_keep_and_refuse {
+    use super::*;
+
+    fn refusal<T>(value: &str) -> ZitadelAuthError
+    where
+        T: std::str::FromStr<Err = ZitadelAuthError> + std::fmt::Debug,
+    {
+        value.parse::<T>().unwrap_err()
+    }
+
+    #[test]
+    fn an_audience_keeps_the_text() {
+        assert_eq!("abc/".parse::<ZitadelAudience>().unwrap().as_str(), "abc/");
+    }
+
+    #[test]
+    fn an_empty_audience_is_refused() {
+        let error = refusal::<ZitadelAudience>("");
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[test]
+    fn a_client_id_keeps_the_text() {
+        assert_eq!("abc/".parse::<ZitadelClientId>().unwrap().as_str(), "abc/");
+    }
+
+    #[test]
+    fn an_empty_client_id_is_refused() {
+        let error = refusal::<ZitadelClientId>("");
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[test]
+    fn a_key_id_keeps_the_text() {
+        assert_eq!("abc/".parse::<ZitadelKeyId>().unwrap().as_str(), "abc/");
+    }
+
+    #[test]
+    fn an_empty_key_id_is_refused() {
+        let error = refusal::<ZitadelKeyId>("");
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[test]
+    fn a_project_id_keeps_the_text() {
+        assert_eq!("abc/".parse::<ZitadelProjectId>().unwrap().as_str(), "abc/");
+    }
+
+    #[test]
+    fn an_empty_project_id_is_refused() {
+        let error = refusal::<ZitadelProjectId>("");
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[test]
+    fn a_role_keeps_the_text() {
+        assert_eq!("abc/".parse::<ZitadelRole>().unwrap().as_str(), "abc/");
+    }
+
+    #[test]
+    fn an_empty_scope_is_refused() {
+        let error = refusal::<ZitadelScope>("");
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[test]
+    fn a_server_session_id_keeps_the_text() {
+        assert_eq!(
+            "abc/".parse::<ZitadelServerSessionId>().unwrap().as_str(),
+            "abc/"
+        );
+    }
+
+    #[test]
+    fn an_empty_server_session_id_is_refused() {
+        let error = refusal::<ZitadelServerSessionId>("");
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[test]
+    fn a_session_id_keeps_the_text() {
+        assert_eq!("abc/".parse::<ZitadelSessionId>().unwrap().as_str(), "abc/");
+    }
+
+    #[test]
+    fn an_empty_session_id_is_refused() {
+        let error = refusal::<ZitadelSessionId>("");
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[test]
+    fn a_team_id_keeps_the_text() {
+        assert_eq!("abc/".parse::<ZitadelTeamId>().unwrap().as_str(), "abc/");
+    }
+
+    #[test]
+    fn an_empty_team_id_is_refused() {
+        let error = refusal::<ZitadelTeamId>("");
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[test]
+    fn a_user_id_keeps_the_text() {
+        assert_eq!("abc/".parse::<ZitadelUserId>().unwrap().as_str(), "abc/");
+    }
+
+    #[test]
+    fn an_idp_id_keeps_the_text() {
+        assert_eq!("abc/".parse::<ZitadelIdpId>().unwrap().as_str(), "abc/");
+    }
+
+    #[test]
+    fn an_empty_idp_id_is_refused() {
+        let error = refusal::<ZitadelIdpId>("");
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[test]
+    fn an_issuer_without_a_scheme_or_with_a_fragment_is_refused() {
+        for value in ["", "acme.zitadel.cloud", "https://a.example#f"] {
+            assert!(value.parse::<ZitadelIssuer>().is_err(), "{value}");
+        }
+    }
+
+    #[test]
+    fn a_resource_url_without_a_scheme_or_empty_is_refused() {
+        for value in ["", "acme.zitadel.cloud"] {
+            assert!(value.parse::<ZitadelResourceUrl>().is_err(), "{value}");
+        }
+    }
+}

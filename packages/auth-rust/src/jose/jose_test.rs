@@ -588,3 +588,141 @@ fn json_jwe() -> serde_json::Value {
 fn json_jwt() -> serde_json::Value {
     serde_json::json!({ "refusedKeys": serde_json::Value::Array(vec![serde_json::json!({ "name": serde_json::Value::from("private member"), "jwk": keys::jwk_with("ec", serde_json::json!({ "d": serde_json::Value::from(keys::private_member("ec")) })) }), serde_json::json!({ "name": serde_json::Value::from("coordinates of the wrong length"), "jwk": serde_json::json!({ "kty": serde_json::Value::from("EC"), "x": serde_json::Value::from("NzIthIA7-RlVfp8-7yiAC2Jn9eQoZbLjwiYUBChxww"), "y": serde_json::Value::from("4W_E7oZatcQ4JP1lF9GjK6l0fHQ5NLW1NvP7Iy3cq9vY"), "crv": serde_json::Value::from("P-256") }) }), serde_json::json!({ "name": serde_json::Value::from("padded coordinate"), "jwk": serde_json::json!({ "kty": serde_json::Value::from("EC"), "x": serde_json::Value::from("NzIthIA7-RlVfp8-7yiAC2Jn9eQoZbLjwiYUBChxw-E="), "y": serde_json::Value::from("b8Tuhlq1xDgk_WUX0aMrqXR8dDk0tbU28_sjLdyr29g"), "crv": serde_json::Value::from("P-256") }) }), serde_json::json!({ "name": serde_json::Value::from("RSA exponent of one"), "jwk": serde_json::json!({ "kty": serde_json::Value::from("RSA"), "n": serde_json::Value::from("prKx-hleSEya5DbtkTAnfBaqXtD7H3QFrZY2xe40BL8wSaUBDaszmVN7dzasIlUPxjtbHquSHgSW0bsiy3Am_nb--58cwGn7gI6rFaCdDdtlOL88kAwHYxl-e45ILngNVFxobBZZ0Gmiip0_A3ehcxUmLzj7CQU9QnchiOQok39YpeGGumndgNi2yTKA5EOBfMVwRXVOh8X1MQn8Lv1Hjc8R0I2CXYFwyATYmFU9vBkT9E_S4aKaJlNF4fE2v5NDyLSY9y7e0BkV3UrXremgg9V_A1Lpk68_VRlgemythjUboWbgp959twWZuoZitJRHPisaP9_RUvrnxmgDSUjOvw"), "e": serde_json::Value::from("AQ") }) }), serde_json::json!({ "name": serde_json::Value::from("RSA exponent that is even"), "jwk": serde_json::json!({ "kty": serde_json::Value::from("RSA"), "n": serde_json::Value::from("prKx-hleSEya5DbtkTAnfBaqXtD7H3QFrZY2xe40BL8wSaUBDaszmVN7dzasIlUPxjtbHquSHgSW0bsiy3Am_nb--58cwGn7gI6rFaCdDdtlOL88kAwHYxl-e45ILngNVFxobBZZ0Gmiip0_A3ehcxUmLzj7CQU9QnchiOQok39YpeGGumndgNi2yTKA5EOBfMVwRXVOh8X1MQn8Lv1Hjc8R0I2CXYFwyATYmFU9vBkT9E_S4aKaJlNF4fE2v5NDyLSY9y7e0BkV3UrXremgg9V_A1Lpk68_VRlgemythjUboWbgp959twWZuoZitJRHPisaP9_RUvrnxmgDSUjOvw"), "e": serde_json::Value::from("BA") }) })]) })
 }
+
+mod issuer_audience_and_text {
+    use super::*;
+
+    fn checked_for(claims: serde_json::Value) -> Option<&'static str> {
+        let claims: ZitadelClaims = serde_json::from_value(claims).unwrap();
+        code(claims.check("https://issuer.test", &["api"], 1000, 60))
+    }
+
+    #[test]
+    fn a_token_of_the_issuer_and_audience_passes() {
+        assert_eq!(
+            checked_for(json!({"exp": 1100, "iss": "https://issuer.test", "aud": "api"})),
+            None
+        );
+    }
+
+    #[test]
+    fn another_issuer_is_refused() {
+        assert_eq!(
+            checked_for(json!({"exp": 1100, "iss": "https://other.test", "aud": "api"})),
+            Some("token_invalid")
+        );
+    }
+
+    #[test]
+    fn another_audience_is_refused() {
+        assert_eq!(
+            checked_for(json!({"exp": 1100, "iss": "https://issuer.test", "aud": ["other"]})),
+            Some("token_invalid")
+        );
+    }
+
+    #[test]
+    fn an_audience_as_text_is_read() {
+        assert_eq!(
+            checked_for(json!({"exp": 1100, "iss": "https://issuer.test", "aud": "api"})),
+            None
+        );
+    }
+
+    #[test]
+    fn an_audience_as_a_list_is_read() {
+        assert_eq!(
+            checked_for(json!({"exp": 1100, "iss": "https://issuer.test", "aud": ["x", "api"]})),
+            None
+        );
+    }
+
+    #[test]
+    fn a_base64url_value_decodes_to_its_bytes() {
+        let bytes = crate::jose::decode("-_8").unwrap();
+        assert_eq!(bytes, vec![0xfb, 0xff]);
+        assert_eq!(encode(&bytes), "-_8");
+    }
+
+    #[test]
+    fn the_public_jwk_of_a_pem_signer_has_no_private_member() {
+        assert!(ec_signer().public_key().to_jwk().get("d").is_none());
+        assert!(rsa_signer().public_key().to_jwk().get("d").is_none());
+    }
+
+    #[test]
+    fn a_pem_signer_refuses_text_that_is_not_a_key() {
+        let got = ZitadelPemSigner::from_pem("x");
+        assert_eq!(code(got), Some("config_invalid"));
+    }
+
+    #[test]
+    fn a_pem_signer_refuses_a_malformed_body() {
+        let got = ZitadelPemSigner::from_pem(
+            "-----BEGIN PRIVATE KEY-----\n!!!\n-----END PRIVATE KEY-----\n",
+        );
+        assert_eq!(code(got), Some("config_invalid"));
+    }
+
+    #[tokio::test]
+    async fn a_token_with_a_changed_payload_is_refused() {
+        let signer = ec_signer();
+        let token = ZitadelJwt::sign(&signer, json!({}), &json!({"sub": "ada"}))
+            .await
+            .unwrap();
+        let changed = encode(json!({"sub": "eve"}).to_string().as_bytes());
+        let mut parts: Vec<&str> = token.split('.').collect();
+        parts[1] = changed.as_str();
+        let jwt = ZitadelJwt::parse(&parts.join(".")).unwrap();
+        let algorithms = ZitadelStandardAlgorithms::all();
+        let got = jwt.verify(signer.public_key(), &algorithms);
+        assert_eq!(code(got), Some("token_invalid"));
+    }
+
+    #[test]
+    fn only_asymmetric_algorithms_are_listed() {
+        let names: Vec<&str> = ZitadelStandardAlgorithms::all()
+            .iter()
+            .map(|algorithm| algorithm.name())
+            .collect();
+        assert_eq!(names, ["RS256", "PS256", "ES256", "ES384", "EdDSA"]);
+    }
+}
+
+mod key_file_and_decrypter_keys {
+    use super::*;
+
+    #[test]
+    fn a_key_file_with_a_pkcs1_key_is_read() {
+        use rsa::pkcs1::EncodeRsaPrivateKey as _;
+        use rsa::pkcs8::DecodePrivateKey as _;
+        let key = rsa::RsaPrivateKey::from_pkcs8_pem(&keys::pem("rsa")).unwrap();
+        let pkcs1 = key.to_pkcs1_pem(rsa::pkcs8::LineEnding::LF).unwrap();
+        let file = json!({"type": "serviceaccount", "keyId": "7", "userId": "42", "key": &*pkcs1});
+        let signer = ZitadelKeyFileSigner::from_json(&file.to_string()).unwrap();
+        assert_eq!(signer.subject(), "42");
+    }
+
+    #[test]
+    fn a_key_file_that_is_null_is_refused() {
+        refuses_the_key_file("null");
+    }
+
+    #[test]
+    fn a_key_file_without_a_subject_is_refused() {
+        refuses_the_key_file(&json!({"keyId": "7", "key": keys::pem("ec")}).to_string());
+    }
+
+    #[tokio::test]
+    async fn an_rsa_decrypter_opens_a_token_from_pem() {
+        let header = r#"{"alg":"RSA1_5","enc":"A256GCM"}"#;
+        let options = keys::Jwe {
+            pkcs1: true,
+            ..keys::Jwe::default()
+        };
+        let body = keys::jwe("rsa", header, b"body", options);
+        let decrypter = ZitadelPemDecrypter::from_pem(&keys::pem("rsa")).unwrap();
+        let opened = decrypter.decrypt(body.as_bytes()).await;
+        assert_eq!(opened.unwrap(), b"body");
+    }
+}

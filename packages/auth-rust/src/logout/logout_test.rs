@@ -551,3 +551,161 @@ impl ZitadelSessionIndex for FailsOnce {
 fn json_logout() -> serde_json::Value {
     serde_json::json!({ "cases": serde_json::Value::Array(vec![serde_json::json!({ "name": serde_json::Value::from("by session"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}"#, r#"{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"a","sid":"s1"}"#)), "accepted": serde_json::Value::Bool(true) }), serde_json::json!({ "name": serde_json::Value::from("by user, type JWT"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"JWT"}"#, r#"{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"b","sub":"ada"}"#)), "accepted": serde_json::Value::Bool(true) }), serde_json::json!({ "name": serde_json::Value::from("no event"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}"#, r#"{"aud":"app","exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"c","sid":"s1"}"#)), "accepted": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("with nonce"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}"#, r#"{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"d","nonce":"n","sid":"s1"}"#)), "accepted": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("wrong audience"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}"#, r#"{"aud":"other","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"e","sid":"s1"}"#)), "accepted": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("wrong issuer"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}"#, r#"{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://evil.example.com","jti":"f","sid":"s1"}"#)), "accepted": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("expired"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}"#, r#"{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1799996400,"iat":1799996300,"iss":"https://zitadel.example.com","jti":"g","sid":"s1"}"#)), "accepted": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("no token ID"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}"#, r#"{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","sid":"s1"}"#)), "accepted": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("no user and no session"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}"#, r#"{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"h"}"#)), "accepted": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("access token type"), "token": serde_json::Value::from(keys::jws("rsa-1", r#"{"alg":"RS256","kid":"rsa-1","typ":"at+jwt"}"#, r#"{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"i","sid":"s1"}"#)), "accepted": serde_json::Value::Bool(false) }), serde_json::json!({ "name": serde_json::Value::from("wrong key"), "token": serde_json::Value::from(keys::jws("other-rsa", r#"{"alg":"RS256","kid":"rsa-1","typ":"logout+jwt"}"#, r#"{"aud":"app","events":{"http://schemas.openid.net/event/backchannel-logout":{}},"exp":1800000120,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"k","sid":"s1"}"#)), "accepted": serde_json::Value::Bool(false) })]), "clientId": serde_json::Value::from("app"), "issuer": serde_json::Value::from("https://zitadel.example.com"), "jwks": serde_json::json!({ "keys": serde_json::Value::Array(vec![keys::jwk_with("rsa-1", keys::jwk_with("rsa-1", serde_json::json!({ "use": serde_json::Value::from("sig"), "kid": serde_json::Value::from("rsa-1"), "alg": serde_json::Value::from("RS256") })))]) }), "now": serde_json::Value::from(1800000000) })
 }
+
+mod node_parity {
+    use super::*;
+    use serde_json::json;
+
+    fn state_of(redirect: &ZitadelRedirect) -> String {
+        let url = Url::parse(&redirect.location.to_string()).unwrap();
+        url.query_pairs()
+            .into_owned()
+            .collect::<HashMap<String, String>>()["state"]
+            .clone()
+    }
+
+    async fn logged_in_with_receiver() -> (App, ZitadelBackChannelReceiver) {
+        let app = app();
+        let (_, discovery) = crate::grant::tests::client(&app.services);
+        let receiver = receiver(&app, discovery);
+        app.log_in().await;
+        (app, receiver)
+    }
+
+    fn logout_claims(jti: &str) -> serde_json::Value {
+        json!({
+            "iss": ZitadelFakeIssuer::ISSUER, "aud": "client", "sid": "sid-ada", "jti": jti,
+            "iat": NOW, "exp": NOW + 60,
+            "events": {"http://schemas.openid.net/event/backchannel-logout": {}}
+        })
+    }
+
+    #[tokio::test]
+    async fn a_return_address_with_a_dot_is_kept() {
+        let app = app();
+        let cookies = app.log_in().await;
+        let options = ZitadelLogoutStartOptions::new().return_to("/bye.html");
+        let redirect = app
+            .logout
+            .start(&request("/", &cookies), options)
+            .await
+            .unwrap();
+        let back = format!("/auth/logout/callback?state={}", state_of(&redirect));
+
+        let finished = app
+            .logout
+            .finish(&request(&back, &redirect.cookies))
+            .unwrap();
+
+        assert_eq!(finished.location.to_string(), "/bye.html");
+    }
+
+    #[tokio::test]
+    async fn a_state_that_is_shorter_longer_or_in_another_case_is_refused() {
+        let app = app();
+        let cookies = app.log_in().await;
+        let redirect = app
+            .logout
+            .start(&request("/", &cookies), ZitadelLogoutStartOptions::new())
+            .await
+            .unwrap();
+        let state = state_of(&redirect);
+        for changed in [state[1..].to_owned(), format!("{state}x"), state.to_uppercase()] {
+            let back = request(
+                &format!("/auth/logout/callback?state={changed}"),
+                &redirect.cookies,
+            );
+            let error = app.logout.finish(&back).unwrap_err();
+            assert_eq!(error.code().as_str(), "callback_invalid", "{changed}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_logout_cookie_the_application_did_not_seal_is_refused() {
+        let app = app();
+        let cookie = http::HeaderValue::from_static("__Host-zitadel-logout=x./bye");
+        let back = request("/auth/logout/callback?state=x", &[cookie]);
+
+        let error = app.logout.finish(&back).unwrap_err();
+
+        assert_eq!(error.code().as_str(), "callback_invalid");
+    }
+
+    #[tokio::test]
+    async fn a_logout_token_of_type_jwt_ends_the_session() {
+        let (app, receiver) = logged_in_with_receiver().await;
+        let token = ZitadelJwt::sign(
+            app.issuer.signer.as_ref(),
+            json!({"typ": "JWT"}),
+            &logout_claims("jwt-type"),
+        )
+        .await
+        .unwrap();
+
+        let status = receiver.receive(post(&token)).await.status().as_u16();
+
+        assert_eq!(status, 200);
+        assert!(!app.stored().await);
+    }
+
+    #[tokio::test]
+    async fn a_logout_token_of_type_logout_jwt_ends_the_session() {
+        let (app, receiver) = logged_in_with_receiver().await;
+        let token = ZitadelJwt::sign(
+            app.issuer.signer.as_ref(),
+            json!({"typ": "logout+jwt"}),
+            &logout_claims("logout-jwt-type"),
+        )
+        .await
+        .unwrap();
+
+        let status = receiver.receive(post(&token)).await.status().as_u16();
+
+        assert_eq!(status, 200);
+        assert!(!app.stored().await);
+    }
+
+    #[tokio::test]
+    async fn a_type_that_is_a_number_is_refused() {
+        let (app, receiver) = logged_in_with_receiver().await;
+        let token = ZitadelJwt::sign(
+            app.issuer.signer.as_ref(),
+            json!({"typ": 5}),
+            &logout_claims("number"),
+        )
+        .await
+        .unwrap();
+
+        let status = receiver.receive(post(&token)).await.status().as_u16();
+
+        assert_eq!(status, 400);
+    }
+
+    #[tokio::test]
+    async fn two_equal_messages_at_the_same_moment_are_accepted_once() {
+        let (app, receiver) = logged_in_with_receiver().await;
+        let token = app.issuer.logout_token(None, Some("sid-ada")).await;
+
+        let (first, second) = tokio::join!(
+            receiver.receive(post(&token)),
+            receiver.receive(post(&token))
+        );
+
+        let mut statuses = [first.status().as_u16(), second.status().as_u16()];
+        statuses.sort_unstable();
+        assert_eq!(statuses, [200, 400]);
+    }
+
+    #[tokio::test]
+    async fn a_logout_token_over_one_mebibyte_is_refused_and_keeps_the_session() {
+        let (app, receiver) = logged_in_with_receiver().await;
+        let mut claims = logout_claims("big");
+        claims["padding"] = json!("a".repeat(1024 * 1024));
+        let token = app.issuer.sign("Logout+JWT", &claims).await;
+
+        let status = receiver.receive(post(&token)).await.status().as_u16();
+
+        assert_eq!(status, 400);
+        assert!(app.stored().await);
+    }
+}

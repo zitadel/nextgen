@@ -1247,3 +1247,291 @@ mod a_chain_checks_the_caller_it_returns {
         assert_eq!(response.status(), StatusCode::FOUND);
     }
 }
+
+mod node_parity {
+    use super::*;
+    use crate::dialect::ZitadelPrincipalKind;
+
+    const ORDERS: &str = "https://orders.example.com";
+
+    fn api_expectation() -> ZitadelExpectation {
+        ZitadelExpectation::new(
+            "https://issuer.test".parse().unwrap(),
+            vec![ZitadelAudience::new("api")],
+        )
+        .unwrap()
+    }
+
+    fn bearer_only() -> ZitadelGuardRequest {
+        let mut found = request(None);
+        found
+            .parts
+            .headers
+            .insert("authorization", "Bearer at".parse().unwrap());
+        found
+    }
+
+    fn api_verifier(app: &App, claims: Value) -> Arc<dyn ZitadelGuard> {
+        app.auth
+            .resource(ORDERS.parse().unwrap())
+            .verifier(Claimed(claims))
+            .into_shared()
+    }
+
+    fn step_up_guard(app: &App) -> Arc<dyn ZitadelGuard> {
+        let assurance = ZitadelAssurance::new().mfa();
+        app.auth.guards().step_up(assurance).unwrap().into_shared()
+    }
+
+    async fn refused_bearer(value: &str, uri: &str) -> ZitadelRefuse {
+        let guard = ZitadelRejectGuard::new(dialect()).tokens(Arc::new(Fixed), api_expectation());
+        let (parts, ()) = http::Request::get(uri)
+            .header("authorization", value)
+            .body(())
+            .unwrap()
+            .into_parts();
+        match guard.decide(ZitadelGuardRequest::new(parts)).await {
+            ZitadelGuardResult::Refuse(refuse) => refuse,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_load_goes_to_the_authorize_page() {
+        let app = App::new(false);
+        let found = login_guard(&app).decide(browser(&app, Method::GET)).await;
+        let ZitadelGuardResult::Redirect(redirect) = found else {
+            panic!("{found:?}");
+        };
+        assert!(redirect.location.to_string().contains("/authorize?"));
+        assert!(redirect.cookies[0].to_str().unwrap().contains("zitadel-attempt"));
+    }
+
+    #[tokio::test]
+    async fn a_service_token_is_refused_where_only_users_are_callers() {
+        let claims = json!({"sub": "svc", "client_id": "svc"});
+        let users = ZitadelRejectGuard::new(dialect())
+            .tokens(Arc::new(Claimed(claims.clone())), api_expectation());
+        let open = ZitadelRejectGuard::new(dialect())
+            .tokens(Arc::new(Claimed(claims)), api_expectation())
+            .callers([ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service])
+            .unwrap();
+        assert_eq!(status(&users.decide(bearer_only()).await), 403);
+        assert_eq!(status(&open.decide(bearer_only()).await), 200);
+    }
+
+    #[tokio::test]
+    async fn applies_the_callers_of_a_later_guard_to_the_checked_caller() {
+        let claims = json!({"sub": "svc", "client_id": "svc"});
+        let both = ZitadelRejectGuard::new(dialect())
+            .tokens(Arc::new(Claimed(claims.clone())), api_expectation())
+            .callers([ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service])
+            .unwrap()
+            .into_shared();
+        let users = ZitadelRejectGuard::new(dialect())
+            .tokens(Arc::new(Claimed(claims)), api_expectation())
+            .into_shared();
+        let all = ZitadelAllGuards::new([both, users]).unwrap();
+        assert_eq!(status(&all.decide(bearer_only()).await), 403);
+    }
+
+    #[tokio::test]
+    async fn an_api_caller_gets_the_step_up_challenge_after_the_api_guard() {
+        let app = App::new(false);
+        let guard = ZitadelAllGuards::new([
+            api_verifier(&app, json!({"sub": "bob", "sid": "s"})),
+            step_up_guard(&app),
+        ])
+        .unwrap();
+        let ZitadelGuardResult::Refuse(refuse) = guard.decide(bearer_only()).await else {
+            panic!("a token without a second factor passed");
+        };
+        assert_eq!(refuse.status, 401);
+        assert!(
+            refuse.headers["www-authenticate"]
+                .to_str()
+                .unwrap()
+                .contains("insufficient_user_authentication")
+        );
+    }
+
+    #[tokio::test]
+    async fn the_api_guard_checks_the_caller_before_the_step_up_challenge() {
+        let app = App::new(false);
+        let guard = ZitadelAllGuards::new([
+            api_verifier(&app, json!({"sub": "bob", "sid": "s", "amr": ["pwd"]})),
+            step_up_guard(&app),
+        ])
+        .unwrap();
+        let ZitadelGuardResult::Refuse(refuse) = guard.decide(bearer_only()).await else {
+            panic!("a token with a password only passed");
+        };
+        assert!(
+            refuse.headers["www-authenticate"]
+                .to_str()
+                .unwrap()
+                .contains("insufficient_user_authentication")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_weak_web_session_starts_a_login_with_acr_values() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        let guard = app
+            .auth
+            .guards()
+            .step_up(ZitadelAssurance::new().mfa())
+            .unwrap();
+        let found = guard.decide(browser(&app, Method::GET)).await;
+        let ZitadelGuardResult::Redirect(redirect) = found else {
+            panic!("{found:?}");
+        };
+        assert!(redirect.location.to_string().contains("acr_values=mfa"));
+    }
+
+    #[tokio::test]
+    async fn a_session_with_a_second_factor_passes_the_step_up() {
+        answers(
+            assured(ZitadelAssurance::new().mfa()),
+            Some(ada().mfa()),
+            200,
+        )
+        .await;
+    }
+
+    #[test]
+    fn a_step_up_with_a_maximum_age_of_zero_is_refused() {
+        let app = App::new(false);
+        let guard = app
+            .auth
+            .guards()
+            .step_up(ZitadelAssurance::new().max_age(Duration::ZERO));
+        assert_eq!(code(guard), Some("config_invalid"));
+    }
+
+    #[tokio::test]
+    async fn stops_at_the_first_guard_that_does_not_proceed() {
+        let ran = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = Arc::clone(&ran);
+        let second = crate::guard::from_fn(move |_| {
+            let flag = Arc::clone(&flag);
+            async move {
+                flag.store(true, std::sync::atomic::Ordering::SeqCst);
+                ZitadelGuardResult::Proceed(ZitadelProceed::default())
+            }
+        });
+        let refusing = crate::guard::from_fn(|_| async {
+            let error = ZitadelAuthError::permission_missing(Vec::new());
+            ZitadelGuardResult::Refuse(ZitadelRefuse::from(error))
+        });
+        let all = ZitadelAllGuards::new([
+            Arc::new(refusing) as Arc<dyn ZitadelGuard>,
+            Arc::new(second) as Arc<dyn ZitadelGuard>,
+        ])
+        .unwrap();
+
+        assert_eq!(status(&all.decide(request(None)).await), 403);
+        assert!(!ran.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn a_bad_bearer_token_is_named_in_the_challenge() {
+        let refuse = refused_bearer("Bearer bad", "/").await;
+        assert_eq!(
+            refuse.headers["www-authenticate"],
+            "Bearer error=\"invalid_token\""
+        );
+    }
+
+    #[tokio::test]
+    async fn an_ambiguous_bearer_is_answered_with_invalid_request() {
+        let refuse = refused_bearer("Bearer a b", "/").await;
+        assert_eq!(refuse.status, 400);
+        assert_eq!(
+            refuse.headers["www-authenticate"],
+            "Bearer error=\"invalid_request\""
+        );
+    }
+
+    #[tokio::test]
+    async fn a_token_write_from_another_site_passes() {
+        let guard = ZitadelRejectGuard::new(dialect()).tokens(Arc::new(Fixed), api_expectation());
+        let (parts, ()) = http::Request::post("/")
+            .header("authorization", "Bearer user")
+            .header("sec-fetch-site", "cross-site")
+            .body(())
+            .unwrap()
+            .into_parts();
+
+        let result = guard.decide(ZitadelGuardRequest::new(parts)).await;
+
+        assert_eq!(status(&result), 200);
+    }
+
+    #[tokio::test]
+    async fn a_login_guard_inside_all_takes_the_checked_token_caller() {
+        let app = App::new(false);
+        let guard = ZitadelAllGuards::new([
+            api_verifier(&app, json!({"sub": "ada", "sid": "s"})),
+            app.auth.guards().actor(|_| true).into_shared(),
+        ])
+        .unwrap();
+        assert_eq!(status(&guard.decide(bearer_only()).await), 200);
+    }
+
+    #[tokio::test]
+    async fn the_token_caller_checked_next_to_a_weaker_session_is_the_one_passed_on() {
+        let app = App::new(false);
+        let guard = ZitadelAllGuards::new([
+            api_verifier(&app, json!({"sub": "bob", "sid": "s", "amr": ["mfa"]})),
+            step_up_guard(&app),
+        ])
+        .unwrap();
+        let mut found = request(Some(&ada()));
+        found
+            .parts
+            .headers
+            .insert("authorization", "Bearer at".parse().unwrap());
+        let ZitadelGuardResult::Proceed(proceed) = guard.decide(found).await else {
+            panic!("refused");
+        };
+        assert_eq!(proceed.principal.unwrap().id.as_str(), "bob");
+    }
+
+    #[tokio::test]
+    async fn a_hosted_login_guard_keeps_the_requested_page_and_clears_the_refused_cookie() {
+        let auth = Zitadel::answering(401, "{}").auth();
+        let guard = auth
+            .guards()
+            .login_with(ZitadelSignInOptions::new().team_id("acme"))
+            .unwrap();
+        let found = asked(&guard, Method::GET, "/reports?tab=open").await;
+        let ZitadelGuardResult::Redirect(redirect) = found else {
+            panic!("{found:?}");
+        };
+        let location = redirect.location.to_string();
+        assert_eq!(location, "/login?next=%2Freports%3Ftab%3Dopen&team_id=acme");
+        assert_eq!(redirect.cookies.len(), 1);
+        let response = redirect.found::<ZitadelBody>();
+        assert_eq!(response.headers()["cache-control"], "private, no-store");
+    }
+
+    #[tokio::test]
+    async fn a_guard_used_twice_inside_all_adds_its_headers() {
+        let once = adding("dpop-nonce", "n");
+        let all = ZitadelAllGuards::new([Arc::clone(&once), once]).unwrap();
+        let ZitadelGuardResult::Proceed(proceed) = all.decide(request(None)).await else {
+            panic!("refused");
+        };
+        assert_eq!(proceed.headers["dpop-nonce"], "n");
+    }
+
+    #[test]
+    fn a_reject_guard_keeps_the_callers_it_is_given() {
+        let guard = ZitadelRejectGuard::new(dialect())
+            .tokens(Arc::new(Fixed), api_expectation())
+            .callers([ZitadelPrincipalKind::User]);
+        assert!(guard.is_ok());
+    }
+}
