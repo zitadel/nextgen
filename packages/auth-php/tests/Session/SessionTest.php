@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Session;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\RequestInterface;
+use Zitadel\Auth\Credential\ZitadelAccessToken;
+use Zitadel\Auth\Credential\ZitadelRefreshToken;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
@@ -161,6 +164,41 @@ final class SessionTest extends SessionTestCase
         self::assertCount(1, $set);
         self::assertSame(0, $set[0]->maxAge);
         self::assertNull($store->read($login->id));
+    }
+
+    public function testRenewsAStoredSessionOnceForParallelRequestsAndSavesIt(): void
+    {
+        $source = new ZitadelStoredSession(new ZitadelMemoryStore(), $this->sealer(), $this->lifetime(), $this->clock);
+        $cookies = $source->save($this->session());
+        $sessions = $this->sessions($source);
+        $this->clock->advance(600);
+        $this->issuer->answer('/token', ['access_token' => 'access-new', 'refresh_token' => 'refresh-1', 'token_type' => 'Bearer', 'expires_in' => 600]);
+
+        $sessions->fresh($this->request($cookies));
+        $sessions->fresh($this->request($cookies));
+
+        self::assertCount(1, array_filter($this->issuer->requests, static fn(RequestInterface $r): bool => $r->getUri()->getPath() === '/token'));
+        self::assertSame('refresh-1', $sessions->load($this->request($cookies))?->tokens->refreshToken?->reveal());
+    }
+
+    public function testNeverDeletesTheCookieAfterARefusal20sLaterGivesTryAgain(): void
+    {
+        $source = $this->cookieSource();
+        $sessions = $this->sessions($source);
+        $now = $this->clock->now()->getTimestamp();
+        $cookies = $source->save($this->session()->withTokens(new ZitadelTokenSet(
+            new ZitadelAccessToken('access-old'),
+            $now + 10,
+            new ZitadelRefreshToken('refresh-old'),
+        )));
+        $this->issuer->answer('/token', ['error' => 'invalid_request'], 400);
+        $this->clock->advance(20);
+
+        [$session, $set] = $sessions->fresh($this->request($cookies));
+
+        self::assertSame([], $set);
+        $this->expectException(ZitadelTryAgainException::class);
+        $session?->accessToken();
     }
 
     #[DataProvider('switchTeamCases')]
