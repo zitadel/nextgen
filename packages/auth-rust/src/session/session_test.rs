@@ -401,6 +401,23 @@ mod principal_and_context {
         assert_eq!(principal.claims.strings("amr"), ["mfa"]);
         assert_eq!(principal.actor.unwrap().as_str(), "eve");
     }
+
+    #[test]
+    fn gives_the_token_until_it_expires_then_try_again() {
+        let mut session = login();
+        assert_eq!(session.access_token().unwrap().reveal(), "access-old");
+        session.checked_at = START + 3600;
+        let expired = session.access_token().err().unwrap();
+        assert_eq!(expired.code().as_str(), "try_again");
+    }
+
+    #[test]
+    fn needs_a_login_for_a_resource_that_it_has_no_token_for() {
+        let session = login();
+        let api: ZitadelResourceUrl = "https://a.example.com/".parse().unwrap();
+        let missing = session.access_token_for(&api).err().unwrap();
+        assert_eq!(missing.code().as_str(), "login_required");
+    }
 }
 
 #[test]

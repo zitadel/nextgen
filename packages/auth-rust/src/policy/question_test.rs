@@ -164,6 +164,19 @@ mod ask_url {
     }
 
     #[tokio::test]
+    async fn asks_with_a_link_and_takes_the_answer_of_that_user_once() {
+        let it = Asking::new();
+        let address = it.link("{}").await;
+        let link = url::Url::parse(&address).unwrap();
+        assert_eq!(link.host_str(), Some("app.test"));
+        assert_eq!(link.path(), "/connect/google");
+        assert!(link.query().is_some_and(|query| query.starts_with("question=")));
+        it.complete(&address).await;
+        assert!(it.answered("{}").await);
+        assert!(!it.answered("{}").await);
+    }
+
+    #[tokio::test]
     async fn other_arguments_ask_again() {
         let it = Asking::new();
         let address = it.link(r#"{"a":1,"b":2}"#).await;
