@@ -402,7 +402,7 @@ public final class ZitadelMcpClient: Sendable {
         let attempt = Stored(
             owner: owner, server: server, issuer: found.issuer, clientId: clientId, scopes: scopes,
             verifier: request.verifier, stepUps: stepUps)
-        try await store.put(key("attempt", state), try seal(attempt), lifeSeconds: attemptSeconds)
+        try await keep(owner, key("attempt", state), attempt, lifeSeconds: attemptSeconds)
         request.params.removeAll { $0.0 == "nonce" }
         request.set("response_type", "code")
         request.set("client_id", clientId)
@@ -500,8 +500,16 @@ public final class ZitadelMcpClient: Sendable {
     }
 
     private func put(_ grant: Stored) async throws {
-        try await store.put(
-            key("token", grant.owner, canonical(grant.server)), try seal(grant), lifeSeconds: recordSeconds)
+        try await keep(
+            grant.owner, key("token", grant.owner, canonical(grant.server)), grant, lifeSeconds: recordSeconds)
+    }
+
+    private func keep(_ owner: String, _ name: String, _ record: Stored, lifeSeconds: Int) async throws {
+        if let memory = store as? ZitadelMemoryTokenStore {
+            await memory.put(owner: owner, name, try seal(record), lifeSeconds: lifeSeconds)
+            return
+        }
+        try await store.put(name, try seal(record), lifeSeconds: lifeSeconds)
     }
 
     private func save(_ record: Stored, _ tokens: ZitadelTokenSet) async throws -> Stored {
