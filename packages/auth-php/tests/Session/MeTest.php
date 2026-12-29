@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Tests\Session;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
@@ -14,25 +15,28 @@ use Zitadel\Auth\Tests\HostedFixture;
 final class MeTest extends AuthTestCase
 {
     use HostedFixture;
-    private const array ME_READS = [
-        'profile' => '/api/v1/projects/abc/users/me',
-        'userSchema' => '/api/v1/projects/abc/users/me/schema',
-        'sessionDetails' => '/api/v1/projects/abc/sessions/me',
-        'sessions' => '/api/v1/projects/abc/users/me/sessions',
-        'passkeys' => '/api/v1/projects/abc/users/me/passkeys',
-        'identityLinks' => '/api/v1/projects/abc/users/me/identity_links',
-        'consents' => '/api/v1/projects/abc/users/me/consents',
-        'passwordState' => '/api/v1/projects/abc/users/me/password',
-        'accessTokens' => '/api/v1/platform/users/me/personal_access_tokens',
-        'teams' => '/api/v1/projects/abc/users/me/teams',
-    ];
-
-    public function testMeNeedsASession(): void
+    public function testHasNoReadsWithoutOne(): void
     {
         self::assertNull($this->source()->me(null));
     }
 
-    public function testMeReadVectors(): void
+    /** @return iterable<string, array{string, string}> */
+    public static function readVectors(): iterable
+    {
+        yield 'reads profile' => ['profile', '/api/v1/projects/abc/users/me'];
+        yield 'reads userSchema' => ['userSchema', '/api/v1/projects/abc/users/me/schema'];
+        yield 'reads sessionDetails' => ['sessionDetails', '/api/v1/projects/abc/sessions/me'];
+        yield 'reads sessions' => ['sessions', '/api/v1/projects/abc/users/me/sessions'];
+        yield 'reads passkeys' => ['passkeys', '/api/v1/projects/abc/users/me/passkeys'];
+        yield 'reads identityLinks' => ['identityLinks', '/api/v1/projects/abc/users/me/identity_links'];
+        yield 'reads consents' => ['consents', '/api/v1/projects/abc/users/me/consents'];
+        yield 'reads passwordState' => ['passwordState', '/api/v1/projects/abc/users/me/password'];
+        yield 'reads accessTokens' => ['accessTokens', '/api/v1/platform/users/me/personal_access_tokens'];
+        yield 'reads teams' => ['teams', '/api/v1/projects/abc/users/me/teams'];
+    }
+
+    #[DataProvider('readVectors')]
+    public function testReadsEachVector(string $name, string $path): void
     {
         $me = $this->me();
         $reads = [
@@ -47,14 +51,13 @@ final class MeTest extends AuthTestCase
             'accessTokens' => $me->accessTokens(...),
             'teams' => $me->teams(...),
         ];
-        foreach (self::ME_READS as $name => $path) {
-            $reads[$name]();
-            self::assertSame($path, $this->sent()->getUri()->getPath(), $name);
-            self::assertSame(self::SHARED . '=live', $this->sent()->getHeaderLine('Cookie'));
-        }
+        $reads[$name]();
+
+        self::assertSame($path, $this->sent()->getUri()->getPath());
+        self::assertSame(self::SHARED . '=live', $this->sent()->getHeaderLine('Cookie'));
     }
 
-    public function testMeSendsTheQueryAndTheNamedProject(): void
+    public function testNamesTheOtherProjectInThePath(): void
     {
         $this->me()->sessions(['project_id' => 'other', 'limit' => '2']);
 
@@ -62,21 +65,24 @@ final class MeTest extends AuthTestCase
         self::assertSame('limit=2', $this->sent()->getUri()->getQuery());
     }
 
-    public function testMeFailsWhenTheServerRefuses(): void
+    /** @return iterable<string, array{int, class-string}> */
+    public static function refusedStatuses(): iterable
+    {
+        yield 'maps 401 to server_refused' => [401, ZitadelServerRefusedException::class];
+        yield 'maps 403 to server_refused' => [403, ZitadelServerRefusedException::class];
+        yield 'maps 500 to server_unavailable' => [500, ZitadelServerUnavailableException::class];
+        yield 'maps 502 to server_unavailable' => [502, ZitadelServerUnavailableException::class];
+    }
+
+    #[DataProvider('refusedStatuses')]
+    public function testMeFailsWhenTheServerRefuses(int $status, string $want): void
     {
         $me = $this->me();
-        foreach ([
-            401 => ZitadelServerRefusedException::class,
-            403 => ZitadelServerRefusedException::class,
-            500 => ZitadelServerUnavailableException::class,
-            502 => ZitadelServerUnavailableException::class,
-        ] as $status => $want) {
-            $this->override = static fn(): ResponseInterface => self::json($status, ['code' => 'x']);
-            try {
-                self::fail('Read: ' . count($me->profile()));
-            } catch (ZitadelServerRefusedException|ZitadelServerUnavailableException $e) {
-                self::assertInstanceOf($want, $e);
-            }
+        $this->override = static fn(): ResponseInterface => self::json($status, ['code' => 'x']);
+        try {
+            self::fail('Read: ' . count($me->profile()));
+        } catch (ZitadelServerRefusedException|ZitadelServerUnavailableException $e) {
+            self::assertInstanceOf($want, $e);
         }
     }
 
