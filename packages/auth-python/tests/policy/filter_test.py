@@ -267,7 +267,7 @@ _GATE = {
 }
 
 
-def test_ListsShowWhatTheCallerCanCall() -> None:
+def test_ListsToOnlyTheToolsThatItCanCall() -> None:
     for stateful in (False, True):
         world = guarded(stateful=stateful)
         for token, shows, hides in (
@@ -279,7 +279,7 @@ def test_ListsShowWhatTheCallerCanCall() -> None:
             assert shows <= found and not hides & found, (token, found)
 
 
-def test_ThePolicyFiltersLists() -> None:
+def test_ListsOnlyWhatTheDecisionPointAllowsAndAsksNothingAboutArguments() -> None:
     policy = Recording("tool/plain", "tool/both", "doc/mapped", "list/")
     world = guarded(policy)
     token = world.boss()
@@ -300,7 +300,7 @@ class _ListsOnly:
         raise RuntimeError("down")
 
 
-def test_AListWithoutAPolicyAnswerFails() -> None:
+def test_AnswersAListWithAnErrorWhenTheDecisionPointIsDown() -> None:
     world = guarded(_ListsOnly())
     body = world.send(world.token("low"), rpc("tools/list")).body
     assert b'"tools"' not in body and b"error" in body
@@ -316,14 +316,14 @@ class _Stopping(Recording):
         return answers
 
 
-def test_ADenialDoesNotHideTheEntriesAfterIt() -> None:
+def test_ListsTheEntriesAfterADeniedOne() -> None:
     world = guarded(_Stopping("both", "open"))
     found = names(world.send(world.boss(), rpc("tools/list")))
     assert {"onlist", "plain", "secret"} <= set(found)
     assert not {"both", "open"} & set(found)
 
 
-def _paged(more: int = 0) -> World:
+def _paged(more: int = 0, stateful: bool = False) -> World:
     public = create(public=True)
     tools = {
         "a_open": public,
@@ -332,24 +332,24 @@ def _paged(more: int = 0) -> World:
         "d_hidden": create(scopes=["todos:read"]),
         **{f"e{index:03}": public for index in range(more)},
     }
-    return World(Server(tools, page=1))
+    return World(Server(tools, page=1, stateful=stateful))
 
 
-def test_AFilteredListIsOnePageWithoutACursor() -> None:
+def test_ReturnsEveryPageOfAListAsOneWithoutACursor() -> None:
     body = _paged().send("", rpc("tools/list")).body
     assert b"a_open" in body and b"c_open" in body
     assert not any(one in body for one in (b"nextCursor", b"payroll", b"hidden"))
 
 
-def test_TheFirstRequestsAreFilteredToo() -> None:
+def test_FiltersListsThatAreAskedForAtOnceOnAFreshStatefulGate() -> None:
     with ThreadPoolExecutor(16) as pool:
         for _ in range(20):
-            world = _paged()
+            world = _paged(stateful=True)
             for answer in pool.map(lambda _: world.send("", rpc("tools/list")), range(16)):
                 assert b"payroll" not in answer.body and b"hidden" not in answer.body
 
 
-def test_AtMost100PagesAreRead() -> None:
+def test_HasNoRulesWhenTheServerHasMorePagesThanTheGateReads() -> None:
     # 100 pages are the most that the rules are read from, and that follow the first of a list.
     for count, listed, called in ((96, True, True), (97, True, False), (98, False, False)):
         world = _paged(count)
@@ -379,27 +379,39 @@ def _wrapped(rule: Any) -> Any:
     return None if rule is None else {"com.zitadel/access": rule}
 
 
-def test_SharedVisibilityVectors() -> None:
+@pytest.mark.parametrize(
+    "case",
+    _GATE["visibility"]["lists"],
+    ids=lambda case: f"{case['visibleToEveryone']}-{case['caller']}",
+)
+def test_ListsWithTheGateVisibleToEveryoneToCaller(case: dict) -> None:
     entries = {k: _wrapped(v) for k, v in _GATE["visibility"]["entries"].items()}
-    for case in _GATE["visibility"]["lists"]:
-        world = _entries(entries, visible_to_everyone=case["visibleToEveryone"])
-        _shared_lists(world, case["caller"], case["names"])
+    world = _entries(entries, visible_to_everyone=case["visibleToEveryone"])
+    _shared_lists(world, case["caller"], case["names"])
+
+
+@pytest.mark.parametrize(
+    "one",
+    _GATE["visibility"]["calls"],
+    ids=lambda one: f"{one['caller']}-{one['tool']}",
+)
+def test_AnswersACallOfToolByCallerWithStatus(one: dict) -> None:
+    entries = {k: _wrapped(v) for k, v in _GATE["visibility"]["entries"].items()}
     for everyone in (False, True):
         world = _entries(entries, visible_to_everyone=everyone)
-        for one in _GATE["visibility"]["calls"]:
-            caller = one["caller"]
-            found = _GATE["callers"].get(caller)
-            token = (
-                world.token(
-                    caller,
-                    team=found["team"],
-                    roles=tuple(found["roles"]),
-                    scope=" ".join(found["scopes"]),
-                )
-                if found
-                else ""
+        caller = one["caller"]
+        found = _GATE["callers"].get(caller)
+        token = (
+            world.token(
+                caller,
+                team=found["team"],
+                roles=tuple(found["roles"]),
+                scope=" ".join(found["scopes"]),
             )
-            assert world.send(token, call(one["tool"])).status == one["status"], (everyone, one)
+            if found
+            else ""
+        )
+        assert world.send(token, call(one["tool"])).status == one["status"], (everyone, one)
 
 
 def _shared_lists(world: World, caller: str, want: list[str]) -> None:
@@ -416,13 +428,13 @@ def _shared_lists(world: World, caller: str, want: list[str]) -> None:
         assert _listed(world.send(token, rpc(method))) == sorted(want), (method, caller)
 
 
-def test_SharedMalformedVisibilityIsRefused() -> None:
+def test_AnswersTheBrokenRuleWith500() -> None:
     for rule in _GATE["visibility"]["malformed"]:
         world = World(Server({"malformed": _wrapped(rule)}))
         assert world.send(world.token(), call("malformed")).status == 500, rule
 
 
-def test_SharedPolicyVisibilityVectors() -> None:
+def test_ListsWithTheGateVisibleToEveryoneToACallerWithoutAToken() -> None:
     entries = {}
     for name, entry in _GATE["policy"]["entries"].items():
         meta = dict(_wrapped(entry.get("rule")) or {})
@@ -438,7 +450,7 @@ def test_SharedPolicyVisibilityVectors() -> None:
         assert not policy.seen
 
 
-def test_ABrokenRuleLeavesTheEntryOutOfItsList() -> None:
+def test_LeavesAnEntryWithABrokenRuleOutOfItsList() -> None:
     world = World(
         Server({"plain": None, "open": create(public=True), "broken": {"com.zitadel/access": None}})
     )
@@ -462,7 +474,7 @@ def _resource_meta(everyone: bool | None) -> dict[str, Any]:
         (True, None, None, ["note://one"]),
     ],
 )
-def test_AResourceIsListedOnlyWhenItsRulesShowIt(
+def test_ListsAResourceWithTheGateItsRuleAndItsTemplate(
     gate: bool, own: bool | None, template: bool | None, expected: list[str]
 ) -> None:
     server = Server(
@@ -481,14 +493,14 @@ def test_AResourceIsListedOnlyWhenItsRulesShowIt(
         ("resources/read", {"uri": "note://shown"}),
     ],
 )
-def test_AVisibleEntryStillNeedsItsRuleToRun(method: str, params: dict[str, Any]) -> None:
+def test_NeverLetsRunBecauseTheEntryIsVisible(method: str, params: dict[str, Any]) -> None:
     server = Server({"shown": ADMIN}, {"note://shown": ADMIN}, prompts={"shown": ADMIN})
     world = World(server, visible_to_everyone=True)
     assert world.send("", rpc(method, params)).status == 401
     assert world.send(world.token(), rpc(method, params)).status == 403
 
 
-def test_ANotificationPassesOnAStreamThatStaysOpen() -> None:
+def test_PassesANotificationOnAStreamThatStaysOpen() -> None:
     world = guarded(stateful=True)
     token = world.token()
     session = world.send(token, rpc("tools/list")).headers.get("mcp-session-id")
@@ -506,7 +518,7 @@ def _answer(kind: str, message: dict[str, Any]) -> bytes:
 
 
 @pytest.mark.parametrize("kind", ["application/json", "text/event-stream"])
-def test_AnotherMethodAnsweredWithAListIsFiltered(kind: str) -> None:
+def test_FiltersAListThatAnswersAnotherMethod(kind: str) -> None:
     message = {
         "jsonrpc": "2.0",
         "id": 1,
@@ -530,14 +542,14 @@ def test_AnotherMethodAnsweredWithAListIsFiltered(kind: str) -> None:
         ("text/plain", "secret"),
     ],
 )
-def test_AnAnswerThatIsNoListIsRefused(kind: str, text: str) -> None:
+def test_NeverPassesAsAList(kind: str, text: str) -> None:
     world = World(Server({"plain": None}, canned={77: (kind, text.encode())}))
     answer = world.send(world.token("low"), {**rpc("tools/list"), "id": 77})
     body = answer.body.decode()
     assert "secret" not in body and "-32603" in body
 
 
-def test_AnotherMethodAnsweredWithAPagedListIsReadToTheEnd() -> None:
+def test_ReadsAllPagesOfAListThatAnswersAnotherMethod() -> None:
     message = {
         "jsonrpc": "2.0",
         "id": 1,
@@ -548,6 +560,86 @@ def test_AnotherMethodAnsweredWithAPagedListIsReadToTheEnd() -> None:
     assert names(world.send(world.token("low"), rpc("ping"))) == ["t0", "t1"]
 
 
-def test_AClientCursorIsNotPassedToTheServer() -> None:
+def test_DoesNotPassTheCursorOfAClientToTheServer() -> None:
     listed = names(_paged().send("", rpc("tools/list", {"cursor": "1"})))
     assert {"a_open", "c_open"} <= set(listed)
+
+
+def test_ListsNothingWithoutATokenWhenAnonymousListingIsOff() -> None:
+    world = guarded(Recording(), anonymous_listing=False, visible_to_everyone=True)
+    assert world.send("", rpc("tools/list")).status == 401
+
+
+def _visibility_world(visible_to_everyone: bool | None = None) -> World:
+    entries = {"shown": True, "hidden": False, "unset": None}
+    tools, prompts, resources, templates = {}, {}, {}, {}
+    for name, everyone in entries.items():
+        rule = create(roles=["admin"], visible_to_everyone=everyone)
+        tools[name] = rule
+        prompts[name] = rule
+        resources[f"note://{name}"] = rule
+        templates[f"{name}://{{id}}"] = rule
+    return World(
+        Server(tools, resources, templates, prompts=prompts),
+        visible_to_everyone=visible_to_everyone,
+    )
+
+
+@pytest.mark.parametrize(
+    ("method", "shown"),
+    [
+        ("tools/list", "shown"),
+        ("prompts/list", "shown"),
+        ("resources/list", "note://shown"),
+        ("resources/templates/list", "shown://{id}"),
+    ],
+)
+def test_LetsOneEntryOfBeVisibleToEveryone(method: str, shown: str) -> None:
+    world = _visibility_world()
+    assert names(world.send("", rpc(method))) == [shown]
+    assert names(world.send(world.token("low"), rpc(method))) == [shown]
+
+
+@pytest.mark.parametrize(
+    ("method", "hidden"),
+    [
+        ("tools/list", "hidden"),
+        ("prompts/list", "hidden"),
+        ("resources/list", "note://hidden"),
+        ("resources/templates/list", "hidden://{id}"),
+    ],
+)
+def test_LetsOneEntryOfStayHiddenFromTheRest(method: str, hidden: str) -> None:
+    listed = names(_visibility_world(visible_to_everyone=True).send("", rpc(method)))
+    assert len(listed) == 2
+    assert hidden not in listed
+
+
+def test_HidesAnEntryWithAMappingThatNoDecisionPointCanCheck() -> None:
+    tools = {
+        "mapped": coaz("use", "tool", "mapped"),
+        "pubmapped": {**create(public=True), **coaz("use", "tool", "pubmapped")},
+        "plain": None,
+    }
+    listed = names(World(Server(tools), visible_to_everyone=True).send("", rpc("tools/list")))
+    assert "mapped" not in listed and "pubmapped" not in listed
+
+
+@pytest.mark.parametrize(
+    ("method", "plain", "admin"),
+    [
+        ("prompts/list", [], ["ask"]),
+        ("resources/list", [], ["note://hidden"]),
+        ("resources/templates/list", ["doc://{+path}"], ["doc://{+path}", "note://{id}"]),
+    ],
+)
+def test_Filters(method: str, plain: list[str], admin: list[str]) -> None:
+    world = World(
+        Server(
+            prompts={"ask": ADMIN},
+            resources={"note://hidden": ADMIN},
+            templates={"doc://{+path}": None, "note://{id}": ADMIN},
+        )
+    )
+    assert names(world.send(world.token("low"), rpc(method))) == plain
+    assert names(world.send(world.boss(), rpc(method))) == admin
