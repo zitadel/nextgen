@@ -8,7 +8,7 @@ import (
 	"go.zitadel.com/auth/client"
 )
 
-func TestMemoryTokenStore(t *testing.T) {
+func TestGivesAValueOnceAndNotAfterItsLife(t *testing.T) {
 	t.Parallel()
 	s := client.NewMemoryTokenStore()
 	_ = s.Put(t.Context(), "a", []byte("1"), time.Minute)
