@@ -285,14 +285,14 @@ private struct Refusing: ZitadelUserSessionSource {
         #expect(await setup.call(all, cookie: true).status == 401)
     }
 
-    @Test func doesNotReuseACallerOfAnotherInstance() async throws {
+    @Test func doesNotPassTheLoginOfAnotherInstanceOnTheCallerOfThisOne() async throws {
         let mine = try await Setup()
         let theirs = try await Setup(secret: String(repeating: "z", count: 32))
         var headers = ZitadelHeaders()
         headers.set("cookie", mine.cookie)
         #expect(await mine.call(try ZitadelAllGuards([try mine.auth.guards.login()]), headers).status == 200)
         let all = try ZitadelAllGuards([try mine.auth.guards.login(), try theirs.auth.guards.login()])
-        #expect(await theirs.call(all, headers).status != 200)
+        #expect(await theirs.call(all, headers).status == 302)
     }
 
     @Test func refusesAGuardThatFindsAnotherCaller() async throws {
@@ -387,6 +387,25 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         ])
         let response = await mixed.call(all)
         #expect(response.status == 200 && response.text == "bob")
+    }
+
+    @Test func refusesAResourceGuardThatFindsAnotherCallerThanTheSession() async throws {
+        let mixed = try await Mixed(try await Setup())
+        let all = try ZitadelAllGuards([try mixed.setup.auth.guards.login(), mixed.resource])
+        var headers = mixed.headers
+        headers.set("cookie", mixed.setup.cookie)
+        #expect(await mixed.setup.call(all, headers).status == 302)
+    }
+
+    @Test func refusesStackedGuardsThatFindDifferentCallers() async throws {
+        let mixed = try await Mixed(try await Setup())
+        let inner = try mixed.setup.auth.guards.role(try admin())
+        var headers = mixed.headers
+        headers.set("cookie", mixed.setup.cookie)
+        let response = await mixed.resource.wrap(ZitadelHttpRequest(url: url, headers: headers)) { request, _ in
+            await inner.wrap(request) { _, _ in ZitadelHttpResponse(status: 200) }
+        }
+        #expect(response.status == 302)
     }
 
     @Test func redirectsALoginGuardThatHasATokenInsteadOfReadingTheCookie() async throws {
@@ -506,7 +525,7 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
     }
 }
 
-@Test private func ARefusalWithoutACauseIsRecorded() async throws {
+@Test private func recordsTheCodeOnTheSpanOfTheGuard() async throws {
     let events = Recorded<ZitadelEvent>()
     let setup = try await Setup(observer: { events.add($0) })
     #expect(await setup.call(try setup.auth.guards.role(admin()), cookie: true).status == 403)
@@ -526,18 +545,20 @@ private struct Decides: ZitadelDecider {
 private struct Boom: Error {}
 
 @Suite private struct PermissionGuard {
-    @Test(arguments: [("orders:read", 200), ("admin", 403)])
+    @Test("answers the scope %s with %s", arguments: [("orders:read", 200), ("admin", 403)])
     func answersTheScope(_ scope: String, _ status: Int) async throws {
         let setup = try await withRoles()
         let guardian = try setup.auth.guards.scope(ZitadelScope(scope))
         #expect(await setup.call(guardian, cookie: true).status == status)
     }
 
-    @Test(arguments: [
-        (true, nil as ZitadelAuthError?, false, 200), (false, nil, false, 403), (true, nil, true, 200),
-        (false, ZitadelAuthError(.serverUnavailable), false, 503), (false, ZitadelAuthError.config("x"), false, 403),
-    ])
-    func followsADecider(_ allowed: Bool, _ failure: ZitadelAuthError?, _ named: Bool, _ status: Int) async throws {
+    @Test("follows a decider that %s", arguments: [
+        ("allows", true, nil as (any Error)?, false, 200), ("refuses", false, nil, false, 403),
+        ("allows for an object", true, nil, true, 200),
+        ("is down", false, ZitadelAuthError(.serverUnavailable), false, 503),
+        ("is broken", false, Boom(), false, 403), ("is a config error", false, ZitadelAuthError.config("x"), false, 403),
+    ] as [(String, Bool, (any Error)?, Bool, Int)])
+    func followsADecider(_ name: String, _ allowed: Bool, _ failure: (any Error)?, _ named: Bool, _ status: Int) async throws {
         let setup = try await Setup(decider: Decides(allowed: allowed, failure: failure))
         let guardian = try setup.auth.guards.permission(
             ZitadelAction("edit"), object: named ? try ZitadelObjectRef("order", "1") : nil)
@@ -599,12 +620,12 @@ private struct Hosted {
     }
 }
 
-@Test private func AHostedUserPassesTheLoginGuard() async throws {
+@Test private func namesTheCaller() async throws {
     let app = try Hosted(200)
     #expect(await app.decide(try app.guards.login(), "/a").text == "ada")
 }
 
-@Test private func AHostedGuardSendsToTheLoginPage() async throws {
+@Test private func keepsTheRequestedPageAndClearsTheRefusedCookie() async throws {
     let app = try Hosted(401, signIn: ZitadelSignInOptions(teamId: "acme"))
     let response = await app.decide(try app.guards.login(), "/reports?tab=open")
     #expect(response.status == 302)
@@ -628,41 +649,43 @@ private struct Hosted {
     }
 }
 
-@Test private func AHostedGuardRefusesAWrite() async throws {
+@Test private func answers401() async throws {
     let app = try Hosted(401)
     #expect(await app.decide(try app.guards.login(), "/a", method: "POST").status == 401)
 }
 
-@Test private func ALoginPageBehindItsGuardIsAnError() async throws {
+@Test private func answers500InsteadOfALoop() async throws {
     let app = try Hosted(401)
     #expect(await app.decide(try app.guards.login(), "/login/").status == 500)
 }
 
-@Test private func AHostedGuardAnswers503WithoutAVerdict() async throws {
+@Test private func keepsTheCookie() async throws {
     let app = try Hosted(500)
     let response = await app.decide(try app.guards.login(), "/a")
     #expect(response.status == 503 && response.headers.values("set-cookie").isEmpty)
 }
 
-@Test(arguments: [
-    (200, "/login", 302, "/home" as String?), (401, "/login", 200, nil), (500, "/login", 200, nil),
-    (200, "/login?flow=1", 200, nil), (200, "/login?auth_request=1", 200, nil),
-    (200, "/login?flow_purpose=reauth", 200, nil), (200, "/login?flow_purpose=login", 302, "/home"),
-    (200, "/home/", 500, nil),
+@Test("handles %s", arguments: [
+    ("signed in", 200, "/login", 302, "/home" as String?), ("signed out", 401, "/login", 200, nil),
+    ("undecided", 500, "/login", 200, nil), ("a flow", 200, "/login?flow=1", 200, nil),
+    ("an auth request", 200, "/login?auth_request=1", 200, nil),
+    ("a reauthentication", 200, "/login?flow_purpose=reauth", 200, nil),
+    ("another login", 200, "/login?flow_purpose=login", 302, "/home"),
+    ("the target itself", 200, "/home/", 500, nil),
 ])
-private func SignedOutGuard(_ status: Int, _ target: String, _ want: Int, _ location: String?) async throws {
+private func handles(_ name: String, _ status: Int, _ target: String, _ want: Int, _ location: String?) async throws {
     let app = try Hosted(status)
     let response = await app.decide(try app.guards.signedOut(redirectTo: "/home"), target)
     #expect(response.status == want && response.headers["location"] == location)
 }
 
-@Test(arguments: [401, 500])
-private func AVisitorOfTheSignedOutPageHasNoCaller(_ status: Int) async throws {
+@Test("passes without one after %i", arguments: [401, 500])
+private func passesWithoutOneAfter(_ status: Int) async throws {
     let app = try Hosted(status)
     #expect(await app.decide(try app.guards.signedOut(redirectTo: "/home"), "/login").text == "nobody")
 }
 
-@Test private func ASignedOutGuardNeedsALocalTarget() throws {
+@Test private func refusesAnotherSite() throws {
     let app = try Hosted(200)
     do {
         _ = try app.guards.signedOut(redirectTo: "//evil.example")
@@ -753,8 +776,11 @@ private func serve(_ guardian: any ZitadelGuardInterface, _ request: ZitadelHttp
     }
 
     // A missing checker does not compile.
-    @Test(arguments: [(false, api, true), (true, "http://orders.example.com", true), (true, api, false)])
-    func refusesToBuild(_ expects: Bool, _ address: String, _ checks: Bool) {
+    @Test("refuses to build with %s", arguments: [
+        ("no expectation", false, api, true), ("plain http", true, "http://orders.example.com", true),
+        ("no checker", true, api, false),
+    ] as [(String, Bool, String, Bool)])
+    func refusesToBuildWith(_ name: String, _ expects: Bool, _ address: String, _ checks: Bool) {
         #expect(throws: ZitadelAuthError.self) {
             let setup = try ProofSetup()
             _ = try ZitadelRejectGuard(
