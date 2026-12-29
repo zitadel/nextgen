@@ -91,7 +91,7 @@ func TestKeepsRolesAndScopesApart(t *testing.T) {
 	got, err := permission.Decide(t.Context(), allow{1}, []permission.ZitadelQuestion{
 		{Principal: p, Subject: permission.Role("admin")},
 		{Principal: p, Subject: permission.Scope("admin")},
-		{Principal: p, Subject: permission.Role("root")},
+		{Principal: p, Subject: permission.Role("orders:read")},
 	})
 	if err != nil || !got[0].Allowed || got[1].Allowed || got[2].Allowed {
 		t.Error(got, err)
