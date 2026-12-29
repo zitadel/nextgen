@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Jose\ZitadelKeyFileSigner;
 use Zitadel\Auth\Spec\MockServer;
@@ -15,7 +16,7 @@ function zitadelKeyFile(array $fields): ZitadelSecret
     return new ZitadelSecret(json_encode(['keyId' => 'k1', 'key' => MockServer::clientKey(), ...$fields], JSON_THROW_ON_ERROR));
 }
 
-it('gets a token for a service account with its key file', function (): void {
+it('gets a token with a signed assertion', function (): void {
     $app = SpecFixture::start();
     $signer = new ZitadelKeyFileSigner(zitadelKeyFile(['type' => 'serviceaccount', 'userId' => 'robot']));
 
@@ -44,4 +45,15 @@ it('reads the key file of an application', function (): void {
 
 it('refuses a file that is not a key', function (): void {
     expect(SpecFixture::watch(fn() => new ZitadelKeyFileSigner(new ZitadelSecret('not json'))))->toThrow(ZitadelConfigInvalidException::class);
+});
+
+it('passes on the refusal of the server', function (): void {
+    $app = SpecFixture::start();
+    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+    $pem = '';
+    openssl_pkey_export($key, $pem);
+    $signer = new ZitadelKeyFileSigner(zitadelKeyFile(['type' => 'serviceaccount', 'userId' => 'robot', 'key' => $pem]));
+
+    expect(fn() => $app->auth->tokens->assertion($signer->subject(), $signer, [new ZitadelScope('openid')])->token())
+        ->toThrow(fn(ZitadelServerRefusedException $exception) => expect($exception->serverError)->toBe('invalid_grant'));
 });
