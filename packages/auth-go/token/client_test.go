@@ -26,6 +26,13 @@ func (s static) Token(context.Context) (credential.ZitadelAccessToken, error) {
 	return credential.NewAccessToken(string(s))
 }
 
+type bound struct {
+	static
+	resource identifier.ZitadelResourceURL
+}
+
+func (b bound) Resource() identifier.ZitadelResourceURL { return b.resource }
+
 func TestAddsTheTokenAndRefusesRedirects(t *testing.T) {
 	t.Parallel()
 	echo := func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Header.Get("Authorization")) }
@@ -61,11 +68,16 @@ func TestAddsTheTokenAndRefusesRedirects(t *testing.T) {
 
 func TestNeverSendsTheTokenToAnotherOrigin(t *testing.T) {
 	t.Parallel()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Header.Get("Authorization"))
+	}))
+	defer api.Close()
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, r.Header.Get("Authorization"))
 	}))
 	defer other.Close()
-	res, err := token.Client(static("at")).Get(other.URL)
+	client := token.Client(bound{static: "at", resource: identifier.ZitadelResourceURL(api.URL)})
+	res, err := client.Get(other.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,6 +90,23 @@ func TestNeverSendsTheTokenToAnotherOrigin(t *testing.T) {
 
 func TestRefusesPlainHTTPAndKeepsOtherOriginsWithoutAToken(t *testing.T) {
 	t.Parallel()
+	echo := func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Header.Get("Authorization")) }
+	api := httptest.NewServer(http.HandlerFunc(echo))
+	defer api.Close()
+	other := httptest.NewServer(http.HandlerFunc(echo))
+	defer other.Close()
+	client := token.Client(static("at"))
+	for url, want := range map[string]string{api.URL: "Bearer at", other.URL: ""} {
+		res, err := client.Get(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		if string(body) != want {
+			t.Error(url, string(body))
+		}
+	}
 	if _, err := token.Client(static("at")).Get("http://api.example.com"); err == nil {
 		t.Fatal("plain http")
 	}
