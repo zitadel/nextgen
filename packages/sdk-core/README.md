@@ -15,7 +15,7 @@ building your own middleware or need the types without a framework wrapper.
 | `@zitadel/sdk-core/types` | The SPA widget contract (`ZitadelLoginStepDetail` and the other widget event/config/handler/props types the SPA SDKs re-export) |
 | `@zitadel/sdk-core/jwt` | `verifyJwt`, `decodeJwt`, `isJwtShaped`, `JWKS_TTL_MS` |
 | `@zitadel/sdk-core/session` | The browser's view of the session: `sessionStore()`, the shared, subscribable read of `GET /projects/{project_id}/sessions/me` that the SPA SDKs bind their hooks to, plus the `signIn()` and `signOut()` functions every SDK re-exports |
-| `@zitadel/sdk-core/zitadel` | Zitadel as a person signed in to it: `createZitadel()`, and `onSignup()` for [what happens when they sign up](#when-someone-signs-up) |
+| `@zitadel/sdk-core/zitadel` | Zitadel as a person signed in to it: `createZitadel()`, `onSignup()` for [what happens when they sign up](#when-someone-signs-up), and `signIn` for [your own login page](#your-own-login-page) |
 | `@zitadel/sdk-core/middleware` | The middleware layer: `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelMiddlewareOptions`, route matching (`matchesProtectedRoutes` for the routes that need a session, `matchesRoutes` for those to skip), response-header filtering (`filterResponseHeaders`, `HOP_BY_HOP`), session judgement (`resolveSession`, the opaque session check `checkOpaqueSessionToken`), and the session cookie per project (`sessionCookieName`, `proxySessionCookies`, `serializeSessionCookie`) |
 
 It also exports `resolveZitadelRuntime` / `resolveZitadelRuntimeEnv` and
@@ -126,9 +126,15 @@ const origin = "https://shop.example.com"; // where your login page runs
 
 const result = await zitadel.signIn(project, { origin, identifier: email, password });
 if (result.done) {
-  setSessionCookie(result.sessionToken); // HttpOnly, Secure
+  setSessionCookie(result.sessionToken); // HttpOnly, and Secure over https
 }
 ```
+
+Name the cookie `sessionCookieName({ projectId, secure })`, from
+`@zitadel/sdk-core`, and the framework SDKs know who is signed in: their
+middleware and `getAuth()` read it. Without one of them, see
+[Sessions](https://preview.zitadel.com/docs/reference/api/sessions) for reading and
+ending the session.
 
 `done` is `false` when the project asks for more, such as a second factor. Then
 `actions` lists what the person can do, and any one of them is enough. Send the
@@ -152,10 +158,9 @@ A refused call rejects with an error whose `code` says why. A wrong password and
 an unknown person are both `sign_in.refused`, so your page can't tell strangers
 who has an account. Keep `attempt` on your server or in an `HttpOnly` cookie.
 
-`origin` has to be one of the project's origins. The project secret stays on your
-server. The project needs a first `zitadel deploy`. For providers such as Google,
+`origin` has to be one of the project's origins: `zitadel origin add` adds one. The project secret stays on your server. The project needs a first `zitadel deploy`. For providers such as Google,
 use `<ZitadelLogin/>` or the
-[sign-in calls](https://zitadel.com/docs/reference/api/sign-in).
+[sign-in calls](https://preview.zitadel.com/docs/reference/api/sign-in).
 
 ## How JWT verification works
 

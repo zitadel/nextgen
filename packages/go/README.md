@@ -131,9 +131,12 @@ if err != nil {
 	return err
 }
 if result.SessionToken != "" {
-	setSessionCookie(w, result.SessionToken) // HttpOnly, Secure
+	setSessionCookie(w, result.SessionToken) // HttpOnly, and Secure over https
 }
 ```
+
+[Sessions](https://preview.zitadel.com/docs/reference/api/sessions) shows how to read
+and end the session later.
 
 `SessionToken` is empty when the project asks for more, such as a second factor.
 Then `Actions` lists what the person can do, and any one of them is enough. Send
@@ -149,20 +152,20 @@ next, err := client.SignIn(ctx, project, zitadel.SignInInput{Origin: origin, Att
 | `passkey` | Asks for a passkey: `navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })` |
 | `passkey_register` | Sets up a new passkey: `navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })` |
 
-`Options` of an action is JSON for the page. `Passkey` in your call is what the
-browser returned, the JSON of `credential.toJSON()`. To sign in with a passkey
-alone, start with only an `Origin`: the `passkey` action has the `Options`.
-Passkeys work on `localhost` and over HTTPS.
+Send `Actions` to the page as JSON: it gets `type` and `options`. `Passkey` in
+your call is what the browser returned, the JSON of `credential.toJSON()`. To
+sign in with a passkey alone, start with only an `Origin`: the `passkey` action
+has the `Options`. Passkeys work on `localhost` and over HTTPS.
 
 A refused call returns a `*zitadel.Error`, whose `Code` says why. A wrong password
 and an unknown person are both `sign_in.refused`, so your page can't tell
 strangers who has an account. Keep `Attempt` on your server or in an `HttpOnly`
 cookie.
 
-`Origin` has to be one of the project's origins. The project secret stays on your
-server. The project needs a first `zitadel deploy`. For providers such as Google,
+`Origin` has to be one of the project's origins: `zitadel origin add` adds one.
+The project secret stays on your server. The project needs a first `zitadel deploy`. For providers such as Google,
 use `<ZitadelLogin/>` or the
-[sign-in calls](https://zitadel.com/docs/reference/api/sign-in).
+[sign-in calls](https://preview.zitadel.com/docs/reference/api/sign-in).
 
 ## Every operation
 

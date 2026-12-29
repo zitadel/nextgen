@@ -2,6 +2,7 @@ package zitadel
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/go-faster/jx"
@@ -24,18 +25,19 @@ type SignInInput struct {
 	Password string
 	// Passkey is what the browser returned for a passkey, the JSON that
 	// credential.toJSON() writes.
-	Passkey []byte
+	Passkey json.RawMessage
 }
 
-// SignInAction is something the person can do to get further.
+// SignInAction is something the person can do to get further. Send it to your
+// page as JSON.
 type SignInAction struct {
 	// Type is "password", "passkey" for a passkey they have, or
 	// "passkey_register" to set up a new one.
-	Type string
+	Type string `json:"type"`
 	// Options is the JSON the browser needs for a passkey. Read it with
 	// PublicKeyCredential.parseRequestOptionsFromJSON, and with
 	// parseCreationOptionsFromJSON for "passkey_register".
-	Options []byte
+	Options json.RawMessage `json:"options,omitempty"`
 }
 
 // SignInResult is where a sign-in stands.
