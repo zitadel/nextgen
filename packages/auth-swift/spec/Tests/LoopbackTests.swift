@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import ZitadelAuth
 
-@Test private func ALoopbackLoginFailsWhenNoBrowserOpens() async throws {
+@Test("fails when no browser opens") private func FailsWhenNoBrowserOpens() async throws {
     let app = try await App.start()
     let login = ZitadelLoopbackLogin(app.auth.login)
     let code = await errorCode {
@@ -11,7 +11,7 @@ import ZitadelAuth
     #expect(code == .loginRefused)
 }
 
-@Test private func ARefusedLoopbackLoginIsReported() async throws {
+@Test("reports a login that the server refused") private func ReportsALoginThatTheServerRefused() async throws {
     let app = try await App.start()
     let login = ZitadelLoopbackLogin(app.auth.login)
     let code = await errorCode {
