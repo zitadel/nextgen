@@ -296,6 +296,7 @@ final class PolicyTest extends McpTestCase
         }
         yield 'a login rule' => [static fn(self $t) => $t->writesOnlyWhatIsSetOfALogin()];
         yield 'a team rule' => [static fn(self $t) => $t->writesOnlyWhatIsSetOfATeam()];
+        yield 'the access object with a team argument' => [static fn(self $t) => $t->writesTheAccessObjectWithATeam()];
     }
 
     #[DataProvider('ruleWritesTheVisibilityCases')]
@@ -363,6 +364,14 @@ final class PolicyTest extends McpTestCase
     {
         self::assertSame(['required' => true], new ZitadelTeamRule()->jsonSerialize());
         self::assertSame(['argument' => 't'], new ZitadelTeamRule('t', false)->jsonSerialize());
+    }
+
+    private function writesTheAccessObjectWithATeam(): void
+    {
+        self::assertSame(
+            ['com.zitadel/access' => ['roles' => ['admin'], 'team' => ['argument' => 'team_id']]],
+            \Zitadel\Auth\Policy\create(new ZitadelPolicy(roles: ['admin'], team: new ZitadelTeamRule('team_id', false))),
+        );
     }
 
     private function leavesTheVisibilityOpen(): void
