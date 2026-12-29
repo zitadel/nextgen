@@ -16,7 +16,7 @@ private func switched(_ team: String) async throws -> ZitadelErrorCode? {
     return code.value
 }
 
-@Test private func AnotherTeamNeedsANewLogin() async throws {
+@Test("needs a new login for another team") private func AnotherTeamNeedsANewLogin() async throws {
     #expect(try await switched("other") == .loginRequired)
 }
 
