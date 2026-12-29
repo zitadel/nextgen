@@ -70,10 +70,6 @@ class ClientTest {
             "ample.com\"],\"server\":\"https://mcp.example.com:8443/mcp\",\"used\":false},{\"name\":\"another sch" +
             "eme\",\"listed\":[\"https://localhost:3000\"],\"server\":\"http://localhost:3000/mcp\",\"used\":fals" +
             "e}]";
-    private static final String APP_CLIENT_REFUSED =
-            "[\"\",\"mcp.example.com\",\"http://mcp.example.com\",\"ftp://mcp.example.com\",\"https://mcp.example" +
-            ".com/mcp\",\"https://mcp.example.com?a=1\",\"https://mcp.example.com#a\",\"https://user@mcp.example." +
-            "com\",\"https://*.example.com\"]";
 
     private static final String SERVER = "https://mcp.example.com/mcp";
     private static final String METADATA = "https://mcp.example.com/.well-known/oauth-protected-resource/mcp";
@@ -349,13 +345,17 @@ class ClientTest {
         private final World world = new World();
 
         @ParameterizedTest
-        @ValueSource(strings = {
-            "https://evil.example/mcp", "https://mcp.example.com/mcpx", SERVER + "/..%2fadmin",
-            SERVER + "/%2e%2e%2fadmin", SERVER + "/..%5Cadmin", SERVER + "/a%2Fb"
-        })
-        void neverSendsTheTokenTo(String address) {
+        @ValueSource(strings = {"https://evil.example/mcp", "https://mcp.example.com/mcpx"})
+        void neverSendsTheTokenElsewhere(String address) {
             var fetch = world.login(world.client());
             assertEquals(ZitadelErrorCode.CONFIG_INVALID, refused(() -> get(fetch, address)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"..%2fadmin", "%2e%2e%2fadmin", "..%5Cadmin", "a%2Fb"})
+        void neverSendsTheTokenToTheEncodedPath(String path) {
+            var fetch = world.login(world.client());
+            assertEquals(ZitadelErrorCode.CONFIG_INVALID, refused(() -> get(fetch, SERVER + "/" + path)));
         }
 
         @Test
@@ -367,7 +367,7 @@ class ClientTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"https://mcp.example.com:8443/mcp", "not an address"})
-        void refusesAServerThatPublishesAnotherAddress(String published) {
+        void refusesAServerThatPublishesTheAddress(String published) {
             world.published = published;
             var client = world.client();
             assertEquals(ZitadelErrorCode.SERVER_REFUSED,
@@ -375,7 +375,7 @@ class ClientTest {
         }
 
         @Test
-        void sendsTheTokenOfAServiceToNoOtherAddress() {
+        void sendsTheTokenToNoOtherAddress() {
             var call = world.client().connectService(ZitadelResourceUrl.of(SERVER));
             assertEquals(ZitadelErrorCode.CONFIG_INVALID,
                     refused(() -> get(call, "https://other.example.com/")));
@@ -478,10 +478,9 @@ class ClientTest {
 
         @ParameterizedTest
         @CsvSource({
-            "no allowed issuer,issuer_not_allowed", "no PKCE,server_refused", "a loopback address,server_refused",
-            "a name that does not resolve,server_refused"
+            "no allowed issuer,issuer_not_allowed", "no PKCE,server_refused", "a loopback address,server_refused"
         })
-        void fails(String flaw, String code) {
+        void failsWithTheOptionAndTheExtraByTheCode(String flaw, String code) {
             String target = SERVER;
             switch (flaw) {
                 case "no allowed issuer" -> world.options.allowedIssuers(List.of());
@@ -496,9 +495,17 @@ class ClientTest {
             assertEquals(code, refused(() -> client.connect(address, "ada")).wire());
         }
 
+        @Test
+        void refusesANameThatDoesNotResolve() {
+            world.privateHosts = List.of();
+            var client = world.client();
+            var address = ZitadelResourceUrl.of("https://nowhere.invalid/mcp");
+            assertEquals(ZitadelErrorCode.SERVER_REFUSED, refused(() -> client.connect(address, "ada")));
+        }
+
         @ParameterizedTest
         @ValueSource(strings = {"registrations", "redirectUrl"})
-        void refusesToStart(String field) {
+        void refusesToStartWithTheOption(String field) {
             if (field.equals("registrations")) {
                 world.options.registrations();
             } else {
@@ -521,7 +528,7 @@ class ClientTest {
         }
 
         @Test
-        void aStoreOfTheCallerNeedsSecrets() {
+        void needsSecretsForAStoreOfTheApplication() {
             ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer("https://zitadel.example.com")
                     .clientId("app").build(), ZitadelAuthOptions.builder().build());
             ZitadelTokenStore shared = (ZitadelTokenStore) java.lang.reflect.Proxy.newProxyInstance(
@@ -606,12 +613,18 @@ class ClientTest {
                 assertEquals(Boolean.TRUE.equals(c.get("used")) ? "login_required" : "server_refused",
                         thrown.code().wire(), Json.text(c.get("name")));
             }
-            for (var one : Json.list(Json.parse(APP_CLIENT_REFUSED))) {
-                String value = (String) one;
-                var options = new ZitadelMcpClient.Options();
-                var thrown = assertThrows(ZitadelAuthException.class, () -> options.appClientServers(value), value);
-                assertEquals("config_invalid", thrown.code().wire(), value);
-            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "", "mcp.example.com", "http://mcp.example.com", "ftp://mcp.example.com", "https://mcp.example.com/mcp",
+            "https://mcp.example.com?a=1", "https://mcp.example.com#a", "https://user@mcp.example.com",
+            "https://*.example.com"
+        })
+        void refusesTheEntry(String value) {
+            var options = new ZitadelMcpClient.Options();
+            var thrown = assertThrows(ZitadelAuthException.class, () -> options.appClientServers(value), value);
+            assertEquals("config_invalid", thrown.code().wire(), value);
         }
     }
 }
