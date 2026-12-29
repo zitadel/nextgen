@@ -80,6 +80,7 @@ mod state_step {
         let prepared = step.prepare(request()).await.unwrap();
         assert_eq!(prepared.get("state"), Some(state.as_str()));
         assert_eq!(prepared.get("nonce"), Some(nonce.as_str()));
+        assert_ne!(state, nonce);
     }
 
     #[tokio::test]
