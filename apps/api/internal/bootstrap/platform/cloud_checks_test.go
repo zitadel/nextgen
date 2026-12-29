@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"flag"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -21,10 +23,17 @@ import (
 
 var update = flag.Bool("update", false, "rewrite apps/cloud/checks/.zitadel from what the platform project deploys")
 
-// checkedFiles are the files of the cloud's .zitadel/ folder that people
-// write and this test leaves alone: the promises the checks hold the cloud's
-// sign-in to.
-var checkedFiles = []string{"checks.json"}
+// notConfiguration is what the cloud's .zitadel/ folder can hold besides the
+// configuration, which this test neither compares nor touches: checks.json,
+// the promises people write for the checks, and what the CLI keeps for
+// somebody who used it in the folder, a local server's data (local/) and
+// their own project's secret and sync record. `zitadel check` leaves out the
+// same (NOT_CONFIGURATION in packages/checks/src/workspace.ts).
+var notConfiguration = []string{"checks.json", "local", "secret", "state.json"}
+
+// generatedDirs are the folders cloudConfigFiles writes to. -update removes a
+// file it no longer writes from these and from nowhere else.
+var generatedDirs = []string{"flows", "oauth", "policies", "schemas"}
 
 // cloudConfigDir is apps/cloud/checks/.zitadel: the platform project's
 // configuration as the hosted cloud deploys it, written as a project's
@@ -57,22 +66,7 @@ func TestCloudChecksReadWhatThePlatformProjectDeploys(t *testing.T) {
 		writeCloudConfig(t, dir, want)
 	}
 
-	got := map[string][]byte{}
-	require.NoError(t, filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
-		if slices.Contains(checkedFiles, filepath.ToSlash(rel)) {
-			return nil
-		}
-		got[filepath.ToSlash(rel)], err = os.ReadFile(path)
-		return err
-	}))
-
+	got := readCloudConfig(t, dir)
 	const rewrite = "run go test ./internal/bootstrap/platform -run TestCloudChecksReadWhatThePlatformProjectDeploys -update"
 	for path, body := range want {
 		actual, ok := got[path]
@@ -82,9 +76,90 @@ func TestCloudChecksReadWhatThePlatformProjectDeploys(t *testing.T) {
 		assert.JSONEq(t, string(body), string(actual), "%s is not what the platform project deploys: %s", path, rewrite)
 	}
 	for path := range got {
+		remedy := rewrite
+		if !isGenerated(path) {
+			remedy = "remove it by hand, -update deletes only what it writes"
+		}
 		_, ok := want[path]
-		assert.True(t, ok, "%s holds %s, which the platform project does not deploy: %s", dir, path, rewrite)
+		assert.True(t, ok, "%s holds %s, which the platform project does not deploy: %s", dir, path, remedy)
 	}
+}
+
+// -update runs in people's checkouts, where the folder can hold more than
+// what it generates.
+func TestWriteCloudConfigRemovesOnlyWhatItGenerates(t *testing.T) {
+	dir := t.TempDir()
+	write := func(path string) {
+		target := filepath.Join(dir, filepath.FromSlash(path))
+		require.NoError(t, os.MkdirAll(filepath.Dir(target), 0o755))
+		require.NoError(t, os.WriteFile(target, []byte(`"before"`), 0o644))
+	}
+	kept := []string{
+		"checks.json", "secret", "state.json",
+		"local/runtime.json", "local/data/nextgen.db", "local/policies/password.json",
+		"connections/google.json", "policies/notes.md", "policies/drafts/password.json",
+	}
+	for _, path := range append([]string{"policies/password.json", "policies/dropped.json"}, kept...) {
+		write(path)
+	}
+
+	writeCloudConfig(t, dir, map[string][]byte{
+		"policies/password.json": []byte(`"after"`),
+		"flows/login.json":       []byte(`"after"`),
+	})
+
+	for _, path := range kept {
+		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
+		if assert.NoError(t, err, "-update touched %s", path) {
+			assert.Equal(t, `"before"`, string(body), "-update touched %s", path)
+		}
+	}
+	assert.NoFileExists(t, filepath.Join(dir, "policies", "dropped.json"))
+	for path, want := range map[string]string{"policies/password.json": `"after"`, "flows/login.json": `"after"`} {
+		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
+		require.NoError(t, err)
+		assert.Equal(t, want, string(body), path)
+	}
+
+	compared := slices.Sorted(maps.Keys(readCloudConfig(t, dir)))
+	assert.Equal(t, []string{
+		"connections/google.json", "flows/login.json",
+		"policies/drafts/password.json", "policies/notes.md", "policies/password.json",
+	}, compared, "what is no configuration is not compared, any other file is")
+}
+
+// readCloudConfig reads the folder's configuration, by each file's path in it.
+func readCloudConfig(t *testing.T, dir string) map[string][]byte {
+	t.Helper()
+	files := map[string][]byte{}
+	require.NoError(t, filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if slices.Contains(notConfiguration, rel) {
+			if entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		files[rel], err = os.ReadFile(path)
+		return err
+	}))
+	return files
+}
+
+// isGenerated reports whether rel, a path in the folder, is one of the files
+// this test writes or wrote before.
+func isGenerated(rel string) bool {
+	return slices.Contains(generatedDirs, path.Dir(rel)) && path.Ext(rel) == ".json"
 }
 
 // clientDocumentHosts reads the hosts the cloud's client admission policy
@@ -165,20 +240,18 @@ func shippedLoginFlow(t *testing.T) service.FlowDefinitionRequest {
 	}
 }
 
-// writeCloudConfig replaces the folder's generated files with want, keeping
-// the files people write.
+// writeCloudConfig replaces the folder's generated files with want and keeps
+// every other file, which is somebody's work or data.
 func writeCloudConfig(t *testing.T, dir string, want map[string][]byte) {
 	t.Helper()
-	entries, err := os.ReadDir(dir)
-	if err != nil && !os.IsNotExist(err) {
-		require.NoError(t, err)
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			require.NoError(t, os.RemoveAll(filepath.Join(dir, entry.Name())))
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	for path := range readCloudConfig(t, dir) {
+		if _, ok := want[path]; !ok && isGenerated(path) {
+			require.NoError(t, os.Remove(filepath.Join(dir, filepath.FromSlash(path))))
 		}
 	}
 	for path, body := range want {
+		require.True(t, isGenerated(path), "%s is written to a folder generatedDirs does not name", path)
 		target := filepath.Join(dir, filepath.FromSlash(path))
 		require.NoError(t, os.MkdirAll(filepath.Dir(target), 0o755))
 		require.NoError(t, os.WriteFile(target, body, 0o644))

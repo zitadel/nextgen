@@ -78,8 +78,9 @@
     // platform project's sign-in as the cloud deploys it, on the repo's own
     // CLI and server builds, so a change to the server, the CLI or the
     // shipped defaults reaches it through them. Cached like the kit's
-    // real-instance suite; TURBO_SCM_BASE is the baseline the checks compare
-    // with, so a new base runs them again.
+    // real-instance suite; TURBO_SCM_BASE is the commit the checks compare
+    // with, so a new base runs them again (run.mjs refuses a branch's name,
+    // whose cached result would outlive the commit it stood for).
     "test:checks": {
       "dependsOn": ["@zitadel/cli#build", "@zitadel/server#build"],
       "inputs": ["checks/**"],

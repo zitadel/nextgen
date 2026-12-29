@@ -25,6 +25,14 @@ function git(...args) {
 const args = ["check"];
 const base = process.env.TURBO_SCM_BASE;
 if (base) {
+  // Turbo caches the result under the value, not under the commit a branch
+  // names today. It sets TURBO_HASH for the tasks it runs.
+  if (process.env.TURBO_HASH && !/^[0-9a-f]{40,64}$/.test(base)) {
+    console.error(
+      `TURBO_SCM_BASE is ${base}, which can move while turbo replays the result it cached for it. Give the commit: TURBO_SCM_BASE=$(git rev-parse ${base})`,
+    );
+    process.exit(1);
+  }
   if (!git("cat-file", "-e", `${base}^{commit}`)) {
     console.error(
       `TURBO_SCM_BASE names ${base}, which this checkout does not have: fetch it first.`,

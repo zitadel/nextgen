@@ -35,5 +35,9 @@ Run them from the repository root; leave `TURBO_SCM_BASE` out to check the
 folder on its own:
 
 ```sh
-TURBO_SCM_BASE=origin/main turbo run test:checks --filter=@zitadel/cloud
+TURBO_SCM_BASE=$(git rev-parse origin/main) turbo run test:checks --filter=@zitadel/cloud
 ```
+
+The baseline is a commit, not a branch: turbo caches the result under the
+value as written, so under `origin/main` it would replay an old result once
+the branch has moved. The checks refuse a branch there.
