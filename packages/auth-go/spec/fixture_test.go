@@ -92,6 +92,7 @@ func (a app) get(t *testing.T, path string) (*http.Response, string) {
 type faults struct {
 	renewals     atomic.Int32
 	discoveries  atomic.Int32
+	tokens       atomic.Int32
 	revocations  atomic.Int32
 	refuse, down atomic.Bool
 	// refuseRevoke makes the revocation endpoint refuse with unsupported_token_type.
@@ -103,6 +104,9 @@ type faults struct {
 func (f *faults) RoundTrip(r *http.Request) (*http.Response, error) {
 	if f.down.Load() {
 		return nil, errors.New("the server is down")
+	}
+	if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/token") {
+		f.tokens.Add(1)
 	}
 	if strings.HasSuffix(r.URL.Path, "/.well-known/openid-configuration") {
 		f.discoveries.Add(1)
