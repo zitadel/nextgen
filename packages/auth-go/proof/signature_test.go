@@ -386,12 +386,16 @@ func signedTime(t *testing.T, created string) {
 	}
 }
 
-func TestASecondFormOfTheSignatureIsStillAReplay(t *testing.T) {
+func TestTheCreatedTimeIsDigitsOnly(t *testing.T) {
 	t.Parallel()
 	t.Run("a sign", func(t *testing.T) { signedTime(t, "+1000") })
 	t.Run("a fraction", func(t *testing.T) { signedTime(t, "1000.0") })
 	t.Run("an exponent", func(t *testing.T) { signedTime(t, "1000e0") })
 	t.Run("a hex number", func(t *testing.T) { signedTime(t, "0x3e8") })
+}
+
+func TestRefusesAUsedRequestThatHasTheSecondFormOfItsSignature(t *testing.T) {
+	t.Parallel()
 	key := signer(t)
 	clock := func() time.Time { return time.Unix(1000, 0) }
 	sender, err := proof.NewHTTPSignatureSender(key, proof.WithSenderClock(clock))
@@ -457,7 +461,7 @@ func TestReplayProtectionIsOnByDefault(t *testing.T) {
 	}
 }
 
-func TestABoundTokenNeedsTheKeyOfTheSignature(t *testing.T) {
+func TestAcceptsABoundTokenOnlyFromTheKeyThatItIsBoundTo(t *testing.T) {
 	t.Parallel()
 	key := signer(t)
 	sender, err := proof.NewHTTPSignatureSender(key)
@@ -493,7 +497,7 @@ func TestABoundTokenNeedsTheKeyOfTheSignature(t *testing.T) {
 }
 
 // A signature of a sender whose clock is ahead stays fresh for twice the age.
-func TestAReplayAtTheLastMomentIsRefused(t *testing.T) {
+func TestRemembersASignatureUntilAfterTheEndOfItsWindow(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_800_000_000, 0)
 	clock := func() time.Time { return now }
@@ -520,6 +524,81 @@ func TestAReplayAtTheLastMomentIsRefused(t *testing.T) {
 	}
 }
 
+func TestSignsTheDigestOfAnEmptyMethod(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	sender, err := proof.NewHTTPSignatureSender(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch} {
+		r, _ := http.NewRequest(method, "https://shop.example.com/orders", nil)
+		out, err := sender.Prove(r, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Header.Get("Content-Digest") == "" || !strings.Contains(out.Header.Get("Signature-Input"), `"content-digest"`) {
+			t.Error(method, "not signed", out.Header)
+		}
+		if _, err := checker.Check(out, nil); err != nil {
+			t.Error(method, err)
+		}
+	}
+}
+
+func TestRefusesABodyThatWasAddedToASignedRequest(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	sender, err := proof.NewHTTPSignatureSender(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodGet, "https://shop.example.com/orders", nil)
+	signed, err := sender.Prove(r, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed.Body = io.NopCloser(strings.NewReader("x"))
+	if _, err := checker.Check(signed, nil); !errors.Is(err, failure.CodeProofInvalid) {
+		t.Error("a body added to a signed request", err)
+	}
+}
+
+func TestRefusesAMultipartBody(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	sender, err := proof.NewHTTPSignatureSender(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, kind := range map[string]string{
+		"multipart":             "multipart/form-data; boundary=x",
+		"multipart in capitals": " Multipart/Mixed; boundary=x",
+	} {
+		r, _ := http.NewRequest(http.MethodPost, "https://shop.example.com/orders", strings.NewReader("--x--"))
+		r.Header.Set("Content-Type", kind)
+		out, err := sender.Prove(r, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := checker.Check(out, nil); err == nil {
+			t.Error(name)
+		}
+	}
+}
+
 // An empty body is signed too, so that nobody can take a signed body away.
 func TestAnEmptyBodyHasADigest(t *testing.T) {
 	t.Parallel()
@@ -532,63 +611,44 @@ func TestAnEmptyBodyHasADigest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed := func(method, body, kind string) *http.Request {
+	signed := func(method, body string) *http.Request {
 		var reader io.Reader
 		if body != "" {
 			reader = strings.NewReader(body)
 		}
 		r, _ := http.NewRequest(method, "https://shop.example.com/orders", reader)
-		if kind != "" {
-			r.Header.Set("Content-Type", kind)
-		}
 		out, err := sender.Prove(r, nil, "")
 		if err != nil {
 			t.Fatal(err)
 		}
 		return out
 	}
-	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch} {
-		r := signed(method, "", "")
-		if r.Header.Get("Content-Digest") == "" || !strings.Contains(r.Header.Get("Signature-Input"), `"content-digest"`) {
-			t.Error(method, "not signed", r.Header)
-		}
-		if _, err := checker.Check(r, nil); err != nil {
-			t.Error(method, err)
-		}
-	}
-	added := signed(http.MethodGet, "", "")
+	added := signed(http.MethodGet, "")
 	added.Header.Set("Content-Digest", "sha-256=:AAAA:")
-	taken := signed(http.MethodDelete, `{"a":1}`, "")
+	taken := signed(http.MethodDelete, `{"a":1}`)
 	taken.Body = http.NoBody
 	for name, r := range map[string]*http.Request{
 		"a digest that was not signed": added,
 		"a signed body taken away":     taken,
-		"multipart":                    signed(http.MethodPost, "--x--", "multipart/form-data; boundary=x"),
-		"multipart in capitals":        signed(http.MethodPost, "--x--", " Multipart/Mixed; boundary=x"),
 	} {
 		if _, err := checker.Check(r, nil); err == nil {
 			t.Error(name)
 		}
 	}
-	bodied := signed(http.MethodGet, "", "")
-	bodied.Body = io.NopCloser(strings.NewReader("x"))
-	if _, err := checker.Check(bodied, nil); !errors.Is(err, failure.CodeProofInvalid) {
-		t.Error("a body added to a signed request", err)
-	}
-	emptied := signed(http.MethodPost, `{"a":1}`, "")
+	emptied := signed(http.MethodPost, `{"a":1}`)
 	emptied.Body = io.NopCloser(strings.NewReader(""))
 	if _, err := checker.Check(emptied, nil); !errors.Is(err, failure.CodeProofInvalid) {
 		t.Error("a signed body replaced with an empty one", err)
 	}
 	// A signature over a POST without a digest is refused.
-	r := signed(http.MethodGet, "", "")
+	r := signed(http.MethodGet, "")
 	r.Method = http.MethodPost
 	if _, err := checker.Check(r, nil); err == nil {
 		t.Error("a POST without a digest")
 	}
 }
 
-func TestASignedBodyOverAMegabyteIsRefused(t *testing.T) {
+func TestRefusesABodyOver1MiB(t *testing.T) {
 	t.Parallel()
 	sender, err := proof.NewHTTPSignatureSender(signer(t))
 	if err != nil {
@@ -600,7 +660,7 @@ func TestASignedBodyOverAMegabyteIsRefused(t *testing.T) {
 	}
 }
 
-func TestAReadBodyIsRefusedByTheChecker(t *testing.T) {
+func TestRefusesABodyThatWasReadBeforeTheCheck(t *testing.T) {
 	t.Parallel()
 	key := signer(t)
 	sender, err := proof.NewHTTPSignatureSender(key)
@@ -622,7 +682,7 @@ func TestAReadBodyIsRefusedByTheChecker(t *testing.T) {
 	}
 }
 
-func TestTheCheckerNeedsAKey(t *testing.T) {
+func TestNeedsAKey(t *testing.T) {
 	t.Parallel()
 	_, err := proof.NewHTTPSignatureChecker(nil, time.Now)
 	var authErr *failure.ZitadelAuthError
@@ -631,7 +691,7 @@ func TestTheCheckerNeedsAKey(t *testing.T) {
 	}
 }
 
-func TestTheSignedDataOver64KiBIsNotMade(t *testing.T) {
+func TestDoesNotSignMoreThan64KiB(t *testing.T) {
 	t.Parallel()
 	sender, err := proof.NewHTTPSignatureSender(signer(t))
 	if err != nil {
