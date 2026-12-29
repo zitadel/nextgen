@@ -241,7 +241,7 @@ func TestAuthAttemptIdentifier_AmbiguousAcrossSchemasIsRejected(t *testing.T) {
 // deploy, so the release pins what it publishes.
 func attemptProject(t *testing.T, publish ...func(*testing.T, *domain.Project)) (*domain.Project, *domain.Team) {
 	t.Helper()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	for _, p := range publish {
 		p(t, project)

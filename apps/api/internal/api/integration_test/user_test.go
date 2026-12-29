@@ -27,7 +27,7 @@ import (
 func TestCreateUser(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -294,7 +294,7 @@ func TestCreateUser(t *testing.T) {
 func TestCreateUser_LifecycleOwner(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	teams := harness.EnsureTeamService(t)
 	owner, err := teams.Create(t.Context(), service.CreateTeamInput{ProjectID: project.ID, Name: helpers.TeamName()})
@@ -358,7 +358,7 @@ func TestDeleteUser(t *testing.T) {
 	t.Parallel()
 
 	// ARRANGE
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -470,7 +470,7 @@ func TestDeleteUser(t *testing.T) {
 func TestGetUserPasswordState(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -519,7 +519,7 @@ func TestGetUserPasswordState(t *testing.T) {
 func TestSetUserPassword(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	deployPrimary(t, project.ID)
 
@@ -696,7 +696,7 @@ func TestSetUserPassword(t *testing.T) {
 			// A fresh project guarantees the user id cannot exist; the call
 			// must carry that project's own secret now that the management
 			// API binds every operation to the token's project.
-			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 			require.NoError(t, err)
 
 			projClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -722,7 +722,7 @@ func TestSetUserPassword(t *testing.T) {
 func TestGetUser(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
@@ -754,7 +754,7 @@ func TestGetUser(t *testing.T) {
 func TestPatchUser(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -1002,7 +1002,7 @@ func patchUserRequest(t *testing.T, body map[string]any) *api.PatchUserRequest {
 func TestPatchUserFailedMigration(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -1159,7 +1159,7 @@ func TestPatchMyUser(t *testing.T) {
 	t.Run("ok", func(t *testing.T) {
 		t.Parallel()
 
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -1238,7 +1238,7 @@ func TestPatchMyUser(t *testing.T) {
 func TestListUserTeams(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	teams := harness.EnsureTeamService(t)
 	unique := helpers.RandString(8)
@@ -1344,7 +1344,7 @@ func TestGetMyUser(t *testing.T) {
 	t.Run("ok", func(t *testing.T) {
 		t.Parallel()
 
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -1435,11 +1435,11 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 	t.Parallel()
 
 	projects := harness.EnsureProjectService(t)
-	project, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	// Nothing is read from it: it only has to be a project the session does not
 	// belong to.
-	otherProject, err := projects.Create(t.Context(), helpers.ProjectName(), nil, false)
+	otherProject, err := projects.Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 	require.NoError(t, err)
 
 	userService := harness.EnsureUserService(t)
@@ -1562,7 +1562,7 @@ func TestListPasskeys(t *testing.T) {
 	t.Parallel()
 
 	dependencies := func(t *testing.T) (project *domain.Project, user *domain.User, client *helpers.ApiClient) {
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 
 		user, err = harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
@@ -1648,7 +1648,7 @@ func TestListPasskeys(t *testing.T) {
 	t.Run("unknown user returns 404", func(t *testing.T) {
 		t.Parallel()
 
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 
 		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -1670,7 +1670,7 @@ func TestListPasskeys(t *testing.T) {
 func TestSelfAccessReads(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	userID, teamID := harness.CreateUserOwnedByTeam(t, project.ID)
 	cookie := sessionCookieIn(t, project, userID)

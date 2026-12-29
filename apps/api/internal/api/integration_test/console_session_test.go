@@ -104,7 +104,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		// Releases are built with the secret only; the session reads them.
 		// There is no release delete, so the release lives in a project of
 		// this test's own and goes with it.
-		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		harness.SeedProjectAdmin(t, owned.ID, claimerID)
 		ownedID := api.ProjectID(owned.ID)
@@ -162,7 +162,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		// The Project settings page reads the password policy and the release
 		// detail a pinned revision with the session; publishing stays with the
 		// secret. A policy is project state, so the project is this test's own.
-		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		harness.SeedProjectAdmin(t, owned.ID, claimerID)
 		ownedID := api.ProjectID(owned.ID)
@@ -198,7 +198,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		// variables with the session (#2320). Variables are written with the
 		// secret only. The project is this test's own: origins and variables
 		// are project state, and the platform project is shared.
-		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		harness.SeedProjectAdmin(t, owned.ID, claimerID)
 		ownedID := api.ProjectID(owned.ID)
@@ -331,7 +331,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 	// pass a check that wrongly asked for admin.
 	t.Run("an editor patches a user", func(t *testing.T) {
 		t.Parallel()
-		edited, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		edited, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		harness.SeedProjectEditor(t, edited.ID, claimerID)
 		targetID, _ := harness.CreateUserOwnedByTeam(t, edited.ID)
@@ -356,7 +356,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 	strangerID, _ := harness.CreateUserOwnedByTeam(t, console.ID)
 	session := sessionClientForUser(t, strangerID)
 
-	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	otherID := api.ProjectID(other.ID)
 
@@ -445,7 +445,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 
 	// A viewer finds the user, so the refusal is the write check, not not-found.
 	t.Run("a viewer cannot patch a user", func(t *testing.T) {
-		viewed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		viewed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		harness.SeedProjectViewer(t, viewed.ID, strangerID)
 		targetID, _ := harness.CreateUserOwnedByTeam(t, viewed.ID)
@@ -581,7 +581,7 @@ func TestConsoleSessionListsTargetProject(t *testing.T) {
 	console := harness.EnsurePlatformProject(t)
 	operatorID, _ := harness.CreateUserOwnedByTeam(t, console.ID)
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	harness.SeedProjectAdmin(t, customer.ID, operatorID)
 	customerUserID, _ := harness.CreateUserOwnedByTeam(t, customer.ID)
@@ -646,7 +646,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 	console := harness.EnsurePlatformProject(t)
 	operatorID, _ := harness.CreateUserOwnedByTeam(t, console.ID)
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	harness.SeedProjectAdmin(t, customer.ID, operatorID)
 	customerUserID, customerTeamID := harness.CreateUserOwnedByTeam(t, customer.ID)
@@ -853,7 +853,7 @@ func TestConsoleSessionExpandsUserTeams(t *testing.T) {
 	console := harness.EnsurePlatformProject(t)
 	operatorID, _ := harness.CreateUserOwnedByTeam(t, console.ID)
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	harness.SeedProjectAdmin(t, customer.ID, operatorID)
 	// Owned by the team as well as a member of it, so both expansions have
@@ -890,7 +890,7 @@ func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 
 	_, operatorID, cookie := ownSessionUser(t)
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	memberID, teamID := harness.CreateUserOwnedByTeam(t, customer.ID)
 	asgn := &domain.AuthzAssignment{
@@ -948,7 +948,7 @@ func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 func TestConsoleSessionSchemaInUseNeedsProjectRead(t *testing.T) {
 	t.Parallel()
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	_, teamID := harness.CreateUserOwnedByTeam(t, customer.ID)
 	params := api.ListSchemasParams{
@@ -1011,7 +1011,7 @@ func TestConsoleSessionByIDTeamFilterNeedsProjectRead(t *testing.T) {
 	t.Parallel()
 
 	_, operatorID, cookie := ownSessionUser(t)
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	memberID, teamID := harness.CreateUserOwnedByTeam(t, customer.ID)
 	asgn := &domain.AuthzAssignment{
@@ -1057,7 +1057,7 @@ func TestConsoleSessionProjectViewerReadsMemberships(t *testing.T) {
 	t.Parallel()
 
 	_, operatorID, cookie := ownSessionUser(t)
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	memberID, teamID := harness.CreateUserOwnedByTeam(t, customer.ID)
 	_, otherTeamID := harness.CreateUserOwnedByTeam(t, customer.ID)
@@ -1319,7 +1319,7 @@ func TestConsoleSessionDeactivatedUserStopsAuthorizing(t *testing.T) {
 	harness.SeedProjectAdmin(t, home.ID, localID)
 
 	platform := harness.EnsurePlatformProject(t)
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	foreignID := platformUser(t)
 	harness.SeedProjectAdmin(t, customer.ID, foreignID)
@@ -1370,7 +1370,7 @@ func TestConsoleSessionReadsUserTeams(t *testing.T) {
 
 	t.Run("viewer on the project reads the roster", func(t *testing.T) {
 		t.Parallel()
-		customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		memberID := harness.CreateUserWithTeam(t, customer.ID)
 		harness.SeedProjectViewer(t, customer.ID, operatorID)
@@ -1383,7 +1383,7 @@ func TestConsoleSessionReadsUserTeams(t *testing.T) {
 
 	t.Run("no grant does not find the user", func(t *testing.T) {
 		t.Parallel()
-		customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		memberID := harness.CreateUserWithTeam(t, customer.ID)
 
@@ -1399,7 +1399,7 @@ func TestConsoleSessionReadsUserTeams(t *testing.T) {
 func TestTeamCreatorRenamesTheirTeam(t *testing.T) {
 	t.Parallel()
 
-	platform, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	platform, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	signUp := func(t *testing.T) (*http.Cookie, string) {
 		t.Helper()

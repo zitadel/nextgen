@@ -54,7 +54,7 @@ func bearerCall(t *testing.T, bearer, method, path, body string) (int, string) {
 // the test's own.
 func personOn(t *testing.T, seed func(testing.TB, string, string) *domain.AuthzAssignment) (project *domain.Project, session *domain.Session) {
 	t.Helper()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	userID := platformUser(t)
 	seed(t, project.ID, userID)
@@ -107,7 +107,7 @@ func TestAccessTokenOnTheAPI(t *testing.T) {
 
 	t.Run("a scope is no grant: a project the person has no role on stays unknown to them", func(t *testing.T) {
 		t.Parallel()
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
 		status, body := bearerCall(t, token, http.MethodPost, "/projects/"+other.ID+"/users/query", `{}`)

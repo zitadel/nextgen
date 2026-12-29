@@ -17,7 +17,7 @@ import (
 func TestQuerySessions(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		// Sessions cascade with their project.

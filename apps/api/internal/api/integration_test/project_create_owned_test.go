@@ -84,7 +84,8 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		session, teamID := personWithTeam(t)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
 
-		status, answer := bearerCall(t, token, http.MethodPost, "/projects", bodyFor(teamID))
+		status, answer := bearerCall(t, token, http.MethodPost, "/projects", `{"name":"`+helpers.ProjectName()+
+			`","origins":[{"pattern":"https://app.example.com","kind":"primary"}],"link_target":"https://app.example.com/sign-in","seed_defaults":false,"team_id":"`+teamID+`"}`)
 		require.Equal(t, http.StatusCreated, status, answer)
 		created := decodeCreatedProject(t, answer)
 		require.NotNil(t, created.TeamID, answer)
@@ -96,6 +97,18 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		status, answer = bearerCall(t, token, http.MethodGet, "/projects/"+created.ID, "")
 		require.Equal(t, http.StatusOK, status, answer)
 		assert.Contains(t, answer, `"owning_team_id":"`+teamID+`"`)
+		assert.Contains(t, answer, `"link_target":"https://app.example.com/sign-in"`)
+	})
+
+	t.Run("a person's token: a link target on another origin is refused", func(t *testing.T) {
+		t.Parallel()
+		session, teamID := personWithTeam(t)
+		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
+
+		status, answer := bearerCall(t, token, http.MethodPost, "/projects", `{"name":"`+helpers.ProjectName()+
+			`","origins":[{"pattern":"https://app.example.com","kind":"primary"}],"link_target":"https://other.example.com/sign-in","seed_defaults":false,"team_id":"`+teamID+`"}`)
+		require.Equal(t, http.StatusBadRequest, status, answer)
+		assert.Equal(t, "proj.link_target_invalid", errorCode([]byte(answer)))
 	})
 
 	t.Run("a person's token without project.write is refused, not taken as no credential", func(t *testing.T) {
@@ -168,7 +181,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 
 	t.Run("a project secret counts as no credential", func(t *testing.T) {
 		t.Parallel()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 
 		status, answer := anonymousCreateProject(t, harness.ProjectSecret(t, project), body())
@@ -235,7 +248,7 @@ func TestCreateProjectThroughTheMCPEndpoint(t *testing.T) {
 
 	t.Run("a project secret is not shown it", func(t *testing.T) {
 		t.Parallel()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		session := connect(t, harness.ProjectSecret(t, project))
 		assert.True(t, lists(t, session, "getProject"), "the secret is shown the project's tools")

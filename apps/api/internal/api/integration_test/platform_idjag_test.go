@@ -98,7 +98,7 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 	t.Parallel()
 	platform := harness.EnsurePlatformProject(t)
 	member := newTrustedPlatformMember(t, platform.ID, apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL))
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	harness.SeedProjectViewer(t, project.ID, member.userID)
 

@@ -3671,6 +3671,11 @@
           "multiple": true
         },
         {
+          "name": "link-target",
+          "description": "The URL of the login page that a link opens when the server creates the link outside a browser request: one of the --origin URLs followed by a path, like https://app.acme.com/login.",
+          "type": "option"
+        },
+        {
           "name": "use-case",
           "description": "Which fields the default user schema asks for: who signs in to the app.",
           "type": "option",
@@ -3904,6 +3909,12 @@
             "sha512"
           ],
           "helpGroup": "PASSWORD HASH FIELD"
+        },
+        {
+          "name": "link-target",
+          "description": "The URL of the login page that a link opens when the server creates the link outside a browser request.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
         },
         {
           "name": "data",

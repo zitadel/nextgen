@@ -35,9 +35,9 @@ import (
 func TestManagementAuthz(t *testing.T) {
 	t.Parallel()
 
-	victim, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	victim, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
-	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	// foreign holds a real, valid project secret — for the wrong project.
@@ -383,7 +383,7 @@ func TestManagementAuthz(t *testing.T) {
 // accumulated, 17.94s serial before project cleanup existed, and 5.32s serial
 // with cleanup. Do not give it t.Parallel() back.
 func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -511,7 +511,7 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 func TestGetAuthzTeamScopedOnlyAllow(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -643,7 +643,7 @@ func assertAuthzStatus(t *testing.T, resp any, wantStatus int, wantCode string) 
 func TestAPathProjectStandsForEveryCall(t *testing.T) {
 	t.Parallel()
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	customerUserID := harness.CreateUserWithTeam(t, customer.ID)
 	secret := harness.ProjectSecret(t, customer)

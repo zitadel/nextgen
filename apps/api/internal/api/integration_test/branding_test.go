@@ -23,7 +23,7 @@ import (
 func TestBranding(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	deployPrimary(t, project.ID)
 
@@ -85,7 +85,7 @@ func TestBranding(t *testing.T) {
 		// project's branding. The secret is for another project than the path
 		// names, so each call is refused before anything is looked up, the
 		// same answer as for a project that does not exist.
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		deployPrimary(t, other.ID)
 		foreign, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -225,7 +225,7 @@ func TestBranding(t *testing.T) {
 		// Its own project: this publishes a revision carrying no layout, which
 		// would otherwise become the latest revision the sign-in case
 		// below asserts against.
-		ownProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		ownProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		deployPrimary(t, ownProject.ID)
 		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -357,7 +357,7 @@ func TestBranding(t *testing.T) {
 	})
 
 	t.Run("projects without branding fall back to the default", func(t *testing.T) {
-		bare, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		bare, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		deployPrimary(t, bare.ID)
 

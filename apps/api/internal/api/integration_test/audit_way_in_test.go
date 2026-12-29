@@ -38,7 +38,7 @@ func TestProjectLogSaysWhoAndWhichWayIn(t *testing.T) {
 	adminID, team, admin := person()
 	viewerID, _, viewer := person()
 	_, _, stranger := person()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	harness.SeedOwningTeam(t, project.ID, team)
 	harness.SeedProjectAdmin(t, project.ID, adminID)

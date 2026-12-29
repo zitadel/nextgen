@@ -4,7 +4,7 @@
 --
 -- A nullable column without a default changes only the catalog.
 ALTER TABLE zitadel_nextgen.auth_attempts
-    ADD COLUMN IF NOT EXISTS sign_in JSONB;
+    ADD COLUMN sign_in JSONB;
 
 -- +goose Down
 ALTER TABLE zitadel_nextgen.auth_attempts

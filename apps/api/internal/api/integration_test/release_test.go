@@ -36,7 +36,7 @@ type releaseFixture struct {
 func newReleaseFixture(t *testing.T) releaseFixture {
 	t.Helper()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -266,7 +266,7 @@ func TestCreateRelease(t *testing.T) {
 		})
 
 		t.Run("another project's revision is not found", func(t *testing.T) {
-			other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+			other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 			require.NoError(t, err)
 
 			resp := fixture.create(t, &api.CreateReleaseRequest{

@@ -43,7 +43,7 @@ func TestCoverCheck(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	ownerID := platformMember(t, platform.ID)
@@ -159,7 +159,7 @@ func TestCoverCheck(t *testing.T) {
 		otherOwnerID := platformMember(t, platform.ID)
 		otherTeam := createLastOwnerTeam(t, platform.ID, otherOwnerID, platformUser(t))
 		cleanupPlatformTeam(t, platform.ID, otherTeam.ID)
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		harness.SeedOwningTeam(t, other.ID, otherTeam.ID)
 		status, body = consoleCall(t, operator, http.MethodDelete, "/platform/users/"+otherOwnerID, "")
@@ -172,7 +172,7 @@ func TestCoverCheck(t *testing.T) {
 	t.Run("an owning team with no admin takes a member from an operator only", func(t *testing.T) {
 		ownerless := createLastOwnerTeam(t, platform.ID)
 		cleanupPlatformTeam(t, platform.ID, ownerless.ID)
-		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		harness.SeedOwningTeam(t, owned.ID, ownerless.ID)
 
@@ -204,7 +204,7 @@ func TestCredentialTierCoversTheTarget(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, platform)
-	elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	setPassword := func(t *testing.T, userID string) api.SetUserPasswordRes {
@@ -239,7 +239,7 @@ func TestCredentialTierCoversTheTarget(t *testing.T) {
 func TestCoverCheckCountsAnInactiveTargetAsAdmin(t *testing.T) {
 	t.Parallel()
 	platform := harness.EnsurePlatformProject(t)
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	adminID := platformUser(t)

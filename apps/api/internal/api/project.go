@@ -23,12 +23,16 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		project *domain.Project
 		err     error
 	)
+	var linkTarget *string
+	if url, ok := req.LinkTarget.Get(); ok {
+		linkTarget = new(string(url))
+	}
 	if person, ok := projectCreator(ctx); ok {
-		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, string(req.TeamID.Or("")), person)
+		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, string(req.TeamID.Or("")), person, linkTarget)
 	} else if req.TeamID.IsSet() {
 		return nil, domain.ErrPermissionDenied().WithMessage("Sign in as an admin of the team to give it a project.")
 	} else {
-		project, err = h.projectService.Create(ctx, req.Name, origins, seedDefaults)
+		project, err = h.projectService.Create(ctx, req.Name, origins, seedDefaults, linkTarget)
 	}
 	if err != nil {
 		return nil, err
@@ -54,6 +58,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		ProjectSecret: projectSecret,
 		PreviewSecret: previewSecret,
 		Origins:       domainOriginsToAPI(project.Origins),
+		LinkTarget:    linkTargetResponse(project),
 		CreatedAt:     project.CreatedAt,
 		TeamID:        optTeamID(project.OwningTeamID),
 	}, nil
@@ -112,6 +117,13 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 			return nil, err
 		}
 		update.PasswordHashPolicy = &policy
+	}
+	if req.LinkTarget.IsSet() {
+		var target *string
+		if url, ok := req.LinkTarget.Get(); ok {
+			target = new(string(url))
+		}
+		update.LinkTarget = &target
 	}
 
 	project, err := h.projectService.Update(ctx, update)
@@ -380,6 +392,16 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 	return svcReq
 }
 
+func linkTargetResponse(project *domain.Project) api.OptNilLinkTarget {
+	target := project.LinkTarget
+	if target == nil {
+		var none api.OptNilLinkTarget
+		none.SetToNull()
+		return none
+	}
+	return api.NewOptNilLinkTarget(api.LinkTarget(*target))
+}
+
 // projectResponse is the project body every item in queryProjects and
 // listMyProjects answers with. getProject and updateProject answer with
 // projectDetailResponse, which carries the same fields.
@@ -389,6 +411,7 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
+		LinkTarget:   linkTargetResponse(project),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
@@ -403,6 +426,7 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
+		LinkTarget:   linkTargetResponse(project),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
@@ -425,7 +449,7 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code, domain.ErrProjectTeamRequired().Code,
-		domain.ErrProjectPasswordHashInvalid().Code:
+		domain.ErrProjectPasswordHashInvalid().Code, domain.ErrProjectLinkTargetInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:
@@ -448,7 +472,7 @@ func originErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrOriginInvalid().Code, domain.ErrOriginPrimaryNotExact().Code,
 		domain.ErrOriginUnbounded().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrOriginKindConflict().Code:
+	case domain.ErrOriginKindConflict().Code, domain.ErrOriginUsedByLinkTarget().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)
