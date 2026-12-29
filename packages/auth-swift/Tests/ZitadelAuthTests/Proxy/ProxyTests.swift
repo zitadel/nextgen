@@ -168,7 +168,7 @@ private func readsHeadersThatAre(_ name: String, _ trust: Bool, _ host: String, 
     #expect(world.sent("x-forwarded-host") == host && world.sent("x-forwarded-proto") == proto)
 }
 
-@Test(arguments: [
+@Test("sends the chain: $name", arguments: [
     Vector(
         id: "not trusted",
         value: [
