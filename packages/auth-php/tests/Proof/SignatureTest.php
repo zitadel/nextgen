@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelSecret;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelProofInvalidException;
 use Zitadel\Auth\Failure\ZitadelProofRepeatedException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -304,6 +305,7 @@ final class SignatureTest extends TestCase
             self::assertRefused($checker, new ServerRequest('GET', 'https://api.test/'), $claims, 'unsigned');
         }];
         foreach ([
+            'a name twice in one case' => [['x-a', 'x-a'], 1],
             'a repeated name' => [['x-a', 'X-A'], 1],
             'more than 32 names' => [array_map(static fn(int $i): string => 'x-' . $i, range(1, 29)), 1],
             'more than 64 KiB of data' => [['x-a'], 70_000],
@@ -333,6 +335,46 @@ final class SignatureTest extends TestCase
             self::assertSame('api.test', $public->getHeaderLine('Host'));
             self::assertSame([], self::checker($signer, $clock)->check($public, new ZitadelClaims([])));
         }];
+        yield 'refuses a body that was added to a signed request' => [static function (): void {
+            $clock = new ZitadelFixedClock();
+            $signer = self::signer();
+            $sender = new ZitadelHttpSignatureSender($signer, 'agent-order', $clock);
+            $signed = self::server($sender->prove(new ServerRequest('POST', 'https://api.test/a'), null));
+            $added = new ServerRequest('POST', (string) $signed->getUri(), $signed->getHeaders(), 'x');
+
+            self::assertRefused(self::checker($signer, $clock), $added, new ZitadelClaims([]), 'added body');
+        }];
+        yield 'refuses a body over 1 MiB' => [static function (): void {
+            $clock = new ZitadelFixedClock();
+            $signer = self::signer();
+            $sender = new ZitadelHttpSignatureSender($signer, 'agent-order', $clock);
+            $signed = $sender->prove(new ServerRequest('POST', 'https://api.test/a', [], str_repeat('x', (1 << 20) + 1)), new ZitadelAccessToken('t'), 'n');
+
+            self::assertRefused(self::checker($signer, $clock), self::server($signed), new ZitadelClaims([]), 'large body');
+        }];
+        yield 'needs a key' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelHttpSignatureChecker([], new ZitadelFixedClock(), new ZitadelReplayGuard(new ZitadelMemoryCache()));
+        }];
+        yield 'does not sign more than 64 KiB' => [static function (self $t): void {
+            $sender = new ZitadelHttpSignatureSender(self::signer(), 'agent-order', new ZitadelFixedClock());
+            $t->expectException(ZitadelProofInvalidException::class);
+            $sender->prove(new ServerRequest('GET', 'https://api.test/' . str_repeat('a', 65_536)), null);
+        }];
+        foreach ([
+            'a fraction of the time' => static fn(int $at): string => $at . '.0',
+            'an exponent of the time' => static fn(int $at): string => $at . 'e0',
+            'a sign of the time' => static fn(int $at): string => '+' . $at,
+            'a hex time' => static fn(int $at): string => '0x' . dechex($at),
+        ] as $name => $format) {
+            yield 'refuses ' . $name => [static function () use ($format): void {
+                $clock = new ZitadelFixedClock();
+                $signer = self::signer();
+                $request = self::covering($signer, $clock, [], '', '', $format($clock->now()->getTimestamp()));
+
+                self::assertRefused(self::checker($signer, $clock), $request, new ZitadelClaims([]), 'created');
+            }];
+        }
         yield 'refuses a quoted time of creation' => [static function (): void {
             $clock = new ZitadelFixedClock();
             $signer = self::signer();
@@ -690,14 +732,14 @@ final class SignatureTest extends TestCase
      *
      * @param list<string> $names
      */
-    private static function covering(ZitadelPemSigner $signer, ZitadelFixedClock $clock, array $names, string $value, string $quote = ''): ServerRequest
+    private static function covering(ZitadelPemSigner $signer, ZitadelFixedClock $clock, array $names, string $value, string $quote = '', ?string $created = null): ServerRequest
     {
         $request = new ServerRequest('GET', 'https://api.test/a');
         foreach ($names as $name) {
             $request = $request->withHeader($name, $value);
         }
         $all = ['@method', '@authority', '@path', '@query', ...$names];
-        $parameters = '("' . implode('" "', $all) . '");created=' . $quote . $clock->now()->getTimestamp() . $quote;
+        $parameters = '("' . implode('" "', $all) . '");created=' . $quote . ($created ?? (string) $clock->now()->getTimestamp()) . $quote;
         // Built by hand, because the library builds no data that is too long.
         $base = '';
         foreach ($all as $name) {
