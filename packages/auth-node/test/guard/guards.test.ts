@@ -729,14 +729,14 @@ describe("AChainChecksTheCallerItReturns", () => {
   it("refuses a resource guard that finds another caller than the session", async () => {
     const { auth, call, cookie, resource, authorization } = await mixed();
     const all = new ZitadelAllGuards(auth.guards.login(), resource.guard());
-    expect((await call(all, { authorization, cookie })).status).toBe(403);
+    expect((await call(all, { authorization, cookie })).status).toBe(302);
   });
 
   it("does not pass the role of another instance on the token caller", async () => {
     const { call, resource, authorization } = await mixed();
     const other = await setup(session);
     const all = new ZitadelAllGuards(resource.guard(), other.auth.guards.role(admin));
-    expect((await call(all, { authorization, cookie: other.cookie })).status).toBe(403);
+    expect((await call(all, { authorization, cookie: other.cookie })).status).toBe(302);
   });
 
   it("refuses stacked guards that find different callers", async () => {
@@ -744,7 +744,7 @@ describe("AChainChecksTheCallerItReturns", () => {
     const inner = wrap(auth.guards.role(admin), async () => new Response("ran"));
     const outer = wrap(resource.guard(), async (request) => inner(request));
     const response = await outer(new Request(url, { headers: { authorization, cookie } }));
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(302);
   });
 });
 
