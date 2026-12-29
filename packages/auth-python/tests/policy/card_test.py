@@ -2,7 +2,7 @@ import json
 
 import pytest
 from helpers import code_of
-from mcp.shared.version import SUPPORTED_PROTOCOL_VERSIONS
+from mcp.types.version import SUPPORTED_PROTOCOL_VERSIONS
 
 from zitadel_auth.policy.card import PROTOCOL_VERSIONS, ZitadelServerCard, ai_catalog, server_card
 from zitadel_auth.port.transport import Request
@@ -19,6 +19,8 @@ def test_DescribesTheEndpointAndNothingAboutItsTools() -> None:
     assert (body["name"], body["version"], body["description"]) == ("todos", "1", "Lists")
     assert body["remotes"][0]["type"] == "streamable-http"
     assert body["remotes"][0]["url"] == _URL and "title" not in body
+    assert body["remotes"][0]["supportedProtocolVersions"] == list(PROTOCOL_VERSIONS)
+    assert set(body) == {"name", "version", "description", "remotes"}
 
 
 def test_NamesVersionsThatTheSDKServes() -> None:
