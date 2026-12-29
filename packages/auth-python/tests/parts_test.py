@@ -10,7 +10,7 @@ from zitadel_auth.parts import create_parts
 _CONFIG = ZitadelAuthConfig(issuer="https://id.example.com", client_id="app")
 
 
-def test_PartsHaveDefaultsAndADecoratorSeesThem() -> None:
+def test_FillsEveryPartWithADefault() -> None:
     parts = create_parts(_CONFIG, ZitadelAuthOptions())
     assert parts.services.locker is not None and parts.services.cache is not None
     assert parts.credential is not None and parts.dialect is not None
@@ -23,7 +23,7 @@ class _Credential:
         return request
 
 
-def test_PartsUseTheCredentialThatAnOptionNames() -> None:
+def test_UsesThePartThatAnOptionNames() -> None:
     credential = _Credential()
     auth = ZitadelAuth(_CONFIG, ZitadelAuthOptions(credential=credential))
     assert auth.credential is credential

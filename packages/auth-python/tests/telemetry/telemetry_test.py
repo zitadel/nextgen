@@ -1,7 +1,7 @@
 from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe, server
 
 
-def test_MetricNames() -> None:
+def test_NamesSevenDifferentMetricsOfTheLibrary() -> None:
     names = [
         value
         for name, value in vars(ZitadelAttributes).items()
