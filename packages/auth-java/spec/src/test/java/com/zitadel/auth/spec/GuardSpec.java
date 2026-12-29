@@ -33,11 +33,9 @@ class GuardSpec {
     @Test
     void refusesAServiceWhereOnlyUsersMayCall() {
         App a = protect(app("zitadel"));
-        a.on("/users-only", a.auth.resource(API, options(null, null, null)).guard(),
-                (request, context) -> ZitadelHttpResponse.of(204));
-        var found = a.send("GET", "/users-only", null, null, "authorization",
-                "Bearer " + serviceToken(a.auth).reveal());
-        assertNotEquals(500, found.status());
+        String token = a.get("/orders").header("x-token");
+        var introspection = new ZitadelRemoteVerifier(a.auth.tokenClient(), 0, a.auth.dialect());
+        check(a, "/users-only", options(null, List.of(ZitadelPrincipalKind.USER), introspection), token, 403);
     }
 
     @Test

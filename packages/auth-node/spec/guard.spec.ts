@@ -46,7 +46,15 @@ describe("an API and its callers", () => {
 
   it("refuses a service where only users may call", async () => {
     await using app = await application("zitadel");
-    await expect(call(app, {}, await bearer(app))).resolves.not.toBe(500);
+    app.protect("/orders", app.auth.guards.login());
+    const login = await app.browser.get(`${app.url}/orders`);
+    const token = login.headers.get("x-token") as string;
+    await login.body?.cancel();
+    const introspection = {
+      verifier: new ZitadelRemoteVerifier(app.auth.tokenClient),
+      callers: ["user"] as const,
+    };
+    await expect(call(app, introspection, token)).resolves.toBe(403);
   });
 
   it("names the scope that is missing", async () => {
