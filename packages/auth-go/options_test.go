@@ -4,6 +4,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"errors"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/proof"
@@ -53,9 +54,18 @@ func TestDPoPNeedsAKeyThatItCanUse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs256, err := jose.FromCryptoSigner(rsaKey, jose.RS256, "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, options := range map[string][]auth.ZitadelOption{
 		"no key":     {auth.WithDPoP(nil)},
 		"ES384":      {auth.WithDPoP(signer(elliptic.P384(), jose.ES384))},
+		"RS256":      {auth.WithDPoP(rs256)},
 		"two proofs": {auth.WithDPoP(good), auth.WithProofSender(sender)},
 	} {
 		if _, err := auth.New(cfg, options...); !errors.Is(err, auth.ErrConfigInvalid) {
