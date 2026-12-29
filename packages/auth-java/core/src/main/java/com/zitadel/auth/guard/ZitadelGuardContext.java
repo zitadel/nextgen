@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
+import com.zitadel.auth.identifier.ZitadelUserId;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.session.ZitadelOpenedSession;
 import com.zitadel.auth.session.ZitadelSessions;
@@ -31,6 +32,7 @@ public final class ZitadelGuardContext {
     boolean checked;
     private boolean recording;
     private ZitadelPrincipal approved;
+    private ZitadelUserId user;
     private final List<Object> approvers = new ArrayList<>();
 
     /**
@@ -39,9 +41,13 @@ public final class ZitadelGuardContext {
      */
     public ZitadelGuardResult approve(ZitadelGuard guard, ZitadelGuardResult result) {
         ZitadelGuardResult checked = ZitadelChained.onCaller(approved, result);
+        if (user != null && checked instanceof ZitadelProceed proceed && proceed.principal() != null
+                && !proceed.principal().id().equals(user)) {
+            return ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING);
+        }
         if (checked instanceof ZitadelProceed proceed && proceed.principal() != null) {
             approved = proceed.principal();
-            approvers.add(ZitadelChained.ownerOf(guard));
+            approvers.add(guard instanceof ZitadelAllGuards && owner != null ? owner : ZitadelChained.ownerOf(guard));
         }
         return checked;
     }
@@ -52,7 +58,13 @@ public final class ZitadelGuardContext {
      */
     public boolean claim(ZitadelPrincipal found, ZitadelUserSession of) {
         if (approved == null) {
+            if (user != null && of != null && !user.equals(of.userId())) {
+                return false;
+            }
             approved = found;
+            if (found == null && of != null) {
+                user = of.userId();
+            }
             return true;
         }
         if (found != null) {
