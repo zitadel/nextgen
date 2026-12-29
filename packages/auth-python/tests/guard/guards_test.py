@@ -877,3 +877,10 @@ def test_DoesNotReuseTheCallerOfThisInstanceOnARejectGuardOfAnother() -> None:
     request = Request(f"{_API}/orders", "GET", Headers({"cookie": cookie}))
     chain = ZitadelAllGuards(auth.guards.reject(), other.guards.reject())
     assert _named(chain, request).status == 401
+
+
+def test_RefusesAGuardThatFindsAnotherCaller() -> None:
+    first = ZitadelV4Dialect().principal({"sub": "a"})
+    second = ZitadelV4Dialect().principal({"sub": "b"})
+    chain = ZitadelAllGuards(_Found(_parts(), first), _Found(_parts(), second))
+    assert _serve(chain, get("/")).status == 403
