@@ -70,79 +70,27 @@ def _q(id: str = "1") -> ZitadelEvaluation:
     return ZitadelEvaluation(ZitadelEntity("identity", "a:b"), "read", ZitadelEntity("list", id))
 
 
-def test_EvaluateFailsClosed() -> None:
-    for reply in (
-        Response(500),
-        Response(302, Headers({"location": "https://evil.example"})),
-        answer({"decision": "true"}),
-        answer({}),
-        Response(200, Headers(), b"not json"),
-    ):
-        decider, _ = _setup(lambda r, reply=reply: reply)
-        assert code_of(lambda: decider.evaluate([_q()])) is not None
-
-
-def test_EvaluateAllAsksForEveryAnswer() -> None:
-    decider, sent = _setup(lambda r: answer({"evaluations": [{"decision": False}]}))
-    assert code_of(lambda: decider.evaluate_all([_q("1"), _q("2")])) == "server_unavailable"
-    assert json.loads(sent[0].body)["options"]["evaluations_semantic"] == "execute_all"
-    decider, _ = _setup(lambda r: answer({"evaluations": [{"decision": False}]}))
-    assert [a.allowed for a in decider.evaluate([_q("1"), _q("2")])] == [False, False]
-
-
-def test_DecideAsksForEveryAnswerAndFindsTheDecisionPoint() -> None:
-    document = {
-        "policy_decision_point": _PDP,
-        "access_evaluation_endpoint": f"{_PDP}/one",
-        "access_evaluations_endpoint": f"{_PDP}/many",
-    }
-    both = {"evaluations": [{"decision": True}, {"decision": False}]}
-    decider, sent = _setup(
-        lambda r: answer(document if ".well-known" in r.url else both), endpoint=None
-    )
-    ada = ZitadelV4Dialect().principal({"sub": "ada"}, None)
-    questions = [
-        ZitadelQuestion(ada, ZitadelAction("read"), ZitadelObjectRef("list", i)) for i in ("1", "2")
-    ]
-    assert [a.allowed for a in decider.decide(questions)] == [True, False]
-    assert sent[-1].url == f"{_PDP}/many"
-
-
-def test_DiscoveryOfTheDecisionPoint() -> None:
-    for document in (
-        {"policy_decision_point": "https://other.example"},
-        {"policy_decision_point": _PDP, "access_evaluation_endpoint": "http://plain.example"},
-    ):
-        decider, _ = _setup(lambda r, d=document: answer(d), endpoint=None)
-        assert code_of(lambda: decider.evaluate([_q()])) == "config_invalid"
-
-
-def test_AnAnswerThatIsTooLongIsNoAnswer() -> None:
-    long = Response(200, Headers(), b'{"decision":true,"x":"' + b"a" * (1 << 20) + b'"}')
-    decider, _ = _setup(lambda r: long)
-    assert code_of(lambda: decider.evaluate([_q()])) == "server_unavailable"
-
-
-def test_ABoundTokenGoesWithAProof() -> None:
-    signer = fake_signer()
-    proof = ZitadelDPoPSender(signer)
-
-    class Source:
-        def __init__(self) -> None:
-            self.proof = proof
-
-        def token(self) -> ZitadelAccessToken:
-            return ZitadelAccessToken("bound")
-
-    decider, sent = _setup(lambda r: answer({"decision": True}), token_source=Source())
-    assert decider.evaluate([_q()])[0].allowed
-    assert sent[0].headers.get("authorization") == "DPoP bound"
-    assert sent[0].headers.get("dpop")
-
-
 def _asked(*objects: ZitadelObjectRef | None) -> list[ZitadelQuestion]:
     ada = ZitadelV4Dialect().principal({"sub": "ada"}, None)
     return [ZitadelQuestion(ada, ZitadelAction("read"), item) for item in objects]
+
+
+def test_AsksOneQuestionAndReadsTheDecision() -> None:
+    decider, sent = _setup(lambda r: answer({"decision": True}))
+    assert [a.allowed for a in decider.evaluate([_q()])] == [True]
+    assert sent[0].url == f"{_PDP}/access/v1/evaluation"
+
+
+def test_AsksSeveralQuestionsInOneCall() -> None:
+    decider, sent = _setup(lambda r: answer({"evaluations": [{"decision": True}, {"decision": False}]}))
+    assert [a.allowed for a in decider.evaluate([_q("1"), _q("2")])] == [True, False]
+    assert sent[0].url == f"{_PDP}/access/v1/evaluations"
+
+
+def test_EncodesIDsForOpenFGA() -> None:
+    decider, sent = _setup(lambda r: answer({"decision": False}), id_encoding="openfga")
+    decider.evaluate([ZitadelEvaluation(ZitadelEntity("identity", "u:1"), "read", ZitadelEntity("doc", "1"))])
+    assert json.loads(sent[0].body)["subject"] == {"type": "identity", "id": "u%3A1"}
 
 
 def test_AsksOneByOneWhereTheServerHasNoPluralAddress() -> None:
@@ -176,21 +124,99 @@ def test_ReadsAYesAndThenANoAsARefusalOfTheRest() -> None:
     assert [a.allowed for a in decided] == [True, False, False]
 
 
-def test_LimitsTheNumberOfQuestions() -> None:
+def test_FailsOnAnythingButABooleanDecision() -> None:
+    decider, _ = _setup(lambda r: answer({"evaluations": [{"decision": "true"}, {"decision": True}]}))
+    assert code_of(lambda: decider.evaluate([_q(), _q()])) == "server_unavailable"
+
+
+@pytest.mark.parametrize("body", [{"evaluations": []}, "x"], ids=["an empty list", "a text"])
+def test_FailsOnTheAnswer(body: Any) -> None:
+    decider, _ = _setup(lambda r: answer(body))
+    assert code_of(lambda: decider.evaluate([_q(), _q()])) is not None
+
+
+def test_LimitsTheNumberOfQuestionsAndRequiresHTTPS() -> None:
     decider, _ = _setup(lambda r: answer({}), max_evaluations=1)
     assert code_of(lambda: decider.evaluate([_q("1"), _q("2")])) == "config_invalid"
-
-
-def test_RequiresAnHTTPSEndpoint() -> None:
     with pytest.raises(ZitadelAuthError) as raised:
         _setup(lambda r: answer({}), endpoint="http://pdp.example")
     assert raised.value.setting == "endpoint"
 
 
 @pytest.mark.parametrize(
+    "reply",
+    [
+        Response(500, Headers(), b"{}"),
+        Response(302),
+        Response(201, Headers(), b'{"decision":true}'),
+        answer({}),
+        answer({"decision": "true"}),
+        Response(200, Headers(), b"yes"),
+    ],
+    ids=["status 500", "a redirect", "status 201", "no decision", "a text as the decision", "not JSON"],
+)
+def test_FailsClosedFor(reply: Response) -> None:
+    decider, _ = _setup(lambda r: reply)
+    assert code_of(lambda: decider.evaluate([_q()])) is not None
+
+
+def test_TakesAShortAnswerThatEndsWithANoOnlyForMCPCalls() -> None:
+    decider, sent = _setup(lambda r: answer({"evaluations": [{"decision": False}]}))
+    assert [a.allowed for a in decider.evaluate([_q("1"), _q("2")])] == [False, False]
+    assert json.loads(sent[0].body)["options"] == {"evaluations_semantic": "deny_on_first_deny"}
+
+
+@pytest.mark.parametrize(
+    "issuer",
+    [
+        "https://a.example",
+        "https://a.example/",
+        "https://a.example/tenant1",
+        "https://a.example/tenant1/",
+    ],
+)
+def test_FindsTheEndpointsOf(issuer: str) -> None:
+    document = {
+        "policy_decision_point": issuer,
+        "access_evaluation_endpoint": f"{_PDP}/v1/one",
+    }
+    sent: list[Request] = []
+
+    def transport(request: Request, timeout: float) -> Response:
+        sent.append(request)
+        if ".well-known" in request.url:
+            return answer(document)
+        return answer({"decision": True})
+
+    source = ZitadelAuthZenSource(issuer=issuer, transport=transport, timeout=1.0)
+    decider = ZitadelAuthZenDecider(source, ZitadelAuthZenConfig())
+    decider.evaluate([_q()])
+    decider.evaluate([_q("1"), _q("2")])
+    address = "https://a.example/.well-known/authzen-configuration"
+    if "tenant1" in issuer:
+        address += "/tenant1"
+    assert [request.url for request in sent] == [address, f"{_PDP}/v1/one", f"{_PDP}/v1/one", f"{_PDP}/v1/one"]
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        {"policy_decision_point": "https://other.example", "access_evaluation_endpoint": f"{_PDP}/one"},
+        {"policy_decision_point": _PDP},
+        {"policy_decision_point": _PDP, "access_evaluation_endpoint": "http://plain.example"},
+    ],
+    ids=["another point", "no endpoint", "a plain endpoint"],
+)
+def test_RefusesTheMetadata(document: dict[str, str]) -> None:
+    decider, sent = _setup(lambda r: answer(document), endpoint=None)
+    assert code_of(lambda: decider.evaluate([_q()])) == "config_invalid"
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize(
     "address", ["http://localhost:x@evil.example.com", "https://a@pdp.example"]
 )
-def test_RefusesTheEndpointWithUserInformationOrPlainHTTP(address: str) -> None:
+def test_RefusesTheEndpoint(address: str) -> None:
     with pytest.raises(ZitadelAuthError) as raised:
         _setup(lambda r: answer({}), endpoint=address)
     assert raised.value.setting == "endpoint"
@@ -219,20 +245,77 @@ def test_FailsWithoutADecisionPoint() -> None:
     assert code_of(lambda: decider.evaluate([_q()])) == "config_invalid"
 
 
-def test_DiscoveryRefusesMetadataWithoutAnEvaluationEndpoint() -> None:
-    decider, sent = _setup(lambda r: answer({"policy_decision_point": _PDP}), endpoint=None)
-    assert code_of(lambda: decider.evaluate([_q()])) == "config_invalid"
-    assert len(sent) == 1
-
-
 @pytest.mark.parametrize(
     "body",
     [
         b'{"decision":true}{"decision":false}',
+        b'{"decision":true,"context":"' + b"a" * (2 << 20) + b'"}',
         b'{"decision":true}' + b" " * (2 << 20) + b"x",
     ],
-    ids=["more after the answer", "cut off"],
+    ids=["more after the answer", "too large", "cut off"],
 )
-def test_RefusesAnAnswerThatIsNotOneDocument(body: bytes) -> None:
+def test_RefusesAnAnswerThatIs(body: bytes) -> None:
     decider, _ = _setup(lambda r: Response(200, Headers(), body))
     assert code_of(lambda: decider.evaluate([_q()])) == "server_unavailable"
+
+
+def test_AsksForEveryAnswer() -> None:
+    decider, sent = _setup(lambda r: answer({"evaluations": [{"decision": True}, {"decision": False}]}))
+    assert [a.allowed for a in decider.evaluate_all([_q("1"), _q("2")])] == [True, False]
+    assert json.loads(sent[0].body)["options"] == {"evaluations_semantic": "execute_all"}
+
+
+def test_AsksForEveryAnswerOfADecision() -> None:
+    document = {
+        "policy_decision_point": _PDP,
+        "access_evaluation_endpoint": f"{_PDP}/one",
+        "access_evaluations_endpoint": f"{_PDP}/many",
+    }
+    both = {"evaluations": [{"decision": True}, {"decision": False}]}
+    decider, sent = _setup(
+        lambda r: answer(document if ".well-known" in r.url else both), endpoint=None
+    )
+    ada = ZitadelV4Dialect().principal({"sub": "ada"}, None)
+    questions = [
+        ZitadelQuestion(ada, ZitadelAction("read"), ZitadelObjectRef("list", i)) for i in ("1", "2")
+    ]
+    assert [a.allowed for a in decider.decide(questions)] == [True, False]
+    assert sent[-1].url == f"{_PDP}/many"
+    assert json.loads(sent[-1].body)["options"] == {"evaluations_semantic": "execute_all"}
+
+
+def test_SendsTheDPoPSchemeAndAProof() -> None:
+    signer = fake_signer()
+    proof = ZitadelDPoPSender(signer)
+
+    class Source:
+        def __init__(self) -> None:
+            self.proof = proof
+
+        def token(self) -> ZitadelAccessToken:
+            return ZitadelAccessToken("bound")
+
+    decider, sent = _setup(lambda r: answer({"decision": True}), token_source=Source())
+    assert decider.evaluate([_q()])[0].allowed
+    assert sent[0].headers.get("authorization") == "DPoP bound"
+    assert sent[0].headers.get("dpop")
+
+
+def test_EvaluateFailsClosed() -> None:
+    for reply in (
+        Response(500),
+        Response(302, Headers({"location": "https://evil.example"})),
+        answer({"decision": "true"}),
+        answer({}),
+        Response(200, Headers(), b"not json"),
+    ):
+        decider, _ = _setup(lambda r, reply=reply: reply)
+        assert code_of(lambda: decider.evaluate([_q()])) is not None
+
+
+def test_EvaluateAllAsksForEveryAnswer() -> None:
+    decider, sent = _setup(lambda r: answer({"evaluations": [{"decision": False}]}))
+    assert code_of(lambda: decider.evaluate_all([_q("1"), _q("2")])) == "server_unavailable"
+    assert json.loads(sent[0].body)["options"]["evaluations_semantic"] == "execute_all"
+    decider, _ = _setup(lambda r: answer({"evaluations": [{"decision": False}]}))
+    assert [a.allowed for a in decider.evaluate([_q("1"), _q("2")])] == [False, False]

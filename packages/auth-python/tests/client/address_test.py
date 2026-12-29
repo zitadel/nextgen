@@ -110,19 +110,63 @@ def _an_event_stream_releases_its_socket(port: int, monkeypatch: pytest.MonkeyPa
         gc.enable()
 
 
+@pytest.mark.parametrize("address", _ADDRESSES["private"])
+def test_RefusesTheSharedAddress(address: str) -> None:
+    assert is_private_address(address)
+
+
+@pytest.mark.parametrize("address", _ADDRESSES["public"])
+def test_AllowsTheSharedAddress(address: str) -> None:
+    assert not is_private_address(address)
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "10.1.2.3", "169.254.169.254", "::1", "fd00::1", "::ffff:7f00:1"])
+def test_Refuses(address: str) -> None:
+    assert is_private_address(address)
+
+
 @pytest.mark.parametrize(
     "address",
-    ["::7f00:1", "0:0:0:0:0:ffff:127.0.0.1", "fe80::1%en0", "not an address"],
+    [
+        "::7f00:1",
+        "0:0:0:0:0:ffff:127.0.0.1",
+        "64:ff9b::7f00:1",
+        "64:ff9b:1::a00:1",
+        "2002:7f00:1::",
+        "2001:0:4136:e378::1",
+        "2001:db8::1",
+        "3fff::1",
+        "fec0::1",
+        "ff02::1",
+        "100::1",
+        "192.0.0.192",
+        "192.0.2.1",
+        "192.88.99.1",
+        "198.18.0.1",
+        "198.19.255.255",
+        "198.51.100.1",
+        "203.0.113.1",
+        "224.0.0.1",
+        "240.0.0.1",
+        "255.255.255.255",
+        "not an address",
+        "fe80::1%en0",
+    ],
 )
 def test_RefusesTheSpecialAddress(address: str) -> None:
     assert is_private_address(address)
 
 
-def test_ResolveHostGivesTheAddressesOfAHost() -> None:
+@pytest.mark.parametrize("address", ["93.184.216.34", "172.32.0.1", "2606:4700::1111"])
+def test_Takes(address: str) -> None:
+    assert not is_private_address(address)
+
+
+def test_GivesTheAddressesOfAHost() -> None:
     assert resolve_host("127.0.0.1") == ["127.0.0.1"]
 
 
-def test_CheckedTransportRefusesAPrivateAddressAndSendsNothing() -> None:
+def test_RefusesThePrivateAddressAtConnectTimeAndSendsNothing() -> None:
     listener = socket.create_server(("127.0.0.1", 0))
     try:
         port = listener.getsockname()[1]
@@ -139,10 +183,6 @@ def test_CheckedTransportRefusesAPrivateAddressAndSendsNothing() -> None:
 
 
 def test_OnlyPublicAddressesAreDialed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    for address in _ADDRESSES["private"]:
-        assert is_private_address(address), address
-    for address in _ADDRESSES["public"]:
-        assert not is_private_address(address), address
     # The connection goes to the checked address, with the TLS name and Host of the server.
     cert, key = _certificate(tmp_path)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

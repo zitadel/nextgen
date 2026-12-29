@@ -15,9 +15,11 @@ from zitadel_auth.telemetry.telemetry import observe, subscribe_cache, subscribe
 from zitadel_auth.testkit.fakes import ZitadelFixedClock
 
 
-def test_WithDefaults() -> None:
+def test_FillsTheDefaultsAndFreezesTheResult() -> None:
     services = create_services()
     assert services.timeout == 10.0 and services.clock.now() > 0 and len(services.random(8)) == 8
+    with pytest.raises(FrozenInstanceError):
+        setattr(services, "timeout", 1.0)
 
 
 def test_CreateServicesFreezesTheResult() -> None:
@@ -27,7 +29,7 @@ def test_CreateServicesFreezesTheResult() -> None:
         setattr(services, name, 1.0)
 
 
-def test_CreateServicesKeepsWhatWasPassed() -> None:
+def test_KeepsWhatWasPassed() -> None:
     def transport(request: Request, timeout: float) -> Response:
         return Response(200, Headers(), b"")
 
@@ -38,7 +40,7 @@ def test_CreateServicesKeepsWhatWasPassed() -> None:
     assert services.clock is clock and services.locker is locker and services.timeout == 1.0
 
 
-def test_MemoryCacheExpires() -> None:
+def test_ExpiresAnEntry() -> None:
     clock = ZitadelFixedClock()
     cache = ZitadelMemoryCache(clock=clock)
     cache.put("k", "v", 10)
@@ -48,9 +50,19 @@ def test_MemoryCacheExpires() -> None:
     assert cache.get("k") is None
 
 
-def test_MemoryCacheAddIfAbsent() -> None:
-    cache = ZitadelMemoryCache()
+def test_AddsOnlyIfAbsent() -> None:
+    clock = ZitadelFixedClock()
+    cache = ZitadelMemoryCache(clock=clock)
     assert cache.add_if_absent("k", 10) and not cache.add_if_absent("k", 10)
+    clock.advance(11)
+    assert cache.add_if_absent("k", 10)
+
+
+def test_NeverEvictsAMarkerToMakeRoomForAValue() -> None:
+    cache = ZitadelMemoryCache(max_entries=1)
+    cache.add_if_absent("used", 10)
+    assert code_of(lambda: cache.put("b", "2", 10)) == "store_unavailable"
+    assert cache.add_if_absent("used", 10) is False
 
 
 def test_MemoryCacheRefusesWhenFull() -> None:
@@ -69,7 +81,7 @@ def test_MemoryCacheAddsAgainAfterExpiry() -> None:
     assert cache.add_if_absent("k", 10)
 
 
-def test_MemoryCachePutDropsTheOldestValueWhenFull() -> None:
+def test_DropsTheOldestEntryOnPutButFailsClosedOnAdd() -> None:
     cache = ZitadelMemoryCache(max_entries=1)
     cache.put("a", "1", 10)
     assert code_of(lambda: cache.add_if_absent("b", 10)) == "store_unavailable"
@@ -78,7 +90,7 @@ def test_MemoryCachePutDropsTheOldestValueWhenFull() -> None:
     assert cache.get("b") == "2"
 
 
-def test_MemoryCacheFreesExpiredEntriesBeforeItRefuses() -> None:
+def test_FreesExpiredEntriesBeforeItRefuses() -> None:
     clock = ZitadelFixedClock()
     cache = ZitadelMemoryCache(max_entries=1, clock=clock)
     assert cache.add_if_absent("a", 1)
@@ -86,13 +98,11 @@ def test_MemoryCacheFreesExpiredEntriesBeforeItRefuses() -> None:
     assert cache.add_if_absent("b", 1)
 
 
-def test_MemoryCacheRefusesABadSize() -> None:
+def test_RefusesABadSize() -> None:
     assert code_of(lambda: ZitadelMemoryCache(max_entries=0)) == "config_invalid"
 
 
-def test_MemoryCacheLimitsAnOwner_refuses_a_new_key_at_the_limit_and_still_finds_a_used_one() -> (
-    None
-):
+def test_RefusesANewKeyAtTheLimitAndStillFindsAUsedOne() -> None:
     cache = ZitadelMemoryCache()
     quota = ZitadelQuota("alice", 2)
     assert cache.add_within_limit("a", 10, quota) == "added"
@@ -101,13 +111,13 @@ def test_MemoryCacheLimitsAnOwner_refuses_a_new_key_at_the_limit_and_still_finds
     assert cache.add_within_limit("a", 10, quota) == "present"
 
 
-def test_MemoryCacheLimitsAnOwner_does_not_limit_another_owner() -> None:
+def test_DoesNotLimitAnotherOwner() -> None:
     cache = ZitadelMemoryCache()
     cache.add_within_limit("a", 10, ZitadelQuota("alice", 1))
     assert cache.add_within_limit("b", 10, ZitadelQuota("bob", 1)) == "added"
 
 
-def test_MemoryCacheLimitsAnOwner_frees_room_as_keys_expire() -> None:
+def test_FreesRoomAsKeysExpire() -> None:
     clock = ZitadelFixedClock()
     cache = ZitadelMemoryCache(clock=clock)
     quota = ZitadelQuota("alice", 2)
@@ -120,7 +130,7 @@ def test_MemoryCacheLimitsAnOwner_frees_room_as_keys_expire() -> None:
     assert cache.add_within_limit("d", 10, quota) == "added"
 
 
-def test_MemoryCacheLimitsAnOwner_fails_closed_when_the_whole_cache_is_full() -> None:
+def test_FailsClosedWhenTheWholeCacheIsFull() -> None:
     cache = ZitadelMemoryCache(max_entries=1)
     quota = ZitadelQuota("alice", 2)
     cache.add_within_limit("a", 10, quota)
@@ -146,7 +156,7 @@ def _take(locker: ZitadelMemoryLocker, wait: float) -> None:
         pass
 
 
-def test_MemoryLockerRunsOneAtATime() -> None:
+def test_RunsOneJobAtATimeForAKey() -> None:
     locker = ZitadelMemoryLocker()
     order: list[str] = []
     with locker.lock("k", lease_seconds=1, wait_seconds=1):
@@ -157,14 +167,14 @@ def test_MemoryLockerRunsOneAtATime() -> None:
     assert order == ["first", "second"]
 
 
-def test_MemoryLockerWaiterGivesUp() -> None:
+def test_GivesTryAgainWhenTheWaitRunsOut() -> None:
     locker = ZitadelMemoryLocker()
     with locker.lock("k", lease_seconds=1, wait_seconds=1):
         assert code_of(lambda: _take(locker, 0.01)) == "try_again"
     _take(locker, 0.01)
 
 
-def test_MemoryLockerReleasesTheLockWhenAJobFails() -> None:
+def test_ReleasesTheLockWhenAJobFails() -> None:
     locker = ZitadelMemoryLocker()
     with (
         pytest.raises(RuntimeError, match="boom"),
@@ -177,7 +187,7 @@ def test_MemoryLockerReleasesTheLockWhenAJobFails() -> None:
     assert ran
 
 
-def test_MemoryLockerRunsFiftyJobsOfOneKey() -> None:
+def test_RunsFiftyJobsOfOneKey() -> None:
     locker = ZitadelMemoryLocker()
     count = 0
 
@@ -194,7 +204,7 @@ def test_MemoryLockerRunsFiftyJobsOfOneKey() -> None:
     assert count == 50
 
 
-def test_MemoryLockerKeepsTheLockAfterAWaiterTimesOut() -> None:
+def test_KeepsTheLockAfterAWaiterGivesUpOnTimeout() -> None:
     locker = ZitadelMemoryLocker()
     order: list[str] = []
     with locker.lock("k", lease_seconds=1, wait_seconds=1):
@@ -206,12 +216,12 @@ def test_MemoryLockerKeepsTheLockAfterAWaiterTimesOut() -> None:
     assert order == ["later"]
 
 
-def test_ObserveRunsTheWorkWhenNothingListens() -> None:
+def test_RunsTheWorkUnchangedWhenNothingListens() -> None:
     with observe("zitadel.none", {"a": 1}) as seen:
         assert seen["a"] == 1
 
 
-def test_Observe() -> None:
+def test_PublishesTheOperationToAListener() -> None:
     seen: list[str] = []
 
     class Listener:

@@ -16,5 +16,5 @@ _SERVER = ZitadelServerMetadata(
     ),
     ids=lambda c: c.name,
 )
-def test_FixedRegistration(case) -> None:
+def test_Name(case) -> None:
     case.run()

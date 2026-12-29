@@ -121,50 +121,84 @@ def _refused(verifier: ZitadelWebhookVerifier, request: Request) -> bool:
     return False
 
 
-def test_Verify() -> None:
+def test_ReturnsTheSignedBody() -> None:
     clock = Clock(_NOW)
-    verifier = _verifier(clock, body_limit=20, replay=_replay(clock))
+    verifier = _verifier(clock, replay=_replay(clock))
     good = _call("signing", '{"a":1}')
     assert verifier.verify(good) == b'{"a":1}' and good.body == b'{"a":1}'
-    tampered = _call("signing", '{"a":2}')
-    tampered.body = b'{"a":3}'
-    missing = _call("signing", "{}")
-    missing.headers.delete("zitadel-signature")
-    for request in (
-        _call("signing", '{"a":1}'),
-        _call("other", "{}"),
-        _call("signing", "{}", _NOW - 3600),
-        tampered,
-        missing,
-        _call("signing", '{"a":"' + "x" * 30 + '"}'),
-        _call("signing", "nonsense"),
-        _call("signing", "{}", _NOW + 301),
-        _call("signing", "a.b.c.d.e"),
-    ):
-        assert _refused(verifier, request)
-    with pytest.raises(ZitadelAuthError, match="config_invalid"):
-        ZitadelWebhookVerifier(ZitadelSecret(""), create_services(clock=clock))
 
 
-def test_ARepeatedCallIsRefusedWithoutAConfiguredGuard() -> None:
+def test_IsRefused() -> None:
+    clock = Clock(1000)
+    verifier = ZitadelWebhookVerifier(ZitadelSecret("k" * 32), create_services(clock=clock))
+    mac = hmac.new(("k" * 32).encode(), b"1000.plain", hashlib.sha256).hexdigest()
+    request = Request(
+        "https://app.example.com/hook",
+        "POST",
+        Headers({"zitadel-signature": f"t=1000,v1={mac}"}),
+        b"plain",
+    )
+    assert _refused(verifier, request)
+
+
+@pytest.mark.parametrize(
+    ("name", "body", "signed", "age"),
+    [
+        ("changed", "b", "a", 0),
+        ("old", "a", "a", 301),
+        ("from the future", "a", "a", -301),
+        ("too large", "a" * 21, "a" * 21, 0),
+        ("encrypted without a decrypter", "a.b.c.d.e", "a.b.c.d.e", 0),
+    ],
+)
+def test_RefusesACall(name: str, body: str, signed: str, age: int) -> None:
+    clock = Clock(_NOW)
+    verifier = _verifier(clock, body_limit=20, replay=_replay(clock))
+    request = _call("signing", signed, _NOW - age)
+    request.body = body.encode()
+    assert _refused(verifier, request)
+
+
+def test_RefusesARepeatedCallWithoutAConfiguredGuard() -> None:
     verifier = _verifier(Clock(_NOW))
     verifier.verify(_call("signing", "{}"))
     assert _refused(verifier, _call("signing", "{}"))
 
 
-def test_ARepeatedCallIsAcceptedWhenTheGuardIsOff() -> None:
+def test_AcceptsARepeatedCallWhenTheGuardIsOff() -> None:
     verifier = _verifier(Clock(_NOW), replay=False)
     verifier.verify(_call("signing", "{}"))
     assert verifier.verify(_call("signing", "{}")) == b"{}"
 
 
-def test_AChangedHeaderIsStillAReplay() -> None:
+def test_RefusesARepeatedCallAndOneWithoutASignature() -> None:
     clock = Clock(_NOW)
     verifier = _verifier(clock, replay=_replay(clock))
-    verifier.verify(_call("signing", "{}"))
-    again = _call("signing", "{}")
+    verifier.verify(_call("signing", "1"))
+    assert _refused(verifier, _call("signing", "1"))
+    unsigned = Request("https://app.example.com/hook", "POST", Headers({}), b"a")
+    assert _refused(verifier, unsigned)
+
+
+def test_IsRefusedWhenTheHeaderHasOneMoreSignature() -> None:
+    clock = Clock(_NOW)
+    verifier = _verifier(clock, replay=_replay(clock))
+    verifier.verify(_call("signing", "1"))
+    again = _call("signing", "1")
     again.headers.set("zitadel-signature", again.headers["zitadel-signature"] + ",v1=ff")
     assert _refused(verifier, again)
+
+
+def test_PassesWhenOneOfManySignaturesMatches() -> None:
+    verifier = _verifier(Clock(_NOW))
+    assert verifier.verify(_call("signing", "{}")) == b"{}"
+
+
+def test_IsRefusedWhenNoneOfManySignaturesMatches() -> None:
+    verifier = _verifier(Clock(_NOW))
+    request = _call("signing", "{}")
+    request.headers.set("zitadel-signature", _call("other", "{}").headers["zitadel-signature"])
+    assert _refused(verifier, request)
 
 
 class _Opens:
@@ -177,7 +211,7 @@ class _Opens:
         return self._inner
 
 
-def test_EncryptedBody() -> None:
+def test_OpensAnEncryptedBodyOnlyWithAGoodSignatureInside() -> None:
     clock = Clock(_NOW)
     signer = fake_signer("k")
     inner = ZitadelJwt(clock=clock).sign({"user": "ada"}, signer, {})
@@ -202,7 +236,13 @@ def test_EncryptedBody() -> None:
         _verifier(clock, decrypter=_Opens(""))
 
 
-def test_AReplayAtTheLastMomentIsRefused() -> None:
+def test_RefusesABodyThatIsNotEncrypted() -> None:
+    clock = Clock(_NOW)
+    verifier = _verifier(clock, decrypter=_Opens(""), keys=lambda kid: [])
+    assert _refused(verifier, _call("signing", "a.b.c.d.e"))
+
+
+def test_IsRefusedAtTheLastMomentOfItsWindow() -> None:
     clock = Clock(_NOW)
     verifier = _verifier(clock, tolerance_seconds=60, replay=_replay(clock))
     verifier.verify(_call("signing", "{}", _NOW + 60))
@@ -210,14 +250,7 @@ def test_AReplayAtTheLastMomentIsRefused() -> None:
     assert _refused(verifier, _call("signing", "{}", _NOW + 60))
 
 
-def test_ASignatureIsRefusedWhenNoneOfManySignaturesMatches() -> None:
-    verifier = _verifier(Clock(_NOW))
-    request = _call("signing", "{}")
-    request.headers.set("zitadel-signature", _call("other", "{}").headers["zitadel-signature"])
-    assert _refused(verifier, request)
-
-
-def test_AKeysThatCannotBeReadNowAreReportedAsUnavailable() -> None:
+def test_PassesOnThatTheKeysCannotBeReadNow() -> None:
     clock = Clock(_NOW)
     inner = ZitadelJwt(clock=clock).sign({"user": "ada"}, fake_signer("k"), {})
 
@@ -237,7 +270,8 @@ def test_AKeysThatCannotBeReadNowAreReportedAsUnavailable() -> None:
         {"decrypter": _Opens("")},
         {"keys": lambda kid: []},
     ],
+    ids=["tolerance", "bodyLimit", "decrypter", "keys"],
 )
-def test_ConfigIsRefusedWhenASettingIsWrong(options: dict[str, Any]) -> None:
+def test_RefusesAWrong(options: dict[str, Any]) -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         _verifier(Clock(_NOW), **options)

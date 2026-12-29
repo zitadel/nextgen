@@ -94,7 +94,7 @@ def test_UrllibTransportKeepsAnEventStreamOpen() -> None:
     _an_event_stream_outlives_the_deadline()
 
 
-def test_UrllibTransportKeepsTheStatusHeadersAndBody(base: str) -> None:
+def test_SendsTheRequestAndKeepsTheStatusHeadersAndBody(base: str) -> None:
     answer = urllib_transport(
         Request(f"{base}/token", "POST", Headers({"authorization": "Bearer t"}), b"grant"), 5
     )
@@ -103,12 +103,19 @@ def test_UrllibTransportKeepsTheStatusHeadersAndBody(base: str) -> None:
     assert answer.body == b"Bearer t:grant"
 
 
-def test_UrllibTransportFollowsNoRedirect(base: str) -> None:
+def test_FollowsNoRedirectWhenTheCallerAsksForManual(base: str) -> None:
     answer = urllib_transport(Request(f"{base}/redirect"), 5)
     assert answer.status == 302
     assert answer.headers.get("location") == "/elsewhere"
 
 
-def test_FetchRefusesARedirect(base: str) -> None:
+def test_RefusesARedirectWhenTheCallerAsksForError(base: str) -> None:
     with pytest.raises(OSError, match="redirect"):
         fetch(urllib_transport, Request(f"{base}/redirect"), 5)
+
+
+def test_StopsTheCallWhenTheCallerAborts() -> None:
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        url = f"http://127.0.0.1:{listener.getsockname()[1]}/slow"
+        with pytest.raises(OSError):
+            urllib_transport(Request(url), 0.2)

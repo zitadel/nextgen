@@ -1,8 +1,11 @@
 import base64
 import hashlib
+import time
+from urllib.parse import urlencode
 
 import pytest
 
+import zitadel_auth.authorize as authorize_package
 from zitadel_auth.authorize.authorize import (
     ZitadelAssurance,
     ZitadelAssuranceStep,
@@ -17,7 +20,11 @@ from zitadel_auth.authorize.authorize import (
     meets_assurance,
     random_value,
 )
+from zitadel_auth.credential.sealer import ZitadelSealer
+from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.login.redirect import ZitadelAttemptCookie, ZitadelLoginAttempt
+from zitadel_auth.port.transport import Headers, Request
 
 _PKCE_DATA = {
     "cases": [
@@ -36,6 +43,15 @@ _PKCE_DATA = {
     ]
 }
 
+_ANSWER = ZitadelAuthorizeAnswer(
+    params={"state": ["s"]},
+    state="s",
+    nonce="n",
+    verifier="v",
+    issuer="https://a.example",
+    issuer_required=False,
+)
+
 
 def _challenge(verifier: str) -> str:
     step = ZitadelPkceStep(lambda length: base64.urlsafe_b64decode(verifier + "=="))
@@ -52,39 +68,40 @@ def _canonical(verifier: str) -> bool:
     return len(verifier) == 43 and base64.urlsafe_b64encode(raw).rstrip(b"=").decode() == verifier
 
 
-def test_PKCEVectors() -> None:
-    for case in _PKCE_DATA["cases"]:
-        digest = hashlib.sha256(case["verifier"].encode()).digest()
-        assert base64.urlsafe_b64encode(digest).rstrip(b"=").decode() == case["challenge"]
-        if _canonical(case["verifier"]):
-            assert _challenge(case["verifier"]) == case["challenge"]
+def _s256(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-def test_PKCEVectorOfRFC7636() -> None:
+def test_KeepsTheInternalPartsOutOfThePublicModule() -> None:
+    assert not hasattr(authorize_package, "random_value")
+
+
+def test_GivesTheChallengeOfTheRFC() -> None:
     verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
     assert _challenge(verifier) == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
 
 
-def test_PKCEStep() -> None:
-    step = ZitadelPkceStep()
-    one, two = step.prepare(ZitadelAuthorizeRequest()), step.prepare(ZitadelAuthorizeRequest())
-    assert one.verifier != two.verifier and len(one.verifier or "") >= 43
-    assert dict(one.params)["code_challenge_method"] == "S256"
+def test_AddsANewStateAndNonceWithoutChangingTheRequest() -> None:
+    request = ZitadelAuthorizeRequest()
+    out = ZitadelStateStep().prepare(request)
+    assert dict(out.params)["state"] == out.state
+    assert out.state != out.nonce
+    assert request.params == ()
 
 
-def test_PKCEStepNeverSendsTheVerifier() -> None:
-    request = ZitadelPkceStep().prepare(ZitadelAuthorizeRequest())
-    assert request.verifier
-    assert request.verifier not in [value for _, value in request.params]
+def test_AcceptsTheStateOfTheAttempt() -> None:
+    assert ZitadelStateStep().accept(_ANSWER) == _ANSWER
 
 
-def test_PKCEStepRefusesAnAnswerWithoutAVerifier() -> None:
+@pytest.mark.parametrize("params", [{}, {"state": ["x"]}, {"state": ["s", "s"]}])
+def test_RefusesTheAnswer(params: dict[str, list[str]]) -> None:
     with pytest.raises(ZitadelAuthError) as raised:
-        ZitadelPkceStep().accept(ZitadelAuthorizeAnswer(verifier=""))
+        ZitadelStateStep().accept(ZitadelAuthorizeAnswer(params=params, state="s"))
     assert raised.value.code == "callback_invalid"
 
 
-def test_RandomValueFailsWithoutRandomBytes() -> None:
+def test_FailsWithoutRandomBytes() -> None:
     def no_random(length: int) -> bytes:
         raise RuntimeError("no random")
 
@@ -92,39 +109,77 @@ def test_RandomValueFailsWithoutRandomBytes() -> None:
         random_value(no_random)
 
 
-def test_StateStep() -> None:
-    step = ZitadelStateStep()
-    request = step.prepare(ZitadelAuthorizeRequest((("client_id", "app"),)))
-    assert dict(request.params)["state"] == request.state != request.nonce
-    good = ZitadelAuthorizeAnswer(params={"state": ["s"]}, state="s")
-    assert step.accept(good) == good
-    for params in ({}, {"state": ["other"]}, {"state": ["s", "s"]}):
-        with pytest.raises(ZitadelAuthError):
-            step.accept(ZitadelAuthorizeAnswer(params=params, state="s"))
+def test_SendsTheS256ChallengeAndNeverTheVerifier() -> None:
+    request = ZitadelPkceStep().prepare(ZitadelAuthorizeRequest())
+    values = dict(request.params)
+    assert values["code_challenge_method"] == "S256"
+    assert values["code_challenge"] == _s256(request.verifier or "")
+    assert request.verifier not in urlencode(request.params)
 
 
-def test_IssuerStep() -> None:
+def test_RefusesAnAnswerWithoutAVerifier() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelPkceStep().accept(ZitadelAuthorizeAnswer(verifier=""))
+    assert raised.value.code == "callback_invalid"
+
+
+def test_AcceptsTheRightIssuerOrNoneIfNotAnnounced() -> None:
     step = ZitadelIssuerStep()
-    step.accept(ZitadelAuthorizeAnswer(issuer="https://a"))
-    step.accept(ZitadelAuthorizeAnswer(params={"iss": ["https://a"]}, issuer="https://a"))
+    assert step.accept(ZitadelAuthorizeAnswer(params={"iss": ["https://a"]}, issuer="https://a"))
+    assert step.accept(ZitadelAuthorizeAnswer(issuer="https://a"))
+
+
+def test_RefusesAnotherOrAMissingAnnouncedIssuer() -> None:
+    step = ZitadelIssuerStep()
     for answer in (
-        ZitadelAuthorizeAnswer(params={"iss": ["https://b"]}, issuer="https://a"),
+        ZitadelAuthorizeAnswer(params={"iss": ["https://a/"]}, issuer="https://a"),
         ZitadelAuthorizeAnswer(issuer="https://a", issuer_required=True),
     ):
-        with pytest.raises(ZitadelAuthError):
+        with pytest.raises(ZitadelAuthError) as raised:
             step.accept(answer)
+        assert raised.value.code == "issuer_mismatch"
 
 
-def test_ResourceAndAssuranceSteps() -> None:
-    resources = ZitadelResourceStep(["https://a.example", "https://b.example"])
+def test_AddTheirParameters() -> None:
+    resources = ZitadelResourceStep(["https://a/1", "https://a/2"])
     request = resources.prepare(ZitadelAuthorizeRequest())
-    assert [v for k, v in request.params if k == "resource"] == [
-        "https://a.example",
-        "https://b.example",
-    ]
+    assert [v for k, v in request.params if k == "resource"] == ["https://a/1", "https://a/2"]
     step = ZitadelAssuranceStep(ZitadelAssurance(mfa=True, max_age_seconds=60))
-    values = dict(step.prepare(ZitadelAuthorizeRequest()).params)
-    assert values["max_age"] == "60" and values["acr_values"] == "mfa"
+    values = step.prepare(ZitadelAuthorizeRequest())
+    assert urlencode(values.params) == "max_age=60&acr_values=mfa"
+
+
+def test_RefusesAMaximumAgeOf0() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelAssuranceStep(ZitadelAssurance(max_age_seconds=0))
+    assert raised.value.setting == "maxAgeSeconds"
+
+
+@pytest.mark.parametrize(
+    ("assurance", "login", "expected"),
+    [
+        (ZitadelAssurance(mfa=True), {"amr": ("mfa",)}, True),
+        (ZitadelAssurance(mfa=True), {"acr": "mfa"}, True),
+        (ZitadelAssurance(mfa=True), {"amr": ("pwd",)}, False),
+        (ZitadelAssurance(acr=("gold",)), {"acr": "gold"}, True),
+        (ZitadelAssurance(acr=("gold",)), {}, False),
+        (ZitadelAssurance(max_age_seconds=60), {"auth_time": 50}, True),
+        (ZitadelAssurance(max_age_seconds=10), {"auth_time": 50}, False),
+        (ZitadelAssurance(max_age_seconds=10), {}, False),
+    ],
+)
+def test_JWithJGivesS(
+    assurance: ZitadelAssurance, login: dict[str, object], expected: bool
+) -> None:
+    values: dict = {"acr": None, "amr": (), "auth_time": None, **login}
+    met = meets_assurance(
+        assurance,
+        **values,
+        now=100,
+        leeway_seconds=0,
+        mfa_acr_values=("mfa",),
+    )
+    assert met is expected
 
 
 def test_AssuranceMet() -> None:
@@ -151,6 +206,49 @@ def test_AssuranceHasOneJSONForm() -> None:
     assert assurance_to_wire(None) is None
 
 
-def test_AssuranceWritesTheSharedNames() -> None:
+def test_WritesTheSharedNames() -> None:
     assurance = ZitadelAssurance(mfa=True, max_age_seconds=300, acr=("a",))
-    assert assurance_to_wire(assurance) == {"mfa": True, "maxAgeSeconds": 300, "acrValues": ["a"]}
+    sealer = ZitadelSealer([ZitadelSecret("a" * 32)])
+    attempt = ZitadelLoginAttempt(
+        state="s",
+        nonce="n",
+        verifier="v",
+        return_to="/",
+        created_at=int(time.time()),
+        assurance=assurance,
+    )
+    header = ZitadelAttemptCookie(sealer).write([attempt])
+    value = header.split(";")[0].split("=", 1)[1]
+    plain = sealer.open("attempt", value)
+    assert plain is not None
+    assert '"assurance":{"mfa":true,"maxAgeSeconds":300,"acrValues":["a"]}' in plain
+
+
+def test_ReadsWhatItWrote() -> None:
+    assurance = ZitadelAssurance(mfa=True, max_age_seconds=300, acr=("a",))
+    jar = ZitadelAttemptCookie(ZitadelSealer([ZitadelSecret("a" * 32)]))
+    attempt = ZitadelLoginAttempt(
+        state="s",
+        nonce="n",
+        verifier="v",
+        return_to="/",
+        created_at=int(time.time()),
+        assurance=assurance,
+    )
+    cookie = jar.write([attempt]).split(";")[0]
+    request = Request("https://app.example.com/", "GET", Headers({"cookie": cookie}))
+    assert jar.read(request)[0].assurance == assurance
+
+
+@pytest.mark.parametrize("case", _PKCE_DATA["cases"], ids=lambda case: case["verifier"])
+def test_GivesTheChallengeOfVerifier(case: dict[str, str]) -> None:
+    assert _s256(case["verifier"]) == case["challenge"]
+    if _canonical(case["verifier"]):
+        assert _challenge(case["verifier"]) == case["challenge"]
+
+
+def test_PKCEStep() -> None:
+    step = ZitadelPkceStep()
+    one, two = step.prepare(ZitadelAuthorizeRequest()), step.prepare(ZitadelAuthorizeRequest())
+    assert one.verifier != two.verifier and len(one.verifier or "") >= 43
+    assert dict(one.params)["code_challenge_method"] == "S256"
