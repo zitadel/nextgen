@@ -309,19 +309,8 @@ where
                 None => params.remove("cursor"),
             };
         }
-        let mut next = http::Request::new(ZitadelBody::from(Bytes::from(message.to_string())));
-        *next.method_mut() = parts.method.clone();
-        *next.uri_mut() = parts.uri.clone();
-        *next.version_mut() = parts.version;
-        *next.headers_mut() = parts.headers.clone();
-        next.headers_mut().remove(header::CONTENT_LENGTH);
-        *next.extensions_mut() = parts.extensions.clone();
-        let (head, body) = call(inner, next).await.into_parts();
-        let events = head
-            .headers
-            .get(header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|v| v.starts_with("text/event-stream"));
+        let (head, body) = call(inner, page_of(&parts, &message)).await.into_parts();
+        let events = events_of(&head);
         let Ok(body) = body.collect().await.map(Collected::to_bytes) else {
             return broken();
         };
@@ -356,6 +345,77 @@ where
         "error": {"code": -32603, "message": "the list has too many pages"},
     });
     first.map_or_else(broken, |head| replaced(head, &error))
+}
+
+/// The request of one page: the message of the list with the headers of the caller's request.
+fn page_of(parts: &http::request::Parts, message: &Value) -> http::Request<ZitadelBody> {
+    let mut next = http::Request::new(ZitadelBody::from(Bytes::from(message.to_string())));
+    *next.method_mut() = parts.method.clone();
+    *next.uri_mut() = parts.uri.clone();
+    *next.version_mut() = parts.version;
+    *next.headers_mut() = parts.headers.clone();
+    next.headers_mut().remove(header::CONTENT_LENGTH);
+    *next.extensions_mut() = parts.extensions.clone();
+    next
+}
+
+fn events_of(head: &http::response::Parts) -> bool {
+    head.headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("text/event-stream"))
+}
+
+/// Whether the four lists of the server are within `MAX_PAGES` pages, which a named call needs
+/// before its entry is resolved. A list that cannot be read is not refused here: the entries of a
+/// call come from the server itself, and a server that is not stateless cannot answer a list
+/// without its session.
+pub(super) async fn pages_fit<S, R>(inner: &mut S, parts: &http::request::Parts, id: &Value) -> bool
+where
+    S: tower_service::Service<http::Request<ZitadelBody>, Response = http::Response<R>>,
+    S::Error: Into<Infallible>,
+    R: Body<Data = Bytes> + Send + 'static,
+    R::Error: Into<BoxError>,
+{
+    for (method, _) in LISTS {
+        if !list_fits(inner, parts, id, method).await {
+            return false;
+        }
+    }
+    true
+}
+
+async fn list_fits<S, R>(
+    inner: &mut S,
+    parts: &http::request::Parts,
+    id: &Value,
+    method: &str,
+) -> bool
+where
+    S: tower_service::Service<http::Request<ZitadelBody>, Response = http::Response<R>>,
+    S::Error: Into<Infallible>,
+    R: Body<Data = Bytes> + Send + 'static,
+    R::Error: Into<BoxError>,
+{
+    let mut cursor: Option<String> = None;
+    for _ in 0..MAX_PAGES {
+        let params = cursor
+            .as_ref()
+            .map_or_else(|| json!({}), |c| json!({"cursor": c}));
+        let message = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        let (head, body) = call(inner, page_of(parts, &message)).await.into_parts();
+        let Ok(body) = body.collect().await.map(Collected::to_bytes) else {
+            return true;
+        };
+        let Some(answer) = answer_of(events_of(&head), &body) else {
+            return true;
+        };
+        match next_cursor(Some(&answer)) {
+            Some(next) => cursor = Some(next),
+            None => return true,
+        }
+    }
+    false
 }
 
 fn broken() -> http::Response<ZitadelBody> {

@@ -325,6 +325,19 @@ fn bare_origin(value: &str) -> Option<url::Origin> {
     Url::parse(value).ok().map(|url| url.origin())
 }
 
+/// A method whose entry is resolved from the lists of the server, so that the lists are read first.
+fn named(method: &str) -> bool {
+    matches!(
+        method,
+        "tools/call"
+            | "prompts/get"
+            | "resources/read"
+            | "resources/subscribe"
+            | "resources/unsubscribe"
+            | "completion/complete"
+    )
+}
+
 fn open(method: &str) -> bool {
     matches!(
         method,
@@ -2123,14 +2136,33 @@ impl ZitadelMcpEndpoint {
 
     /// The session and the rules. Without a token the rules answer first: a call that needs a
     /// token gets 401 in every session, so that the client logs in.
-    async fn admit(
+    async fn admit<S, R>(
         &self,
         parts: &http::request::Parts,
         principal: Option<&ZitadelPrincipal>,
         message: &Message,
         server: &Backend,
         id: Option<&str>,
-    ) -> std::result::Result<(), Response> {
+        inner: &mut S,
+    ) -> std::result::Result<(), Response>
+    where
+        S: tower_service::Service<http::Request<ZitadelBody>, Response = http::Response<R>>,
+        S::Error: Into<Infallible>,
+        R: http_body::Body<Data = Bytes> + Send + 'static,
+        R::Error: Into<BoxError>,
+    {
+        if named(&message.method) {
+            let id = message.id.clone().unwrap_or_else(|| json!("zitadel.lists"));
+            let fits = CHECKED
+                .scope(server.clone(), filter::pages_fit(inner, parts, &id))
+                .await;
+            if !fits {
+                return Err(because(
+                    status(StatusCode::SERVICE_UNAVAILABLE),
+                    ZitadelErrorCode::ServerUnavailable,
+                ));
+            }
+        }
         // A `GET` and a `DELETE` carry no message: they read the stream of a session and end it.
         let stream = matches!(parts.method, Method::GET | Method::DELETE);
         let scheme = dpop::token(parts).ok().flatten().map(|(scheme, _)| scheme);
@@ -2236,15 +2268,21 @@ impl ZitadelMcpEndpoint {
     }
 
     /// Everything before the service of `rmcp`. The error is the answer of the endpoint.
-    async fn check<B>(
+    #[allow(clippy::too_many_lines)]
+    async fn check<B, S, R>(
         &self,
         request: http::Request<B>,
         open: &Open,
         stateful: bool,
+        inner: &mut S,
     ) -> std::result::Result<Checked, Response>
     where
         B: http_body::Body<Data = Bytes> + Send + 'static,
         B::Error: Into<BoxError>,
+        S: tower_service::Service<http::Request<ZitadelBody>, Response = http::Response<R>>,
+        S::Error: Into<Infallible>,
+        R: http_body::Body<Data = Bytes> + Send + 'static,
+        R::Error: Into<BoxError>,
     {
         let (mut parts, body) = request.into_parts();
         if !self.host_allowed(&parts) {
@@ -2313,7 +2351,14 @@ impl ZitadelMcpEndpoint {
                 let (principal, headers) = self.authenticate(&parts, &bytes).await?.unzip();
                 let headers = headers.unwrap_or_default();
                 if let Err(mut answer) = self
-                    .admit(&parts, principal.as_ref(), &message, &server, id.as_deref())
+                    .admit(
+                        &parts,
+                        principal.as_ref(),
+                        &message,
+                        &server,
+                        id.as_deref(),
+                        inner,
+                    )
                     .await
                 {
                     dpop::append(answer.headers_mut(), headers);
@@ -2420,7 +2465,7 @@ where
                 .get(header::ORIGIN)
                 .filter(|_| endpoint.origin_allowed(request.headers()))
                 .cloned();
-            let checked = match endpoint.check(request, &open, stateful).await {
+            let checked = match endpoint.check(request, &open, stateful, &mut inner).await {
                 Ok(checked) => checked,
                 Err(mut answer) => {
                     ZitadelMcpEndpoint::expose(origin, &mut answer);

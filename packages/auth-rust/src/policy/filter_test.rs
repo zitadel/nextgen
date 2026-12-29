@@ -533,6 +533,18 @@ mod at_most_100_pages_are_read {
     }
 
     #[tokio::test]
+    async fn a_prompt_or_resource_call_after_a_refused_list_is_answered_503() {
+        let world = world(paged(97), false, |b| b);
+        for body in [
+            rpc("prompts/get", &json!({"name": "a_open"})),
+            rpc("resources/read", &json!({"uri": "item://a_open"})),
+        ] {
+            let (status, text) = world.send(None, body).await;
+            assert_eq!(status, 503, "{text}");
+        }
+    }
+
+    #[tokio::test]
     async fn a_longer_list_is_refused() {
         check(97, false).await;
     }
