@@ -426,11 +426,11 @@ public sealed class ZitadelAllGuards : IZitadelGuard, IWrappingGuard
             session ??= proceed.Session;
             var passed = new Dictionary<IZitadelGuard, ZitadelProceed>(done?.Passed ?? new Dictionary<IZitadelGuard, ZitadelProceed>());
             if (proceed.Principal is not null) passed[GuardChain.Authenticating(guard)] = new(proceed.Principal, proceed.Session);
-            if (principal is not null) done = new(principal, session, passed, done?.Owner ?? GuardChain.OwnerOf(guard));
+            if (principal is not null) done = new(principal, session, passed, done?.Owner ?? proceed.Owner ?? GuardChain.OwnerOf(guard));
             foreach (var (name, value) in proceed.Headers ?? new Dictionary<string, string>())
                 headers[name] = headers.TryGetValue(name, out var old) ? $"{old}, {value}" : value;
         }
-        return new ZitadelProceed(principal, session, headers);
+        return new ZitadelProceed(principal, session, headers) { Owner = done?.Owner };
     }
 }
 

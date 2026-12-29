@@ -10,7 +10,10 @@ public abstract record ZitadelGuardResult
 }
 
 public sealed record ZitadelProceed(ZitadelPrincipal? Principal = null, ZitadelUserSession? Session = null,
-    IReadOnlyDictionary<string, string>? Headers = null) : ZitadelGuardResult;
+    IReadOnlyDictionary<string, string>? Headers = null) : ZitadelGuardResult
+{
+    internal object? Owner { get; init; }
+}
 
 public sealed record ZitadelRedirectResult(Uri Location, IReadOnlyList<string> Cookies) : ZitadelGuardResult;
 

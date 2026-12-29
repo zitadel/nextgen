@@ -99,7 +99,7 @@ public class AspNetCoreTest
     });
 
     [Fact]
-    public Task RefusesATokenOfAnotherUserBehindTheSessionMiddleware() => OneCallerAsync(async (first, second, client, request) =>
+    public Task RefusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance() => OneCallerAsync(async (first, second, client, request) =>
     {
         using var response = await client.SendAsync(request("/token"), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -115,9 +115,9 @@ public class AspNetCoreTest
         var token = await issuer.TokenAsync(new() { ["sub"] = "bob", ["aud"] = "https://api.example.com" });
         var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(first), a =>
         {
-            a.UseZitadel();
             a.MapGet("/guards", () => "ran").RequireZitadel(first.Resource(api).Guard())
                 .RequireZitadel(second.Resource(api).Guard()).RequireZitadel(first.Guards.Login());
+            a.UseWhen(c => c.Request.Path == "/token", branch => branch.UseZitadel());
             a.MapGet("/token", () => "ran").RequireZitadel(second.Resource(api).Guard());
         });
         await using var _ = app;

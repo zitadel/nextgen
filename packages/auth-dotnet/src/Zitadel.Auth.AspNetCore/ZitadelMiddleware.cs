@@ -19,7 +19,7 @@ public static class ZitadelApplicationExtensions
         var approved = context.Items.TryGetValue(ApprovedKey, out var found) ? found as ZitadelApproval : null;
         var checkedResult = GuardChain.OnCaller(approved?.Principal, result);
         if (checkedResult is ZitadelProceed { Principal: { } principal })
-            context.Items[ApprovedKey] = new ZitadelApproval(principal, [.. approved?.Owners ?? [], GuardChain.OwnerOf(guard)]);
+            context.Items[ApprovedKey] = new ZitadelApproval(principal, [.. approved?.Owners ?? [], ((ZitadelProceed)checkedResult).Owner ?? GuardChain.OwnerOf(guard)]);
         return checkedResult;
     }
 
@@ -59,7 +59,6 @@ public static class ZitadelApplicationExtensions
                 return;
             }
             var approved = context.Items.TryGetValue(ApprovedKey, out var earlier) ? earlier as ZitadelApproval : null;
-            // A request has one caller. A session without a principal names its caller by the user.
             var another = approved is not null && (found?.Principal is { } own
                 ? GuardChain.OnCaller(approved.Principal, new ZitadelProceed(own)) is ZitadelRefuse
                 : found?.Session is { } session && session.UserId != approved.Principal.Id);
