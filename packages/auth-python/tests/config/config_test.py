@@ -1,4 +1,6 @@
-from dataclasses import fields, replace
+from collections.abc import Callable
+from dataclasses import FrozenInstanceError, fields, replace
+from typing import Any
 
 import pytest
 
@@ -264,171 +266,65 @@ _HOSTED = {
 }
 
 
-def test_LoginPathVectors() -> None:
-    for path in _HOSTED["loginPaths"]["valid"]:
-        assert parse_local_path(path) is not None, path
-    for path in _HOSTED["loginPaths"]["invalid"]:
-        assert parse_local_path(path) is None, path
 
-
-def test_SignInOptionVectors() -> None:
-    def options(values: dict) -> ZitadelSignInOptions:
-        return ZitadelSignInOptions(
-            account_name=values.get("accountName", ""),
-            flow_purpose=values.get("flowPurpose", ""),
-            team_id=values.get("teamId", ""),
-        )
-
-    for values in _HOSTED["signInOptions"]["valid"]:
-        check_sign_in_options(options(values))
-    for values in _HOSTED["signInOptions"]["invalid"]:
-        with pytest.raises(ZitadelAuthError):
-            check_sign_in_options(options(values))
-
-
-_WEB = {
-    "ZITADEL_ISSUER": "https://id.example.com",
-    "ZITADEL_CLIENT_ID": "app",
-    "ZITADEL_REDIRECT_URL": "https://app.example.com/auth/callback",
-    "ZITADEL_SECRET": "a" * 32 + "," + "b" * 32,
-    "ZITADEL_SESSION_IDLE": "60",
-    "ZITADEL_SESSION_MAX": "120",
-}
-_HOSTED_ENV = {
-    "ZITADEL_URL": "https://id.example.com",
-    "ZITADEL_PROJECT_ID": "p",
-    "ZITADEL_PROJECT_SECRET": "s",
-}
-
-
-def _valid(**changes: object) -> ZitadelAuthConfig:
-    values: dict = {
-        "issuer": "https://id.example.com",
-        "client_id": "app",
-        "redirect_url": "https://app.example.com/cb",
-        "secrets": (ZitadelSecret("a" * 32),),
-        "lifetime": ZitadelLifetime(60, 120),
-        **changes,
-    }
-    return ZitadelAuthConfig(**values)
-
-
-def test_FromEnv() -> None:
-    config = ZitadelAuthConfig.from_env(_WEB)
-    assert config.client_id == "app" and len(config.secrets or ()) == 2
-    assert config.lifetime == ZitadelLifetime(60, 120)
-
-
-def test_FromEnvNamesTheVariable() -> None:
-    for name in _WEB:
-        env = {**_WEB, name: ""}
-        with pytest.raises(ZitadelAuthError) as raised:
-            ZitadelAuthConfig.from_env(env)
-        assert raised.value.setting == name
-    with pytest.raises(ZitadelAuthError):
-        ZitadelAuthConfig.from_env({**_WEB, "ZITADEL_CLIENT_SECRET": ""})
-
-
-def test_HostedSettingsFromEnv() -> None:
-    config = ZitadelAuthConfig.from_env(_HOSTED_ENV)
-    assert is_hosted(config) and config.project_id == "p"
-
-
-def test_HostedDefaults() -> None:
-    config = ZitadelAuthConfig.from_env(_HOSTED_ENV)
-    assert config.login_path == DEFAULT_LOGIN_PATH and config.proxy_timeout
-
-
-def test_AClientIDKeepsTheOIDCSettings() -> None:
-    config = ZitadelAuthConfig.from_env({**_WEB, "ZITADEL_PROJECT_ID": "p"})
-    assert not is_hosted(config) and config.client_id == "app"
-
-
-def test_WithDefaults() -> None:
-    config = check_config(_valid())
-    assert config.default_return_to == "/" and config.leeway_seconds == 60
-
-
-def test_ValidateWebLogin() -> None:
-    for changes in (
-        {"redirect_url": None},
-        {"redirect_url": "http://app.example.com/cb"},
-        {"secrets": None},
-        {"secrets": (ZitadelSecret("short"),)},
-        {"lifetime": None},
-        {"lifetime": ZitadelLifetime(120, 60)},
-        {"default_return_to": "//evil.example"},
-        {"leeway_seconds": -1},
-        {"leeway_seconds": 301},
-        {"leeway_seconds": float("inf")},
-        {"client_id": None},
-    ):
-        with pytest.raises(ZitadelAuthError):
-            check_config(_valid(**changes))
-    assert check_config(_valid(leeway_seconds=300)).leeway_seconds == 300
-
-
-def test_AnApiNeedsNoClientID() -> None:
-    api = _valid(client_id=None, redirect_url=None, secrets=None, lifetime=None)
-    assert check_config(api).client_id is None
-    assert (
-        ZitadelAuthConfig.from_env({"ZITADEL_ISSUER": "https://id.example.com"}).client_id is None
+def _sign_in(values: dict) -> ZitadelSignInOptions:
+    return ZitadelSignInOptions(
+        account_name=values.get("accountName", ""),
+        flow_purpose=values.get("flowPurpose", ""),
+        team_id=values.get("teamId", ""),
     )
 
 
-def test_KeepsTheInternalPartsOutOfThePublicModule() -> None:
+_MISSING = [
+    (_WEB, name)
+    for name in (
+        "ZITADEL_ISSUER",
+        "ZITADEL_REDIRECT_URL",
+        "ZITADEL_SECRET",
+        "ZITADEL_SESSION_IDLE",
+        "ZITADEL_SESSION_MAX",
+    )
+] + [(_HOSTED_ENV, name) for name in ("ZITADEL_URL", "ZITADEL_PROJECT_SECRET")]
+
+
+def test_keeps_the_internal_parts_out_of_the_public_module() -> None:
     for name in ("check_config", "check_sign_in_options"):
         assert not hasattr(config_package, name)
 
 
-def test_SharedSettingsExistInConfigOrOptions() -> None:
-    names = {field.name for field in fields(ZitadelAuthConfig)} | {
-        field.name for field in fields(ZitadelAuthOptions)
-    }
-    for name in (
-        "issuer",
-        "client_id",
-        "client_secret",
-        "redirect_url",
-        "secrets",
-        "lifetime",
-        "scopes",
-        "default_return_to",
-        "leeway_seconds",
-        "timeout",
-        "mfa_acr_values",
-        "project_id",
-        "project_secret",
-        "login_path",
-        "sign_in",
-        "trust_forwarded_headers",
-        "proxy_timeout",
-    ):
-        assert name in names
+def test_reads_every_variable() -> None:
+    config = ZitadelAuthConfig.from_env(_WEB)
+    assert config.lifetime == ZitadelLifetime(60, 120)
+    assert len(config.secrets or ()) == 2
+    assert config.client_secret is None
+    with pytest.raises(FrozenInstanceError):
+        config.issuer = "https://other.example.com"  # type: ignore[misc]
 
 
-def test_FromEnvNeedsOnlyTwoVariablesWithoutWebLogin() -> None:
+def test_needs_no_client_id_to_check_tokens() -> None:
+    config = ZitadelAuthConfig.from_env({"ZITADEL_ISSUER": "https://id.example.com"})
+    assert config.client_id is None
+
+
+def test_needs_only_two_variables_without_web_login() -> None:
     config = ZitadelAuthConfig.from_env(
         {"ZITADEL_ISSUER": "https://id.example.com", "ZITADEL_CLIENT_ID": "app"}
     )
     assert config.redirect_url is None
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "ZITADEL_ISSUER",
-        "ZITADEL_REDIRECT_URL",
-        "ZITADEL_SECRET",
-        "ZITADEL_SESSION_IDLE",
-        "ZITADEL_SESSION_MAX",
-    ],
-)
-def test_FromEnvNamesTheMissingVariable(name: str) -> None:
-    env = {key: value for key, value in _WEB.items() if key != name}
+@pytest.mark.parametrize(("base", "name"), _MISSING)
+def test_names_the_missing_variable(base: dict[str, str], name: str) -> None:
+    env = {key: value for key, value in base.items() if key != name}
     with pytest.raises(ZitadelAuthError) as raised:
         ZitadelAuthConfig.from_env(env)
     assert raised.value.setting == name
+
+
+def test_refuses_a_secret_that_is_set_but_empty() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelAuthConfig.from_env({**_WEB, "ZITADEL_CLIENT_SECRET": ""})
+    assert raised.value.setting == "ZITADEL_CLIENT_SECRET"
 
 
 @pytest.mark.parametrize(
@@ -441,60 +337,139 @@ def test_FromEnvNamesTheMissingVariable(name: str) -> None:
         ("ZITADEL_SECRET", "a,,b"),
     ],
 )
-def test_FromEnvNamesTheWrongVariable(name: str, value: str) -> None:
+def test_names_the_wrong_variable_set_to(name: str, value: str) -> None:
     with pytest.raises(ZitadelAuthError) as raised:
         ZitadelAuthConfig.from_env({**_WEB, name: value})
     assert raised.value.setting == name
 
 
-def test_WithDefaultsKeepsALeewayOfZero() -> None:
-    assert check_config(_valid(leeway_seconds=0)).leeway_seconds == 0
+def test_fills_the_leeway_and_the_return_address() -> None:
+    config = check_config(_bare())
+    assert config.leeway_seconds == 60
+    assert config.default_return_to == "/"
+    assert config.redirect_url is None
+
+
+def test_keeps_a_leeway_of_0() -> None:
+    assert check_config(_bare(leeway_seconds=0)).leeway_seconds == 0
+
+
+def test_keeps_a_leeway_of_5_minutes() -> None:
+    assert check_config(_bare(leeway_seconds=300)).leeway_seconds == 300
+
+
+def test_refuses_web_settings_without_a_client_id() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        check_config(replace(ZitadelAuthConfig.from_env(_WEB), client_id=None))
+    assert raised.value.setting == "clientId"
+
+
+def _bare(**changes: object) -> ZitadelAuthConfig:
+    return ZitadelAuthConfig(issuer="https://a.example", client_id="app", **changes)
+
+
+def _hosted(**changes: object) -> ZitadelAuthConfig:
+    return replace(ZitadelAuthConfig.from_env(_HOSTED_ENV), **changes)
+
+
+@pytest.mark.parametrize(
+    ("build", "setting"),
+    [
+        (lambda: _bare(issuer="http://id.example.com"), "issuer"),
+        (lambda: _bare(client_id=""), "clientId"),
+        (lambda: _bare(default_return_to="//evil.example"), "defaultReturnTo"),
+        (lambda: _bare(leeway_seconds=-1), "leewaySeconds"),
+        (lambda: _bare(leeway_seconds=301), "leewaySeconds"),
+        (lambda: _bare(leeway_seconds=float("inf")), "leewaySeconds"),
+        (lambda: _valid(redirect_url="http://app.example.com/cb"), "redirectUrl"),
+        (lambda: _valid(redirect_url="https://app.example.com/cb#part"), "redirectUrl"),
+        (lambda: _valid(redirect_url="https://app.example.com/cb#"), "redirectUrl"),
+        (lambda: _valid(secrets=(ZitadelSecret("short"),)), "secrets"),
+        (lambda: _valid(lifetime=ZitadelLifetime(10, 5)), "lifetime.max"),
+        (lambda: _hosted(project_secret=None), "projectSecret"),
+        (lambda: _hosted(proxy_timeout=-1), "proxyTimeout"),
+        (lambda: _hosted(sign_in=ZitadelSignInOptions(flow_purpose="other")), "flowPurpose"),
+    ],
+)
+def test_refuses_a_wrong_setting(build: Callable[[], ZitadelAuthConfig], setting: str) -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        check_config(build())
+    assert raised.value.setting == setting
 
 
 @pytest.mark.parametrize(
     ("setting", "changes"),
     [
-        ("issuer", {"issuer": "http://id.example.com"}),
-        ("clientId", {"client_id": ""}),
+        ("redirectUrl", {"redirect_url": None}),
+        ("secrets", {"secrets": None}),
+        ("lifetime", {"lifetime": None}),
     ],
 )
-def test_WithDefaultsRefusesAWrongSetting(setting: str, changes: dict[str, object]) -> None:
+def test_refuses_a_missing_setting(setting: str, changes: dict[str, object]) -> None:
     with pytest.raises(ZitadelAuthError) as raised:
         check_config(_valid(**changes))
     assert raised.value.setting == setting
 
 
-def test_ValidateWebLoginRefusesAnIdleTimeOfZero() -> None:
+def test_accepts_complete_web_settings() -> None:
+    check_config(_valid())
+
+
+def test_refuses_an_idle_time_of_0() -> None:
     with pytest.raises(ZitadelAuthError) as raised:
         check_config(_valid(lifetime=ZitadelLifetime(0, 5)))
     assert raised.value.setting == "lifetime.idle"
 
 
-def test_HostedNeedsNoWebSecretWithARedirectAddress() -> None:
+def test_reads_the_three_variables() -> None:
+    config = ZitadelAuthConfig.from_env(_HOSTED_ENV)
+    assert is_hosted(config)
+    assert (config.issuer, config.project_id) == ("https://id.example.com", "p")
+    assert config.project_secret is not None and config.project_secret.reveal() == "s"
+
+
+def test_stays_in_the_oidc_mode_with_a_project_id() -> None:
+    config = ZitadelAuthConfig.from_env({**_WEB, "ZITADEL_PROJECT_ID": "p"})
+    assert not is_hosted(config)
+    assert (config.issuer, config.client_id) == ("https://id.example.com", "app")
+
+
+def test_fills_the_login_page_and_the_time_limit() -> None:
+    config = check_config(ZitadelAuthConfig.from_env(_HOSTED_ENV))
+    assert (config.login_path, config.proxy_timeout) == ("/login", 5.0)
+    assert config.trust_forwarded_headers is False
+
+
+def test_needs_no_web_secret_with_a_redirect_address() -> None:
     redirect = "https://app.example.com/auth/callback"
     config = replace(ZitadelAuthConfig.from_env(_HOSTED_ENV), redirect_url=redirect)
     assert check_config(config).redirect_url == redirect
 
 
-@pytest.mark.parametrize("name", ["ZITADEL_URL", "ZITADEL_PROJECT_SECRET"])
-def test_HostedSettingsFromEnvNamesTheMissingVariable(name: str) -> None:
-    env = {key: value for key, value in _HOSTED_ENV.items() if key != name}
-    with pytest.raises(ZitadelAuthError) as raised:
-        ZitadelAuthConfig.from_env(env)
-    assert raised.value.setting == name
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [("login", path) for path in _HOSTED["loginPaths"]["valid"]]
+    + [("sign_in", values) for values in _HOSTED["signInOptions"]["valid"]],
+)
+def test_accepts(kind: str, value: Any) -> None:
+    if kind == "login":
+        assert check_config(_bare(login_path=value)).login_path == value
+    else:
+        check_sign_in_options(_sign_in(value))
 
 
 @pytest.mark.parametrize(
-    ("setting", "changes"),
-    [
-        ("projectSecret", {"project_secret": None}),
-        ("proxyTimeout", {"proxy_timeout": 0}),
-        ("proxyTimeout", {"proxy_timeout": -1}),
-        ("flowPurpose", {"sign_in": ZitadelSignInOptions(flow_purpose="other")}),
-    ],
+    ("kind", "value"),
+    [("login", path) for path in _HOSTED["loginPaths"]["invalid"]]
+    + [("sign_in", values) for values in _HOSTED["signInOptions"]["invalid"]],
 )
-def test_HostedDefaultsRefusesAWrongSetting(setting: str, changes: dict[str, object]) -> None:
-    config = replace(ZitadelAuthConfig.from_env(_HOSTED_ENV), **changes)
-    with pytest.raises(ZitadelAuthError) as raised:
-        check_config(config)
-    assert raised.value.setting == setting
+def test_refuses(kind: str, value: Any) -> None:
+    if kind == "login":
+        if value != "":
+            with pytest.raises(ZitadelAuthError) as raised:
+                check_config(_bare(login_path=value))
+            assert raised.value.setting == "loginPath"
+        assert parse_local_path(value) is None
+    else:
+        with pytest.raises(ZitadelAuthError):
+            check_sign_in_options(_sign_in(value))

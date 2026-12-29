@@ -95,7 +95,7 @@ _FILE = {
 
 
 @pytest.mark.parametrize("case", _FILE["cases"], ids=lambda c: c["name"])
-def test_MetadataVectors(case: dict) -> None:
+def test_name(case: dict) -> None:
     try:
         parse_server_metadata(case["document"], case["issuer"])
         error = None
@@ -118,7 +118,7 @@ def _discovery(reply):  # type: ignore[no-untyped-def]
     return ZitadelDiscovery(create_services(transport=transport)), calls
 
 
-def test_DiscoverCachesAndFallsBack() -> None:
+def test_falls_back_to_the_rfc_8414_address() -> None:
     discovery, calls = _discovery(
         lambda r: answer(_DOCUMENT) if "oauth-authorization" in r.url else Response(404)
     )
@@ -127,7 +127,7 @@ def test_DiscoverCachesAndFallsBack() -> None:
     assert len(calls) == 2
 
 
-def test_AServerThatIsDownIsNotARefusal() -> None:
+def test_reports_an_outage_although_the_second_address_is_unknown() -> None:
     discovery, _ = _discovery(lambda r: Response(500 if "openid" in r.url else 404))
     assert code_of(lambda: discovery.discover(_ISSUER)) == "server_unavailable"
     discovery, _ = _discovery(lambda r: Response(404))
@@ -144,18 +144,19 @@ def test_AServerThatIsDownIsNotARefusal() -> None:
         ("app.localhost", False),
     ],
 )
-def test_IsSecureUrlTakesHttpOnlyOnLoopback(host: str, accepted: bool) -> None:
+def test_takes_http_on(host: str, accepted: bool) -> None:
     assert is_secure_url(f"http://{host}/") is accepted
 
 
 @pytest.mark.parametrize(
     ("document", "code"),
     [
+        ({"issuer": f"{_ISSUER}/"}, "issuer_mismatch"),
         ({"issuer": _ISSUER, "token_endpoint": "http://evil.example"}, "server_refused"),
         ("nope", "server_refused"),
     ],
 )
-def test_ParseRefusesADocumentWithTheCode(document: Any, code: str) -> None:
+def test_refuses_the_document(document: Any, code: str) -> None:
     assert code_of(lambda: parse_server_metadata(document, _ISSUER)) == code
 
 
@@ -175,14 +176,14 @@ def test_DocumentRoundTrip() -> None:
 _OLD = "https://a.example"
 
 
-def test_DiscoverReadsTheCachedDocumentAsTheServerOne() -> None:
+def test_reads_its_cached_document_as_the_one_of_the_server() -> None:
     services = create_services(transport=lambda request, timeout: answer(_DOCUMENT))
     first = ZitadelDiscovery(services).discover(_ISSUER)
     down = create_services(transport=lambda request, timeout: Response(500), cache=services.cache)
     assert ZitadelDiscovery(down).discover(_ISSUER) == first
 
 
-def test_DiscoverMapsANetworkFailureToServerUnavailable() -> None:
+def test_maps_a_network_failure() -> None:
     def transport(request: Request, timeout: float) -> Response:
         raise OSError("offline")
 
@@ -222,7 +223,9 @@ def _expired() -> _Server:
 @pytest.mark.parametrize(
     "failure", [Response(status=503), Response(status=429), OSError("offline")]
 )
-def test_uses_the_old_copy_and_asks_again_after_30_seconds(failure: Response | Exception) -> None:
+def test_is_used_on_and_the_server_is_asked_again_after_30_seconds(
+    failure: Response | Exception,
+) -> None:
     server = _expired()
     server.failure = failure
     assert server.discovery.discover(_OLD).issuer == _OLD
@@ -236,7 +239,7 @@ def test_uses_the_old_copy_and_asks_again_after_30_seconds(failure: Response | E
     assert server.requests == asked + 1
 
 
-def test_does_not_wait_while_another_caller_refreshes() -> None:
+def test_is_not_waited_for_while_another_caller_refreshes() -> None:
     server = _expired()
     server.hold = threading.Event()
     first = threading.Thread(target=server.discovery.discover, args=(_OLD,))
@@ -257,7 +260,7 @@ def test_does_not_wait_while_another_caller_refreshes() -> None:
         (Response(status=404), "server_refused"),
     ],
 )
-def test_drops_the_old_copy_on_an_invalid_answer(invalid: Response, code: str) -> None:
+def test_is_dropped_on(invalid: Response, code: str) -> None:
     server = _expired()
     server.failure = invalid
     assert code_of(lambda: server.discovery.discover(_OLD)) == code
@@ -265,7 +268,7 @@ def test_drops_the_old_copy_on_an_invalid_answer(invalid: Response, code: str) -
     assert code_of(lambda: server.discovery.discover(_OLD)) == "server_unavailable"
 
 
-def test_has_no_old_copy_after_24_hours_or_at_the_first_load() -> None:
+def test_is_not_used_after_24_hours() -> None:
     late = _expired()
     late.clock.advance(86400 - 3601)
     for server in (late, _Server()):
@@ -284,7 +287,7 @@ class _FailingCache:
         raise OSError("down")
 
 
-def test_a_failing_cache_counts_as_empty_and_takes_nothing() -> None:
+def test_counts_as_empty_and_takes_nothing() -> None:
     requests: list[Request] = []
 
     def send(request: Request, timeout: float) -> Response:
@@ -302,7 +305,7 @@ def test_a_failing_cache_counts_as_empty_and_takes_nothing() -> None:
     "entry",
     ["not JSON", '{"until": 9999999999, "document": {"issuer": "x"}}'],
 )
-def test_reads_an_unreadable_cache_entry_again(entry: str) -> None:
+def test_is_read_again_from_the_server(entry: str) -> None:
     requests: list[Request] = []
 
     def send(request: Request, timeout: float) -> Response:
@@ -313,3 +316,45 @@ def test_reads_an_unreadable_cache_entry_again(entry: str) -> None:
     services.cache.put(f"zitadel:metadata:{_OLD}", entry, 60)
     assert ZitadelDiscovery(services).discover(_OLD).issuer == _OLD
     assert len(requests) == 1
+
+
+def test_reads_the_document_once() -> None:
+    discovery, calls = _discovery(lambda r: answer(_DOCUMENT))
+    discovery.discover(_ISSUER)
+    assert discovery.discover(_ISSUER).issuer == _ISSUER
+    assert len(calls) == 1
+
+
+def test_drops_addresses_that_are_not_secure() -> None:
+    found = parse_server_metadata(
+        {"issuer": "i", "token_endpoint": "https://a/t", "jwks_uri": "http://evil.example/k"}, "i"
+    )
+    assert found.token_endpoint == "https://a/t"
+    assert found.keys_url is None
+
+
+def test_refuses_another_issuer_and_a_missing_token_address() -> None:
+    assert code_of(lambda: parse_server_metadata({"issuer": "x"}, "i")) == "issuer_mismatch"
+    assert code_of(lambda: parse_server_metadata({"issuer": "i"}, "i")) == "server_refused"
+
+
+def test_allows_http_only_on_loopback() -> None:
+    assert is_secure_url("http://localhost:1") is True
+    assert is_secure_url("http://a.example") is False
+
+
+def test_reports_a_trailing_slash_in_the_configured_issuer_as_a_configuration_error() -> None:
+    with pytest.raises(ZitadelAuthError) as refused:
+        parse_server_metadata({"issuer": "https://id.example.com"}, "https://id.example.com/")
+    assert refused.value.setting == "issuer"
+
+
+@pytest.mark.parametrize(("status", "code"), [(500, "server_unavailable"), (404, "server_refused")])
+def test_maps_the_status(status: int, code: str) -> None:
+    discovery, _ = _discovery(lambda r: Response(status))
+    assert code_of(lambda: discovery.discover(_ISSUER)) == code
+
+
+def test_is_absent_at_the_first_load_so_the_failure_is_an_error() -> None:
+    discovery, _ = _discovery(lambda r: Response(503))
+    assert code_of(lambda: discovery.discover(_ISSUER)) == "server_unavailable"
