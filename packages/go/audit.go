@@ -8,13 +8,13 @@ import (
 	"go.zitadel.com/zitadel/v5/api"
 )
 
-// AuditEntry is one thing that happened in a project, or that someone tried
-// and was refused.
+// AuditEntry is one change to a project or what is in it, or one that someone
+// tried and was refused.
 type AuditEntry struct {
 	ID string
 	At time.Time
 	// Who is the id of the user who did it. It is empty when nobody was signed
-	// in: the project secret, a sign-in that failed, or Zitadel on its own.
+	// in: the project secret, or Zitadel on its own.
 	Who string
 	// Via is the way in: "console", "cli", "mcp" for an agent, or "api" for any
 	// other call, an SDK's included. It is empty for what Zitadel did on its
@@ -26,8 +26,8 @@ type AuditEntry struct {
 	// Target is what it happened to, such as the project "proj_123". It is
 	// empty when it is about nothing in particular.
 	Target AuditTarget
-	// Denied is whether it was refused because the person's role doesn't allow
-	// it. Then nothing changed.
+	// Denied is whether it was refused because the person wasn't allowed to.
+	// Then nothing changed.
 	Denied bool
 }
 
@@ -39,21 +39,19 @@ type AuditTarget struct {
 }
 
 // Audit says who did what in a project, and which way they came in: the
-// console, the CLI, an agent over MCP, or the API. What someone was refused is
-// there too.
+// console, the CLI, an agent over MCP, or the API. It holds the
+// changes and what someone was refused, not the sign-ins.
 type Audit struct {
 	api *api.Client
 }
 
-// auditCategories are all but "request", which holds one event for each API
-// call, reads included.
+// auditCategories are those of changes and refused tries, and not those of
+// sign-ins, sessions and API calls.
 var auditCategories = []api.ListEventsCategoryItem{
-	api.ListEventsCategoryItemAuth, api.ListEventsCategoryItemAuthz, api.ListEventsCategoryItemSession,
-	api.ListEventsCategoryItemAdmin, api.ListEventsCategoryItemEntity, api.ListEventsCategoryItemPolicy,
-	api.ListEventsCategoryItemSignal,
+	api.ListEventsCategoryItemAdmin, api.ListEventsCategoryItemEntity, api.ListEventsCategoryItemAuthz,
 }
 
-// List lists the newest limit things that happened in project, newest first.
+// List reads at most limit entries of project, newest first.
 func (a *Audit) List(ctx context.Context, project Project, limit int) ([]AuditEntry, error) {
 	var entries []AuditEntry
 	params := api.ListEventsParams{ProjectID: api.ProjectID(project.ID), Category: auditCategories}

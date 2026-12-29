@@ -175,7 +175,7 @@ export interface Zitadel {
   };
   /**
    * Who did what in a project, and which way they came in: Console, the CLI, an agent over MCP, or
-   * the API. What someone was refused is there too.
+   * the API. It holds the changes and what someone was refused, not the sign-ins.
    */
   audit: {
     /**

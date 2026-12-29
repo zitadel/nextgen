@@ -76,7 +76,7 @@ describe("audit.list", () => {
       http.get(EVENTS, ({ request }) => {
         const query = new URL(request.url).searchParams;
         asked.push(`${query.get("limit")} ${query.get("page_token")}`);
-        expect(query.getAll("category")).not.toContain("request");
+        expect(query.getAll("category")).toEqual(["admin", "entity", "authz"]);
         const events = Array(asked.length === 1 ? 100 : 30).fill(renamed);
         return HttpResponse.json({ events, next_page_token: "more" });
       }),

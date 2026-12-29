@@ -1197,7 +1197,9 @@ left no trace in their project.
 - `metadata.invoked_by` is on every event of a request, on both paths:
   `console` (a browser session of the platform project), `cli` (the CLI's own
   `User-Agent`, so the caller's word), `mcp`. A direct API call has none.
-- A request refused with `auth.permission_denied` writes `authz.denied` in
-  the project it was for, with the caller and the operation. A caller who was
+- A request refused with `auth.permission_denied` after the server checked the
+  caller's role on a project writes `authz.denied` in that project, with the
+  caller and the operation. A refusal that no project's roles decide, such as
+  an operation for platform admins, writes none. A caller who was
   not told that the project exists (`404`) writes none. It goes through Path
   A's buffer: a refusal has no transaction to join.

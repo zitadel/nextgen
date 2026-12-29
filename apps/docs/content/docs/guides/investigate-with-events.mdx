@@ -202,7 +202,7 @@ The event records what the policy decided, and is written separately from the re
 
 ## Find out who did what, and which way in
 
-Every event a request writes says who made it, in `actor_id`, and what the request came in through, in `metadata.invoked_by`: `console`, `cli`, or `mcp` for an AI agent. It is absent for any other call of the API, such as your server's. The CLI says so itself and nothing checks it. For the changes to a project's name and settings:
+Every event a request writes says which user made it, in `actor_id` (`null` for the project secret), and what the request came in through, in `metadata.invoked_by`: `console`, `cli`, or `mcp` for an AI agent. It is absent for any other call of the API, such as your server's. The CLI says so itself and nothing checks it. For the changes to a project's name and settings:
 
 ```sh
 npx @zitadel/cli@latest event list --filter event_type=project.updated --fields occurred_at,actor_id,metadata.invoked_by,payload.name
@@ -214,7 +214,7 @@ Someone with a role on the project who tries more than their role allows is refu
 npx @zitadel/cli@latest event list --filter event_type=authz.denied --fields occurred_at,actor_id,metadata.invoked_by,payload.operation_id
 ```
 
-Someone without any role on the project gets a `404`, as if it did not exist, and leaves no `authz.denied` event. Neither does a token without the scope an operation needs. The event is written separately from the request, like `request.api`, so one can be missing when the server is overloaded.
+Someone without any role on the project gets a `404`, as if it did not exist, and leaves no `authz.denied` event. Neither does a token refused with `auth.scope_insufficient`. The event is written separately from the request, like `request.api`, so one can be missing when the server is overloaded.
 
 ## Find out who changed the configuration
 

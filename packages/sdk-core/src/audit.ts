@@ -2,7 +2,7 @@ import { listEvents } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
 
 /**
- * One thing that happened in a project, or that someone tried and was refused.
+ * One change to a project or what is in it, or one that someone tried and was refused.
  */
 export interface AuditEntry {
   /**
@@ -14,8 +14,8 @@ export interface AuditEntry {
    */
   at: Date;
   /**
-   * The id of the user who did it. Left out when nobody was signed in: the project secret, a
-   * sign-in that failed, or Zitadel on its own.
+   * The id of the user who did it. Left out when nobody was signed in: the project secret, or
+   * Zitadel on its own.
    */
   who?: string;
   /**
@@ -43,15 +43,15 @@ export interface AuditEntry {
     id: string;
   };
   /**
-   * Whether it was refused because the person's role doesn't allow it. Then nothing changed.
+   * Whether it was refused because the person wasn't allowed to. Then nothing changed.
    */
   denied: boolean;
 }
 
 /**
- * Every category but `request`, which holds one event for each API call, reads included.
+ * The categories of changes and refused tries, and not those of sign-ins, sessions and API calls.
  */
-const CATEGORIES = ["auth", "authz", "session", "admin", "entity", "policy", "signal"] as const;
+const CATEGORIES = ["admin", "entity", "authz"] as const;
 
 /**
  * The newest `limit` entries of a project, newest first.

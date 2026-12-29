@@ -169,8 +169,9 @@ use `<ZitadelLogin/>` or the
 
 ## Who did what
 
-`audit.list` says what happened in a project, newest first: who did it, which way
-they came in, and what someone tried and was refused.
+`audit.list` says who changed what in a project and which way they came in, newest
+first, and what someone tried and was refused. Sign-ins aren't in it: the project's
+[events](https://preview.zitadel.com/docs/reference/api/events) hold those.
 
 ```ts
 import { createZitadel } from "@zitadel/sdk-core/zitadel";
@@ -191,17 +192,21 @@ for (const entry of await zitadel.audit.list(project, { limit: 20 })) {
 | `who` | The id of the user. Left out when nobody was signed in, as with the project secret |
 | `via` | `"console"`, `"cli"`, `"mcp"` for an agent, or `"api"` for any other call, this SDK's included. Left out for what Zitadel did on its own |
 | `action` | What happened, such as `project.updated` ([every type](https://preview.zitadel.com/docs/reference/api/event-webhooks)). When `denied`, the operation that was tried, such as `updateProject` |
-| `target` | What it happened to: `{ type: "project", id: "proj_123" }` |
-| `denied` | `true` when the person's role didn't allow it. Then nothing changed |
+| `target` | What it happened to: `{ type: "project", id: "proj_123" }`. Left out when it is about nothing in particular |
+| `denied` | `true` when the person wasn't allowed to. Then nothing changed |
 
 What a person may do is the same whichever way they come in, and so is the error
 when they may not: its `code` is `auth.permission_denied`. A project they may not
-even know about answers as if it didn't exist, and that try is not in its log.
+even know about answers as if it didn't exist, `audit.list` with `evt.not_found`,
+and that try is not in its log.
 
-`limit` is 50 when left out. A project no team owns yet answers with an empty
-list. A refused try shows up within a few seconds, and can be missing when the
-server is overloaded. `cli` is the CLI's own word, which nothing checks. `token`
-needs the scope `events.read`, or is the project secret, on your server only.
+`limit` is 50 when left out, and can be any number. A project no team owns yet
+answers with an empty list. A refused try shows up within a few seconds, and can be
+missing when the server is overloaded. `cli` is the CLI's own word, which nothing
+checks.
+
+`token` needs the scope `events.read`, and is refused with `auth.scope_insufficient`
+without it. It may also be the project secret, on your server only.
 
 ## How JWT verification works
 

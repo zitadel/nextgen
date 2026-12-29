@@ -36,7 +36,7 @@ func TestAuditList(t *testing.T) {
 			fmt.Fprint(w, `{"code":"auth.permission_denied","message":"no"}`)
 			return
 		}
-		assert.NotContains(t, r.URL.Query()["category"], "request")
+		assert.Equal(t, []string{"admin", "entity", "authz"}, r.URL.Query()["category"])
 		fmt.Fprint(w, pages[r.URL.Query().Get("page_token")])
 	}))
 	t.Cleanup(server.Close)

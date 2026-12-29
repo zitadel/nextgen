@@ -304,7 +304,7 @@ func FromContext(ctx context.Context, eventType domain.EventType, category domai
 	}
 	meta := domain.EventMetadata{
 		Authorization: AuthorizationFromContext(ctx),
-		InvokedBy:     cmp.Or(middleware.InvokedByFromContext(ctx), ac.InvokedBy),
+		InvokedBy:     cmp.Or(ac.InvokedBy, middleware.InvokedByFromContext(ctx)),
 	}
 	if raw, err := events.MarshalPayload(meta); err == nil {
 		ev.Metadata = raw

@@ -279,6 +279,7 @@ func TestFromContext_SaysWhatTheRequestCameInThrough(t *testing.T) {
 	}{
 		"a tool call":                     {middleware.WithInvokedBy(fromUserAgent("zitadel-cli/1.0.0"), middleware.InvokedByMCP), `{"invoked_by":"mcp"}`},
 		"the CLI":                         {fromUserAgent("zitadel-cli/1.0.0 node/22"), `{"invoked_by":"cli"}`},
+		"Console that says it is the CLI": {WithActorContext(fromUserAgent("zitadel-cli/1.0.0"), ActorContext{InvokedBy: middleware.InvokedByConsole}), `{"invoked_by":"console"}`},
 		"Console":                         {WithActorContext(t.Context(), ActorContext{InvokedBy: middleware.InvokedByConsole}), `{"invoked_by":"console"}`},
 		"any other client of the API":     {fromUserAgent("curl/8"), `{}`},
 		"no request, such as a cleaner's": {t.Context(), `{}`},

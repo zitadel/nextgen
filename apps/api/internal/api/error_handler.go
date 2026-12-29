@@ -281,7 +281,7 @@ func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 		default:
 			errlog.Log(ctx, logged)
 		}
-		if errors.Is(logged, domain.ErrPermissionDenied()) {
+		if logged.Code == domain.ErrPermissionDenied().Code {
 			audit.MarkDenied(ctx)
 		}
 		if logged.Code == passwordHashingBusyCode {

@@ -116,7 +116,8 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		}
 		actorCtx := WithActorContext(r.Context(), *ac)
 		if denied, err := deniedEvent(actorCtx, operationID); err == nil {
-			buf.EnqueueSince(ctx, denied, start)
+			// The request's own event, behind it, is the one waited for.
+			buf.enqueue(denied, start, trace.SpanContextFromContext(ctx))
 		}
 		ev := FromContext(actorCtx, domain.EventTypeRequestAPI, domain.EventCategoryRequest)
 		ev.ProjectID = ac.ProjectID
