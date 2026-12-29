@@ -244,10 +244,20 @@ mod guard {
     }
 
     #[tokio::test]
-    async fn a_bare_dpop_scheme() {
+    async fn answers_with_400() {
         let app = app();
-        let bare = ["DPoP".to_owned()];
-        answers(&app.resource(), "/", &bare, 400, "invalid_request").await;
+        for value in ["Bearer a, Bearer b", "Bearer a b", "DPoP"] {
+            let answer = call(&app.resource(), "/", &[value.to_owned()]).await;
+            assert_eq!(answer.status, 400, "{value}");
+        }
+    }
+
+    #[tokio::test]
+    async fn takes_another_scheme_for_no_token() {
+        let app = app();
+        let answer = call(&app.resource(), "/", &["Basic abc".to_owned()]).await;
+        assert_eq!(answer.status, 401);
+        assert!(!answer.challenge.contains("error"), "{}", answer.challenge);
     }
 
     #[tokio::test]
@@ -295,8 +305,10 @@ mod guard {
     }
 
     #[tokio::test]
-    async fn missing_role() {
+    async fn needs_a_role_in_the_own_team_and_a_user() {
         of_ada(|a| needs_role(a, "admin"), 403, "").await;
+        let app = app();
+        answers(&needs_role(&app, "r"), "/", &job(&app).await, 403, "").await;
     }
 
     #[tokio::test]
@@ -629,7 +641,7 @@ mod a_bound_token_needs_a_check_of_its_key {
     use super::*;
 
     #[tokio::test]
-    async fn a_checker_without_an_answer() {
+    async fn answers_503_when_the_check_cannot_be_done() {
         let app = app();
         let token = app.token("at+jwt", json!({})).await;
         let answer = call(&app.resource().proof(Down), "/", &bearer(&token)).await;
@@ -638,8 +650,12 @@ mod a_bound_token_needs_a_check_of_its_key {
     }
 
     #[tokio::test]
-    async fn a_checker_that_ignores_the_key() {
+    async fn answers_a_bound_token_with() {
         refuses_the_bound_token(|a| a.resource().proof(IgnoresTheKey)).await;
+        let app = app();
+        let token = bound_token(&app).await;
+        let answer = call(&app.resource().proof(BindsTheKey), "/", &bearer(&token)).await;
+        assert_eq!(answer.status, 200);
     }
 
     #[tokio::test]
@@ -651,8 +667,9 @@ mod a_bound_token_needs_a_check_of_its_key {
     }
 
     #[tokio::test]
-    async fn the_ignoring_checker_first() {
+    async fn needs_every_checker_that_binds_to_agree() {
         refuses_the_bound_token(|a| a.resource().proof(IgnoresTheKey).proof(signature(a))).await;
+        refuses_the_bound_token(|a| a.resource().proof(signature(a)).proof(IgnoresTheKey)).await;
     }
 
     #[tokio::test]
@@ -710,7 +727,8 @@ async fn runs_every_proof_checker() {
     assert_eq!(checks.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
-async fn a_role_needs_an_active_team() {
+#[tokio::test]
+async fn refuses_a_role_of_a_caller_without_an_active_team() {
     let app = app();
     let ada = ZitadelFakeUser::new("ada").claim(
         "urn:zitadel:iam:org:project:roles",
@@ -980,6 +998,42 @@ async fn answers_429_to_a_user_with_too_many_unexpired_proofs() {
 }
 
 #[tokio::test]
+async fn refuses_the_dpop_scheme_with_the_on_an_api_without_a_checker() {
+    let app = app();
+    let sender = dpop_sender(&app);
+    let bound = dpop_token(&app, &sender).await;
+    let unbound = app.token("at+jwt", json!({})).await;
+    let resource = app.resource();
+    for token in [bound, unbound] {
+        let proof = proof_for(&sender, "https://orders.example.com/orders", &token, None).await;
+        let (status, challenge, _) = received(&resource, &format!("DPoP {token}"), Some(proof)).await;
+        assert_eq!(status, 401);
+        assert!(
+            challenge.starts_with(r#"Bearer error="invalid_token""#),
+            "{challenge}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn names_a_missing_scope() {
+    let app = app();
+    let sender = dpop_sender(&app);
+    let token = dpop_token(&app, &sender).await;
+    let resource = app
+        .resource()
+        .proof(dpop_checker(&app))
+        .scopes(["x".parse().unwrap()]);
+    let proof = proof_for(&sender, "https://orders.example.com/orders", &token, None).await;
+    let (status, challenge, _) = received(&resource, &format!("DPoP {token}"), Some(proof)).await;
+    assert_eq!(status, 403);
+    assert!(
+        challenge.contains(r#"DPoP error="insufficient_scope", scope="x""#),
+        "{challenge}"
+    );
+}
+
+#[tokio::test]
 async fn a_dpop_nonce_reaches_the_client() {
     let app = app();
     let sender = dpop_sender(&app);
@@ -1097,7 +1151,7 @@ mod a_custom_list_of_audiences_replaces_the_address {
 }
 
 #[tokio::test]
-async fn a_resource_of_another_issuer_reads_the_keys_of_that_issuer() {
+async fn reads_the_keys_of_that_issuer_and_asks_no_other() {
     let clock = ZitadelFixedClock::at(NOW);
     let named = ZitadelFakeIssuer::new(clock.clone());
     let transport = ZitadelScriptedTransport::over(named.clone());
@@ -1132,6 +1186,8 @@ async fn a_resource_of_another_issuer_reads_the_keys_of_that_issuer() {
         .unwrap();
 
     assert_eq!(principal.id.to_string(), "ada");
+    let opaque = resource.verify(&ZitadelAccessToken::new("opaque-token")).await;
+    assert!(opaque.is_err());
     let requests = transport.requests();
     assert!(!requests.is_empty());
     assert!(requests.iter().all(|(_, url, _)| {
