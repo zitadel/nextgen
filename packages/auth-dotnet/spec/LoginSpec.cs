@@ -13,6 +13,14 @@ public class LoginSpec
     }
 
     [Fact]
+    public async Task ALoginNeverReturnsToAnotherSite()
+    {
+        await using var app = await App.StartAsync();
+        var (response, _) = await app.GetAsync("/auth/login?return_to=https://evil.example.com/");
+        Assert.Equal(new Uri(app.Url).Authority, response.RequestMessage!.RequestUri!.Authority);
+    }
+
+    [Fact]
     public async Task ACommandLineToolLogsIn()
     {
         await using var app = await App.StartAsync();
