@@ -13,6 +13,7 @@ import com.zitadel.auth.credential.ZitadelSecret;
 import com.zitadel.auth.identifier.ZitadelProjectId;
 import com.zitadel.auth.port.ZitadelClock;
 import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelJdkHttp;
 import com.zitadel.auth.session.ZitadelHostedSession;
 import com.zitadel.auth.session.ZitadelUserSession;
@@ -61,7 +62,9 @@ class HostedSessionSpec {
         String server = "http://127.0.0.1:" + api.getAddress().getPort();
         App a = new App(base -> new ZitadelAuth(ZitadelAuthConfig.builder().issuer(server).projectId("p1")
                 .projectSecret("s".repeat(32)).loginPath("/login").build(), ZitadelAuthOptions.builder().build()));
-        return new Hosted(protect(a), api);
+        a.on("/orders", a.auth.guards().login(), (request, context) -> ZitadelHttpResponse.of(200,
+                context.open(a.auth.sessions(), request).session().userId().value()));
+        return new Hosted(a, api);
     }
 
     private static ZitadelUserSession load(String project) throws Exception {
