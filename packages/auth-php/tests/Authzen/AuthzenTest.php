@@ -58,6 +58,16 @@ final class AuthzenTest extends AuthTestCase
         self::assertSame(self::ALL, array_last($this->issuer->requests)?->getUri()->getPath());
     }
 
+    public function testSendsTheServiceToken(): void
+    {
+        $this->issuer->answer(self::ONE, ['decision' => true]);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP, idEncoding: ZitadelIdEncoding::OpenFga);
+
+        $decider->evaluate([$this->question('a')]);
+
+        self::assertSame('Bearer svc', array_last($this->issuer->requests)?->getHeaderLine('Authorization'));
+    }
+
     public function testEncodesIdsForOpenFga(): void
     {
         $this->issuer->answer(self::ONE, ['decision' => true]);

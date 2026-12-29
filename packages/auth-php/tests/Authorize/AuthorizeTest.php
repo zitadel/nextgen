@@ -83,6 +83,7 @@ final class AuthorizeTest extends TestCase
     {
         yield 'refuses the answer ' => [[]];
         yield 'refuses the answer state=x' => [['state' => 'x']];
+        yield 'refuses an empty state' => [['state' => '']];
     }
 
     public function testFailsWithoutRandomBytes(): void
@@ -96,6 +97,35 @@ final class AuthorizeTest extends TestCase
         $this->expectException(\Random\BrokenRandomEngineError::class);
 
         new ZitadelStateStep($broken)->prepare(new ZitadelAuthorizeRequest());
+    }
+
+    public function testAddsOneResourceAsAString(): void
+    {
+        $one = new ZitadelResourceStep(new ZitadelResourceUrl('https://api.test'))->prepare(new ZitadelAuthorizeRequest());
+
+        self::assertSame(['resource' => 'https://api.test'], $one->parameters);
+    }
+
+    public function testWithParameterDoesNotChangeTheRequest(): void
+    {
+        $empty = new ZitadelAuthorizeRequest();
+        (void) $empty->withParameter('a', 'b');
+
+        self::assertSame([], $empty->parameters);
+    }
+
+    public function testAChangedRequestHoldsTheValues(): void
+    {
+        $full = new ZitadelAuthorizeRequest()->withParameter('a', 'b')->withState('s')->withNonce('n')->withVerifier('v');
+
+        self::assertSame([['a' => 'b'], 's', 'n', 'v'], [$full->parameters, $full->state, $full->nonce, $full->verifier]);
+    }
+
+    public function testAVerifierOf43Characters(): void
+    {
+        $request = new ZitadelPkceStep(new Secure())->prepare(new ZitadelAuthorizeRequest());
+
+        self::assertSame(43, strlen((string) $request->verifier));
     }
 
     public function testParameterOfTheAnswer(): void
@@ -173,6 +203,10 @@ final class AuthorizeTest extends TestCase
         yield '{acr: [gold]} with {} gives false' => [new ZitadelAssurance(acr: ['gold']), [], false];
         yield '{maxAgeSeconds: 60} with {authTime: 9950} gives true' => [new ZitadelAssurance(maxAge: new \DateInterval('PT60S')), ['authTime' => 9_950], true];
         yield '{maxAgeSeconds: 10} with {authTime: 9950} gives false' => [new ZitadelAssurance(maxAge: new \DateInterval('PT10S')), ['authTime' => 9_950], false];
+        yield '{maxAgeSeconds: 60} with {authTime: 9940} gives true' => [new ZitadelAssurance(maxAge: new \DateInterval('PT60S')), ['authTime' => 9_940], true];
+        yield '{maxAgeSeconds: 60} with {authTime: 9939} gives false' => [new ZitadelAssurance(maxAge: new \DateInterval('PT60S')), ['authTime' => 9_939], false];
+        yield '{maxAgeSeconds: 60} with {authTime: 6400} gives false' => [new ZitadelAssurance(maxAge: new \DateInterval('PT60S')), ['authTime' => 6_400], false];
+        yield '{acr: [x]} with {acr: y} gives false' => [new ZitadelAssurance(acr: ['x']), ['acr' => 'y'], false];
         yield '{maxAgeSeconds: 10} with {} gives false' => [new ZitadelAssurance(maxAge: new \DateInterval('PT10S')), [], false];
     }
 
@@ -185,6 +219,11 @@ final class AuthorizeTest extends TestCase
         $authTime = is_int($login['authTime'] ?? null) ? $login['authTime'] : null;
 
         self::assertSame($expected, $assurance->isMet($acr, $amr, $authTime, 10_000, ['mfa'], 0));
+    }
+
+    public function testAnEmptyOneIsEmptyJson(): void
+    {
+        self::assertSame('{}', json_encode(new ZitadelAssurance()));
     }
 
     public function testWritesTheSharedNames(): void
