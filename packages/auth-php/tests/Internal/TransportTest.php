@@ -64,6 +64,23 @@ final class TransportTest extends TestCase
         yield [500, ZitadelServerUnavailableException::class];
     }
 
+    public function testSendsTheRequestAndKeepsTheStatusHeadersAndBody(): void
+    {
+        $client = new ZitadelScriptedTransport(static fn(RequestInterface $request): Response => new Response(
+            201,
+            ['Content-Type' => 'text/plain', 'X-Echo' => $request->getMethod()],
+            $request->getHeaderLine('Authorization') . ':' . (string) $request->getBody(),
+        ));
+        $transport = new Transport(ZitadelHttpClient::from($client, new Psr17Factory()), ['issuer.test']);
+
+        [$status, $body, $response] = $transport->send(new Request('POST', 'https://issuer.test/token', ['Authorization' => 'Bearer t'], 'grant'));
+
+        self::assertSame(201, $status);
+        self::assertSame('POST', $response->getHeaderLine('X-Echo'));
+        self::assertSame('text/plain', $response->getHeaderLine('Content-Type'));
+        self::assertSame('Bearer t:grant', $body);
+    }
+
     public function testRefusesAnAnswerOverOneMebibyte(): void
     {
         $dialled = [];
