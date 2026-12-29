@@ -52,4 +52,75 @@ mod server_card_and_catalog {
         let (_, _, body) = get(endpoint().ai_catalog([])).await;
         assert!(body.contains("https://mcp.test/mcp/server-card"), "{body}");
     }
+
+    #[tokio::test]
+    async fn describes_the_endpoint_and_nothing_about_its_tools() {
+        let (_, headers, body) = get(endpoint().server_card(card())).await;
+        assert_eq!(headers["access-control-allow-origin"], "*");
+        let value: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({
+                "name": "com.example/todos",
+                "version": "1",
+                "description": "Todos.",
+                "remotes": [{
+                    "type": "streamable-http",
+                    "url": "https://mcp.test/mcp",
+                    "supportedProtocolVersions": ["2026-07-28", "2025-11-25", "2025-06-18"],
+                }],
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn names_versions_that_the_sdk_serves() {
+        let (_, _, body) = get(endpoint().server_card(card())).await;
+        let value: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let served = value["remotes"][0]["supportedProtocolVersions"]
+            .as_array()
+            .unwrap();
+        for version in served {
+            let version = version.as_str().unwrap();
+            assert!(
+                rmcp::model::ProtocolVersion::KNOWN_VERSIONS
+                    .iter()
+                    .any(|known| known.as_str() == version),
+                "{version}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn takes_only_get_and_head() {
+        let mut document = endpoint().server_card(card());
+        let request = http::Request::post("/").body(()).unwrap();
+        let response = document.call(request).await.unwrap();
+        assert_eq!(response.status(), 405);
+        assert_eq!(response.headers()["allow"], "GET, HEAD");
+    }
+
+    #[tokio::test]
+    async fn an_empty_field_is_not_served() {
+        for (name, version, description) in [
+            ("", "1", "Todos."),
+            ("com.example/todos", "", "Todos."),
+            ("com.example/todos", "1", ""),
+        ] {
+            let card = ZitadelServerCard::new(name, version, description);
+            let (status, _, _) = get(endpoint().server_card(card)).await;
+            assert_eq!(status, 500, "name={name:?} version={version:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_catalog_lists_the_given_cards() {
+        let given = url::Url::parse("https://mcp.test/mcp/server-card").unwrap();
+        let (_, _, body) = get(endpoint().ai_catalog([given])).await;
+        let value: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(
+            value["entries"][0]["url"],
+            "https://mcp.test/mcp/server-card"
+        );
+    }
 }
