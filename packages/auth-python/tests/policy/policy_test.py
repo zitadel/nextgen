@@ -178,6 +178,33 @@ def test_ParseRule() -> None:
             parse_policy(value)
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"public": True, "scopes": ["a"]},
+        {"visibleToEveryone": "yes"},
+        {"public": True, "visibleToEveryone": True},
+        {"public": "false"},
+        {"other": 1},
+        {"scopes": [""]},
+        {"callers": []},
+        {"callers": ["robot"]},
+        {"login": {"maxAgeSeconds": 0}},
+        {"team": {"name": "x"}},
+        "text",
+    ],
+)
+def test_ParseRuleRefusesAMalformedRule(value: Any) -> None:
+    with pytest.raises(ZitadelAuthError):
+        parse_policy(value)
+
+
+def test_RuleWritesTheTeamArgument() -> None:
+    assert create(roles=["admin"], team={"argument": "team_id"}) == {
+        "com.zitadel/access": {"roles": ["admin"], "team": {"argument": "team_id"}}
+    }
+
+
 def test_RuleWritesTheVisibility() -> None:
     for everyone in (True, False):
         want = {"com.zitadel/access": {"visibleToEveryone": everyone}}

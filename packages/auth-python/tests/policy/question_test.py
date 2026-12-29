@@ -114,3 +114,58 @@ def test_AClientWithoutURLModeGetsAnErrorWithoutTheLink() -> None:
     state = questions.consent(context, error)
     assert state.result is not None and state.result["isError"] is True
     assert link not in str(state.result)
+
+
+def _questions(
+    opens: bool = True,
+) -> tuple[ZitadelUrlQuestions, ZitadelToolContext, ZitadelFakeIssuer]:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    questions = ZitadelUrlQuestions(auth, "https://app.example.com/mcp")
+    principal = auth.dialect.principal({"sub": "ada"}, None)
+    context = ZitadelToolContext(principal, ZitadelToolCall("delete", {"id": 1}), opens)
+    return questions, context, issuer
+
+
+def test_AnswerRefusesAnotherUserAChangedLinkAndAnOldQuestion() -> None:
+    questions, context, issuer = _questions()
+    question = ZitadelUrlQuestion("/confirm", "Delete the list?")
+    first = questions.ask(context, question)
+    assert first.result is not None
+    url = urlsplit(first.result["inputRequests"]["url"]["params"]["url"])
+    eve = ZitadelFakeUser.named("eve").request("GET", f"/confirm?{url.query}", issuer.clock)
+    with pytest.raises(ZitadelAuthError) as another:
+        questions.answer(Request(eve.url, "POST", eve.headers))
+    assert another.value.code == "permission_missing"
+    changed = ZitadelFakeUser.named("ada").request("GET", f"/confirm?{url.query}x", issuer.clock)
+    with pytest.raises(ZitadelAuthError) as changed_link:
+        questions.answer(Request(changed.url, "POST", changed.headers))
+    assert changed_link.value.code == "callback_invalid"
+    issuer.clock.advance(601)
+    late = ZitadelFakeUser.named("ada").request("GET", f"/confirm?{url.query}", issuer.clock)
+    with pytest.raises(ZitadelAuthError) as old:
+        questions.answer(Request(late.url, "POST", late.headers))
+    assert old.value.code == "callback_invalid"
+
+
+def test_AClientWithoutURLModeGetsTheLinkAsText() -> None:
+    questions, context, _ = _questions(opens=False)
+    state = questions.ask(context, ZitadelUrlQuestion("/confirm", "Delete the list?"))
+    assert state.result is not None and state.result["isError"] is True
+    assert "https://app.example.com/confirm?question=" in state.result["content"][0]["text"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        ZitadelUrlQuestion("https://evil.example/x", "Delete the list?"),
+        ZitadelUrlQuestion("//evil.example/x", "Delete the list?"),
+        ZitadelUrlQuestion("/confirm", ""),
+        ZitadelUrlQuestion("/confirm", "Delete the list?", 3601),
+    ],
+)
+def test_AskRefusesABadQuestion(question: ZitadelUrlQuestion) -> None:
+    questions, context, _ = _questions()
+    with pytest.raises(ZitadelAuthError) as refused:
+        questions.ask(context, question)
+    assert refused.value.code == "config_invalid"

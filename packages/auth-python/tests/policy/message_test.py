@@ -1,3 +1,6 @@
+import json
+import time
+
 import pytest
 
 from zitadel_auth.policy.message import parse_strict
@@ -22,8 +25,33 @@ def test_Parse() -> None:
             parse_strict(text)
 
 
+@pytest.mark.parametrize(
+    "bad",
+    [
+        '[{"method":"ping"}]',
+        "",
+        '{"method":"ping"} {}',
+        '{"method":"tools/call","params":{"name":"a","arguments":{"t":1,"t":2}}}',
+        '{"method":1}',
+        '{"method":"tools/call","params":{"Name":"x"}}',
+    ],
+)
+def test_RefusesABadMessage(bad: str) -> None:
+    with pytest.raises(ValueError):
+        parse_strict(bad)
+
+
+def test_ParseKeepsTheCaseOfToolArguments() -> None:
+    body = (
+        '{"jsonrpc":"2.0","id":1,"method":"tools/call",'
+        '"params":{"name":"x","arguments":{"team_id":"a","Name":"data"}}}'
+    )
+    assert parse_strict(body) == json.loads(body)
+
+
 def test_ParseKeepsExactNumbers() -> None:
-    assert parse_strict('{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}')
+    body = '{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}'
+    assert parse_strict(body) == json.loads(body)
 
 
 def test_ParseAgreesWithTheServer() -> None:
@@ -59,3 +87,10 @@ def test_RefusesANumberThatLosesDigitsOutsideTheArguments() -> None:
 def test_RefusesATaskIDThatIsANumber() -> None:
     with pytest.raises(ValueError, match="taskId"):
         parse_strict('{"method":"tasks/get","params":{"taskId":1}}')
+
+
+def test_RefusesAStringThatNeverEnds() -> None:
+    start = time.perf_counter()
+    with pytest.raises(ValueError):
+        parse_strict('"' + '\\"' * 100_000)
+    assert time.perf_counter() - start < 1

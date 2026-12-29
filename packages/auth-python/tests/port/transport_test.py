@@ -1,11 +1,42 @@
 import contextlib
+import http.server
 import socket
 import threading
 import time
+from collections.abc import Iterator
 
 import pytest
 
-from zitadel_auth.port.transport import Request, urllib_transport
+from zitadel_auth.port.transport import Headers, Request, fetch, urllib_transport
+
+
+class _Echo(http.server.BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        self.send_response(302)
+        self.send_header("location", "/elsewhere")
+        self.end_headers()
+
+    def do_POST(self) -> None:
+        body = self.rfile.read(int(self.headers.get("content-length", "0")))
+        text = f"{self.headers.get('authorization', 'none')}:{body.decode()}".encode()
+        self.send_response(201)
+        self.send_header("content-type", "text/plain")
+        self.send_header("x-echo", self.command)
+        self.send_header("content-length", str(len(text)))
+        self.end_headers()
+        self.wfile.write(text)
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+@pytest.fixture(scope="module")
+def base() -> Iterator[str]:
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Echo)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
 
 
 def _trickle(listener: socket.socket, head: bytes, rest: bytes, stop: threading.Event) -> None:
@@ -61,3 +92,23 @@ def test_UrllibTransportBoundsEachRead() -> None:
 
 def test_UrllibTransportKeepsAnEventStreamOpen() -> None:
     _an_event_stream_outlives_the_deadline()
+
+
+def test_UrllibTransportKeepsTheStatusHeadersAndBody(base: str) -> None:
+    answer = urllib_transport(
+        Request(f"{base}/token", "POST", Headers({"authorization": "Bearer t"}), b"grant"), 5
+    )
+    assert answer.status == 201
+    assert answer.headers.get("x-echo") == "POST"
+    assert answer.body == b"Bearer t:grant"
+
+
+def test_UrllibTransportFollowsNoRedirect(base: str) -> None:
+    answer = urllib_transport(Request(f"{base}/redirect"), 5)
+    assert answer.status == 302
+    assert answer.headers.get("location") == "/elsewhere"
+
+
+def test_FetchRefusesARedirect(base: str) -> None:
+    with pytest.raises(OSError, match="redirect"):
+        fetch(urllib_transport, Request(f"{base}/redirect"), 5)

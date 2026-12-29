@@ -30,12 +30,14 @@ class FakeMcpServer:
         templates: dict[str, Any] | None = None,
         prompts: dict[str, Any] | None = None,
         session: str | None = None,
+        canned: dict[Any, tuple[str, bytes]] | None = None,
     ) -> None:
         self.tools = tools or {}
         self.resources = resources or {}
         self.templates = templates or {}
         self.prompts = prompts or {}
         self.session = session
+        self.canned = canned or {}
 
     def fetch(
         self,
@@ -51,6 +53,9 @@ class FakeMcpServer:
         if request.method != "POST":
             return Response(200, headers, b"{}")
         message = parsed_body or json.loads(request.body)
+        if message.get("id") in self.canned:
+            kind, text = self.canned[message["id"]]
+            return Response(200, Headers({"content-type": kind}), text)
 
         def listed(field: str, key: str, entries: dict[str, Any]) -> dict[str, Any]:
             return {
