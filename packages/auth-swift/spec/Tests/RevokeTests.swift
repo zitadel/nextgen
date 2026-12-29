@@ -29,7 +29,7 @@ import ZitadelAuth
     #expect(faults.state.value.revocations > 0)
 }
 
-@Test("ends the session although the token could not be revoked") private func ASessionEndsWhenItsTokenCannotBeRevoked() async throws {
+@Test("ends the session although the token could not be revoked") private func EndsTheSessionAlthoughTheTokenCouldNotBeRevoked() async throws {
     let faults = Faults()
     let app = try await App.start(options: through(faults))
     try app.protect()
