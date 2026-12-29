@@ -43,4 +43,21 @@ public class CookieSessionSpec
         clock.Advance(TimeSpan.FromHours(48));
         Assert.Equal(HttpStatusCode.Found, (await app.SendAsync(HttpMethod.Get, "/orders", app.Cookies())).StatusCode);
     }
+
+    [Fact]
+    public async Task ASessionEndsAtItsMaximumLifeEvenWhenItIsUsed()
+    {
+        var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
+        var source = new ZitadelCookieSession(new ZitadelSealer([ZitadelSecret.From(App.Seal)]), new(TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(25)), clock, secure: false);
+        await using var app = await App.StartAsync(options: new() { Clock = clock, SessionSource = source }, map: Protect);
+        await app.GetAsync("/orders");
+        clock.Advance(TimeSpan.FromMinutes(8));
+        Assert.Equal("ada", (await app.GetAsync("/orders")).Body);
+        clock.Advance(TimeSpan.FromMinutes(8));
+        Assert.Equal("ada", (await app.GetAsync("/orders")).Body);
+        clock.Advance(TimeSpan.FromMinutes(8));
+        Assert.Equal("ada", (await app.GetAsync("/orders")).Body);
+        clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(HttpStatusCode.Found, (await app.SendAsync(HttpMethod.Get, "/orders", app.Cookies())).StatusCode);
+    }
 }

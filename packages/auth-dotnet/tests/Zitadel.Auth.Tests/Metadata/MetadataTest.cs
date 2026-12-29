@@ -127,6 +127,17 @@ public class MetadataTest
     }
 
     [Fact]
+    public void HttpIsTakenOnlyOnTheLoopbackHostsOfTheSet()
+    {
+        foreach (var (host, accepted) in new[] { ("127.0.0.1", true), ("[::1]", true), ("127.0.0.2", false), ("app.localhost", false) })
+            Assert.Equal(accepted, ZitadelServerMetadata.IsSecureUrl($"http://{host}/"));
+    }
+
+    [Fact]
+    public void AConfiguredIssuerWithATrailingSlashIsAConfigError() =>
+        Support.Field("issuer", () => ZitadelServerMetadata.Parse(Document("""{"issuer":"https://id.example.com"}"""), "https://id.example.com/"));
+
+    [Fact]
     public async Task DocumentRoundTrip()
     {
         const string document = """{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys"}""";

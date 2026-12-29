@@ -7,6 +7,33 @@ namespace Zitadel.Auth.Spec;
 
 public class GuardSpec
 {
+    private static async Task<HttpStatusCode> Bearer(App app, string path, string token)
+    {
+        using var client = new HttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, app.Url + path);
+        request.Headers.TryAddWithoutValidation("authorization", $"Bearer {token}");
+        return (await client.SendAsync(request)).StatusCode;
+    }
+
+    [Fact]
+    public async Task AServiceIsRefusedWhereOnlyUsersMayCall()
+    {
+        await using var app = await App.StartAsync(map: (web, auth, _) =>
+            web.MapGet("/users", () => Results.NoContent()).RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api),
+                verifier: new ZitadelRemoteVerifier(auth.TokenClient, auth.Dialect)).Guard()));
+        Assert.Equal(HttpStatusCode.Forbidden, await Bearer(app, "/users", (await ServiceToken(app)).Reveal()));
+    }
+
+    [Fact]
+    public async Task AnApiGuardStartsNoLoginForARequestWithoutAToken()
+    {
+        await using var app = await App.StartAsync(map: (web, auth, _) =>
+            web.MapGet("/api", () => Results.NoContent()).RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api)).Guard()));
+        var response = await app.SendAsync(HttpMethod.Get, "/api");
+        Assert.Null(response.Headers.Location);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     [Fact]
     public async Task AnApiAcceptsTheTokenOfTheLogin()
     {

@@ -220,6 +220,36 @@ public class MiddlewareTest
         }
     }
 
+    private static ZitadelAuth OtherInstance(World world) =>
+        new(world.Issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, world.Issuer.Options());
+
+    [Fact]
+    public async Task TheSessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne()
+    {
+        var world = await World.StartAsync();
+        var request = Get("/orders", ("cookie", world.Cookie));
+        Assert.IsType<ZitadelProceed>(await world.Auth.Guards.Login().DecideAsync(request, cancellationToken: TestContext.Current.CancellationToken));
+        ZitadelGuardContext? seen = null;
+        await OtherInstance(world).Middleware().HandleAsync(request, (_, c, _) => { seen = c; return Task.FromResult(Text("")); }, TestContext.Current.CancellationToken);
+        Assert.Null(seen!.Principal);
+        Assert.Null(seen.Session);
+    }
+
+    [Fact]
+    public async Task TheSessionMiddlewareOfAnotherInstanceDoesNotRunTheHandlerBehindItsGuard()
+    {
+        var world = await World.StartAsync();
+        var other = OtherInstance(world);
+        var request = Get("/orders", ("cookie", world.Cookie));
+        Assert.IsType<ZitadelProceed>(await world.Auth.Guards.Login().DecideAsync(request, cancellationToken: TestContext.Current.CancellationToken));
+        var response = await other.Middleware().HandleAsync(request, async (r, c, t) =>
+        {
+            var decided = await other.Guards.Login().DecideAsync(r, c, t);
+            return decided is ZitadelProceed ? Text("ran") : Guarding.Response(decided, r);
+        }, TestContext.Current.CancellationToken);
+        Assert.NotEqual("ran", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task TheProxiedCallsAreNotProbed()
     {

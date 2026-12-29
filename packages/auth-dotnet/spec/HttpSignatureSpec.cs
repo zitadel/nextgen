@@ -9,6 +9,8 @@ public class HttpSignatureSpec
 
     private static HttpRequestMessage Request() => new(HttpMethod.Get, "https://orders.example.com/x");
 
+    private static HttpRequestMessage Posted() => new(HttpMethod.Post, "https://orders.example.com/x") { Content = new StringContent("{}") };
+
     [Fact]
     public async Task ASignedRequestIsAcceptedOnce()
     {
@@ -30,5 +32,16 @@ public class HttpSignatureSpec
         await new ZitadelHttpSignatureSender(key).ProveAsync(request, null, null);
         request.Method = HttpMethod.Delete;
         await Assert.ThrowsAsync<ZitadelAuthException>(() => checker.CheckAsync(request, NoClaims));
+    }
+
+    [Fact]
+    public async Task ARequestWithAChangedBodyIsRefused()
+    {
+        var key = ZitadelFakes.Signer();
+        var checker = new ZitadelHttpSignatureChecker([key.PublicKey()]);
+        var request = Posted();
+        await new ZitadelHttpSignatureSender(key).ProveAsync(request, null, null);
+        request.Content = new StringContent("[]");
+        await Throws(ZitadelErrorCode.ProofInvalid, () => checker.CheckAsync(request, NoClaims));
     }
 }

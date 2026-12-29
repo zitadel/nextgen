@@ -490,7 +490,7 @@ public class JoseTest
         var token = await Jwts.SignAsync(Json($$"""{"exp":{{At(10)}}}"""), signer, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("svc", signer.Subject);
         await Jwts.VerifyAsync(token, _ => new([signer.PublicKey()]));
-        foreach (var content in new[] { "{}", "no json", """{"key":"k","keyId":"1"}""" })
+        foreach (var content in new[] { "{}", "no json", "null", """{"key":"k","keyId":"1"}""" })
             Support.Field("keyFile", () => new ZitadelKeyFileSigner(content));
     }
 

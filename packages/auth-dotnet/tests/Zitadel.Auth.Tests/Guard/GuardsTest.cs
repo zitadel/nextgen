@@ -280,6 +280,30 @@ public class GuardsTest
         Assert.Equal(403, (await self.CallAsync(new ZitadelActorGuard(Passing()))).Status);
     }
 
+    [Fact]
+    public async Task AnswersASessionThatCannotBeRenewedWith401()
+    {
+        var world = await World.StartAsync(user => user with
+        {
+            Tokens = new ZitadelTokenSet(ZitadelAccessToken.From("expired"))
+            {
+                RefreshToken = ZitadelRefreshToken.From("refresh-1"),
+                ExpiresAt = user.CreatedAt.AddMinutes(-5),
+            },
+        });
+        world.Issuer.Answers["/token"] = () => Stub.Json("""{"error":"invalid_grant"}""", 400);
+        Assert.Equal(401, (await world.SignedAsync(world.Guards.Reject())).Status);
+    }
+
+    [Fact]
+    public async Task GivesAGuardWithoutSessionsNoCallerOfASession()
+    {
+        var world = await World.StartAsync();
+        var tokenOnly = world.Auth.Resource(ZitadelResourceUrl.From(App), audiences: [ZitadelAudience.From(world.Issuer.ClientId)]).Guard();
+        var all = new ZitadelAllGuards(world.Guards.Login(), world.Guards.StepUp(new(Mfa: true), tokenOnly));
+        Assert.Equal(401, (await world.SignedAsync(all)).Status);
+    }
+
     private sealed class Decides(Func<bool> allowed) : IZitadelDecider
     {
         public Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default) =>
@@ -540,6 +564,24 @@ public class GuardsTest
             var answer = await new ZitadelAllGuards(auth.Guards.Login(), auth.Guards.Login()).DecideAsync(request, null, TestContext.Current.CancellationToken);
 
             Assert.IsType<ZitadelProceed>(answer);
+        }
+
+        [Fact]
+        public async Task ARoleGuardOfAnotherInstanceIsNotRunOnTheCallerOfThisOne()
+        {
+            var world = await World.StartAsync(Member("t"));
+            var other = new ZitadelAuth(world.Issuer.Config() with { Secrets = [ZitadelSecret.From(OtherSecret)] }, world.Issuer.Options());
+            var all = new ZitadelAllGuards(world.Guards.Login(), other.Guards.Role(Admin));
+            Assert.Equal(302, (await world.SignedAsync(all)).Status);
+        }
+
+        [Fact]
+        public async Task ARejectGuardOfAnotherInstanceDoesNotReuseTheCallerOfThisOne()
+        {
+            var world = await World.StartAsync();
+            var other = new ZitadelAuth(world.Issuer.Config() with { Secrets = [ZitadelSecret.From(OtherSecret)] }, world.Issuer.Options());
+            var all = new ZitadelAllGuards(world.Guards.Reject(), other.Guards.Reject());
+            Assert.Equal(401, (await world.SignedAsync(all)).Status);
         }
     }
 }

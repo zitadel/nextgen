@@ -477,51 +477,64 @@ public class DpopTest
     private static JsonObject Part(string jwt, int index) =>
         JsonNode.Parse(System.Buffers.Text.Base64Url.DecodeFromChars(jwt.Split('.')[index]))!.AsObject();
 
-    // .NET has no built-in Ed25519, so the EdDSA cases of this class are commented out.
-    //     public class DPoPVectors
-    //     {
-    //         public static TheoryData<int, string> Cases => Support.Rows(DpopData["cases"]!.AsArray());
+    public class DPoPVectors
+    {
+        public static TheoryData<int, string> Cases
+        {
+            get
+            {
+                var data = new TheoryData<int, string>();
+                var cases = DpopData["cases"]!.AsArray();
+                for (var index = 0; index < cases.Count; index++)
+                {
+                    var name = cases[index]!["name"].Text();
+                    if (name.Contains("ES256", StringComparison.Ordinal) || name.StartsWith("RFC 9449", StringComparison.Ordinal))
+                    {
+                        data.Add(index, name);
+                    }
+                }
+                return data;
+            }
+        }
 
-    //         private static HttpRequestMessage Incoming(string method, string url, string? token, string? proof)
-    //         {
-    //             var request = new HttpRequestMessage(new HttpMethod(method), url);
-    //             if (!string.IsNullOrEmpty(token)) request.Headers.TryAddWithoutValidation("authorization", $"DPoP {token}");
-    //             if (!string.IsNullOrEmpty(proof)) request.Headers.TryAddWithoutValidation("dpop", proof);
-    //             return request;
-    //         }
+        private static HttpRequestMessage Incoming(string method, string url, string? token, string? proof)
+        {
+            var request = new HttpRequestMessage(new HttpMethod(method), url);
+            if (!string.IsNullOrEmpty(token)) request.Headers.TryAddWithoutValidation("authorization", $"DPoP {token}");
+            if (!string.IsNullOrEmpty(proof)) request.Headers.TryAddWithoutValidation("dpop", proof);
+            return request;
+        }
 
-    //         [Theory, MemberData(nameof(Cases))]
-    //         public async Task RunsTheCase(int index, string name)
-    //         {
-    //             var file = DpopData;
-    //             var one = file["cases"]![index]!;
-    //             var clock = Support.Clock(one["now"]!.GetValue<long>());
-    //             var checker = new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache(clock: clock)),
-    //                 algorithms: [.. ZitadelStandardAlgorithms.All, new Ed25519Algorithm()],
-    //                 window: TimeSpan.FromSeconds(file["window"]!.GetValue<int>()), clock: clock);
-    //             var claims = new ZitadelClaims(new JsonObject { ["cnf"] = new JsonObject { ["jkt"] = one["jkt"]?.DeepClone() } }.Element());
-    //             var result = "ok";
-    //             try
-    //             {
-    //                 await checker.CheckAsync(Incoming(one["method"].Text(), one["url"].Text(), one["token"]?.GetValue<string>(), one["proof"]?.GetValue<string>()),
-    //                     claims, TestContext.Current.CancellationToken);
-    //             }
-    //             catch (ZitadelAuthException error) { result = error.ServerError ?? error.Code; }
-    //             Assert.True(one["result"].Text() == result, $"{name}: {result}");
-    //         }
-    //     }
+        [Theory, MemberData(nameof(Cases))]
+        public async Task RunsTheCase(int index, string name)
+        {
+            var file = DpopData;
+            var one = file["cases"]![index]!;
+            var clock = Support.Clock(one["now"]!.GetValue<long>());
+            var checker = new ZitadelDPoPChecker(new ZitadelReplayGuard(new ZitadelMemoryCache(clock: clock)),
+                algorithms: [.. ZitadelStandardAlgorithms.All], window: TimeSpan.FromSeconds(file["window"]!.GetValue<int>()), clock: clock);
+            var claims = Claims(new JsonObject { ["jkt"] = one["jkt"]?.DeepClone() });
+            var result = "ok";
+            try
+            {
+                await checker.CheckAsync(Incoming(one["method"].Text(), one["url"].Text(), one["token"]?.GetValue<string>(), one["proof"]?.GetValue<string>()),
+                    claims, TestContext.Current.CancellationToken);
+            }
+            catch (ZitadelAuthException error) { result = error.ServerError ?? error.Code; }
+            Assert.True(one["result"].Text() == result, $"{name}: {result}");
+        }
+    }
 
     public class DPoPSender
     {
         private static readonly ZitadelFixedClock Clock = Support.Clock(Start);
 
-        // .NET has no built-in Ed25519, so this test checks an EdDSA key, which is commented out.
-        //         [Fact]
-        //         public void NamesItsKeyAndAlgorithm()
-        //         {
-        //             var sender = new ZitadelDPoPSender(Signer, Clock);
-        //             Assert.Equal((Thumbprint, "ES256"), (sender.Thumbprint, sender.Algorithm));
-        //         }
+        [Fact]
+        public void NamesItsKeyAndAlgorithm()
+        {
+            var sender = new ZitadelDPoPSender(Signer, Clock);
+            Assert.Equal((Thumbprint, "ES256"), (sender.Thumbprint, sender.Algorithm));
+        }
 
         [Fact]
         public async Task SignsTheMethodTheAddressTheTokenAndTheNonce()

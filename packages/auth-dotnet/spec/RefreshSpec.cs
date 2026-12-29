@@ -4,11 +4,11 @@ namespace Zitadel.Auth.Spec;
 
 public class RefreshSpec
 {
-    /// <summary>A login whose access token is due for a renewal.</summary>
-    private static async Task<(App, Faults)> Expiring(ZitadelAuthOptions? options = null)
+    /// <summary>A login whose access token is due for a renewal, or one that lasts an hour with the zitadel issuer.</summary>
+    private static async Task<(App, Faults)> LoggedIn(ZitadelAuthOptions? options = null, string issuer = "short")
     {
         var faults = new Faults();
-        var app = await App.StartAsync("short", (options ?? new()) with { Http = faults }, Protect);
+        var app = await App.StartAsync(issuer, (options ?? new()) with { Http = faults }, Protect);
         Assert.Equal("ada", (await app.GetAsync("/orders")).Body);
         return (app, faults);
     }
@@ -17,9 +17,27 @@ public class RefreshSpec
         (await app.SendAsync(HttpMethod.Get, "/orders", cookies)).StatusCode;
 
     [Fact]
+    public async Task ATokenThatIsDueIsRenewed()
+    {
+        var (app, faults) = await LoggedIn();
+        await using var _ = app;
+        faults.Renewals = 0;
+        Assert.Equal((HttpStatusCode.OK, 1), (await Orders(app, app.Cookies()), faults.Renewals));
+    }
+
+    [Fact]
+    public async Task ATokenThatIsNotDueIsKept()
+    {
+        var (app, faults) = await LoggedIn(issuer: "zitadel");
+        await using var _ = app;
+        faults.Renewals = 0;
+        Assert.Equal((HttpStatusCode.OK, 0), (await Orders(app, app.Cookies()), faults.Renewals));
+    }
+
+    [Fact]
     public async Task RequestsAtTheSameTimeRenewOnce()
     {
-        var (app, faults) = await Expiring();
+        var (app, faults) = await LoggedIn();
         await using var _ = app;
         var old = app.Cookies();
         faults.Renewals = 0;
@@ -31,7 +49,7 @@ public class RefreshSpec
     [Fact]
     public async Task ARefusedRenewalEndsAStoredSession()
     {
-        var (app, faults) = await Expiring(new() { SessionSource = App.Stored() });
+        var (app, faults) = await LoggedIn(new() { SessionSource = App.Stored() });
         await using var _ = app;
         faults.Refuse = true;
         Assert.Equal(HttpStatusCode.Found, await Orders(app, app.Cookies()));
@@ -40,7 +58,7 @@ public class RefreshSpec
     [Fact]
     public async Task ARefusedRenewalKeepsACookieSessionWhileItsTokenLasts()
     {
-        var (app, faults) = await Expiring();
+        var (app, faults) = await LoggedIn();
         await using var _ = app;
         faults.Refuse = true;
         Assert.Equal(HttpStatusCode.OK, await Orders(app, app.Cookies()));
@@ -50,7 +68,7 @@ public class RefreshSpec
     public async Task ARefusedRenewalEndsACookieSessionAfterItsTokenExpired()
     {
         var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
-        var (app, faults) = await Expiring(new() { Clock = clock });
+        var (app, faults) = await LoggedIn(new() { Clock = clock });
         await using var _ = app;
         faults.Refuse = true;
         clock.Advance(TimeSpan.FromMinutes(2));
@@ -58,9 +76,31 @@ public class RefreshSpec
     }
 
     [Fact]
+    public async Task AnOutageAfterTheTokenExpiredAnswersUnavailable()
+    {
+        var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
+        var (app, faults) = await LoggedIn(new() { Clock = clock });
+        await using var _ = app;
+        clock.Advance(TimeSpan.FromMinutes(2));
+        faults.Down = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await Orders(app, app.Cookies()));
+    }
+
+    [Fact]
+    public async Task ARefusedTokenThatExpiredRecentlyAsksToTryAgain()
+    {
+        var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
+        var (app, faults) = await LoggedIn(new() { Clock = clock });
+        await using var _ = app;
+        clock.Advance(TimeSpan.FromSeconds(30));
+        faults.Refuse = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await Orders(app, app.Cookies()));
+    }
+
+    [Fact]
     public async Task AServerOutageKeepsTheSession()
     {
-        var (app, faults) = await Expiring();
+        var (app, faults) = await LoggedIn();
         await using var _ = app;
         faults.Down = true;
         Assert.Equal(HttpStatusCode.OK, await Orders(app, app.Cookies()));

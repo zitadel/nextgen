@@ -29,4 +29,13 @@ public class ApiIntrospectSpec
         faults.Down = true;
         await Throws(ZitadelErrorCode.ServerUnavailable, async () => await Verify(resource, token));
     }
+
+    [Fact]
+    public async Task AnApiRefusesAnActiveTokenOfAnotherApi()
+    {
+        await using var app = await App.StartAsync();
+        var resource = app.Auth.Resource(ZitadelResourceUrl.From("https://billing.example.com"),
+            verifier: new ZitadelRemoteVerifier(app.Auth.TokenClient, app.Auth.Dialect));
+        await Throws(ZitadelErrorCode.TokenInvalid, async () => await Verify(resource, await ServiceToken(app)));
+    }
 }

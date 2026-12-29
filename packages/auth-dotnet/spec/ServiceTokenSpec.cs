@@ -23,4 +23,13 @@ public class ServiceTokenSpec
         await using var app = await App.StartAsync(options: new() { Http = new Faults { Refuse = true } });
         await RefusedAsync(app.Auth.Tokens.Service(resource: ZitadelResourceUrl.From(App.Api)));
     }
+
+    [Fact]
+    public async Task AJobWhenTheServerIsDownGetsAnUnavailableError()
+    {
+        var faults = new Faults();
+        await using var app = await App.StartAsync(options: new() { Http = faults });
+        faults.Down = true;
+        await Spec.Throws(ZitadelErrorCode.ServerUnavailable, async () => await Spec.ServiceToken(app));
+    }
 }

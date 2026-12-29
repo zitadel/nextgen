@@ -648,6 +648,10 @@ public class RedirectTest
     }
 
     [Fact]
+    public void NeverNamesAnotherHostInNext() =>
+        Assert.Equal("/login?next=%2Fevil.example", LoginPages.Url("/login", new Uri("https://app.example.com//evil.example")));
+
+    [Fact]
     public void ParseReturnTo()
     {
         string To(string? value) => ZitadelReturnTo.Resolve(value, "https://app.example.com/auth/callback", "/d");

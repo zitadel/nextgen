@@ -12,6 +12,17 @@ public class DiscoverySpec
     }
 
     [Fact]
+    public async Task TheDocumentIsReadAgainAfterAnOutage()
+    {
+        var faults = new Faults();
+        await using var app = await App.StartAsync(options: new() { Http = faults });
+        faults.Down = true;
+        await Throws(ZitadelErrorCode.ServerUnavailable, () => app.Auth.MetadataAsync());
+        faults.Down = false;
+        Assert.Equal($"{MockServer.Address}/zitadel/token", (await app.Auth.MetadataAsync()).TokenEndpoint);
+    }
+
+    [Fact]
     public async Task AServerThatDoesNotAnswerIsNotReady()
     {
         var auth = new ZitadelAuth(new() { Issuer = "http://127.0.0.1:1", ClientId = "test-client" });

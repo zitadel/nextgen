@@ -41,6 +41,8 @@ public class MessageTest
             """{"params":{"arguments":{"n":1.0000000000000001}}}""", """{"params":{"arguments":{"n":0.1000000000000000000001}}}""",
             """{"params":{"arguments":{"n":1.5000000000000001e0}}}""", """{"params":{"_meta":{"id":9007199254740993}}}""",
             """{"method":"tasks/get","params":{"taskId":1}}""");
-        Assert.NotNull(Read("""{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"""));
+        const string numbers = """{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}""";
+        Assert.NotNull(Read(numbers));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(numbers), Read(numbers)));
     }
 }

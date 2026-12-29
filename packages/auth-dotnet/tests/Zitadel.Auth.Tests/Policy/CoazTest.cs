@@ -303,6 +303,17 @@ public class CoazTest
         }
     }
 
+    [Theory]
+    [InlineData("""{"evaluation":{"subject":{"type":"identity","id":"someone"},"action":{"name":"refund"},"resource":{"type":"invoice","id":"7"}}}""")]
+    [InlineData("""{"evaluation":{"action":{"name":"refund"},"resource":{"type":"x","id":"$a.b"}}}""")]
+    [InlineData("""{"evaluation":{"action":{"name":"refund"},"resource":{"type":"invoice","id":"7"},"for_each":"x"}}""")]
+    public void RefusesTheMapping(string mapping) =>
+        Support.Field("coaz", () => ZitadelCoaz.QuestionsOfMapping(JsonNode.Parse(mapping)));
+
+    [Fact]
+    public void RefusesASubjectInsideOneOfTheEvaluations() =>
+        Support.Field("coaz", () => ZitadelCoaz.QuestionsOfMapping(JsonNode.Parse("""{"evaluations":[{"subject":{"type":"group","id":"$token.sub"}}],"action":{"name":"a"},"resource":{"type":"t","id":"1"}}""")));
+
     [Fact]
     public void CoazVectors()
     {

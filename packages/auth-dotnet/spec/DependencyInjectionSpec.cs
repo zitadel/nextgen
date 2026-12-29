@@ -34,6 +34,24 @@ public class DependencyInjectionSpec
             Task.FromResult<ZitadelGuardResult>(new ZitadelRefuse(418, ZitadelErrorCode.PermissionMissing, []));
     }
 
+    private sealed class Hook(List<string> seen) : IZitadelLoginHook
+    {
+        public Task<ZitadelUserSession> AfterLoginAsync(ZitadelUserSession session, CancellationToken cancellationToken = default)
+        {
+            seen.Add(session.UserId.Value);
+            return Task.FromResult(session);
+        }
+    }
+
+    [Fact]
+    public async Task TheLoginHookOfTheApplicationSeesTheUser()
+    {
+        var seen = new List<string>();
+        await using var app = await App.StartAsync(options: new() { LoginHooks = [new Hook(seen)] }, map: Protect);
+        await app.GetAsync("/orders");
+        Assert.Equal("ada", Assert.Single(seen));
+    }
+
     [Fact]
     public async Task TheCacheOfTheApplicationIsUsed()
     {

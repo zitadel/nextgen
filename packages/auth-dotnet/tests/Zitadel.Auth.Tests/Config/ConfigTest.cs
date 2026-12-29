@@ -391,6 +391,13 @@ public class ConfigTest
         Assert.Null(ZitadelAuthConfig.FromEnv(new Dictionary<string, string?> { ["ZITADEL_ISSUER"] = "https://a.example", ["ZITADEL_CLIENT_ID"] = "c" }).RedirectUrl);
     }
 
+    [Fact]
+    public void FromEnvNeedsNoClientIdToCheckTokens()
+    {
+        var config = ZitadelAuthConfig.FromEnv(new Dictionary<string, string?> { ["ZITADEL_ISSUER"] = "https://a.example" });
+        Assert.Null(config.ClientId);
+    }
+
     [Theory]
     [InlineData("ZITADEL_ISSUER", null)]
     [InlineData("ZITADEL_REDIRECT_URL", null)]
