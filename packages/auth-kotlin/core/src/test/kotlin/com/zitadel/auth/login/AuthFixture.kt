@@ -109,11 +109,13 @@ internal class AuthFixture(
         val params: Params,
         val cookie: String,
     ) {
-        fun answer(query: String = "code=c&state=STATE"): ZitadelHttpRequest =
-            ZitadelHttpRequest.get(
-                    CALLBACK + "?" + query.replace("STATE", params.get("state").orEmpty()),
+        fun answer(query: String = "code=c&state=STATE"): ZitadelHttpRequest {
+            val named = if (query.contains("iss=")) query else "$query&iss=https://id.example.com"
+            return ZitadelHttpRequest.get(
+                    CALLBACK + "?" + named.replace("STATE", params.get("state").orEmpty()),
                 )
                 .withHeader("cookie", cookie)
+        }
     }
 
     /**
