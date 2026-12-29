@@ -600,6 +600,7 @@ mod gate {
         Boss,
         Owner,
         Forged,
+        OtherAudience,
         Garbage,
     }
 
@@ -613,6 +614,7 @@ mod gate {
             "strong": entry(json!({"login": {"mfa": true}})),
             "team": entry(json!({"team": {"argument": "team_id"}})),
             "broken": entry(json!({"public": "yes"})),
+            "policy": {"net.openid.authzen/coaz-mcp": {}},
         }));
         todos.arguments = vec!["team_id"];
         world(todos, false, |b| b)
@@ -631,6 +633,12 @@ mod gate {
             Caller::Boss => Some(world.token_of(&boss).await),
             Caller::Owner => Some(world.token_of(&user("owner").role("owner", "acme")).await),
             Caller::Forged => Some(format!("{}x", world.token_of(&user("ada")).await)),
+            Caller::OtherAudience => Some(
+                world
+                    .issuer
+                    .access_token(&user("ada"), "https://other.test", 600)
+                    .await,
+            ),
             Caller::Garbage => Some("bad".to_owned()),
         }
     }
@@ -686,23 +694,53 @@ mod gate {
     }
 
     #[tokio::test]
-    async fn a_list_without_a_token() {
+    async fn lets_anybody_list_and_call_public_tools() {
         check(Caller::Nobody, list(), 200, "open").await;
-    }
-
-    #[tokio::test]
-    async fn a_public_tool_without_a_token() {
         check(Caller::Nobody, bare_call("open"), 200, "caller=anonymous").await;
     }
 
     #[tokio::test]
-    async fn a_tool_without_a_token() {
-        check(Caller::Nobody, bare_call("plain"), 401, "resource_metadata").await;
+    async fn gives_the_tool_its_caller() {
+        check(Caller::Ada, bare_call("plain"), 200, "caller=ada").await;
     }
 
     #[tokio::test]
-    async fn a_tool_with_a_token() {
-        check(Caller::Ada, bare_call("plain"), 200, "caller=ada").await;
+    async fn answers_name_with_claims_and_args_by_status() {
+        let world = gate_world();
+        let cases = [
+            (Caller::Nobody, "plain", json!({}), 401, "resource_metadata"),
+            (Caller::Nobody, "unknown", json!({}), 401, ""),
+            (Caller::Ada, "nope", json!({}), 403, ""),
+            (Caller::Ada, "admin", json!({}), 403, ""),
+            (Caller::Boss, "admin", json!({}), 200, "caller=boss"),
+            (Caller::Ada, "scoped", json!({}), 403, "insufficient_scope"),
+            (Caller::Boss, "scoped", json!({}), 200, "caller=boss"),
+            (Caller::Ada, "team", json!({"team_id": "evil"}), 403, ""),
+            (
+                Caller::Ada,
+                "team",
+                json!({"team_id": "acme"}),
+                200,
+                "caller=ada",
+            ),
+            (
+                Caller::Ada,
+                "strong",
+                json!({}),
+                401,
+                "insufficient_user_authentication",
+            ),
+            (Caller::Boss, "strong", json!({}), 200, "caller=boss"),
+            (Caller::Ada, "broken", json!({}), 500, ""),
+            (Caller::Ada, "policy", json!({}), 500, ""),
+            (Caller::OtherAudience, "plain", json!({}), 401, ""),
+        ];
+        for (caller, name, args, status, says) in cases {
+            let token = gate_token(&world, caller).await;
+            let (got, text) = world.send(token.as_deref(), call(name, &args)).await;
+            assert_eq!(got, status, "{name}: {text}");
+            assert!(text.contains(says), "{name}: {text}");
+        }
     }
 
     #[tokio::test]
@@ -711,76 +749,8 @@ mod gate {
     }
 
     #[tokio::test]
-    async fn a_missing_role() {
-        check(Caller::Ada, bare_call("admin"), 403, "").await;
-    }
-
-    #[tokio::test]
-    async fn a_held_role() {
-        check(Caller::Boss, bare_call("admin"), 200, "caller=boss").await;
-    }
-
-    #[tokio::test]
     async fn one_of_two_roles_is_refused() {
         check(Caller::Owner, bare_call("admin"), 403, "").await;
-    }
-
-    #[tokio::test]
-    async fn a_missing_scope() {
-        check(Caller::Ada, bare_call("scoped"), 403, "insufficient_scope").await;
-    }
-
-    #[tokio::test]
-    async fn a_held_scope() {
-        check(Caller::Boss, bare_call("scoped"), 200, "caller=boss").await;
-    }
-
-    #[tokio::test]
-    async fn a_weak_login() {
-        check(
-            Caller::Ada,
-            bare_call("strong"),
-            401,
-            "insufficient_user_authentication",
-        )
-        .await;
-    }
-
-    #[tokio::test]
-    async fn a_strong_login() {
-        check(Caller::Boss, bare_call("strong"), 200, "caller=boss").await;
-    }
-
-    #[tokio::test]
-    async fn the_own_team() {
-        check(
-            Caller::Ada,
-            call("team", &json!({"team_id": "acme"})),
-            200,
-            "caller=ada",
-        )
-        .await;
-    }
-
-    #[tokio::test]
-    async fn another_team() {
-        check(
-            Caller::Ada,
-            call("team", &json!({"team_id": "evil"})),
-            403,
-            "",
-        )
-        .await;
-    }
-
-    #[tokio::test]
-    async fn an_unknown_tool() {
-        check(Caller::Ada, bare_call("nope"), 403, "").await;
-    }
-
-    #[tokio::test]
-    async fn a_broken_rule() {
-        check(Caller::Ada, bare_call("broken"), 500, "").await;
     }
 
     #[tokio::test]
@@ -872,7 +842,7 @@ mod discovery_documents_and_hosts {
         serve(&json!({"scoped": ruled(&json!({"scopes": ["todos:do"]}))}))
     }
 
-    async fn serves_its_metadata_with_the_scopes_of_the_rules(world: &World, kind: ZitadelMcpDocument, path: &str, says: &str) {
+    async fn serves(world: &World, kind: ZitadelMcpDocument, path: &str, says: &str) {
         let (status, _, text) = world.request("GET", path, None, &[], Vec::new()).await;
         assert_eq!(status, 200, "{path}: {text}");
         assert!(text.contains(says), "{path}: {text}");
@@ -918,47 +888,81 @@ mod discovery_documents_and_hosts {
     }
 
     #[tokio::test]
-    async fn the_resource_metadata_names_the_scopes_of_the_rules() {
+    async fn serves_its_metadata_with_the_scopes_of_the_rules() {
         let world = world();
         let path = "/.well-known/oauth-protected-resource/mcp";
         let (status, _, text) = world.request("GET", path, None, &[], Vec::new()).await;
         assert_eq!(status, 200, "{text}");
         let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["resource"], API);
         assert_eq!(value["scopes_supported"], json!(["todos:do"]));
     }
 
     #[tokio::test]
-    async fn a_get_without_a_token_finds_no_stream() {
-        let world = world();
-        let (status, _, text) = world.request("GET", "/mcp", None, &[], Vec::new()).await;
-        assert_eq!(status, 405, "{text}");
-    }
-
-    #[tokio::test]
-    async fn an_unknown_host() {
+    async fn refuses_another_host_and_finds_no_stream_for_a_get_without_a_token() {
         let world = world();
         let host = [("host", "evil.example.com")];
         let (status, _, _) = world
             .request("POST", "/mcp", None, &host, b"{}".to_vec())
             .await;
         assert_eq!(status, 421);
+        let (status, _, text) = world.request("GET", "/mcp", None, &[], Vec::new()).await;
+        assert_eq!(status, 405, "{text}");
+    }
+
+    /// The status of a `tools/list` sent to `host`, of a server at `resource` that takes `hosts`.
+    async fn answers_host(resource: &str, hosts: &[&str], host: &str) -> u16 {
+        let todos = Todos::with_tools(&json!({"open": ruled(&json!({"public": true}))}));
+        let world = super::world(todos, false, |b| {
+            b.resource_url(resource.parse().unwrap())
+                .hosts(hosts.iter().copied())
+        });
+        let todos = world.todos.clone();
+        let factory = move |_: &http::request::Parts| Ok(todos.hosted());
+        let config = StreamableHttpServerConfig::default()
+            .with_legacy_session_mode(false)
+            .with_json_response(true)
+            .with_allowed_hosts([host]);
+        let service =
+            world
+                .endpoint
+                .serve(factory, Arc::new(LocalSessionManager::default()), config);
+        let world = World { service, ..world };
+        let (status, _, _) = world
+            .request("POST", "/mcp", None, &[("host", host)], list().into())
+            .await;
+        status
     }
 
     #[tokio::test]
-    async fn a_host_is_matched_with_its_port() {
-        let world = serve(&json!({"open": ruled(&json!({"public": true}))}));
-        for (host, expected) in [
-            ("mcp.test", 200),
-            ("MCP.test:443", 200),
-            ("mcp.test:80", 421),
-            ("mcp.test:8443", 421),
+    async fn serves_each_url_to_the_host_with_its_status() {
+        for (resource, host, status) in [
+            ("https://mcp.test/mcp", "mcp.test:443", 200),
+            ("https://mcp.test/mcp", "MCP.test:443", 200),
+            ("https://mcp.test:443/mcp", "mcp.test", 200),
+            ("http://localhost:80/mcp", "localhost", 200),
+            ("http://[::1]:80/mcp", "[::1]", 200),
+            ("http://[::1]/mcp", "[::1]:80", 200),
+            ("https://mcp.test/mcp", "mcp.test:80", 421),
+            ("https://mcp.test/mcp", "mcp.test:8443", 421),
         ] {
-            let body = call("open", &json!({})).into();
-            let (status, _, text) = world
-                .request("POST", "/mcp", None, &[("host", host)], body)
-                .await;
-            assert_eq!(status, expected, "{host}: {text}");
+            assert_eq!(
+                answers_host(resource, &[], host).await,
+                status,
+                "{resource} {host}"
+            );
         }
+    }
+
+    #[tokio::test]
+    async fn takes_a_configured_host_with_the_default_port() {
+        let status = answers_host(
+            "https://mcp.test/mcp",
+            &["Other.example:443"],
+            "other.example",
+        )
+        .await;
+        assert_eq!(status, 200);
     }
 }
 
@@ -978,23 +982,11 @@ mod configuration {
     }
 
     #[test]
-    fn a_plain_resource_address() {
+    fn refuses_to_start_with_a_wrong_field() {
         let address = "http://mcp.example.com/mcp".parse::<ZitadelResourceUrl>();
         assert!(address.is_err());
-    }
-
-    #[test]
-    fn a_metadata_url_of_another_origin() {
         refused(|b| b.metadata_url("https://other.example/x".parse().unwrap()));
-    }
-
-    #[test]
-    fn a_body_limit_that_is_too_small() {
         refused(|b| b.body_limit(1));
-    }
-
-    #[test]
-    fn no_callers() {
         refused(|b| b.callers([]));
     }
 
@@ -1339,7 +1331,9 @@ impl Subscriber for Spans {
 mod a_span_carries_the_reason_of_a_refusal {
     use super::*;
 
-    async fn publishes_the_code_of_a_refused_call(token: impl FnOnce(String) -> Option<String>) -> Option<String> {
+    async fn publishes_the_code_of_a_refused_call(
+        token: impl FnOnce(String) -> Option<String>,
+    ) -> Option<String> {
         let world = serve(&json!({"strong": ruled(&json!({"login": {"mfa": true}}))}));
         let ada = world.token("ada").await;
         Spans::install();
