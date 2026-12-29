@@ -1,6 +1,7 @@
 package com.zitadel.auth.failure;
 
 import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -81,88 +82,91 @@ class FailureTest {
             "\"}}]";
 
     @Test
-    void errorCodeCases() {
-        var shared = Json.list(Json.parse(ERRORS_CODES));
-        assertEquals(shared.size(), ZitadelErrorCode.values().length);
-        for (var one : Json.list(Json.parse(ERRORS_CODES))) {
-            Map<String, Object> c = Json.map(one);
-            var code = Arrays.stream(ZitadelErrorCode.values()).filter(v -> v.wire().equals(c.get("code")))
-                    .findFirst().orElseThrow();
-            assertEquals(((Number) c.get("httpStatus")).longValue(), code.httpStatus(), code.wire());
-            assertEquals(c.get("temporary"), code.temporary(), code.wire());
-            var guard = Json.map(c.get("guard"));
-            var refused = ZitadelRefuse.from(new ZitadelAuthException(code), false);
-            assertEquals(((Number) guard.get("status")).longValue(), refused.status(), code.wire());
-            var retry = refused.toResponse().header("retry-after");
-            assertEquals(guard.get("retryAfterSeconds") == null ? null : String.valueOf(
-                    ((Number) guard.get("retryAfterSeconds")).longValue()), retry, code.wire());
-        }
-    }
-
-    @Test
-    void challengeCases() {
-        for (var one : Json.list(Json.parse(CHALLENGE_BUILD))) {
-            Map<String, Object> c = Json.map(one);
-            assertEquals(c.get("header"), challenge(Json.map(c.get("challenge"))).toString());
-        }
-        for (var one : Json.list(Json.parse(CHALLENGE_READ))) {
-            Map<String, Object> c = Json.map(one);
-            var parsed = ZitadelChallenge.parse(Json.texts(c.get("headers")).toArray(String[]::new));
-            if (Boolean.TRUE.equals(c.get("found"))) {
-                var want = challenge(Json.map(c.get("challenge")));
-                assertEquals(want.error(), parsed.error());
-                assertEquals(want.errorDescription(), parsed.errorDescription());
-                assertEquals(want.resourceMetadata(), parsed.resourceMetadata());
-                assertEquals(want.scope() == null ? List.of() : want.scope(),
-                        parsed.scope() == null ? List.of() : parsed.scope());
-            } else {
-                assertNull(parsed);
-            }
-        }
-    }
-
-    @Test
-    void errorMatchesCodeAndCause() {
+    void carriesTheCodeTheDetailsAndTheCause() {
         var cause = new IllegalStateException("x");
-        var error = new ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE, cause);
-        assertTrue(ZitadelAuthException.is(new RuntimeException(error), ZitadelErrorCode.SERVER_UNAVAILABLE)
-                || ZitadelAuthException.is(error, ZitadelErrorCode.SERVER_UNAVAILABLE));
+        var error = ZitadelAuthException.config("issuer", cause);
+        assertEquals("issuer", error.field());
         assertSame(cause, error.getCause());
-        assertFalse(ZitadelAuthException.is(error, ZitadelErrorCode.TRY_AGAIN));
+        assertEquals("config_invalid (issuer)", error.getMessage());
+        assertFalse(error.temporary());
     }
 
     @Test
-    void errorMessageHidesServerDescription() {
+    void isRecognizedByCode() {
+        var error = new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
+        assertTrue(ZitadelAuthException.is(error, ZitadelErrorCode.TOKEN_INVALID));
+        assertFalse(ZitadelAuthException.is(error, ZitadelErrorCode.TOKEN_EXPIRED));
+        assertFalse(ZitadelAuthException.is(new RuntimeException("x"), ZitadelErrorCode.TOKEN_INVALID));
+        assertInstanceOf(ZitadelAuthException.class, error);
+    }
+
+    @Test
+    void neverPutsTheServerDescriptionIntoTheMessage() {
         var error = new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED, null, null, null, "invalid_grant",
-                "code abc123", null);
-        assertFalse(error.getMessage().contains("abc123"), error.getMessage());
-        assertFalse(error.toString().contains("abc123"), error.toString());
+                "s3cret", null);
+        assertFalse(error.getMessage().contains("s3cret"), error.getMessage());
     }
 
     @Test
-    void codes() {
-        var want = Map.of(ZitadelErrorCode.CALLBACK_INVALID, 400, ZitadelErrorCode.TOKEN_EXPIRED, 401,
-                ZitadelErrorCode.PERMISSION_MISSING, 403, ZitadelErrorCode.CONFIG_INVALID, 500,
-                ZitadelErrorCode.SERVER_REFUSED, 502, ZitadelErrorCode.TRY_AGAIN, 503,
+    void listsTheTwentyCodesOfTheContract() {
+        assertEquals(21, new java.util.HashSet<>(Arrays.asList(ZitadelErrorCode.values())).size());
+    }
+
+    @Test
+    void marksAsTemporary() {
+        for (var code : List.of(ZitadelErrorCode.CREDENTIAL_FAILED, ZitadelErrorCode.SERVER_UNAVAILABLE,
+                ZitadelErrorCode.STORE_UNAVAILABLE, ZitadelErrorCode.TRY_AGAIN)) {
+            assertTrue(new ZitadelAuthException(code).temporary(), code.wire());
+        }
+    }
+
+    @Test
+    void givesTheStatus() {
+        Map<ZitadelErrorCode, Integer> statuses = Map.of(ZitadelErrorCode.CALLBACK_INVALID, 400,
+                ZitadelErrorCode.TOKEN_EXPIRED, 401, ZitadelErrorCode.PERMISSION_MISSING, 403,
+                ZitadelErrorCode.CONFIG_INVALID, 500, ZitadelErrorCode.SERVER_REFUSED, 502,
+                ZitadelErrorCode.TRY_AGAIN, 503, ZitadelErrorCode.PROOF_LIMIT_REACHED, 429,
                 ZitadelErrorCode.STORE_UNAVAILABLE, 503);
-        want.forEach((code, status) -> {
-            assertEquals(status, code.httpStatus(), code.wire());
-            assertEquals(status == 503, new ZitadelAuthException(code).temporary(), code.wire());
+        Map<ZitadelErrorCode, Boolean> temporary = Map.of(ZitadelErrorCode.CALLBACK_INVALID, false,
+                ZitadelErrorCode.TOKEN_EXPIRED, false, ZitadelErrorCode.PERMISSION_MISSING, false,
+                ZitadelErrorCode.CONFIG_INVALID, false, ZitadelErrorCode.SERVER_REFUSED, false,
+                ZitadelErrorCode.TRY_AGAIN, true, ZitadelErrorCode.PROOF_LIMIT_REACHED, true,
+                ZitadelErrorCode.STORE_UNAVAILABLE, true);
+        statuses.forEach((code, status) -> {
+            var error = new ZitadelAuthException(code);
+            assertEquals(List.of(status, temporary.get(code)), List.of(error.httpStatus(), error.temporary()),
+                    code.wire());
         });
     }
 
     @Test
-    void codeOf() {
+    void readsTheCodeOfAnErrorOfThisLibraryOnly() {
         assertEquals(ZitadelErrorCode.LOGIN_REFUSED, new ZitadelAuthException(ZitadelErrorCode.LOGIN_REFUSED).code());
         assertFalse(ZitadelAuthException.is(new IllegalStateException("x"), ZitadelErrorCode.LOGIN_REFUSED));
     }
 
     @Test
-    void problemWrite() {
-        var response = new ZitadelProblem(null, "Closed", 409, null, null, Map.of("status", 200, "order", "1"))
-                .toResponse();
+    void writesAProblemResponse() {
+        var response = new ZitadelProblem("Closed", 409).toResponse();
         assertEquals(409, response.status());
         assertEquals("application/problem+json", response.header("content-type"));
+        var body = Json.object(response.text());
+        assertEquals(java.util.Set.of("title", "status"), body.keySet());
+        assertEquals("Closed", body.get("title"));
+        assertEquals(409L, ((Number) body.get("status")).longValue());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 600})
+    void refusesTheStatus(int status) {
+        var error = assertThrows(ZitadelAuthException.class, () -> new ZitadelProblem("x", status));
+        assertEquals("status", error.field());
+    }
+
+    @Test
+    void writesTheExtensionsWhichCannotReplaceAMember() {
+        var response = new ZitadelProblem(null, "Closed", 409, null, null, Map.of("status", 200, "order", "1"))
+                .toResponse();
         var body = Json.object(response.text());
         assertEquals(409L, ((Number) body.get("status")).longValue());
         assertEquals("1", body.get("order"));
@@ -170,7 +174,14 @@ class FailureTest {
     }
 
     @Test
-    void challengeRoundTrip() {
+    void readsWhatItWrites() {
+        var made = ZitadelChallenge.builder().error("insufficient_scope").scope(List.of("a"))
+                .realm("x \"y\"").build();
+        assertEquals(made, ZitadelChallenge.parse(made.toString()));
+    }
+
+    @Test
+    void readsEveryMemberThatItWrites() {
         var in = ZitadelChallenge.builder().error("insufficient_user_authentication").errorDescription("say \"hi\"")
                 .scope(List.of("a", "b")).acrValues(List.of("mfa")).maxAgeSeconds(300L)
                 .resourceMetadata("https://x/.well-known/oauth-protected-resource").build();
@@ -178,51 +189,27 @@ class FailureTest {
         assertEquals(in.error(), out.error());
         assertEquals(in.errorDescription(), out.errorDescription());
         assertEquals(in.scope(), out.scope());
+        assertEquals(in.acrValues(), out.acrValues());
         assertEquals(300L, out.maxAgeSeconds());
         assertEquals(in.resourceMetadata(), out.resourceMetadata());
     }
 
     @Test
-    void challengeCannotInjectHeaderLines() {
+    void cannotAddAHeaderLine() {
+        assertEquals("Bearer error=\"ab\"", ZitadelChallenge.builder().error("a\r\nb").build().toString());
+    }
+
+    @Test
+    void cannotAddAHeaderLineThroughTheRealm() {
         var got = ZitadelChallenge.builder().realm("a\r\nX: y").build().toString();
         assertFalse(got.contains("\r") || got.contains("\n"), got);
     }
 
     @Test
-    void parseChallengeWithoutBearer() {
-        assertNull(ZitadelChallenge.parse("Basic realm=\"x\""));
-    }
-
-    @Test
-    void aDPoPChallengeNamesTheAlgorithms() {
-        var challenge = ZitadelChallenge.builder().scheme("DPoP").error("use_dpop_nonce")
-                .algs(List.of("ES256", "EdDSA")).build();
-        var want = "DPoP error=\"use_dpop_nonce\", algs=\"ES256 EdDSA\"";
-        assertEquals(want, challenge.toString());
-        assertEquals(want, ZitadelChallenge.parse(want).toString());
-    }
-
-    private static ZitadelChallenge challenge(java.util.Map<String, Object> fields) {
-        var builder = ZitadelChallenge.builder().error(Json.text(fields.get("error")))
-                .errorDescription(Json.text(fields.get("errorDescription")))
-                .resourceMetadata(Json.text(fields.get("resourceMetadata")));
-        if (fields.get("scope") != null) {
-            builder.scope(Json.texts(fields.get("scope")));
-        }
-        if (fields.get("acrValues") != null) {
-            builder.acrValues(Json.texts(fields.get("acrValues")));
-        }
-        if (fields.get("maxAgeSeconds") != null) {
-            builder.maxAgeSeconds(((Number) fields.get("maxAgeSeconds")).longValue());
-        }
-        return builder.build();
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {200, 600})
-    void refusesAStatusOutsideTheErrorRange(int status) {
-        var error = assertThrows(ZitadelAuthException.class, () -> new ZitadelProblem("x", status));
-        assertEquals("status", error.field());
+    void readsOnlyABearerOrDPoPChallenge() {
+        assertEquals(60L, ZitadelChallenge.parse("DPoP max_age=60").maxAgeSeconds());
+        assertEquals("Bearer", ZitadelChallenge.parse("Basic x", "Bearer").toString());
+        assertNull(ZitadelChallenge.parse("Basic x"));
     }
 
     @Test
@@ -241,5 +228,85 @@ class FailureTest {
             var challenge = ZitadelChallenge.parse(header);
             assertTrue(challenge == null || challenge.error() == null);
         });
+    }
+
+    @Test
+    void hasTheSameCodes() {
+        var shared = Json.list(Json.parse(ERRORS_CODES)).stream().map(one -> (String) Json.map(one).get("code"))
+                .sorted().toList();
+        var own = Arrays.stream(ZitadelErrorCode.values()).map(ZitadelErrorCode::wire).sorted().toList();
+        assertEquals(shared, own);
+    }
+
+    @Test
+    void errorVectors() {
+        var shared = Json.list(Json.parse(ERRORS_CODES));
+        for (var one : shared) {
+            Map<String, Object> c = Json.map(one);
+            var code = Arrays.stream(ZitadelErrorCode.values()).filter(v -> v.wire().equals(c.get("code")))
+                    .findFirst().orElseThrow();
+            assertEquals(((Number) c.get("httpStatus")).longValue(), code.httpStatus(), code.wire());
+            assertEquals(c.get("temporary"), code.temporary(), code.wire());
+            var guard = Json.map(c.get("guard"));
+            var refused = ZitadelRefuse.from(new ZitadelAuthException(code), false);
+            assertEquals(((Number) guard.get("status")).longValue(), refused.status(), code.wire());
+            var retry = refused.toResponse().header("retry-after");
+            assertEquals(guard.get("retryAfterSeconds") == null ? null : String.valueOf(
+                    ((Number) guard.get("retryAfterSeconds")).longValue()), retry, code.wire());
+        }
+    }
+
+    @Nested
+    class ChallengeVectors {
+        @Test
+        void builds() {
+            for (var one : Json.list(Json.parse(CHALLENGE_BUILD))) {
+                Map<String, Object> c = Json.map(one);
+                assertEquals(c.get("header"), challenge(Json.map(c.get("challenge"))).toString());
+            }
+        }
+
+        @Test
+        void reads() {
+            for (var one : Json.list(Json.parse(CHALLENGE_READ))) {
+                Map<String, Object> c = Json.map(one);
+                var parsed = ZitadelChallenge.parse(Json.texts(c.get("headers")).toArray(String[]::new));
+                if (Boolean.TRUE.equals(c.get("found"))) {
+                    var want = challenge(Json.map(c.get("challenge")));
+                    assertEquals(want.error(), parsed.error());
+                    assertEquals(want.errorDescription(), parsed.errorDescription());
+                    assertEquals(want.resourceMetadata(), parsed.resourceMetadata());
+                    assertEquals(want.scope() == null ? List.of() : want.scope(),
+                            parsed.scope() == null ? List.of() : parsed.scope());
+                } else {
+                    assertNull(parsed);
+                }
+            }
+        }
+    }
+
+    @Test
+    void writesThemAfterTheAddressOfTheMetadataAndReadsThemBack() {
+        var challenge = ZitadelChallenge.builder().scheme("DPoP").resourceMetadata("https://a.example/m")
+                .algs(List.of("ES256", "EdDSA")).build();
+        var header = challenge.toString();
+        assertEquals("DPoP resource_metadata=\"https://a.example/m\", algs=\"ES256 EdDSA\"", header);
+        assertEquals(List.of("ES256", "EdDSA"), ZitadelChallenge.parse(header).algs());
+    }
+
+    private static ZitadelChallenge challenge(java.util.Map<String, Object> fields) {
+        var builder = ZitadelChallenge.builder().error(Json.text(fields.get("error")))
+                .errorDescription(Json.text(fields.get("errorDescription")))
+                .resourceMetadata(Json.text(fields.get("resourceMetadata")));
+        if (fields.get("scope") != null) {
+            builder.scope(Json.texts(fields.get("scope")));
+        }
+        if (fields.get("acrValues") != null) {
+            builder.acrValues(Json.texts(fields.get("acrValues")));
+        }
+        if (fields.get("maxAgeSeconds") != null) {
+            builder.maxAgeSeconds(((Number) fields.get("maxAgeSeconds")).longValue());
+        }
+        return builder.build();
     }
 }
