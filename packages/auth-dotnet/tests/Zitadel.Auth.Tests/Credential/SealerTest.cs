@@ -125,11 +125,17 @@ public class SealerTest
     }
 
     [Fact]
-    public void SealerRotationAndPurpose()
+    public void OpensWhatItSealedAlsoAfterANewFirstSecret()
+    {
+        var value = new ZitadelSealer([Secret('a')]).Seal("session", "text");
+        Assert.Equal("text", new ZitadelSealer([Secret('b'), Secret('a')]).Open("session", value));
+    }
+
+    [Fact]
+    public void RefusesAChangeAnotherPurposeAnotherSecretAndJunk()
     {
         var sealer = new ZitadelSealer([Secret('a')]);
         var value = sealer.Seal("session", "text");
-        Assert.Equal("text", new ZitadelSealer([Secret('b'), Secret('a')]).Open("session", value));
         var changed = value[..^2] + (value.EndsWith("AA", StringComparison.Ordinal) ? "BB" : "AA");
         Assert.Null(sealer.Open("session", changed));
         Assert.Null(sealer.Open("attempt", value));

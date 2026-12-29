@@ -9,7 +9,7 @@ public class CredentialTest
         new Dictionary<string, string> { ["a"] = "1" });
 
     [Fact]
-    public async Task PublicCredential()
+    public async Task AddsOnlyTheClientIdWithoutASecret()
     {
         var made = await new ZitadelPublicCredential(Client).AuthenticateAsync(Request, TestContext.Current.CancellationToken);
         Assert.Equal([new("a", "1"), new("client_id", "my client")], made.Body.ToList());
@@ -17,24 +17,39 @@ public class CredentialTest
     }
 
     [Fact]
-    public async Task SecretCredential()
+    public async Task FormEncodesTheBasicHeader()
     {
         var made = await new ZitadelSecretCredential(Client, ZitadelSecret.From("p:w")).AuthenticateAsync(Request, TestContext.Current.CancellationToken);
         Assert.Equal("my+client:p%3Aw", Encoding.UTF8.GetString(Convert.FromBase64String(made.Headers["authorization"][6..])));
-        Assert.False(made.Body.ContainsKey("client_secret"));
+    }
+
+    [Fact]
+    public async Task PutsTheSecretIntoTheBodyOnRequest()
+    {
         var inBody = await new ZitadelSecretCredential(Client, ZitadelSecret.From("pw"), true).AuthenticateAsync(Request, TestContext.Current.CancellationToken);
         Assert.Equal("pw", inBody.Body["client_secret"]);
     }
 
     [Fact]
-    public async Task SignedCredential()
+    public async Task SendsNoSecretInTheBodyByDefault()
+    {
+        var made = await new ZitadelSecretCredential(Client, ZitadelSecret.From("pw")).AuthenticateAsync(Request, TestContext.Current.CancellationToken);
+        Assert.False(made.Body.ContainsKey("client_secret"));
+    }
+
+    [Fact]
+    public async Task SignsAnAssertionForTheServer()
     {
         var signer = ZitadelFakes.Signer();
         var made = await new ZitadelSignedCredential(signer, Client).AuthenticateAsync(Request, TestContext.Current.CancellationToken);
-        var claims = await new ZitadelJwt().VerifyAsync(made.Body["client_assertion"], _ => new([signer.PublicKey()]), new ZitadelJwtExpectation());
+        var claims = ZitadelJwt.Peek(made.Body["client_assertion"]);
         Assert.Equal(("my client", "my client", "https://a.example"), (claims.String("iss"), claims.String("sub"), claims.String("aud")));
-        Assert.NotNull(claims.String("jti"));
-        var other = await new ZitadelSignedCredential(signer).AuthenticateAsync(Request with
+    }
+
+    [Fact]
+    public async Task UsesTheClientIdAndTheIssuerOfTheRequest()
+    {
+        var other = await new ZitadelSignedCredential(ZitadelFakes.Signer()).AuthenticateAsync(Request with
         {
             Issuer = "https://issuer.example.com/tenant",
             ClientId = ZitadelClientId.From("app"),
@@ -44,6 +59,18 @@ public class CredentialTest
         var peeked = ZitadelJwt.Peek(assertion);
         Assert.Equal(("client-authentication+jwt", "app", "https://issuer.example.com/tenant"),
             (header.RootElement.GetProperty("typ").GetString(), peeked.String("sub"), peeked.String("aud")));
-        await Support.CodeAsync("config_invalid", async () => await new ZitadelSignedCredential(signer).AuthenticateAsync(Request));
+    }
+
+    [Fact]
+    public async Task IsRefusedWithoutAnyClientId() =>
+        await Support.CodeAsync("config_invalid", async () => await new ZitadelSignedCredential(ZitadelFakes.Signer()).AuthenticateAsync(Request, TestContext.Current.CancellationToken));
+
+    [Fact]
+    public async Task TheAssertionVerifies()
+    {
+        var signer = ZitadelFakes.Signer();
+        var made = await new ZitadelSignedCredential(signer, Client).AuthenticateAsync(Request, TestContext.Current.CancellationToken);
+        var claims = await new ZitadelJwt().VerifyAsync(made.Body["client_assertion"], _ => new([signer.PublicKey()]), new ZitadelJwtExpectation());
+        Assert.NotNull(claims.String("jti"));
     }
 }
