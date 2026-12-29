@@ -85,6 +85,10 @@ public class IdentifierTest
     }
 
     [Fact]
+    public void WritesBackTheScopesThatItRead() =>
+        Assert.Equal(["a", "b"], new[] { "a", "b" }.Select(v => ZitadelScope.From(v).ToString()));
+
+    [Fact]
     public void RefusesAnInvalidValue()
     {
         foreach (var (field, from) in new (string, Func<string, object>)[]
