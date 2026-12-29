@@ -213,7 +213,7 @@ def _serve(guard: Any, request: Request) -> Response:
     return wrap(guard, lambda r, c: Response(299))(request)
 
 
-def test_ARefusalLogsOneLineWithTheReasonAndNoSecret(caplog: pytest.LogCaptureFixture) -> None:
+def test_WritesOneLineWithTheCodeAndNoToken(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO, logger="zitadel_auth")
     secret = "opaque-secret-value"
     request = Request(
@@ -260,19 +260,27 @@ def _config() -> Any:
     return ZitadelAuthConfig(issuer="https://id.example.com", client_id="app")
 
 
-def test_Results() -> None:
-    cases: list[tuple[Any, int]] = [
-        (ZitadelProceed(kind="nothing"), 500),
-        (ZitadelProceed(), 299),
-        (refuse(403, "permission_missing", headers=[("x-a", "b")]), 403),
-        (refuse(200, "permission_missing"), 500),
-        (
-            ZitadelRefuse(409, "try_again", problem=ZitadelProblem(title="try_again", status=409)),
-            409,
+@pytest.mark.parametrize(
+    ("result", "status"),
+    [
+        pytest.param(ZitadelProceed(kind="nothing"), 500, id="without a kind"),
+        pytest.param(ZitadelProceed(), 299, id="that proceeds"),
+        pytest.param(
+            refuse(403, "permission_missing", headers=[("x-a", "b")]), 403, id="that refuses"
         ),
-    ]
-    for result, status in cases:
-        assert _serve(_Fixed(result), get("/")).status == status
+        pytest.param(refuse(200, "permission_missing"), 500, id="that refuses with 200"),
+        pytest.param(
+            ZitadelRefuse(503, "try_again", problem=ZitadelProblem(title="try_again", status=503)),
+            503,
+            id="with problem details",
+        ),
+    ],
+)
+def test_WritesAResult(result: Any, status: int) -> None:
+    assert _serve(_Fixed(result), get("/")).status == status
+
+
+def test_WritesTheStatusOfEachErrorCode() -> None:
     for case in _ERRORS_DATA["codes"]:
         _check_code(case["code"], case["guard"])
 
@@ -305,21 +313,32 @@ def _challenging(code: str) -> Any:
     ).guard()
 
 
-def test_BearerToken() -> None:
-    def read(value: str) -> Any:
-        return bearer_token(
-            Request("https://a.example.com/", "GET", Headers({"authorization": value}))
-        )
-
-    token = read("bearer abc")
+def test_ReadsTheTokenOfALowerCaseScheme() -> None:
+    request = Request("https://a.example.com/", "GET", Headers({"authorization": "bearer abc"}))
+    token = bearer_token(request)
     assert token is not None and token.reveal() == "abc"
-    for header in ("Bearer ", "Bearer a b", "Bearer a,b"):
-        with pytest.raises(ZitadelAuthError):
-            read(header)
-    assert read("Basic abc") is None
 
 
-def test_BearerTokenRefusesATokenInTheQuery() -> None:
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("Bearer", id='"Bearer"'),
+        pytest.param("Bearer a b", id='"Bearer a b"'),
+        pytest.param("Bearer a,b", id='"Bearer a,b"'),
+        pytest.param("Bearer ", id='"Bearer " (python only)'),
+    ],
+)
+def test_RefusesTheHeader(value: str) -> None:
+    with pytest.raises(ZitadelAuthError):
+        bearer_token(Request("https://a.example.com/", "GET", Headers({"authorization": value})))
+
+
+def test_IgnoresAnotherScheme() -> None:
+    request = Request("https://a.example.com/", "GET", Headers({"authorization": "Basic abc"}))
+    assert bearer_token(request) is None
+
+
+def test_RefusesATokenInTheQuery() -> None:
     request = Request(
         "https://a.example.com/?access_token=x", "GET", Headers({"authorization": "Bearer abc"})
     )
@@ -327,65 +346,79 @@ def test_BearerTokenRefusesATokenInTheQuery() -> None:
         bearer_token(request)
 
 
-def test_RejectConfiguration() -> None:
-    for options in (
-        {"callers": ("service",)},
-        {"callers": ()},
-        {"expectation": ZitadelExpectation("", ())},
-    ):
-        with pytest.raises(ZitadelAuthError, match="config_invalid"):
-            ZitadelRejectGuard(_parts(), **options)  # type: ignore[arg-type]
-    guard = ZitadelRejectGuard(_parts())
-    response = _serve(guard, get("/"))
+def test_RefusesToBuildForServicesWithoutAnExpectation() -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelRejectGuard(_parts(), callers=("service",))
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        pytest.param({"callers": ()}, id="without callers"),
+        pytest.param(
+            {"expectation": ZitadelExpectation("", ())},
+            id="with an expectation without audiences",
+        ),
+    ],
+)
+def test_RefusesToBuild(options: dict) -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelRejectGuard(_parts(), **options)  # type: ignore[arg-type]
+
+
+def test_ChallengesACallerWithoutAVerifier() -> None:
+    response = _serve(ZitadelRejectGuard(_parts(verifier=None)), get("/"))
     assert response.status == 401
     assert (response.headers.get("www-authenticate") or "").startswith("Bearer")
 
 
-def test_ARefusalHasNoBodyWithoutProblemDetails() -> None:
+def test_WritesAnEmpty403() -> None:
     response = refuse(403, "permission_missing").to_response()
     assert response.status == 403 and response.body == b""
 
 
-def test_ABearerTokenIsNotADPoPToken() -> None:
+def test_LeavesATokenOfTheDPoPSchemeAlone() -> None:
     request = Request("https://a.example.com/", "GET", Headers({"authorization": "DPoP at"}))
     assert bearer_token(request) is None
 
 
-def test_ARefusalWritesEachChallengeOfTheRefusal() -> None:
+def test_AddsThemToTheAnswerOfTheHandler() -> None:
+    guard = _Fixed(ZitadelProceed(headers=Headers({"dpop-nonce": "n"})))
+    response = _serve(guard, get("/"))
+    assert response.status == 299 and response.headers.get("dpop-nonce") == "n"
+
+
+def test_LeavesOutASessionCookieThatTheHandlerWroteItself() -> None:
+    written = Response(200, Headers({"set-cookie": "a=; Max-Age=0"}))
+    merged = with_session_cookies(written, ["a=renewed; Path=/", "b=1; Path=/"])
+    assert merged.headers.get_all("set-cookie") == ["a=; Max-Age=0", "b=1; Path=/"]
+
+
+def test_WritesSeveralChallengesOfARefusal() -> None:
     challenges = [ZitadelChallenge(), ZitadelChallenge(scheme="DPoP")]
     refused = refuse(401, "login_required", challenge=challenges)
     assert refused.to_response().headers.get_all("www-authenticate") == ["Bearer", "DPoP"]
 
 
-def test_AResultThatPassesCanAddHeaders() -> None:
-    guard = _Fixed(ZitadelProceed(headers=Headers({"dpop-nonce": "n"})))
-    response = _serve(guard, get("/"))
-    assert response.status == 299 and response.headers.get("dpop-nonce") == "n"
-    # A cookie that the handler wrote wins by its name.
-    written = Response(200, Headers({"set-cookie": "s=; Max-Age=0"}))
-    merged = with_session_cookies(written, ["s=renewed", "other=1"])
-    assert merged.headers.get_all("set-cookie") == ["s=; Max-Age=0", "other=1"]
-
-
 @pytest.mark.parametrize(
     ("host", "secure"),
     [
-        ("app.example.com", True),
-        ("localhost.evil.example", True),
-        ("10.0.0.2:8080", True),
-        ("localhost:3000", False),
-        ("127.0.0.1", False),
-        ("[::1]:8080", False),
-        ("app.localhost", False),
+        pytest.param("app.example.com", True, id="app.example.com"),
+        pytest.param("localhost.evil.example", True, id="localhost.evil.example"),
+        pytest.param("10.0.0.2:8080", True, id="10.0.0.2:8080"),
+        pytest.param("localhost:3000", False, id="localhost:3000"),
+        pytest.param("127.0.0.1", False, id="127.0.0.1"),
+        pytest.param("[::1]:8080", False, id="[::1]:8080"),
+        pytest.param("app.localhost", False, id="app.localhost"),
     ],
 )
-def test_CookiesAreSecureExceptOnTheOwnMachine(host: str, secure: bool) -> None:
+def test_OnHost(host: str, secure: bool) -> None:
     given = ["a=1"]
     found = secured(Request(f"http://{host}/"), given)
     assert found == ["a=1; Secure" if secure else "a=1"] and given == ["a=1"]
 
 
-def test_ACookieKeepsItsSecureAttributeOnce() -> None:
+def test_DoesNotAddTheAttributeTwice() -> None:
     cookie = "a=1; Path=/; secure"
     assert secured(Request("https://app.example.com/"), [cookie]) == [cookie]
 
@@ -404,7 +437,7 @@ class _CountingSource:
         return []
 
 
-def test_ASessionIsOpenedOnceForEachInstance() -> None:
+def test_DoesNotGiveOneInstanceTheSessionThatAnotherOpened() -> None:
     sources = [_CountingSource(), _CountingSource()]
     first, second = (ZitadelSessions(source=source) for source in sources)
     request = Request("https://app.example.com/")
