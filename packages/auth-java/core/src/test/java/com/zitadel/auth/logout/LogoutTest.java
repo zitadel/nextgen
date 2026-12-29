@@ -39,6 +39,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class LogoutTest {
@@ -429,6 +430,7 @@ class LogoutTest {
                     10_600, "events", events), Map.of("typ", "logout+jwt"));
             assertEquals(200, first.logout().backChannel().receive(message(fromFirst)).status());
             assertEquals(200, second.logout().backChannel().receive(message(fromSecond)).status());
+            assertEquals(400, first.logout().backChannel().receive(message(fromFirst)).status());
         }
 
         private static final String LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
@@ -460,15 +462,14 @@ class LogoutTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"no type", "a type in another case", "a type that is no text", "another type"})
-        void answersATokenWith(String flaw) {
+        @CsvSource({"no type,200", "a type in another case,200", "a type that is no text,400", "another type,400"})
+        void answersATokenWith(String flaw, int status) {
             Map<String, Object> header = switch (flaw) {
                 case "no type" -> Map.of();
                 case "a type in another case" -> Map.of("typ", "Logout+JWT");
                 case "a type that is no text" -> Map.of("typ", 5);
                 default -> Map.of("typ", "at+jwt");
             };
-            int status = flaw.equals("no type") || flaw.startsWith("a type in") ? 200 : 400;
             assertEquals(status, postWithHeader(Map.of(), header));
         }
 
