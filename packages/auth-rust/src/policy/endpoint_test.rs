@@ -1097,7 +1097,14 @@ mod subscriptions_and_callers_without_a_token {
             "admin": ruled(&json!({"roles": ["admin"]})),
         });
         let mut todos = Todos::with_tools(&rules);
-        todos.rules = vec![("todo://{id}".into(), ZitadelPolicy::new())];
+        todos.rules = vec![
+            ("todo://{id}".into(), ZitadelPolicy::new()),
+            (
+                "todo://archive".into(),
+                ZitadelPolicy::new().roles(["admin"]),
+            ),
+        ];
+        todos.resources.insert("todo://archive".into(), json!({}));
         super::world(todos, false, |b| b)
     }
 
@@ -1121,9 +1128,21 @@ mod subscriptions_and_callers_without_a_token {
     }
 
     #[tokio::test]
-    async fn an_unknown_resource_is_refused() {
-        let (status, text) = listen(&["note://secret".to_owned()]).await;
-        assert_eq!(status, 403, "{text}");
+    async fn applies_the_rule_of_each_resource_in_its_list() {
+        let world = world();
+        let ada = world.token("ada").await;
+        for (uris, status) in [
+            (json!(["todo://archive"]), 403),
+            (json!(["nothing://x"]), 403),
+            (json!([1]), 400),
+        ] {
+            let body = rpc(
+                "subscriptions/listen",
+                &json!({"notifications": {"resourceSubscriptions": uris}}),
+            );
+            let (got, text) = world.send(Some(&ada), body).await;
+            assert_eq!(got, status, "{text}");
+        }
     }
 
     #[tokio::test]
@@ -1289,7 +1308,7 @@ mod mcp_vectors {
     }
 
     #[tokio::test]
-    async fn the_malformed_rules() {
+    async fn answers_the_broken_rule_with_500() {
         let (_, world, tokens) = fixture().await;
         let malformed = json_mcp()
             .pointer("/malformedRules")
@@ -1540,6 +1559,12 @@ mod a_resource_address_must_be_in_normal_form {
         world.send(Some(&low), read(uri)).await
     }
 
+    #[tokio::test]
+    async fn applies_every_rule_of_both_forms_of_a_uri() {
+        let (status, text) = read_as_low("todo://arch\tive").await;
+        assert_eq!(status, 403, "{text}");
+    }
+
     #[test]
     fn normal_addresses() {
         for uri in [
@@ -1625,8 +1650,9 @@ mod a_resource_address_must_be_in_normal_form {
     }
 
     #[tokio::test]
-    async fn another_spelling_is_refused() {
-        let world = guarded(false, None);
+    async fn refuses_a_uri_that_is_not_written_as_it_is_served() {
+        let policy = Policy::default();
+        let world = guarded(false, Some(policy.clone()));
         let low = world.token("low").await;
         for uri in [
             "file:///docs/a/../secret",
@@ -1640,7 +1666,11 @@ mod a_resource_address_must_be_in_normal_form {
         ] {
             let (status, text) = world.send(Some(&low), read(uri)).await;
             assert_eq!(status, 403, "{uri}: {text}");
+            let subscribe = rpc("resources/subscribe", &json!({ "uri": uri }));
+            let (status, text) = world.send(Some(&low), subscribe).await;
+            assert_eq!(status, 403, "{uri}: {text}");
         }
+        assert!(policy.asked().is_empty());
     }
 }
 
@@ -2200,7 +2230,7 @@ async fn sessions_without_a_token_are_bounded() {
 }
 
 #[tokio::test]
-async fn shared_session_vectors() {
+async fn keeps_each_shared_session_by_its_name() {
     let vectors = shared();
     for case in json_mcp_gate()
         .pointer("/sessions")
@@ -2226,7 +2256,7 @@ async fn shared_session_vectors() {
 }
 
 #[tokio::test]
-async fn shared_uri_vectors() {
+async fn answers_each_caller_that_reads_each_uri_with_its_status() {
     let vectors = shared();
     let uris = &vectors["uris"];
     let mut todos = Todos::default();
@@ -2272,7 +2302,7 @@ async fn shared_uri_vectors() {
 }
 
 #[tokio::test]
-async fn shared_address_vectors() {
+async fn answers_the_preflight_of_each_origin_at_each_host_for_each_resource_with_its_status() {
     for case in json_mcp_gate()
         .pointer("/addresses")
         .expect("a section")
