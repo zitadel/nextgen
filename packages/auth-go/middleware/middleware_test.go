@@ -294,10 +294,12 @@ func TestAGuardBehindTheMiddlewareAsksOnce(t *testing.T) {
 
 func TestACopiedSessionIsNotCached(t *testing.T) {
 	t.Parallel()
-	var calls atomic.Int32
-	w := visit(hostedSessions(t, 200, &calls), "/", "__Host-zitadel_session", false)
-	if len(w.Result().Cookies()) != 1 || w.Header().Get("Cache-Control") != "private, no-store" {
-		t.Fatal(w.Header())
+	for _, guarded := range []bool{false, true} {
+		var calls atomic.Int32
+		w := visit(hostedSessions(t, 200, &calls), "/", "__Host-zitadel_session", guarded)
+		if len(w.Result().Cookies()) != 1 || w.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatal(guarded, w.Header())
+		}
 	}
 }
 
@@ -475,4 +477,125 @@ type accepting struct{ p dialect.ZitadelPrincipal }
 
 func (a accepting) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
 	return a.p, nil
+}
+
+func routesOfTheApplication(t *testing.T) http.Handler {
+	t.Helper()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(issuer.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a.Routes()
+}
+
+func TestLoginPassesTheLoginHintOn(t *testing.T) {
+	t.Parallel()
+	w := httptest.NewRecorder()
+	routesOfTheApplication(t).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/auth/login?login_hint=a@b.c", nil))
+	location, err := url.Parse(w.Header().Get("Location"))
+	if err != nil || location.Query().Get("login_hint") != "a@b.c" {
+		t.Fatal(w.Code, w.Header().Get("Location"), err)
+	}
+}
+
+func TestLoginStartsForTheNamedResource(t *testing.T) {
+	t.Parallel()
+	w := httptest.NewRecorder()
+	routesOfTheApplication(t).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/auth/login?resource=https%3A%2F%2Fapi.example.com", nil))
+	location, err := url.Parse(w.Header().Get("Location"))
+	if err != nil || len(location.Query()["resource"]) != 1 || location.Query().Get("resource") != "https://api.example.com" {
+		t.Fatal(w.Code, w.Header().Get("Location"), err)
+	}
+}
+
+func TestLogoutAcceptsAPostFromItsOwnOriginOnly(t *testing.T) {
+	t.Parallel()
+	routes := routesOfTheApplication(t)
+	post := func(origin string) int {
+		r := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+		r.Host = "127.0.0.1:8080"
+		r.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		routes.ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := post("https://evil.example"); code != http.StatusForbidden {
+		t.Fatal(code)
+	}
+	if code := post("http://127.0.0.1:8080"); code != http.StatusSeeOther {
+		t.Fatal(code)
+	}
+}
+
+func TestLogoutRefusesAnotherSiteOfTheSameDomain(t *testing.T) {
+	t.Parallel()
+	r := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+	r.Header.Set("Sec-Fetch-Site", "same-site")
+	w := httptest.NewRecorder()
+	routesOfTheApplication(t).ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Fatal(w.Code)
+	}
+}
+
+func sessionSource(t *testing.T) *session.ZitadelSessions {
+	t.Helper()
+	secret, _ := credential.NewSecret("0123456789abcdef0123456789abcdef")
+	sealer, _ := credential.NewSealer([]credential.ZitadelSecret{secret})
+	source, err := session.NewCookie(sealer, config.ZitadelLifetime{Idle: time.Hour, Max: time.Hour}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return session.NewSessions(source, nil, time.Now, nil)
+}
+
+func TestTheSessionReachesTheHandler(t *testing.T) {
+	t.Parallel()
+	sessions := sessionSource(t)
+	cookies, err := sessions.Save(t.Context(), testkit.NewFakeUser("ada").Session())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := middleware.NewSessionMiddleware(sessions, dialect.NewV4()).Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s, ok := session.From(r.Context())
+		if !ok || string(s.UserID) != "ada" {
+			t.Error(ok, s.UserID)
+		}
+	}))
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, c := range cookies {
+		r.AddCookie(c)
+	}
+	h.ServeHTTP(httptest.NewRecorder(), r)
+}
+
+func TestTheSessionReachesTheHandlerBehindTwoSteps(t *testing.T) {
+	t.Parallel()
+	sessions := sessionSource(t)
+	cookies, err := sessions.Save(t.Context(), testkit.NewFakeUser("ada").Session())
+	if err != nil {
+		t.Fatal(err)
+	}
+	login := guard.NewLogin(guard.ZitadelGuardParts{Sessions: sessions, Dialect: dialect.NewV4(), LoginPath: "/login"})
+	h := middleware.NewSessionMiddleware(sessions, dialect.NewV4()).Handler(guard.Middleware(login)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s, ok := session.From(r.Context())
+		if !ok || string(s.UserID) != "ada" {
+			t.Error(ok, s.UserID)
+		}
+		_, _ = io.WriteString(w, "ok")
+	})))
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, c := range cookies {
+		r.AddCookie(c)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	seen := map[string]bool{}
+	for _, c := range w.Header().Values("Set-Cookie") {
+		if seen[c] {
+			t.Fatal("a cookie is set twice", c)
+		}
+		seen[c] = true
+	}
 }
