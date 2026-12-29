@@ -11,6 +11,8 @@ A role or scope guard with `Callers`, `Expectation` or `Proofs` in its `ZitadelR
 
 A write with a session cookie from another origin gets 403. A refusal has an empty body unless `ProblemDetails` is set. A temporary error gets 503 with `Retry-After: 5`.
 
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
 | Guard | Proceeds when |
 | --- | --- |
 | `Login()` | the request has a session |

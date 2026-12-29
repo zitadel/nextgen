@@ -130,8 +130,8 @@ internal sealed class UrlQuestions(ZitadelAuth auth, string resourceUrl)
         var (cache, clock) = (auth.Services.Cache, auth.Services.Clock);
         long Left() => expires - clock.Now().ToUnixTimeSeconds();
         if (Left() <= 0) throw Invalid();
-        var session = await auth.Sessions.LoadAsync(request, cancellationToken).ConfigureAwait(false)
-            ?? throw new ZitadelAuthException(ZitadelErrorCode.LoginRequired);
+        var session = Guarding.CarriesToken(request) ? null : await auth.Sessions.LoadAsync(request, cancellationToken).ConfigureAwait(false);
+        if (session is null) throw new ZitadelAuthException(ZitadelErrorCode.LoginRequired);
         if (session.UserId.Value != user) throw new ZitadelAuthException(ZitadelErrorCode.PermissionMissing);
         return new(async token =>
         {

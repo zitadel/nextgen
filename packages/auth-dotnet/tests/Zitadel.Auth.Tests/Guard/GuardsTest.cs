@@ -84,7 +84,8 @@ public class GuardsTest
         public async Task RefusesATokenWithoutTheRoleNextToTheSessionOfAnAdmin()
         {
             var (world, resource) = await StartAsync();
-            Assert.Equal(403, (await MixedAsync(world, new ZitadelAllGuards(resource, world.Guards.Role(Admin)))).Status);
+            var api = new ZitadelRejectOptions { Expectation = world.Expectation };
+            Assert.Equal(403, (await MixedAsync(world, new ZitadelAllGuards(resource, world.Guards.Role(Admin, api)))).Status);
         }
 
         [Fact]
@@ -112,10 +113,27 @@ public class GuardsTest
         }
 
         [Fact]
-        public async Task RefusesAResourceGuardThatFindsAnotherCallerThanTheSession()
+        public async Task ALoginGuardInAChainDoesNotUseTheCookieNextToAToken()
         {
             var (world, resource) = await StartAsync();
-            Assert.Equal(403, (await MixedAsync(world, new ZitadelAllGuards(world.Guards.Login(), resource))).Status);
+            Assert.Equal(302, (await MixedAsync(world, new ZitadelAllGuards(world.Guards.Login(), resource))).Status);
+        }
+
+        [Fact]
+        public async Task ALoginGuardIgnoresTheCookieNextToAToken()
+        {
+            var (world, _) = await StartAsync();
+            Assert.Equal(302, (await world.SignedAsync(world.Guards.Login(), null, ("authorization", "Bearer abc"))).Status);
+        }
+
+        [Fact]
+        public async Task TwoInstancesThatFindDifferentCallersRefuseTheToken()
+        {
+            var (world, _) = await StartAsync();
+            var api = ZitadelResourceUrl.From("https://app.example.com");
+            var first = world.Auth.Resource(api, verifier: new Verifier(new() { ["sub"] = "ada" })).Guard();
+            var second = world.Auth.Resource(api, verifier: new Verifier(new() { ["sub"] = "bob" })).Guard();
+            Assert.Equal(403, (await world.CallAsync(new ZitadelAllGuards(first, second), null, ("authorization", "Bearer abc"))).Status);
         }
 
         [Fact]
@@ -123,7 +141,7 @@ public class GuardsTest
         {
             var (world, resource) = await StartAsync();
             var other = await World.StartAsync(Member("t"));
-            var both = new ZitadelAllGuards(resource, other.Guards.Role(Admin));
+            var both = new ZitadelAllGuards(resource, other.Guards.Role(Admin, new ZitadelRejectOptions { Expectation = world.Expectation }));
             world.Cookie = other.Cookie;
             Assert.Equal(403, (await MixedAsync(world, both)).Status);
         }

@@ -66,9 +66,26 @@ internal static class Guarding
 
     private static readonly ConditionalWeakTable<HttpRequestMessage, State> States = new();
 
+    /// <summary>
+    /// Whether a request names a token scheme (Bearer or DPoP) in any Authorization value, also when the token is
+    /// empty or malformed. Such a request is decided by its token alone, and its session cookie is not read.
+    /// </summary>
+    internal static bool CarriesToken(HttpRequestMessage request)
+    {
+        var values = new List<string>();
+        if (request.Headers.NonValidated.TryGetValues("authorization", out var header)) values.AddRange(header);
+        if (request.Content?.Headers.NonValidated.TryGetValues("authorization", out var content) == true) values.AddRange(content);
+        return values.Any(value =>
+        {
+            var scheme = value.Trim().Split((char[]?)null)[0];
+            return scheme.Equals("bearer", StringComparison.OrdinalIgnoreCase) || scheme.Equals("dpop", StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
     /// <summary>Opens the session of a request once for each instance, however many guards ask.</summary>
     public static async Task<ZitadelOpenedSession> OpenAsync(ZitadelSessions sessions, HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (CarriesToken(request)) return ZitadelOpenedSession.None;
         var state = States.GetOrCreateValue(request);
         if (!state.Opened.TryGetValue(sessions, out var found))
         {
