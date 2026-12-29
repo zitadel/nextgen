@@ -112,4 +112,12 @@ class AuthorizeTest {
         assertEquals("{\"mfa\":true,\"maxAgeSeconds\":300,\"acrValues\":[\"a\"]}", json);
         assertEquals(300L, ZitadelAssurance.fromWire(Json.object(json)).maxAgeSeconds());
     }
+
+    @Test
+    void refusesAMaximumAgeOf0() {
+        var error = assertThrows(ZitadelAuthException.class,
+                () -> new ZitadelAssuranceStep(new ZitadelAssurance(false, 0L, null), null));
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID, error.code());
+        assertEquals("maxAgeSeconds", error.field());
+    }
 }
