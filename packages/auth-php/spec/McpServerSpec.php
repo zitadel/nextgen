@@ -51,6 +51,14 @@ it('asks a caller without a token to log in and names the metadata', function ()
         ->toContain('resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp"');
 });
 
+it('refuses a token that is not one', function (): void {
+    [$app, $server] = zitadelMcp();
+
+    $response = zitadelTool($app, $server, 'echo', 'nonsense');
+
+    expect($response->getStatusCode())->toBe(401);
+});
+
 it('refuses a token for another server', function (): void {
     [$app, $server] = zitadelMcp('zitadel');
 

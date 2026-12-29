@@ -25,6 +25,14 @@ it('lets a login with two factors pass', function (): void {
     expect($response->getStatusCode())->toBe(200);
 });
 
+it('lets a fresh enough login in', function (): void {
+    $app = zitadelStrongRoute('zitadel', new ZitadelAssurance(maxAge: new \DateInterval('PT10M')));
+
+    $response = $app->get('/transfer');
+
+    expect($response->getStatusCode())->toBe(200);
+});
+
 it('asks for a stronger login', function (): void {
     $app = zitadelStrongRoute('zitadel', new ZitadelAssurance(mfa: true));
 
@@ -47,6 +55,14 @@ it('sends a browser with a weak login to a new login', function (): void {
     $response = $app->get('/transfer');
 
     expect($response->getHeaderLine('Location'))->toContain('acr_values=mfa');
+});
+
+it('sends a browser with a login that is too old to a new login', function (): void {
+    $app = zitadelStrongRoute('old', new ZitadelAssurance(maxAge: new \DateInterval('PT5M')));
+
+    $response = $app->get('/transfer');
+
+    expect($response->getHeaderLine('Location'))->toContain('max_age=300');
 });
 
 it('asks the login server for the strength', function (): void {

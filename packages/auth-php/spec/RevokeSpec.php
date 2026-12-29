@@ -36,6 +36,16 @@ it('cancels a refresh token at once', function (): void {
     expect(zitadelRefreshError($app, $token))->toBe('invalid_grant');
 });
 
+it('ends the session although the token could not be cancelled', function (): void {
+    $app = SpecFixture::start();
+    zitadelRefreshToken($app);
+    $app->transport->failNext(1);
+
+    $app->send('POST', '/auth/logout');
+
+    expect($app->get('/orders')->getStatusCode())->toBe(302);
+});
+
 it('cancels the tokens at logout when asked', function (): void {
     $app = SpecFixture::start();
     $token = zitadelRefreshToken($app);

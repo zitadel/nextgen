@@ -156,6 +156,7 @@ final class GrantTest extends AuthTestCase
         yield 'no token' => [['token_type' => 'Bearer'], 200, ZitadelTokenInvalidException::class, null];
         yield 'a refused scope' => [['error' => 'invalid_scope', 'error_description' => 'private detail'], 400, ZitadelServerRefusedException::class, 'invalid_scope'];
         yield 'a refused credential' => [['error' => 'invalid_client'], 401, ZitadelServerRefusedException::class, 'invalid_client'];
+        yield 'a server that is down' => [[], 500, ZitadelServerUnavailableException::class, null];
     }
 
     public function testRevoke(): void
@@ -164,6 +165,13 @@ final class GrantTest extends AuthTestCase
 
         self::assertSame('/revoke', array_last($this->issuer->requests)?->getUri()->getPath());
         self::assertSame(['token' => 'rt', 'token_type_hint' => 'refresh_token'], $this->issuer->lastForm());
+    }
+
+    public function testIntrospectsTheToken(): void
+    {
+        $this->issuer->answer('/introspect', ['active' => true]);
+
+        self::assertSame(['active' => true], $this->auth()->tokenClient->introspect('at'));
     }
 
     /** @param \Closure(self): void $case */
@@ -304,6 +312,18 @@ final class GrantTest extends AuthTestCase
                 new ZitadelServiceGrant([new ZitadelScope('a')])->parameters(),
             );
         }];
+        yield 'of a service with a resource' => [static function (self $t): void {
+            self::assertSame(
+                ['grant_type' => 'client_credentials', 'resource' => 'https://a'],
+                new ZitadelServiceGrant(resource: new ZitadelResourceUrl('https://a'))->parameters(),
+            );
+        }];
+        yield 'of a refresh token with scopes' => [static function (self $t): void {
+            self::assertSame(
+                ['grant_type' => 'refresh_token', 'refresh_token' => 'r', 'scope' => 'a'],
+                new ZitadelRefreshGrant(new ZitadelRefreshToken('r'), [new ZitadelScope('a')])->parameters(),
+            );
+        }];
         yield 'of an assertion' => [static function (self $t): void {
             $fields = new ZitadelAssertionGrant($t->issuer->signer, new ZitadelUserId('u'), $t->issuer->issuer, $t->clock)->parameters();
             self::assertSame('urn:ietf:params:oauth:grant-type:jwt-bearer', $fields['grant_type'] ?? null);
@@ -423,6 +443,7 @@ final class GrantTest extends AuthTestCase
         }
         // Another credential keeps the binding.
         $client->withCredential(new ZitadelPublicCredential(new ZitadelClientId('other')))->send(new ZitadelServiceGrant());
+        self::assertCount(4, $server->requests);
     }
 
     public function testADPoPClientNeverTakesABearerToken(): void

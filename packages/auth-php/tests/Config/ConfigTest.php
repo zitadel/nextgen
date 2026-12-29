@@ -256,6 +256,12 @@ final class ConfigTest extends TestCase
         yield 'a plain redirect url' => [static function (self $t): void {
             self::assertField('redirectUrl', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), redirectUrl: 'http://app.example.com', secrets: [new ZitadelSecret(str_repeat('a', 32))]));
         }];
+        yield 'a redirect url with a fragment' => [static function (self $t): void {
+            self::assertField('redirectUrl', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), redirectUrl: 'https://app.example.com/cb#part', secrets: [new ZitadelSecret(str_repeat('a', 32))]));
+        }];
+        yield 'a redirect url ending in a hash' => [static function (self $t): void {
+            self::assertField('redirectUrl', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://z.example.com', new ZitadelClientId('app'), redirectUrl: 'https://app.example.com/cb#', secrets: [new ZitadelSecret(str_repeat('a', 32))]));
+        }];
         yield 'a plain redirect url on loopback' => [static function (self $t): void {
             $loopback = ZitadelAuthConfig::fromEnv([...self::BASE, ...self::WEB, 'ZITADEL_REDIRECT_URL' => 'http://localhost:3000/cb']);
             self::assertSame('http://localhost:3000/cb', $loopback->redirectUrl?->toString());
@@ -299,6 +305,14 @@ final class ConfigTest extends TestCase
         } catch (ZitadelConfigInvalidException $e) {
             self::assertStringContainsString('projectSecret', $e->getMessage());
         }
+    }
+
+    public function testHostedRefusesANegativeProxyTimeout(): void
+    {
+        $negative = new \DateInterval('PT1S');
+        $negative->invert = 1;
+
+        self::assertField('proxyTimeout', static fn(): ZitadelAuthConfig => new ZitadelAuthConfig('https://id.example.com', projectId: new ZitadelProjectId('abc'), projectSecret: new ZitadelSecret('s'), proxyTimeout: $negative));
     }
 
     public function testHostedSettingsFromEnv(): void

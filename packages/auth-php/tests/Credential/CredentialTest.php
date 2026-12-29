@@ -106,6 +106,10 @@ final class CredentialTest extends AuthTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function signedCases(): iterable
     {
+        yield 'refused without a client ID' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelSignedCredential($t->issuer->signer)->authenticate($t->tokenRequest());
+        }];
         yield 'the subject' => [static function (self $t): void {
             $jwt = $t->assertion();
             self::assertSame('app', $jwt->claims->string('sub'));

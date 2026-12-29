@@ -6,15 +6,18 @@ use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Credential\ZitadelSecretCredential;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Failure\ZitadelLoginRefusedException;
 use Zitadel\Auth\Grant\ZitadelServiceGrant;
 use Zitadel\Auth\Grant\ZitadelTokenClient;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Login\ZitadelLoginHookInterface;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
 use Zitadel\Auth\Port\ZitadelFileLocker;
 use Zitadel\Auth\Port\ZitadelServices;
+use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Spec\SpecContainer;
 use Zitadel\Auth\Spec\SpecFixture;
 use Zitadel\Auth\Token\ZitadelServiceTokenSource;
@@ -75,4 +78,43 @@ it('uses a guard of the application like its own', function (): void {
     $response = $app->get('/closed');
 
     expect($response->getStatusCode())->toBe(418);
+});
+
+it('calls the login hook of the application with the user', function (): void {
+    $seen = new \ArrayObject();
+    $app = SpecFixture::start(options: static fn(): array => [
+        'loginHooks' => [new readonly class ($seen) implements ZitadelLoginHookInterface {
+            /** @param \ArrayObject<int, string> $seen */
+            public function __construct(private \ArrayObject $seen) {}
+
+            #[\Override]
+            public function afterLogin(ZitadelUserSession $session): ZitadelUserSession
+            {
+                $this->seen->append($session->userId->value);
+
+                return $session;
+            }
+        }],
+    ]);
+
+    $app->visit('/orders');
+
+    expect($seen->getArrayCopy())->toBe(['ada']);
+});
+
+it('ends a login that the login hook refuses', function (): void {
+    $app = SpecFixture::start(options: static fn(): array => [
+        'loginHooks' => [new class implements ZitadelLoginHookInterface {
+            #[\Override]
+            public function afterLogin(ZitadelUserSession $session): ZitadelUserSession
+            {
+                throw ZitadelLoginRefusedException::because('blocked');
+            }
+        }],
+    ]);
+    $callback = $app->callback();
+
+    $response = $app->get($callback);
+
+    expect($response->getStatusCode())->toBe(403)->and($app->cookies)->not->toHaveKey('__Host-zitadel-session');
 });

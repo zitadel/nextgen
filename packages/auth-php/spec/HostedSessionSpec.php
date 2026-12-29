@@ -37,6 +37,15 @@ it('knows the user of the session that the web components made', function (): vo
     expect((string) $response->getBody())->toBe('ada');
 });
 
+it('sends a visitor to the login page of the application', function (): void {
+    [$app] = zitadelHosted();
+    $app->cookies = [];
+
+    $response = $app->get('/orders');
+
+    expect($response->getHeaderLine('Location'))->toBe('/login?next=%2Forders');
+});
+
 it('asks ZITADEL again at the next request', function (): void {
     [$app, $api] = zitadelHosted();
     $app->get('/orders');

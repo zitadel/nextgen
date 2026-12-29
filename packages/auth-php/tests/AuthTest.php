@@ -29,12 +29,14 @@ use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Logout\ZitadelLogout;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelQuestion;
+use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\Session\ZitadelHostedSession;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
@@ -247,6 +249,12 @@ final class AuthTest extends AuthTestCase
         }];
         yield 'an API has role guards' => [static function (self $t): void {
             self::assertNotNull($t->api()->guards->role(new ZitadelRole('a')));
+        }];
+        yield 'an API protects a resource without web settings' => [static function (self $t): void {
+            self::assertInstanceOf(ZitadelProtectedResource::class, $t->api()->resource(new ZitadelResourceUrl('https://a.example')));
+        }];
+        yield 'logout needs web login' => [static function (self $t): void {
+            $t->refuses('redirectUrl', static fn(): ZitadelLogout => $t->api()->logout);
         }];
         yield 'sessions need web login' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);

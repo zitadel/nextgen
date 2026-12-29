@@ -265,6 +265,15 @@ final class DialectTest extends TestCase
             );
             self::assertTrue($principal->hasRole(new ZitadelRole('admin')));
         }];
+        yield 'a role of the team made active' => [static function (self $t): void {
+            $principal = new ZitadelPrincipal(
+                ZitadelPrincipalKind::User,
+                new ZitadelUserId('ada'),
+                new ZitadelClaims([]),
+                roles: ['admin' => ['t2']],
+            )->withTeam(new ZitadelTeamId('t2'));
+            self::assertTrue($principal->hasRole(new ZitadelRole('admin'), $principal->team));
+        }];
         yield 'no role in another team' => [static function (self $t): void {
             $principal = self::v4();
             self::assertFalse($principal->hasRole(new ZitadelRole('admin'), new ZitadelTeamId('t2')));
@@ -393,6 +402,8 @@ final class DialectTest extends TestCase
     /** @param array<string, mixed> $claims */
     #[TestWith([['sub' => '3', 'client_id' => 'job', 'username' => 'job', 'amr' => ['pwd'], 'auth_time' => 1_700_000_000], ZitadelPrincipalKind::Service], 'a machine')]
     #[TestWith([['sub' => '1', 'client_id' => '2@shop', 'username' => 'ada', 'amr' => ['pwd'], 'auth_time' => 1_700_000_000], ZitadelPrincipalKind::User], 'a person')]
+    #[TestWith([['sub' => '1', 'client_id' => 'ada', 'username' => 'ada', 'sid' => 's', 'amr' => ['pwd'], 'auth_time' => 1_700_000_000], ZitadelPrincipalKind::User], 'a session')]
+    #[TestWith([['sub' => 'job', 'client_id' => 'job', 'sid' => 's', 'amr' => ['pwd'], 'auth_time' => 1_700_000_000], ZitadelPrincipalKind::Service], 'a subject with a session')]
     public function testAnIntrospectedMachineIsNotAUser(array $claims, ZitadelPrincipalKind $kind): void
     {
         self::assertSame($kind, new ZitadelV4Dialect()->principal(new ZitadelClaims($claims))->kind);

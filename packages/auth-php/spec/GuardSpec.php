@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
@@ -91,4 +92,13 @@ it('starts no login at an API guard', function (): void {
     $response = $app->get('/api/me');
 
     expect($response->getStatusCode())->toBe(401);
+});
+
+it('refuses a service where only users may call', function (): void {
+    $app = SpecFixture::start();
+    $app->protect('/api', $app->auth->resource(new ZitadelResourceUrl(SpecFixture::API)));
+
+    $response = $app->send('GET', '/api', ['Authorization' => 'Bearer ' . $app->token()]);
+
+    expect($response->getStatusCode())->toBe(403);
 });

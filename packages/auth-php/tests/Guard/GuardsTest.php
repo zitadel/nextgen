@@ -163,6 +163,8 @@ final class GuardsTest extends AuthTestCase
             'same origin' => [['Sec-Fetch-Site' => 'same-origin'], 'POST', 299],
             'own origin' => [['Origin' => 'https://app.example.com'], 'POST', 299],
             'a read' => [['Sec-Fetch-Site' => 'cross-site'], 'GET', 299],
+            'a write that the user typed' => [['Sec-Fetch-Site' => 'none'], 'POST', 299],
+            'a write without a browser' => [[], 'DELETE', 299],
         ] as $name => [$headers, $method, $status]) {
             yield 'a session and a request: ' . $name => [static function (self $t) use ($headers, $method, $status): void {
                 $auth = $t->auth();
@@ -924,5 +926,176 @@ final class GuardsTest extends AuthTestCase
         self::assertInstanceOf(ZitadelPrincipal::class, $principal);
         self::assertSame('bob', $principal->id->value);
         self::assertNull($seen->request?->getAttribute(ZitadelUserSession::class));
+    }
+
+    public function testAnAssuranceWithAMaxAgeOfZeroIsRefused(): void
+    {
+        $this->expectException(ZitadelConfigInvalidException::class);
+        new ZitadelAssurance(maxAge: new \DateInterval('PT0S'));
+    }
+
+    public function testAllStopsAtTheFirstGuardThatDoesNotProceed(): void
+    {
+        $refusing = new class implements ZitadelGuardInterface {
+            #[\Override]
+            public function decide(ServerRequestInterface $request): ZitadelRefuse
+            {
+                return new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing);
+            }
+        };
+        $unreached = new class implements ZitadelGuardInterface {
+            #[\Override]
+            public function decide(ServerRequestInterface $request): ZitadelProceed
+            {
+                throw new \LogicException('A guard after a refusal ran.');
+            }
+        };
+
+        $result = $this->auth()->guards->all($refusing, $unreached)->decide($this->request());
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(403, $result->status);
+    }
+
+    public function testAStepUpAfterAnApiGuardChallengesTheBearerCaller(): void
+    {
+        [$auth, $resource, $request] = $this->mixed();
+
+        $result = $auth->guards->all($resource, $auth->guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($request);
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame('Bearer error="insufficient_user_authentication", acr_values="mfa"', $result->challenge?->toHeader());
+    }
+
+    public function testAllRefusesAServiceCallerThatALaterApiGuardDoesNotAccept(): void
+    {
+        $auth = $this->auth();
+        $expectation = new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience('https://api.test')], 'at+jwt');
+        $token = $this->issuer->sign(['aud' => 'https://api.test', 'sub' => 'svc', 'client_id' => 'svc'], $this->clock->now()->getTimestamp());
+        $request = $this->request()->withHeader('Authorization', 'Bearer ' . $token);
+        $both = $auth->guards->reject([ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service], $expectation);
+        $users = $auth->guards->reject([ZitadelPrincipalKind::User], $expectation);
+
+        $result = $auth->guards->all($both, $users)->decide($request);
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(403, $result->status);
+        self::assertNull($result->challenge);
+    }
+
+    public function testAllRefusesAGuardThatFindsAnotherCaller(): void
+    {
+        $result = $this->auth()->guards->all(self::findsCaller('ada'), self::findsCaller('eve'))->decide($this->request());
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(403, $result->status);
+    }
+
+    public function testARejectGuardAnswers401ToASessionThatCannotBeRenewed(): void
+    {
+        $auth = $this->auth();
+        $cookies = $this->logIn($auth)->cookies;
+        $this->clock->advance(new \DateInterval('PT10M'));
+        $this->issuer->answer('/token', ['error' => 'invalid_grant'], 400);
+
+        $result = $auth->guards->reject()->decide($this->request($cookies));
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(401, $result->status);
+    }
+
+    public function testAnotherInstancesLoginIsNotPassedTheCallerOfThisOne(): void
+    {
+        $owner = $this->auth();
+        $request = $this->asAdminOwnedBy($owner);
+
+        $result = $owner->guards->all($owner->guards->login(), $this->auth()->guards->login())->decide($request);
+
+        self::assertInstanceOf(ZitadelRedirect::class, $result);
+    }
+
+    public function testAnotherInstancesRoleIsNotPassedTheSessionOfThisOne(): void
+    {
+        $owner = $this->auth();
+        $request = $this->asAdminOwnedBy($owner);
+        $role = $this->auth()->guards->role(new ZitadelRole('admin'), new ZitadelTeamId('acme'));
+
+        $result = $owner->guards->all($owner->guards->login(), $role)->decide($request);
+
+        self::assertInstanceOf(ZitadelRedirect::class, $result);
+    }
+
+    public function testAnotherInstancesRejectDoesNotReuseTheCallerOfThisOne(): void
+    {
+        $owner = $this->auth();
+        $request = $this->asAdminOwnedBy($owner);
+
+        $result = $owner->guards->all($owner->guards->reject(), $this->auth()->guards->reject())->decide($request);
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(401, $result->status);
+    }
+
+    public function testAGuardSignInOptionsReplaceThoseOfTheSettings(): void
+    {
+        $auth = $this->hostedAuth($this->hostedConfig(signIn: new ZitadelSignInOptions(teamId: 'acme')));
+
+        $result = $auth->guards->login(signIn: new ZitadelSignInOptions(flowPurpose: 'reauth'))->decide($this->browse('GET', '/a'));
+
+        self::assertInstanceOf(ZitadelRedirect::class, $result);
+        self::assertSame('/login?flow_purpose=reauth&next=%2Fa', $result->location->toRawString());
+    }
+
+    #[DataProvider('signedInLoginPages')]
+    public function testASignedInUserOnALoginPageWithWorkLeftProceeds(string $target): void
+    {
+        $guard = $this->hostedAuth()->guards->signedOut('/home');
+
+        self::assertInstanceOf(ZitadelProceed::class, $guard->decide($this->browse('GET', $target, [self::OWN => 'live'])));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function signedInLoginPages(): iterable
+    {
+        yield 'a flow' => ['/login?flow=1'];
+        yield 'an auth request' => ['/login?auth_request=1'];
+    }
+
+    public function testASignedInUserOnAnotherLoginPageIsSentHome(): void
+    {
+        $guard = $this->hostedAuth()->guards->signedOut('/home');
+
+        $result = $guard->decide($this->browse('GET', '/login?flow_purpose=login', [self::OWN => 'live']));
+
+        self::assertInstanceOf(ZitadelRedirect::class, $result);
+        self::assertSame('/home', $result->location->toRawString());
+    }
+
+    public function testARoleGuardKeepsTheTeamItIsGiven(): void
+    {
+        self::assertInstanceOf(ZitadelGuardInterface::class, $this->auth()->guards->role(new ZitadelRole('admin'), new ZitadelTeamId('acme')));
+    }
+
+    private function asAdminOwnedBy(ZitadelAuth $auth): ServerRequestInterface
+    {
+        $request = $this->asAdmin();
+        $session = $request->getAttribute(ZitadelUserSession::class);
+        self::assertInstanceOf(ZitadelUserSession::class, $session);
+        SessionOwner::keep($session, $auth->sessions);
+
+        return $request;
+    }
+
+    private static function findsCaller(string $id): ZitadelGuardInterface
+    {
+        return new readonly class ($id) implements ZitadelGuardInterface {
+            public function __construct(private string $id) {}
+
+            #[\Override]
+            public function decide(ServerRequestInterface $request): ZitadelProceed
+            {
+                return new ZitadelProceed(new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId($this->id), new ZitadelClaims([])));
+            }
+        };
     }
 }

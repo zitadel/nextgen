@@ -132,6 +132,25 @@ final class AuthzenTest extends AuthTestCase
             $t->issuer->answer(self::ONE, ['decision' => 'true'], 200);
             $t->assertNoAnswer(new ZitadelAuthZenDecider($t->auth(), self::PDP), [$t->question('a')], 'a text as decision');
         }];
+        yield 'an empty list of answers' => [static function (self $t): void {
+            $t->issuer->answer(self::ALL, ['evaluations' => []]);
+            $t->expectException(ZitadelServerRefusedException::class);
+            new ZitadelAuthZenDecider($t->auth(), self::PDP)->evaluate([$t->question('a'), $t->question('b')]);
+        }];
+        yield 'a longer answer that ends with a no' => [static function (self $t): void {
+            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => true], ['decision' => false]]]);
+            $t->expectException(ZitadelServerRefusedException::class);
+            new ZitadelAuthZenDecider($t->auth(), self::PDP)->evaluate([$t->question('a'), $t->question('b')]);
+        }];
+        yield 'a longer answer that is all yes' => [static function (self $t): void {
+            $t->issuer->answer(self::ALL, ['evaluations' => [['decision' => true], ['decision' => true], ['decision' => true]]]);
+            $t->expectException(ZitadelServerRefusedException::class);
+            new ZitadelAuthZenDecider($t->auth(), self::PDP)->evaluate([$t->question('a'), $t->question('b')]);
+        }];
+        yield 'status 201' => [static function (self $t): void {
+            $t->issuer->answer(self::ONE, ['decision' => true], 201);
+            $t->assertNoAnswer(new ZitadelAuthZenDecider($t->auth(), self::PDP), [$t->question('a')], 'status 201');
+        }];
         yield 'too many questions' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelAuthZenDecider($t->auth(), self::PDP, maxEvaluations: 1)->evaluate([$t->question('a'), $t->question('b')]);
@@ -225,6 +244,15 @@ final class AuthzenTest extends AuthTestCase
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelAuthZenDecider($t->auth())->evaluate([$t->question('1')]);
         }];
+        yield 'a decision point over http' => [static function (self $t): void {
+            $t->discoverable('', self::PDP, 'http://issuer.example.com' . self::ONE);
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelAuthZenDecider($t->auth())->evaluate([$t->question('1')]);
+        }];
+        yield 'a user name in the address' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelAuthZenDecider($t->auth(), 'https://a@pdp.example');
+        }];
     }
 
     #[DataProvider('tooLong')]
@@ -290,7 +318,7 @@ final class AuthzenTest extends AuthTestCase
         }
     }
 
-    private function discoverable(string $path, string $named): void
+    private function discoverable(string $path, string $named, string $endpoint = self::PDP . self::ONE): void
     {
         $this->issuer = new ZitadelFakeIssuer($this->factory, $this->factory, self::PDP . $path);
         $this->cache = new \Zitadel\Auth\Port\ZitadelMemoryCache(clock: $this->clock);
@@ -304,7 +332,7 @@ final class AuthzenTest extends AuthTestCase
         $this->issuer->answer('/token', ['access_token' => 'svc', 'token_type' => 'Bearer']);
         $this->issuer->answer('/.well-known/authzen-configuration' . $base, [
             'policy_decision_point' => $named,
-            'access_evaluation_endpoint' => self::PDP . self::ONE,
+            'access_evaluation_endpoint' => $endpoint,
         ]);
     }
 

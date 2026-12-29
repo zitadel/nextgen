@@ -79,6 +79,16 @@ final class GuardTest extends AuthTestCase
             self::assertSame('Bearer error="invalid_token"', $problem->getHeaderLine('WWW-Authenticate'));
             self::assertSame('application/problem+json', $problem->getHeaderLine('Content-Type'));
         }];
+        yield 'refusal with several challenges' => [static function (self $t): void {
+            $refused = $t->serve($t->fixed(new ZitadelRefuse(
+                401,
+                ZitadelErrorCode::LoginRequired,
+                new ZitadelChallenge(),
+                alternatives: [new ZitadelChallenge('DPoP')],
+            )));
+
+            self::assertSame(['Bearer', 'DPoP'], $refused->getHeader('WWW-Authenticate'));
+        }];
     }
 
     /** @param \Closure(self): void $case */

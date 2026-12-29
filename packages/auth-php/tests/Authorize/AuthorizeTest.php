@@ -72,6 +72,11 @@ final class AuthorizeTest extends TestCase
             $request = $step->prepare(new ZitadelAuthorizeRequest());
             self::assertNotSame($request->state, $request->nonce);
         }];
+        yield 'prepare does not change the request' => [static function (self $t): void {
+            $request = new ZitadelAuthorizeRequest();
+            new ZitadelStateStep(new Secure())->prepare($request);
+            self::assertSame([], $request->parameters);
+        }];
         yield 'accepts its state' => [static function (self $t): void {
             $step = new ZitadelStateStep(new Secure());
             $request = $step->prepare(new ZitadelAuthorizeRequest());
@@ -129,6 +134,10 @@ final class AuthorizeTest extends TestCase
         yield 'the method S256' => [static function (self $t): void {
             $request = new ZitadelPkceStep(new Secure())->prepare(new ZitadelAuthorizeRequest());
             self::assertSame('S256', $request->parameters['code_challenge_method'] ?? null);
+        }];
+        yield 'the verifier is never sent' => [static function (self $t): void {
+            $request = new ZitadelPkceStep(new Secure())->prepare(new ZitadelAuthorizeRequest());
+            self::assertStringNotContainsString((string) $request->verifier, http_build_query($request->parameters));
         }];
         yield 'refuses an answer without the verifier' => [static function (self $t): void {
             $t->expectException(ZitadelCallbackInvalidException::class);

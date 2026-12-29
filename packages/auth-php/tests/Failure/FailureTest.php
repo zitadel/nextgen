@@ -440,6 +440,11 @@ final class FailureTest extends AuthTestCase
         }
     }
 
+    public function testForeignErrorCarriesNoCode(): void
+    {
+        self::assertNotInstanceOf(ZitadelAuthExceptionInterface::class, new \RuntimeException('x'));
+    }
+
     /** What some codes add to the base class. */
     private function carriesItsDetails(ZitadelErrorCode $code): void
     {
@@ -493,6 +498,10 @@ final class FailureTest extends AuthTestCase
         yield 'a status that is no error' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelProblem(null, 'Fine', 200);
+        }];
+        yield 'a status past the error range' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelProblem(null, 'Fine', 600);
         }];
     }
 
@@ -772,5 +781,16 @@ final class FailureTest extends AuthTestCase
 
         self::assertSame($header, $challenge->toHeader());
         self::assertSame($header, ZitadelChallenge::fromHeader($header)?->toHeader());
+    }
+
+    public function testADPoPChallengeWritesMetadataBeforeAlgs(): void
+    {
+        $challenge = new ZitadelChallenge('DPoP', ['resource_metadata' => 'https://a.example/m', 'algs' => 'ES256 EdDSA']);
+
+        self::assertSame('DPoP resource_metadata="https://a.example/m", algs="ES256 EdDSA"', $challenge->toHeader());
+        self::assertSame(
+            ['resource_metadata' => 'https://a.example/m', 'algs' => 'ES256 EdDSA'],
+            ZitadelChallenge::fromHeader($challenge->toHeader())?->parameters,
+        );
     }
 }
