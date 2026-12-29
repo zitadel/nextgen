@@ -927,8 +927,11 @@ func (g *ZitadelActorGuard) Decide(r *http.Request) ZitadelGuardResult {
 
 func (g *ZitadelActorGuard) decide(r *http.Request) ZitadelGuardResult {
 	result := current(g.inner, r)
+	if !result.Allowed() {
+		return result
+	}
 	p, ok := result.Principal()
-	if !result.Allowed() || ok && (p.Actor() == "" || g.allow != nil && g.allow(p.Actor())) {
+	if ok && (p.Actor() == "" || g.allow != nil && g.allow(p.Actor())) {
 		return result
 	}
 	return Refuse(http.StatusForbidden, failure.CodePermissionMissing).WithCookies(result.cookies...)

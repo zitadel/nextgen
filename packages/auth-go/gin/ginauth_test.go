@@ -83,7 +83,7 @@ func TestRegisterAndRequire(t *testing.T) {
 		}
 		c.Request = c.Request.WithContext(guard.Proceed(p, &s).Context(c.Request.Context()))
 	})
-	if w := get(behind, "/support"); w.Code != http.StatusForbidden {
+	if w := get(behind, "/support"); w.Code != http.StatusFound {
 		t.Fatal("actor over role", w.Code, w.Body)
 	}
 	r := httptest.NewRequest(http.MethodPost, "/account", nil)

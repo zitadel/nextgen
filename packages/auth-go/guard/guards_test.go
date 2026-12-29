@@ -164,6 +164,7 @@ func TestActorGuard(t *testing.T) {
 		"acting":        {guards.Actor(nil), "support", 403},
 		"allowed actor": {guards.Actor(support), "support", 299},
 		"other actor":   {guards.Actor(support), "eve", 403},
+		"no caller":     {guard.NewActor(passing{}, nil), "", 403},
 	} {
 		if w := serve(c.g, as(c.actor)); w.Code != c.status {
 			t.Error(name, w.Code)
@@ -617,6 +618,12 @@ type claimed struct{ claims jose.ZitadelClaims }
 
 func (c claimed) Verify(_ context.Context, token credential.ZitadelAccessToken, _ dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
 	return dialect.NewV4().Principal(c.claims, token)
+}
+
+type passing struct{}
+
+func (passing) Decide(*http.Request) guard.ZitadelGuardResult {
+	return guard.Proceed(dialect.ZitadelPrincipal{}, nil)
 }
 
 type adding struct{ name, value string }
