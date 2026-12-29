@@ -1,5 +1,8 @@
-use super::options::ZitadelAuthBuilder;
-use super::parts::ZitadelParts;
+//! `ZitadelAuth`: the one object of an application.
+
+pub use crate::options::*;
+pub use crate::parts::*;
+
 use crate::authorize::ZitadelAssurance;
 use crate::config::{ZitadelAuthConfig, ZitadelSignInOptions, ZitadelWebLogin};
 use crate::credential::{

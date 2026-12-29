@@ -31,6 +31,7 @@ use crate::identifier::{ZitadelIssuer, ZitadelResourceUrl, ZitadelScope, is_loop
 use crate::metadata::{ZitadelDiscovery, ZitadelServerMetadata};
 use crate::port::{ZitadelHttpClient, ZitadelPinnedAddress, ZitadelServices};
 
+use super::address::private;
 use super::registration::{ZitadelFixedRegistration, ZitadelRegisteredClient, ZitadelRegistration};
 use super::store::{Owner, ZitadelMemoryTokenStore, ZitadelTokenStore};
 use std::any::TypeId;
@@ -46,39 +47,6 @@ pub type ZitadelDefaultStream = reqwest::Client;
 /// Without the `reqwest` feature there is no default, so use `with_client`.
 #[cfg(not(feature = "reqwest"))]
 pub type ZitadelDefaultStream = std::convert::Infallible;
-
-/// True for an address that the public internet cannot reach, or that a cloud uses for itself.
-fn private(ip: IpAddr) -> bool {
-    // An IPv4 address written as IPv6 is not in 2000::/3, so it is refused too.
-    match ip {
-        IpAddr::V4(v4) => {
-            let [a, b, c, _] = v4.octets();
-            // The ranges of the registry of IANA that are not the public internet.
-            matches!(
-                (a, b, c),
-                (0 | 10 | 127 | 224.., _, _)
-                    | (100, 64..128, _)
-                    | (169, 254, _)
-                    | (172, 16..32, _)
-                    | (192, 0, 0 | 2)
-                    | (192, 88, 99)
-                    | (192, 168, _)
-                    | (198, 18 | 19, _)
-                    | (198, 51, 100)
-                    | (203, 0, 113)
-            )
-        }
-        IpAddr::V6(v6) => {
-            let [first, second, ..] = v6.segments();
-            // Only 2000::/3 is public, without protocol assignments with Teredo,
-            // documentation and 6to4.
-            !(0x2000..0x4000).contains(&first)
-                || (first == 0x2001 && (second < 0x200 || second == 0xdb8))
-                || first == 0x2002
-                || (first == 0x3fff && second < 0x1000)
-        }
-    }
-}
 
 /// `https`, or `http` on a loopback address, without user info or fragment.
 fn secure(url: &Url) -> bool {

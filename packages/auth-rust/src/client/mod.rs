@@ -1,5 +1,6 @@
 //! The outbound MCP client: it logs in to MCP servers and keeps the tokens of each one.
 
+mod address;
 mod client;
 mod registration;
 mod store;

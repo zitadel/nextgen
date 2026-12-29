@@ -23,6 +23,8 @@ pub mod login;
 pub mod logout;
 pub mod metadata;
 pub mod middleware;
+mod options;
+mod parts;
 pub mod permission;
 #[cfg(feature = "mcp-rmcp-3")]
 #[cfg_attr(docsrs, doc(cfg(feature = "mcp")))]

@@ -1,4 +1,4 @@
-.PHONY: docs lint build test
+.PHONY: docs lint build test spec
 
 MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"$$/\1/p' Cargo.toml)
 
@@ -20,3 +20,7 @@ build:
 
 test:
 	cargo test --workspace --all-features
+
+# Runs the specs, one file for each behaviour, against the mock login server in a container.
+spec:
+	cargo test --package zitadel-auth --all-features --test spec
