@@ -1109,8 +1109,9 @@ impl ZitadelAuth {
         self.inner
             .keys
             .get(&self.inner.discovery, &self.inner.services)
+            .await?
+            .load()
             .await
-            .map(|_| ())
     }
 
     /// Waits for running background work, such as a started renewal.

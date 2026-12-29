@@ -40,7 +40,7 @@ error[E0624]: method `services` is private
 8 |     let _ = auth.services();
   |                  ^^^^^^^^ private method
   |
- ::: src/auth/auth.rs
+ ::: src/auth.rs
   |
   |     pub(crate) fn services(&self) -> &ZitadelServices {
   |     ------------------------------------------------- private method defined here

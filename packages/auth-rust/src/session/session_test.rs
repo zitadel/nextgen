@@ -492,7 +492,13 @@ mod renewed_tokens_are_kept {
         );
         assert!(first.unwrap().is_some());
         assert!(second.unwrap().is_some());
-        assert_eq!(world.transport.requests().len(), 1);
+        let token_requests = world
+            .transport
+            .requests()
+            .iter()
+            .filter(|(_, uri, _)| uri.ends_with("/token"))
+            .count();
+        assert_eq!(token_requests, 1);
 
         let after = sessions.load(&request(&cookies)).await.unwrap().unwrap();
 

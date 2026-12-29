@@ -76,7 +76,7 @@ async fn gets_a_new_token_before_the_old_one_expires() {
         .await
         .unwrap();
 
-    clock.advance(Duration::from_secs(280));
+    clock.advance(Duration::from_secs(3580));
     app.auth
         .service_tokens(Vec::new(), Vec::new())
         .token()
