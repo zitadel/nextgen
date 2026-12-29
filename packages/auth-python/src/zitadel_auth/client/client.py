@@ -43,7 +43,7 @@ from zitadel_auth.grant.grant import (
 from zitadel_auth.identifier.identifier import ZitadelClientId, ZitadelScope
 from zitadel_auth.internal.text import LOOPBACK, b64url, is_secure_url, origin, to_json
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata, parse_server_metadata
-from zitadel_auth.port.web import Headers, Request, Response, urllib_transport
+from zitadel_auth.port.transport import Headers, Request, Response, urllib_transport
 
 _ATTEMPT_SECONDS = 600
 _RECORD_SECONDS = 30 * 86_400

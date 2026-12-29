@@ -9,7 +9,7 @@ from helpers import code_of, cookie_header, query, world
 from zitadel_auth.authorize.authorize import ZitadelAssurance
 from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.login.login import ZitadelLoginStartOptions
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.testkit.fakes import ZitadelFakeUser
 
 

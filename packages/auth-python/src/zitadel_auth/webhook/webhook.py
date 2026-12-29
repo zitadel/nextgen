@@ -12,7 +12,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.internal.text import b64url, parse_json, to_json
 from zitadel_auth.jose.jose import KeyResolver, ZitadelDecrypter, ZitadelJwt
 from zitadel_auth.port.port import ZitadelMemoryCache, ZitadelServices
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 
 

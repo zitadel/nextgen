@@ -17,7 +17,7 @@ from zitadel_auth.policy.endpoint import (
     ZitadelMcpEndpointOptions,
 )
 from zitadel_auth.policy.policy import coaz, create
-from zitadel_auth.port.web import Headers, Request, Response, Stream
+from zitadel_auth.port.transport import Headers, Request, Response, Stream
 from zitadel_auth.testkit.fakes import ZitadelFakeUser
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 

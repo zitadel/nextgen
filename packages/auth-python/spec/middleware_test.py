@@ -2,7 +2,7 @@ from typing import Any
 
 import fixture
 
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 
 
 def _app() -> fixture.App:

@@ -14,7 +14,7 @@ from cryptography.x509.oid import NameOID
 from zitadel_auth.client import address as address_module
 from zitadel_auth.client.address import is_private_address
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 
 _ADDRESSES = {
     "private": [

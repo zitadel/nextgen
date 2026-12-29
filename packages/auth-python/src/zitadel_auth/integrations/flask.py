@@ -13,7 +13,7 @@ from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.guard.guard import ZitadelGuard, unwritten
 from zitadel_auth.integrations.common import check
 from zitadel_auth.integrations.wsgi import ZitadelWsgi, request_from_environ
-from zitadel_auth.port.web import Response
+from zitadel_auth.port.transport import Response
 
 
 def install(app: Flask, auth: ZitadelAuth) -> None:

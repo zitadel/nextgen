@@ -39,7 +39,7 @@ from zitadel_auth.login.redirect import (
 )
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.port.port import ZitadelServices
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 from zitadel_auth.session.session import ZitadelSessions, ZitadelUserSession
 from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe, server
 

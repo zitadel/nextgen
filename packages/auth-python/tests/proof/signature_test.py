@@ -6,7 +6,7 @@ from helpers import Clock
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.jose.jose import ZitadelPublicKey, ZitadelThumbprint
-from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.port.transport import Headers, Request
 from zitadel_auth.proof.signature import (
     ZitadelHttpSignatureChecker,
     ZitadelHttpSignatureSender,

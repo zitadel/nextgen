@@ -10,7 +10,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.jose.keyset import ZitadelKeySet
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import create_services
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.resource.verifier import ZitadelLocalVerifier, ZitadelRemoteVerifier
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 

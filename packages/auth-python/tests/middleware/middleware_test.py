@@ -18,7 +18,7 @@ from zitadel_auth.guard.guards import ZitadelAllGuards, ZitadelGuardParts, Zitad
 from zitadel_auth.middleware.middleware import ZitadelRouteHandler, ZitadelSessionMiddleware
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.permission.permission import ZitadelPermissions
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.session.session import ZitadelSessions
 from zitadel_auth.session.sources import ZitadelCookieSession, ZitadelHostedSession
 from zitadel_auth.testkit.fakes import TEST_SECRET, ZitadelFakeUser, ZitadelFixedClock, fake_user

@@ -18,7 +18,7 @@ from zitadel_auth.guard.guard import (
     session_cookies,
     with_session_cookies,
 )
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proxy.proxy import HOSTED_PROXY_PATH, WELL_KNOWN_PATH
 
 # One byte above the limit of the proxy, so that it still answers 413.

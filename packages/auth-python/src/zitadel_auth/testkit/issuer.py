@@ -18,7 +18,7 @@ from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.internal.text import b64url, is_secure_url
 from zitadel_auth.jose.jose import ZitadelJwt, ZitadelPemSigner, ZitadelPublicKey
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.testkit.fakes import TEST_SECRET, ZitadelFakeUser, ZitadelFixedClock
 
 

@@ -19,7 +19,7 @@ from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.grant.grant import ZitadelTokenSet
 from zitadel_auth.internal.text import parse_json
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.session.session import (
     ZitadelOpenedSession,
     ZitadelSessions,

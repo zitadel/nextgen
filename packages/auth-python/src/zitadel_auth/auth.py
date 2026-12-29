@@ -43,7 +43,7 @@ from zitadel_auth.permission.permission import (
     ZitadelSubject,
     subject_kind,
 )
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPSender
 from zitadel_auth.proof.signature import ZitadelProofSender
 from zitadel_auth.proxy.proxy import ZitadelHostedProxy

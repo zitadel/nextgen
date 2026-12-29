@@ -10,7 +10,7 @@ from helpers import answer, code_of, world
 from zitadel_auth.jose.jose import ZitadelJwt, ZitadelPublicKey
 from zitadel_auth.jose.keyset import ZitadelKeySet
 from zitadel_auth.port.port import create_services
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 from zitadel_auth.testkit.fakes import ZitadelFixedClock
 from zitadel_auth.testkit.issuer import fake_signer
 

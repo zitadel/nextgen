@@ -9,7 +9,7 @@ from urllib.parse import quote
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.guard.guard import ZitadelGuard, unwritten
 from zitadel_auth.integrations.common import MAX_BODY, ZitadelWeb, build_request, check
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 
 if TYPE_CHECKING:
     from wsgiref.types import StartResponse, WSGIApplication, WSGIEnvironment

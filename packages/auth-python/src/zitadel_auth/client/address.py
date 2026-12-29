@@ -10,7 +10,7 @@ import time
 from urllib.parse import urlsplit
 
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.port.web import (
+from zitadel_auth.port.transport import (
     MAX_ANSWER,
     Headers,
     Request,

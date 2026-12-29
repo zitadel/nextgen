@@ -9,7 +9,7 @@ from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.port.port import ZitadelMemoryCache, create_services
-from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.port.transport import Headers, Request
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.testkit.issuer import fake_signer
 from zitadel_auth.webhook.webhook import ZitadelWebhookOptions, ZitadelWebhookVerifier

@@ -1,5 +1,5 @@
 from zitadel_auth.credential.token import ZitadelAccessToken
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPSender
 from zitadel_auth.testkit.issuer import fake_signer
 from zitadel_auth.token.client import ZitadelAuthorizedClient

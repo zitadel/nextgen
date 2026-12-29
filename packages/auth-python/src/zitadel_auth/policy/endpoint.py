@@ -58,7 +58,7 @@ from zitadel_auth.policy.question import (
     ZitadelUrlQuestions,
     ZitadelUrlQuestionState,
 )
-from zitadel_auth.port.web import Headers, Request, Response, Stream
+from zitadel_auth.port.transport import Headers, Request, Response, Stream
 from zitadel_auth.proof.dpop import (
     allows_bearer,
     binding_challenges,

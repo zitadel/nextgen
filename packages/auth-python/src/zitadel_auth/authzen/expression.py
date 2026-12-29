@@ -53,6 +53,3 @@ class ZitadelCelSubset:
                 raise config_invalid("expression")
             value = value[name]
         return ZitadelExpressionResult(True, value)
-
-
-cel_subset: ZitadelExpressionEvaluator = ZitadelCelSubset()

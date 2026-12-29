@@ -4,7 +4,7 @@ import fixture
 
 from zitadel_auth.guard.guard import ZitadelGuardResult, refuse
 from zitadel_auth.port.port import ZitadelMemoryCache, urllib_transport
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 from zitadel_auth.token.token import ZitadelTokens
 
 

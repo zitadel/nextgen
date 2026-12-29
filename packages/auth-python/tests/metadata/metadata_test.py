@@ -6,7 +6,7 @@ from helpers import answer, code_of
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.metadata.metadata import ZitadelDiscovery, parse_server_metadata
 from zitadel_auth.port.port import create_services
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 from zitadel_auth.testkit.fakes import ZitadelFixedClock
 
 _FILE = {

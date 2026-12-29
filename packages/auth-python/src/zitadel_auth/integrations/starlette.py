@@ -15,7 +15,7 @@ from zitadel_auth.integrations.asgi import (
     check_async,
     request_from_scope,
 )
-from zitadel_auth.port.web import Response
+from zitadel_auth.port.transport import Response
 
 
 class ZitadelRefused(Exception):

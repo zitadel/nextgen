@@ -2,7 +2,7 @@ import fixture
 
 from zitadel_auth.guard.guard import wrap
 from zitadel_auth.identifier.identifier import ZitadelRole
-from zitadel_auth.port.web import Response
+from zitadel_auth.port.transport import Response
 from zitadel_auth.resource.verifier import ZitadelRemoteVerifier
 
 

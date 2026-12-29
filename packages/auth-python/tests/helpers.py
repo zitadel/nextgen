@@ -27,7 +27,7 @@ from zitadel_auth.internal.text import b64url, from_b64url
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import create_services
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.session.session import ZitadelUserSession
 from zitadel_auth.session.sources import ZitadelCookieSession, ZitadelHostedSession
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer

@@ -10,7 +10,7 @@ from mcp.server.mcpserver import MCPServer
 from zitadel_auth.integrations.mcp import ZitadelMcpAsgiHandler, mcp_http_client
 from zitadel_auth.policy.endpoint import ZitadelMcpEndpoint, ZitadelMcpEndpointOptions
 from zitadel_auth.port.port import urllib_transport
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 
 
 def serve(app: fixture.App) -> str:

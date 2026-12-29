@@ -17,7 +17,7 @@ from zitadel_auth.integrations.common import (
     build_request,
     check,
 )
-from zitadel_auth.port.web import Request, Response, Stream
+from zitadel_auth.port.transport import Request, Response, Stream
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]

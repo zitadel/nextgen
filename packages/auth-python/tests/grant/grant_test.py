@@ -25,7 +25,7 @@ from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.port.port import create_services
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPSender
 from zitadel_auth.testkit.fakes import ZitadelFixedClock
 from zitadel_auth.testkit.issuer import fake_signer

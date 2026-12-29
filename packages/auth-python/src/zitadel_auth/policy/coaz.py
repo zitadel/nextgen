@@ -7,15 +7,16 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from zitadel_auth.authzen.authzen import ZitadelEntity, ZitadelEvaluation
-from zitadel_auth.authzen.expression import ZitadelExpressionEvaluator, cel_subset
+from zitadel_auth.authzen.expression import ZitadelCelSubset, ZitadelExpressionEvaluator
 from zitadel_auth.dialect.dialect import ZitadelPrincipal
 from zitadel_auth.failure.failure import config_invalid
 from zitadel_auth.internal.text import to_json
-from zitadel_auth.port.web import Headers, Response
+from zitadel_auth.port.transport import Headers, Response
 
 COAZ_KEY = "net.openid.authzen/coaz-mcp"
 _MEMBERS = ("subject", "action", "resource", "context")
 _EXPRESSION = re.compile(r"(\$\$.*|\$(token|params)((\.\??[A-Za-z_][A-Za-z0-9_]*)+)|[^$].*|)", re.S)
+_CEL_SUBSET = ZitadelCelSubset()
 
 
 _EXACT = 2**53
@@ -86,7 +87,7 @@ def coaz_questions(mapping: Any) -> list[dict[str, Any]]:
 def fill_coaz(
     evaluation: Mapping[str, Any],
     input: Mapping[str, Any],
-    evaluator: ZitadelExpressionEvaluator = cel_subset,
+    evaluator: ZitadelExpressionEvaluator = _CEL_SUBSET,
 ) -> ZitadelEvaluation:
     check_coaz(evaluation)
 
@@ -137,7 +138,7 @@ def questions_of(
     if mappings:
         values = {"token": principal.claims, "params": params}
         return [
-            fill_coaz(one, values, evaluator or cel_subset)
+            fill_coaz(one, values, evaluator or _CEL_SUBSET)
             for mapping in mappings
             for one in coaz_questions(mapping)
         ]

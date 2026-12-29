@@ -13,7 +13,7 @@ from zitadel_auth.policy.question import (
     ZitadelUrlQuestions,
 )
 from zitadel_auth.port.port import ZitadelMemoryCache
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 from zitadel_auth.testkit.fakes import ZitadelFakeUser
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 

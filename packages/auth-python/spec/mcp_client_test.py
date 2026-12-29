@@ -6,7 +6,7 @@ from mcp_server_test import call, serve
 
 from zitadel_auth.client.client import ZitadelMcpClient, ZitadelMcpClientOptions
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 
 
 def _client(app: fixture.App, address: str) -> ZitadelMcpClient:

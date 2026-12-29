@@ -20,7 +20,7 @@ from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.logout.logout import ZitadelLogoutStartOptions
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import ZitadelMemoryCache
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.session.session import ZitadelUserSession
 from zitadel_auth.session.sources import ZitadelMemoryStore, ZitadelStoredSession
 from zitadel_auth.testkit.fakes import TEST_SECRET

@@ -36,7 +36,7 @@ from zitadel_auth.login.login import ZitadelLoginHook
 from zitadel_auth.logout.logout import ZitadelLogoutReceiver
 from zitadel_auth.permission.permission import ZitadelDecider, ZitadelQuestion
 from zitadel_auth.port.port import ZitadelCache, ZitadelClock, ZitadelLocker, ZitadelQuota
-from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.port.transport import Headers, Request
 from zitadel_auth.proof.signature import ZitadelProofChecker, ZitadelProofSender
 from zitadel_auth.session.session import ZitadelUserSession, ZitadelUserSessionSource
 from zitadel_auth.session.sources import (

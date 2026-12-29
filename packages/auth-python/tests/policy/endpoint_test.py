@@ -35,7 +35,7 @@ from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.policy.endpoint import ZitadelMcpEndpoint, ZitadelMcpEndpointOptions, _template
 from zitadel_auth.policy.policy import coaz, create
 from zitadel_auth.port.port import ZitadelMemoryCache
-from zitadel_auth.port.web import Headers, Request, Response, Stream
+from zitadel_auth.port.transport import Headers, Request, Response, Stream
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.telemetry.telemetry import subscribe_operations

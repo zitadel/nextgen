@@ -25,7 +25,7 @@ from zitadel_auth.jose.jose import (
     usable_jwk,
 )
 from zitadel_auth.port.port import ZitadelClock, ZitadelQuota, ZitadelRandom, system_clock
-from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.port.transport import Headers, Request
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.proof.signature import ZitadelProofChecker
 

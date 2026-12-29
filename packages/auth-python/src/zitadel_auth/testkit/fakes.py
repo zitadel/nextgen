@@ -13,7 +13,7 @@ from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.grant.grant import ZitadelTokenSet
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.port.port import ZitadelClock, system_clock
-from zitadel_auth.port.web import Headers, Request, Response, Transport, urllib_transport
+from zitadel_auth.port.transport import Headers, Request, Response, Transport, urllib_transport
 from zitadel_auth.session.session import ZitadelUserSession
 from zitadel_auth.session.sources import ZitadelCookieSession
 

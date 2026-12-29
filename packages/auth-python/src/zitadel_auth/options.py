@@ -15,7 +15,7 @@ from zitadel_auth.logout.logout import ZitadelLogoutReceiver
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.permission.permission import ZitadelDecider
 from zitadel_auth.port.port import ZitadelCache, ZitadelClock, ZitadelLocker
-from zitadel_auth.port.web import Request, Transport
+from zitadel_auth.port.transport import Request, Transport
 from zitadel_auth.proof.signature import ZitadelProofSender
 from zitadel_auth.session.session import ZitadelUserSessionSource
 

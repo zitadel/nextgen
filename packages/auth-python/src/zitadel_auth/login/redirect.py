@@ -17,7 +17,7 @@ from zitadel_auth.config.config import DEFAULT_LOGIN_PATH, ZitadelSignInOptions
 from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.internal.text import normal_path, normal_query, origin, parse_json, to_json
 from zitadel_auth.port.port import ZitadelClock, system_clock
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 from zitadel_auth.session.sources import cookie_name, read_cookies, set_cookie
 
 _ATTEMPT_NAME = "zitadel-attempt"

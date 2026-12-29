@@ -17,7 +17,7 @@ from zitadel_auth.internal.text import to_json
 from zitadel_auth.policy.coaz import COAZ_KEY, coaz_error, record
 from zitadel_auth.policy.message import LISTINGS
 from zitadel_auth.policy.policy import ACCESS_KEY, parse_policy
-from zitadel_auth.port.web import Response, Stream
+from zitadel_auth.port.transport import Response, Stream
 
 MAX_PAGES = 100
 _log = logging.getLogger("zitadel_auth")
