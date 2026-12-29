@@ -92,3 +92,39 @@ func TestInstrument(t *testing.T) {
 		}
 	}
 }
+
+func TestRepeatedProofsAreCounted(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(issuer.Config(),
+		otelauth.Instrument(sdktrace.NewTracerProvider(), sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay := proof.NewReplayGuard(a.Cache())
+	for range 2 {
+		if _, err := replay.First(t.Context(), "webhook", "once", time.Minute); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var data metricdata.ResourceMetrics
+	if err := reader.Collect(t.Context(), &data); err != nil {
+		t.Fatal(err)
+	}
+	repeated := int64(0)
+	for _, scope := range data.ScopeMetrics {
+		for _, m := range scope.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if m.Name != telemetry.MetricProofsRepeated || !ok {
+				continue
+			}
+			for _, point := range sum.DataPoints {
+				repeated += point.Value
+			}
+		}
+	}
+	if repeated != 1 {
+		t.Fatal(repeated)
+	}
+}
