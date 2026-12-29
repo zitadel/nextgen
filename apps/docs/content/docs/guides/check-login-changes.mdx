@@ -56,6 +56,8 @@ Each line is one check:
 
 A line that starts with `!` under a `✓` is a warning: the check passed, and `deploy` or the checks noticed something a person would still trip over.
 
+The people are made up. Their values keep to the type, `format`, `enum`, `const`, length and number limits that the user schema sets. The run cannot work out a value for a `pattern` or for rules that combine others, such as `oneOf`. A check can fail on a required property that has one, although people could fill it in.
+
 Each connection is pointed at a stand-in IdP on your machine, which answers at once. For `google`, `entra` and `github` it sends only the claims that provider sends. The stand-in proves how Zitadel maps the claims. It does not prove the configuration at the real provider, nor that the project has the client secret. A connection file that `deploy` refuses, for example one without a `client_secret`, still fails `Apply the change`. The stand-in also signs a user in again when Zitadel asks for that before [a new passkey](/docs/guides/social-sign-in#add-a-passkey-after-a-provider-sign-in), and reports the time in `auth_time`. A real provider may not report it.
 
 ## See what a run checks

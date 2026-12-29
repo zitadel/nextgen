@@ -963,6 +963,37 @@ const overlooked: Scenario[] = [
     passes: ["Someone who holds only a password can sign in"],
     overCalls: { fails: [], passes: ["A new person can sign up with a password"] },
   },
+  {
+    id: "41",
+    change: "Add a schema whose people name two languages at least, and how well they speak each",
+    alone: true,
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await addPartners(dir);
+      await edit(dir, "schemas/partner-user.json", (schema) => {
+        schema.properties.languages = {
+          type: "array",
+          minItems: 2,
+          uniqueItems: true,
+          items: {
+            type: "object",
+            properties: {
+              note: { type: "string" },
+              name: { type: "string" },
+              level: { type: "integer", minimum: 1, maximum: 5 },
+            },
+            required: ["name", "level"],
+          },
+        };
+        schema.required = [...(schema.required ?? []), "languages"];
+      });
+    },
+    fails: [],
+    overCalls: {
+      fails: [],
+      passes: ['Someone of "partner-user" who holds only a password can sign in'],
+    },
+  },
 ];
 
 /** The project as it is, for a test that is not about a change. */

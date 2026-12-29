@@ -58,6 +58,7 @@ export interface SchemaProperty {
   required?: string[];
   /** What a list holds. */
   items?: SchemaProperty;
+  minItems?: number;
 }
 
 export interface ConnectionInfo {
