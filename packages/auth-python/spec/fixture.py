@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from zitadel_auth.auth import ZitadelAuth
-from zitadel_auth.config.config import ZitadelAuthConfig
+from zitadel_auth.config.config import ZitadelAuthConfig, ZitadelLifetime
 from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.guard.guard import ZitadelGuard, wrap
@@ -31,6 +31,7 @@ from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 SERVER = ""
 API = "https://orders.example.com"
 SEAL = "0123456789abcdef0123456789abcdef"
+LIFETIME = ZitadelLifetime(idle_seconds=3600, max_seconds=7200)
 
 Handler = Callable[[Request], Response]
 
@@ -90,10 +91,10 @@ class App:
                 client_secret=ZitadelSecret("test-client-secret"),
                 redirect_url=f"{self.url}/auth/callback",
                 secrets=[ZitadelSecret(SEAL)],
-                lifetime=ZitadelFakeIssuer().config().lifetime,
+                lifetime=LIFETIME,
             )
         else:
-            config = fake.config(redirect_url=f"{self.url}/auth/callback")
+            config = fake.config(redirect_url=f"{self.url}/auth/callback", lifetime=LIFETIME)
         config = replace(config, **(config_changes or {}))
         self.fake = fake
         self.auth = ZitadelAuth(config, ZitadelAuthOptions(**options))
@@ -174,10 +175,22 @@ def signer() -> ZitadelPemSigner:
     return ZitadelPemSigner(pem(), algorithm="ES256", key_id="key-1")
 
 
+def _listen(fake: ZitadelFakeIssuer) -> str:
+    """Serves the fake login server on loopback, so that a browser can reach it."""
+
+    def serve(environ: Any, start_response: Any) -> Any:
+        return respond(fake(request_from_environ(environ)), start_response)
+
+    server = make_server("127.0.0.1", 0, serve, _Threaded, _Quiet)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{server.server_port}"
+
+
 def faked(**options: Any) -> App:
     """An application at a fake login server, whose answers a test can replace."""
     fake = ZitadelFakeIssuer()
-    return App(fake=fake, transport=fake, clock=fake.clock, **options)
+    fake.issuer = _listen(fake)
+    return App(fake=fake, clock=fake.clock, **options)
 
 
 def stored(**options: Any) -> App:
@@ -185,7 +198,7 @@ def stored(**options: Any) -> App:
     sealer = ZitadelSealer([ZitadelSecret(SEAL)])
     source = ZitadelStoredSession(
         sealer=sealer,
-        lifetime=ZitadelFakeIssuer().config().lifetime,
+        lifetime=LIFETIME,
         store=ZitadelMemoryStore(),
         secure=False,
     )

@@ -47,7 +47,10 @@ def test_RefusesOneThatIsNotAllowed() -> None:
             )
         return Response(401)
 
-    app = fixture.App(transport=transport)
+    app = fixture.App(
+        transport=transport,
+        allowed_private_hosts=("orders.example.com", "localhost", "127.0.0.1"),
+    )
     client = ZitadelMcpClient(
         app.auth, ZitadelMcpClientOptions(allowed_issuers=[app.auth.config.issuer])
     )

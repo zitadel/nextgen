@@ -2,6 +2,7 @@ import fixture
 import pytest
 
 from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.guard.guard import refused_response
 from zitadel_auth.logout.logout import ZitadelLogoutStartOptions
 from zitadel_auth.port.transport import Headers, Request, Response
 
@@ -15,8 +16,8 @@ def _logged_in_at_fake() -> fixture.App:
 
 def _log_out_by_route(app: fixture.App) -> None:
     def bye(request: Request) -> Response:
-        app.auth.logout.start(request, ZitadelLogoutStartOptions(revoke_tokens=True))
-        return Response(200)
+        redirect = app.auth.logout.start(request, ZitadelLogoutStartOptions(revoke_tokens=True))
+        return refused_response(request, redirect)
 
     app.pages["/bye"] = bye
     app.send("/bye", jar=app.jar)
