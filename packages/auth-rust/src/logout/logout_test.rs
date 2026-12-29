@@ -148,7 +148,7 @@ mod start_and_finish {
     }
 
     #[tokio::test]
-    async fn another_state_is_refused() {
+    async fn refuses_a_return_with_a_wrong_state() {
         let (app, redirect) = started().await;
         let other = request("/auth/logout/callback?state=x", &redirect.cookies);
 
@@ -221,7 +221,7 @@ mod start_and_finish {
 }
 
 #[tokio::test]
-async fn revocation_skips_a_resource_without_a_token() {
+async fn cancels_the_tokens_of_each_resource_and_skips_one_without_a_token() {
     let app = app();
     let cookies = app.log_in().await;
     let source = app.sessions.load(&request("/", &cookies)).await;
@@ -391,7 +391,7 @@ mod back_channel {
     }
 
     #[tokio::test]
-    async fn a_logout_message_can_come_again_after_a_failure_of_the_store() {
+    async fn accepts_the_same_message_again_after_a_failed_delete() {
         let app = app();
         let (_, discovery) = crate::grant::tests::client(&app.services);
         let mut receiver = receiver(&app, discovery);
@@ -511,7 +511,7 @@ async fn a_hosted_logout_clears_the_cookie_when_the_server_is_down() {
 }
 
 #[tokio::test]
-async fn logout_only_returns_to_this_site() {
+async fn does_not_return_to_a_foreign_address() {
     let app = app();
     for (asked, expected) in [
         ("/orders?page=2", "/orders?page=2"),
@@ -581,7 +581,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_return_address_with_a_dot_is_kept() {
+    async fn keeps_a_dot_in_the_return_address() {
         let app = app();
         let cookies = app.log_in().await;
         let options = ZitadelLogoutStartOptions::new().return_to("/bye.html");
@@ -601,7 +601,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_state_that_is_shorter_longer_or_in_another_case_is_refused() {
+    async fn refuses_a_state_that_is_shorter_longer_or_in_another_case() {
         let app = app();
         let cookies = app.log_in().await;
         let redirect = app
@@ -625,7 +625,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_logout_cookie_the_application_did_not_seal_is_refused() {
+    async fn is_refused_when_the_application_did_not_seal_it() {
         let app = app();
         let cookie = http::HeaderValue::from_static("__Host-zitadel-logout=x./bye");
         let back = request("/auth/logout/callback?state=x", &[cookie]);
@@ -636,7 +636,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_logout_token_of_type_jwt_ends_the_session() {
+    async fn ends_the_sessions_for_a_token_of_type_jwt() {
         let (app, receiver) = logged_in_with_receiver().await;
         let token = ZitadelJwt::sign(
             app.issuer.signer.as_ref(),
@@ -653,7 +653,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_logout_token_of_type_logout_jwt_ends_the_session() {
+    async fn ends_the_sessions_for_a_token_of_type_logout_jwt() {
         let (app, receiver) = logged_in_with_receiver().await;
         let token = ZitadelJwt::sign(
             app.issuer.signer.as_ref(),
@@ -686,7 +686,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn two_equal_messages_at_the_same_moment_are_accepted_once() {
+    async fn accepts_only_one_of_two_equal_messages_at_the_same_moment() {
         let (app, receiver) = logged_in_with_receiver().await;
         let token = app.issuer.logout_token(None, Some("sid-ada")).await;
 
@@ -701,7 +701,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_logout_token_over_one_mebibyte_is_refused_and_keeps_the_session() {
+    async fn refuses_a_body_of_more_than_1_mib() {
         let (app, receiver) = logged_in_with_receiver().await;
         let mut claims = logout_claims("big");
         claims["padding"] = json!("a".repeat(1024 * 1024));
