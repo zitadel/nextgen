@@ -136,9 +136,7 @@ const TYPE_FORMATS: Record<string, string> = {
 /** What a login that asks for `property` asks, read off its definition in the user schema. */
 export function fieldFor(property: string, definition: SchemaProperty = {}): AskedField {
   const unsaid = definition.properties ? "object" : definition.items ? "array" : "string";
-  const type = [definition.type ?? unsaid]
-    .flat()
-    .find((name) => name !== "null");
+  const type = [definition.type ?? unsaid].flat().find((name) => name !== "null");
   return {
     name: property,
     type: definition.format === "email" ? "email" : (FIELD_TYPES[type ?? ""] ?? "text"),
