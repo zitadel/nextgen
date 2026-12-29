@@ -307,14 +307,15 @@ class LogoutTest {
         }
     }
 
-    @Test
-    void logoutOnlyReturnsToThisSite() {
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "/orders?page=2|/orders?page=2", "/|/", "//evil.example.com|/", "/\\evil.example.com|/",
+        "/%2F%2Fevil.example.com|/", "/%5Cevil.example.com|/", "https://evil.example.com/a|/",
+        "javascript:alert(1)|/", "orders|/"
+    })
+    void returnsFrom(String returnTo, String location) {
         var bare = ZitadelHttpRequest.get("https://app.example.com/logout");
-        for (var one : new String[][] {{"/orders?page=2", "/orders?page=2"}, {"/", "/"}, {"//evil.example.com", "/"},
-                {"/\\evil.example.com", "/"}, {"/%2F%2Fevil.example.com", "/"}, {"/%5Cevil.example.com", "/"},
-                {"https://evil.example.com/a", "/"}, {"javascript:alert(1)", "/"}, {"orders", "/"}}) {
-            assertEquals(one[1], auth.logout().start(bare, new ZitadelLogoutStartOptions(one[0], false)).location(), one[0]);
-        }
+        assertEquals(location, auth.logout().start(bare, new ZitadelLogoutStartOptions(returnTo, false)).location());
     }
 
     @Nested
