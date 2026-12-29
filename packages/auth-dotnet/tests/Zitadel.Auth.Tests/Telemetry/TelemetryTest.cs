@@ -3,7 +3,7 @@ namespace Zitadel.Auth.Tests;
 public class TelemetryTest
 {
     [Fact]
-    public void MetricNames()
+    public void NamesSevenDifferentMetricsOfTheLibrary()
     {
         var names = typeof(ZitadelAttributes).GetFields().Where(f => f.Name.StartsWith("Metric", StringComparison.Ordinal))
             .Select(f => (string)f.GetRawConstantValue()!).ToList();
