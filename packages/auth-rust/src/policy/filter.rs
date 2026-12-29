@@ -46,6 +46,9 @@ impl Reader {
             tracing::error!("an answer of the server could not be read");
             return refusal(self.call.as_ref());
         };
+        if lists_changed(&message) {
+            self.endpoint.lists_changed();
+        }
         let filtered = self
             .endpoint
             .filter_list(self.principal.as_ref(), &mut message, &self.server)
@@ -367,22 +370,28 @@ fn events_of(head: &http::response::Parts) -> bool {
 }
 
 /// Whether the four lists of the server are within `MAX_PAGES` pages, which a named call needs
-/// before its entry is resolved. A list that cannot be read is not refused here: the entries of a
-/// call come from the server itself, and a server that is not stateless cannot answer a list
-/// without its session.
-pub(super) async fn pages_fit<S, R>(inner: &mut S, parts: &http::request::Parts, id: &Value) -> bool
+/// before its entry is resolved. `Some(false)` when a list is longer, and `None` when a list
+/// cannot be read, because the server can then answer only inside a session.
+pub(super) async fn pages_fit<S, R>(
+    inner: &mut S,
+    parts: &http::request::Parts,
+    id: &Value,
+) -> Option<bool>
 where
     S: tower_service::Service<http::Request<ZitadelBody>, Response = http::Response<R>>,
     S::Error: Into<Infallible>,
     R: Body<Data = Bytes> + Send + 'static,
     R::Error: Into<BoxError>,
 {
+    let mut readable = true;
     for (method, _) in LISTS {
-        if !list_fits(inner, parts, id, method).await {
-            return false;
+        match list_fits(inner, parts, id, method).await {
+            Some(true) => {}
+            Some(false) => return Some(false),
+            None => readable = false,
         }
     }
-    true
+    readable.then_some(true)
 }
 
 async fn list_fits<S, R>(
@@ -390,7 +399,7 @@ async fn list_fits<S, R>(
     parts: &http::request::Parts,
     id: &Value,
     method: &str,
-) -> bool
+) -> Option<bool>
 where
     S: tower_service::Service<http::Request<ZitadelBody>, Response = http::Response<R>>,
     S::Error: Into<Infallible>,
@@ -405,17 +414,30 @@ where
         let message = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
         let (head, body) = call(inner, page_of(parts, &message)).await.into_parts();
         let Ok(body) = body.collect().await.map(Collected::to_bytes) else {
-            return true;
+            return None;
         };
-        let Some(answer) = answer_of(events_of(&head), &body) else {
-            return true;
-        };
+        let answer = answer_of(events_of(&head), &body).filter(|a| a.get("result").is_some())?;
         match next_cursor(Some(&answer)) {
             Some(next) => cursor = Some(next),
-            None => return true,
+            None => return Some(true),
         }
     }
-    false
+    Some(false)
+}
+
+/// Whether a message says that a list of the server changed, so that the lists are read again.
+pub(super) fn lists_changed(message: &Value) -> bool {
+    message
+        .get("method")
+        .and_then(Value::as_str)
+        .is_some_and(|method| {
+            matches!(
+                method,
+                "notifications/tools/list_changed"
+                    | "notifications/prompts/list_changed"
+                    | "notifications/resources/list_changed"
+            )
+        })
 }
 
 fn broken() -> http::Response<ZitadelBody> {

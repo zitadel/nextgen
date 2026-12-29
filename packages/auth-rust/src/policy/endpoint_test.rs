@@ -62,6 +62,8 @@ pub(crate) struct Todos {
     pub(crate) page: usize,
     /// The arguments that every tool declares.
     pub(crate) arguments: Vec<&'static str>,
+    /// The list requests that the server answered, for every page of every list.
+    pub(crate) reads: Arc<AtomicUsize>,
 }
 
 impl Todos {
@@ -160,6 +162,7 @@ impl ServerHandler for Todos {
         request: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> std::result::Result<ListToolsResult, ErrorData> {
+        self.reads.fetch_add(1, Ordering::Relaxed);
         let names: Vec<String> = self.tools.lock().unwrap().keys().cloned().collect();
         let all = names.iter().filter_map(|n| self.tool(n)).collect();
         let (entries, next) = self.page(all, request);
@@ -171,6 +174,7 @@ impl ServerHandler for Todos {
         request: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> std::result::Result<ListPromptsResult, ErrorData> {
+        self.reads.fetch_add(1, Ordering::Relaxed);
         let (entries, next) = self.page(self.prompt_list(), request);
         paged!(ListPromptsResult, prompts, entries, next)
     }
@@ -180,6 +184,7 @@ impl ServerHandler for Todos {
         request: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> std::result::Result<ListResourcesResult, ErrorData> {
+        self.reads.fetch_add(1, Ordering::Relaxed);
         let all = self
             .resources
             .keys()
@@ -194,6 +199,7 @@ impl ServerHandler for Todos {
         request: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> std::result::Result<ListResourceTemplatesResult, ErrorData> {
+        self.reads.fetch_add(1, Ordering::Relaxed);
         let all = self
             .templates
             .keys()
@@ -1395,6 +1401,118 @@ mod the_rules_are_read_once_and_again_after_a_change {
             .set_tool("plain", ruled(&json!({"roles": ["admin"]})));
         let (status, text) = world.send(Some(&ada), call("plain", &json!({}))).await;
         assert_eq!(status, 403, "{text}");
+    }
+}
+
+mod the_lists_of_a_named_call_are_read_once {
+    use super::*;
+
+    fn reads(todos: &Todos) -> usize {
+        todos.reads.load(Ordering::Relaxed)
+    }
+
+    fn long_list() -> Todos {
+        let mut todos = Todos::with_tools(&json!({"plain": {}}));
+        for i in 0..100 {
+            todos.set_tool(&format!("e{i:03}"), json!({}));
+        }
+        todos.page = 1;
+        todos
+    }
+
+    #[tokio::test]
+    async fn anonymous_named_calls_share_one_read() {
+        let world = serve(&json!({"plain": {}}));
+        for _ in 0..5 {
+            let (status, text) = world.send(None, call("plain", &json!({}))).await;
+            assert_ne!(status, 503, "{text}");
+        }
+        assert_eq!(reads(&world.todos), 4);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn concurrent_named_calls_share_one_read() {
+        let world = Arc::new(serve(&json!({"plain": {}})));
+        let requests: Vec<_> = (0..16)
+            .map(|_| {
+                let world = Arc::clone(&world);
+                tokio::spawn(async move { world.send(None, call("plain", &json!({}))).await })
+            })
+            .collect();
+        for request in requests {
+            let (status, text) = request.await.unwrap();
+            assert_ne!(status, 503, "{text}");
+        }
+        assert_eq!(reads(&world.todos), 4);
+    }
+
+    #[tokio::test]
+    async fn a_session_reads_its_lists_once() {
+        let world = world(Todos::with_tools(&json!({"plain": {}})), true, |b| b);
+        let ada = world.token("ada").await;
+        let id = world.open(Some(&ada)).await;
+        for _ in 0..3 {
+            let body = call("plain", &json!({}));
+            assert_eq!(world.step(Some(&ada), "POST", &id, &body).await, 200);
+        }
+        assert_eq!(reads(&world.todos), 4);
+    }
+
+    #[tokio::test]
+    async fn a_list_too_long_is_refused_without_reading_it_again() {
+        let world = world(long_list(), false, |b| b);
+        let (status, text) = world.send(None, call("plain", &json!({}))).await;
+        assert_eq!(status, 503, "{text}");
+        let first = reads(&world.todos);
+        for _ in 0..3 {
+            let (status, text) = world.send(None, call("plain", &json!({}))).await;
+            assert_eq!(status, 503, "{text}");
+        }
+        assert_eq!(reads(&world.todos), first);
+    }
+
+    #[tokio::test]
+    async fn an_invalid_token_is_refused_before_the_lists_are_read() {
+        let world = serve(&json!({"plain": {}}));
+        let (status, text) = world
+            .send(Some("not-a-token"), call("plain", &json!({})))
+            .await;
+        assert_eq!(status, 401, "{text}");
+        assert_eq!(reads(&world.todos), 0);
+    }
+
+    #[tokio::test]
+    async fn a_change_of_a_list_forgets_the_read() {
+        let cache = ListCache::default();
+        let first = cache.shared();
+        first.get_or_init(|| async { Some(true) }).await;
+        cache.clear();
+        let second = cache.shared();
+        assert!(!Arc::ptr_eq(&first, &second));
+        assert!(second.get().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_read_that_could_not_be_made_is_made_again() {
+        let cache = ListCache::default();
+        let shared = cache.shared();
+        shared.get_or_init(|| async { None }).await;
+        cache.forget(&shared);
+        assert!(!Arc::ptr_eq(&shared, &cache.shared()));
+        let session = cache.session("s0");
+        session.get_or_init(|| async { None }).await;
+        cache.forget_session("s0", &session);
+        assert!(!Arc::ptr_eq(&session, &cache.session("s0")));
+    }
+
+    #[test]
+    fn a_session_keeps_its_read_for_at_most_100_sessions() {
+        let cache = ListCache::default();
+        let first = cache.session("s0");
+        for i in 1..=MAX_SESSION_LISTS {
+            cache.session(&format!("s{i}"));
+        }
+        assert!(!Arc::ptr_eq(&first, &cache.session("s0")));
     }
 }
 

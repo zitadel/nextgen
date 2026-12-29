@@ -2,7 +2,7 @@
 
 use crate::failure::Invalid as _;
 use std::any::Any;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::convert::Infallible;
 use std::future::Future;
 use std::pin::Pin;
@@ -47,6 +47,8 @@ const RESOURCE_PREFIX: &str = "/.well-known/oauth-protected-resource";
 const SERVER_PATH: &str = "/.well-known/oauth-authorization-server";
 const SESSION: &str = "mcp-session-id";
 const MAX_SESSIONS: usize = 10_000;
+/// The most sessions whose lists are kept, for a server that answers no list without its session.
+const MAX_SESSION_LISTS: usize = 100;
 /// The most sessions that were opened without a token.
 const MAX_ANONYMOUS: usize = 1000;
 /// An anonymous session that is not used for this long no longer counts, in seconds.
@@ -529,6 +531,65 @@ impl http_body::Body for Closable {
     }
 }
 
+/// One read of the lists: whether they fit, or `None` when they cannot be read.
+type ListRead = tokio::sync::OnceCell<Option<bool>>;
+
+/// The lists of the server as a named call reads them. Like the rules that Node keeps, one read
+/// serves every caller and concurrent calls wait for the same read. A read that cannot be made is
+/// forgotten, so the next call makes it again, and the reads are made again after the server says
+/// that a list changed. A server that answers no list without its session is read in the session of
+/// each caller instead, and the reads of at most `MAX_SESSION_LISTS` sessions stay.
+#[derive(Default)]
+struct ListCache {
+    shared: Mutex<Option<Arc<ListRead>>>,
+    sessions: Mutex<VecDeque<(String, Arc<ListRead>)>>,
+}
+
+impl ListCache {
+    fn shared(&self) -> Arc<ListRead> {
+        let mut shared = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(shared.get_or_insert_with(Arc::default))
+    }
+
+    fn session(&self, id: &str) -> Arc<ListRead> {
+        let mut sessions = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, read)) = sessions.iter().find(|(key, _)| key == id) {
+            return Arc::clone(read);
+        }
+        if sessions.len() == MAX_SESSION_LISTS {
+            sessions.pop_front();
+        }
+        let read = Arc::new(ListRead::new());
+        sessions.push_back((id.to_owned(), Arc::clone(&read)));
+        read
+    }
+
+    fn forget(&self, read: &Arc<ListRead>) {
+        let mut shared = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
+        if shared
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, read))
+        {
+            *shared = None;
+        }
+    }
+
+    fn forget_session(&self, id: &str, read: &Arc<ListRead>) {
+        self.sessions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|(key, current)| key != id || !Arc::ptr_eq(current, read));
+    }
+
+    fn clear(&self) {
+        *self.shared.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        self.sessions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+    }
+}
+
 /// What the endpoint keeps about one session.
 struct Session {
     server: Backend,
@@ -677,6 +738,7 @@ struct Inner {
     /// The origins of the login server and of `consent_origins`, whose consent pages a tool may link to.
     consent: Vec<url::Origin>,
     sessions: Mutex<Sessions>,
+    lists: ListCache,
 }
 
 /// Collects the settings of an endpoint.
@@ -926,6 +988,7 @@ impl ZitadelMcpEndpointBuilder {
                 origins: self.origins.iter().map(Url::origin).collect(),
                 consent,
                 sessions: Mutex::default(),
+                lists: ListCache::default(),
             }),
         })
     }
@@ -2134,6 +2197,62 @@ impl ZitadelMcpEndpoint {
         Ok(())
     }
 
+    /// Whether the lists of the server fit, which a named call needs before its entry is resolved.
+    /// The lists are read without the token and the session of the caller, so one read serves every
+    /// caller, as Node reads its rules. A server that answers no list without its session is read in
+    /// the session of the caller instead, and a list that cannot be read there is not refused.
+    async fn lists_fit<S, R>(
+        &self,
+        parts: &http::request::Parts,
+        server: &Backend,
+        session: Option<&str>,
+        call: &Value,
+        inner: &mut S,
+    ) -> bool
+    where
+        S: tower_service::Service<http::Request<ZitadelBody>, Response = http::Response<R>>,
+        S::Error: Into<Infallible>,
+        R: http_body::Body<Data = Bytes> + Send + 'static,
+        R::Error: Into<BoxError>,
+    {
+        let mut bare = parts.clone();
+        bare.headers.remove(header::AUTHORIZATION);
+        bare.headers.remove(SESSION);
+        let shared = self.inner.lists.shared();
+        let read = *shared
+            .get_or_init(|| async {
+                CHECKED
+                    .scope(server.clone(), filter::pages_fit(inner, &bare, call))
+                    .await
+            })
+            .await;
+        if let Some(fits) = read {
+            return fits;
+        }
+        self.inner.lists.forget(&shared);
+        let Some(session) = session else {
+            return true;
+        };
+        let read = self.inner.lists.session(session);
+        let verdict = *read
+            .get_or_init(|| async {
+                CHECKED
+                    .scope(server.clone(), filter::pages_fit(inner, parts, call))
+                    .await
+            })
+            .await;
+        let Some(fits) = verdict else {
+            self.inner.lists.forget_session(session, &read);
+            return true;
+        };
+        fits
+    }
+
+    /// The server says that a list changed, so the lists that named calls read are read again.
+    pub(super) fn lists_changed(&self) {
+        self.inner.lists.clear();
+    }
+
     /// The session and the rules. Without a token the rules answer first: a call that needs a
     /// token gets 401 in every session, so that the client logs in.
     async fn admit<S, R>(
@@ -2152,11 +2271,8 @@ impl ZitadelMcpEndpoint {
         R::Error: Into<BoxError>,
     {
         if named(&message.method) {
-            let id = message.id.clone().unwrap_or_else(|| json!("zitadel.lists"));
-            let fits = CHECKED
-                .scope(server.clone(), filter::pages_fit(inner, parts, &id))
-                .await;
-            if !fits {
+            let call = message.id.clone().unwrap_or_else(|| json!("zitadel.lists"));
+            if !self.lists_fit(parts, server, id, &call, inner).await {
                 return Err(because(
                     status(StatusCode::SERVICE_UNAVAILABLE),
                     ZitadelErrorCode::ServerUnavailable,
