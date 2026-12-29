@@ -520,3 +520,66 @@ impl crate::port::ZitadelCache for Down {
         Err(ZitadelAuthError::unavailable())
     }
 }
+
+mod key_set_limits_and_entries {
+    use super::*;
+
+    #[tokio::test]
+    async fn an_unknown_key_is_read_again_only_after_the_window() {
+        let (transport, clock, set) = caching();
+        set.key(Some("k1"), "ES256").await.unwrap();
+        assert_eq!(code(set.key(Some("other"), "ES256").await), Some("token_invalid"));
+        assert_eq!(transport.requests().len(), 1);
+        clock.advance(Duration::from_secs(29));
+        assert_eq!(code(set.key(Some("other"), "ES256").await), Some("token_invalid"));
+        assert_eq!(transport.requests().len(), 1);
+        clock.advance(Duration::from_secs(2));
+        assert_eq!(code(set.key(Some("other"), "ES256").await), Some("token_invalid"));
+        assert_eq!(transport.requests().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_known_key_is_still_fresh_at_599_seconds() {
+        let (transport, clock, set) = caching();
+        set.key(Some("k1"), "ES256").await.unwrap();
+        clock.advance(Duration::from_secs(599));
+        set.key(Some("k1"), "ES256").await.unwrap();
+        assert_eq!(transport.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_known_key_is_read_again_at_601_seconds() {
+        let (transport, clock, set) = caching();
+        set.key(Some("k1"), "ES256").await.unwrap();
+        clock.advance(Duration::from_secs(601));
+        set.key(Some("k1"), "ES256").await.unwrap();
+        assert_eq!(transport.requests().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_null_entry_is_skipped_and_the_other_keys_are_kept() {
+        let transport = ZitadelScriptedTransport::default();
+        let clock = ZitadelFixedClock::at(1000);
+        let set = ZitadelKeySet::remote(url(), services(transport.clone(), clock.clone()));
+        let mut jwk = ec_signer().public_key().to_jwk();
+        jwk["kid"] = "k1".into();
+        transport.answer(200, &json!({"keys": [null, jwk]}));
+        set.key(Some("k1"), "ES256").await.unwrap();
+        assert_eq!(transport.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_failed_first_fetch_is_retried_at_once() {
+        let transport = ZitadelScriptedTransport::default();
+        let clock = ZitadelFixedClock::at(1000);
+        let set = ZitadelKeySet::remote(url(), services(transport.clone(), clock.clone()));
+        transport.answer(500, &json!({}));
+        transport.answer(200, &jwks("k1"));
+        assert_eq!(
+            code(set.key(Some("k1"), "ES256").await),
+            Some("server_unavailable")
+        );
+        set.key(Some("k1"), "ES256").await.unwrap();
+        assert_eq!(transport.requests().len(), 2);
+    }
+}
