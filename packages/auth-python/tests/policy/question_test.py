@@ -105,7 +105,8 @@ def test_OffersALinkOnAListedConsentOrigin() -> None:
     questions, (context, error, _) = _consent(
         link, consent_origins=["https://accounts.example.com"]
     )
-    assert questions.consent(context, error).result is not None
+    params = questions.consent(context, error).result["inputRequests"]["url"]["params"]
+    assert params["mode"] == "url" and params["url"] == link
 
 
 def test_GivesTheTextWithoutALinkToAClientThatCannotOpenOne() -> None:
