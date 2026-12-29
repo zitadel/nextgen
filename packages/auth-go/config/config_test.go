@@ -36,11 +36,19 @@ func full() map[string]string {
 func TestFromEnv(t *testing.T) {
 	t.Parallel()
 	c, err := config.FromEnv(env(full()))
-	if err != nil || len(c.Secrets) != 2 || c.Lifetime.Max != 2*time.Minute || !c.ClientSecret.IsZero() {
+	if err != nil || len(c.Secrets) != 2 || c.Lifetime.Idle != time.Minute || c.Lifetime.Max != 2*time.Minute || !c.ClientSecret.IsZero() {
 		t.Fatal(c, err)
 	}
 	if err := c.ValidateWebLogin(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestFromEnvNeedsOnlyIssuerAndClientIDWithoutWebLogin(t *testing.T) {
+	t.Parallel()
+	c, err := config.FromEnv(env(map[string]string{"ZITADEL_ISSUER": "https://id.example.com", "ZITADEL_CLIENT_ID": "app"}))
+	if err != nil || c.RedirectURL != "" {
+		t.Fatal(c, err)
 	}
 }
 
@@ -293,5 +301,51 @@ func TestSignInOptionVectors(t *testing.T) {
 				t.Error(o, err)
 			}
 		})
+	}
+}
+
+func TestValidateWebLoginRefusesWrongValues(t *testing.T) {
+	t.Parallel()
+	short, _ := credential.NewSecret("short")
+	for _, c := range []struct {
+		field  string
+		change func(*config.ZitadelAuthConfig)
+	}{
+		{"redirectUrl", func(c *config.ZitadelAuthConfig) { c.RedirectURL = "http://app.example.com/auth/callback" }},
+		{"redirectUrl", func(c *config.ZitadelAuthConfig) { c.RedirectURL = "https://app.example.com/auth/callback#part" }},
+		{"secrets", func(c *config.ZitadelAuthConfig) { c.Secrets = []credential.ZitadelSecret{short} }},
+		{"lifetime.max", func(c *config.ZitadelAuthConfig) {
+			c.Lifetime = config.ZitadelLifetime{Idle: 10 * time.Second, Max: 5 * time.Second}
+		}},
+		{"lifetime.idle", func(c *config.ZitadelAuthConfig) { c.Lifetime = config.ZitadelLifetime{Idle: 0, Max: 5 * time.Second} }},
+	} {
+		cfg, err := config.FromEnv(env(full()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.change(&cfg)
+		if err := cfg.ValidateWebLogin(); !errors.Is(err, failure.CodeConfigInvalid) || field(err) != c.field {
+			t.Error(c.field, err)
+		}
+	}
+}
+
+func TestWithDefaultsKeepsAnAtSignInTheIssuerPath(t *testing.T) {
+	t.Parallel()
+	c, err := config.ZitadelAuthConfig{Issuer: "https://id.example.com/@x", ClientID: "app"}.WithDefaults()
+	if err != nil || c.Issuer != "https://id.example.com/@x" {
+		t.Fatal(c.Issuer, err)
+	}
+}
+
+func TestHostedWithARedirectNeedsNoWebSecret(t *testing.T) {
+	t.Parallel()
+	c, err := config.FromEnv(env(hostedEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.RedirectURL = "https://app.example.com/auth/callback"
+	if _, err := c.WithDefaults(); err != nil {
+		t.Fatal(err)
 	}
 }
