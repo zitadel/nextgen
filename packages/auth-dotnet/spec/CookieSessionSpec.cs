@@ -5,7 +5,7 @@ namespace Zitadel.Auth.Spec;
 public class CookieSessionSpec
 {
     [Fact]
-    public async Task AnExpiringTokenIsRenewed()
+    public async Task RenewsAnExpiringToken()
     {
         await using var app = await App.StartAsync("short", map: Protect);
         var (first, _) = await app.GetAsync("/orders");
@@ -16,7 +16,7 @@ public class CookieSessionSpec
     }
 
     [Fact]
-    public async Task AStoredSessionKeepsTheTokensOnTheServer()
+    public async Task KeepsTheTokensOfAStoredSessionOnTheServer()
     {
         await using var app = await App.StartAsync(options: new() { SessionSource = App.Stored() }, map: Protect);
         await app.GetAsync("/orders");
@@ -35,7 +35,7 @@ public class CookieSessionSpec
     }
 
     [Fact]
-    public async Task AnIdleSessionEnds()
+    public async Task EndsAfterTheIdleLimit()
     {
         var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
         await using var app = await App.StartAsync(options: new() { Clock = clock }, map: Protect);
@@ -45,7 +45,7 @@ public class CookieSessionSpec
     }
 
     [Fact]
-    public async Task ASessionEndsAtItsMaximumLifeEvenWhenItIsUsed()
+    public async Task EndsAfterItsMaximumLifeAlthoughItWasUsed()
     {
         var clock = new ZitadelFixedClock(DateTimeOffset.UtcNow);
         var source = new ZitadelCookieSession(new ZitadelSealer([ZitadelSecret.From(App.Seal)]), new(TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(25)), clock, secure: false);
