@@ -21,14 +21,16 @@ export interface AskedField {
     max_length?: number;
     enum?: unknown[];
     const?: unknown;
+    /** How many items a `list` has at least. */
+    min_items?: number;
   };
   /**
    * What a number has to be. No step says it, and whoever fills in their age
    * knows it all the same: {@link knowing} adds it.
    */
   numbers?: NumberLimits;
-  /** What an `object` or a `list` holds at least: one of its properties, or an item. */
-  holds?: AskedField;
+  /** What an `object` has to hold, or the items of a `list`, as one field. */
+  holds?: AskedField[];
 }
 
 /** How long a password or an email address may be, as far as somebody says. */
@@ -133,21 +135,21 @@ const TYPE_FORMATS: Record<string, string> = {
 
 /** What a login that asks for `property` asks, read off its definition in the user schema. */
 export function fieldFor(property: string, definition: SchemaProperty = {}): AskedField {
-  const type = [definition.type ?? (definition.properties ? "object" : "string")]
+  const unsaid = definition.properties ? "object" : definition.items ? "array" : "string";
+  const type = [definition.type ?? unsaid]
     .flat()
     .find((name) => name !== "null");
-  const [inside] = Object.entries(definition.properties ?? {});
-  const holds = inside ? fieldFor(...inside) : definition.items && fieldFor("", definition.items);
   return {
     name: property,
     type: definition.format === "email" ? "email" : (FIELD_TYPES[type ?? ""] ?? "text"),
-    ...(holds ? { holds } : {}),
+    ...(type === "object" || type === "array" ? { holds: insideOf(definition) } : {}),
     validation: {
       format: definition.format,
       enum: definition.enum,
       const: definition.const,
       min_length: definition.minLength,
       max_length: definition.maxLength,
+      min_items: definition.minItems,
     },
     ...(type === "number" || type === "integer"
       ? {
@@ -162,6 +164,19 @@ export function fieldFor(property: string, definition: SchemaProperty = {}): Ask
         }
       : {}),
   };
+}
+
+/**
+ * What a value of `definition` holds at least: the items of a list, and what
+ * an object requires. One that requires nothing by name takes any of its
+ * properties, and may not take none.
+ */
+function insideOf({ properties = {}, required = [], items, minItems }: SchemaProperty) {
+  if (items || minItems) {
+    return [fieldFor("", items)];
+  }
+  const names = required.length > 0 ? required : Object.keys(properties).slice(0, 1);
+  return names.map((name) => fieldFor(name, properties[name]));
 }
 
 /** A field as a step describes it, with what only the user schema says about a number. */
@@ -344,9 +359,11 @@ export function generate(field: AskedField, person: Pick<Persona, "email" | "tag
     case "tel":
       return `+4179${digits(tag, 7)}`;
     case "object":
-      return field.holds ? { [field.holds.name]: generate(field.holds, person) } : {};
+      return Object.fromEntries(
+        (field.holds ?? []).map((each) => [each.name, generate(each, person)]),
+      );
     case "list":
-      return field.holds ? [generate(field.holds, person)] : [];
+      return (field.holds ?? []).flatMap((item) => itemsOf(item, rules.min_items ?? 1, person));
     default:
       break;
   }
@@ -357,9 +374,34 @@ export function generate(field: AskedField, person: Pick<Persona, "email" | "tag
   const min = rules.min_length ?? 1;
   const max = rules.max_length ?? 64;
   // What tells people apart comes last, and stays where there is little room.
-  const end = tag.slice(0, max);
+  const end = tag.slice(Math.max(0, tag.length - max));
   const start = `${field.name.replace(/[^a-z]/gi, "")}-`.slice(0, max - end.length);
   return `${start.padEnd(min - end.length, "x")}${end}`;
+}
+
+/** `count` items of a list, or one. They differ, since a list may take none twice. */
+function itemsOf(
+  item: AskedField,
+  count: number,
+  { email, tag }: Pick<Persona, "email" | "tag">,
+): unknown[] {
+  const choices = item.validation?.enum ?? [];
+  return Array.from({ length: Math.max(count, 1) }, (_, nth) => {
+    if (nth === 0) {
+      return generate(item, { email, tag });
+    }
+    return (
+      choices[nth % choices.length] ??
+      generate(item, {
+        // As long as the first one, which may be all there is room for.
+        email: `${nth}${email.slice(String(nth).length)}`,
+        tag: (Number.parseInt(tag, 16) + nth)
+          .toString(16)
+          .padStart(tag.length, "0")
+          .slice(-tag.length),
+      })
+    );
+  });
 }
 
 /** How many numbers people are spread over where there is no limit to them. */

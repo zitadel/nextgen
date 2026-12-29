@@ -79,6 +79,35 @@ describe("generate", () => {
     expect(answer({ type: "object" })).toEqual({});
     expect(answer({ type: "array", items: { type: "string", enum: ["a"] } })).toEqual(["a"]);
     expect(answer({ type: "array" })).toEqual([]);
+    expect(answer({ type: "array", minItems: 1 })).toEqual([expect.any(String)]);
+  });
+
+  it("answers everything an object has to hold, also one in a list", () => {
+    const name: SchemaProperty = { type: "string" };
+    const level: SchemaProperty = { type: "integer", minimum: 1, maximum: 5 };
+    const language = { type: "object", properties: { note: name, name, level } };
+    const answer = (definition: SchemaProperty) =>
+      generate(fieldFor("it", definition), persona) as Record<string, unknown>[];
+    const known = { name: expect.any(String), level: expect.any(Number) };
+
+    expect(answer({ ...language, required: ["name", "level"] })).toEqual(known);
+    // Nothing says which one it needs, so one of them has to do.
+    expect(answer(language)).toEqual({ note: expect.any(String) });
+
+    const items = { ...language, required: ["name", "level"] };
+    expect(answer({ type: "array", items })).toEqual([known]);
+    expect(answer({ items })).toEqual([known]);
+    const three = answer({ type: "array", minItems: 3, items });
+    expect(three).toEqual([known, known, known]);
+    expect(new Set(three.map((each) => each.name)).size).toBe(3);
+    const picks = { type: "array", minItems: 2, items: { type: "string", enum: ["a", "b", "c"] } };
+    expect(answer(picks)).toEqual(["a", "b"]);
+    const emails = answer({
+      type: "array",
+      minItems: 2,
+      items: { type: "string", format: "email" },
+    });
+    expect(new Set(emails).size).toBe(2);
   });
 
   it.each([
