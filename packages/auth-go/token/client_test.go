@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/token"
 )
 
@@ -157,5 +158,29 @@ func TestAProofNeverGoesToAnotherOrigin(t *testing.T) {
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusFound {
 		t.Fatal("a redirect was followed", res.StatusCode)
+	}
+}
+
+type resourced struct {
+	proven
+	resource identifier.ZitadelResourceURL
+}
+
+func (r resourced) Resource() identifier.ZitadelResourceURL { return r.resource }
+
+func TestAProofIsNotSentToAnotherOriginThanTheResource(t *testing.T) {
+	t.Parallel()
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Header.Get("Authorization")+r.Header.Get("DPoP"))
+	}))
+	defer other.Close()
+	source := resourced{proven: proven{static: "at", sender: dpopSender(t)}, resource: "https://api.example.com"}
+	res, err := token.Client(source).Get(other.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if body, _ := io.ReadAll(res.Body); string(body) != "" {
+		t.Fatal("a token or a proof went to another origin", string(body))
 	}
 }

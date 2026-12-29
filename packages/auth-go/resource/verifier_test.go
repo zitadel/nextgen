@@ -431,3 +431,44 @@ func TestIntrospectionNeedsExpiryIssuerAndStart(t *testing.T) {
 		}
 	}
 }
+
+func TestAPositiveIntrospectionAnswerIsKeptForTheGivenTime(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var hits int
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, ".well-known") {
+			_ = json.NewEncoder(w).Encode(map[string]any{"issuer": server.URL, "introspection_endpoint": server.URL + "/i",
+				"token_endpoint": server.URL + "/t", "authorization_endpoint": server.URL + "/a", "jwks_uri": server.URL + "/k"})
+			return
+		}
+		mu.Lock()
+		hits++
+		mu.Unlock()
+		now := float64(time.Now().Unix())
+		_ = json.NewEncoder(w).Encode(map[string]any{"active": true, "iss": server.URL, "aud": api, "sub": "u", "auth_time": now, "exp": now + 3600})
+	}))
+	t.Cleanup(server.Close)
+	cfg := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config()
+	cfg.Issuer = identifier.ZitadelIssuer(server.URL)
+	a, err := auth.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	protected, err := a.Resource(api, resource.WithIntrospection(resource.CacheFor(30*time.Second)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _ := credential.NewAccessToken("opaque")
+	for i := range 2 {
+		if _, err := protected.Verify(t.Context(), token); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if hits != 1 {
+		t.Fatal(hits)
+	}
+}

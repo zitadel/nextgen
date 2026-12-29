@@ -285,3 +285,71 @@ func TestAReplayAtTheLastMomentIsRefused(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestEncryptedBodyRefusesWhenTheKeysCannotBeRead(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1000, 0)
+	clock := func() time.Time { return now }
+	key, _ := credential.NewSecret("signing")
+	ec, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, _ := jose.FromCryptoSigner(ec, jose.ES256, "k")
+	inner, err := jose.Sign(t.Context(), signer, nil, map[string]any{"user": "ada"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := func(context.Context) (*jose.ZitadelKeySet, error) {
+		return nil, failure.New(failure.CodeServerUnavailable)
+	}
+	v, err := webhook.NewVerifier(key, clock, webhook.WithDecrypter(opens(inner)), webhook.WithIssuerKeys(keys))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Verify(call("signing", "a.b.c.d.e", now)); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Fatal(err)
+	}
+}
+
+func TestVerifyRefusesAFutureCallAndAnEncryptedBodyWithoutADecrypter(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1000, 0)
+	clock := func() time.Time { return now }
+	key, _ := credential.NewSecret("signing")
+	v, err := webhook.NewVerifier(key, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, r := range map[string]*http.Request{
+		"future":    call("signing", `{}`, now.Add(301*time.Second)),
+		"encrypted": call("signing", "a.b.c.d.e", now),
+		"just old":  call("signing", `{}`, now.Add(-301*time.Second)),
+	} {
+		if _, err := v.Verify(r); !errors.Is(err, failure.CodeWebhookInvalid) {
+			t.Error(name, err)
+		}
+	}
+}
+
+func TestNewVerifierRefusesAWrongSetting(t *testing.T) {
+	t.Parallel()
+	key, _ := credential.NewSecret("signing")
+	clock := func() time.Time { return time.Unix(1000, 0) }
+	keys := func(context.Context) (*jose.ZitadelKeySet, error) { return nil, nil }
+	for _, c := range []struct {
+		field string
+		opt   webhook.ZitadelWebhookOption
+	}{
+		{"tolerance", webhook.WithTolerance(0)},
+		{"bodyLimit", webhook.WithBodyLimit(0)},
+		{"decrypter", webhook.WithDecrypter(opens(""))},
+		{"decrypter", webhook.WithIssuerKeys(keys)},
+	} {
+		_, err := webhook.NewVerifier(key, clock, c.opt)
+		var authErr *failure.ZitadelAuthError
+		if !errors.As(err, &authErr) || authErr.Field != c.field {
+			t.Error(c.field, err)
+		}
+	}
+}

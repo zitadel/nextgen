@@ -4,11 +4,13 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
 )
@@ -85,5 +87,14 @@ func TestFakeUserRequest(t *testing.T) {
 	s, ok := session.From(r.Context())
 	if !ok || s.UserID != "ada" || s.ACR != "mfa" {
 		t.Fatal(s, ok)
+	}
+}
+
+func TestAFakeUserTokenCarriesItsScopeAndAudience(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
+	parsed, err := jose.Parse(issuer.Token(testkit.NewFakeUser("ada", testkit.WithScope("s")), "a"))
+	if err != nil || parsed.Claims.String("sub") != "ada" || parsed.Claims.String("scope") != "s" || !slices.Equal(parsed.Claims.Strings("aud"), []string{"a"}) {
+		t.Fatal(err, parsed.Claims)
 	}
 }
