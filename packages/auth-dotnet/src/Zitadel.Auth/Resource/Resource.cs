@@ -41,8 +41,8 @@ public sealed class ZitadelProtectedResource
     {
         object? IOwnedGuard.Owner => resource.Owner;
         public string Name => "resource";
-        public Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default) =>
-            resource.DecideAsync(request, cancellationToken);
+        public async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default) =>
+            Guarding.Claimed(request, await resource.DecideAsync(request, cancellationToken).ConfigureAwait(false));
     }
 
     private readonly IZitadelTokenVerifier _verifier;
