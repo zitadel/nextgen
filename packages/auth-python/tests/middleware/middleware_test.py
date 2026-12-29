@@ -47,7 +47,7 @@ def test_SessionMiddleware() -> None:
     assert middleware.handle(Request(f"{_APP}/"), page).body == b""
 
 
-def test_ARefusedRenewalOfAnExpiredTokenNamesNoCaller() -> None:
+def test_names_no_caller_after_a_refused_renewal_of_an_expired_token() -> None:
     issuer = ZitadelFakeIssuer()
     issuer.answers["/token"] = lambda: answer({"error": "invalid_grant"}, 400)
     auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
@@ -71,7 +71,7 @@ def test_ARefusedRenewalOfAnExpiredTokenNamesNoCaller() -> None:
     assert seen[0].session is not None
 
 
-def test_KeepsTheCheckedCallerBehindTheSessionMiddleware() -> None:
+def test_hands_the_caller_to_the_handler() -> None:
     clock = ZitadelFixedClock()
     source = ZitadelCookieSession(
         sealer=ZitadelSealer([ZitadelSecret(TEST_SECRET)]),
@@ -91,7 +91,7 @@ def test_KeepsTheCheckedCallerBehindTheSessionMiddleware() -> None:
     assert middleware.handle(request, page).status == 403
 
 
-def test_ASessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne() -> None:
+def test_does_not_take_the_caller_of_this_one() -> None:
     issuer = ZitadelFakeIssuer()
     options = ZitadelAuthOptions(transport=issuer, clock=issuer.clock)
     auth = ZitadelAuth(issuer.config(), options)
@@ -190,7 +190,7 @@ def test_does_not_expose_the_first_session_to_another_instance_behind_all_guards
     assert response.body == b"None,None"
 
 
-def test_refuses_a_bad_token_next_to_a_good_session_behind_the_session_middleware() -> None:
+def test_refuses_a_bad_token_next_to_a_good_cookie_and_does_not_run_the_handler() -> None:
     found = _Instances()
     found.headers["authorization"] = "Bearer nonsense"
     reached: list[Request] = []
@@ -212,7 +212,7 @@ class _Receiver:
 
 
 @pytest.mark.parametrize("receivers", [{"a": None}, {"/a": _Receiver()}, {"{x}": _Receiver()}])
-def test_RouteConfiguration(receivers: Any) -> None:
+def test_refuses_a_receiver(receivers: Any) -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         ZitadelRouteHandler(logout=None, receivers=receivers)  # type: ignore[arg-type]
 
@@ -255,14 +255,14 @@ def _visit(sessions: ZitadelSessions, path: str, cookie: str, guarded: bool = Fa
     return ZitadelSessionMiddleware(sessions, ZitadelV4Dialect()).handle(request, handler)
 
 
-def test_APublicPageRendersWithoutAVerdict() -> None:
+def test_keeps_the_cookie() -> None:
     response = _visit(_hosted(500, []), "/", "__Host-zitadel_session_abc")
     assert (response.status, response.body) == (200, b"page")
     assert not response.headers.get_all("set-cookie")
 
 
 @pytest.mark.parametrize(("status", "want"), [(200, 200), (401, 302), (500, 503)])
-def test_AGuardBehindTheMiddlewareAsksOnce(status: int, want: int) -> None:
+def test_answers_of_the_server_with(status: int, want: int) -> None:
     calls: list[str] = []
     response = _visit(_hosted(status, calls), "/a", "__Host-zitadel_session_abc", guarded=True)
     if response.headers.get_all("set-cookie"):
@@ -271,7 +271,7 @@ def test_AGuardBehindTheMiddlewareAsksOnce(status: int, want: int) -> None:
 
 
 @pytest.mark.parametrize("guarded", [False, True])
-def test_ACopiedSessionIsSetOnce(guarded: bool) -> None:
+def test_sets_the_cookie_once_guarded(guarded: bool) -> None:
     response = _visit(_hosted(200, []), "/", "__Host-zitadel_session", guarded=guarded)
     assert len(response.headers.get_all("set-cookie")) == 1
     assert response.headers.get("cache-control") == "private, no-store"
@@ -285,23 +285,23 @@ def test_ACopiedSessionIsSetOnce(guarded: bool) -> None:
         "/auth/logout",
     ],
 )
-def test_TheProxiedCallsAreNotProbed(path: str) -> None:
+def test_asks_nothing_for(path: str) -> None:
     calls: list[str] = []
     _visit(_hosted(200, calls), path, "__Host-zitadel_session")
     assert not calls
 
 
-def test_TheInternalPartsStayOutOfThePublicModule() -> None:
+def test_keeps_the_internal_parts_out_of_the_public_module() -> None:
     assert not hasattr(middleware_package, "ZitadelRouteHandler")
 
 
-def test_RoutesPassTheLoginHintOn() -> None:
+def test_passes_the_login_hint_on() -> None:
     _, auth = world()
     start = auth.routes()(get("/auth/login?login_hint=a@b.c"))
     assert query(start.headers.get("location"))["login_hint"] == "a@b.c"
 
 
-def test_RoutesLogOutOnPostFromItsOwnOriginOnly() -> None:
+def test_logs_out_on_post_from_its_own_origin_only() -> None:
     issuer, auth = world()
     issuer.log_in(ZitadelFakeUser("ada"))
     cookies = log_in(issuer, auth).cookies
@@ -312,30 +312,30 @@ def test_RoutesLogOutOnPostFromItsOwnOriginOnly() -> None:
     assert routes(get("/auth/logout", cookies)).status == 404
 
 
-def test_RoutesRefuseALogoutOfAnotherSiteOfTheSameDomain() -> None:
+def test_refuses_a_logout_of_another_site_of_the_same_domain() -> None:
     _, auth = world()
     same_site = post("/auth/logout", headers={"sec-fetch-site": "same-site"})
     assert auth.routes()(same_site).status == 403
 
 
-def test_RoutesStartALoginForTheNamedTeam() -> None:
+def test_starts_a_login_for_the_named_team() -> None:
     _, auth = world()
     start = auth.routes()(get("/auth/login?team=t9"))
     assert "urn:zitadel:iam:org:id:t9" in query(start.headers.get("location"))["scope"].split(" ")
 
 
-def test_RoutesStartALoginForTheNamedResource() -> None:
+def test_starts_a_login_for_the_named_resource() -> None:
     _, auth = world()
     start = auth.routes()(get("/auth/login?resource=https%3A%2F%2Fapi.example.com"))
     assert query(start.headers.get("location"))["resource"] == "https://api.example.com"
 
 
-def test_RoutesMapABadResourceTo400() -> None:
+def test_maps_a_bad_resource_to_400() -> None:
     _, auth = world()
     assert auth.routes()(get("/auth/login?resource=nope")).status == 400
 
 
-def test_RoutesAnswerARefusedLoginWith403() -> None:
+def test_answers_a_refused_login_with_403() -> None:
     _, auth = world()
     routes = auth.routes()
     start = routes(get("/auth/login"))
@@ -345,7 +345,7 @@ def test_RoutesAnswerARefusedLoginWith403() -> None:
     assert refused.status == 403
 
 
-def test_TheHandlerRunsOnceAndItsErrorsPassThrough() -> None:
+def test_runs_the_handler_once_and_lets_its_errors_through() -> None:
     issuer = ZitadelFakeIssuer()
     auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
     cookie = "; ".join(one.split(";", 1)[0] for one in auth.sessions.save(fake_user(issuer.clock)))
@@ -360,7 +360,7 @@ def test_TheHandlerRunsOnceAndItsErrorsPassThrough() -> None:
     assert calls == ["page"]
 
 
-def test_ALoginGuardDoesNotUseTheCookieNextToAValidToken() -> None:
+def test_does_not_use_the_cookie_of_a_login_guard_next_to_a_valid_token() -> None:
     issuer, auth = world()
     cookie = "; ".join(one.split(";", 1)[0] for one in auth.sessions.save(fake_user(issuer.clock)))
     token = issuer.token({"sub": "bob", "aud": [issuer.client_id]})
@@ -375,7 +375,7 @@ def test_ALoginGuardDoesNotUseTheCookieNextToAValidToken() -> None:
     assert calls == []
 
 
-def test_AGuardedHandlerDoesNotRunBehindTheSessionMiddlewareOfAnotherInstance() -> None:
+def test_does_not_run_the_handler_behind_the_session_middleware_of_another_instance() -> None:
     issuer = ZitadelFakeIssuer()
     options = ZitadelAuthOptions(transport=issuer, clock=issuer.clock)
     auth = ZitadelAuth(issuer.config(), options)
@@ -397,3 +397,45 @@ def test_AGuardedHandlerDoesNotRunBehindTheSessionMiddlewareOfAnotherInstance() 
 
     wrap(auth.guards.login(), behind)(Request(f"{_APP}/", "GET", Headers({"cookie": cookie})))
     assert calls == []
+
+
+def test_starts_and_finishes_a_login() -> None:
+    issuer, auth = world()
+    routes = auth.routes()
+    start = routes(get("/auth/login?return_to=/orders"))
+    assert start.status == 302
+    back = issuer(Request(start.headers.get("location") or "")).headers.get("location") or ""
+    done = routes(get(back.removeprefix(_APP), start.headers.get_all("set-cookie")))
+    assert done.status == 303 and done.headers.get("location") == "/orders"
+
+
+def test_maps_a_bad_callback_to_400() -> None:
+    _, auth = world()
+    assert auth.routes()(get("/auth/callback?state=x")).status == 400
+
+
+def test_hands_the_session_to_the_handler() -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    cookie = "; ".join(one.split(";", 1)[0] for one in auth.sessions.save(fake_user(issuer.clock)))
+    seen: list[Any] = []
+
+    def page(request: Request, context: ZitadelGuardContext) -> Response:
+        seen.append(context.session)
+        return Response(200, Headers(), b"page")
+
+    auth.middleware().handle(Request(f"{_APP}/", "GET", Headers({"cookie": cookie})), page)
+    assert seen[0] is not None and seen[0].user_id == "user-1"
+
+
+def test_passes_a_request_without_a_session_on() -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    seen: list[Any] = []
+
+    def page(request: Request, context: ZitadelGuardContext) -> Response:
+        seen.append(context.session)
+        return Response(200, Headers(), b"page")
+
+    assert auth.middleware().handle(get("/"), page).status == 200
+    assert seen == [None]
