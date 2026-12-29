@@ -9,7 +9,7 @@ import (
 	"go.zitadel.com/auth/guard"
 )
 
-func TestLogoutEndsTheSessionInTheApplicationAndAtTheServer(t *testing.T) {
+func TestEndsTheSessionInTheApplicationAndAtTheServer(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))
@@ -29,17 +29,23 @@ func TestLogoutEndsTheSessionInTheApplicationAndAtTheServer(t *testing.T) {
 	}
 }
 
-func TestALogoutByALinkOrAStrangeReturnIsRefused(t *testing.T) {
+func TestRefusesALogoutByALink(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	a.protect()
 	a.get(t, "/orders")
-	for _, path := range []string{"/auth/logout", "/auth/logout/callback?state=unknown"} {
-		if res := a.send(t, http.MethodGet, path, a.cookies(t)); res.StatusCode < http.StatusBadRequest {
-			t.Error(path, res.StatusCode)
-		}
+	if res := a.send(t, http.MethodGet, "/auth/logout", a.cookies(t)); res.StatusCode < http.StatusBadRequest {
+		t.Fatal(res.StatusCode)
 	}
 	if res, body := a.get(t, "/orders"); res.StatusCode != http.StatusOK || body != "ada" {
 		t.Fatal("logged out", res.StatusCode, body)
+	}
+}
+
+func TestRefusesAnAnswerThatNoLogoutOfTheBrowserStarted(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	if res := a.send(t, http.MethodGet, "/auth/logout/callback?state=unknown", nil); res.StatusCode < http.StatusBadRequest {
+		t.Fatal(res.StatusCode)
 	}
 }
