@@ -377,7 +377,9 @@ mod a_denial_does_not_hide_the_entries_after_it {
     use super::*;
 
     /// The tools that the boss sees, and how the engine was asked.
-    async fn lists_the_entries_after_a_denied_one(complete: bool) -> (Vec<String>, Vec<&'static str>) {
+    async fn lists_the_entries_after_a_denied_one(
+        complete: bool,
+    ) -> (Vec<String>, Vec<&'static str>) {
         let engine = Stopping {
             complete,
             ..Stopping::default()

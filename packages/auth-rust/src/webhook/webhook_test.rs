@@ -152,7 +152,9 @@ mod verify {
     #[tokio::test]
     async fn refuses_a_repeated_call_and_one_without_a_signature() {
         let verifier = guarded(&ZitadelFixedClock::at(10_000));
-        outcome(&verifier, call("signing", "1", 10_000)).await.unwrap();
+        outcome(&verifier, call("signing", "1", 10_000))
+            .await
+            .unwrap();
         let again = outcome(&verifier, call("signing", "1", 10_000)).await;
         assert_eq!(again, Err("webhook_invalid"));
         let mut missing = call("signing", "a", 10_000);

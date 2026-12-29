@@ -142,7 +142,10 @@ mod service_is_never_taken_for_a_user {
 
     #[test]
     fn knows_a_service_token_and_refuses_a_token_without_a_subject() {
-        assert_eq!(kind(json!({"sub": "s", "client_id": "s"})), ZitadelPrincipalKind::Service);
+        assert_eq!(
+            kind(json!({"sub": "s", "client_id": "s"})),
+            ZitadelPrincipalKind::Service
+        );
         let error = ZitadelV4Dialect.principal(&claims(json!({}))).unwrap_err();
         assert_eq!(error.code(), ZitadelErrorCode::TokenInvalid);
     }
