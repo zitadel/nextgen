@@ -20,6 +20,7 @@ import (
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authzen"
+	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/policy"
@@ -62,7 +63,7 @@ func lists(t *testing.T, w world) {
 	}
 }
 
-func TestThePolicyFiltersLists(t *testing.T) {
+func TestListsOnlyWhatTheDecisionPointAllowsAndAsksNothingAboutArguments(t *testing.T) {
 	t.Parallel()
 	p := &recording{deny: map[string]bool{"tool/plain": true, "tool/both": true, "doc/mapped": true, "list/": true}}
 	w := guarded(t, true, p)
@@ -120,7 +121,7 @@ func (s stopping) Evaluate(_ context.Context, q []authzen.ZitadelEvaluation) ([]
 	return out, nil
 }
 
-func TestADenialDoesNotHideTheEntriesAfterIt(t *testing.T) {
+func TestListsTheEntriesAfterADeniedOne(t *testing.T) {
 	t.Parallel()
 	w := guarded(t, true, stopping{deny: map[string]bool{"both": true, "open": true}})
 	_, out := w.send(t, w.token("boss", testkit.WithTeam("acme"), testkit.WithRole("admin")), rpc("tools/list", `{}`))
@@ -172,7 +173,7 @@ func post(endpoint http.Handler, body string) string {
 }
 
 // A cursor of the server names the last entry of its page, also a hidden one.
-func TestAFilteredListIsOnePageWithoutACursor(t *testing.T) {
+func TestReturnsEveryPageOfAListAsOneWithoutACursor(t *testing.T) {
 	t.Parallel()
 	out := listOf(paged(t))
 	if !strings.Contains(out, "a_open") || !strings.Contains(out, "c_open") || strings.Contains(out, "nextCursor") ||
@@ -223,8 +224,8 @@ func TestAtMost100PagesAreRead(t *testing.T) {
 	}
 }
 
-func TestSharedVisibilityVectors(t *testing.T) {
-	t.Parallel()
+func visibilityWorlds(t *testing.T) (endpointVectors, map[bool]world) {
+	t.Helper()
 	v := loadEndpointVectors(t)
 	entries := map[string]mcp.Meta{}
 	for name, rule := range v.Visibility.Entries {
@@ -234,6 +235,12 @@ func TestSharedVisibilityVectors(t *testing.T) {
 	for _, everyone := range []bool{false, true} {
 		worlds[everyone] = guardedEntries(t, entries, policy.WithVisibleToEveryone(everyone))
 	}
+	return v, worlds
+}
+
+func TestListsWithTheGateVisibleToEveryoneToCaller(t *testing.T) {
+	t.Parallel()
+	v, worlds := visibilityWorlds(t)
 	type listCase struct {
 		VisibleToEveryone bool
 		Caller            string
@@ -321,6 +328,11 @@ func TestSharedVisibilityVectors(t *testing.T) {
 			expectLists(t, w, token(t, v.tokens(w), c.Caller), c.Names)
 		})
 	}
+}
+
+func TestAnswersACallOfToolByCallerWithStatus(t *testing.T) {
+	t.Parallel()
+	v, worlds := visibilityWorlds(t)
 	type callCase struct {
 		Caller, Tool string
 		Status       int
@@ -430,7 +442,7 @@ func guardedEntries(t *testing.T, entries map[string]mcp.Meta, opts ...policy.Zi
 	return world{url: web.URL, api: web.URL + "/mcp", issuer: issuer}
 }
 
-func TestSharedMalformedVisibilityIsRefused(t *testing.T) {
+func TestAnswersTheBrokenRuleWith500(t *testing.T) {
 	t.Parallel()
 	for i, rule := range []map[string]any{
 		{
@@ -454,7 +466,7 @@ func TestSharedMalformedVisibilityIsRefused(t *testing.T) {
 	}
 }
 
-func TestSharedPolicyVisibilityVectors(t *testing.T) {
+func TestListsWithTheGateVisibleToEveryoneToACallerWithoutAToken(t *testing.T) {
 	t.Parallel()
 	v := loadEndpointVectors(t)
 	entries := map[string]mcp.Meta{}
@@ -536,7 +548,7 @@ func TestSharedPolicyVisibilityVectors(t *testing.T) {
 	}
 }
 
-func TestAnEntryWithABrokenRuleIsLeftOutOfItsLists(t *testing.T) {
+func TestLeavesAnEntryWithABrokenRuleOutOfItsList(t *testing.T) {
 	t.Parallel()
 	w := guardedEntries(t, map[string]mcp.Meta{
 		"open":   policy.Create(policy.ZitadelPolicy{Public: true}),
@@ -546,7 +558,7 @@ func TestAnEntryWithABrokenRuleIsLeftOutOfItsLists(t *testing.T) {
 	expectLists(t, w, "", []string{"open", "plain"})
 }
 
-func TestAResourceIsUnderTheRulesOfItsTemplates(t *testing.T) {
+func TestListsAResourceWithTheGateItsRuleAndItsTemplate(t *testing.T) {
 	t.Parallel()
 	yes, no := true, false
 	for i, c := range []struct {
@@ -599,7 +611,7 @@ func ruledBy(everyone *bool) mcp.Meta {
 	return policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}, VisibleToEveryone: everyone})
 }
 
-func TestAMappingWithoutADecisionPointIsNotListed(t *testing.T) {
+func TestHidesAnEntryWithAMappingThatNoDecisionPointCanCheck(t *testing.T) {
 	t.Parallel()
 	mapping := policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
 		Action: "use", Resource: policy.ZitadelCoazResource{Type: "entry", ID: "mapped"},
@@ -615,7 +627,7 @@ func TestAMappingWithoutADecisionPointIsNotListed(t *testing.T) {
 	}
 }
 
-func TestAVisibleEntryNeverRunsWithoutItsRule(t *testing.T) {
+func TestNeverLetsAMethodRunBecauseTheEntryIsVisible(t *testing.T) {
 	t.Parallel()
 	yes := true
 	w := guardedEntries(t, map[string]mcp.Meta{
@@ -635,7 +647,7 @@ func TestAVisibleEntryNeverRunsWithoutItsRule(t *testing.T) {
 	}
 }
 
-func TestTheCursorOfAClientIsNotPassedToTheServer(t *testing.T) {
+func TestDoesNotPassTheCursorOfAClientToTheServer(t *testing.T) {
 	t.Parallel()
 	endpoint := paged(t)
 	out := post(endpoint, rpc("tools/list", `{"cursor":"1"}`))
@@ -651,4 +663,160 @@ func joined(parts ...mcp.Meta) mcp.Meta {
 		maps.Copy(out, part)
 	}
 	return out
+}
+
+// keyed returns the key of every entry of one list field of an answer, sorted.
+func keyed(t *testing.T, out, field, key string) []string {
+	t.Helper()
+	var answer struct {
+		Result map[string]json.RawMessage
+	}
+	var entries []map[string]any
+	if json.Unmarshal([]byte(out), &answer) != nil || json.Unmarshal(answer.Result[field], &entries) != nil {
+		t.Fatal(out)
+	}
+	var names []string
+	for _, entry := range entries {
+		name, _ := entry[key].(string)
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
+}
+
+// visibilityEntries serves a shown, a hidden and an unset entry, each with the role admin.
+func visibilityEntries(t *testing.T, gate bool) world {
+	t.Helper()
+	yes, no := true, false
+	return guardedEntries(t, map[string]mcp.Meta{
+		"shown":  policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}, VisibleToEveryone: &yes}),
+		"hidden": policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}, VisibleToEveryone: &no}),
+		"unset":  policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}}),
+	}, policy.WithVisibleToEveryone(gate))
+}
+
+// bypassEntries serves one entry for each kind of rule, and a mapping that needs a decision point.
+func bypassEntries(t *testing.T, gate bool) world {
+	t.Helper()
+	mapping := policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
+		Action: "refund", Resource: policy.ZitadelCoazResource{Type: "invoice", ID: "1"},
+	}}})
+	return guardedEntries(t, map[string]mcp.Meta{
+		"plain":      {},
+		"pub":        policy.Create(policy.ZitadelPolicy{Public: true}),
+		"mapped":     mapping,
+		"pubmapped":  joined(policy.Create(policy.ZitadelPolicy{Public: true}), mapping),
+		"admin":      policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}}),
+		"owner_team": policy.Create(policy.ZitadelPolicy{Team: policy.ZitadelTeamRule{Required: true}}),
+		"scoped":     policy.Create(policy.ZitadelPolicy{Scopes: []string{"todos:delete"}}),
+		"machine":    policy.Create(policy.ZitadelPolicy{Callers: []dialect.ZitadelPrincipalKind{dialect.ServiceKind()}}),
+	}, policy.WithVisibleToEveryone(gate))
+}
+
+func TestListsNothingWithoutATokenWhenAnonymousListingIsOff(t *testing.T) {
+	t.Parallel()
+	w := guardedEntries(t, map[string]mcp.Meta{"open": policy.Create(policy.ZitadelPolicy{Public: true})},
+		policy.WithAnonymousListing(false), policy.WithVisibleToEveryone(true))
+	if res, out := w.send(t, "", rpc("tools/list", `{}`)); res.StatusCode != http.StatusUnauthorized {
+		t.Error(res.StatusCode, out)
+	}
+}
+
+func TestLetsOneEntryOfAListBeVisibleToEveryone(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ method, field, key, shown string }{
+		{"tools/list", "tools", "name", "shown"},
+		{"prompts/list", "prompts", "name", "shown"},
+		{"resources/list", "resources", "uri", "item://shown"},
+		{"resources/templates/list", "resourceTemplates", "uriTemplate", "item://shown/{id}"},
+	} {
+		t.Run(c.method, func(t *testing.T) {
+			t.Parallel()
+			w := visibilityEntries(t, false)
+			_, anonymous := w.send(t, "", rpc(c.method, `{}`))
+			_, user := w.send(t, w.token("ada"), rpc(c.method, `{}`))
+			for _, out := range []string{anonymous, user} {
+				if got := keyed(t, out, c.field, c.key); !slices.Equal(got, []string{c.shown}) {
+					t.Error(c.method, got)
+				}
+			}
+		})
+	}
+}
+
+func TestLetsOneEntryOfAListStayHiddenFromTheRest(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ method, field, key, hidden string }{
+		{"tools/list", "tools", "name", "hidden"},
+		{"prompts/list", "prompts", "name", "hidden"},
+		{"resources/list", "resources", "uri", "item://hidden"},
+		{"resources/templates/list", "resourceTemplates", "uriTemplate", "item://hidden/{id}"},
+	} {
+		t.Run(c.method, func(t *testing.T) {
+			t.Parallel()
+			w := visibilityEntries(t, true)
+			_, out := w.send(t, "", rpc(c.method, `{}`))
+			listed := keyed(t, out, c.field, c.key)
+			if len(listed) != 2 || slices.Contains(listed, c.hidden) {
+				t.Error(c.method, listed)
+			}
+		})
+	}
+}
+
+func TestListsToACallerOnlyTheToolsThatItCanCall(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		user  string
+		opts  []testkit.ZitadelFakeUserOption
+		tools []string
+	}{
+		{"nobody", "", nil, []string{"plain", "pub"}},
+		{"a user without roles", "ada", nil, []string{"plain", "pub", "scoped"}},
+		{"an admin", "boss", []testkit.ZitadelFakeUserOption{testkit.WithTeam("acme"), testkit.WithRole("admin")},
+			[]string{"admin", "owner_team", "plain", "pub", "scoped"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := bypassEntries(t, false)
+			token := ""
+			if c.user != "" {
+				token = w.token(c.user, c.opts...)
+			}
+			_, out := w.send(t, token, rpc("tools/list", `{}`))
+			if got := keyed(t, out, "tools", "name"); !slices.Equal(got, c.tools) {
+				t.Error(c.name, got)
+			}
+		})
+	}
+}
+
+func TestListsEveryToolByTheGate(t *testing.T) {
+	t.Parallel()
+	all := []string{"admin", "machine", "owner_team", "plain", "pub", "scoped"}
+	for _, c := range []struct {
+		name   string
+		user   bool
+		status int
+	}{
+		{"every tool by the gate", false, http.StatusUnauthorized},
+		{"every tool by the gate, also to a user", true, http.StatusForbidden},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := bypassEntries(t, true)
+			token := ""
+			if c.user {
+				token = w.token("ada")
+			}
+			_, out := w.send(t, token, rpc("tools/list", `{}`))
+			if got := keyed(t, out, "tools", "name"); !slices.Equal(got, all) {
+				t.Error(c.name, got)
+			}
+			if res, out := w.send(t, token, call("admin", "")); res.StatusCode != c.status {
+				t.Error(c.name, res.StatusCode, out)
+			}
+		})
+	}
 }

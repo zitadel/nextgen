@@ -858,7 +858,7 @@ func TestAProofWorksOnce(t *testing.T) {
 	}
 }
 
-func TestDPoPNonce(t *testing.T) {
+func TestAsksForItsOwnNonceAndRenewsItAfterHalfAWindow(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)
 	clock := func() time.Time { return now }

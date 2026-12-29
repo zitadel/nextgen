@@ -192,7 +192,7 @@ func TestDiscoveryDocumentsAndHosts(t *testing.T) {
 	}
 }
 
-func TestTheMetadataHasTheScopesOfTheRules(t *testing.T) {
+func TestServesItsMetadataWithTheScopesOfTheRules(t *testing.T) {
 	t.Parallel()
 	w := serve(t)
 	res, err := http.Get(w.url + "/.well-known/oauth-protected-resource/mcp")
@@ -211,7 +211,7 @@ func TestTheMetadataHasTheScopesOfTheRules(t *testing.T) {
 	}
 }
 
-func TestServesTheHostsOfItsAddress(t *testing.T) {
+func TestServesItsAddressToTheHostWithItsStatus(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		address, host string
@@ -250,7 +250,7 @@ func TestServesTheHostsOfItsAddress(t *testing.T) {
 	}
 }
 
-func TestConfiguration(t *testing.T) {
+func TestRefusesToStartWithAWrongField(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
 	a, _ := auth.New(issuer.Config())
@@ -259,6 +259,7 @@ func TestConfiguration(t *testing.T) {
 		"no address":  nil,
 		"plain http":  {policy.WithResourceURL("http://mcp.example.com/mcp")},
 		"small limit": {policy.WithResourceURL("https://mcp.example.com/mcp"), policy.WithBodyLimit(1)},
+		"origins":     {policy.WithResourceURL("https://mcp.example.com/mcp"), policy.WithConsentOrigins("not an origin")},
 	} {
 		if _, err := policy.Serve(a, factory, opts...); err == nil {
 			t.Error(name)
@@ -266,7 +267,7 @@ func TestConfiguration(t *testing.T) {
 	}
 }
 
-func TestASessionKeepsTheRulesOfItsServer(t *testing.T) {
+func TestKeepsTheRulesWhenALaterRequestAsksForAnotherServer(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
 	a, err := auth.New(issuer.Config())
@@ -350,7 +351,7 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-func TestAStatefulSessionWorksWithTheSDKClient(t *testing.T) {
+func TestAnswersACallThroughAStatefulTransport(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
 	a, err := auth.New(issuer.Config())
@@ -1216,13 +1217,17 @@ func TestARoleRuleNeedsAnActiveTeam(t *testing.T) {
 	t.Parallel()
 	t.Run("every rule of an entry", everyRule)
 	t.Run("one request for each message", oneRequestForEachMessage)
+}
+
+func TestRefusesARoleRuleWhenTheCallerHasNoActiveTeam(t *testing.T) {
+	t.Parallel()
 	w := guarded(t, true, nil)
 	if res, out := w.send(t, w.token("low", testkit.WithRole("admin")), call("secret", "")); res.StatusCode != http.StatusForbidden {
 		t.Error(res.StatusCode, out)
 	}
 }
 
-func TestAResourceAddressMustBeInNormalForm(t *testing.T) {
+func TestAppliesEveryRuleOfBothFormsOfAURI(t *testing.T) {
 	t.Parallel()
 	w := guarded(t, true, nil)
 	low := w.token("low")
@@ -1237,6 +1242,12 @@ func TestAResourceAddressMustBeInNormalForm(t *testing.T) {
 			t.Error(uri, res.StatusCode, out)
 		}
 	}
+}
+
+func TestRefusesAURIThatIsNotWrittenAsItIsServed(t *testing.T) {
+	t.Parallel()
+	w := guarded(t, true, nil)
+	low := w.token("low")
 	for _, uri := range []string{
 		"file:///docs/a/../secret", "file:///docs/%2e%2e/secret", "file:///docs/a%2Fb", "file:///docs/%61",
 		"file:///docs//a", "file:///docs/a#x", "FILE:///docs/a", `file:///docs/a\\b`,
@@ -2320,7 +2331,7 @@ func TestAToolThatNeedsDPoP(t *testing.T) {
 	}
 }
 
-func TestAToolThatNeedsDPoPAnswers429ToAUserWithTooManyUnexpiredProofs(t *testing.T) {
+func TestAnswers429ToAUserWithTooManyUnexpiredProofs(t *testing.T) {
 	t.Parallel()
 	g, err := serveDPoP(t, dpopRules(), []proof.ZitadelDPoPOption{proof.WithAllowBearer(), proof.WithMaxProofsPerUser(1)})
 	if err != nil {
