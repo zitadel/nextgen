@@ -228,6 +228,34 @@ fn the_routes_are_the_shared_ones() {
 }
 
 #[test]
+fn the_readme_has_the_sections_of_the_shared_list() {
+    let text = std::fs::read_to_string(root().join("README.md")).unwrap();
+    let headings: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.strip_prefix("## "))
+        .collect();
+    assert_eq!(
+        headings,
+        [
+            "Supported frameworks",
+            "Install",
+            "Quick start",
+            "Login",
+            "Protect routes",
+            "Protect an API",
+            "Protect an MCP server",
+            "Sessions and logout",
+            "Hosted login",
+            "Permissions",
+            "Configuration",
+            "Testing",
+            "Examples",
+            "License",
+        ]
+    );
+}
+
+#[test]
 fn the_readmes_link_with_full_addresses() {
     // The crate pages show these files, where a relative address leads nowhere.
     for file in ["README.md", "axum/README.md", "actix/README.md"] {
