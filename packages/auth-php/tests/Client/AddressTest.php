@@ -22,14 +22,21 @@ final class AddressTest extends TestCase
         }
     }
 
-    #[DataProvider('addressesProvider')]
+    #[DataProvider('sharedPrivateProvider')]
+    #[DataProvider('sharedPrivateRestProvider')]
+    #[DataProvider('sharedPublicProvider')]
+    #[DataProvider('specialAddressProvider')]
+    #[DataProvider('specialAddressRestProvider')]
+    #[DataProvider('refusedAndTakenProvider')]
+    #[DataProvider('classifiedProvider')]
+    #[DataProvider('classifiedRestProvider')]
     public function testKnowsWhichAddressesOnlyTheInternetReaches(string $address, bool $public): void
     {
         self::assertSame($public, Address::isPublic($address));
     }
 
     /** @return iterable<string, array{string, bool}> */
-    public static function addressesProvider(): iterable
+    public static function sharedPrivateProvider(): iterable
     {
         yield 'refuses the shared address 0.0.0.0' => ['0.0.0.0', false];
         yield 'refuses the shared address 0.1.2.3' => ['0.1.2.3', false];
@@ -49,6 +56,11 @@ final class AddressTest extends TestCase
         yield 'refuses the shared address 203.0.113.1' => ['203.0.113.1', false];
         yield 'refuses the shared address 224.0.0.1' => ['224.0.0.1', false];
         yield 'refuses the shared address 240.0.0.1' => ['240.0.0.1', false];
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function sharedPrivateRestProvider(): iterable
+    {
         yield 'refuses the shared address 255.255.255.255' => ['255.255.255.255', false];
         yield 'refuses the shared address ::' => ['::', false];
         yield 'refuses the shared address ::1' => ['::1', false];
@@ -66,18 +78,22 @@ final class AddressTest extends TestCase
         yield 'refuses the shared address fe80::1' => ['fe80::1', false];
         yield 'refuses the shared address fec0::1' => ['fec0::1', false];
         yield 'refuses the shared address ff02::1' => ['ff02::1', false];
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function sharedPublicProvider(): iterable
+    {
         yield 'allows the shared address 1.1.1.1' => ['1.1.1.1', true];
         yield 'allows the shared address 8.8.8.8' => ['8.8.8.8', true];
         yield 'allows the shared address 100.128.0.1' => ['100.128.0.1', true];
         yield 'allows the shared address 193.0.0.1' => ['193.0.0.1', true];
         yield 'allows the shared address 2001:4860:4860::8888' => ['2001:4860:4860::8888', true];
         yield 'allows the shared address 2606:4700:4700::1111' => ['2606:4700:4700::1111', true];
-        yield 'refuses 127.0.0.1' => ['127.0.0.1', false];
-        yield 'refuses 10.1.2.3' => ['10.1.2.3', false];
-        yield 'refuses 169.254.169.254' => ['169.254.169.254', false];
-        yield 'refuses ::1' => ['::1', false];
-        yield 'refuses fd00::1' => ['fd00::1', false];
-        yield 'refuses ::ffff:7f00:1' => ['::ffff:7f00:1', false];
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function specialAddressProvider(): iterable
+    {
         yield 'refuses the special address ::7f00:1' => ['::7f00:1', false];
         yield 'refuses the special address 0:0:0:0:0:ffff:127.0.0.1' => ['0:0:0:0:0:ffff:127.0.0.1', false];
         yield 'refuses the special address 64:ff9b::7f00:1' => ['64:ff9b::7f00:1', false];
@@ -90,6 +106,11 @@ final class AddressTest extends TestCase
         yield 'refuses the special address ff02::1' => ['ff02::1', false];
         yield 'refuses the special address 100::1' => ['100::1', false];
         yield 'refuses the special address 192.0.0.192' => ['192.0.0.192', false];
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function specialAddressRestProvider(): iterable
+    {
         yield 'refuses the special address 192.0.2.1' => ['192.0.2.1', false];
         yield 'refuses the special address 192.88.99.1' => ['192.88.99.1', false];
         yield 'refuses the special address 198.18.0.1' => ['198.18.0.1', false];
@@ -101,9 +122,25 @@ final class AddressTest extends TestCase
         yield 'refuses the special address 255.255.255.255' => ['255.255.255.255', false];
         yield 'refuses the special address not an address' => ['not an address', false];
         yield 'refuses the special address fe80::1%en0' => ['fe80::1%en0', false];
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function refusedAndTakenProvider(): iterable
+    {
+        yield 'refuses 127.0.0.1' => ['127.0.0.1', false];
+        yield 'refuses 10.1.2.3' => ['10.1.2.3', false];
+        yield 'refuses 169.254.169.254' => ['169.254.169.254', false];
+        yield 'refuses ::1' => ['::1', false];
+        yield 'refuses fd00::1' => ['fd00::1', false];
+        yield 'refuses ::ffff:7f00:1' => ['::ffff:7f00:1', false];
         yield 'takes 93.184.216.34' => ['93.184.216.34', true];
         yield 'takes 172.32.0.1' => ['172.32.0.1', true];
         yield 'takes 2606:4700::1111' => ['2606:4700::1111', true];
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function classifiedProvider(): iterable
+    {
         yield 'classifies 100.63.255.255' => ['100.63.255.255', true];
         yield 'classifies 100.64.0.0' => ['100.64.0.0', false];
         yield 'classifies 100.127.255.255' => ['100.127.255.255', false];
@@ -116,6 +153,11 @@ final class AddressTest extends TestCase
         yield 'classifies ff02::1' => ['ff02::1', false];
         yield 'classifies 64:ff9b::a9fe:a9fe' => ['64:ff9b::a9fe:a9fe', false];
         yield 'classifies 64:ff9b:1::1' => ['64:ff9b:1::1', false];
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function classifiedRestProvider(): iterable
+    {
         yield 'classifies 2002:7f00:1::' => ['2002:7f00:1::', false];
         yield 'classifies ::ffff:100.64.0.1' => ['::ffff:100.64.0.1', false];
         yield 'classifies ::ffff:8.8.8.8' => ['::ffff:8.8.8.8', false];
@@ -128,4 +170,5 @@ final class AddressTest extends TestCase
         yield 'classifies not an address' => ['not an address', false];
         yield 'classifies fe80::1%en0' => ['fe80::1%en0', false];
     }
+
 }
