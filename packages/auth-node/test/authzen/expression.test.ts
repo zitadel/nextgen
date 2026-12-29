@@ -1,6 +1,6 @@
 import { coazQuestions, fillCoaz } from "../../src/policy/coaz.ts";
 import { create } from "../../src/policy/policy.ts";
-import { celSubset } from "../../src/authzen/expression.ts";
+import { ZitadelCelSubset } from "../../src/authzen/expression.ts";
 
 const input = { token: { sub: "u" }, params: { arguments: { id: "7", list: [1] } } };
 
@@ -109,7 +109,7 @@ const file = {
   refused: string[];
 };
 const run = (expression: string) =>
-  celSubset.evaluate(expression, { token: file.token, params: file.params });
+  ZitadelCelSubset.evaluate(expression, { token: file.token, params: file.params });
 
 describe("CELSubset", () => {
   it.each([
@@ -118,11 +118,11 @@ describe("CELSubset", () => {
     ["literal", "literal"],
     ["$$x", "$x"],
   ])("fills %s", (expression, value) => {
-    expect(celSubset.evaluate(expression, input)).toEqual({ present: true, value });
+    expect(ZitadelCelSubset.evaluate(expression, input)).toEqual({ present: true, value });
   });
 
   it("leaves a missing optional key out", () => {
-    expect(celSubset.evaluate("$token.?client_id", input).present).toBe(false);
+    expect(ZitadelCelSubset.evaluate("$token.?client_id", input).present).toBe(false);
   });
 
   it.each([
@@ -132,7 +132,9 @@ describe("CELSubset", () => {
     "$token.sub + 'x'",
     "$params.arguments.list[0]",
   ])("refuses %s", (expression) => {
-    expect(() => celSubset.evaluate(expression, input)).toThrow("config_invalid (expression)");
+    expect(() => ZitadelCelSubset.evaluate(expression, input)).toThrow(
+      "config_invalid (expression)",
+    );
   });
 
   it("builds the meta key and fills the question", () => {

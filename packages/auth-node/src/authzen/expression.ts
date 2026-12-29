@@ -35,7 +35,7 @@ const path = /^\$(token|params)((?:\.\??[A-Za-z_][A-Za-z0-9_]*)+)$/;
  * @throws ZitadelAuthError `config_invalid` for any other expression, or for a
  * missing key without `.?`.
  */
-export const celSubset: ZitadelExpressionEvaluator = Object.freeze({
+export const ZitadelCelSubset: ZitadelExpressionEvaluator = Object.freeze({
   evaluate(expression: string, input: { readonly token: unknown; readonly params: unknown }) {
     if (!expression.startsWith("$")) {
       return { present: true, value: expression };

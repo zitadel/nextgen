@@ -9,4 +9,4 @@ export {
   type ZitadelEvaluation,
   type ZitadelIdEncoding,
 } from "./authzen.ts";
-export { celSubset, type ZitadelExpressionEvaluator } from "./expression.ts";
+export { ZitadelCelSubset, type ZitadelExpressionEvaluator } from "./expression.ts";
