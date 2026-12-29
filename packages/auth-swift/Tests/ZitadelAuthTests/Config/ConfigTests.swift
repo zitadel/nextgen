@@ -224,6 +224,10 @@ private func base() throws -> ZitadelAuthConfig {
     }
 }
 
+@Test private func AnAPINeedsNoClientID() throws {
+    try ZitadelAuthConfig(issuer: try ZitadelIssuer("https://a.example")).check()
+}
+
 @Test private func StaysInTheOIDCModeWithAProjectId() throws {
     let config = try ZitadelAuthConfig.fromEnv(env.merging(["ZITADEL_PROJECT_ID": "abc"]) { $1 })
     #expect(!config.isHosted && config.issuer.value == "https://a.example" && config.clientId?.value == "c")
