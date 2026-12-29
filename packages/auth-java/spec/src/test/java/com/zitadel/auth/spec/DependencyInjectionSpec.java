@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 class DependencyInjectionSpec {
     @Test
-    void theCacheOfTheApplicationIsUsed() {
+    void usesTheCacheAndTheLoginHookOfTheApplication() {
         var reads = new AtomicInteger();
         var memory = new ZitadelMemoryCache();
         ZitadelCache cache = new ZitadelCache() {
@@ -45,28 +45,24 @@ class DependencyInjectionSpec {
                 return memory.addWithinLimit(key, lifeSeconds, quota);
             }
         };
-        app("zitadel", ZitadelAuthOptions.builder().cache(cache)).auth.ready();
-        assertTrue(reads.get() > 0);
-    }
-
-    @Test
-    void usesTheLoginHookOfTheApplication() {
-        var seen = new java.util.concurrent.atomic.AtomicInteger();
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().loginHooks(java.util.List.of(session -> {
+        var seen = new AtomicInteger();
+        App a = protect(app("zitadel", ZitadelAuthOptions.builder().cache(cache).loginHooks(java.util.List.of(session -> {
             seen.incrementAndGet();
             return session;
         }))));
+        a.auth.ready();
         assertEquals("ada", a.get("/orders").body());
+        assertTrue(reads.get() > 0);
         assertTrue(seen.get() > 0);
     }
 
     @Test
     void endsALoginThatTheHookRefuses() {
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().loginHooks(java.util.List.of(session -> {
-            throw new IllegalStateException("blocked");
+            throw new ZitadelAuthException(ZitadelErrorCode.LOGIN_REFUSED);
         }))));
         String path = App.pathOf(a.callback("/orders"));
-        assertTrue(a.step("GET", path, null).status() >= 400);
+        assertEquals(403, a.step("GET", path, null).status());
         assertTrue(a.jar.keySet().stream().noneMatch(name -> name.contains("session")), a.jar.keySet().toString());
     }
 

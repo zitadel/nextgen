@@ -25,7 +25,7 @@ class LoopbackSpec {
     }
 
     @Test
-    void aLoginFailsWhenNoBrowserOpens() {
+    void failsWhenNoBrowserOpens() {
         var login = new ZitadelLoopbackLogin(app("zitadel").auth.login());
         ZitadelAuthException e = assertThrows(ZitadelAuthException.class, () -> login.login(address -> {
             throw new IllegalStateException("no browser");
@@ -34,7 +34,7 @@ class LoopbackSpec {
     }
 
     @Test
-    void aLoginThatTheServerRefusedIsReported() {
+    void reportsALoginThatTheServerRefused() {
         var login = new ZitadelLoopbackLogin(app("zitadel").auth.login());
         ZitadelAuthException e = assertThrows(ZitadelAuthException.class, () -> login.login(address -> {
             String back = query(address, "redirect_uri") + "?error=access_denied&state="

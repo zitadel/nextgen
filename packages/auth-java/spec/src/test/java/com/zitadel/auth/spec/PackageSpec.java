@@ -33,14 +33,14 @@ class PackageSpec {
     }
 
     @Test
-    void theBuiltPackageLoadsOnItsOwn() throws Exception {
+    void loadsThroughRequire() throws Exception {
         try (URLClassLoader alone = new URLClassLoader(new URL[] {built().toURI().toURL()}, null)) {
             assertNotNull(alone.loadClass(ZitadelAuth.class.getName()));
         }
     }
 
     @Test
-    void theBuiltPackageBundlesNoDependency() throws Exception {
+    void needsNoHelperOfABundler() throws Exception {
         assertTrue(classNames().stream().allMatch(name -> name.startsWith("com/zitadel/auth/")));
     }
 }

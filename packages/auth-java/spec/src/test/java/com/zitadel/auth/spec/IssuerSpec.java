@@ -7,10 +7,20 @@ import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
+import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.metadata.ZitadelServerMetadata;
 
 /** The answer of the login server names it (RFC 9207). Another name is refused. */
 class IssuerSpec {
+    @Test
+    void isAConfigurationErrorWhenItDiffersByATrailingSlash() {
+        var auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(Mock.server() + "/zitadel/")
+                .clientId("test-client").build());
+        var error = assertThrows(ZitadelAuthException.class, auth::ready);
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID, error.code());
+    }
+
     @Test
     void anAnswerOfAnotherIssuerIsRefused() {
         App a = protect(app("zitadel"));

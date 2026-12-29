@@ -12,7 +12,7 @@ import com.zitadel.auth.config.ZitadelAuthConfig;
 
 class DiscoverySpec {
     @Test
-    void theServerIsDiscovered() {
+    void findsTheEndpointsOfTheServer() {
         assertEquals(Mock.server() + "/zitadel/token", app("zitadel").auth.metadata().tokenEndpoint());
     }
 
@@ -38,10 +38,11 @@ class DiscoverySpec {
     }
 
     @Test
-    void aServerThatDoesNotAnswerIsNotReady() {
+    void failsEarlyForAnAddressWithoutAServer() {
         var auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer("http://127.0.0.1:1").clientId("test-client")
                 .build());
         var error = assertThrows(ZitadelAuthException.class, auth::ready);
         assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+        assertTrue(error.temporary());
     }
 }

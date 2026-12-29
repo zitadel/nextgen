@@ -46,14 +46,14 @@ class ResourceTokenSpec {
     }
 
     @Test
-    void aLoginGetsATokenForAnotherApiOnce() {
+    void isAddedToTheSession() {
         var faults = new Faults();
         assertEquals("token", billed("plain", BILLING, faults));
         assertEquals(1, faults.renewals.get());
     }
 
     @Test
-    void aTokenForAnApiThatTheLoginDidNotAskForIsRefused() {
+    void isRefusedForAnApiThatTheLoginDidNotAskFor() {
         var faults = new Faults();
         assertEquals("config_invalid",
                 billed("plain", ZitadelResourceUrl.of("https://payroll.example.com"), faults));
@@ -62,7 +62,7 @@ class ResourceTokenSpec {
 
     /** This issuer of the mock server names only the orders API in "aud". */
     @Test
-    void aTokenWithAnotherAudienceIsRefused() {
+    void isRefusedWhenTheNewTokenDoesNotNameTheApi() {
         assertEquals("token_invalid", billed("zitadel", BILLING, new Faults()));
     }
 

@@ -13,16 +13,25 @@ import com.zitadel.auth.port.ZitadelHttpResponse;
 
 class ApiLocalSpec {
     @Test
-    void anApiRefusesTheTokenOfAnotherApi() {
+    void acceptsATokenForThisApiAndRefusesOneForAnother() {
         var auth = app("zitadel").auth;
         var token = serviceToken(auth);
+        assertNotNull(auth.tokenVerifier().verify(token, auth.resource(API).expectation()));
         var expected = auth.resource(ZitadelResourceUrl.of("https://billing.example.com")).expectation();
         var error = assertThrows(ZitadelAuthException.class, () -> auth.tokenVerifier().verify(token, expected));
         assertEquals(ZitadelErrorCode.TOKEN_INVALID, error.code());
     }
 
     @Test
-    void anApiRefusesAChangedToken() {
+    void acceptsAnUnchangedToken() {
+        var a = protect(app("zitadel"));
+        a.on("/api", a.auth.resource(API).guard(), (request, context) -> ZitadelHttpResponse.of(204));
+        var token = a.get("/orders").header("x-token");
+        assertEquals(204, a.send("GET", "/api", null, null, "authorization", "Bearer " + token).status());
+    }
+
+    @Test
+    void refusesAChangedToken() {
         var auth = app("zitadel").auth;
         var changed = ZitadelAccessToken.of(serviceToken(auth).reveal() + "x");
         var expected = auth.resource(API).expectation();
@@ -31,21 +40,7 @@ class ApiLocalSpec {
     }
 
     @Test
-    void anApiAcceptsTheTokenOfThisApi() {
-        var auth = app("zitadel").auth;
-        assertNotNull(auth.tokenVerifier().verify(serviceToken(auth), auth.resource(API).expectation()));
-    }
-
-    @Test
-    void anApiAcceptsAnUnchangedToken() {
-        var a = protect(app("zitadel"));
-        a.on("/api", a.auth.resource(API).guard(), (request, context) -> ZitadelHttpResponse.of(204));
-        var token = a.get("/orders").header("x-token");
-        assertEquals(204, a.send("GET", "/api", null, null, "authorization", "Bearer " + token).status());
-    }
-
-    @Test
-    void anApiRefusesAnExpiredToken() {
+    void refusesAnExpiredToken() {
         var clock = new MovableClock();
         var auth = app("zitadel", ZitadelAuthOptions.builder().clock(clock)).auth;
         var token = serviceToken(auth);
@@ -56,7 +51,7 @@ class ApiLocalSpec {
     }
 
     @Test
-    void anApiRefusesATokenInTheAddress() {
+    void refusesATokenInTheAddress() {
         var a = protect(app("zitadel"));
         a.on("/api", a.auth.resource(API).guard(), (request, context) -> ZitadelHttpResponse.of(204));
         var token = a.get("/orders").header("x-token");

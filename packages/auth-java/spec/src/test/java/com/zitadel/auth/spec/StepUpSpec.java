@@ -23,7 +23,7 @@ class StepUpSpec {
     }
 
     @Test
-    void aLoginThatIsWeakerThanAskedIsRefused() {
+    void refusesAPasswordLoginWhereTwoFactorsAreAsked() {
         App a = app("zitadel");
         a.on("/start", (request, context) -> {
             var started = a.auth.login().start(request,
@@ -38,14 +38,14 @@ class StepUpSpec {
     }
 
     @Test
-    void aFreshEnoughLoginGetsIn() {
+    void letsAFreshEnoughLoginIn() {
         App a = app("zitadel");
         a.on("/safe", a.auth.guards().stepUp(new ZitadelAssurance(false, 600L, null)), whoami(a.auth));
         assertEquals(200, a.get("/safe").status());
     }
 
     @Test
-    void aLoginThatIsTooOldGoesToTheLoginPage() {
+    void sendsALoginThatIsTooOldToTheLoginPage() {
         var clock = new MovableClock();
         App a = app("zitadel", ZitadelAuthOptions.builder().clock(clock));
         a.on("/safe", a.auth.guards().stepUp(new ZitadelAssurance(false, 60L, null)), whoami(a.auth));
@@ -57,7 +57,7 @@ class StepUpSpec {
     }
 
     @Test
-    void anApiCallerIsAskedForAStrongerLogin() {
+    void asksAnApiCallerForAStrongerLogin() {
         App a = app("zitadel");
         a.on("/api", a.auth.guards().stepUp(ZitadelAssurance.withMfa(), a.auth.resource(API).guard()),
                 (request, context) -> ZitadelHttpResponse.of(204));

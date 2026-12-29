@@ -20,7 +20,7 @@ class HttpSignatureSpec {
     private static final ZitadelHttpRequest UNSIGNED = ZitadelHttpRequest.get("https://orders.example.com/x");
 
     @Test
-    void aSignedRequestIsAcceptedOnce() {
+    void refusesARequestThatWasSentBefore() {
         var key = signer();
         var checker = new ZitadelHttpSignatureChecker(List.of(key.publicKey()), ZitadelClock.SYSTEM);
         var signed = new ZitadelHttpSignatureSender(key).prove(UNSIGNED, null, "");
@@ -40,11 +40,12 @@ class HttpSignatureSpec {
     }
 
     @Test
-    void aRequestWithoutAValidSignatureIsRefused() {
+    void needsTheSignatureWhenTheApiChecksIt() {
         var key = signer();
         var checker = new ZitadelHttpSignatureChecker(List.of(key.publicKey()), ZitadelClock.SYSTEM);
         assertThrows(RuntimeException.class, () -> checker.check(UNSIGNED, new ZitadelClaims(Map.of())));
         var signed = new ZitadelHttpSignatureSender(key).prove(UNSIGNED, null, "");
+        checker.check(signed, new ZitadelClaims(Map.of()));
         var changed = new ZitadelHttpRequest("DELETE", signed.url(), signed.headers(), signed.body());
         assertThrows(RuntimeException.class, () -> checker.check(changed, new ZitadelClaims(Map.of())));
     }
