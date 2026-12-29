@@ -136,7 +136,7 @@ class CoazTest {
         }
 
         @Test
-        void answersAMappingThatCannotBeFilledWithInvalidParams() {
+        void answersAMappingThatCannotBeFilledWith32602() {
             var response = endpoint.handle(
                     mcp.request("tools/call", Map.of("name", "refund", "arguments", Map.of()), CLAIMS));
             assertEquals(-32602, code(response.text()));
@@ -159,7 +159,7 @@ class CoazTest {
         }
 
         @Test
-        void asksAboutTheUriThatTheServerServes() {
+        void asksAboutTheUriThatTheSdkServes() {
             var gate = mcp.endpoint(hard(), options().decider(policy));
             gate.handle(mcp.request("resources/read", Map.of("uri", "https://files.example/a b"), CLAIMS));
             assertEquals(List.of("https://files.example/a%20b"),

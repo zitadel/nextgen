@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.jose.ZitadelJwt;
+import com.zitadel.auth.jose.ZitadelJwtExpectation;
+import com.zitadel.auth.jose.ZitadelPublicKey;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import java.net.URI;
@@ -35,6 +37,18 @@ class IssuerTest {
 
     @Nested
     class FakeIssuerSignsTokens {
+        @Test
+        void signsTokensThatItsOwnKeysVerify() {
+            var jwk = Json.map(Json.list(Json.object(
+                    send(ZitadelHttpRequest.get(issuer.issuer() + "/keys"), Duration.ofSeconds(1)).text()).get("keys"))
+                    .get(0));
+            var key = new ZitadelPublicKey(jwk, (String) jwk.get("alg"), null);
+            var claims = new ZitadelJwt(clock).verify(issuer.token(ZitadelFakeUser.named("ada"), "a"),
+                    kid -> List.of(key), ZitadelJwtExpectation.any());
+            assertEquals(issuer.issuer(), claims.text("iss"));
+            assertEquals(404, send(ZitadelHttpRequest.get(issuer.issuer() + "/nothing")).status());
+        }
+
         @Test
         void signsUserServiceAndLogoutTokens() {
             var tokens = Map.of(
@@ -122,7 +136,7 @@ class IssuerTest {
         "https://app.example.com/#x,400",
         "/relative,400"
     })
-    void theFakeLoginRedirectsOnlyToSafeAddresses(String redirect, int status) {
+    void answersTheRedirectWithTheStatus(String redirect, int status) {
         assertEquals(status, authorize(redirect).status());
     }
 }
