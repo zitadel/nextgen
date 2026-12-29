@@ -20,7 +20,8 @@ public class AssertionTokenSpec
         await using var app = await App.StartAsync(options: new() { Http = faults });
         var source = app.Auth.Tokens.Assertion("robot", ZitadelFakes.Signer());
         faults.Refuse = true;
-        await Throws(ZitadelErrorCode.ServerRefused, async () => await source.TokenAsync());
+        var error = await Throws(ZitadelErrorCode.ServerRefused, async () => await source.TokenAsync());
+        Assert.Equal("invalid_grant", error.ServerError);
     }
 
     [Fact]
