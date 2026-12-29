@@ -24,7 +24,7 @@ def _error(work: Any) -> str | None:
     return None
 
 
-def test_FreshRenews() -> None:
+def test_RenewsAnExpiringTokenAndReturnsTheNewCookie() -> None:
     clock = Clock(10_000)
     source = cookie_source(clock)
     answered = {
@@ -52,8 +52,14 @@ def test_FreshRenews() -> None:
     assert [str(s) for s in opened.session.tokens.scopes] == ["orders:read"]
 
 
-@pytest.mark.parametrize(("offset", "code"), [(620, "try_again"), (690, "login_required")])
-def test_RefusedRenewalKeepsTheCookie(offset: int, code: str) -> None:
+@pytest.mark.parametrize(
+    ("offset", "code"),
+    [
+        pytest.param(620, "try_again", id="620 s later gives try_again"),
+        pytest.param(690, "login_required", id="690 s later gives login_required"),
+    ],
+)
+def test_NeverDeletesTheCookieAfterARefusalSLaterGivesTheCode(offset: int, code: str) -> None:
     clock = Clock(10_000)
     source = cookie_source(clock)
     sessions = ZitadelSessions(
@@ -63,12 +69,17 @@ def test_RefusedRenewalKeepsTheCookie(offset: int, code: str) -> None:
     clock.time += offset
     opened = sessions.open(browser(cookies))
     assert opened.session is not None
-    # The cookie is never deleted after a refusal.
     assert not any(c.startswith("__Host-zitadel-session=;") for c in opened.cookies)
-    # Nor written, also when the time of its last use is old.
     assert not opened.cookies
     assert _error(opened.session.access_token) == code
-    # Without a refresh token the login ends with its token.
+
+
+def test_EndsALoginWithoutARefreshTokenWithItsToken() -> None:
+    clock = Clock(10_000)
+    source = cookie_source(clock)
+    sessions = ZitadelSessions(
+        source=source, renewer=renewer(clock, 400, {"error": "invalid_request"}), clock=clock
+    )
     last = login(
         clock,
         tokens=ZitadelTokenSet(access_token=ZitadelAccessToken("a"), expires_at=clock.now() + 600),
@@ -78,7 +89,7 @@ def test_RefusedRenewalKeepsTheCookie(offset: int, code: str) -> None:
     assert sessions.open(browser(cookies)).session is None
 
 
-def test_RefusedRenewalEndsAStoredSession() -> None:
+def test_EndsAStoredSessionAfterARefusal() -> None:
     clock = Clock(10_000)
     store = ZitadelMemoryStore()
     source = ZitadelStoredSession(sealer=sealer(), lifetime=LIFETIME, store=store, clock=clock)
@@ -96,7 +107,7 @@ def test_RefusedRenewalEndsAStoredSession() -> None:
     assert store.read("s1") is None
 
 
-def test_SwitchTeam() -> None:
+def test_SwitchesOnlyToTheActiveTeamWithoutANewLogin() -> None:
     clock = Clock(10_000)
     sessions = ZitadelSessions(
         source=cookie_source(clock),
@@ -110,12 +121,14 @@ def test_SwitchTeam() -> None:
     assert (raised.value.code, raised.value.login_url) == ("login_required", "/auth/login?team=b")
 
 
-def test_PrincipalAndContext() -> None:
-    principal = login(Clock(10_000)).principal(ZitadelV4Dialect())
+def test_DescribesTheCaller() -> None:
+    session = login(Clock(10_000), amr=("mfa",), actor="boss")
+    principal = session.principal(ZitadelV4Dialect())
     assert (principal.kind, principal.id) == ("user", "ada")
+    assert (principal.actor, principal.amr) == ("boss", ("mfa",))
 
 
-def test_TheGrantedScopesOfASessionAreThoseOfItsPrincipal() -> None:
+def test_GivesThePrincipalTheGrantedScopes() -> None:
     clock = Clock(10_000)
     session = login(
         clock,
@@ -130,7 +143,7 @@ def test_TheGrantedScopesOfASessionAreThoseOfItsPrincipal() -> None:
     assert scopes == ["orders:read"]
 
 
-def test_AServerThatIsDownKeepsTheSessionUntilItExpires() -> None:
+def test_KeepsTheSessionWhenTheServerIsDown() -> None:
     clock = Clock(10_000)
     source = cookie_source(clock)
     sessions = ZitadelSessions(source=source, renewer=renewer(clock, 503, {}), clock=clock)
@@ -144,7 +157,7 @@ def test_AServerThatIsDownKeepsTheSessionUntilItExpires() -> None:
     assert _error(later.session.access_token) == "server_unavailable"
 
 
-def test_AStoredSessionIsRenewedOnceForParallelRequests() -> None:
+def test_RenewsAStoredSessionOnceForParallelRequestsAndSavesIt() -> None:
     clock = Clock(10_000)
     calls: list[Request] = []
     store = ZitadelMemoryStore()
@@ -169,7 +182,7 @@ def test_AStoredSessionIsRenewedOnceForParallelRequests() -> None:
     assert stored.tokens.refresh_token.reveal() == "refresh-new"
 
 
-def test_LoadDoesNotRenew() -> None:
+def test_DoesNotRenewOnLoadSoThatNoCookieIsLost() -> None:
     clock = Clock(10_000)
     calls: list[Request] = []
     source = cookie_source(clock)
@@ -182,7 +195,7 @@ def test_LoadDoesNotRenew() -> None:
     assert calls == []
 
 
-def test_TheTokenIsGivenUntilItExpiresThenTryAgain() -> None:
+def test_GivesTheTokenUntilItExpiresThenTryAgain() -> None:
     clock = Clock(10_000)
     session = login(
         clock,
@@ -193,6 +206,6 @@ def test_TheTokenIsGivenUntilItExpiresThenTryAgain() -> None:
     assert _error(session.access_token) == "try_again"
 
 
-def test_AResourceWithoutATokenNeedsALogin() -> None:
+def test_NeedsALoginForAResourceThatItHasNoTokenFor() -> None:
     session = login(Clock(10_000))
     assert _error(lambda: session.access_token_for("https://api.example.com")) == "login_required"

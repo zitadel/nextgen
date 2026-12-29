@@ -150,43 +150,73 @@ def _client(reply, credential=None):  # type: ignore[no-untyped-def]
     return client, services, sent
 
 
-def test_Parameters() -> None:
+def test_WriteTheirParameters() -> None:
     code = dict(ZitadelCodeGrant(code="c", verifier="v", redirect_url="r").parameters())
     assert code["grant_type"] == "authorization_code" and code["code_verifier"] == "v"
     refresh = ZitadelRefreshGrant(ZitadelRefreshToken("r"), resources=["https://a"])
     assert ("resource", "https://a") in list(refresh.parameters())
-    assert code_of(ZitadelRefreshGrant(None).parameters) == "login_required"
     scoped = ZitadelServiceGrant(scopes=[ZitadelScope("a"), ZitadelScope("b")])
     assert dict(scoped.parameters())["scope"] == "a b"
     signed = ZitadelAssertionGrant(signer=fake_signer(), subject="m", audience="https://i")
     assert "assertion" in dict(signed.parameters())
 
 
-def test_Send() -> None:
+def test_SendsTheClientIDTheGrantAndTheScopes() -> None:
     client, _, sent = _client(lambda r: answer({**_TOKEN, "scope": "a b"}))
-    tokens = client.request(ZitadelServiceGrant())
+    tokens = client.request(ZitadelServiceGrant(scopes=[ZitadelScope("a"), ZitadelScope("b")]))
+    form = parse_qs(sent[0].body.decode())
+    assert sent[0].method == "POST"
+    assert form["client_id"] == ["app"] and form["grant_type"] == ["client_credentials"]
+    assert form["scope"] == ["a b"]
     assert tokens.access_token.reveal() == "a" and len(tokens.scopes) == 2
-    assert sent[0].method == "POST" and b"client_id=app" in sent[0].body
+
+
+def test_IgnoresAnUnusableLifetime() -> None:
     for lifetime in [10**400, "inf", 1e300, "nan"]:
-        client, _, _ = _client(lambda r: answer({**_TOKEN, "expires_in": lifetime}))
+        client, _, _ = _client(
+            lambda r, lifetime=lifetime: answer({**_TOKEN, "expires_in": lifetime})
+        )
         assert client.request(ZitadelServiceGrant()).expires_at is None
 
 
-def test_SendRefusals() -> None:
-    for reply, code in (
-        (answer({"error": "invalid_grant"}, 400), "server_refused"),
-        (answer({}, 500), "server_unavailable"),
-        (answer({}, 429), "server_unavailable"),
-        (Response(200, body=b"x"), "server_unavailable"),
-        (answer({"access_token": "a", "token_type": "mac"}), "token_invalid"),
-        (Response(302, Headers({"location": "https://e"})), "server_unavailable"),
-    ):
-        client, _, sent = _client(lambda r, reply=reply: reply)
-        assert code_of(lambda: client.request(ZitadelServiceGrant())) == code
-        assert len(sent) == 1
+@pytest.mark.parametrize(
+    ("reply", "code"),
+    [
+        pytest.param(
+            answer({"error": "invalid_client", "error_description": "secret"}, 400),
+            "server_refused",
+            id="400 invalid_client",
+        ),
+        pytest.param(answer({}, 500), "server_unavailable", id="500"),
+        pytest.param(answer({}), "token_invalid", id="200 without a token"),
+        pytest.param(
+            answer({"error": "invalid_grant"}, 400),
+            "server_refused",
+            id="400 invalid_grant (python only)",
+        ),
+        pytest.param(answer({}, 429), "server_unavailable", id="429 (python only)"),
+        pytest.param(
+            Response(200, body=b"x"), "server_unavailable", id="200 not JSON (python only)"
+        ),
+        pytest.param(
+            answer({"access_token": "a", "token_type": "mac"}),
+            "token_invalid",
+            id="mac token (python only)",
+        ),
+        pytest.param(
+            Response(302, Headers({"location": "https://e"})),
+            "server_unavailable",
+            id="302 (python only)",
+        ),
+    ],
+)
+def test_MapsTheAnswer(reply: Response, code: str) -> None:
+    client, _, sent = _client(lambda r: reply)
+    assert code_of(lambda: client.request(ZitadelServiceGrant())) == code
+    assert len(sent) == 1
 
 
-def test_AConsentErrorKeepsItsLinkAndCauseOutOfTheMessage() -> None:
+def test_KeepsTheConsentLinkAndCauseOfAConsentRequiredAnswer() -> None:
     link = "https://id.example.com/ui/consent?id=1"
     reply = answer({"error": "consent_required", "consent_url": link, "cause": "orders"}, 403)
     client, _, _ = _client(lambda r: reply)
@@ -214,23 +244,33 @@ def _renewer(reply):  # type: ignore[no-untyped-def]
     return ZitadelTokenRenewer(client, sealer, services), held, sent
 
 
-def test_RenewRefused() -> None:
-    renewer, held, _ = _renewer(lambda r: answer({"error": "invalid_grant"}, 400))
+@pytest.mark.parametrize("error", ["invalid_grant", "invalid_request"])
+def test_TreatsTheErrorAsARefusedRenewal(error: str) -> None:
+    renewer, held, _ = _renewer(lambda r: answer({"error": error}, 400))
     assert code_of(lambda: renewer.renew(held)) == "renewal_refused"
-    renewer, held, _ = _renewer(lambda r: Response(503))
-    assert code_of(lambda: renewer.renew(held)) == "server_unavailable"
+
+
+def test_RefusesASetWithoutARefreshToken() -> None:
+    renewer, _, _ = _renewer(lambda r: answer({"error": "invalid_grant"}, 400))
     empty = ZitadelTokenSet(access_token=ZitadelAccessToken("a"))
     assert code_of(lambda: renewer.renew(empty)) == "renewal_refused"
 
 
-def test_RenewOnceForParallelCallers() -> None:
+def test_IsUnavailableNotRefusedWhenTheServerIsDown() -> None:
+    renewer, held, _ = _renewer(lambda r: Response(503))
+    assert code_of(lambda: renewer.renew(held)) == "server_unavailable"
+
+
+def test_RenewsOnceForParallelCallsAndKeepsTheResultForLateOnes() -> None:
     renewer, held, sent = _renewer(lambda r: answer({**_TOKEN, "refresh_token": "r1"}))
     with ThreadPoolExecutor(8) as pool:
         found = list(pool.map(lambda _: renewer.renew(held), range(8)))
     assert len(sent) == 1 and {t.access_token.reveal() for t in found} == {"a"}
+    late = renewer.renew(held)
+    assert late.access_token.reveal() == "a" and len(sent) == 1
 
 
-def test_RenewTwoAPIsWithOneUseRefreshTokens() -> None:
+def test_UsesTheSuccessorOfASpentTokenForAnotherResource() -> None:
     count = [0]
 
     def reply(request: Request) -> Response:
@@ -241,21 +281,14 @@ def test_RenewTwoAPIsWithOneUseRefreshTokens() -> None:
     renewer.renew(held, resource="https://a")
     renewer.renew(held, resource="https://b")
     assert b"refresh_token=r1" in sent[1].body
+    successor = ZitadelTokenSet(
+        access_token=ZitadelAccessToken("old"), refresh_token=ZitadelRefreshToken("r2")
+    )
+    renewer.renew(successor, resource="https://a")
+    assert len(sent) == 2
 
 
-def test_ADPoPTokenRequest() -> None:
-    def reply(request: Request) -> Response:
-        if len(sent) == 1:
-            return answer({"error": "use_dpop_nonce"}, 400, {"dpop-nonce": "n1"})
-        return answer({**_TOKEN, "token_type": "DPoP"})
-
-    client, _, sent = _client(reply)
-    bound = client.with_dpop(ZitadelDPoPSender(fake_signer()))
-    assert bound.request(ZitadelServiceGrant()).access_token.reveal() == "a"
-    assert len(sent) == 2 and sent[1].headers.get("dpop")
-
-
-def test_ADPoPClientNeverTakesABearerToken() -> None:
+def test_RefusesABearerAnswer() -> None:
     client, _, _ = _client(lambda r: answer(_TOKEN))
     bound = client.with_dpop(ZitadelDPoPSender(fake_signer()))
     assert code_of(lambda: bound.request(ZitadelServiceGrant())) == "proof_invalid"
@@ -289,7 +322,7 @@ _TOKEN_CALLS = [
 
 @pytest.mark.parametrize(("path", "call"), _TOKEN_CALLS)
 class TestADPoPIntrospectionAndRevocation:
-    def test_sends_a_proof(self, path, call) -> None:  # type: ignore[no-untyped-def]
+    def test_sends_a_proof_on_path(self, path, call) -> None:  # type: ignore[no-untyped-def]
         client, sent = _dpop_client(lambda r: answer({"active": True}))
         call(client)
         assert len(sent) == 1
@@ -298,7 +331,7 @@ class TestADPoPIntrospectionAndRevocation:
         assert "ath" not in claims and "nonce" not in claims
         assert sent[0].headers.get("authorization") is None
 
-    def test_tries_once_more_with_the_nonce_and_a_fresh_client_assertion(  # type: ignore[no-untyped-def]
+    def test_tries_path_once_more_with_the_nonce_and_a_fresh_client_assertion(  # type: ignore[no-untyped-def]
         self, path, call
     ) -> None:
         client, sent = _dpop_client(_ask_for_nonce)
@@ -309,7 +342,7 @@ class TestADPoPIntrospectionAndRevocation:
         call(client)
         assert len(sent) == 3
 
-    def test_tries_only_once_more(self, path, call) -> None:  # type: ignore[no-untyped-def]
+    def test_tries_path_only_once_more(self, path, call) -> None:  # type: ignore[no-untyped-def]
         client, sent = _dpop_client(
             lambda r: answer({"error": "use_dpop_nonce"}, 400, {"dpop-nonce": str(uuid.uuid4())})
         )
@@ -318,7 +351,7 @@ class TestADPoPIntrospectionAndRevocation:
         assert refused.value.server_error == "use_dpop_nonce"
         assert len(sent) == 2
 
-    def test_asks_a_server_that_lists_no_algorithm(self, path, call) -> None:  # type: ignore[no-untyped-def]
+    def test_asks_on_path_a_server_that_lists_no_algorithm(self, path, call) -> None:  # type: ignore[no-untyped-def]
         metadata = replace(_METADATA, dpop_signing_alg_values_supported=())
         sent: list[Request] = []
 
@@ -335,20 +368,20 @@ class TestADPoPIntrospectionAndRevocation:
         assert len(sent) == 1
         assert sent[0].headers.get("dpop")
 
-    def test_sends_no_proof_without_dpop(self, path, call) -> None:  # type: ignore[no-untyped-def]
+    def test_sends_no_proof_on_path_without_dpop(self, path, call) -> None:  # type: ignore[no-untyped-def]
         client, _, sent = _client(lambda r: answer({"active": True}))
         call(client)
         assert len(sent) == 1
         assert sent[0].headers.get("dpop") is None
 
 
-def test_SendSetsTheExpiryFromTheClock() -> None:
+def test_ReturnsATokenSetWithItsExpiry() -> None:
     client, services, _ = _client(lambda r: answer(_TOKEN))
     tokens = client.request(ZitadelServiceGrant())
     assert tokens.expires_at == services.clock.now() + 60
 
 
-def test_WireTokensRoundTrip() -> None:
+def test_RoundTripTheSealedForm() -> None:
     tokens = ZitadelTokenSet(
         access_token=ZitadelAccessToken("access"),
         expires_at=1_900_000_000.0,
@@ -364,7 +397,7 @@ def test_WireTokensRoundTrip() -> None:
     "body",
     [{"access_token": "a", "token_type": "DPoP"}, {"token_type": "Bearer"}],
 )
-def test_SendRefusesTheTokens(body: dict) -> None:
+def test_RefusesTheTokens(body: dict) -> None:
     client, _, _ = _client(lambda r: answer(body))
     assert code_of(lambda: client.request(ZitadelServiceGrant())) == "token_invalid"
 
@@ -380,7 +413,7 @@ def _serve_once(listener: socket.socket, body: bytes) -> None:
         connection.sendall(head.encode() + body)
 
 
-def test_SendRefusesAnAnswerOfMoreThanOneMiB() -> None:
+def test_RefusesAnAnswerOfMoreThan1MiB() -> None:
     body = json.dumps({"access_token": "a" * (1024 * 1024), "token_type": "Bearer"}).encode()
     with socket.create_server(("127.0.0.1", 0)) as listener:
         server = threading.Thread(target=_serve_once, args=(listener, body))
@@ -396,26 +429,26 @@ def test_SendRefusesAnAnswerOfMoreThanOneMiB() -> None:
         server.join(10)
 
 
-def test_IntrospectAndRevokeAnAccessTokenWithItsHint() -> None:
+def test_IntrospectsAndRevokesWithTheRightHint() -> None:
     client, _, sent = _client(lambda r: answer({"active": True}))
     assert client.introspect(ZitadelAccessToken("at")) == {"active": True}
     client.revoke(ZitadelAccessToken("at"))
     assert b"token_type_hint=access_token" in sent[-1].body
 
 
-def test_RevocationGoesThroughTheClient() -> None:
+def test_RevokesThroughTheClient() -> None:
     client, _, sent = _client(lambda r: Response(200))
     ZitadelRevocation(client).revoke(ZitadelAccessToken("at"))
     assert len(sent) == 1 and b"token_type_hint=access_token" in sent[0].body
 
 
-def test_RenewKeepsTheScopesWhenTheAnswerNamesNone() -> None:
+def test_KeepsTheScopesWhenTheAnswerNamesNone() -> None:
     renewer, held, _ = _renewer(lambda r: answer(_TOKEN))
     held = replace(held, scopes=(ZitadelScope("openid"), ZitadelScope("orders")))
     assert renewer.renew(held).scopes == held.scopes
 
 
-def test_RenewalStoresTheRecordUnderTheSharedKey() -> None:
+def test_HasTheFormAndTheKeyThatAllLibrariesShare() -> None:
     client, services, _ = _client(lambda r: answer({**_TOKEN, "refresh_token": "r1"}))
     sealer = ZitadelSealer([ZitadelSecret("s" * 32)])
     renewer = ZitadelTokenRenewer(client, sealer, services)
@@ -442,12 +475,17 @@ def test_RenewalStoresTheRecordUnderTheSharedKey() -> None:
     }
 
 
-def test_RefreshAsksForTheGivenScopes() -> None:
-    grant = ZitadelRefreshGrant(ZitadelRefreshToken("r"), scopes=[ZitadelScope("a")])
-    assert ("scope", "a") in grant.parameters()
+def test_NeedsALoginWithoutARefreshToken() -> None:
+    assert code_of(ZitadelRefreshGrant(None).parameters) == "login_required"
 
 
-def test_AssertionNeedsASignerAndASubject() -> None:
+def test_AsksForTheGivenScopes() -> None:
+    grant = ZitadelRefreshGrant(ZitadelRefreshToken("refresh-1"), scopes=[ZitadelScope("a")])
+    assert ("refresh_token", "refresh-1") in list(grant.parameters())
+    assert ("scope", "a") in list(grant.parameters())
+
+
+def test_NeedsASignerAndASubjectForAnAssertion() -> None:
     audience = "https://i"
     empty_subject = ZitadelAssertionGrant(signer=fake_signer(), subject="", audience=audience)
     assert code_of(empty_subject.parameters) == "config_invalid"
@@ -455,10 +493,17 @@ def test_AssertionNeedsASignerAndASubject() -> None:
     assert code_of(no_signer.parameters) == "config_invalid"
 
 
-def test_AssertionSignsTheSubjectAndTheAudience() -> None:
+def test_SignsTheSubjectAndTheAudienceIntoTheAssertion() -> None:
     grant = ZitadelAssertionGrant(signer=fake_signer(), subject="u", audience="https://id")
     claims = dict(ZitadelJwt.peek(dict(grant.parameters())["assertion"]))
     assert (claims["sub"], claims["aud"]) == ("u", "https://id")
+
+
+def test_RenewsOnceForTwentyParallelCallers() -> None:
+    renewer, held, sent = _renewer(lambda r: answer({**_TOKEN, "refresh_token": "r1"}))
+    with ThreadPoolExecutor(20) as pool:
+        found = list(pool.map(lambda _: renewer.renew(held), range(20)))
+    assert len(sent) == 1 and {t.access_token.reveal() for t in found} == {"a"}
 
 
 def test_RenewsEachOfTwoAPIsOnceForTwentyCallers() -> None:
@@ -475,14 +520,18 @@ def test_RenewsEachOfTwoAPIsOnceForTwentyCallers() -> None:
     assert len(found) == 20 and len(sent) == 2
 
 
-def test_ADPoPTokenRequestKeepsTheNonceForLaterCalls() -> None:
+def test_SendsAProofTakesTheNonceAndKeepsItAlsoWithAnotherCredential() -> None:
     def reply(request: Request) -> Response:
         if _proof(request).get("nonce") != "n-1":
             return answer({"error": "use_dpop_nonce"}, 400, {"dpop-nonce": "n-1"})
         return answer({**_TOKEN, "token_type": "DPoP"})
 
     client, sent = _dpop_client(reply)
-    client.request(ZitadelServiceGrant())
+    assert client.request(ZitadelServiceGrant()).access_token.reveal() == "a"
+    assert len(sent) == 2
+    claims = _proof(sent[1])
+    assert (claims["htm"], claims["htu"]) == ("POST", _METADATA.token_endpoint)
+    assert "ath" not in claims
     client.request(ZitadelServiceGrant())
     assert len(sent) == 3
     client.with_credential(ZitadelPublicCredential("app")).request(ZitadelServiceGrant())
@@ -490,7 +539,7 @@ def test_ADPoPTokenRequestKeepsTheNonceForLaterCalls() -> None:
 
 
 @pytest.mark.parametrize("algorithms", [(), ("EdDSA",)], ids=["none", "other"])
-def test_ADPoPTokenRequestAsksNoServerThatListsNoAlgorithm(algorithms: tuple[str, ...]) -> None:
+def test_AsksNoServerThatListsNoAlgorithm(algorithms: tuple[str, ...]) -> None:
     metadata = replace(_METADATA, dpop_signing_alg_values_supported=algorithms)
     sent: list[Request] = []
 
@@ -508,7 +557,7 @@ def test_ADPoPTokenRequestAsksNoServerThatListsNoAlgorithm(algorithms: tuple[str
     assert sent == []
 
 
-def test_ADPoPTokenRequestTriesOnlyOnceMore() -> None:
+def test_TriesAServerThatKeepsAskingForANonceOnlyOnceMore() -> None:
     client, sent = _dpop_client(
         lambda r: answer({"error": "use_dpop_nonce"}, 400, {"dpop-nonce": str(uuid.uuid4())})
     )

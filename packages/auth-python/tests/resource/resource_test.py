@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -160,7 +161,7 @@ class _IgnoresTheKey:
         return Headers()
 
 
-def test_ABoundTokenNeedsACheckOfItsKey() -> None:
+def test_NeedsEveryCheckerThatBindsToAgree() -> None:
     world = _World()
     header = [f"Bearer {world.token(jti='1', cnf={'jkt': 'someoneElsesKey'})}"]
     assert world.call(header, proofs=(_IgnoresTheKey(),)).status == 401
@@ -170,7 +171,7 @@ def test_ABoundTokenNeedsACheckOfItsKey() -> None:
         assert world.call(header, proofs=both).status == 401
 
 
-def test_ARoleNeedsAnActiveTeam() -> None:
+def test_RefusesARoleOfACallerWithoutAnActiveTeam() -> None:
     world = _World()
     claims = ZitadelFakeUser("ada", roles=(ZitadelRole("admin"),)).claims()
     del claims["urn:zitadel:iam:user:resourceowner:id"]
@@ -179,7 +180,7 @@ def test_ARoleNeedsAnActiveTeam() -> None:
     assert world.call(header, roles=(ZitadelRole("admin"),)).status == 403
 
 
-def test_AResourceNeedsEveryRole() -> None:
+def test_NeedsEveryRoleOfTheListInTheActiveTeam() -> None:
     world = _World()
     needs = (ZitadelRole("reader"), ZitadelRole("writer"))
     one = ZitadelFakeUser("ada", team="acme", roles=(ZitadelRole("reader"),))
@@ -189,7 +190,7 @@ def test_AResourceNeedsEveryRole() -> None:
 
 
 @pytest.mark.parametrize("header", [[], ["Bearer x.y.z"]])
-def test_EveryChallengeNamesTheScopes(header: list[str]) -> None:
+def test_NamesTheScopesInThe401Of(header: list[str]) -> None:
     response = _World().call(header, scopes=(ZitadelScope("orders:read"),))
     assert response.status == 401 and 'scope="orders:read"' in _challenge(response)
 
@@ -218,7 +219,7 @@ def _ok(request: Request, context: Any) -> Response:
     return Response(200)
 
 
-def test_DPoP() -> None:
+def test_AnswersTheDPoPCases() -> None:
     world = _World()
     sender, bound = _bound(world)
     world.issuer.claims = ZitadelFakeUser("ada").claims()
@@ -285,7 +286,7 @@ def test_DPoP() -> None:
     assert 'DPoP error="insufficient_scope", scope="x"' in _challenge(response)
 
 
-def test_DPoP_answers_429_to_a_user_with_too_many_unexpired_proofs() -> None:
+def test_Answers429ToAUserWithTooManyUnexpiredProofs() -> None:
     world = _World()
     sender, bound = _bound(world)
     proofs = (world.checker(max_proofs_per_user=1),)
@@ -297,7 +298,7 @@ def test_DPoP_answers_429_to_a_user_with_too_many_unexpired_proofs() -> None:
     assert response.headers.get("www-authenticate") is None
 
 
-def test_ADPoPNonceReachesTheClient() -> None:
+def test_AsksForANonceTakesItAndSendsTheNextOne() -> None:
     world = _World()
     sender, bound = _bound(world)
     sealer = ZitadelSealer([ZitadelSecret("0123456789abcdef0123456789abcdef")])
@@ -316,7 +317,7 @@ def test_ADPoPNonceReachesTheClient() -> None:
     assert later.status == 200 and later.headers.get("dpop-nonce")
 
 
-def test_TheDocumentOfADPoPAPI() -> None:
+def test_DescribesADPoPAPI() -> None:
     world = _World()
 
     def document(*proofs: Any) -> str:
@@ -331,7 +332,7 @@ def test_TheDocumentOfADPoPAPI() -> None:
     assert "dpop_bound_access_tokens_required" not in both
 
 
-def test_ABodyStaysReadableAfterACheck() -> None:
+def test_LeavesTheSignedBodyToTheHandlerBehindAPublicAddress() -> None:
     world = _World()
     signer = ZitadelPemSigner(_pem(), algorithm="ES256", key_id="agent")
     sender = ZitadelHttpSignatureSender(signer, clock=world.issuer.clock)
@@ -353,7 +354,7 @@ def test_ABodyStaysReadableAfterACheck() -> None:
         ((), _API, 200),
     ],
 )
-def test_ACustomListOfAudiencesReplacesTheAddress(
+def test_AnswersACustomListOfAudiencesReplacesTheAddress(
     listed: tuple[str, ...], audience: str, status: int
 ) -> None:
     world = _World()
@@ -361,7 +362,7 @@ def test_ACustomListOfAudiencesReplacesTheAddress(
     assert world.call([f"Bearer {token}"], audiences=listed).status == status
 
 
-def test_a_resource_of_another_issuer_reads_the_keys_of_that_issuer() -> None:
+def test_ReadsTheKeysOfThatIssuerAndAsksNoOther() -> None:
     named = ZitadelFakeIssuer()
     auth = ZitadelAuth(
         named.config(issuer="https://app.example.net"),
@@ -377,14 +378,14 @@ def test_a_resource_of_another_issuer_reads_the_keys_of_that_issuer() -> None:
     assert all(one.url.startswith(f"{named.issuer}/") for one in named.requests)
 
 
-def test_ABoundTokenIsAcceptedByABindingCheckerWithItsProof() -> None:
+def test_AnswersABoundTokenWithABindingCheckerAndItsProof() -> None:
     world = _World()
     sender, bound = _bound(world)
     guard = world.auth.resource(_API, proofs=(world.checker(),)).guard()
     assert wrap(guard, _ok)(_proven(sender, "DPoP", bound, _URL)).status == 200
 
 
-def test_AResourceNeedsARoleInItsOwnTeamAndAUser() -> None:
+def test_NeedsARoleInTheOwnTeamAndAUser() -> None:
     world = _World()
     member = ZitadelFakeUser("ada", team="acme")
     assert (
@@ -394,7 +395,7 @@ def test_AResourceNeedsARoleInItsOwnTeamAndAUser() -> None:
     assert world.call([f"Bearer {world.token(robot)}"], roles=(ZitadelRole("admin"),)).status == 403
 
 
-def test_AResourceAcceptsATokenWithoutAClientIdAndRefusesALogin() -> None:
+def test_AcceptsATokenWithoutAClientIdAndRefusesALogin() -> None:
     issuer = ZitadelFakeIssuer()
     auth = ZitadelAuth(
         ZitadelAuthConfig(issuer=issuer.issuer),
@@ -406,7 +407,7 @@ def test_AResourceAcceptsATokenWithoutAClientIdAndRefusesALogin() -> None:
     assert code_of(lambda: auth.logout) == "config_invalid"
 
 
-def test_ATokenForThePortlessFormOfAnAddressWithItsDefaultPort() -> None:
+def test_TakesATokenForThePortlessFormOfAnAddressWithTheDefaultPort() -> None:
     world = _World()
     guard = world.auth.resource("https://orders.example.com:443").guard()
     header = Headers({"authorization": f"Bearer {world.token()}"})
@@ -421,13 +422,15 @@ def test_ATokenForThePortlessFormOfAnAddressWithItsDefaultPort() -> None:
         ({"sid": None}, 401),
     ],
 )
-def test_AV4JwtIsAcceptedByItsClaims(claims: dict[str, Any], status: int) -> None:
+def test_AcceptsTheJWTAccessTokenOfZITADELV4ByItsClaims(
+    claims: dict[str, Any], status: int
+) -> None:
     world = _World()
     token = world.issuer.token({"aud": [_API], **claims}, {"typ": "JWT"})
     assert world.call([f"Bearer {token}"], callers=("user", "service")).status == status
 
 
-def test_AV4JwtWithoutALoginTraceIsNotTakenForAUser() -> None:
+def test_DoesNotTakeAV4JWTWithoutALoginTraceForAUser() -> None:
     world = _World()
     token = world.issuer.token(
         {"aud": [_API], "jti": "1", "sid": None, "auth_time": None}, {"typ": "JWT"}
@@ -436,16 +439,16 @@ def test_AV4JwtWithoutALoginTraceIsNotTakenForAUser() -> None:
 
 
 @pytest.mark.parametrize("value", ["Bearer a, Bearer b", "Bearer a b", "DPoP"])
-def test_AMalformedAuthorizationIsAnsweredWith400(value: str) -> None:
+def test_AnswersAMalformedAuthorizationWith400(value: str) -> None:
     assert _World().call([value]).status == 400
 
 
-def test_AnotherSchemeForNoTokenIsChallengedWithoutAnError() -> None:
+def test_TakesAnotherSchemeForNoToken() -> None:
     response = _World().call(["Basic abc"])
     assert response.status == 401 and "error" not in _challenge(response)
 
 
-def test_ACheckerThatCannotReadItsCacheAnswers503WithoutAChallenge() -> None:
+def test_Answers503WhenTheCheckCannotBeDone() -> None:
     world = _World()
     sender, bound = _bound(world)
     cache = ZitadelMemoryCache(max_entries=1, clock=world.issuer.clock)
@@ -455,3 +458,137 @@ def test_ACheckerThatCannotReadItsCacheAnswers503WithoutAChallenge() -> None:
     response = guard(_proven(sender, "DPoP", bound, _URL))
     assert response.status == 503
     assert response.headers.get("www-authenticate") is None
+
+
+def test_PublishesItsMetadata() -> None:
+    world = _World()
+    protected = world.auth.resource(_API, scopes=(ZitadelScope("a"),))
+    body = json.loads(protected.document.to_response().body)
+    assert body["resource"] == _API and body["scopes_supported"] == ["a"]
+
+
+def test_RefusesAnAddressThatIsNoResource() -> None:
+    world = _World()
+    for bad in ("http://orders.example.com", "nonsense", f"{_API}?a=1"):
+        assert code_of(lambda: world.auth.resource(bad)) == "config_invalid"
+
+
+@pytest.mark.parametrize(
+    ("claims", "header"),
+    [
+        ({"aud": "x"}, None),
+        ({"exp": 1}, None),
+        ({}, {"typ": "JWT"}),
+        ({"cnf": {"jkt": "x"}}, None),
+    ],
+    ids=["another audience", "an expired token", "an ID token", "a bound token without a checker"],
+)
+def test_RefusesAnInvalidTokenWithInvalidToken(claims: dict[str, Any], header: Any) -> None:
+    world = _World()
+    token = world.issuer.token({"aud": [_API], **claims}, header)
+    response = world.call([f"Bearer {token}"])
+    assert response.status == 401
+    assert 'error="invalid_token"' in _challenge(response)
+
+
+def test_DoesNotTakeAServiceTokenWithItsOwnUserIDForAUser() -> None:
+    world = _World()
+    token = world.issuer.token(
+        {"aud": [_API], "sub": "123", "client_id": "robot", "sid": None, "auth_time": None}
+    )
+    assert world.call([f"Bearer {token}"]).status == 403
+
+
+def test_RunsEveryProofChecker() -> None:
+    world = _World()
+    sender, _ = _bound(world)
+    unbound = world.token()
+    guard = world.auth.resource(_API, proofs=(world.checker(),)).guard()
+    response = wrap(guard, _ok)(_proven(sender, "Bearer", unbound, ""))
+    assert response.status == 401
+    assert 'DPoP error="invalid_token"' in _challenge(response)
+
+
+def test_AcceptsASignedToken() -> None:
+    world = _World()
+    response = world.call([f"Bearer {world.token()}"])
+    assert response.status == 200 and response.body == b"user-1"
+
+
+def test_ChallengesARequestWithoutAToken() -> None:
+    response = _World().call()
+    assert response.status == 401
+    assert _challenge(response) == (
+        'Bearer resource_metadata="https://orders.example.com/.well-known/oauth-protected-resource"'
+    )
+
+
+def test_RefusesATokenInTheQuery() -> None:
+    world = _World()
+    assert world.call([f"Bearer {world.token()}"], "/?access_token=x").status == 400
+
+
+def test_AsksForAMissingScope() -> None:
+    world = _World()
+    scoped = {"scopes": (ZitadelScope("orders:read"),)}
+    response = world.call([f"Bearer {world.token()}"], **scoped)
+    assert response.status == 403
+    assert 'error="insufficient_scope", scope="orders:read"' in _challenge(response)
+    granted = world.token(scope="orders:read")
+    assert world.call([f"Bearer {granted}"], **scoped).status == 200
+
+
+def test_AsksTheServerAboutAnOpaqueToken() -> None:
+    world = _World()
+    active = {
+        "active": True,
+        "iss": world.issuer.issuer,
+        "aud": [world.issuer.client_id],
+        "sub": "u",
+        "amr": ["pwd"],
+        "exp": int(world.issuer.clock.now()) + 600,
+    }
+    world.issuer.answers["/introspect"] = lambda: Response(
+        200, Headers(), json.dumps(active).encode()
+    )
+    response = world.call(["Bearer opaque"], audiences=(world.issuer.client_id,))
+    assert response.status == 200
+    assert world.issuer.requests[-1].url.endswith("/introspect")
+
+
+def test_ChecksAProofOnceWhenAllUsesTheGuardTwice() -> None:
+    world = _World()
+    sender, bound = _bound(world)
+    guard = world.auth.resource(_API, proofs=(world.checker(),)).guard()
+    both = ZitadelAllGuards(guard, ZitadelActorGuard(guard))
+    assert wrap(both, _ok)(_proven(sender, "DPoP", bound, _URL)).status == 200
+
+
+def test_RefusesTheDPoPSchemeWithTheTokenOnAnAPIWithoutAChecker() -> None:
+    world = _World()
+    sender, bound = _bound(world)
+    world.issuer.claims = ZitadelFakeUser("ada").claims()
+    unbound = world.token()
+    guard = wrap(world.auth.resource(_API).guard(), _ok)
+    for token in (bound, unbound):
+        response = guard(_proven(sender, "DPoP", token, _URL))
+        assert response.status == 401
+        assert 'Bearer error="invalid_token"' in _challenge(response)
+
+
+def test_NamesAMissingScope() -> None:
+    world = _World()
+    sender, bound = _bound(world)
+    scopes = (ZitadelScope("x"),)
+    guard = world.auth.resource(_API, proofs=(world.checker(),), scopes=scopes).guard()
+    response = wrap(guard, _ok)(_proven(sender, "DPoP", bound, _URL))
+    assert response.status == 403
+    assert 'DPoP error="insufficient_scope", scope="x"' in _challenge(response)
+
+
+def test_NamesTheScopesInThe401OfAnotherAudience() -> None:
+    world = _World()
+    token = world.token(aud="x")
+    response = world.call([f"Bearer {token}"], scopes=(ZitadelScope("orders:read"),))
+    assert response.status == 401
+    assert 'scope="orders:read"' in _challenge(response)

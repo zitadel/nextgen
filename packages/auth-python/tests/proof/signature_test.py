@@ -1,5 +1,6 @@
 import base64
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 from helpers import Clock, code_of
@@ -7,8 +8,10 @@ from helpers import Clock, code_of
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.jose.jose import ZitadelPemSigner, ZitadelPublicKey, ZitadelThumbprint
+from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.transport import Headers, Request
 from zitadel_auth.proof.dpop import public_request
+from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.proof.signature import (
     ZitadelHttpSignatureChecker,
     ZitadelHttpSignatureSender,
@@ -203,43 +206,108 @@ def _code(checker, request, claims=None):  # type: ignore[no-untyped-def]
     return None
 
 
-def test_Signature() -> None:
+def test_AcceptsASignedRequestAndLeavesItsBodyReadable() -> None:
     _, _, checker, request = _signed()
-    changed = Request(_API, "POST", request.headers, b"[]")
-    assert _code(checker, changed) == "proof_invalid"
     assert _code(checker, request) is None
-    for form in ["{}.0", "+{}", "-{}", "{}e0", " {}", '"{}"', "0x{:x}"]:
-        clock, signer, checker, request = _signed()
-        created = str(int(clock.now()))
-        headers = request.headers.copy()
-        changed = headers.get("signature-input").replace(
-            f"created={created}", f"created={form.format(int(created))}"
-        )
-        headers.set("signature-input", changed)
-        params = changed.removeprefix("sig1=")
-        names = ["@method", "@authority", "@path", "@query", "authorization", "content-digest"]
-        signed = _base(request, names, params)
-        assert signed is not None
-        headers.set("signature", f"sig1=:{base64.b64encode(signer.sign(signed)).decode()}:")
-        assert _code(checker, Request(_API, "POST", headers, request.body)) == "proof_invalid"
+    assert request.body == b"{}"
 
 
-def test_AnEmptyBodyHasADigest() -> None:
-    _, _, checker, request = _signed(b"")
+def test_AcceptsDigits() -> None:
+    _, _, checker, request = _signed()
+    assert _code(checker, request) is None
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        pytest.param("{}.0", id="a fraction"),
+        pytest.param("{}e0", id="an exponent"),
+        pytest.param("+{}", id="a sign"),
+        pytest.param("0x{:x}", id="a hex number"),
+        pytest.param('"{}"', id="a quoted number"),
+        pytest.param("-{}", id="a negative sign (python only)"),
+        pytest.param(" {}", id="a leading space (python only)"),
+    ],
+)
+def test_RefusesACreatedTimeThatIsNotDigits(form: str) -> None:
+    clock, signer, checker, request = _signed()
+    created = str(int(clock.now()))
+    headers = request.headers.copy()
+    changed = headers.get("signature-input").replace(
+        f"created={created}", f"created={form.format(int(created))}"
+    )
+    headers.set("signature-input", changed)
+    params = changed.removeprefix("sig1=")
+    names = ["@method", "@authority", "@path", "@query", "authorization", "content-digest"]
+    signed = _base(request, names, params)
+    assert signed is not None
+    headers.set("signature", f"sig1=:{base64.b64encode(signer.sign(signed)).decode()}:")
+    assert _code(checker, Request(_API, "POST", headers, request.body)) == "proof_invalid"
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH"])
+def test_SignsTheDigestOfAnEmptyMethod(method: str) -> None:
+    _, _, checker, request = _signed(b"", method=method)
     assert request.headers.get("content-digest")
+    assert _code(checker, request) is None
+
+
+def test_RefusesAStrippedDigestOfAnEmptyBody() -> None:
+    _, _, checker, request = _signed(b"")
     stripped = request.headers.copy()
     stripped.delete("content-digest")
     assert _code(checker, Request(_API, "POST", stripped)) == "proof_invalid"
 
 
-def test_ReplayProtectionIsOnByDefault() -> None:
+def test_RefusesABodyThatWasAddedToASignedRequest() -> None:
+    _, _, checker, request = _signed(b"", method="GET")
+    added = Request(_API, "POST", request.headers, b"x")
+    assert _code(checker, added) == "proof_invalid"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(None, id="removed"),
+        pytest.param(b"", id="replaced with an empty one"),
+    ],
+)
+def test_RefusesASignedRequestWhoseBodyWas(body: bytes | None) -> None:
+    _, _, checker, request = _signed(b'{"amount":1}')
+    assert _code(checker, Request(_API, "POST", request.headers, body)) == "proof_invalid"
+
+
+def test_RefusesAMultipartBody() -> None:
+    _, _, sender, checker = _pair()
+    body = b'--x\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n--x--\r\n'
+    request = sender.prove(
+        Request(_API, "POST", Headers({"content-type": "multipart/form-data; boundary=x"}), body),
+        ZitadelAccessToken("t"),
+    )
+    assert _code(checker, request) == "proof_invalid"
+
+
+def test_RefusesARepeatedRequestWithoutAConfiguredReplayGuard() -> None:
     _, _, checker, request = _signed()
-    assert _code(checker, request) is None and _code(checker, request) == "proof_repeated"
-    _, _, open_checker, request = _signed(replay=False)
-    assert _code(open_checker, request) is None and _code(open_checker, request) is None
+    assert _code(checker, request) is None
+    assert _code(checker, request) == "proof_repeated"
 
 
-def test_AReplayAtTheLastMomentIsRefused() -> None:
+def test_AcceptsARepeatedRequestWhenTheReplayCheckIsOff() -> None:
+    _, _, checker, request = _signed(replay=False)
+    assert _code(checker, request) is None
+    assert _code(checker, request) is None
+
+
+def test_AcceptsTwoEqualRequestsOfTheSameSecond() -> None:
+    clock, signer, sender, checker = _pair()
+    first = sender.prove(Request(_API, "POST", body=b"{}"), ZitadelAccessToken("t"))
+    second = sender.prove(Request(_API, "POST", body=b"{}"), ZitadelAccessToken("t"))
+    assert _code(checker, first) is None
+    assert _code(checker, second) is None
+
+
+def test_RemembersASignatureUntilAfterTheEndOfItsWindow() -> None:
     clock, _, checker, request = _signed()
     clock.advance(-60)
     assert _code(checker, request) is None
@@ -249,7 +317,19 @@ def test_AReplayAtTheLastMomentIsRefused() -> None:
     assert _code(checker, request) == "proof_invalid"
 
 
-def test_ASecondFormOfTheSignatureIsStillAReplay() -> None:
+def test_RefusesASignatureThatWasUsedBefore() -> None:
+    _, _, checker, request = _signed(replay=ZitadelReplayGuard(ZitadelMemoryCache()))
+    assert _code(checker, request) is None
+    assert _code(checker, request) == "proof_repeated"
+
+
+def test_RefusesAnOldSignature() -> None:
+    clock, _, checker, request = _signed()
+    clock.advance(100)
+    assert _code(checker, request) == "proof_invalid"
+
+
+def test_RefusesAUsedRequestThatHasTheSecondFormOfItsSignature() -> None:
     _, _, checker, request = _signed()
     checker.check(request, {})
     raw = base64.b64decode(request.headers.get("signature").split(":")[1])
@@ -260,12 +340,12 @@ def test_ASecondFormOfTheSignatureIsStillAReplay() -> None:
     assert _code(checker, Request(_API, "POST", headers, request.body)) == "proof_repeated"
 
 
-def test_ABoundTokenNeedsTheKeyOfTheSignature() -> None:
+def test_AcceptsABoundTokenOnlyFromTheKeyThatItIsBoundTo() -> None:
     _, signer, checker, request = _signed()
-    wrong = {"cnf": {"jkt": "x"}}
-    assert _code(checker, request, wrong) == "proof_invalid"
-    bound = {"cnf": {"jkt": ZitadelThumbprint.of(signer.public_key())}}
-    assert _code(checker, request, bound) is None
+    jkt = ZitadelThumbprint.of(signer.public_key())
+    assert _code(checker, request, {"cnf": {"jkt": jkt}}) is None
+    for cnf in [{"jkt": "x"}, {"x5t#S256": jkt}, {}]:
+        assert _code(checker, request, {"cnf": cnf}) == "proof_invalid"
 
 
 def _pair() -> tuple[
@@ -278,82 +358,69 @@ def _pair() -> tuple[
     return clock, signer, sender, checker
 
 
-def test_AddedBodyIsRefused() -> None:
-    _, _, checker, request = _signed(b"", method="GET")
-    added = Request(_API, "POST", request.headers, b"x")
-    assert _code(checker, added) == "proof_invalid"
-
-
-def test_ASignedBodyThatIsRemovedOrEmptiedIsRefused() -> None:
-    _, _, checker, request = _signed(b'{"amount":1}')
-    assert _code(checker, Request(_API, "POST", request.headers)) == "proof_invalid"
-
-
-def test_AMultipartBodyIsRefused() -> None:
-    _, _, sender, checker = _pair()
-    body = b'--x\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n--x--\r\n'
-    request = sender.prove(
-        Request(_API, "POST", Headers({"content-type": "multipart/form-data; boundary=x"}), body),
-        ZitadelAccessToken("t"),
-    )
-    assert _code(checker, request) == "proof_invalid"
-
-
-def test_TwoEqualRequestsOfTheSameSecondAreBothAccepted() -> None:
-    clock, signer, sender, checker = _pair()
-    first = sender.prove(Request(_API, "POST", body=b"{}"), ZitadelAccessToken("t"))
-    second = sender.prove(Request(_API, "POST", body=b"{}"), ZitadelAccessToken("t"))
-    assert _code(checker, first) is None
-    assert _code(checker, second) is None
-
-
-def test_ARequestWithoutABodyIsAccepted() -> None:
-    _, _, checker, request = _signed(b"", method="GET")
-    assert _code(checker, request) is None
-
-
-def test_ANeedsAKey() -> None:
+def test_NeedsAKey() -> None:
     assert code_of(lambda: ZitadelHttpSignatureChecker([])) == "config_invalid"
 
 
-def test_ABodyOverOneMebibyteIsNotSigned() -> None:
+def test_RefusesABodyOver1MiB() -> None:
     _, _, sender, _ = _pair()
     big = Request(_API, "POST", body=b"x" * ((1 << 20) + 1))
     assert code_of(lambda: sender.prove(big, ZitadelAccessToken("t"))) == "proof_invalid"
 
 
-def test_ASignatureMayCoverThirtyTwoNames() -> None:
+def _signed_over(names: list[str], headers: dict[str, str]) -> tuple[Any, Request]:
     _, signer, checker, request = _signed()
-    names = [
-        "@method",
-        "@authority",
-        "@path",
-        "@query",
-        "authorization",
-        "content-digest",
-    ] + [f"x-{index}" for index in range(26)]
-    for index in range(26):
-        request.headers.set(f"x-{index}", "1")
+    for name, value in headers.items():
+        request.headers.set(name, value)
+    covered = ["@method", "@authority", "@path", "@query", "authorization", "content-digest", *names]
     params = request.headers.get("signature-input").removeprefix("sig1=")
-    params = "(" + " ".join(f'"{name}"' for name in names) + ")" + params[params.index(")") + 1 :]
-    covered = _base(request, names, params)
-    assert covered is not None
+    params = "(" + " ".join(f'"{name}"' for name in covered) + ")" + params[params.index(")") + 1 :]
+    signed = _base(request, covered, params) or b""
     request.headers.set("signature-input", f"sig1={params}")
-    request.headers.set("signature", f"sig1=:{base64.b64encode(signer.sign(covered)).decode()}:")
+    request.headers.set("signature", f"sig1=:{base64.b64encode(signer.sign(signed)).decode()}:")
+    return checker, request
+
+
+def test_Accepts32CoveredNames() -> None:
+    names = [f"x-{index}" for index in range(26)]
+    checker, request = _signed_over(names, {name: "1" for name in names})
     assert _code(checker, request) is None
 
 
-def test_ASignedRequestOverTheLimitOfSigningIsRefused() -> None:
+@pytest.mark.parametrize(
+    ("names", "headers"),
+    [
+        pytest.param(["@method"], {}, id="a name twice"),
+        pytest.param(["Content-Digest"], {}, id="a name twice in another case"),
+        pytest.param(
+            [f"x-{index}" for index in range(27)],
+            {f"x-{index}": "1" for index in range(27)},
+            id="33 names",
+        ),
+        pytest.param(["x-big"], {"x-big": "a" * 65_536}, id="more than 64 KiB"),
+    ],
+)
+def test_RefusesASignatureOver(names: list[str], headers: dict[str, str]) -> None:
+    checker, request = _signed_over(names, headers)
+    assert _code(checker, request) == "proof_invalid"
+
+
+def test_DoesNotSignMoreThan64KiB() -> None:
     _, _, sender, _ = _pair()
     long = Request(f"https://api.example.com/{'a' * 65_536}")
     assert code_of(lambda: sender.prove(long, ZitadelAccessToken("t"))) == "credential_failed"
 
 
-def test_ASignedAddressWithoutItsDefaultPortIsSigned() -> None:
+def test_SignsAConfiguredAddressWithoutItsDefaultPort() -> None:
     _, _, checker, request = _signed()
     moved = Request("http://internal:8080/orders", request.method, request.headers, request.body)
     seen = public_request(moved, "https://api.example.com:443")
     assert _code(checker, seen) is None
+
+
+def test_AcceptsARequestWithoutABody() -> None:
+    _, _, checker, request = _signed(b"", method="GET")
+    assert _code(checker, request) is None
 
 
 def _another_token(request: Request) -> Request:
@@ -369,6 +436,7 @@ def _without_signature(request: Request) -> Request:
 
 
 _CHANGES: dict[str, Callable[[Request], Request]] = {
+    "another body": lambda r: Request(_API, r.method, r.headers, b"[]"),
     "another method": lambda r: Request(_API, "PUT", r.headers, r.body),
     "another address": lambda r: Request(
         "https://api.example.com/other?a=1", r.method, r.headers, r.body
@@ -379,6 +447,6 @@ _CHANGES: dict[str, Callable[[Request], Request]] = {
 
 
 @pytest.mark.parametrize("name", list(_CHANGES))
-def test_ASignedRequestIsRefusedWhenItChanges(name: str) -> None:
+def test_RefusesAChangedRequest(name: str) -> None:
     _, _, checker, request = _signed()
     assert _code(checker, _CHANGES[name](request)) == "proof_invalid"
