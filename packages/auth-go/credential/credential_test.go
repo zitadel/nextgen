@@ -96,6 +96,30 @@ func TestUsesTheClientIDAndTheIssuerOfTheRequest(t *testing.T) {
 	}
 }
 
+func TestSignsAnAssertionForTheServer(t *testing.T) {
+	t.Parallel()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, _ := jose.FromCryptoSigner(key, jose.ES256, "k")
+	c, err := credential.NewSignedCredential(signer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := c.Authenticate(t.Context(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := jose.Parse(r.Form.Get("client_assertion"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token.Claims.String("iss") != "app" || token.Claims.String("sub") != "app" || token.Claims.String("aud") != "https://id.example.com" {
+		t.Fatal(token.Claims)
+	}
+}
+
 func TestTheAssertionVerifies(t *testing.T) {
 	t.Parallel()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
