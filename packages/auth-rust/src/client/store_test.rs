@@ -26,6 +26,17 @@ mod memory_token_store {
     }
 
     #[tokio::test]
+    async fn gives_a_value_once_and_not_after_its_life() {
+        let (store, clock) = store();
+        store.put("a", value(), Some(Duration::from_secs(10))).await.unwrap();
+        assert_eq!(store.take("a").await.unwrap(), Some(value()));
+        assert_eq!(store.take("a").await.unwrap(), None);
+        store.put("b", value(), Some(Duration::from_secs(10))).await.unwrap();
+        clock.advance(Duration::from_secs(10));
+        assert_eq!(store.get("b").await.unwrap(), None);
+    }
+
+    #[tokio::test]
     async fn a_value_without_time_is_gone() {
         let (store, _) = store();
         store
@@ -69,7 +80,7 @@ mod memory_token_store {
     }
 
     #[tokio::test]
-    async fn the_oldest_record_of_a_user_is_dropped_at_the_limit_of_the_user() {
+    async fn drops_the_oldest_record_of_a_user_at_the_limit_of_the_user() {
         let store = filled().await;
         owned(&store, "k100").await;
         assert!(!has(&store, "k0").await);
@@ -78,14 +89,14 @@ mod memory_token_store {
     }
 
     #[tokio::test]
-    async fn nothing_is_dropped_when_a_record_is_written_again() {
+    async fn drops_nothing_when_a_record_is_written_again() {
         let store = filled().await;
         owned(&store, "k99").await;
         assert!(has(&store, "k0").await);
     }
 
     #[tokio::test]
-    async fn a_taken_record_frees_its_place() {
+    async fn frees_the_place_of_a_taken_record() {
         let store = filled().await;
         store.take("k50").await.unwrap();
         owned(&store, "k100").await;
@@ -93,7 +104,7 @@ mod memory_token_store {
     }
 
     #[tokio::test]
-    async fn the_oldest_record_is_dropped_at_the_total_limit() {
+    async fn drops_the_oldest_record_at_the_total_limit() {
         let (store, _) = store();
         for index in 0..=100_000 {
             store
