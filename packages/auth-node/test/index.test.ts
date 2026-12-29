@@ -340,6 +340,7 @@ describe("the node section of the shared names", () => {
         "ZitadelRegisteredClient",
         "ZitadelRegistration",
         "ZitadelTokenStore",
+        "ZitadelTokenStoreOptions",
       ],
       "client/testkit": ["ZitadelContractCase", "registrationContract", "tokenStoreContract"],
       config: [
