@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go.zitadel.com/auth/proof"
 	"io"
@@ -21,6 +22,7 @@ import (
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/permission"
@@ -174,7 +176,7 @@ func TestDiscoveryOfTheDecisionPoint(t *testing.T) {
 	t.Parallel()
 	// The well-known part goes between the host and the path of the issuer
 	// (AuthZEN 1.0, section 9.2).
-	for _, path := range []string{"", "/tenant1", "/tenant1/"} {
+	for _, path := range []string{"", "/", "/tenant1", "/tenant1/"} {
 		discovers(t, path)
 	}
 }
@@ -274,4 +276,164 @@ func TestABoundTokenGoesWithAProof(t *testing.T) {
 	if err != nil || !got[0].Allowed || authorization != "DPoP at" || signed == "" {
 		t.Fatal(got, err, authorization, signed)
 	}
+}
+
+func TestEvaluateOneQuestionUsesTheSingularPath(t *testing.T) {
+	t.Parallel()
+	p := newPDP(t)
+	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url})
+	got, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a")})
+	if err != nil || !got[0].Allowed || p.paths[0] != "/access/v1/evaluation" {
+		t.Fatal(got, err, p.paths)
+	}
+}
+
+func TestEvaluateTakesAYesAndThenANoAsARefusalOfTheRest(t *testing.T) {
+	t.Parallel()
+	p := newPDP(t)
+	p.response = `{"evaluations":[{"decision":true},{"decision":false}]}`
+	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url})
+	got, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a"), question("b"), question("c")})
+	if err != nil || !got[0].Allowed || got[1].Allowed || got[2].Allowed {
+		t.Fatal(got, err)
+	}
+}
+
+func TestEvaluateFailsOnAnythingButABooleanDecision(t *testing.T) {
+	t.Parallel()
+	p := newPDP(t)
+	p.response = `{"evaluations":[{"decision":"true"},{"decision":true}]}`
+	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url})
+	got, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a"), question("b")})
+	if err == nil || got[0].Allowed || got[1].Allowed {
+		t.Fatal(got, err)
+	}
+}
+
+func TestEvaluateRefusesAnAnswerThatIsNoEvaluations(t *testing.T) {
+	t.Parallel()
+	for name, response := range map[string]string{
+		"an empty list": `{"evaluations":[]}`,
+		"a text":        `x`,
+	} {
+		p := newPDP(t)
+		p.response = response
+		d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url})
+		got, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a"), question("b")})
+		if err == nil || got[0].Allowed || got[1].Allowed {
+			t.Error(name, got, err)
+		}
+	}
+}
+
+func TestEvaluateRefusesALongerAnswerThanTheQuestions(t *testing.T) {
+	t.Parallel()
+	for name, response := range map[string]string{
+		"true, true, false": `{"evaluations":[{"decision":true},{"decision":true},{"decision":false}]}`,
+		"true, true, true":  `{"evaluations":[{"decision":true},{"decision":true},{"decision":true}]}`,
+	} {
+		p := newPDP(t)
+		p.response = response
+		d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url})
+		got, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a"), question("b")})
+		if err == nil || got[0].Allowed || got[1].Allowed {
+			t.Error(name, got, err)
+		}
+	}
+}
+
+func TestEvaluateFailsClosedOnAStatusOfTwoHundredAndOneAndOnAText(t *testing.T) {
+	t.Parallel()
+	p := newPDP(t)
+	p.status = 201
+	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url})
+	if got, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a")}); err == nil || got[0].Allowed {
+		t.Error("status 201", got, err)
+	}
+	p = newPDP(t)
+	p.response = `{"decision":"true"}`
+	d = decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url})
+	if got, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a")}); err == nil || got[0].Allowed {
+		t.Error("a text as the decision", got, err)
+	}
+}
+
+func TestDecideRefusesAQuestionWithoutAnObject(t *testing.T) {
+	t.Parallel()
+	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: newPDP(t).url})
+	q := permission.ZitadelQuestion{Principal: testPrincipal(t), Subject: permission.Action("read")}
+	if _, err := d.Decide(t.Context(), []permission.ZitadelQuestion{q}); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestTheEndpointMustBeHTTPS(t *testing.T) {
+	t.Parallel()
+	a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, address := range []string{"http://pdp.example", "http://localhost:x@evil.example.com", "https://a@pdp.example"} {
+		if _, err := authzen.New(a, authzen.ZitadelAuthZenConfig{Endpoint: address}); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error(address, err)
+		}
+	}
+}
+
+func TestAnUnreachableDecisionPointAllowsNothing(t *testing.T) {
+	t.Parallel()
+	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: "http://127.0.0.1:1"})
+	got, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a")})
+	if err == nil || got[0].Allowed {
+		t.Fatal(got, err)
+	}
+}
+
+func TestDiscoveryRefusesBadMetadata(t *testing.T) {
+	t.Parallel()
+	for name, document := range map[string]func(issuer string) string{
+		"other policy decision point": func(string) string {
+			return `{"policy_decision_point":"https://other.example","access_evaluation_endpoint":"https://a.example/x"}`
+		},
+		"no endpoint": func(issuer string) string {
+			return fmt.Sprintf(`{"policy_decision_point":%q}`, issuer)
+		},
+		"plain http endpoint": func(issuer string) string {
+			return fmt.Sprintf(`{"policy_decision_point":%q,"access_evaluation_endpoint":"http://pdp.example"}`, issuer)
+		},
+	} {
+		d := discoveryWith(t, document)
+		if _, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a")}); err == nil {
+			t.Error(name, err)
+		}
+	}
+}
+
+// discoveryWith serves an application whose decision point publishes the document.
+func discoveryWith(t *testing.T, document func(issuer string) string) *authzen.ZitadelAuthZenDecider {
+	t.Helper()
+	var issuer string
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/authzen-configuration":
+			_, _ = io.WriteString(w, document(issuer))
+		case "/.well-known/openid-configuration":
+			_, _ = fmt.Fprintf(w, `{"issuer":%q,"token_endpoint":%q}`, issuer, issuer+"/token")
+		case "/token":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"access_token":"t","token_type":"Bearer","expires_in":60}`)
+		}
+	}))
+	t.Cleanup(web.Close)
+	issuer = web.URL
+	secret, _ := credential.NewSecret("secret")
+	a, err := auth.New(config.ZitadelAuthConfig{Issuer: identifier.ZitadelIssuer(issuer), ClientID: "c", ClientSecret: secret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := authzen.New(a, authzen.ZitadelAuthZenConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
 }
