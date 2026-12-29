@@ -21,12 +21,12 @@ mod parse_return_to {
     }
 
     #[test]
-    fn path_with_query_and_fragment() {
+    fn keeps_a_path_with_its_query_and_fragment() {
         check("/orders?x=1#y", "/orders?x=1#y");
     }
 
     #[test]
-    fn own_origin() {
+    fn keeps_only_the_path_of_an_address_of_its_own_origin() {
         check("https://app.example.com/a", "/a");
     }
 
@@ -159,7 +159,7 @@ mod attempt_cookie {
     }
 
     #[test]
-    fn the_cookie_is_protected() {
+    fn is_a_protected_cookie_with_the_host_prefix() {
         let cookie = written();
 
         let text = cookie.to_str().unwrap();
@@ -168,7 +168,7 @@ mod attempt_cookie {
     }
 
     #[test]
-    fn the_newest_five_are_kept() {
+    fn keeps_the_newest_five_attempts() {
         let found = jar().read(&request(value(&written())), 1000);
 
         assert_eq!(found.len(), 5);
@@ -176,14 +176,14 @@ mod attempt_cookie {
     }
 
     #[test]
-    fn old_attempts_end() {
+    fn forgets_an_attempt_after_ten_minutes() {
         let found = jar().read(&request(value(&written())), 1000 + 11 * 60);
 
         assert!(found.is_empty());
     }
 
     #[test]
-    fn no_attempt_clears_the_cookie() {
+    fn clears_the_cookie_for_an_empty_list() {
         let cleared = jar().write(&[]).unwrap();
 
         assert!(cleared.to_str().unwrap().contains("Max-Age=0"));
@@ -344,7 +344,7 @@ mod node_parity {
     use serde_json::json;
 
     #[test]
-    fn the_assurance_is_written_in_the_form_of_the_other_libraries() {
+    fn writes_the_assurance_in_the_form_that_all_libraries_share() {
         let mut one = attempt(0);
         one.assurance = Some(
             Assurance::new()
@@ -367,7 +367,7 @@ mod node_parity {
     }
 
     #[test]
-    fn a_double_slash_next_names_no_other_host() {
+    fn never_names_another_host_in_next() {
         let request: http::Uri = "https://app.example.com//evil.example".parse().unwrap();
 
         let page = login_page_url("/login", &request, &ZitadelSignInOptions::new());
