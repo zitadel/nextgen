@@ -201,7 +201,8 @@ public class DialectTest
 
     public static TheoryData<int, string> Roles => Support.Rows(RolesData["cases"]!.AsArray());
 
-    [Theory, MemberData(nameof(Roles))]
+    [Theory]
+    [MemberData(nameof(Roles))]
     public void RoleVectors(int index, string name)
     {
         var one = RolesData["cases"]!.AsArray()[index]!;
@@ -213,6 +214,16 @@ public class DialectTest
         foreach (var (role, teams) in want)
             foreach (var team in teams.Texts())
                 Assert.True(principal.HasRole(ZitadelRole.From(role), ZitadelTeamId.From(team)), $"{name}: {role} in {team}");
+    }
+
+    [Theory]
+    [MemberData(nameof(Roles))]
+    public void NameHasNoOtherRole(int index, string name)
+    {
+        var one = RolesData["cases"]!.AsArray()[index]!;
+        IZitadelDialect dialect = one["dialect"].Text() == "v5" ? new ZitadelV5Dialect() : new ZitadelV4Dialect();
+        var principal = dialect.Principal(new ZitadelClaims(one["claims"].Element()));
+        var want = one["roles"] as JsonObject ?? [];
         var teamsSeen = want.SelectMany(r => r.Value.Texts()).Append(one["team"]?.GetValue<string>()).Where(t => !string.IsNullOrEmpty(t)).Distinct();
         foreach (var team in teamsSeen)
             Assert.Equal(want.Where(r => r.Value.Texts().Contains(team!)).Select(r => r.Key).Order(StringComparer.Ordinal),
@@ -227,7 +238,7 @@ public class DialectTest
     private static string[] Text(IReadOnlyList<ZitadelScope> scopes) => [.. scopes.Select(s => s.Value)];
 
     [Fact]
-    public void V4Principal()
+    public void ReadsRolesWithTheirOrganizations()
     {
         var principal = Read(V4, """{"sub":"u","auth_time":10,"scope":"a b","act":{"sub":"boss"},"urn:zitadel:iam:user:resourceowner:id":"t1","urn:zitadel:iam:org:project:roles":{"admin":{"t2":"x"}}}""");
         var admin = ZitadelRole.From("admin");
@@ -238,32 +249,42 @@ public class DialectTest
         Assert.True(principal.HasScope(ZitadelScope.From("b")));
         Assert.False(principal.Holds(admin));
         Assert.True(principal.WithTeam(t2).Holds(admin));
+    }
+
+    [Fact]
+    public void ReadsNoRoleOfAnotherProjectAndKeepsTheTokenOutOfTheJson()
+    {
         var other = Read(V4, """{"sub":"u","urn:zitadel:iam:org:project:999:roles":{"owner":{"t1":"x"}}}""", ZitadelAccessToken.From("secret-token"));
         Assert.False(other.HasRole(ZitadelRole.From("owner")));
         Assert.DoesNotContain("secret-token", System.Text.Json.JsonSerializer.Serialize(other.Token), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ServiceIsNeverTakenForAUser()
+    public void KnowsAServiceTokenAndRefusesATokenWithoutASubject()
     {
         Assert.Equal(ZitadelPrincipalKind.Service, Read(V4, """{"sub":"s","client_id":"s"}""").Kind);
         Support.Code("token_invalid", () => Read(V4, "{}"));
-        Assert.Equal(ZitadelPrincipalKind.Service, Read(V4, """{"sub":"job","client_id":"job","auth_time":1}""").Kind);
-        Assert.Equal(ZitadelPrincipalKind.Service, Read(V4, """{"sub":"123","client_id":"job"}""").Kind);
     }
 
+    [Theory]
+    [InlineData("""{"sub":"job","client_id":"job","auth_time":1}""")]
+    [InlineData("""{"sub":"123","client_id":"job"}""")]
+    public void TakesTheClaimsForAService(string claims) => Assert.Equal(ZitadelPrincipalKind.Service, Read(V4, claims).Kind);
+
     [Fact]
-    public void Scopes()
+    public void BuildsTheScopesOfATeamAProviderAndAProject()
     {
         var scopes = Text(V4.Scopes(ZitadelTeamId.From("t"), ZitadelIdpId.From("i"), [ZitadelProjectId.From("p")]));
         Assert.Contains("urn:zitadel:iam:org:id:t", scopes);
         Assert.Contains("urn:zitadel:iam:org:idp:id:i", scopes);
         Assert.Contains("urn:zitadel:iam:org:project:id:p:aud", scopes);
-        Assert.Empty(new ZitadelV5Dialect().Scopes(null, null, []));
     }
 
     [Fact]
-    public void V5Principal()
+    public void AddsNoScopeOnV5WithoutATeam() => Assert.Empty(new ZitadelV5Dialect().Scopes(null, null, []));
+
+    [Fact]
+    public void UsesTeamClaimsAndScopes()
     {
         var v5 = new ZitadelV5Dialect();
         Assert.Equal(["team:t"], Text(v5.Scopes(ZitadelTeamId.From("t"), null, [])));
@@ -271,24 +292,27 @@ public class DialectTest
     }
 
     [Fact]
-    public async Task Expectation()
+    public void NeedsAnIssuerAndAnAudience()
     {
         var issuer = ZitadelIssuer.From("https://i.example");
         Support.Field("expectation", () => { new ZitadelExpectation(issuer, []).Check(); return null; });
         new ZitadelExpectation(issuer, [ZitadelAudience.From("a")]).Check();
+    }
+
+    [Theory]
+    [InlineData("""{"iss":"i","aud":"a"}""", true)]
+    [InlineData("""{"iss":"i","aud":["x","a"]}""", true)]
+    [InlineData("""{"iss":"i","aud":"a/"}""", false)]
+    [InlineData("""{"iss":"i/","aud":"a"}""", false)]
+    [InlineData("""{"iss":"i"}""", false)]
+    public async Task MatchesTheClaimsAndTheAnswer(string claims, bool accepted)
+    {
         var signer = ZitadelFakes.Signer();
-        foreach (var (claims, accepted) in new[]
-        {
-            ("""{"iss":"i","aud":"a"}""", true), ("""{"iss":"i","aud":["x","a"]}""", true),
-            ("""{"iss":"i","aud":"a/"}""", false), ("""{"iss":"i/","aud":"a"}""", false), ("""{"iss":"i"}""", false),
-        })
-        {
-            var made = JsonNode.Parse(claims)!.AsObject();
-            made["exp"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60;
-            var token = await new ZitadelJwt().SignAsync(made, signer, cancellationToken: TestContext.Current.CancellationToken);
-            var error = await Record.ExceptionAsync(() => new ZitadelJwt().VerifyAsync(token, _ => new([signer.PublicKey()]), new ZitadelJwtExpectation("i", ["a"])));
-            Assert.True(accepted == (error is null), claims);
-        }
+        var made = JsonNode.Parse(claims)!.AsObject();
+        made["exp"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60;
+        var token = await new ZitadelJwt().SignAsync(made, signer, cancellationToken: TestContext.Current.CancellationToken);
+        var error = await Record.ExceptionAsync(() => new ZitadelJwt().VerifyAsync(token, _ => new([signer.PublicKey()]), new ZitadelJwtExpectation("i", ["a"])));
+        Assert.True(accepted == (error is null), claims);
     }
 
     [Theory]
@@ -297,12 +321,13 @@ public class DialectTest
     [InlineData("""{"sub":"1","client_id":"2"}""", ZitadelPrincipalKind.Service)]
     [InlineData("""{"sub":"job","client_id":"job","aud":["job"]}""", ZitadelPrincipalKind.Service)]
     [InlineData("""{"sub":"1","aud":["7"]}""", ZitadelPrincipalKind.Service)]
-    public void ASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience(string claims, ZitadelPrincipalKind kind) =>
+    public void ReadsASignedTokenOfTheRightKind(string claims, ZitadelPrincipalKind kind) =>
         Assert.Equal(kind, Read(V4, claims).Kind);
 
     [Theory]
     [InlineData("""{"sub":"3","client_id":"job","username":"job","amr":["pwd"],"auth_time":1700000000}""", ZitadelPrincipalKind.Service)]
     [InlineData("""{"sub":"1","client_id":"2@shop","username":"ada","amr":["pwd"],"auth_time":1700000000}""", ZitadelPrincipalKind.User)]
     [InlineData("""{"sub":"1","client_id":"ada","username":"ada","sid":"s"}""", ZitadelPrincipalKind.User)]
-    public void AnIntrospectedMachineIsNotAUser(string claims, ZitadelPrincipalKind kind) => Assert.Equal(kind, Read(V4, claims).Kind);
+    [InlineData("""{"sub":"job","client_id":"job","sid":"s"}""", ZitadelPrincipalKind.Service)]
+    public void ReadsAnIntrospectedToken(string claims, ZitadelPrincipalKind kind) => Assert.Equal(kind, Read(V4, claims).Kind);
 }
