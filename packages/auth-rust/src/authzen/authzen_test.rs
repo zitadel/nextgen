@@ -18,6 +18,7 @@ struct State {
     status: u16,
     no_batch: bool,
     response: Option<String>,
+    metadata: Option<String>,
 }
 
 /// A login server and a decision point in one transport.
@@ -58,6 +59,9 @@ impl Engine {
         let origin = parsed.origin().ascii_serialization();
         let path = parsed.path().trim_end_matches('/');
         if url == format!("{origin}/.well-known/authzen-configuration{path}") {
+            if let Some(document) = self.state.lock().unwrap().metadata.clone() {
+                return Some(document);
+            }
             let one = format!("{PDP}/access/v1/evaluation");
             let document = json!({
                 "policy_decision_point": self.issuer,
@@ -249,6 +253,11 @@ mod evaluate_fails_closed {
     }
 
     #[tokio::test]
+    async fn on_a_text_decision() {
+        assert!(ask(200, Some(r#"{"decision":"true"}"#)).await.is_err());
+    }
+
+    #[tokio::test]
     async fn on_no_json() {
         assert!(ask(200, Some("yes")).await.is_err());
     }
@@ -310,6 +319,40 @@ mod decide_asks_for_every_answer_and_finds_the_decision_point {
     }
 
     #[tokio::test]
+    async fn a_yes_then_a_no_refuses_the_rest() {
+        let engine = answering(r#"{"evaluations":[{"decision":true},{"decision":false}]}"#);
+        let three = [question("a"), question("b"), question("c")];
+        let got = decider(&engine)
+            .ask_evaluations(&three, true)
+            .await
+            .unwrap();
+        assert_eq!(allowed(&got), [true, false, false]);
+    }
+
+    #[tokio::test]
+    async fn fails_on_an_empty_list_of_answers() {
+        let engine = answering(r#"{"evaluations":[]}"#);
+        assert!(
+            decider(&engine)
+                .ask_evaluations(&two(), true)
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn refuses_a_question_without_an_object() {
+        let claims = serde_json::from_value(json!({"sub": "ada"})).unwrap();
+        let principal =
+            crate::dialect::ZitadelDialect::principal(&crate::dialect::ZitadelV4Dialect, &claims)
+                .unwrap();
+        let bare = ZitadelQuestion::new(principal, ZitadelAction::new("read"));
+        let engine = answering(r#"{"decision":true}"#);
+        let error = decider(&engine).decide(&[bare]).await.unwrap_err();
+        assert_eq!(error.code().as_str(), "config_invalid");
+    }
+
+    #[tokio::test]
     async fn refuses_more_answers_than_questions() {
         let engine = answering(
             r#"{"evaluations":[{"decision":true},{"decision":true},{"decision":false}]}"#,
@@ -341,6 +384,64 @@ mod discovery_of_the_decision_point {
         let found = builder(&engine).build().unwrap();
         let got = found.ask_evaluations(&[question("a")], true).await;
         allowed(&got.unwrap())
+    }
+
+    #[tokio::test]
+    async fn refuses_metadata_of_another_decision_point() {
+        let engine = engine();
+        engine.set(|s| {
+            s.metadata = Some(
+                json!({
+                    "policy_decision_point": "https://other.test",
+                    "access_evaluation_endpoint": "https://pdp.test/access/v1/evaluation",
+                })
+                .to_string(),
+            );
+        });
+        let found = builder(&engine).build().unwrap();
+        let error = found
+            .ask_evaluations(&[question("a")], true)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "config_invalid");
+        assert_eq!(engine.paths(), Vec::<String>::new());
+    }
+
+    #[tokio::test]
+    async fn refuses_metadata_without_an_endpoint() {
+        let engine = engine();
+        engine.set(|s| {
+            s.metadata =
+                Some(json!({"policy_decision_point": ZitadelFakeIssuer::ISSUER}).to_string());
+        });
+        let found = builder(&engine).build().unwrap();
+        let error = found
+            .ask_evaluations(&[question("a")], true)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "config_invalid");
+        assert_eq!(engine.paths(), Vec::<String>::new());
+    }
+
+    #[tokio::test]
+    async fn refuses_metadata_with_a_plain_http_endpoint() {
+        let engine = engine();
+        engine.set(|s| {
+            s.metadata = Some(
+                json!({
+                    "policy_decision_point": ZitadelFakeIssuer::ISSUER,
+                    "access_evaluation_endpoint": "http://pdp.test/access/v1/evaluation",
+                })
+                .to_string(),
+            );
+        });
+        let found = builder(&engine).build().unwrap();
+        let error = found
+            .ask_evaluations(&[question("a")], true)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "config_invalid");
+        assert_eq!(engine.paths(), Vec::<String>::new());
     }
 
     #[test]

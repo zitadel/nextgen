@@ -49,6 +49,14 @@ mod error_matches_code_and_cause {
     }
 
     #[test]
+    fn keeps_the_field_of_a_config_error() {
+        let error = ZitadelAuthError::config_invalid("issuer");
+        assert!(
+            matches!(error, ZitadelAuthError::ConfigInvalid { ref field } if field == "issuer")
+        );
+    }
+
+    #[test]
     fn keeps_its_cause() {
         let error = canceled();
         let source = std::error::Error::source(&error).unwrap();
@@ -167,6 +175,11 @@ mod problem_write {
     }
 
     #[test]
+    fn refuses_a_status_above_599() {
+        assert!(ZitadelProblem::new("x", 600).is_err());
+    }
+
+    #[test]
     fn keeps_the_status() {
         assert_eq!(closed().status(), 409);
     }
@@ -244,8 +257,46 @@ fn challenge_cannot_inject_header_lines() {
 }
 
 #[test]
+fn cannot_add_a_header_line_through_the_error() {
+    let header = ZitadelChallenge::bearer()
+        .with("error", "a\r\nb")
+        .to_string();
+    assert_eq!(header, "Bearer error=\"ab\"");
+}
+
+#[test]
 fn parse_challenge_without_bearer() {
     assert!(ZitadelChallenge::parse(["Basic realm=\"x\""]).is_none());
+}
+
+#[test]
+fn reads_the_max_age_of_a_dpop_challenge() {
+    let challenge = ZitadelChallenge::parse(["DPoP max_age=60"]).unwrap();
+    assert_eq!(challenge.parameter("max_age"), Some("60"));
+}
+
+#[test]
+fn reads_a_bearer_after_a_basic_challenge() {
+    let challenge = ZitadelChallenge::parse(["Basic x", "Bearer"]).unwrap();
+    assert_eq!(challenge.to_string(), "Bearer");
+}
+
+#[test]
+fn reads_a_run_of_dashes_quickly() {
+    let header = format!("Bearer {}", "-".repeat(200_000));
+    let start = std::time::Instant::now();
+    let challenge = ZitadelChallenge::parse([header.as_str()]).unwrap();
+    assert!(start.elapsed() < std::time::Duration::from_secs(1));
+    assert_eq!(challenge.parameter("error"), None);
+}
+
+#[test]
+fn reads_quoted_values_that_never_end_quickly() {
+    let header = format!("Bearer {}", "a=\"\\".repeat(50_000));
+    let start = std::time::Instant::now();
+    let challenge = ZitadelChallenge::parse([header.as_str()]).unwrap();
+    assert!(start.elapsed() < std::time::Duration::from_secs(1));
+    assert_eq!(challenge.parameter("error"), None);
 }
 
 /// An error of this code, as a part of the library raises it.
@@ -375,6 +426,17 @@ mod challenge_vectors {
             }
         }
     }
+}
+
+#[test]
+fn writes_the_address_before_the_algorithms() {
+    let challenge = ZitadelChallenge::bearer()
+        .with("resource_metadata", "https://a.example/m")
+        .dpop(&["ES256", "EdDSA"]);
+    let want = r#"DPoP resource_metadata="https://a.example/m", algs="ES256 EdDSA""#;
+    assert_eq!(challenge.to_string(), want);
+    let read = ZitadelChallenge::parse([want]).unwrap();
+    assert_eq!(read.parameter("algs"), Some("ES256 EdDSA"));
 }
 
 #[test]

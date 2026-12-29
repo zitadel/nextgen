@@ -252,6 +252,25 @@ mod observe {
     }
 }
 
+mod time_limit {
+    use super::*;
+    use crate::testkit::{ZitadelScriptedTransport, services};
+
+    #[tokio::test]
+    async fn ends_the_call_as_unavailable() {
+        let mut services = services(
+            ZitadelScriptedTransport::default(),
+            ZitadelFixedClock::at(0),
+        );
+        services.timeout = Duration::from_millis(50);
+        let error = services
+            .limit(std::future::pending::<()>())
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), ZitadelErrorCode::ServerUnavailable);
+    }
+}
+
 mod with_defaults {
     use super::*;
 

@@ -149,6 +149,16 @@ mod send_refusals {
     }
 
     #[tokio::test]
+    async fn a_server_error_is_unavailable() {
+        let (client, _) = server(|_, _| (500, json!({})));
+        let error = client
+            .send(&ZitadelServiceGrant::default())
+            .await
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "server_unavailable");
+    }
+
+    #[tokio::test]
     async fn a_consent_answer_keeps_the_link_and_cause() {
         let (client, _) = server(|_, _| {
             (
@@ -301,6 +311,32 @@ mod renew_once_for_parallel_callers {
 
     /// Other libraries read these values from a shared cache.
     #[tokio::test]
+    async fn a_late_call_is_served_from_the_cache() {
+        let (renewer, calls) = counting();
+        renewer.renew(old()).await.unwrap();
+
+        let late = renewer.renew(old()).await.unwrap();
+
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(late.access_token.reveal(), "new");
+    }
+
+    #[tokio::test]
+    async fn the_sealed_set_reads_back_equal() {
+        let (renewer, _) = counting();
+        let first = renewer.renew(old()).await.unwrap();
+
+        let read = renewer.renew(old()).await.unwrap();
+
+        assert_eq!(read.access_token.reveal(), first.access_token.reveal());
+        assert_eq!(
+            read.refresh_token.map(|t| t.reveal().to_owned()),
+            first.refresh_token.map(|t| t.reveal().to_owned())
+        );
+        assert_eq!(read.expires_at, first.expires_at);
+    }
+
+    #[tokio::test]
     async fn the_cache_has_the_shared_format() {
         let (renewer, _) = counting();
         renewer.renew(old()).await.unwrap();
@@ -385,6 +421,17 @@ mod parameters {
             .unwrap();
         assert!(form.contains(&("code_verifier".into(), "v".into())));
         assert!(!form.iter().any(|(name, _)| name == "resource"));
+    }
+
+    #[tokio::test]
+    async fn a_code_grant_sends_the_code_and_the_redirect() {
+        let redirect = Url::parse("https://app.test/cb").unwrap();
+        let form = ZitadelCodeGrant::new("c", "v", &redirect)
+            .parameters()
+            .await
+            .unwrap();
+        assert!(form.contains(&("code".into(), "c".into())));
+        assert!(form.contains(&("redirect_uri".into(), "https://app.test/cb".into())));
     }
 
     #[tokio::test]
