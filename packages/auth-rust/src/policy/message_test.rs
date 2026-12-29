@@ -34,6 +34,40 @@ mod parse {
     }
 
     #[test]
+    fn case_variant_keys_and_escaped_keys_are_refused() {
+        for bad in [
+            r#"{"params":{"NAME":"x"}}"#,
+            r#"{"params":{"Arguments":{}}}"#,
+            r#"{"params":{"arguments":{"\u017fize":1}}}"#,
+        ] {
+            assert!(parse(bad.as_bytes()).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn sixty_five_levels_are_refused() {
+        let body = "[".repeat(65) + &"]".repeat(65);
+        assert!(parse(body.as_bytes()).is_none());
+    }
+
+    #[test]
+    fn exact_argument_numbers_are_kept() {
+        let body = br#"{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"#;
+        let message = parse(body).unwrap();
+        let wanted: serde_json::Value =
+            serde_json::from_str("[1.0,1e30,-1.5e30,0.0,0.30000000000000004]").unwrap();
+        assert_eq!(message.arguments().unwrap()["n"], wanted);
+    }
+
+    #[test]
+    fn a_string_that_never_ends_is_refused_quickly() {
+        let body = format!("\"{}", r#"\""#.repeat(100_000));
+        let start = std::time::Instant::now();
+        assert!(parse(body.as_bytes()).is_none());
+        assert!(start.elapsed() < std::time::Duration::from_secs(1));
+    }
+
+    #[test]
     fn deep_nesting_is_refused() {
         let deep = "[".repeat(200) + &"]".repeat(200);
         assert!(parse(format!(r#"{{"params":{{"a":{deep}}}}}"#).as_bytes()).is_none());
