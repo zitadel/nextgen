@@ -44,7 +44,6 @@ private func billed(_ issuer: String, _ resource: String) async throws -> (Fault
 }
 
 @Test("is refused when the new token does not name the API") private func IsRefusedWhenTheNewTokenDoesNotNameTheAPI() async throws {
-    // This issuer of the mock server names only the orders API in "aud".
     #expect(try await billed("zitadel", billing).1 == "token_invalid")
 }
 
