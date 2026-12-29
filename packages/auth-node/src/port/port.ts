@@ -1,5 +1,8 @@
 import { publishCache } from "../telemetry/channel.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
+import { createDefaultTransport } from "./transport.ts";
+
+const defaultTransport = createDefaultTransport();
 
 /**
  * The cancellation of a call that waits.
@@ -391,7 +394,7 @@ export function createServices(
 ): ZitadelServices {
   const clock = overrides.clock ?? systemClock;
   return Object.freeze({
-    fetch: overrides.fetch ?? ((input, init) => globalThis.fetch(input, init)),
+    fetch: overrides.fetch ?? defaultTransport,
     clock,
     random: overrides.random ?? globalThis.crypto,
     cache: counted(overrides.cache ?? new ZitadelMemoryCache({ clock })),

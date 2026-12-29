@@ -310,7 +310,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 
 | Option | Meaning |
 | --- | --- |
-| `fetch` | Transport of every outgoing call. Default `globalThis.fetch`. |
+| `fetch` | Transport of every outgoing call. Default: `undici` with HTTP/2 when the application installs it (optional peer), else `globalThis.fetch`. |
 | `timeoutMs` | Time limit of each call. Default 10000. |
 | `clock` | Source of the time. |
 | `random` | Source of random bytes. |

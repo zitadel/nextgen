@@ -16,7 +16,7 @@ import type { ZitadelProofSender } from "./proof/signature.ts";
  */
 export interface ZitadelAuthOptions {
   /**
-   * The transport of every outgoing call. Default: `globalThis.fetch`. The MCP
+   * The transport of every outgoing call. Default: `undici` with HTTP/2 when it is installed, else `globalThis.fetch`. The MCP
    * client checks a name before it calls your transport, so the transport must
    * check the address that it connects to and follow no redirect.
    */

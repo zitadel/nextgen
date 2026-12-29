@@ -224,6 +224,7 @@
     "hono": "^5.0.6",
     "testcontainers": "^11.5.1",
     "typescript": "catalog:",
+    "undici": "^8.14.1",
     "unplugin-dts": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
@@ -231,13 +232,17 @@
   },
   "peerDependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
-    "@opentelemetry/api": "^1.9.0"
+    "@opentelemetry/api": "^1.9.0",
+    "undici": "^8.14.1"
   },
   "peerDependenciesMeta": {
     "@modelcontextprotocol/server": {
       "optional": true
     },
     "@opentelemetry/api": {
+      "optional": true
+    },
+    "undici": {
       "optional": true
     }
   }
