@@ -51,7 +51,6 @@ use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelLoginGuard;
 use Zitadel\Auth\Guard\ZitadelProceed;
-use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -68,7 +67,6 @@ use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Jose\ZitadelSignerInterface;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
 use Zitadel\Auth\Login\ZitadelLoginHookInterface;
-use Zitadel\Auth\Login\ZitadelRedirect;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Metadata\ZitadelServerMetadata;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
@@ -950,7 +948,7 @@ final class ContractsTest extends TestCase
     {
         $guard = new class implements ZitadelGuardInterface {
             #[\Override]
-            public function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRedirect|ZitadelRefuse
+            public function decide(ServerRequestInterface $request): ZitadelProceed
             {
                 return new ZitadelProceed();
             }

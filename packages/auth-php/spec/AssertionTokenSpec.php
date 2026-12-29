@@ -51,9 +51,11 @@ it('passes on the refusal of the server', function (): void {
     $app = SpecFixture::start();
     $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
     $pem = '';
-    openssl_pkey_export($key, $pem);
+    if ($key === false || !openssl_pkey_export($key, $pem) || !is_string($pem)) {
+        throw new RuntimeException('No key could be made.');
+    }
     $signer = new ZitadelKeyFileSigner(zitadelKeyFile(['type' => 'serviceaccount', 'userId' => 'robot', 'key' => $pem]));
 
     expect(fn() => $app->auth->tokens->assertion($signer->subject(), $signer, [new ZitadelScope('openid')])->token())
-        ->toThrow(fn(ZitadelServerRefusedException $exception) => expect($exception->serverError)->toBe('invalid_grant'));
+        ->toThrow(fn(\Throwable $exception) => expect($exception)->toBeInstanceOf(ZitadelServerRefusedException::class)->and($exception)->toHaveProperty('serverError', 'invalid_grant'));
 });

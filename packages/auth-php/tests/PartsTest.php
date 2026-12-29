@@ -40,7 +40,7 @@ final class PartsTest extends AuthTestCase
         }];
         yield 'fills every part with a default' => [static function (self $t): void {
             $auth = new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache);
-            self::assertNotNull($auth->services->cache);
+            self::assertSame($t->cache, $auth->services->cache);
             self::assertInstanceOf(ZitadelFileLocker::class, $auth->services->locker);
             self::assertInstanceOf(ZitadelPublicCredential::class, $auth->credential);
             self::assertInstanceOf(ZitadelV4Dialect::class, $auth->options->dialect);

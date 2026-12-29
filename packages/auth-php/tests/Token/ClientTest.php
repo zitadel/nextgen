@@ -96,7 +96,7 @@ final class ClientTest extends TestCase
         // The nonce is kept for the next call.
         $client->sendRequest($request);
         self::assertCount(3, $server->requests);
-        $jtis = array_map(static fn(RequestInterface $one): mixed => DpopServer::proof($one)->get('jti'), $server->requests);
+        $jtis = array_map(static fn(RequestInterface $one): string => DpopServer::proof($one)->string('jti') ?? '', $server->requests);
         self::assertCount(3, array_unique($jtis));
     }
 
@@ -111,7 +111,11 @@ final class ClientTest extends TestCase
     public function testANonSeekableBodyIsSentOnlyOnce(): void
     {
         $server = new DpopServer(static fn(): ResponseInterface => new Response(401, ['DPoP-Nonce' => 'n-1', 'WWW-Authenticate' => 'DPoP error="use_dpop_nonce"']));
-        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        if ($pair === false) {
+            self::fail('No socket pair could be made.');
+        }
+        [$reader, $writer] = $pair;
         fwrite($writer, 'order');
         fclose($writer);
         $request = new Request('POST', 'https://api.test/x', body: new Stream($reader));
