@@ -24,6 +24,67 @@ use Zitadel\Auth\Session\ZitadelUserSessionSourceInterface;
 
 final class SessionTest extends SessionTestCase
 {
+    public function testRenewsAnExpiringTokenAndReturnsTheNewCookie(): void
+    {
+        $source = $this->cookieSource();
+        $cookies = $source->save($this->session(['orders:read']));
+        $this->clock->advance(600);
+        $this->issuer->answer('/token', ['access_token' => 'access-new', 'refresh_token' => 'refresh-new', 'token_type' => 'Bearer', 'expires_in' => 600]);
+        [$session, $set] = $this->sessions($source)->fresh($this->request($cookies));
+        self::assertNotNull($session);
+        self::assertNotSame([], $set);
+        self::assertSame('access-new', $session->accessToken()->reveal());
+    }
+
+    public function testKeepsTheSessionWhenTheServerIsDown(): void
+    {
+        $source = $this->cookieSource();
+        $cookies = $source->save($this->session());
+        $this->clock->advance(590);
+        $this->issuer->answer('/token', [], 503);
+        [$session] = $this->sessions($source)->fresh($this->request($cookies));
+        self::assertNotNull($session);
+        $this->clock->advance(20);
+        $this->expectException(ZitadelServerUnavailableException::class);
+        $session->accessToken();
+    }
+
+    public function testEndsALoginWithoutARefreshTokenWithItsToken(): void
+    {
+        $source = $this->cookieSource();
+        $sessions = $this->sessions($source);
+        $last = $this->session();
+        $cookies = $source->save($last->withTokens(new ZitadelTokenSet(
+            $last->tokens->accessToken,
+            $this->clock->now()->getTimestamp() + 10,
+            null,
+            null,
+            $last->tokens->scopes,
+        )));
+        $this->clock->advance(10);
+        self::assertSame([null, []], $sessions->fresh($this->request($cookies)));
+    }
+
+    public function testDescribesTheCaller(): void
+    {
+        $principal = $this->session()->principal(new ZitadelV4Dialect());
+        self::assertSame(ZitadelPrincipalKind::User, $principal->kind);
+        self::assertSame('ada', $principal->id->value);
+    }
+
+    public function testSwitchesOnlyToTheActiveTeamWithoutANewLogin(): void
+    {
+        $sessions = $this->sessions($this->cookieSource());
+        $session = $this->session()->withTeam(new ZitadelTeamId('a'));
+        self::assertSame($session, $sessions->switchTeam($session, new ZitadelTeamId('a')));
+    }
+
+    public function testNeedsALoginForAResourceThatItHasNoTokenFor(): void
+    {
+        $this->expectException(ZitadelLoginRequiredException::class);
+        $this->session()->accessTokenFor(new ZitadelResourceUrl('https://api.test'));
+    }
+
     #[DataProvider('freshRenewsCases')]
     public function testFreshRenews(\Closure $case): void
     {
@@ -33,16 +94,6 @@ final class SessionTest extends SessionTestCase
     /** @return iterable<string, array{\Closure}> */
     public static function freshRenewsCases(): iterable
     {
-        yield 'a new token and cookie' => [static function (self $t): void {
-            $source = $t->cookieSource();
-            $cookies = $source->save($t->session(['orders:read']));
-            $t->clock->advance(600);
-            $t->issuer->answer('/token', ['access_token' => 'access-new', 'refresh_token' => 'refresh-new', 'token_type' => 'Bearer', 'expires_in' => 600]);
-            [$session, $set] = $t->sessions($source)->fresh($t->request($cookies));
-            self::assertNotNull($session);
-            self::assertNotSame([], $set);
-            self::assertSame('access-new', $session->accessToken()->reveal());
-        }];
         yield 'an answer without scope keeps the scopes' => [static function (self $t): void {
             $source = $t->cookieSource();
             $cookies = $source->save($t->session(['orders:read']));
@@ -85,20 +136,6 @@ final class SessionTest extends SessionTestCase
             $t->expectException(ZitadelTryAgainException::class);
             $session->accessToken();
         }];
-        yield 'without a refresh token the login ends with its token' => [static function (self $t): void {
-            $source = $t->cookieSource();
-            $sessions = $t->sessions($source);
-            $last = $t->session();
-            $cookies = $source->save($last->withTokens(new ZitadelTokenSet(
-                $last->tokens->accessToken,
-                $t->clock->now()->getTimestamp() + 10,
-                null,
-                null,
-                $last->tokens->scopes,
-            )));
-            $t->clock->advance(10);
-            self::assertSame([null, []], $sessions->fresh($t->request($cookies)));
-        }];
         yield 'the session ends later' => [static function (self $t): void {
             $source = $t->cookieSource();
             $sessions = $t->sessions($source);
@@ -107,20 +144,9 @@ final class SessionTest extends SessionTestCase
             $t->clock->advance(720);
             self::assertSame([null, []], $sessions->fresh($t->request($cookies)));
         }];
-        yield 'a server that is down keeps the session' => [static function (self $t): void {
-            $source = $t->cookieSource();
-            $cookies = $source->save($t->session());
-            $t->clock->advance(590);
-            $t->issuer->answer('/token', [], 503);
-            [$session] = $t->sessions($source)->fresh($t->request($cookies));
-            self::assertNotNull($session);
-            $t->clock->advance(20);
-            $t->expectException(ZitadelServerUnavailableException::class);
-            $session->accessToken();
-        }];
     }
 
-    public function testRefusedRenewalEndsAStoredSession(): void
+    public function testEndsAStoredSessionAfterARefusal(): void
     {
         $store = new ZitadelMemoryStore();
         $source = new ZitadelStoredSession($store, $this->sealer(), $this->lifetime(), $this->clock);
@@ -146,11 +172,6 @@ final class SessionTest extends SessionTestCase
     /** @return iterable<string, array{\Closure}> */
     public static function switchTeamCases(): iterable
     {
-        yield 'the same team' => [static function (self $t): void {
-            $sessions = $t->sessions($t->cookieSource());
-            $session = $t->session()->withTeam(new ZitadelTeamId('a'));
-            self::assertSame($session, $sessions->switchTeam($session, new ZitadelTeamId('a')));
-        }];
         yield 'another team needs a login' => [static function (self $t): void {
             $sessions = $t->sessions($t->cookieSource());
             $session = $t->session()->withTeam(new ZitadelTeamId('a'));
@@ -163,6 +184,16 @@ final class SessionTest extends SessionTestCase
         }];
     }
 
+    public function testGivesTheTokenUntilItExpiresThenTryAgain(): void
+    {
+        $session = $this->session();
+        $this->clock->advance(599);
+        self::assertSame('access-old', $session->accessToken()->reveal());
+        $this->clock->advance(1);
+        $this->expectException(ZitadelTryAgainException::class);
+        $session->accessToken();
+    }
+
     #[DataProvider('principalAndContextCases')]
     public function testPrincipalAndContext(\Closure $case): void
     {
@@ -172,11 +203,6 @@ final class SessionTest extends SessionTestCase
     /** @return iterable<string, array{\Closure}> */
     public static function principalAndContextCases(): iterable
     {
-        yield 'the principal is the user' => [static function (self $t): void {
-            $principal = $t->session()->principal(new ZitadelV4Dialect());
-            self::assertSame(ZitadelPrincipalKind::User, $principal->kind);
-            self::assertSame('ada', $principal->id->value);
-        }];
         yield 'the principal holds the actor and the amr of the login' => [static function (self $t): void {
             $principal = $t->session(amr: ['mfa'], actor: new ZitadelUserId('boss'))->principal(new ZitadelV4Dialect());
             self::assertSame(['mfa'], $principal->amr);
@@ -191,24 +217,9 @@ final class SessionTest extends SessionTestCase
         yield 'no other request does' => [static function (self $t): void {
             self::assertNull($t->request()->getAttribute(ZitadelUserSession::class));
         }];
-        yield 'the token until it expires' => [static function (self $t): void {
-            $session = $t->session();
-            $t->clock->advance(599);
-            self::assertSame('access-old', $session->accessToken()->reveal());
-        }];
-        yield 'no token for another API' => [static function (self $t): void {
-            $t->expectException(ZitadelLoginRequiredException::class);
-            $t->session()->accessTokenFor(new ZitadelResourceUrl('https://api.test'));
-        }];
-        yield 'no token after it expired' => [static function (self $t): void {
-            $session = $t->session();
-            $t->clock->advance(600);
-            $t->expectException(ZitadelTryAgainException::class);
-            $session->accessToken();
-        }];
     }
 
-    public function testLoadDoesNotRenewTheToken(): void
+    public function testDoesNotRenewOnLoadSoThatNoCookieIsLost(): void
     {
         $source = $this->cookieSource();
         $sessions = $this->sessions($source);
@@ -220,7 +231,7 @@ final class SessionTest extends SessionTestCase
         self::assertSame([], $this->issuer->requests);
     }
 
-    public function testTheGrantedScopesOfASessionAreThoseOfItsPrincipal(): void
+    public function testGivesThePrincipalTheGrantedScopes(): void
     {
         $principal = $this->session(['orders:read'])->principal(new ZitadelV4Dialect());
 
