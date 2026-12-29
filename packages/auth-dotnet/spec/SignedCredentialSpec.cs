@@ -8,7 +8,7 @@ public class SignedCredentialSpec
         credential: new ZitadelSignedCredential(ZitadelFakes.Signer(), ZitadelClientId.From("test-client")));
 
     [Fact]
-    public async Task AJobProvesItselfWithASignedToken()
+    public async Task GetsATokenWithoutAClientSecret()
     {
         await using var app = await App.StartAsync();
         Assert.NotEmpty((await Source(app).TokenAsync()).Reveal());
