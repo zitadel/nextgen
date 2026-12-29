@@ -35,6 +35,22 @@ final class IssuerTest extends AuthTestCase
         }
     }
 
+    public function testTokensOfAnIssuerWithTheSystemClockAreLive(): void
+    {
+        $token = ZitadelFakeIssuer::create()->user('ada')->token('https://api.example.com')->reveal();
+        $exp = ZitadelJwt::parse($token)->claims->time('exp');
+
+        self::assertNotNull($exp);
+        self::assertGreaterThan(time(), $exp);
+    }
+
+    public function testALogoutTokenNamesTheUser(): void
+    {
+        $token = $this->issuer->logoutToken(new ZitadelUserId('grace'));
+
+        self::assertSame('grace', ZitadelJwt::parse($token)->claims->string('sub'));
+    }
+
     /** @return iterable<string, array{string, string, string}> */
     public static function tokens(): iterable
     {
