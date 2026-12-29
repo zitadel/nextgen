@@ -401,13 +401,18 @@ final class TokenTest extends AuthTestCase
         $resource = is_string($case['resource']) ? $case['resource'] : throw new \RuntimeException('resource must be a string');
         $auth = $this->auth($case['dialect'] === 'v5' ? new ZitadelAuthOptions(clock: $this->clock, dialect: new ZitadelV5Dialect()) : null);
         $session = $this->logInFor($auth, [$resource], $project);
+        $before = $session->tokens->accessToken->reveal();
         $jwt = $this->issuer->sign(['aud' => $case['aud']], $this->clock->now()->getTimestamp());
-        $this->issuer->answer('/token', ['access_token' => $jwt, 'token_type' => 'Bearer', 'expires_in' => 300]);
+        $this->issuer->answer('/token', ['access_token' => $jwt, 'token_type' => 'Bearer', 'refresh_token' => 'rotated', 'expires_in' => 300]);
         $accepted = true;
         try {
             $auth->tokens->accessTokenFor($session, new ZitadelResourceUrl($resource));
-        } catch (ZitadelTokenInvalidException) {
+        } catch (ZitadelTokenInvalidException $e) {
             $accepted = false;
+            if ($case['dialect'] === 'v5') {
+                self::assertSame('rotated', $e->session?->tokens->refreshToken?->reveal());
+                self::assertSame($before, $e->session?->tokens->accessToken->reveal());
+            }
         }
 
         self::assertSame($case['accepted'], $accepted);
@@ -499,6 +504,30 @@ final class TokenTest extends AuthTestCase
             [$key, $key, DpopKeys::es256()],
         );
         self::assertSame(['t1', 't1', 't2'], $tokens);
+    }
+
+    public function testAnUnboundTokenIsNotSharedWithABoundClient(): void
+    {
+        $count = 0;
+        $server = new DpopServer(static function () use (&$count): ResponseInterface {
+            ++$count;
+
+            return DpopServer::json(['access_token' => 't' . $count, 'token_type' => $count === 1 ? 'Bearer' : 'DPoP', 'expires_in' => 100]);
+        });
+        $auth = fn(?ZitadelPemSigner $key = null): ZitadelAuth => new ZitadelAuth(
+            $this->config(),
+            ZitadelHttpClient::from($server, $this->factory),
+            $this->cache,
+            new ZitadelAuthOptions(clock: $this->clock, serverMetadata: DpopServer::metadata($this->issuer->issuer), dpop: $key),
+        );
+        $key = DpopKeys::es256();
+
+        $tokens = [
+            $auth()->serviceTokens()->token()->reveal(),
+            $auth($key)->serviceTokens()->token()->reveal(),
+            $auth()->serviceTokens()->token()->reveal(),
+        ];
+        self::assertSame(['t1', 't2', 't1'], $tokens);
     }
 
     private function hooked(): HookedCache
