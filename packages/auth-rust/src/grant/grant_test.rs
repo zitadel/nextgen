@@ -99,6 +99,35 @@ mod send {
     }
 
     #[tokio::test]
+    async fn sends_the_client_id_the_grant_and_the_scopes() {
+        let sent = Arc::new(Mutex::new(None));
+        let recorded = Arc::clone(&sent);
+        let (client, _) = server(move |_, form| {
+            *recorded.lock().unwrap() = Some(form.clone());
+            (
+                200,
+                json!({"access_token": "at", "token_type": "bearer", "expires_in": 60,
+                    "scope": "a b"}),
+            )
+        });
+
+        let set = client
+            .send(&ZitadelServiceGrant::new(scopes(), Vec::new()))
+            .await
+            .unwrap();
+
+        let form: Form = sent.lock().unwrap().take().unwrap();
+        assert_eq!(form.get("client_id").map(String::as_str), Some("app"));
+        assert_eq!(
+            form.get("grant_type").map(String::as_str),
+            Some("client_credentials")
+        );
+        assert_eq!(form.get("scope").map(String::as_str), Some("a b"));
+        assert_eq!(set.access_token.reveal(), "at");
+        assert_eq!(set.scopes.len(), 2);
+    }
+
+    #[tokio::test]
     async fn returns_a_token_set_with_its_expiry() {
         let set = service()
             .send(&ZitadelServiceGrant::new(scopes(), Vec::new()))
@@ -476,6 +505,41 @@ mod parameters {
     }
 
     #[tokio::test]
+    async fn write_their_parameters() {
+        let redirect = Url::parse("https://app.test/cb").unwrap();
+        let code = ZitadelCodeGrant::new("c", "v", &redirect)
+            .parameters()
+            .await
+            .unwrap();
+        assert_eq!(
+            code,
+            pairs(&[
+                ("grant_type", "authorization_code"),
+                ("code", "c"),
+                ("code_verifier", "v"),
+                ("redirect_uri", "https://app.test/cb"),
+            ])
+        );
+        let resources = vec!["https://api.test".parse().unwrap()];
+        let service = ZitadelServiceGrant::new(Vec::new(), resources)
+            .parameters()
+            .await
+            .unwrap();
+        assert_eq!(
+            service,
+            pairs(&[
+                ("grant_type", "client_credentials"),
+                ("resource", "https://api.test"),
+            ])
+        );
+        let form = assertion("u").parameters().await.unwrap();
+        let grant_type = &form.iter().find(|(name, _)| name == "grant_type").unwrap().1;
+        assert_eq!(grant_type, "urn:ietf:params:oauth:grant-type:jwt-bearer");
+        let signed = &form.iter().find(|(name, _)| name == "assertion").unwrap().1;
+        assert!(signed.starts_with("ey"));
+    }
+
+    #[tokio::test]
     async fn asks_for_the_given_scopes() {
         let form = old().scopes(scopes()).parameters().await.unwrap();
         assert_eq!(
@@ -524,6 +588,32 @@ mod parameters {
         let error = assertion("").parameters().await.unwrap_err();
         assert_eq!(error.code().as_str(), "config_invalid");
     }
+}
+
+#[tokio::test]
+async fn uses_the_successor_of_a_spent_token_for_another_resource() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&seen);
+    let renewer = renewer(move |_, form| {
+        recorded
+            .lock()
+            .unwrap()
+            .push(form.get("refresh_token").cloned().unwrap_or_default());
+        (
+            200,
+            json!({"access_token": "new", "token_type": "Bearer", "expires_in": 60,
+                "refresh_token": "next"}),
+        )
+    });
+    let for_a = old().resource("https://a.test".parse().unwrap());
+    let for_b = old().resource("https://b.test".parse().unwrap());
+
+    renewer.renew(for_a.clone()).await.unwrap();
+    renewer.renew(for_b).await.unwrap();
+
+    assert_eq!(*seen.lock().unwrap(), ["old", "next"]);
+    renewer.renew(for_a).await.unwrap();
+    assert_eq!(seen.lock().unwrap().len(), 2);
 }
 
 #[tokio::test]
