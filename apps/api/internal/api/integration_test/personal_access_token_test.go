@@ -99,7 +99,7 @@ func TestPersonalAccessTokenOnTheAPI(t *testing.T) {
 	})
 
 	t.Run("a scope is no grant: a project its owner has no role on stays unknown", func(t *testing.T) {
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		status, body := bearerCall(t, pat.Token, http.MethodPost, "/projects/"+other.ID+"/users/query", `{}`)
 		cookieStatus, cookieBody := consoleCall(t, cookie, http.MethodPost, "/projects/"+other.ID+"/users/query", `{}`)
@@ -334,7 +334,7 @@ func TestPersonalAccessTokenEnds(t *testing.T) {
 
 	t.Run("its owner lost the role it relied on", func(t *testing.T) {
 		t.Parallel()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		userID := platformUser(t)
 		grant := harness.SeedProjectAdmin(t, project.ID, userID)

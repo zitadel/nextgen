@@ -155,6 +155,9 @@ func TestProjectStatements_MarkProjectDeleted(t *testing.T) {
 			"SetProjectPasswordHashPolicy": func() error {
 				return d.stmts.SetProjectPasswordHashPolicy(t.Context(), project.id, nil)
 			},
+			"SetProjectLinkTarget": func() error {
+				return d.stmts.SetProjectLinkTarget(t.Context(), project.id, nil)
+			},
 			"GetPrimaryRuntime": func() error { _, _, _, err := d.stmts.GetPrimaryRuntime(t.Context(), project.id); return err },
 			"GetTokenByID":      func() error { _, err := d.stmts.GetTokenByID(t.Context(), project.id, project.tokenID); return err },
 			"GetTokenWithSession": func() error {

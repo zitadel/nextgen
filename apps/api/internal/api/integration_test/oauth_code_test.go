@@ -32,7 +32,7 @@ func TestOAuthCodeRedemption(t *testing.T) {
 
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), []domain.Origin{
 		{Pattern: oauthAppOrigin, Kind: domain.OriginKindPrimary},
-	}, true)
+	}, true, nil)
 	require.NoError(t, err)
 	deployment := deployBundle(t, project.ID, service.BuildReleaseInput{
 		ProjectID: project.ID,

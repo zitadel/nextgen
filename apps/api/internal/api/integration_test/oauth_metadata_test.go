@@ -141,7 +141,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 		{Pattern: oauthAppOrigin, Kind: domain.OriginKindPrimary},
 		{Pattern: oauthLoopbackOrigin, Kind: domain.OriginKindPrimary},
 		{Pattern: oauthPreviewPattern, Kind: domain.OriginKindPreview},
-	}, false)
+	}, false, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -185,7 +185,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	assert.Equal(t, release.ID, api.Release(*again.(*api.BuildReleaseOK)).ID)
 
 	// Another project's secret is refused on this project's path.
-	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 	require.NoError(t, err)
 	foreign, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -233,7 +233,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	t.Run("a release that does not enable oauth", func(t *testing.T) {
 		quiet, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), []domain.Origin{
 			{Pattern: oauthAppOrigin, Kind: domain.OriginKindPrimary},
-		}, false)
+		}, false, nil)
 		require.NoError(t, err)
 		deployBundle(t, quiet.ID, service.BuildReleaseInput{
 			ProjectID: quiet.ID,

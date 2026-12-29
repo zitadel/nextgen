@@ -30,7 +30,7 @@ func TestMyPasskeys(t *testing.T) {
 	// project admits, so the request is same-origin.
 	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	// The schema lets its users sign in with a passkey, and not with a password.
 	schemaURL := harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
@@ -287,7 +287,7 @@ func TestMyPasskeys(t *testing.T) {
 
 	t.Run("mfa_enforced changes nothing", func(t *testing.T) {
 		t.Parallel()
-		enforced, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		enforced, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		enforcedSchema := harness.CreateUserSchema(t, enforced, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
 		userID := "user_mfapk" + helpers.RandString(10)
@@ -504,7 +504,7 @@ func TestMyPasskeys(t *testing.T) {
 
 	t.Run("another project's id is refused and nothing changes", func(t *testing.T) {
 		t.Parallel()
-		elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		other := api.ProjectID(elsewhere.ID)
 		userID := newUser(t)
@@ -695,7 +695,7 @@ func TestDeleteUserPasskey(t *testing.T) {
 	}
 	newProject := func(t *testing.T) *domain.Project {
 		t.Helper()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		return project
 	}

@@ -164,7 +164,7 @@ type fakeProjectService struct {
 
 var _ service.ProjectService = (*fakeProjectService)(nil)
 
-func (f *fakeProjectService) Create(context.Context, string, []domain.Origin, bool) (*domain.Project, error) {
+func (f *fakeProjectService) Create(context.Context, string, []domain.Origin, bool, *string) (*domain.Project, error) {
 	panic("unused")
 }
 
@@ -172,7 +172,7 @@ func (f *fakeProjectService) CreateWithID(context.Context, string, string, []dom
 	panic("unused")
 }
 
-func (f *fakeProjectService) CreateOwned(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error) {
+func (f *fakeProjectService) CreateOwned(context.Context, string, []domain.Origin, bool, string, string, *string) (*domain.Project, error) {
 	panic("unused")
 }
 

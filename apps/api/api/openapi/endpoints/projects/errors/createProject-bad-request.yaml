@@ -8,6 +8,7 @@ content:
         - $ref: '../../../components/schemas/errors/sch-invalid_request.yaml'
         - $ref: '../../../components/schemas/errors/origin-invalid.yaml'
         - $ref: '../../../components/schemas/errors/origin-primary_not_exact.yaml'
+        - $ref: '../../../components/schemas/errors/proj-link_target_invalid.yaml'
         - $ref: '../../../components/schemas/errors/proj-name_invalid.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
       discriminator:
@@ -17,6 +18,7 @@ content:
           sch.invalid_request: '../../../components/schemas/errors/sch-invalid_request.yaml'
           origin.invalid: '../../../components/schemas/errors/origin-invalid.yaml'
           origin.primary_not_exact: '../../../components/schemas/errors/origin-primary_not_exact.yaml'
+          proj.link_target_invalid: '../../../components/schemas/errors/proj-link_target_invalid.yaml'
           proj.name_invalid: '../../../components/schemas/errors/proj-name_invalid.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
     examples:
@@ -28,6 +30,8 @@ content:
         $ref: '../../../components/examples/errors/origin-invalid.yaml'
       origin.primary_not_exact:
         $ref: '../../../components/examples/errors/origin-primary_not_exact.yaml'
+      proj.link_target_invalid:
+        $ref: '../../../components/examples/errors/proj-link_target_invalid.yaml'
       proj.name_invalid:
         $ref: '../../../components/examples/errors/proj-name_invalid.yaml'
       req.invalid:

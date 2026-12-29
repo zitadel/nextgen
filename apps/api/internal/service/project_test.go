@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -101,9 +102,12 @@ func TestProjectService_Create(t *testing.T) {
 		projectName     string
 		origins         []domain.Origin
 		seedDefaults    bool
+		linkTarget      *string
 		setupMocks      func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements)
 		wantErr         error
 		expectedOrigins []domain.Origin
+		// expectedLinkTarget is the link target on the project that was stored.
+		expectedLinkTarget *domain.LinkTarget
 	}{
 		{
 			name:         "ok — no preview origins",
@@ -189,6 +193,51 @@ func TestProjectService_Create(t *testing.T) {
 			expectedOrigins: make([]domain.Origin, 0),
 		},
 		{
+			name:        "ok — link target on a primary origin of the request",
+			projectName: "test",
+			origins:     []domain.Origin{{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary}},
+			linkTarget:  new("https://app.acme.com/sign-in"),
+			setupMocks: func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements) {
+				statements.EXPECT().CreateProject(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, p *domain.Project) error {
+						p.ID = "proj_generated"
+						return nil
+					},
+				)
+				masterKey.EXPECT().Encrypt(gomock.Any())
+				masterKey.EXPECT().Decrypt(gomock.Any()).Return("thiskeyis32byteslongforsurerealy", nil)
+				statements.EXPECT().NewManagedID(string(domain.PrefixEncryptionKey)).Return("enc_key_minted", nil)
+				statements.EXPECT().CreateEncryptionKey(gomock.Any(), gomock.Any()).Times(4)
+				statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
+				statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
+			},
+			expectedOrigins:    []domain.Origin{{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary}},
+			expectedLinkTarget: new(domain.LinkTarget("https://app.acme.com/sign-in")),
+		},
+		{
+			name:        "link target on an origin the request does not have",
+			projectName: "test",
+			origins:     []domain.Origin{{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary}},
+			linkTarget:  new("https://other.acme.com/sign-in"),
+			setupMocks:  func(*cryptomock.MockCrypter, *servicemocks.MockAllStatements) {},
+			wantErr:     domain.ErrProjectLinkTargetInvalid(),
+		},
+		{
+			name:        "link target in a request without origins",
+			projectName: "test",
+			linkTarget:  new("https://app.acme.com/sign-in"),
+			setupMocks:  func(*cryptomock.MockCrypter, *servicemocks.MockAllStatements) {},
+			wantErr:     domain.ErrProjectLinkTargetInvalid(),
+		},
+		{
+			name:        "link target on a preview origin",
+			projectName: "test",
+			origins:     []domain.Origin{{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview}},
+			linkTarget:  new("https://pr-1-acme.vercel.app/sign-in"),
+			setupMocks:  func(*cryptomock.MockCrypter, *servicemocks.MockAllStatements) {},
+			wantErr:     domain.ErrProjectLinkTargetInvalid(),
+		},
+		{
 			name:        "project creation error should bubble up",
 			projectName: "test",
 			setupMocks: func(masterKey *cryptomock.MockCrypter, statements *servicemocks.MockAllStatements) {
@@ -212,7 +261,7 @@ func TestProjectService_Create(t *testing.T) {
 			svc, _, _, _, _, masterKey, _, _, _, statements := createMockedProjectService(t)
 			tc.setupMocks(masterKey, statements)
 
-			got, err := svc.Create(context.Background(), tc.projectName, tc.origins, tc.seedDefaults)
+			got, err := svc.Create(context.Background(), tc.projectName, tc.origins, tc.seedDefaults, tc.linkTarget)
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)
@@ -221,6 +270,7 @@ func TestProjectService_Create(t *testing.T) {
 			assert.NoError(t, err)
 			if assert.NotNil(t, got) {
 				assert.Equal(t, tc.expectedOrigins, got.Origins)
+				assert.Equal(t, tc.expectedLinkTarget, got.LinkTarget)
 			}
 		})
 	}
@@ -398,6 +448,125 @@ func TestProjectService_Update(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The statements mock is strict here, with no blanket InsertEvent: a refused
+// link target must write no row and emit no event.
+func TestProjectService_UpdateLinkTarget(t *testing.T) {
+	t.Parallel()
+
+	locked := &domain.Project{ID: "proj_aaa", Origins: []domain.Origin{
+		{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary},
+		{Pattern: "https://preview.acme.com", Kind: domain.OriginKindPreview},
+	}}
+	stored := new(domain.LinkTarget("https://app.acme.com/sign-in"))
+	var removed *domain.LinkTarget
+	readBack := service.ProjectQueryOptions{OwningTeam: true}
+
+	tests := []struct {
+		name       string
+		linkTarget *string
+		setupStmt  func(*servicemocks.MockAllStatements)
+		wantErr    error
+		// wantEvent is the link_target of the project.updated payload.
+		wantEvent string
+	}{
+		{
+			name:       "stores the checked link target, not the input",
+			linkTarget: new("HTTPS://App.Acme.com/sign-in"),
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				gomock.InOrder(
+					s.EXPECT().LockAndGetProject(gomock.Any(), "proj_aaa").Return(locked, nil),
+					s.EXPECT().SetProjectLinkTarget(gomock.Any(), "proj_aaa", stored).Return(nil),
+					s.EXPECT().GetProject(gomock.Any(), "proj_aaa", readBack).
+						Return(&domain.Project{ID: "proj_aaa", LinkTarget: stored}, nil),
+				)
+			},
+			wantEvent: "https://app.acme.com/sign-in",
+		},
+		{
+			name: "null removes the link target without reading the origins",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().SetProjectLinkTarget(gomock.Any(), "proj_aaa", removed).Return(nil)
+				s.EXPECT().GetProject(gomock.Any(), "proj_aaa", readBack).
+					Return(&domain.Project{ID: "proj_aaa"}, nil)
+			},
+			wantEvent: "",
+		},
+		{
+			name:       "an origin that is not a primary origin is refused",
+			linkTarget: new("https://preview.acme.com/sign-in"),
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().LockAndGetProject(gomock.Any(), "proj_aaa").Return(locked, nil)
+			},
+			wantErr: domain.ErrProjectLinkTargetInvalid(),
+		},
+		{
+			name:       "unknown project",
+			linkTarget: new("https://app.acme.com/sign-in"),
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().LockAndGetProject(gomock.Any(), "proj_aaa").Return(nil, database.NewNoRowFoundError(nil))
+			},
+			wantErr: domain.ErrProjectNotFound(),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+			statements := servicemocks.NewMockAllStatements(ctrl)
+			pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+				func(ctx context.Context, tx func(context.Context, service.Statementer[service.AllStatements]) error) error {
+					return tx(ctx, statementer)
+				},
+			)
+			statementer.EXPECT().Statements().Return(statements).AnyTimes()
+			tc.setupStmt(statements)
+			var event *domain.Event
+			if tc.wantErr == nil {
+				statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, ev *domain.Event) error {
+						event = ev
+						return nil
+					},
+				)
+			}
+			svc := service.NewProjectService(service.NewPool(pool), "", nil, servicemocks.NewMockKeyService(ctrl), testHasherFactory(t), domain.DefaultSharedHosts)
+
+			got, err := svc.Update(t.Context(), service.UpdateProjectRequest{ID: "proj_aaa", LinkTarget: &tc.linkTarget})
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			if tc.linkTarget == nil {
+				assert.Nil(t, got.LinkTarget)
+			} else {
+				assert.Equal(t, stored, got.LinkTarget)
+			}
+
+			require.NotNil(t, event)
+			var payload domain.ProjectPayload
+			require.NoError(t, json.Unmarshal(event.Payload, &payload))
+			require.NotNil(t, payload.LinkTarget, "a removal is a change too")
+			assert.Equal(t, tc.wantEvent, *payload.LinkTarget)
+			assert.Empty(t, payload.Name, "the delta holds only what the request changed")
+		})
+	}
+
+	// Refused before the transaction: no statement is expected.
+	t.Run("the platform project is refused", func(t *testing.T) {
+		t.Parallel()
+
+		svc, _, _, _, _, _, _, _, _, _ := createMockedProjectService(t)
+
+		_, err := svc.Update(t.Context(), service.UpdateProjectRequest{ID: domain.PlatformProjectID, LinkTarget: new(new("https://app.acme.com/sign-in"))})
+		require.ErrorIs(t, err, domain.ErrProjectLinkTargetInvalid())
+	})
 }
 
 // A PATCH names a set of fields; what it does not name it must not touch. The

@@ -27,7 +27,7 @@ func TestUnknownIdentifierEvents(t *testing.T) {
 	// types of the project's auth.check.failed and auth.check.succeeded.
 	run := func(t *testing.T, purpose api.CreateFlowRequestPurpose, fields api.FlowSubmitRequestFields) (step string, failed, succeeded []string) {
 		t.Helper()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: project.ID, Name: helpers.TeamName()})
 		require.NoError(t, err)

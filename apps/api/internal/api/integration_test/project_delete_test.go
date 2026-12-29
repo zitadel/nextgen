@@ -95,9 +95,9 @@ func TestDeleteProjectWithItsSecret(t *testing.T) {
 func TestDeleteProjectAsAPerson(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
-	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	params := api.DeleteProjectParams{ProjectID: api.ProjectID(project.ID)}
@@ -226,9 +226,9 @@ func TestDeleteProjectClosesEveryWayIn(t *testing.T) {
 func TestDeleteProjectEndsRolesOnOtherProjects(t *testing.T) {
 	t.Parallel()
 
-	home, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	home, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
-	granted, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	granted, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	harness.CleanupProject(t, home.ID)
 	harness.CleanupProject(t, granted.ID)

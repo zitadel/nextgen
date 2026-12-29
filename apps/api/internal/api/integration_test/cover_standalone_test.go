@@ -41,9 +41,9 @@ func TestCoverCheckLeavesAProjectItsOwnUsers(t *testing.T) {
 	t.Parallel()
 	h := standaloneHarness(t)
 	projects := h.EnsureProjectService(t)
-	home, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true)
+	home, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
-	outsider, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true)
+	outsider, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	clientOf := func(project *domain.Project) *helpers.ApiClient {

@@ -25,7 +25,7 @@ func TestOAuthAuthorize(t *testing.T) {
 
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), []domain.Origin{
 		{Pattern: oauthAppOrigin, Kind: domain.OriginKindPrimary},
-	}, true)
+	}, true, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
