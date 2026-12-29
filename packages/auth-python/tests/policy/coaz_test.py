@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import pytest
@@ -129,3 +130,55 @@ def test_AuthorizesAWholeNumber(id: Any, text: str) -> None:
 def test_RefusesANumberThatIsNoExactID(id: Any) -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         _asked(id)
+
+
+class _Down:
+    def evaluate(self, questions: Any) -> Any:
+        raise RuntimeError("down")
+
+
+@pytest.mark.parametrize(
+    ("method", "params", "kind"),
+    [("tools/call", {"name": "plain"}, "tool"), ("tools/list", {}, "mcp_server")],
+)
+def test_TheDefaultQuestionIsAskedForAListedMethod(method: str, params: dict, kind: str) -> None:
+    policy = Recording()
+    world = guarded(policy)
+    world.send(world.token(), rpc(method, params))
+    assert (policy.seen[-1].action, policy.seen[-1].resource.type) == (method, kind)
+
+
+def test_AFailingDecisionPointGivesMinus32603() -> None:
+    world = guarded(_Down())
+    body = json.loads(world.send(world.token(), call("plain")).body)
+    assert body["error"] == {"code": -32603, "message": "permission_missing"}
+
+
+def test_AnUnnamedMethodIsRefused() -> None:
+    policy = Recording()
+    world = guarded(policy)
+    body = json.loads(world.send(world.token(), rpc("other/thing")).body)
+    assert body["error"]["code"] == -32001 and policy.seen == []
+
+
+def test_APingIsNotAsked() -> None:
+    policy = Recording()
+    world = guarded(policy)
+    world.send(world.token(), rpc("ping"))
+    assert policy.seen == []
+
+
+def test_NineteenSubscriptionsAreAskedWithTheNotifications() -> None:
+    policy = Recording()
+    world = guarded(policy)
+    uris = ["file:///mapped"] * 19
+    params = {"notifications": {"resourceSubscriptions": uris}}
+    response = world.send(world.token("low"), rpc("subscriptions/listen", params))
+    assert response.status == 200
+    asked = [one for one in policy.seen if one.action == "subscriptions/listen"]
+    assert len(asked[0].context["notifications"]["resourceSubscriptions"]) == 19
+
+
+def test_AnonymousListingOffNeedsATokenNextToADecisionPoint() -> None:
+    world = guarded(Recording(), anonymous_listing=False)
+    assert world.send("", rpc("tools/list")).status == 401
