@@ -23,7 +23,7 @@ def _browse(issuer: Any, redirect: Any, cookies: Any = None) -> Request:
     return Request(back, "GET", Headers({"cookie": cookie}))
 
 
-def test_Login() -> None:
+def test_takes_the_user_and_the_team_of_the_login() -> None:
     issuer, auth = world()
     issuer.log_in(ZitadelFakeUser("ada", team="acme"))
     redirect = auth.login.start(
@@ -40,7 +40,7 @@ def test_Login() -> None:
     assert "orders:read" in [str(s) for s in session.tokens.scopes]
 
 
-def test_TheInternalPartsStayOutOfThePublicModule() -> None:
+def test_keeps_the_internal_parts_out_of_the_public_module() -> None:
     assert not hasattr(login_package, "ZitadelAttemptCookie")
 
 
@@ -66,7 +66,7 @@ def test_StartSendsTheScopesAndTheHints() -> None:
         ([], "openid offline_access"),
     ],
 )
-def test_StartAsksForTheConfiguredScopes(scopes: list[str] | None, expected: str) -> None:
+def test_are_the_scopes_of_a_session_whose_answer_names_none(scopes: list[str] | None, expected: str) -> None:
     config = {} if scopes is None else {"scopes": [ZitadelScope(s) for s in scopes]}
     _, auth = world(config)
     sent = query(auth.login.start().location)
@@ -145,7 +145,7 @@ def test_HookRefuses() -> None:
     assert code_of(lambda: auth.login.finish(callback)) == "login_refused"
 
 
-def test_HookRefusesKeepsTheCause() -> None:
+def test_runs_the_hooks_and_keeps_the_cause_of_a_refusal() -> None:
     cause = RuntimeError("blocked")
     issuer, auth = world(login_hooks=[_Raising(cause)])
     callback = _browse(issuer, auth.login.start())
@@ -154,20 +154,20 @@ def test_HookRefusesKeepsTheCause() -> None:
     assert error.value.cause is cause
 
 
-def test_HookCannotChangeTheUser() -> None:
+def test_does_not_let_a_hook_change_the_user() -> None:
     issuer, auth = world(login_hooks=[_OtherUser()])
     callback = _browse(issuer, auth.login.start())
     assert code_of(lambda: auth.login.finish(callback)) == "config_invalid"
 
 
-def test_FinishRefusesAnExpiredAttempt() -> None:
+def test_refuses_an_expired_attempt() -> None:
     issuer, auth = world()
     callback = _browse(issuer, auth.login.start())
     issuer.clock.advance(601)
     assert code_of(lambda: auth.login.finish(callback)) == "callback_invalid"
 
 
-def test_FinishRefusesAnIDTokenWithAnotherNonce() -> None:
+def test_refuses_an_id_token_with_another_nonce() -> None:
     issuer, auth = world()
     callback = _browse(issuer, auth.login.start())
     other = issuer.token({"aud": issuer.client_id, "nonce": "other"}, {"typ": "JWT"})
@@ -183,14 +183,14 @@ def test_FinishRefusesAnIDTokenWithAnotherNonce() -> None:
     assert code_of(lambda: auth.login.finish(callback)) == "token_invalid"
 
 
-def test_FinishRefusesAnotherTeamThanTheRequestedOne() -> None:
+def test_refuses_another_team_than_the_requested_one() -> None:
     issuer, auth = world()
     issuer.log_in(ZitadelFakeUser("ada", team="acme"))
     callback = _browse(issuer, auth.login.start(ZitadelLoginStartOptions(team="t1")))
     assert code_of(lambda: auth.login.finish(callback)) == "login_refused"
 
 
-def test_AssuranceRefused() -> None:
+def test_refuses_a_login_that_is_too_weak() -> None:
     issuer, auth = world()
     redirect = auth.login.start(ZitadelLoginStartOptions(assurance=ZitadelAssurance(mfa=True)))
     callback = _browse(issuer, redirect)
@@ -216,7 +216,7 @@ class _Setting:
         return answer
 
 
-def test_OwnStepCannotReplaceSecurityValues() -> None:
+def test_does_not_let_an_own_step_replace_a_security_value() -> None:
     _, auth = world(authorize_steps=[_Replacing()])
     assert code_of(auth.login.start) == "config_invalid"
     for name in ("scope", "request"):
@@ -230,7 +230,7 @@ def test_OwnStepCannotAppendASecurityValue(name: str) -> None:
     assert code_of(auth.login.start) == "config_invalid"
 
 
-def test_SecondTabStaysValid() -> None:
+def test_finishes_the_first_login_after_a_second_one_started() -> None:
     issuer, auth = world()
     first = auth.login.start()
     headers = Headers({"cookie": cookie_header(first.cookies)})
@@ -238,7 +238,7 @@ def test_SecondTabStaysValid() -> None:
     auth.login.finish(_browse(issuer, first, second.cookies))
 
 
-def test_TheSessionKeepsTheResourcesOfTheLogin() -> None:
+def test_keeps_the_resources_and_their_projects_in_the_session() -> None:
     payroll, calendar = "https://payroll.example.com", "https://calendar.example.com"
     issuer, auth = world()
     issuer.log_in(ZitadelFakeUser("ada"))
@@ -252,7 +252,7 @@ def test_TheSessionKeepsTheResourcesOfTheLogin() -> None:
     assert result.session.requested_resources[payroll] == "287456"
 
 
-def test_TheStartAsksForTheAudienceOfTheProjectOfEachResource() -> None:
+def test_asks_for_the_audience_of_the_project_of_each_resource() -> None:
     payroll = "https://payroll.example.com"
     _, auth = world()
     redirect = auth.login.start(
@@ -261,8 +261,32 @@ def test_TheStartAsksForTheAudienceOfTheProjectOfEachResource() -> None:
     assert "urn:zitadel:iam:org:project:id:287456:aud" in query(redirect.location)["scope"]
 
 
-def test_StartRefusesAProjectOfAResourceThatTheLoginDoesNotAsk() -> None:
+def test_refuses_a_project_of_a_resource_that_the_login_does_not_ask_for() -> None:
     payroll = "https://payroll.example.com"
     _, auth = world()
     start = ZitadelLoginStartOptions(projects={payroll: "287456"})
     assert code_of(lambda: auth.login.start(start)) == "config_invalid"
+
+
+def test_uses_an_attempt_once() -> None:
+    issuer, auth = world()
+    callback = _browse(issuer, auth.login.start())
+    auth.login.finish(callback)
+    assert code_of(lambda: auth.login.finish(callback)) == "callback_invalid"
+
+
+def test_refuses_an_answer_without_the_attempt_cookie() -> None:
+    issuer, auth = world()
+    redirect = auth.login.start()
+    back = issuer(Request(redirect.location)).headers.get("location")
+    assert code_of(lambda: auth.login.finish(Request(back, "GET", Headers()))) == "callback_invalid"
+
+
+def test_names_every_resource_in_the_code_exchange() -> None:
+    payroll, calendar = "https://payroll.example.com", "https://calendar.example.com"
+    issuer, auth = world()
+    issuer.log_in(ZitadelFakeUser("ada"))
+    redirect = auth.login.start(ZitadelLoginStartOptions(resources=[payroll, calendar]))
+    auth.login.finish(_browse(issuer, redirect))
+    exchange = next(one for one in issuer.requests if one.url.endswith("/token"))
+    assert exchange.body["resource"] == [payroll, calendar]
