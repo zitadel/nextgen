@@ -13,7 +13,7 @@ function zitadelLogoutMessage(string $issuer = 'logout'): array
     return [$app, $app->token(['scope' => 'logout'])];
 }
 
-it('ends the session of the user that the message names', function (): void {
+it('ends the stored session', function (): void {
     [$app, $message] = zitadelLogoutMessage();
 
     $response = $app->send('POST', '/auth/backchannel-logout', form: ['logout_token' => $message]);

@@ -27,7 +27,7 @@ it('accepts a token that the server calls active', function (): void {
     expect((string) $response->getBody())->toBe('test-client')->and($app->calls('/introspect'))->toBe(1);
 });
 
-it('refuses a token that the server does not know', function (): void {
+it('refuses a token the server does not know', function (): void {
     $app = zitadelRemoteApi();
 
     $response = $app->send('GET', '/api', ['Authorization' => 'Bearer unknown']);
