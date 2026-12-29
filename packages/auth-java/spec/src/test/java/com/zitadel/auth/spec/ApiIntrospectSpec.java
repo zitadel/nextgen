@@ -46,5 +46,6 @@ class ApiIntrospectSpec {
         var error = assertThrows(ZitadelAuthException.class,
                 () -> verifier.verify(token, auth.resource(API).expectation()));
         assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+        assertEquals(503, error.httpStatus());
     }
 }
