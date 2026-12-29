@@ -61,6 +61,16 @@ class McpServerSpec {
     }
 
     @Test
+    void anMcpServerRefusesATokenThatIsNotOne() {
+        App a = app("zitadel");
+        serve(a);
+        assertThrows(RuntimeException.class,
+                () -> call(a, HttpClientStreamableHttpTransport.builder(a.url).endpoint("/mcp")
+                        .requestBuilder(java.net.http.HttpRequest.newBuilder().header("authorization", "Bearer nonsense"))
+                        .build()));
+    }
+
+    @Test
     void anMcpServerRefusesACallWithoutAToken() {
         App a = app("zitadel");
         serve(a);
