@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class StoredSessionSpec {
     @Test
-    void aSessionIsGoneAfterLogoutEvenWithTheOldCookie() {
+    void isGoneAfterLogoutEvenWithTheOldCookie() {
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().sessionSource(stored())));
         a.get("/orders");
         Map<String, String> old = new HashMap<>(a.jar);
@@ -19,16 +19,17 @@ class StoredSessionSpec {
     }
 
     @Test
-    void aStoreThatIsDownAnswers503() {
+    void answers503AndKeepsTheCookie() {
         Outage store = new Outage();
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().sessionSource(stored(store))));
         a.get("/orders");
         store.down = true;
         assertEquals(503, a.send("GET", "/orders", a.jar, null).status());
+        assertFalse(a.jar.isEmpty());
     }
 
     @Test
-    void aSessionThatTheStoreNoLongerHoldsIsForgotten() {
+    void forgetsASessionThatTheStoreNoLongerHolds() {
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().sessionSource(stored())));
         a.get("/orders");
         App other = protect(app("zitadel", ZitadelAuthOptions.builder().sessionSource(stored())));
