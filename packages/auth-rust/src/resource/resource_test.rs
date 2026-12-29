@@ -701,7 +701,6 @@ mod a_bound_token_needs_a_check_of_its_key {
     }
 }
 
-#[tokio::test]
 struct Counting(Arc<std::sync::atomic::AtomicUsize>);
 
 #[async_trait]
@@ -1034,7 +1033,7 @@ async fn names_a_missing_scope() {
 }
 
 #[tokio::test]
-async fn a_dpop_nonce_reaches_the_client() {
+async fn asks_for_a_nonce_takes_it_and_sends_the_next_one() {
     let app = app();
     let sender = dpop_sender(&app);
     let token = dpop_token(&app, &sender).await;
@@ -1065,7 +1064,7 @@ async fn a_dpop_nonce_reaches_the_client() {
 }
 
 #[test]
-fn the_document_of_a_dpop_api() {
+fn describes() {
     let app = app();
     for (resource, algorithms, required) in [
         (app.resource(), false, false),
@@ -1085,7 +1084,7 @@ fn the_document_of_a_dpop_api() {
 }
 
 #[tokio::test]
-async fn a_body_stays_readable_after_a_check() {
+async fn leaves_the_signed_body_to_the_handler_behind_a_public_address() {
     let app = app();
     let private = ec_signer();
     let key = private.public_key().clone();
@@ -1099,7 +1098,8 @@ async fn a_body_stays_readable_after_a_check() {
         .body(Bytes::from_static(b"order"))
         .unwrap();
     let signed = sender.prove(request, Some(&token), None).await.unwrap();
-    let request = signed.map(ZitadelBody::from);
+    let mut request = signed.map(ZitadelBody::from);
+    *request.uri_mut() = "http://10.0.0.1:8080/orders".parse().unwrap();
     let mut service = resource.guard().into_layer().layer(Echo);
     let response = service.call(request).await.unwrap();
     assert_eq!(response.status(), 200);
