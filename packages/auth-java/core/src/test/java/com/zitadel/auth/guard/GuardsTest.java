@@ -669,6 +669,18 @@ class GuardsTest {
         }
 
         @Test
+        void doesNotPassTheLoginOfAnotherInstanceOnTheCallerOfThisOne() {
+            var all = new ZitadelAllGuards(first.guards().login(), second.guards().login());
+            assertEquals(302, status(all, signedIn()));
+        }
+
+        @Test
+        void doesNotPassTheRoleOfAnotherInstanceOnTheCallerOfThisOne() {
+            var all = new ZitadelAllGuards(first.guards().login(), second.guards().role(ADMIN));
+            assertNotEquals(200, status(all, signedIn()));
+        }
+
+        @Test
         void runsTheLoginOfAnotherInstanceAfterACallerOfThisOne() {
             var all = new ZitadelAllGuards(first.guards().reject(tokens()), second.guards().actor(List.of()));
             assertEquals(302, status(all, bearer(apiToken())));
