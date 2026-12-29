@@ -32,14 +32,21 @@ class BackChannelLogoutSpec {
     }
 
     @Test
-    void aLogoutMessageThatWasChangedOrIsNoLogoutMessageIsRefused() {
-        App a = receiving();
+    void refusesAMessageThatWasChanged() {
+        App a = protect(receiving());
+        assertEquals("ada", a.get("/orders").body());
         assertEquals(400, deliver(a, logoutToken(a) + "x"));
+        assertEquals(200, a.step("GET", "/orders", null).status());
+    }
+
+    @Test
+    void refusesAnAccessTokenAsAMessage() {
+        App a = receiving();
         assertEquals(400, deliver(a, serviceToken(a.auth).reveal()));
     }
 
     @Test
-    void aLogoutMessageIsAcceptedOnce() {
+    void refusesAMessageThatWasReceivedBefore() {
         App a = receiving();
         String message = logoutToken(a);
         assertEquals(200, deliver(a, message));
@@ -47,7 +54,7 @@ class BackChannelLogoutSpec {
     }
 
     @Test
-    void aLogoutMessageEndsTheStoredSession() {
+    void endsTheStoredSession() {
         App a = protect(receiving());
         assertEquals("ada", a.get("/orders").body());
         assertEquals(200, deliver(a, logoutToken(a)));
