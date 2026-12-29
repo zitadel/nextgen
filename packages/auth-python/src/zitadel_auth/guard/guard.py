@@ -31,6 +31,7 @@ class ZitadelProceed:
     session: ZitadelUserSession | None = None
     headers: Headers | None = None
     kind: str = "proceed"
+    owner: object | None = None
 
 
 @dataclass
@@ -186,6 +187,8 @@ def same_caller(one: ZitadelPrincipal, other: ZitadelPrincipal) -> bool:
 
 _CALLER = "_zitadel_caller"
 
+SESSION_USER = "_zitadel_session_user"
+
 
 _INSTANCE = "_zitadel_caller_instance"
 
@@ -225,9 +228,12 @@ def _chained(
     if result.kind != "proceed" or result.principal is None:
         return result
     earlier = kept_caller(request)
+    user = request.__dict__.get(SESSION_USER)
     if earlier is not None and not same_caller(earlier, result.principal):
         return refuse(403, "permission_missing")
-    keep_caller(request, result.principal, instance)
+    if user is not None and user != result.principal.id:
+        return refuse(403, "permission_missing")
+    keep_caller(request, result.principal, result.owner or instance)
     return result
 
 

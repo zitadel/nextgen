@@ -536,7 +536,7 @@ class ZitadelAllGuards:
             if result.kind != "proceed":
                 return result
             if principal is None and result.principal is not None:
-                owner = instance_of(guard)
+                owner = result.owner or instance_of(guard)
             principal = principal or result.principal
             session = session or result.session
             seen = dict(found.passed or {}) if isinstance(found, _Context) else {}
@@ -547,7 +547,7 @@ class ZitadelAllGuards:
                 found = _Context(principal, session, seen, owner)
             for name, value in result.headers or ():
                 headers.add(name, value)
-        return ZitadelProceed(principal, session, headers)
+        return ZitadelProceed(principal, session, headers, owner=owner)
 
 
 class ZitadelGuards:

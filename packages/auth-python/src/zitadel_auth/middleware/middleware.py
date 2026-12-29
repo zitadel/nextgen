@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from zitadel_auth.dialect.dialect import ZitadelDialect, ZitadelPrincipal
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.guard.guard import (
+    SESSION_USER,
     ZitadelGuardContext,
     keep_caller,
     kept_caller,
@@ -82,7 +83,6 @@ class ZitadelSessionMiddleware:
                 principal = session.principal(self._dialect)
         except ZitadelAuthError:
             pass
-        # A request has one caller. A session without a principal names its caller by the user.
         first = kept_caller(request)
         if first is not None and session is not None:
             same = (
@@ -93,6 +93,8 @@ class ZitadelSessionMiddleware:
                 return with_session_cookies(forbidden, session_cookies(request))
         if first is None:
             keep_caller(request, principal, self._instance)
+            if principal is None and session is not None:
+                request.__dict__.setdefault(SESSION_USER, session.user_id)
         principal = kept_caller(request, self._instance) or principal
         answer = next(request, ZitadelGuardContext(principal, session))
         return with_session_cookies(answer, session_cookies(request))

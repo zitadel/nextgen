@@ -105,7 +105,9 @@ def check(
         context=earlier
         if earlier is not None and result.principal is None
         else ZitadelGuardContext(
-            result.principal, result.session, instance=instance or instance_of(guard)
+            result.principal,
+            result.session,
+            instance=instance or result.owner or instance_of(guard),
         ),
         headers=list(added.headers),
     )
