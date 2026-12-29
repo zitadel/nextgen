@@ -220,6 +220,31 @@ final class PortTest extends TestCase
         $locker->withLock('busy', 5, 0, static fn(): bool => $locker->withLock('busy', 5, 1, static fn(): bool => true));
     }
 
+    public function testAWaiterThatGivesUpKeepsTheLockForTheNextJob(): void
+    {
+        $locker = new ZitadelFileLocker();
+
+        $locker->withLock('busy', 5, 0, function () use ($locker): bool {
+            $this->givesUp(static fn(): bool => $locker->withLock('busy', 5, 1, static fn(): bool => true));
+            $this->givesUp(static fn(): bool => $locker->withLock('busy', 5, 0, static fn(): bool => true));
+
+            return true;
+        });
+
+        self::assertSame(2, $locker->withLock('busy', 5, 0, static fn(): int => 2));
+    }
+
+    /** @param \Closure(): mixed $job */
+    private function givesUp(\Closure $job): void
+    {
+        try {
+            $job();
+        } catch (ZitadelTryAgainException) {
+            return;
+        }
+        self::fail('A waiter got the lock while another job held it.');
+    }
+
     #[DataProvider('withDefaultsCases')]
     public function testWithDefaults(\Closure $case): void
     {
