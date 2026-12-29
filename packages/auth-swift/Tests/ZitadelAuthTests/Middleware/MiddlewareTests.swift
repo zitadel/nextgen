@@ -267,11 +267,11 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
         let ada = try ZitadelAuth(
             try setup.issuer.config(),
             options: ZitadelAuthOptions(
-                services: setup.issuer.services, tokenVerifier: Accepting(principal: try caller("ada"))))
+                services: setup.issuer.services, tokenVerifier: Accepting(principal: caller("ada"))))
         let bob = try ZitadelAuth(
             try setup.issuer.config(),
             options: ZitadelAuthOptions(
-                services: setup.issuer.services, tokenVerifier: Accepting(principal: try caller("bob"))))
+                services: setup.issuer.services, tokenVerifier: Accepting(principal: caller("bob"))))
         let audiences = ZitadelProtectedResourceOptions(audiences: [try ZitadelAudience(setup.issuer.clientId)])
         let first = try ada.resource(try ZitadelResourceUrl("https://app.example.com"), options: audiences)
         let second = try bob.resource(try ZitadelResourceUrl("https://app.example.com"), options: audiences)
@@ -437,15 +437,17 @@ private func asksNothingFor(_ path: String) async throws {
     }
 }
 
+private func object(_ value: ZitadelJSON) -> ZitadelJSONObject { value.object ?? ZitadelJSONObject() }
+
+private func caller(_ id: String) -> ZitadelPrincipal {
+    try! ZitadelV4Dialect().principal(
+        object(["sub": .string(id), "sid": "s", "auth_time": ZitadelJSON(1_767_225_600), "amr": ["mfa"]]),
+        token: try! ZitadelAccessToken("at"))
+}
+
 private struct Accepting: ZitadelTokenVerifier {
     let principal: ZitadelPrincipal
     func verify(_ token: ZitadelAccessToken, expecting: ZitadelExpectation) async throws -> ZitadelPrincipal {
         principal
     }
-}
-
-private func caller(_ id: String) throws -> ZitadelPrincipal {
-    try ZitadelV4Dialect().principal(
-        ZitadelJSONObject([("sub", .string(id)), ("sid", "s"), ("auth_time", ZitadelJSON(1_767_225_600)), ("amr", ["mfa"])]),
-        token: try ZitadelAccessToken("at"))
 }

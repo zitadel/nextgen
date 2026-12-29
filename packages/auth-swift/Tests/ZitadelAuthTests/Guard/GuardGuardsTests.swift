@@ -414,26 +414,6 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         #expect(response.status == 302 && response.headers["location"]?.contains("/authorize?") == true)
     }
 
-    @Test func refusesTwoInstancesThatFindDifferentCallers() async throws {
-        let setup = try await Setup()
-        let ada = try ZitadelAuth(
-            try setup.issuer.config(),
-            options: ZitadelAuthOptions(
-                services: setup.issuer.services, tokenVerifier: Accepting(principal: caller("ada"))))
-        let bob = try ZitadelAuth(
-            try setup.issuer.config(),
-            options: ZitadelAuthOptions(
-                services: setup.issuer.services, tokenVerifier: Accepting(principal: caller("bob"))))
-        let audiences = ZitadelProtectedResourceOptions(audiences: [try ZitadelAudience(setup.issuer.clientId)])
-        let first = try ada.resource(try ZitadelResourceUrl("https://app.example.com"), options: audiences)
-        let second = try bob.resource(try ZitadelResourceUrl("https://app.example.com"), options: audiences)
-        let headers = ZitadelHeaders([("authorization", "Bearer at")])
-        let response = await first.wrap(ZitadelHttpRequest(url: url, headers: headers)) { outer, _ in
-            await second.wrap(outer) { _, _ in ZitadelHttpResponse(status: 200) }
-        }
-        #expect(response.status == 403)
-    }
-
     @Test func doesNotPassTheRoleOfAnotherInstanceOnTheCallerOfThisOne() async throws {
         let mine = try await Setup()
         let theirs = try await Setup(team: "t", claims: roles, secret: String(repeating: "z", count: 32))
