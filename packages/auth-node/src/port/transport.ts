@@ -1,3 +1,5 @@
+const undiciName = "undici";
+
 /**
  * The module that the default transport loads. `fetch` and `Agent` are the only
  * parts of `undici` that it uses.
@@ -32,8 +34,7 @@ export interface ZitadelUndiciResponse {
  * ```
  */
 export function createDefaultTransport(
-  load: () => Promise<ZitadelUndiciModule> = async () =>
-    (await import("undici")) as unknown as ZitadelUndiciModule,
+  load: () => Promise<ZitadelUndiciModule> = () => import(undiciName),
 ): typeof fetch {
   let loaded: Promise<{ readonly send: typeof fetch } | undefined> | undefined;
 
