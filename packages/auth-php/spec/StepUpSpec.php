@@ -33,7 +33,7 @@ it('lets a fresh enough login in', function (): void {
     expect($response->getStatusCode())->toBe(200);
 });
 
-it('asks for a stronger login', function (): void {
+it('asks an API caller for a stronger login', function (): void {
     $app = zitadelStrongRoute('zitadel', new ZitadelAssurance(mfa: true));
 
     $response = $app->send('POST', '/transfer');
@@ -57,7 +57,7 @@ it('sends a browser with a weak login to a new login', function (): void {
     expect($response->getHeaderLine('Location'))->toContain('acr_values=mfa');
 });
 
-it('sends a browser with a login that is too old to a new login', function (): void {
+it('sends a login that is too old to the login page', function (): void {
     $app = zitadelStrongRoute('old', new ZitadelAssurance(maxAge: new \DateInterval('PT5M')));
 
     $response = $app->get('/transfer');
@@ -73,7 +73,7 @@ it('asks the login server for the strength', function (): void {
     expect($redirect->location->toString())->toContain('acr_values=mfa')->toContain('max_age=300');
 });
 
-it('refuses a login that is weaker than asked', function (): void {
+it('refuses a password login where two factors are asked', function (): void {
     $app = SpecFixture::start();
     $redirect = $app->auth->login->start(new ZitadelLoginStartOptions(assurance: new ZitadelAssurance(mfa: true)));
     $callback = SpecFixture::follow($redirect->location->toString());
