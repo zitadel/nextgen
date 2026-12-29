@@ -10,7 +10,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\ZitadelAuth;
@@ -20,7 +20,7 @@ require __DIR__ . '/../vendor/autoload.php';
 $factory = new Psr17Factory();
 $config = ZitadelAuthConfig::fromEnv(getenv());
 $client = new Client(['timeout' => $config->proxyTimeout->s, 'allow_redirects' => false, 'http_errors' => false]);
-$auth = new ZitadelAuth($config, ZitadelHttp::from($client, $factory), new ZitadelMemoryCache());
+$auth = new ZitadelAuth($config, ZitadelHttpClient::from($client, $factory), new ZitadelMemoryCache());
 
 $handler = static fn(\Closure $handle): RequestHandlerInterface => new readonly class ($handle) implements RequestHandlerInterface {
     /** @param \Closure(ServerRequestInterface): ResponseInterface $handle */

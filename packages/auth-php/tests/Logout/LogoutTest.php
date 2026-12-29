@@ -30,7 +30,7 @@ use Zitadel\Auth\Logout\ZitadelLogoutStartOptions;
 use Zitadel\Auth\Logout\ZitadelLogoutTarget;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
 use Zitadel\Auth\Port\ZitadelFileLocker;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Port\ZitadelServices;
 use Zitadel\Auth\Session\ZitadelCookie;
@@ -425,7 +425,7 @@ final class LogoutTest extends AuthTestCase
             }
             $issuer = new ZitadelIssuer(self::logoutVectors()['issuer']);
             $clock = new ZitadelFixedClock(new \DateTimeImmutable('@' . self::logoutVectors()['now']));
-            $http = ZitadelHttp::from(new ZitadelScriptedTransport(static fn(): Response => new Response()), $this->factory);
+            $http = ZitadelHttpClient::from(new ZitadelScriptedTransport(static fn(): Response => new Response()), $this->factory);
             $cache = new ZitadelMemoryCache(clock: $clock);
             $services = new ZitadelServices($http, $clock, new \Random\Engine\Secure(), $cache, new ZitadelFileLocker(), new NullLogger());
             $keys = new ZitadelKeySet(
@@ -447,7 +447,7 @@ final class LogoutTest extends AuthTestCase
     public function testTheSameLogoutTokenIdIsAcceptedUnderTwoIssuers(): void
     {
         $other = $this->otherIssuer();
-        $http = ZitadelHttp::from($other, $this->factory);
+        $http = ZitadelHttpClient::from($other, $this->factory);
         $keys = new ZitadelKeySet(new ZitadelDiscovery($other->issuer, $http, $this->cache, clock: $this->clock), $http, $this->cache);
         $otherReceiver = new ZitadelBackChannelReceiver($this->auth()->services, $keys, new ZitadelMemoryStore(), $other->issuer, new ZitadelClientId(self::CLIENT), ZitadelStandardAlgorithms::all());
         $token = $other->sign(

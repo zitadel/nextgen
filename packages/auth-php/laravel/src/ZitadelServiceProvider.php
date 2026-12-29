@@ -67,7 +67,7 @@ use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelFileLocker;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelLockerInterface;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
@@ -567,7 +567,7 @@ final class ZitadelServiceProvider extends ServiceProvider
 
         return new ZitadelAuth(
             $config,
-            ZitadelHttp::from($client, new HttpFactory()),
+            ZitadelHttpClient::from($client, new HttpFactory()),
             $app->make(ZitadelCacheInterface::class),
             $this->options($app, $config),
         );

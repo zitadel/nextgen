@@ -9,7 +9,7 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 
 /**
  * The client for hosts that a remote document named. It resolves a name once, checks every
@@ -35,7 +35,7 @@ final readonly class PinnedClient implements ClientInterface
      * @param (\Closure(RequestInterface, string): ResponseInterface)|null $connect sends the
      *                                                                     request to the address
      */
-    public function __construct(private ZitadelHttp $http, ?\Closure $resolve = null, ?\Closure $connect = null)
+    public function __construct(private ZitadelHttpClient $http, ?\Closure $resolve = null, ?\Closure $connect = null)
     {
         $this->resolve = $resolve ?? static function (string $host): array {
             $records = @dns_get_record($host, DNS_A | DNS_AAAA);

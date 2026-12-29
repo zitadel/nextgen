@@ -16,14 +16,14 @@ use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Token\ZitadelAuthorizedClient;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
 function boundClient(
     ZitadelAuthConfig $config,
-    ZitadelHttp $http,
+    ZitadelHttpClient $http,
     ZitadelCacheInterface $cache,
     ClientInterface $inner,
 ): ZitadelAuthorizedClient {
@@ -93,7 +93,7 @@ use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Proof\ZitadelHttpSignatureSender;
 use Zitadel\Auth\Token\ZitadelAuthorizedClient;
 use Zitadel\Auth\ZitadelAuth;
@@ -101,7 +101,7 @@ use Zitadel\Auth\ZitadelAuthOptions;
 
 function signedClient(
     ZitadelAuthConfig $config,
-    ZitadelHttp $http,
+    ZitadelHttpClient $http,
     ZitadelCacheInterface $cache,
     ClientInterface $inner,
 ): ZitadelAuthorizedClient {
