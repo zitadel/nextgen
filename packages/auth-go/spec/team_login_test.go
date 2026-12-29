@@ -19,7 +19,7 @@ func TestALoginForATeamAsksForTheTeam(t *testing.T) {
 	}
 }
 
-func TestALoginWithoutATeamAsksForNone(t *testing.T) {
+func TestAsksForNoTeamWhenNoneIsNamed(t *testing.T) {
 	t.Parallel()
 	redirect, err := newApp(t, "zitadel").auth.Login().Start(t.Context(), login.ZitadelLoginStartOptions{})
 	if err != nil {

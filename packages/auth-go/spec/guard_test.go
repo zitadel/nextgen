@@ -7,10 +7,11 @@ import (
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/resource"
 )
 
-func TestAnAPIAcceptsTheTokenOfTheLogin(t *testing.T) {
+func TestAcceptsTheTokenOfTheLoginAndRefusesOthers(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))
@@ -51,5 +52,62 @@ func TestAnAPIAcceptsTheTokenOfTheLogin(t *testing.T) {
 		if res.StatusCode != c.status {
 			t.Error(name, res.StatusCode, res.Header.Get("WWW-Authenticate"))
 		}
+	}
+}
+
+func TestRefusesAServiceWhereOnlyUsersMayCall(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))
+	login, _ := a.get(t, "/orders")
+	protected, err := a.auth.Resource(api, resource.WithIntrospection(), resource.WithCallers(dialect.UserKind()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mux.Handle("/users-only", guard.Middleware(protected.Guard())(whoami))
+	r, _ := http.NewRequest(http.MethodGet, a.url+"/users-only", nil)
+	r.Header.Set("Authorization", "Bearer "+login.Header.Get("X-Token"))
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatal(res.StatusCode)
+	}
+}
+
+func TestNamesTheScopeThatIsMissing(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	protected, err := a.auth.Resource(api, resource.WithCallers(dialect.UserKind(), dialect.ServiceKind()),
+		resource.WithScopes(identifier.ZitadelScope("orders:write")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mux.Handle("/api", guard.Middleware(protected.Guard())(whoami))
+	r, _ := http.NewRequest(http.MethodGet, a.url+"/api", nil)
+	r.Header.Set("Authorization", "Bearer "+serviceToken(t, a).Reveal())
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusForbidden || !strings.Contains(res.Header.Get("WWW-Authenticate"), `scope="orders:write"`) {
+		t.Fatal(res.StatusCode, res.Header.Get("WWW-Authenticate"))
+	}
+}
+
+func TestStartsNoLoginAtAnAPIGuard(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	protected, err := a.auth.Resource(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mux.Handle("/api", guard.Middleware(protected.Guard())(whoami))
+	res := a.send(t, http.MethodGet, "/api", nil)
+	if res.Header.Get("Location") != "" || res.StatusCode != http.StatusUnauthorized {
+		t.Fatal(res.StatusCode, res.Header.Get("Location"))
 	}
 }

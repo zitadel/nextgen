@@ -8,7 +8,7 @@ import (
 	"go.zitadel.com/auth/session"
 )
 
-func TestTheMiddlewareKeepsTheSessionOfARequest(t *testing.T) {
+func TestGivesTheSessionToTheApplication(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	sessions, err := a.auth.SessionMiddleware()
@@ -46,6 +46,22 @@ func TestTheMiddlewareTreatsAChangedCookieAsAGuest(t *testing.T) {
 		})
 		a.get(t, "/forge/"+c.Name)
 	}
+	if _, body := a.get(t, "/who"); body != "user=" {
+		t.Fatal(body)
+	}
+}
+
+func TestReachesTheHandlerAsAGuest(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	sessions, err := a.auth.SessionMiddleware()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mux.Handle("/who", sessions.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s, _ := session.From(r.Context())
+		_, _ = io.WriteString(w, "user="+string(s.UserID))
+	})))
 	if _, body := a.get(t, "/who"); body != "user=" {
 		t.Fatal(body)
 	}

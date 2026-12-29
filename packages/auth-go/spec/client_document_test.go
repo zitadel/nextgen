@@ -3,14 +3,15 @@ package authspec_test
 import (
 	"encoding/json"
 	"errors"
-	"go.zitadel.com/auth"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/client"
 )
 
-func TestTheClientDocumentIsServed(t *testing.T) {
+func TestIsServedAtItsOwnAddress(t *testing.T) {
 	t.Parallel()
 	const address = "https://app.example.com/oauth/client.json"
 	document, err := client.NewClientDocument(address, client.ZitadelClientInfo{
@@ -28,12 +29,29 @@ func TestTheClientDocumentIsServed(t *testing.T) {
 	}
 }
 
-func TestAClientDocumentNeedsAnAddressThatCanBeAClientID(t *testing.T) {
+func TestCannotUseAsClientID(t *testing.T) {
 	t.Parallel()
 	info := client.ZitadelClientInfo{Name: "Orders", RedirectURLs: []string{"https://app.example.com/callback"}}
 	for _, address := range []string{"http://app.example.com/client.json", "https://app.example.com"} {
 		if _, err := client.NewClientDocument(address, info); !errors.Is(err, auth.ErrConfigInvalid) {
 			t.Error(address, err)
 		}
+	}
+}
+
+func TestServesTheDocumentOnlyForReading(t *testing.T) {
+	t.Parallel()
+	const address = "https://app.example.com/oauth/client.json"
+	document, err := client.NewClientDocument(address, client.ZitadelClientInfo{
+		Name: "Orders", RedirectURLs: []string{"https://app.example.com/callback"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, address, nil)
+	recorder := httptest.NewRecorder()
+	document.ServeHTTP(recorder, request)
+	if recorder.Code < http.StatusBadRequest {
+		t.Fatal(recorder.Code)
 	}
 }

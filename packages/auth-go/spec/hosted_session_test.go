@@ -14,7 +14,7 @@ import (
 
 // The session server of the next generation is not in the mock server, so a
 // small server stands for it.
-func TestASessionThatTheServerHoldsIsRead(t *testing.T) {
+func TestAsksTheServerWhoTheUserIs(t *testing.T) {
 	t.Parallel()
 	sessions := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

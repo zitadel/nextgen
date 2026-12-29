@@ -24,7 +24,7 @@ func TestTheRolesOfATokenAnswerQuestions(t *testing.T) {
 	}
 }
 
-func TestAnActionWithoutADecisionPointIsRefused(t *testing.T) {
+func TestRefusesAnActionWithoutADecisionPoint(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	a.mux.Handle("/can", guard.Middleware(a.auth.Guards().Login())(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

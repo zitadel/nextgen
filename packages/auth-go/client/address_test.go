@@ -2,6 +2,7 @@ package client_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +16,7 @@ import (
 	"go.zitadel.com/auth/client"
 )
 
-func TestOnlyPublicAddressesAreDialed(t *testing.T) {
+func TestRefusesTheSharedAddress(t *testing.T) {
 	t.Parallel()
 	for i, address := range []netip.Addr{
 		netip.MustParseAddr("0.0.0.0"),
@@ -60,20 +61,6 @@ func TestOnlyPublicAddressesAreDialed(t *testing.T) {
 			}
 		})
 	}
-	for i, address := range []netip.Addr{
-		netip.MustParseAddr("1.1.1.1"),
-		netip.MustParseAddr("8.8.8.8"),
-		netip.MustParseAddr("100.128.0.1"),
-		netip.MustParseAddr("193.0.0.1"),
-		netip.MustParseAddr("2001:4860:4860::8888"),
-		netip.MustParseAddr("2606:4700:4700::1111"),
-	} {
-		t.Run(strconv.Itoa(i), func(t *testing.T) {
-			if !client.Public(address) {
-				t.Error("private", address)
-			}
-		})
-	}
 	dial := client.GuardedTransport(nil).DialContext
 	for _, address := range []string{
 		"127.0.0.1:9", "[::1]:9", "169.254.169.254:80", "10.0.0.1:80", "100.100.100.200:80", "0.0.0.0:9",
@@ -92,7 +79,7 @@ func TestOnlyPublicAddressesAreDialed(t *testing.T) {
 	}
 }
 
-func TestSpecialAddressesAreNotPublic(t *testing.T) {
+func TestRefusesTheSpecialAddress(t *testing.T) {
 	t.Parallel()
 	for _, text := range []string{
 		"::7f00:1", "0:0:0:0:0:ffff:127.0.0.1", "64:ff9b::7f00:1", "64:ff9b:1::a00:1", "2002:7f00:1::",
@@ -110,7 +97,7 @@ func TestSpecialAddressesAreNotPublic(t *testing.T) {
 	}
 }
 
-func TestPublicAddressesAreTakenAsPublic(t *testing.T) {
+func TestTakes(t *testing.T) {
 	t.Parallel()
 	for _, text := range []string{"93.184.216.34", "172.32.0.1", "2606:4700::1111"} {
 		if !client.Public(netip.MustParseAddr(text)) {
@@ -119,7 +106,7 @@ func TestPublicAddressesAreTakenAsPublic(t *testing.T) {
 	}
 }
 
-func TestGuardedTransportRefusesAPrivateAddressAndSendsNothing(t *testing.T) {
+func TestRefusesThePrivateAddressAtConnectTimeAndSendsNothing(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
@@ -137,7 +124,7 @@ func TestGuardedTransportRefusesAPrivateAddressAndSendsNothing(t *testing.T) {
 	}
 }
 
-func TestGuardedTransportSendsTheBodyAndGivesTheAnswer(t *testing.T) {
+func TestSendsTheBodyAndGivesTheAnswer(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -159,7 +146,7 @@ func TestGuardedTransportSendsTheBodyAndGivesTheAnswer(t *testing.T) {
 	}
 }
 
-func TestGuardedTransportGivesNoBodyAndFollowsNoRedirect(t *testing.T) {
+func TestGivesNoBodyWhereThereIsNoneAndFollowsNoRedirect(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/moved" {
@@ -186,5 +173,52 @@ func TestGuardedTransportGivesNoBodyAndFollowsNoRedirect(t *testing.T) {
 			}
 		}
 		_ = res.Body.Close()
+	}
+}
+
+func TestAllowsTheSharedAddress(t *testing.T) {
+	t.Parallel()
+	for i, address := range []netip.Addr{
+		netip.MustParseAddr("1.1.1.1"),
+		netip.MustParseAddr("8.8.8.8"),
+		netip.MustParseAddr("100.128.0.1"),
+		netip.MustParseAddr("193.0.0.1"),
+		netip.MustParseAddr("2001:4860:4860::8888"),
+		netip.MustParseAddr("2606:4700:4700::1111"),
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			if !client.Public(address) {
+				t.Error("private", address)
+			}
+		})
+	}
+}
+
+func TestRefuses(t *testing.T) {
+	t.Parallel()
+	for _, text := range []string{"127.0.0.1", "10.1.2.3", "169.254.169.254", "::1", "fd00::1", "::ffff:7f00:1"} {
+		if client.Public(netip.MustParseAddr(text)) {
+			t.Error("public", text)
+		}
+	}
+}
+
+func TestStopsWithTheReasonOfTheSignal(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	t.Cleanup(server.Close)
+	send := &http.Client{Transport: client.GuardedTransport([]netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")})}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/slow", nil)
+	res, err := send.Do(req)
+	if err == nil {
+		_ = res.Body.Close()
+		t.Fatal("answered")
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
 	}
 }

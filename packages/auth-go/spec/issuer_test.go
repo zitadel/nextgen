@@ -1,12 +1,15 @@
 package authspec_test
 
 import (
-	"go.zitadel.com/auth"
+	"errors"
 	"net/http"
 	"net/url"
 	"testing"
 
+	"go.zitadel.com/auth"
+	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/identifier"
 )
 
 // The answer of the login server names it (RFC 9207). Another name is refused.
@@ -72,5 +75,16 @@ func TestAnAnswerWithoutTheIssuerOfAServerThatSendsItIsRefused(t *testing.T) {
 	callback.RawQuery = query.Encode()
 	if res := a.send(t, http.MethodGet, callback.RequestURI(), a.cookies(t)); res.StatusCode != http.StatusBadRequest {
 		t.Fatal(res.StatusCode)
+	}
+}
+
+func TestIsAConfigurationErrorWhenItDiffersByATrailingSlash(t *testing.T) {
+	t.Parallel()
+	a, err := auth.New(config.ZitadelAuthConfig{Issuer: identifier.ZitadelIssuer(server + "/zitadel/"), ClientID: "test-client"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Ready(t.Context()); !errors.Is(err, auth.ErrConfigInvalid) {
+		t.Fatal(err)
 	}
 }

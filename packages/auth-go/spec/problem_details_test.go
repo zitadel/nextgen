@@ -2,13 +2,14 @@ package authspec_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/resource"
 )
 
-func TestARefusalHasProblemDetails(t *testing.T) {
+func TestIsAProblemDocumentWhenTheAPIAsksForIt(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	protected, err := a.auth.Resource(api, resource.WithProblemDetails())
@@ -19,6 +20,9 @@ func TestARefusalHasProblemDetails(t *testing.T) {
 	res, body := a.get(t, "/api")
 	if res.StatusCode != http.StatusUnauthorized || res.Header.Get("Content-Type") != "application/problem+json" {
 		t.Fatal(res.StatusCode, res.Header, body)
+	}
+	if !strings.Contains(res.Header.Get("WWW-Authenticate"), "Bearer") {
+		t.Fatal(res.Header.Get("WWW-Authenticate"))
 	}
 }
 

@@ -3,28 +3,7 @@ package authspec_test
 import (
 	"net/http"
 	"testing"
-
-	"go.zitadel.com/auth/guard"
 )
-
-func TestARefusedLoginIsForbidden(t *testing.T) {
-	t.Parallel()
-	a := newApp(t, "zitadel")
-	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))
-	callback := a.callback(t, "/orders")
-	query := callback.Query()
-	query.Del("code")
-	query.Set("error", "access_denied")
-	callback.RawQuery = query.Encode()
-	res, err := a.browser.Get(callback.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = res.Body.Close()
-	if res.StatusCode != http.StatusForbidden {
-		t.Fatal(res.StatusCode)
-	}
-}
 
 func TestARefusedCodeIsSentOnce(t *testing.T) {
 	t.Parallel()
@@ -38,5 +17,21 @@ func TestARefusedCodeIsSentOnce(t *testing.T) {
 	second := a.send(t, http.MethodGet, path, cookies)
 	if first.StatusCode < http.StatusBadRequest || second.StatusCode != http.StatusBadRequest {
 		t.Fatal(first.StatusCode, second.StatusCode)
+	}
+}
+
+func TestDoesNotLogTheUserIn(t *testing.T) {
+	t.Parallel()
+	f := &faults{}
+	f.refuse.Store(true)
+	a := newApp(t, "zitadel", f.option())
+	a.protect()
+	callback := a.callback(t, "/orders")
+	res := a.send(t, http.MethodGet, callback.RequestURI(), a.cookies(t))
+	if res.StatusCode < http.StatusBadRequest {
+		t.Fatal(res.StatusCode)
+	}
+	if _, body := a.get(t, "/orders"); body == "ada" {
+		t.Fatal("logged in")
 	}
 }

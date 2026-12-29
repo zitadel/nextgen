@@ -56,14 +56,14 @@ func billed(t *testing.T, issuer string, resource identifier.ZitadelResourceURL)
 	return a, f, res, body
 }
 
-func TestALoginGetsATokenForAnotherAPIOnce(t *testing.T) {
+func TestIsAddedToTheSession(t *testing.T) {
 	t.Parallel()
 	if _, f, res, body := billed(t, "plain", billing); body != "token" || f.renewals.Load() != 1 {
 		t.Fatal(res.StatusCode, body, f.renewals.Load())
 	}
 }
 
-func TestATokenForAnAPIThatTheLoginDidNotAskForIsRefused(t *testing.T) {
+func TestIsRefusedForAnAPIThatTheLoginDidNotAskFor(t *testing.T) {
 	t.Parallel()
 	if _, f, res, body := billed(t, "plain", "https://payroll.example.com"); body != "config_invalid" || f.renewals.Load() != 0 {
 		t.Fatal(res.StatusCode, body, f.renewals.Load())
@@ -71,7 +71,7 @@ func TestATokenForAnAPIThatTheLoginDidNotAskForIsRefused(t *testing.T) {
 }
 
 // This issuer of the mock server names only the orders API in "aud".
-func TestATokenWithAnotherAudienceIsRefused(t *testing.T) {
+func TestIsRefusedWhenTheNewTokenDoesNotNameTheAPI(t *testing.T) {
 	t.Parallel()
 	if _, _, res, body := billed(t, "zitadel", billing); body != "token_invalid" {
 		t.Fatal(res.StatusCode, body)

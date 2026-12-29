@@ -13,7 +13,7 @@ import (
 	"go.zitadel.com/auth/session"
 )
 
-func TestAnExpiringTokenIsRenewed(t *testing.T) {
+func TestRenewsAnExpiringToken(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "short")
 	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))
@@ -24,7 +24,7 @@ func TestAnExpiringTokenIsRenewed(t *testing.T) {
 	}
 }
 
-func TestAStoredSessionKeepsTheTokensOnTheServer(t *testing.T) {
+func TestKeepsTheTokensOfAStoredSessionOnTheServer(t *testing.T) {
 	t.Parallel()
 	seal, _ := credential.NewSecret("0123456789abcdef0123456789abcdef")
 	sealer, err := credential.NewSealer([]credential.ZitadelSecret{seal})
@@ -46,27 +46,28 @@ func TestAStoredSessionKeepsTheTokensOnTheServer(t *testing.T) {
 	}
 }
 
-func TestAChangedCookieIsNotASession(t *testing.T) {
-	t.Parallel()
-	a := newApp(t, "zitadel")
-	a.protect()
-	a.get(t, "/orders")
-	cookies := a.cookies(t)
-	for _, c := range cookies {
-		c.Value = "x" + c.Value
-	}
-	if res := a.send(t, http.MethodGet, "/orders", cookies); res.StatusCode != http.StatusFound {
-		t.Fatal(res.StatusCode)
-	}
-}
-
-func TestAnIdleSessionEnds(t *testing.T) {
+func TestEndsAfterTheIdleLimit(t *testing.T) {
 	t.Parallel()
 	clock := testkit.NewFixedClock(time.Now())
 	a := newApp(t, "zitadel", auth.WithClock(clock.Now))
 	a.protect()
 	a.get(t, "/orders")
 	clock.Advance(48 * time.Hour)
+	if res := a.send(t, http.MethodGet, "/orders", a.cookies(t)); res.StatusCode != http.StatusFound {
+		t.Fatal(res.StatusCode)
+	}
+}
+
+func TestEndsAfterItsMaximumLifeAlthoughItWasUsed(t *testing.T) {
+	t.Parallel()
+	clock := testkit.NewFixedClock(time.Now())
+	a := newApp(t, "zitadel", auth.WithClock(clock.Now))
+	a.protect()
+	a.get(t, "/orders")
+	for range 10 {
+		clock.Advance(50 * time.Minute)
+		a.get(t, "/orders")
+	}
 	if res := a.send(t, http.MethodGet, "/orders", a.cookies(t)); res.StatusCode != http.StatusFound {
 		t.Fatal(res.StatusCode)
 	}
