@@ -29,7 +29,7 @@ func TestRootPathAliasServesTheSignIn(t *testing.T) {
 	origin := harness.EnsureTestServer(t).URL
 	httpClient := harness.EnsureHttpClient(t)
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	projectSecret, err := harness.EnsureTokenService(t).GenerateJWE(t.Context(), project.Token())
 	require.NoError(t, err)

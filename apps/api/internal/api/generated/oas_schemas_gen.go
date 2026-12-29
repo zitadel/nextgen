@@ -31547,6 +31547,7 @@ type CreateProjectBadRequest struct {
 	SchInvalidRequest     SchInvalidRequest
 	OriginInvalid         OriginInvalid
 	OriginPrimaryNotExact OriginPrimaryNotExact
+	ProjLinkTargetInvalid ProjLinkTargetInvalid
 	ProjNameInvalid       ProjNameInvalid
 	ReqInvalid            ReqInvalid
 }
@@ -31560,6 +31561,7 @@ const (
 	SchInvalidRequestCreateProjectBadRequest     CreateProjectBadRequestType = "sch.invalid_request"
 	OriginInvalidCreateProjectBadRequest         CreateProjectBadRequestType = "origin.invalid"
 	OriginPrimaryNotExactCreateProjectBadRequest CreateProjectBadRequestType = "origin.primary_not_exact"
+	ProjLinkTargetInvalidCreateProjectBadRequest CreateProjectBadRequestType = "proj.link_target_invalid"
 	ProjNameInvalidCreateProjectBadRequest       CreateProjectBadRequestType = "proj.name_invalid"
 	ReqInvalidCreateProjectBadRequest            CreateProjectBadRequestType = "req.invalid"
 )
@@ -31582,6 +31584,11 @@ func (s CreateProjectBadRequest) IsOriginInvalid() bool {
 // IsOriginPrimaryNotExact reports whether CreateProjectBadRequest is OriginPrimaryNotExact.
 func (s CreateProjectBadRequest) IsOriginPrimaryNotExact() bool {
 	return s.Type == OriginPrimaryNotExactCreateProjectBadRequest
+}
+
+// IsProjLinkTargetInvalid reports whether CreateProjectBadRequest is ProjLinkTargetInvalid.
+func (s CreateProjectBadRequest) IsProjLinkTargetInvalid() bool {
+	return s.Type == ProjLinkTargetInvalidCreateProjectBadRequest
 }
 
 // IsProjNameInvalid reports whether CreateProjectBadRequest is ProjNameInvalid.
@@ -31675,6 +31682,27 @@ func (s CreateProjectBadRequest) GetOriginPrimaryNotExact() (v OriginPrimaryNotE
 func NewOriginPrimaryNotExactCreateProjectBadRequest(v OriginPrimaryNotExact) CreateProjectBadRequest {
 	var s CreateProjectBadRequest
 	s.SetOriginPrimaryNotExact(v)
+	return s
+}
+
+// SetProjLinkTargetInvalid sets CreateProjectBadRequest to ProjLinkTargetInvalid.
+func (s *CreateProjectBadRequest) SetProjLinkTargetInvalid(v ProjLinkTargetInvalid) {
+	s.Type = ProjLinkTargetInvalidCreateProjectBadRequest
+	s.ProjLinkTargetInvalid = v
+}
+
+// GetProjLinkTargetInvalid returns ProjLinkTargetInvalid and true boolean if CreateProjectBadRequest is ProjLinkTargetInvalid.
+func (s CreateProjectBadRequest) GetProjLinkTargetInvalid() (v ProjLinkTargetInvalid, ok bool) {
+	if !s.IsProjLinkTargetInvalid() {
+		return v, false
+	}
+	return s.ProjLinkTargetInvalid, true
+}
+
+// NewProjLinkTargetInvalidCreateProjectBadRequest returns new CreateProjectBadRequest from ProjLinkTargetInvalid.
+func NewProjLinkTargetInvalidCreateProjectBadRequest(v ProjLinkTargetInvalid) CreateProjectBadRequest {
+	var s CreateProjectBadRequest
+	s.SetProjLinkTargetInvalid(v)
 	return s
 }
 
@@ -32224,6 +32252,10 @@ type CreateProjectRequest struct {
 	// The origins the project starts with. An omitted or empty list admits no origin except a loopback
 	// origin, which is admitted without a pattern.
 	Origins []ProjectOrigin `json:"origins"`
+	// The URL of the login page that a link opens when the server creates the link outside a browser
+	// request. It starts with one of the `primary` origins in this request. Leave the field out to create
+	// the project without a link target.
+	LinkTarget OptLinkTarget `json:"link_target"`
 	// Whether the server creates a default user schema and flow for the project. CLI-managed projects set
 	// this to `false` and upload their local `.zitadel/` files through the schema and flow APIs.
 	SeedDefaults OptBool `json:"seed_defaults"`
@@ -32239,6 +32271,11 @@ func (s *CreateProjectRequest) GetOrigins() []ProjectOrigin {
 	return s.Origins
 }
 
+// GetLinkTarget returns the value of LinkTarget.
+func (s *CreateProjectRequest) GetLinkTarget() OptLinkTarget {
+	return s.LinkTarget
+}
+
 // GetSeedDefaults returns the value of SeedDefaults.
 func (s *CreateProjectRequest) GetSeedDefaults() OptBool {
 	return s.SeedDefaults
@@ -32252,6 +32289,11 @@ func (s *CreateProjectRequest) SetName(val string) {
 // SetOrigins sets the value of Origins.
 func (s *CreateProjectRequest) SetOrigins(val []ProjectOrigin) {
 	s.Origins = val
+}
+
+// SetLinkTarget sets the value of LinkTarget.
+func (s *CreateProjectRequest) SetLinkTarget(val OptLinkTarget) {
+	s.LinkTarget = val
 }
 
 // SetSeedDefaults sets the value of SeedDefaults.
@@ -32272,6 +32314,9 @@ type CreateProjectResponse struct {
 	// The project's origins. An empty list admits no origin except a loopback origin, which is admitted
 	// without a pattern.
 	Origins []ProjectOrigin `json:"origins"`
+	// The URL of the login page that a link opens when the server creates the link outside a browser
+	// request. Null when the request sent no `link_target`.
+	LinkTarget OptNilLinkTarget `json:"link_target"`
 	// The time when the project was created.
 	CreatedAt time.Time `json:"created_at"`
 	// The team that owns the project: the personal team of the person whose token created it. Absent when
@@ -32302,6 +32347,11 @@ func (s *CreateProjectResponse) GetPreviewSecret() string {
 // GetOrigins returns the value of Origins.
 func (s *CreateProjectResponse) GetOrigins() []ProjectOrigin {
 	return s.Origins
+}
+
+// GetLinkTarget returns the value of LinkTarget.
+func (s *CreateProjectResponse) GetLinkTarget() OptNilLinkTarget {
+	return s.LinkTarget
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -32337,6 +32387,11 @@ func (s *CreateProjectResponse) SetPreviewSecret(val string) {
 // SetOrigins sets the value of Origins.
 func (s *CreateProjectResponse) SetOrigins(val []ProjectOrigin) {
 	s.Origins = val
+}
+
+// SetLinkTarget sets the value of LinkTarget.
+func (s *CreateProjectResponse) SetLinkTarget(val OptNilLinkTarget) {
+	s.LinkTarget = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -81063,6 +81118,52 @@ func (o OptLimit) Or(d Limit) Limit {
 	return d
 }
 
+// NewOptLinkTarget returns new OptLinkTarget with value set to v.
+func NewOptLinkTarget(v LinkTarget) OptLinkTarget {
+	return OptLinkTarget{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLinkTarget is optional LinkTarget.
+type OptLinkTarget struct {
+	Value LinkTarget
+	Set   bool
+}
+
+// IsSet returns true if OptLinkTarget was set.
+func (o OptLinkTarget) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLinkTarget) Reset() {
+	var v LinkTarget
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLinkTarget) SetTo(v LinkTarget) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLinkTarget) Get() (v LinkTarget, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLinkTarget) Or(d LinkTarget) LinkTarget {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptListEventsOrder returns new OptListEventsOrder with value set to v.
 func NewOptListEventsOrder(v ListEventsOrder) OptListEventsOrder {
 	return OptListEventsOrder{
@@ -105980,8 +106081,9 @@ type ProjectPayload struct {
 	// The password hashing algorithm the project switched to. The empty string means it was handed back to
 	// the server default. Absent when the update did not touch hashing.
 	PasswordHashAlgorithm OptString `json:"password_hash_algorithm"`
-	// The URL the project's link target was set to. The empty string means the link target was removed.
-	// The payload has no `link_target` key when the request did not send `link_target`.
+	// The URL the project's link target was set to, when the project was created or by an update. In
+	// `project.updated` the empty string means the link target was removed. The payload has no
+	// `link_target` key when the request did not send `link_target`.
 	LinkTarget OptString `json:"link_target"`
 }
 

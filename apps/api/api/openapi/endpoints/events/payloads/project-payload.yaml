@@ -19,6 +19,7 @@ properties:
   link_target:
     type: string
     description: |
-      The URL the project's link target was set to. The empty string means
+      The URL the project's link target was set to, when the project was
+      created or by an update. In `project.updated` the empty string means
       the link target was removed. The payload has no `link_target` key when
       the request did not send `link_target`.

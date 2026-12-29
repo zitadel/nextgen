@@ -25,8 +25,10 @@ type ProjectService interface {
 	// Create generates a new project with server-minted secrets and persists it.
 	// If seedDefaults is true, server fallback schema and flow resources are
 	// created with the project for non-CLI creation paths.
+	// linkTarget, when not nil, is the link target the project starts with. It
+	// must start with a primary origin in origins.
 	// Returns the stored project including timestamps.
-	Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
+	Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, linkTarget *string) (*domain.Project, error)
 
 	// AddOrigin stores one origin pattern on the project (idempotent for the
 	// same pattern+kind; rejects kind conflicts).
@@ -47,7 +49,7 @@ type ProjectService interface {
 	// project's OwningTeamID names that team.
 	// Returns domain.ErrClaimNoPersonalTeam or domain.ErrPersonalTeamNotActive
 	// when the person has no active personal team there, and creates nothing.
-	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
+	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string, linkTarget *string) (*domain.Project, error)
 
 	// Get retrieves a project by ID, with what opts asks for besides.
 	// Returns [database.NoRowFoundError] when no project with the given ID exists.
@@ -131,7 +133,7 @@ type projectService struct {
 
 var _ ProjectService = (*projectService)(nil)
 
-func (s *projectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (_ *domain.Project, err error) {
+func (s *projectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, linkTarget *string) (_ *domain.Project, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.Create")
 	defer end(&err)
 
@@ -142,10 +144,15 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
+	if linkTarget != nil {
+		if project.LinkTarget, err = domain.NewLinkTarget(*linkTarget, project.Origins); err != nil {
+			return nil, err
+		}
+	}
 	return s.create(ctx, project, seedDefaults, nil)
 }
 
-func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (_ *domain.Project, err error) {
+func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string, linkTarget *string) (_ *domain.Project, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.CreateOwned")
 	defer end(&err)
 
@@ -155,6 +162,11 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 	}
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
+	}
+	if linkTarget != nil {
+		if project.LinkTarget, err = domain.NewLinkTarget(*linkTarget, project.Origins); err != nil {
+			return nil, err
+		}
 	}
 	// Without a platform project nobody has a personal team to own it.
 	if platformProjectID == "" || userID == "" {
@@ -338,8 +350,9 @@ func emitProjectCreated(ctx context.Context, stmts EventStatements, project *dom
 		EntityType: "project",
 		EntityID:   project.ID,
 		Payload: domain.ProjectPayload{
-			Name:    project.Name,
-			Origins: project.Origins,
+			Name:       project.Name,
+			Origins:    project.Origins,
+			LinkTarget: (*string)(project.LinkTarget),
 		},
 	})
 }

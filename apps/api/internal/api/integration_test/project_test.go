@@ -147,6 +147,14 @@ func TestCreateProject(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "with a link target",
+			req: &api.CreateProjectRequest{
+				Name:       helpers.ProjectName(),
+				Origins:    []api.ProjectOrigin{{Pattern: "https://app.example.com", Kind: api.ProjectOriginKindPrimary}},
+				LinkTarget: api.NewOptLinkTarget("https://app.example.com/sign-in"),
+			},
+		},
 	}
 
 	for _, tc := range tcs {
@@ -167,6 +175,7 @@ func TestCreateProject(t *testing.T) {
 			assert.NotEmpty(t, got.ProjectSecret)
 			assert.NotEmpty(t, got.PreviewSecret)
 			assert.Equal(t, tc.req.Origins, got.Origins)
+			assert.Equal(t, tc.req.LinkTarget.Or(""), got.LinkTarget.Or(""))
 		})
 	}
 }
@@ -174,7 +183,7 @@ func TestCreateProject(t *testing.T) {
 func TestCreateProjectProvisionsDefaultLoginFlow(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
@@ -281,7 +290,7 @@ func TestGetProject(t *testing.T) {
 		{Pattern: "https://*.example.com", Kind: domain.OriginKindPreview},
 		{Pattern: "http://localhost:3000", Kind: domain.OriginKindPreview},
 	}
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), origins, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), origins, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -331,7 +340,7 @@ func TestProjectSessionCaller(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	granteeID := harness.CreateUserWithTeam(t, platform.ID)
@@ -398,7 +407,7 @@ func TestProjectSessionCaller(t *testing.T) {
 func TestPatchProject(t *testing.T) {
 	t.Parallel()
 
-	foreign, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	foreign, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	var (
@@ -466,7 +475,7 @@ func TestPatchProject(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), tc.origins, true)
+			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), tc.origins, true, nil)
 			require.NoError(t, err)
 
 			client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -490,7 +499,7 @@ func TestPatchProject(t *testing.T) {
 func TestPatchProjectPasswordHash(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -593,7 +602,7 @@ func TestPatchProjectLinkTarget(t *testing.T) {
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), []domain.Origin{
 		{Pattern: "https://app.example.com", Kind: domain.OriginKindPrimary},
 		{Pattern: "https://admin.example.com", Kind: domain.OriginKindPrimary},
-	}, false)
+	}, false, nil)
 	require.NoError(t, err)
 	harness.CleanupProject(t, project.ID)
 
@@ -709,9 +718,9 @@ func TestProjectPasswordHashPolicyGovernsHashing(t *testing.T) {
 		require.Contains(t, completedMethods(passworded), api.FactorMethodPassword)
 	}
 
-	deploymentDefault, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	deploymentDefault, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
-	ownMethod, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	ownMethod, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	policy, err := domain.NewPasswordHashPolicy("argon2id", map[string]any{
@@ -775,7 +784,7 @@ func TestQueryProjects(t *testing.T) {
 		{Pattern: "https://*.example.com", Kind: domain.OriginKindPreview},
 		{Pattern: "http://localhost:3000", Kind: domain.OriginKindPreview},
 	}
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), origins, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), origins, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)

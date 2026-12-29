@@ -270,6 +270,12 @@ connected to it always reads the ones that match the server.
   command fails with `E_VALIDATION` (`details.body.code` is
   `proj.link_target_invalid`, and `details.body.message` says which part was
   refused).
+  `project create --link-target <url>` sets the link target when it creates
+  the project. The URL starts with one of the `--origin` URLs. A URL the
+  server refuses fails the command with `E_VALIDATION`, and the server
+  creates no project. A server that does not take `link_target` on project
+  creation yet creates the project without a link target, and `warnings`
+  reports it: set the link target with `project update` then.
   Remove it with `project update <project_id> --set link_target:=null`, which
   asks first and needs `--force` when non-interactive. `project update` acts
   as the signed-in person.

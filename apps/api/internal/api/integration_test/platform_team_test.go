@@ -170,7 +170,7 @@ func TestPlatformTeamsOfTheirAdmins(t *testing.T) {
 	})
 
 	t.Run("a member reaches the team on the platform's path only", func(t *testing.T) {
-		customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		status, body := consoleCall(t, creator, http.MethodGet, "/projects/"+customer.ID+"/teams/"+teamID, "")
 		assert.Equal(t, http.StatusNotFound, status, body)
@@ -207,7 +207,7 @@ func TestPlatformTeamAdminOfATeamHoldingRoles(t *testing.T) {
 
 	teamID := createPlatformTeam(t, admin)
 	teamPath := "/platform/teams/" + teamID
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	seedTeamRole(t, customer.ID, teamID, domain.ProjectRoleViewer)
 
@@ -339,7 +339,7 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 func TestPlatformTeamCreateStaysOnThePlatform(t *testing.T) {
 	t.Parallel()
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	person := platformSessionCookie(t, platformMember(t, harness.EnsurePlatformProject(t).ID))
 	status, body := consoleCall(t, person, http.MethodPost, "/projects/"+customer.ID+"/teams", `{"name":"`+helpers.TeamName()+`"}`)

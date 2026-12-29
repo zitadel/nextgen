@@ -40,7 +40,8 @@ type Created = Array<Record<string, unknown>>;
 /**
  * Answers project creation on any server, and the sign-up policy probe
  * as a server that takes the policy, or with `refusesSignupPolicy` as one
- * that does not know it yet.
+ * that does not know it yet. With `dropsLinkTarget` its answer has no
+ * `link_target`, as a server that does not know the field yet.
  *
  * @param server - The test's msw server.
  * @param options - How the probe is answered, and what happens when a
@@ -51,8 +52,13 @@ function aServerCreatingProjects(
   server: SetupServer,
   {
     refusesSignupPolicy = false,
+    dropsLinkTarget = false,
     onCreate = async () => {},
-  }: { refusesSignupPolicy?: boolean; onCreate?: () => Promise<void> } = {},
+  }: {
+    refusesSignupPolicy?: boolean;
+    dropsLinkTarget?: boolean;
+    onCreate?: () => Promise<void>;
+  } = {},
 ): Created {
   const created: Created = [];
   server.use(
@@ -67,6 +73,7 @@ function aServerCreatingProjects(
           project_secret: PROJECT_SECRET,
           preview_secret: PREVIEW_SECRET,
           origins: body.origins,
+          ...(dropsLinkTarget ? {} : { link_target: body.link_target ?? null }),
           created_at: "2026-01-01T00:00:00.000Z",
         },
         { status: 201 },
@@ -426,6 +433,40 @@ describe("project create", () => {
         seed_defaults: false,
       },
     ]);
+  });
+
+  it("sends the link target with the project", async ({ dir, server }) => {
+    const created = aServerCreatingProjects(server);
+
+    const { envelope } = await create(dir, "--link-target", "http://localhost:3000/login");
+
+    expect(created).toMatchObject([{ link_target: "http://localhost:3000/login" }]);
+    expect(envelope.warnings).toEqual([]);
+  });
+
+  it("warns when the server's answer has no link target", async ({ dir, server }) => {
+    aServerCreatingProjects(server, { dropsLinkTarget: true });
+
+    const { envelope } = await create(dir, "--link-target", "http://localhost:3000/login");
+
+    expect(envelope.warnings).toEqual([
+      "The server does not take a link target when it creates a project, so the project has none",
+    ]);
+  });
+
+  it("shows the link target in the body of a dry run", async ({ dir, server }) => {
+    aServerCreatingProjects(server);
+
+    const { envelope } = await create(
+      dir,
+      "--dry-run",
+      "--link-target",
+      "http://localhost:3000/login",
+    );
+
+    expect(envelope.data).toMatchObject({
+      body: { link_target: "http://localhost:3000/login" },
+    });
   });
 
   it("answers with the project's id", async ({ dir, server }) => {
