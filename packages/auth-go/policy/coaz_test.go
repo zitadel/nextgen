@@ -345,3 +345,25 @@ func TestSubscriptionsFollowTheMappings(t *testing.T) {
 		t.Error(res.StatusCode, len(p.seen)-before, out)
 	}
 }
+
+func TestNineteenSubscriptionsOfOneCallAreAsked(t *testing.T) {
+	t.Parallel()
+	p := &recording{deny: map[string]bool{"doc/mapped": true}}
+	w := guarded(t, true, p)
+	uris := strings.TrimSuffix(strings.Repeat(`"file:///mapped",`, 19), ",")
+	w.send(t, w.token("low"), rpc("subscriptions/listen", `{"notifications":{"resourceSubscriptions":[`+uris+`]}}`))
+	if len(p.seen) != 20 {
+		t.Error(len(p.seen))
+	}
+}
+
+func TestTwentySubscriptionsOfOneCallAreRefused(t *testing.T) {
+	t.Parallel()
+	p := &recording{deny: map[string]bool{"doc/mapped": true}}
+	w := guarded(t, true, p)
+	uris := strings.TrimSuffix(strings.Repeat(`"file:///mapped",`, 20), ",")
+	res, out := w.send(t, w.token("low"), rpc("subscriptions/listen", `{"notifications":{"resourceSubscriptions":[`+uris+`]}}`))
+	if res.StatusCode != http.StatusBadRequest || len(p.seen) != 0 {
+		t.Error(res.StatusCode, len(p.seen), out)
+	}
+}
