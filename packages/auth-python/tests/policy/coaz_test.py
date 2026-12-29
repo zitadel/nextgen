@@ -7,7 +7,7 @@ from mcp_server import Recording, Server, World, call, guarded, names, rpc
 from zitadel_auth.authzen.expression import ZitadelCelSubset
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.policy.coaz import COAZ_KEY, coaz_questions, fill_coaz
-from zitadel_auth.policy.policy import arg, coaz
+from zitadel_auth.policy.policy import arg, coaz, create
 
 _FILE = {
     "token": {"sub": "ada", "aud": ["x"]},
@@ -55,15 +55,23 @@ _FILE = {
 _INPUT = {"token": _FILE["token"], "params": _FILE["params"]}
 
 
-def test_CoazVectors() -> None:
-    for one in _FILE["expressions"]:
-        found = ZitadelCelSubset().evaluate("$" + one["expression"].removeprefix("$"), _INPUT)
-        assert found.present == ("value" in one), one
-        if found.present:
-            assert found.value == one["value"], one
-    for expression in _FILE["refused"]:
-        with pytest.raises(ZitadelAuthError):
-            ZitadelCelSubset().evaluate("$" + expression.removeprefix("$"), _INPUT)
+class _Down:
+    def evaluate(self, questions: Any) -> Any:
+        raise RuntimeError("down")
+
+
+@pytest.mark.parametrize("case", _FILE["expressions"], ids=lambda c: c["expression"])
+def test_Expression(case: dict) -> None:
+    found = ZitadelCelSubset().evaluate("$" + case["expression"].removeprefix("$"), _INPUT)
+    assert found.present == ("value" in case), case
+    if found.present:
+        assert found.value == case["value"], case
+
+
+@pytest.mark.parametrize("expression", _FILE["refused"])
+def test_Refuses(expression: str) -> None:
+    with pytest.raises(ZitadelAuthError):
+        ZitadelCelSubset().evaluate("$" + expression.removeprefix("$"), _INPUT)
 
 
 def test_CoazMappingVectors() -> None:
@@ -77,7 +85,7 @@ def test_CoazMappingVectors() -> None:
     } == _FILE["evaluation"]
 
 
-def test_Coaz() -> None:
+def test_AsksTheDeclaredMappingOfAToolFilledFromTheCall() -> None:
     policy = Recording("invoice/7")
     world = World(Server({"refund": coaz("can_refund", "invoice", arg("invoice"))}), decider=policy)
     token = world.token()
@@ -109,6 +117,152 @@ def test_SubscriptionsFollowTheMappings() -> None:
     assert listen(["file:///mapped"] * 101).status == 400 and len(policy.seen) == before
 
 
+@pytest.mark.parametrize(
+    ("method", "params", "kind"),
+    [
+        ("tools/call", {"name": "plain"}, "tool"),
+        ("tools/list", {}, "mcp_server"),
+        ("prompts/get", {"name": "$token.sub"}, None),
+    ],
+)
+def test_AsksTheDefaultQuestionOf(method: str, params: dict, kind: str | None) -> None:
+    policy = Recording()
+    world = guarded(policy)
+    world.send(world.token(), rpc(method, params))
+    if kind is None:
+        assert policy.seen == []
+    else:
+        assert (policy.seen[-1].action, policy.seen[-1].resource.type) == (method, kind)
+
+
+@pytest.mark.parametrize(
+    ("engine", "code"),
+    [(Recording("tool/plain"), -32001), (_Down(), -32603)],
+)
+def test_Answers(engine: Any, code: int) -> None:
+    world = guarded(engine)
+    body = json.loads(world.send(world.token(), call("plain")).body)
+    assert body["error"] == {"code": code, "message": "permission_missing"}
+
+
+def test_AnswersAMappingThatCannotBeFilledWith32602() -> None:
+    policy = Recording()
+    world = World(Server({"refund": coaz("can_refund", "invoice", arg("invoice"))}), decider=policy)
+    body = json.loads(world.send(world.token(), call("refund")).body)
+    assert body["error"]["code"] == -32602
+    assert policy.seen == []
+
+
+def test_RefusesAMethodThatTheBindingDoesNotNameAndSkipsPings() -> None:
+    policy = Recording()
+    world = guarded(policy)
+    body = json.loads(world.send(world.token(), rpc("other/thing")).body)
+    assert body["error"]["code"] == -32001 and policy.seen == []
+    world.send(world.token(), rpc("ping"))
+    assert policy.seen == []
+
+
+def test_RefusesAMalformedMapping() -> None:
+    world = World(Server({"policy": {COAZ_KEY: {}}}), decider=Recording())
+    assert world.send(world.token(), call("policy")).status == 500
+
+
+def test_AsksAboutTheURIThatTheSDKServes() -> None:
+    policy = Recording()
+    world = guarded(policy)
+    world.send(world.token(), rpc("resources/read", {"uri": "file:///docs/a b"}))
+    assert [one.resource.id for one in policy.seen] == ["file:///docs/a%20b"]
+
+
+def test_AsksAboutBothFormsOfASubscribedURI() -> None:
+    policy = Recording()
+    world = guarded(policy)
+    world.send(world.token(), rpc("resources/subscribe", {"uri": "file:///docs/a b"}))
+    assert [one.resource.id for one in policy.seen] == [
+        "file:///docs/a b",
+        "file:///docs/a%20b",
+    ]
+
+
+def test_DeclaresAMappingWithTheCallerAsTheSubject() -> None:
+    meta = coaz("read", "doc", "1")
+    assert meta[COAZ_KEY]["evaluation"]["subject"]["id"] == "$token.sub"
+
+
+def test_RefusesAMappingThatHasNoResource() -> None:
+    with pytest.raises(ZitadelAuthError) as refused:
+        create(coaz=[{"action": "read"}])
+    assert refused.value.code == "config_invalid"
+
+
+def test_NeedsATokenForAMappedToolWhenADecisionPointDecides() -> None:
+    world = guarded(Recording("tool/both"))
+    assert world.send("", call("both")).status == 401
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [
+        ("tools/list", ["open", "plain"]),
+        ("prompts/list", []),
+        ("resources/list", []),
+        (
+            "resources/templates/list",
+            ["doc://{+path}", "file:///docs/{+name}", "file:///items/{name}", "note://{id}"],
+        ),
+    ],
+)
+def test_AnswersWithoutATokenNextToADecisionPoint(method: str, expected: list[str]) -> None:
+    policy = Recording()
+    world = guarded(policy)
+    assert names(world.send("", rpc(method))) == expected
+    assert policy.seen == []
+
+
+def test_ListsToACallerWithoutATokenAlsoWhatIsVisibleToEveryone() -> None:
+    world = guarded(Recording(), visible_to_everyone=True)
+    assert names(world.send("", rpc("tools/list"))) == [
+        "both",
+        "onlist",
+        "open",
+        "plain",
+        "secret",
+    ]
+
+
+def test_NeedsATokenForAListWhenAnonymousListingIsOffNextToADecisionPoint() -> None:
+    world = guarded(Recording(), anonymous_listing=False)
+    assert world.send("", rpc("tools/list")).status == 401
+
+
+def test_LetsAPublicToolWithoutAMappingStayOpenNextToADecisionPoint() -> None:
+    world = guarded(Recording("tool/open"))
+    response = world.send("", call("open"))
+    assert response.status == 200 and b"open" in response.body
+
+
+def test_TakesNineteenSubscriptionsWithTheNotificationsAndTheMappingInTheQuestions() -> None:
+    policy = Recording()
+    world = guarded(policy)
+    uris = ["file:///mapped"] * 19
+    params = {"notifications": {"resourceSubscriptions": uris}}
+    response = world.send(world.token("low"), rpc("subscriptions/listen", params))
+    assert response.status == 200
+    asked = [one for one in policy.seen if one.action == "subscriptions/listen"]
+    assert len(asked[0].context["notifications"]["resourceSubscriptions"]) == 19
+    actions = [one.action for one in policy.seen]
+    assert sorted(actions) == sorted(["subscriptions/listen", *["use"] * 19])
+
+
+def test_RefusesTwentySubscriptionsOfOneCallAndAsksNothing() -> None:
+    policy = Recording()
+    world = guarded(policy)
+    before = len(policy.seen)
+    params = {"notifications": {"resourceSubscriptions": ["file:///mapped"] * 20}}
+    response = world.send(world.token("low"), rpc("subscriptions/listen", params))
+    assert response.status == 400 and len(policy.seen) == before
+
+
 def _asked(id: Any) -> str:
     mapping = {
         "action": {"name": "read"},
@@ -122,63 +276,11 @@ def _asked(id: Any) -> str:
     ("id", "text"),
     [(42, "42"), (-7, "-7"), (1.0, "1"), (9_007_199_254_740_991, "9007199254740991")],
 )
-def test_AuthorizesAWholeNumber(id: Any, text: str) -> None:
+def test_AuthorizesTheWholeNumber(id: Any, text: str) -> None:
     assert _asked(id) == text
 
 
 @pytest.mark.parametrize("id", [1.5, 1e-7, 9_007_199_254_740_992, 1e21, 1e30])
-def test_RefusesANumberThatIsNoExactID(id: Any) -> None:
+def test_RefusesTheNumber(id: Any) -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         _asked(id)
-
-
-class _Down:
-    def evaluate(self, questions: Any) -> Any:
-        raise RuntimeError("down")
-
-
-@pytest.mark.parametrize(
-    ("method", "params", "kind"),
-    [("tools/call", {"name": "plain"}, "tool"), ("tools/list", {}, "mcp_server")],
-)
-def test_TheDefaultQuestionIsAskedForAListedMethod(method: str, params: dict, kind: str) -> None:
-    policy = Recording()
-    world = guarded(policy)
-    world.send(world.token(), rpc(method, params))
-    assert (policy.seen[-1].action, policy.seen[-1].resource.type) == (method, kind)
-
-
-def test_AFailingDecisionPointGivesMinus32603() -> None:
-    world = guarded(_Down())
-    body = json.loads(world.send(world.token(), call("plain")).body)
-    assert body["error"] == {"code": -32603, "message": "permission_missing"}
-
-
-def test_AnUnnamedMethodIsRefused() -> None:
-    policy = Recording()
-    world = guarded(policy)
-    body = json.loads(world.send(world.token(), rpc("other/thing")).body)
-    assert body["error"]["code"] == -32001 and policy.seen == []
-
-
-def test_APingIsNotAsked() -> None:
-    policy = Recording()
-    world = guarded(policy)
-    world.send(world.token(), rpc("ping"))
-    assert policy.seen == []
-
-
-def test_NineteenSubscriptionsAreAskedWithTheNotifications() -> None:
-    policy = Recording()
-    world = guarded(policy)
-    uris = ["file:///mapped"] * 19
-    params = {"notifications": {"resourceSubscriptions": uris}}
-    response = world.send(world.token("low"), rpc("subscriptions/listen", params))
-    assert response.status == 200
-    asked = [one for one in policy.seen if one.action == "subscriptions/listen"]
-    assert len(asked[0].context["notifications"]["resourceSubscriptions"]) == 19
-
-
-def test_AnonymousListingOffNeedsATokenNextToADecisionPoint() -> None:
-    world = guarded(Recording(), anonymous_listing=False)
-    assert world.send("", rpc("tools/list")).status == 401
