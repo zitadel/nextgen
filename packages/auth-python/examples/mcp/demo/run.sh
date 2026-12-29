@@ -6,7 +6,7 @@ set -euo pipefail
 language=${1:?language}
 mode=${2:?mode}
 here=$(cd "$(dirname "$0")" && pwd)
-package=$(cd "$here/../.." && pwd)
+package=$(cd "$here/../../.." && pwd)
 work=$(mktemp -d)
 server=
 
