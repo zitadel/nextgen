@@ -41,6 +41,14 @@ final class MessageTest extends McpTestCase
         ] as $body) {
             yield 'refuses ' . $body => [static fn(self $t) => $t->refusesTheBody($body, 400)];
         }
+        foreach (['9007199254740993.0', '1.00000000000000001', '1e-400', '1.5e-9223372036854775808'] as $number) {
+            yield 'refuses the argument number ' . $number => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":' . $number . '}}}', 400)];
+        }
+        foreach (['1.0000000000000001', '0.1000000000000000000001', '1.5000000000000001e0'] as $number) {
+            yield 'refuses the fraction that loses digits ' . $number => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":' . $number . '}}}', 400)];
+        }
+        yield 'refuses a number that loses digits outside the arguments' => [static fn(self $t) => $t->refusesTheBody('{"params":{"_meta":{"id":9007199254740993}}}', 400)];
+        yield 'refuses a task ID that is a number' => [static fn(self $t) => $t->refusesTheBody('{"method":"tasks/get","params":{"taskId":1}}', 400)];
     }
 
     public function testRefusesAStringThatNeverEnds(): void
