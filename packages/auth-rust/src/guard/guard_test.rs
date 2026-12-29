@@ -56,23 +56,23 @@ mod results {
     use super::*;
 
     #[tokio::test]
-    async fn proceed() {
+    async fn writes_a_result_proceed() {
         let proceed = from_fn(|_| async { ZitadelGuardResult::Proceed(ZitadelProceed::default()) });
         assert_eq!(serve(proceed).await.status(), 203);
     }
 
     #[tokio::test]
-    async fn refuse() {
+    async fn writes_a_result_refuse() {
         answered(StatusCode::FORBIDDEN, false, 403).await;
     }
 
     #[tokio::test]
-    async fn a_success_status_is_no_refusal() {
+    async fn writes_a_result_success() {
         answered(StatusCode::OK, false, 500).await;
     }
 
     #[tokio::test]
-    async fn problem() {
+    async fn writes_a_result_problem() {
         answered(StatusCode::CONFLICT, true, 409).await;
     }
 }
@@ -104,13 +104,13 @@ mod bearer_token {
     }
 
     #[test]
-    fn any_case_of_the_scheme() {
+    fn reads_the_token_of_a_lower_case_scheme() {
         let got = read(&["bearer abc"], "/").unwrap();
         assert_eq!(got.as_deref(), Some("abc"));
     }
 
     #[test]
-    fn another_scheme() {
+    fn ignores_another_scheme() {
         assert_eq!(read(&["Basic abc"], "/").unwrap(), None);
     }
 
@@ -120,17 +120,17 @@ mod bearer_token {
     }
 
     #[test]
-    fn a_scheme_only() {
+    fn refuses_the_header_bearer() {
         refuses_to_read(&["Bearer"], "/");
     }
 
     #[test]
-    fn a_space_in_the_token() {
+    fn refuses_the_header_bearer_with_a_space() {
         refuses_to_read(&["Bearer a b"], "/");
     }
 
     #[test]
-    fn a_comma_in_the_token() {
+    fn refuses_the_header_with_a_comma() {
         refuses_to_read(&["Bearer a,b"], "/");
     }
 
@@ -140,7 +140,7 @@ mod bearer_token {
     }
 
     #[test]
-    fn a_token_in_the_query() {
+    fn refuses_a_token_in_the_query() {
         refuses_to_read(&["Bearer a"], "/?access_token=x");
     }
 }
@@ -157,17 +157,17 @@ mod reject_configuration {
     use super::*;
 
     #[test]
-    fn a_service_without_expectation() {
+    fn refuses_to_build_for_services_without_an_expectation() {
         refuses_the_callers(vec![ZitadelPrincipalKind::Service]);
     }
 
     #[test]
-    fn no_callers() {
+    fn refuses_to_build_with_no_callers() {
         refuses_the_callers(Vec::new());
     }
 
     #[test]
-    fn an_expectation_without_audiences() {
+    fn refuses_to_build_an_expectation_without_audiences() {
         let refused = crate::dialect::ZitadelExpectation::new(
             "https://i.example".parse().unwrap(),
             Vec::new(),
@@ -187,7 +187,7 @@ mod reject_configuration {
 }
 
 #[tokio::test]
-async fn a_refusal_has_no_body_without_problem_details() {
+async fn writes_an_empty_403() {
     let response = refusal(StatusCode::FORBIDDEN, false).into_response();
     assert_eq!(response.status(), 403);
     let body = response.into_body().collect().await.unwrap().to_bytes();
@@ -195,12 +195,12 @@ async fn a_refusal_has_no_body_without_problem_details() {
 }
 
 #[test]
-fn a_bearer_token_is_not_a_dpop_token() {
+fn leaves_a_token_of_the_dpop_scheme_alone() {
     assert_eq!(read(&["DPoP at"], "/").unwrap(), None);
 }
 
 #[tokio::test]
-async fn a_result_that_passes_can_add_headers() {
+async fn adds_them_to_the_answer_of_the_handler() {
     let adds = from_fn(|_| async {
         let mut proceed = ZitadelProceed::default();
         proceed
@@ -261,7 +261,7 @@ async fn cookies_are_secure_except_on_the_own_machine() {
 }
 
 #[tokio::test]
-async fn cookies_with_the_attribute_get_it_once() {
+async fn does_not_add_the_attribute_twice() {
     let marked = from_fn(|_| async {
         ZitadelGuardResult::Proceed(ZitadelProceed {
             cookies: vec![HeaderValue::from_static("a=1; Path=/; Secure")],
