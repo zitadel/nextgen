@@ -33,7 +33,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class AuthZenDeciderTest {
+class ZitadelAuthZenDeciderTest {
     private static final String ISSUER = "https://a.example";
     private static final String ENDPOINT = "https://pdp.example/v1/one";
 

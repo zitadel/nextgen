@@ -2,8 +2,8 @@ package com.zitadel.auth.client;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.auth.ZitadelAuth;
-import com.zitadel.auth.auth.ZitadelAuthOptions;
+import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.credential.ZitadelSealer;
 import com.zitadel.auth.credential.ZitadelSecret;

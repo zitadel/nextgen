@@ -1,4 +1,4 @@
-package com.zitadel.auth.auth;
+package com.zitadel.auth;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -466,9 +466,9 @@ class AuthTest {
     void aChangedKeysAddressIsFollowed() {
         var clock = new ZitadelFixedClock(1000);
         var issuer = new ZitadelFakeIssuer("https://issuer.example.com", clock);
-        var auth = new com.zitadel.auth.auth.ZitadelAuth(
+        var auth = new com.zitadel.auth.ZitadelAuth(
                 ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId(issuer.clientId()).build(),
-                com.zitadel.auth.auth.ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
+                com.zitadel.auth.ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
         var address = ZitadelResourceUrl.of("https://orders.example.com");
         var other = new com.zitadel.auth.jose.ZitadelPemSigner(
                 com.zitadel.auth.TestKeys.pem(com.zitadel.auth.TestKeys.ec("secp256r1")), "ES256",
