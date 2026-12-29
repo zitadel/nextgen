@@ -16,6 +16,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.guard.guard import ZitadelGuardContext, wrap
 from zitadel_auth.identifier.identifier import ZitadelRole
 from zitadel_auth.jose.jose import ZitadelJwt
+from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.permission.permission import (
     ZitadelAction,
@@ -284,3 +285,60 @@ def test_AChangedKeysAddressIsFollowed() -> None:
     issuer.clock.advance(31)
     assert verify(rotated()) is None
     assert verify(issuer.token(claims())) == "token_invalid"
+
+
+def test_GivesItsCacheAndClockNotItsTransport() -> None:
+    _, auth = world()
+    assert auth.cache is auth.services.cache
+    assert auth.clock is auth.services.clock
+    assert not hasattr(auth, "transport")
+    assert not hasattr(auth, "timeout")
+
+
+def test_MakesNoCallWhenItIsBuilt() -> None:
+    issuer, _ = world()
+    assert issuer.requests == []
+
+
+def test_ReadsMetadataThenKeysWhenAsked() -> None:
+    issuer, auth = world()
+    auth.ready()
+    paths = [urlsplit(one.url).path for one in issuer.requests]
+    assert paths == ["/.well-known/openid-configuration", "/keys"]
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        ZitadelServerMetadata(
+            issuer="https://other.example",
+            token_endpoint="https://a/t",
+            keys_url="https://a/k",
+        ),
+        ZitadelServerMetadata(issuer="https://issuer.example.com", token_endpoint="https://a/t"),
+    ],
+    ids=["another issuer with keys", "no keys and no signing keys"],
+)
+def test_RefusesHandWrittenMetadata(metadata: ZitadelServerMetadata) -> None:
+    assert code_of(lambda: world(server_metadata=metadata)) == "config_invalid"
+
+
+def test_RefusesConsentOriginsThatAreNotHTTPSOrigins() -> None:
+    issuer = ZitadelFakeIssuer()
+    options = ZitadelAuthOptions(consent_origins=["http://accounts.example.com"])
+    with pytest.raises(ZitadelAuthError, match="consentOrigins"):
+        ZitadelAuth(issuer.config(), options)
+
+
+def test_DefaultGuardAnswers401WithoutWebSettings() -> None:
+    _, auth = world({"redirect_url": None, "secrets": None, "lifetime": None})
+    page = wrap(auth.default_guard, lambda request, context: Response(200))
+    assert page(get("/orders")).status == 401
+
+
+def test_DecideAllKeepsTheOrderOfTheAnswers() -> None:
+    issuer, auth, _ = _app(decider=_FirstObject())
+    principal = _caller(issuer, auth)
+    objects = [ZitadelObjectRef("d", "2"), ZitadelObjectRef("d", "1")]
+    answers = auth.decide_all(principal, ZitadelAction("view"), objects)
+    assert [one.allowed for one in answers] == [False, True]
