@@ -1513,6 +1513,8 @@ mod node_parity {
         let location = redirect.location.to_string();
         assert_eq!(location, "/login?next=%2Freports%3Ftab%3Dopen&team_id=acme");
         assert_eq!(redirect.cookies.len(), 1);
+        let response = redirect.found::<ZitadelBody>();
+        assert_eq!(response.headers()["cache-control"], "private, no-store");
     }
 
     #[tokio::test]
