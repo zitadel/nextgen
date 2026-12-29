@@ -19,6 +19,7 @@ use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelMemoryStore;
 use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelStoredSession;
@@ -275,6 +276,42 @@ final class SessionTest extends SessionTestCase
 
         self::assertTrue($principal->hasScope(new ZitadelScope('orders:read')));
         self::assertFalse($principal->hasScope(new ZitadelScope('orders:write')));
+    }
+
+    public function testClearsTheCookieOfAnExpiredSession(): void
+    {
+        $cookies = $this->cookieSource()->save($this->session());
+        $this->clock->advance(3600);
+
+        [$session, $set] = $this->sessions($this->cookieSource())->fresh($this->request($cookies));
+
+        self::assertNull($session);
+        self::assertCount(10, $set);
+        self::assertSame([0], array_values(array_unique(array_map(static fn(ZitadelCookie $c): ?int => $c->maxAge, $set))));
+        self::assertContains('__Host-zitadel-session', array_map(static fn(ZitadelCookie $c): string => $c->name, $set));
+    }
+
+    public function testClearsTheStoredCookieOfAnExpiredSession(): void
+    {
+        $store = new ZitadelMemoryStore();
+        $source = new ZitadelStoredSession($store, $this->sealer(), $this->lifetime(), $this->clock);
+        $login = $this->session();
+        $cookies = $source->save($login);
+        $this->clock->advance(3600);
+
+        [$session, $set] = $this->sessions($source)->fresh($this->request($cookies));
+
+        self::assertNull($session);
+        self::assertCount(1, $set);
+        self::assertSame(0, $set[0]->maxAge);
+        self::assertNull($store->read($login->id));
+    }
+
+    public function testKeepsACookieThatTheLibraryDidNotSeal(): void
+    {
+        $forged = new ZitadelCookie('__Host-zitadel-session', 'forged', 60);
+
+        self::assertSame([null, []], $this->sessions($this->cookieSource())->fresh($this->request([$forged])));
     }
 
     private function sessions(ZitadelUserSessionSourceInterface $source): ZitadelSessions
