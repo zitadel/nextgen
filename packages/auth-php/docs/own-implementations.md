@@ -138,7 +138,7 @@ final class FileCacheTest extends ZitadelCacheContract
 
 ## Another transport
 
-`ZitadelHttp` takes any PSR-18 client, such as one with a proxy or your own certificates. Set HTTP/2 on the PSR-18 client you pass in, because the library does not set the protocol version: `'version' => 2.0` in Guzzle (its default is `1.1`, and libcurl then falls back to HTTP/1.1 when the server lacks HTTP/2), or leave Symfony HttpClient's `http_version` unset, which negotiates HTTP/2 on `https` when libcurl supports it, and use `'http_version' => '2.0'` only when the server must speak it, since that needs libcurl 8.10 or newer.
+`ZitadelHttpClient` takes any PSR-18 client, such as one with a proxy or your own certificates. Set HTTP/2 on the PSR-18 client you pass in, because the library does not set the protocol version: `'version' => 2.0` in Guzzle (its default is `1.1`, and libcurl then falls back to HTTP/1.1 when the server lacks HTTP/2), or leave Symfony HttpClient's `http_version` unset, which negotiates HTTP/2 on `https` when libcurl supports it, and use `'http_version' => '2.0'` only when the server must speak it, since that needs libcurl 8.10 or newer.
 
 ```php
 use Psr\Http\Client\ClientInterface;
@@ -146,7 +146,7 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\UriFactoryInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 
 function http(
     ClientInterface $client,
@@ -154,7 +154,7 @@ function http(
     ResponseFactoryInterface $responses,
     StreamFactoryInterface $streams,
     UriFactoryInterface $uris,
-): ZitadelHttp {
-    return new ZitadelHttp($client, $requests, $responses, $streams, $uris);
+): ZitadelHttpClient {
+    return new ZitadelHttpClient($client, $requests, $responses, $streams, $uris);
 }
 ```

@@ -23,7 +23,7 @@ use Zitadel\Auth\Internal\SystemClock;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Port\ZitadelAddOutcome;
 use Zitadel\Auth\Port\ZitadelFileLocker;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Port\ZitadelQuota;
 use Zitadel\Auth\Port\ZitadelServices;
@@ -239,7 +239,7 @@ final class PortTest extends TestCase
         yield 'one factory serves every role' => [static function (self $t): void {
             $client = self::createStub(ClientInterface::class);
             $factory = new Psr17Factory();
-            $http = ZitadelHttp::from($client, $factory);
+            $http = ZitadelHttpClient::from($client, $factory);
             self::assertSame($client, $http->client);
             self::assertSame($factory, $http->requestFactory);
             self::assertSame($factory, $http->responseFactory);
@@ -247,7 +247,7 @@ final class PortTest extends TestCase
             self::assertSame($factory, $http->uriFactory);
         }];
         yield 'services keep their parts' => [static function (self $t): void {
-            $http = ZitadelHttp::from(self::createStub(ClientInterface::class), new Psr17Factory());
+            $http = ZitadelHttpClient::from(self::createStub(ClientInterface::class), new Psr17Factory());
             $clock = self::createStub(ClockInterface::class);
             $random = new Secure();
             $cache = new ZitadelMemoryCache();

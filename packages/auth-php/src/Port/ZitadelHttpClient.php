@@ -15,7 +15,7 @@ use Psr\Http\Message\UriFactoryInterface;
  *
  * The client must not follow redirects and must have a time limit.
  */
-final readonly class ZitadelHttp
+final readonly class ZitadelHttpClient
 {
     public function __construct(
         public ClientInterface $client,

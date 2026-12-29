@@ -6,7 +6,7 @@ namespace Zitadel\Auth\Spec;
 
 use Zitadel\Auth\Config\ZitadelLifetime;
 use Zitadel\Auth\Credential\ZitadelSealer;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
 
@@ -18,7 +18,7 @@ final readonly class SpecParts
     public function __construct(
         public string $server,
         public ZitadelFixedClock $clock,
-        public ZitadelHttp $http,
+        public ZitadelHttpClient $http,
         public ZitadelMemoryCache $cache,
         public ZitadelSealer $sealer,
         public ZitadelLifetime $lifetime,

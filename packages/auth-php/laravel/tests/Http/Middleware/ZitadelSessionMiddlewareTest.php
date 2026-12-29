@@ -19,7 +19,7 @@ use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Laravel\Http\Middleware\ZitadelRequire;
 use Zitadel\Auth\Laravel\Testing\InteractsWithZitadel;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Session\ZitadelHostedSession;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Session\ZitadelUserSessionSourceInterface;
@@ -98,7 +98,7 @@ final class ZitadelSessionMiddlewareTest extends TestCase
         $hosted = new ZitadelHostedSession(
             new ZitadelProjectId('p'),
             new ZitadelSecret(str_repeat('p', 32)),
-            ZitadelHttp::from($server, $factory),
+            ZitadelHttpClient::from($server, $factory),
             new ZitadelFixedClock(),
         );
         config()->set('zitadel', [

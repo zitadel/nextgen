@@ -16,7 +16,7 @@ use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
 use Zitadel\Auth\Metadata\ZitadelServerMetadata;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
 
 /**
@@ -40,7 +40,7 @@ final readonly class ZitadelKeySet
      */
     public function __construct(
         private ZitadelDiscovery $discovery,
-        private ZitadelHttp $http,
+        private ZitadelHttpClient $http,
         ZitadelCacheInterface $cache,
         private array $allowedPrivateHosts = [],
         private array $fixed = [],

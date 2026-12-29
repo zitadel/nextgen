@@ -33,7 +33,7 @@ use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelJwt;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\DpopKeys;
@@ -383,9 +383,9 @@ final class GrantTest extends AuthTestCase
     private ?\Zitadel\Auth\Testkit\ZitadelScriptedTransport $transport = null;
 
     #[\Override]
-    protected function http(): \Zitadel\Auth\Port\ZitadelHttp
+    protected function http(): \Zitadel\Auth\Port\ZitadelHttpClient
     {
-        return $this->transport === null ? parent::http() : \Zitadel\Auth\Port\ZitadelHttp::from($this->transport, $this->factory);
+        return $this->transport === null ? parent::http() : \Zitadel\Auth\Port\ZitadelHttpClient::from($this->transport, $this->factory);
     }
 
     private function renewer(): ZitadelTokenRenewer
@@ -527,7 +527,7 @@ final class GrantTest extends AuthTestCase
                 $server = new DpopServer(static fn(): ResponseInterface => DpopServer::json(['active' => true]));
                 $auth = new ZitadelAuth(
                     $t->config(),
-                    ZitadelHttp::from($server, $t->factory),
+                    ZitadelHttpClient::from($server, $t->factory),
                     $t->cache,
                     new ZitadelAuthOptions(clock: $t->clock, serverMetadata: DpopServer::metadata($t->issuer->issuer)),
                 );
@@ -553,7 +553,7 @@ final class GrantTest extends AuthTestCase
     {
         $auth = new ZitadelAuth(
             $this->config(),
-            ZitadelHttp::from($server, $this->factory),
+            ZitadelHttpClient::from($server, $this->factory),
             $this->cache,
             new ZitadelAuthOptions(
                 clock: $this->clock,

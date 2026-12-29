@@ -19,7 +19,7 @@ use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Permission\ZitadelRoleDecider;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\ZitadelAuth;
 
@@ -33,7 +33,7 @@ $client = new Client(['timeout' => 10, 'connect_timeout' => 5, 'allow_redirects'
 // the keys here. A web application needs a shared cache, see the web example.
 $auth = new ZitadelAuth(
     ZitadelAuthConfig::fromEnv($env),
-    ZitadelHttp::from($client, $factory),
+    ZitadelHttpClient::from($client, $factory),
     new ZitadelMemoryCache(),
 );
 

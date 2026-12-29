@@ -14,7 +14,7 @@ use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Internal\PinnedClient;
 use Zitadel\Auth\Internal\Transport;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 
 final class TransportTest extends TestCase
@@ -23,7 +23,7 @@ final class TransportTest extends TestCase
     public function testNeverSendsToAPrivateAddress(string $url): void
     {
         $client = new ZitadelScriptedTransport(static fn(): Response => new Response());
-        $transport = new Transport(ZitadelHttp::from($client, new Psr17Factory()), [], static fn(): array => ['10.0.0.5']);
+        $transport = new Transport(ZitadelHttpClient::from($client, new Psr17Factory()), [], static fn(): array => ['10.0.0.5']);
 
         try {
             $transport->send(new Request('GET', $url));
@@ -46,7 +46,7 @@ final class TransportTest extends TestCase
     public function testRefusesBadAnswers(int $status, string $exception): void
     {
         $client = new ZitadelScriptedTransport(static fn(): Response => new Response($status));
-        $transport = new Transport(ZitadelHttp::from($client, new Psr17Factory()), ['issuer.test']);
+        $transport = new Transport(ZitadelHttpClient::from($client, new Psr17Factory()), ['issuer.test']);
 
         try {
             $transport->send(new Request('GET', 'https://issuer.test'));
@@ -69,7 +69,7 @@ final class TransportTest extends TestCase
         $dialled = [];
         $app = new ZitadelScriptedTransport(static fn(): Response => new Response());
         $pinned = new Transport(
-            ZitadelHttp::from($app, new Psr17Factory()),
+            ZitadelHttpClient::from($app, new Psr17Factory()),
             [],
             static fn(): array => ['93.184.216.34'],
             static function (RequestInterface $request, string $address) use (&$dialled): Response {
@@ -84,7 +84,7 @@ final class TransportTest extends TestCase
         self::assertSame([], $app->requests);
 
         $client = new ZitadelScriptedTransport(static fn(): Response => new Response(200, [], str_repeat('a', 1_100_000)));
-        $transport = new Transport(ZitadelHttp::from($client, new Psr17Factory()), ['issuer.test']);
+        $transport = new Transport(ZitadelHttpClient::from($client, new Psr17Factory()), ['issuer.test']);
         $this->expectException(ZitadelServerRefusedException::class);
 
         $transport->send(new Request('GET', 'https://issuer.test'));
@@ -93,7 +93,7 @@ final class TransportTest extends TestCase
     public function testGivesUpAnAnswerThatTakesTooLong(): void
     {
         $transport = new Transport(
-            ZitadelHttp::from(new ZitadelScriptedTransport(static fn(): Response => new Response()), new Psr17Factory()),
+            ZitadelHttpClient::from(new ZitadelScriptedTransport(static fn(): Response => new Response()), new Psr17Factory()),
             [],
             static fn(): array => ['93.184.216.34'],
             static fn(): Response => new Response(200, [], 'ok'),
@@ -107,7 +107,7 @@ final class TransportTest extends TestCase
     public function testHoldsTheTimeLimitOfABoundedTransportForATrustedHost(): void
     {
         $client = new ZitadelScriptedTransport(static fn(): Response => new Response(200, [], 'ok'));
-        $transport = new Transport(ZitadelHttp::from($client, new Psr17Factory()), ['pdp.test'], timeout: 0.0, bounded: true);
+        $transport = new Transport(ZitadelHttpClient::from($client, new Psr17Factory()), ['pdp.test'], timeout: 0.0, bounded: true);
         $this->expectException(ZitadelServerUnavailableException::class);
 
         $transport->send(new Request('GET', 'https://pdp.test'));

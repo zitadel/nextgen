@@ -13,7 +13,7 @@ use GuzzleHttp\Client;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\ZitadelAuth;
 
 function auth(ZitadelCacheInterface $cache): ZitadelAuth
@@ -22,7 +22,7 @@ function auth(ZitadelCacheInterface $cache): ZitadelAuth
 
     return new ZitadelAuth(
         ZitadelAuthConfig::fromEnv(getenv()),
-        ZitadelHttp::from($client, new Psr17Factory()),
+        ZitadelHttpClient::from($client, new Psr17Factory()),
         $cache,
     );
 }

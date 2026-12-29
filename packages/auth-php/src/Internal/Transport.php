@@ -10,7 +10,7 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 
 /**
  * The one way out: it checks the address, sends, refuses redirects and limits the answer.
@@ -40,7 +40,7 @@ final readonly class Transport
      *                      one that only wraps the client of a host that is not trusted
      */
     public function __construct(
-        public ZitadelHttp $http,
+        public ZitadelHttpClient $http,
         private array $trustedHosts = [],
         ?\Closure $resolve = null,
         ?\Closure $connect = null,

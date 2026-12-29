@@ -29,7 +29,7 @@ use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
@@ -488,7 +488,7 @@ final class TokenTest extends AuthTestCase
         });
         $auth = fn(ZitadelPemSigner $key): ZitadelAuth => new ZitadelAuth(
             $this->config(),
-            ZitadelHttp::from($server, $this->factory),
+            ZitadelHttpClient::from($server, $this->factory),
             $this->cache,
             new ZitadelAuthOptions(clock: $this->clock, serverMetadata: DpopServer::metadata($this->issuer->issuer), dpop: $key),
         );

@@ -16,7 +16,7 @@ use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
@@ -260,7 +260,7 @@ final class MetadataTest extends AuthTestCase
 
     private function serving(int $status, string $body, string $issuer = 'https://id.example.com'): ZitadelDiscovery
     {
-        $http = ZitadelHttp::from(new ZitadelScriptedTransport(static fn(): Response => new Response($status, [], $body)), $this->factory);
+        $http = ZitadelHttpClient::from(new ZitadelScriptedTransport(static fn(): Response => new Response($status, [], $body)), $this->factory);
 
         return new ZitadelDiscovery(new ZitadelIssuer($issuer), $http, new ZitadelMemoryCache());
     }
@@ -343,7 +343,7 @@ final class MetadataTest extends AuthTestCase
         $cache->method('get')->willThrowException(new \RuntimeException('down'));
         $cache->method('put')->willThrowException(new \RuntimeException('down'));
         $cache->method('addIfAbsent')->willThrowException(new \RuntimeException('down'));
-        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttp::from($server, $this->factory), $cache);
+        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttpClient::from($server, $this->factory), $cache);
         $discovery->metadata();
         self::assertSame(self::ISSUER, $discovery->metadata()->issuer->value);
         self::assertCount(2, $server->requests);
@@ -358,7 +358,7 @@ final class MetadataTest extends AuthTestCase
             '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token"}',
         ));
         $this->cache->put('zitadel:metadata:' . self::ISSUER, $entry, 60);
-        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttp::from($server, $this->factory), $this->cache, clock: $this->clock);
+        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttpClient::from($server, $this->factory), $this->cache, clock: $this->clock);
 
         self::assertSame(self::ISSUER, $discovery->metadata()->issuer->value);
         self::assertCount(1, $server->requests);
@@ -379,7 +379,7 @@ final class MetadataTest extends AuthTestCase
             : ($this->answer)($request));
         $discovery = new ZitadelDiscovery(
             new ZitadelIssuer(self::ISSUER),
-            ZitadelHttp::from($server, $this->factory),
+            ZitadelHttpClient::from($server, $this->factory),
             new ZitadelMemoryCache(clock: $this->clock),
             clock: $this->clock,
         );

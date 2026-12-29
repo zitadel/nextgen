@@ -8,14 +8,14 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Internal\Json;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 
 /**
  * Serves a Client ID Metadata Document.
  */
 final readonly class ZitadelClientDocumentHandler implements RequestHandlerInterface
 {
-    public function __construct(private ZitadelClientDocument $document, private ZitadelHttp $http) {}
+    public function __construct(private ZitadelClientDocument $document, private ZitadelHttpClient $http) {}
 
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface

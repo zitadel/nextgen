@@ -14,7 +14,7 @@ use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelQuestion;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Token\ZitadelAuthorizedClient;
 use Zitadel\Auth\Token\ZitadelTokenSourceInterface;
@@ -244,7 +244,7 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
         $host = (string) $uri->getRawHost();
 
         // The proofs go around the client that may reach the host, pinned or not.
-        return $this->bound[$origin] ??= new Transport(new ZitadelHttp(
+        return $this->bound[$origin] ??= new Transport(new ZitadelHttpClient(
             new ZitadelAuthorizedClient($this->transport->client($host), $this->tokens, [$origin]),
             $http->requestFactory,
             $http->responseFactory,
