@@ -51,17 +51,17 @@ def test_RefusesTheArgumentNumber(number: str) -> None:
         parse_strict(f'{{"params":{{"arguments":{{"n":{number}}}}}}}')
 
 
-def test_RefusesANumberThatLosesDigitsOutsideTheArguments() -> None:
+def test_RefusesANumberThatLosesDigitsOutsideTheArgumentsWithAnyError() -> None:
     with pytest.raises(ValueError):
         parse_strict('{"params":{"_meta":{"id":9007199254740993}}}')
 
 
-def test_RefusesATaskIDThatIsANumber() -> None:
+def test_RefusesATaskIDThatIsANumberWithAnyError() -> None:
     with pytest.raises(ValueError):
         parse_strict('{"method":"tasks/get","params":{"taskId":1}}')
 
 
-def test_RefusesAStringThatNeverEnds() -> None:
+def test_RefusesAStringThatNeverEndsWithAnyError() -> None:
     start = time.perf_counter()
     with pytest.raises(ValueError):
         parse_strict('"' + '\\"' * 100_000)
