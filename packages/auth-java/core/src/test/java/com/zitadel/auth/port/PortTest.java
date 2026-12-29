@@ -16,7 +16,7 @@ class PortTest {
     private final ZitadelFixedClock clock = new ZitadelFixedClock(0);
 
     @Test
-    void memoryCacheExpires() {
+    void expiresAnEntry() {
         var cache = new ZitadelMemoryCache(10, clock);
         cache.put("k", "v", 60);
         assertEquals("v", cache.get("k"));
@@ -25,7 +25,7 @@ class PortTest {
     }
 
     @Test
-    void memoryCacheAddIfAbsent() {
+    void addsOnlyIfAbsent() {
         var cache = new ZitadelMemoryCache(10, clock);
         assertTrue(cache.addIfAbsent("k", 60));
         assertFalse(cache.addIfAbsent("k", 60));
@@ -44,7 +44,7 @@ class PortTest {
     }
 
     @Test
-    void memoryCacheDropsAValueOnPutButFailsClosedOnAdd() {
+    void dropsTheOldestEntryOnPutButFailsClosedOnAdd() {
         var cache = new ZitadelMemoryCache(1, clock);
         cache.put("a", "1", 60);
         assertEquals(ZitadelErrorCode.STORE_UNAVAILABLE,
@@ -55,7 +55,7 @@ class PortTest {
     }
 
     @Test
-    void memoryCacheNeverEvictsAMarkerToMakeRoomForAValue() {
+    void neverEvictsAMarkerToMakeRoomForAValue() {
         var cache = new ZitadelMemoryCache(1, clock);
         cache.addIfAbsent("used", 60);
         assertEquals(ZitadelErrorCode.STORE_UNAVAILABLE,
@@ -64,7 +64,7 @@ class PortTest {
     }
 
     @Test
-    void memoryCacheFreesExpiredEntriesBeforeItRefuses() {
+    void freesExpiredEntriesBeforeItRefuses() {
         var cache = new ZitadelMemoryCache(1, clock);
         cache.addIfAbsent("a", 1);
         clock.advance(java.time.Duration.ofSeconds(2));
@@ -72,7 +72,7 @@ class PortTest {
     }
 
     @Test
-    void memoryCacheRefusesABadSize() {
+    void refusesABadSize() {
         var error = assertThrows(ZitadelAuthException.class, () -> new ZitadelMemoryCache(0, clock));
         assertEquals("maxEntries", error.field());
     }
@@ -117,7 +117,7 @@ class PortTest {
     }
 
     @Test
-    void memoryLockerRunsOneAtATime() {
+    void runsFiftyJobsOfOneKey() {
         var locker = new ZitadelMemoryLocker();
         int[] count = {0};
         IntStream.range(0, 50).parallel().forEach(i -> locker.withLock("k", 1, 30, () -> count[0]++));
@@ -125,7 +125,7 @@ class PortTest {
     }
 
     @Test
-    void memoryLockerWaiterGivesUp() throws InterruptedException {
+    void givesTryAgainWhenTheWaitRunsOut() throws InterruptedException {
         var locker = new ZitadelMemoryLocker();
         var held = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -147,7 +147,7 @@ class PortTest {
     }
 
     @Test
-    void memoryLockerRunsTheJobsOfOneKeyOneAfterTheOther() throws InterruptedException {
+    void runsOneJobAtATimeForAKey() throws InterruptedException {
         var locker = new ZitadelMemoryLocker();
         var order = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
         var first = new Thread(() -> locker.withLock("k", 30, 1, () -> {
@@ -172,7 +172,7 @@ class PortTest {
     }
 
     @Test
-    void memoryLockerReleasesTheLockWhenAJobFails() {
+    void releasesTheLockWhenAJobFails() {
         var locker = new ZitadelMemoryLocker();
         assertThrows(IllegalStateException.class,
                 () -> locker.withLock("k", 3600, 1, () -> {
@@ -182,7 +182,7 @@ class PortTest {
     }
 
     @Test
-    void memoryLockerKeepsTheLockAfterAWaiterGivesUp() throws InterruptedException {
+    void keepsTheLockAfterAWaiterGivesUpOnTimeout() throws InterruptedException {
         var locker = new ZitadelMemoryLocker();
         var held = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -239,7 +239,7 @@ class PortTest {
     @Nested
     class WithDefaults {
         @Test
-        void withDefaults() {
+        void fillsTheDefaults() {
             var services = ZitadelServices.defaults();
             assertNotNull(services.http());
             assertNotNull(services.cache());
@@ -247,6 +247,14 @@ class PortTest {
             assertNotNull(services.clock());
             assertNotNull(services.random());
             assertEquals(java.time.Duration.ofSeconds(10), services.timeout());
+        }
+
+        @Test
+        void keepsWhatWasPassed() {
+            ZitadelHttpClient http = (request, limit) -> ZitadelHttpResponse.of(200);
+            var services = ZitadelServices.builder().http(http).timeout(java.time.Duration.ofSeconds(1)).build();
+            assertSame(http, services.http());
+            assertEquals(java.time.Duration.ofSeconds(1), services.timeout());
         }
 
         @Test
@@ -278,9 +286,14 @@ class PortTest {
     }
 
     @Test
-    void observe() {
+    void runsTheWorkUnchangedWhenNothingListens() {
         var attributes = Map.<String, Object>of();
         assertEquals("done", ZitadelTelemetry.NONE.observe("x", attributes, found -> "done"));
+    }
+
+    @Test
+    void publishesTheOperationToAListener() {
+        var attributes = Map.<String, Object>of();
         var seen = new ArrayList<String>();
         ZitadelTelemetry own = new ZitadelTelemetry() {
             @Override
