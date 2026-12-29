@@ -91,7 +91,8 @@ final class App {
         } else {
             // The guard filter of the adapter decides; the page runs behind it.
             new ZitadelGuardFilter(route.guard()).doFilter(request, response, (in, out) -> ZitadelServlets.write(
-                    route.page().answer(ZitadelServlets.request(request, -1), new ZitadelGuardContext()),
+                    route.page().answer(ZitadelServlets.request((HttpServletRequest) in, 1 << 20),
+                            new ZitadelGuardContext()),
                     (HttpServletResponse) out));
         }
     }

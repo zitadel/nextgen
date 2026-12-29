@@ -18,8 +18,8 @@ import com.zitadel.auth.policy.ZitadelPolicy;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import io.modelcontextprotocol.server.McpServer;
-import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
-import io.modelcontextprotocol.server.transport.HttpServletStreamableServerTransportProvider;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +38,7 @@ class McpServerSpec {
 
     /** Puts an MCP server with three tools behind the endpoint of the application, for the resource given. */
     static String serve(App a, String resource) {
-        var transport = HttpServletStreamableServerTransportProvider.builder().mcpEndpoint("/mcp")
+        var transport = HttpServletStatelessServerTransport.builder().messageEndpoint("/mcp")
                 .contextExtractor(ZitadelMcpServlet.contextExtractor()).build();
         McpServer.sync(transport).serverInfo("orders", "1")
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
