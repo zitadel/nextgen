@@ -34,12 +34,6 @@ def test_AsksAnAPICallerForAStrongerLogin() -> None:
     assert "insufficient_user_authentication" in headers["www-authenticate"]
 
 
-def test_RefusesAPasswordLoginWhereTwoFactorsAreAsked() -> None:
-    app = fixture.App()
-    app.protect("/safe", app.auth.guards.step_up(ZitadelAssurance(mfa=True)))
-    assert app.get("/safe")[0] >= 400
-
-
 def test_ARiskyActionAsksForAStrongerLogin() -> None:
     app = fixture.App()
     app.get("/auth/login")
@@ -48,7 +42,7 @@ def test_ARiskyActionAsksForAStrongerLogin() -> None:
     assert status == 302 and "acr_values=mfa" in headers["location"]
 
 
-def test_RefusesAPasswordLoginWhereTwoFactorsAreAskedByTheLogin() -> None:
+def test_RefusesAPasswordLoginWhereTwoFactorsAreAsked() -> None:
     app = fixture.App()
 
     def start(request: Request) -> Response:
