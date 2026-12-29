@@ -1,4 +1,4 @@
-import { celSubset } from "../../src/authzen/authzen.ts";
+import { ZitadelCelSubset } from "../../src/authzen/authzen.ts";
 import { fillCoaz } from "../../src/policy/coaz.ts";
 import { createMcpHandler, McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -617,7 +617,7 @@ describe("ANumericIdIsAuthorizedOnlyAsTheHandlerReadsIt", () => {
 
 describe("CoazVectors", () => {
   const run = (expression: string) =>
-    celSubset.evaluate(`$${expression}`, { token: vectors.token, params: vectors.params });
+    ZitadelCelSubset.evaluate(`$${expression}`, { token: vectors.token, params: vectors.params });
 
   it.each(vectors.expressions)("$expression", async ({ expression, value, absent }) => {
     const found = run(expression);

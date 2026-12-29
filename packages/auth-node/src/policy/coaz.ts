@@ -1,5 +1,5 @@
 import {
-  celSubset,
+  ZitadelCelSubset,
   type ZitadelCoazEvaluation,
   type ZitadelEvaluation,
   type ZitadelExpressionEvaluator,
@@ -234,7 +234,7 @@ export function checkCoaz(evaluation: ZitadelCoazEvaluation): void {
 export function fillCoaz(
   evaluation: ZitadelCoazEvaluation,
   input: { readonly token: Readonly<Record<string, unknown>>; readonly params: unknown },
-  evaluator: ZitadelExpressionEvaluator = celSubset,
+  evaluator: ZitadelExpressionEvaluator = ZitadelCelSubset,
 ): ZitadelEvaluation {
   checkCoaz(evaluation);
   const text = (expression: string): string => {

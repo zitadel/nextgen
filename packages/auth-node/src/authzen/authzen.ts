@@ -10,9 +10,9 @@ import type {
 import type { ZitadelAuth } from "../auth.ts";
 import type { ZitadelCallOptions } from "../port/port.ts";
 import type { ZitadelTokenSource } from "../token/token.ts";
-import { celSubset, type ZitadelExpressionEvaluator } from "./expression.ts";
+import { ZitadelCelSubset, type ZitadelExpressionEvaluator } from "./expression.ts";
 
-export { celSubset, type ZitadelExpressionEvaluator };
+export { ZitadelCelSubset, type ZitadelExpressionEvaluator };
 
 /**
  * The type and ID of a subject or resource.

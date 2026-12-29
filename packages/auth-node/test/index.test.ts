@@ -326,7 +326,7 @@ describe("the node section of the shared names", () => {
         "ZitadelEvaluation",
         "ZitadelExpressionEvaluator",
         "ZitadelIdEncoding",
-        "celSubset",
+        "ZitadelCelSubset",
       ],
       client: [
         "ZitadelClientDocument",

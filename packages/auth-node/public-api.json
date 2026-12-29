@@ -43,7 +43,7 @@
         "ZitadelEvaluation",
         "ZitadelExpressionEvaluator",
         "ZitadelIdEncoding",
-        "celSubset"
+        "ZitadelCelSubset"
       ]
     },
     "./client": {
