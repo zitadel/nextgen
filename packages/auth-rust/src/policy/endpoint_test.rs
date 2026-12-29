@@ -2431,6 +2431,54 @@ mod a_session_belongs_to_one_caller {
         assert_eq!(world.step(Some(&machine), "POST", &id, &ping).await, 403);
         assert_eq!(world.step(None, "POST", &id, &ping).await, 200);
     }
+
+    #[tokio::test]
+    async fn answers_a_call_through_a_stateful_transport() {
+        let world = guarded(true, None);
+        let alice = world.token("alice").await;
+        let id = world.open(Some(&alice)).await;
+        let plain = call("plain", &json!({}));
+        assert_eq!(world.step(Some(&alice), "POST", &id, &plain).await, 200);
+    }
+
+    #[tokio::test]
+    async fn lets_a_client_log_in_without_a_new_session_of_the_sdk_transport() {
+        let world = guarded(true, None);
+        let alice = world.token("alice").await;
+        let bob = world.token("bob").await;
+        let id = world.open(None).await;
+        let plain = call("plain", &json!({}));
+        assert_eq!(world.step(None, "POST", &id, &plain).await, 401);
+        assert_eq!(world.step(Some(&alice), "POST", &id, &plain).await, 200);
+        assert_eq!(world.step(Some(&bob), "POST", &id, &plain).await, 404);
+    }
+
+    #[tokio::test]
+    async fn answers_each_method_of_each_caller_on_a_session_of_each_opener_with_its_status() {
+        let rows = [
+            (None, None, "GET", 200),
+            (None, None, "DELETE", 204),
+            (Some("ada"), None, "GET", 404),
+            (Some("ada"), None, "DELETE", 404),
+            (Some("ada"), Some("boss"), "DELETE", 404),
+        ];
+        for (opener, caller, method, want) in rows {
+            let world = guarded(true, None);
+            let opener = match opener {
+                Some(name) => Some(world.token(name).await),
+                None => None,
+            };
+            let caller = match caller {
+                Some(name) => Some(world.token(name).await),
+                None => None,
+            };
+            let id = world.open(opener.as_deref()).await;
+            let status = world.step(caller.as_deref(), method, &id, "").await;
+            let want = if want == 204 { 200 } else { want };
+            let status = if status == 204 { 200 } else { status };
+            assert_eq!(status, want, "{opener:?} {caller:?} {method}");
+        }
+    }
 }
 
 /// Opens a session for every request, as the server does for `initialize`.
