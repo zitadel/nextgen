@@ -53,9 +53,7 @@ async fn gives_a_session_of_that_team() {
     let mut app = app("zitadel").await;
     app.serve(Router::new().route("/orders", app.guarded()));
 
-    let response = app
-        .get("/auth/login?team=acme&return_to=/orders")
-        .await;
+    let response = app.get("/auth/login?team=acme&return_to=/orders").await;
 
     assert_eq!(response.text().await.unwrap(), "ada");
 }

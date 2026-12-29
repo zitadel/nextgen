@@ -37,6 +37,11 @@ async fn does_not_log_the_user_in() {
     let refused = app.browser.get(back).send().await.unwrap();
     assert!(refused.status().as_u16() >= 400);
 
-    let after = app.still.get(format!("{}/orders", app.url)).send().await.unwrap();
+    let after = app
+        .still
+        .get(format!("{}/orders", app.url))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(after.status(), 302);
 }

@@ -37,7 +37,12 @@ async fn revokes_the_tokens_at_the_logout_route() {
         .await
         .unwrap();
 
-    assert!(transport.requests().iter().any(|(_, url, _)| url.ends_with("/revoke")));
+    assert!(
+        transport
+            .requests()
+            .iter()
+            .any(|(_, url, _)| url.ends_with("/revoke"))
+    );
 }
 
 #[tokio::test]
@@ -54,7 +59,12 @@ async fn ends_the_session_although_the_token_could_not_be_revoked() {
         .await
         .unwrap();
 
-    let after = app.still.get(format!("{}/orders", app.url)).send().await.unwrap();
+    let after = app
+        .still
+        .get(format!("{}/orders", app.url))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(after.status(), 302);
 }
 

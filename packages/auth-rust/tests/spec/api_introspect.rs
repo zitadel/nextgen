@@ -37,10 +37,7 @@ async fn refuses_an_active_token_for_another_api() {
         .resource("https://other.example.com".parse().unwrap())
         .verifier(app.auth.remote_verifier());
 
-    let error = other
-        .verify(&app.service_token().await)
-        .await
-        .unwrap_err();
+    let error = other.verify(&app.service_token().await).await.unwrap_err();
 
     assert_eq!(error.code().status(), http::StatusCode::UNAUTHORIZED);
 }

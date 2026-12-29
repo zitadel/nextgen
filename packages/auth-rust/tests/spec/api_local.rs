@@ -50,7 +50,10 @@ async fn refuses_a_changed_token() {
 
 #[tokio::test]
 async fn refuses_an_expired_token() {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
     let clock = ZitadelFixedClock::at(now + 365 * 24 * 3600);
     let app = app_with("zitadel", |builder| builder.clock(clock)).await;
     let api = app.auth.resource(API.parse().unwrap());
@@ -64,7 +67,10 @@ async fn refuses_an_expired_token() {
 async fn refuses_a_token_in_the_address() {
     let mut app = app("zitadel").await;
     let api = app.auth.resource(API.parse().unwrap());
-    app.serve(Router::new().route("/api", get(no_content).route_layer(api.guard().into_layer())));
+    app.serve(Router::new().route(
+        "/api",
+        get(no_content).route_layer(api.guard().into_layer()),
+    ));
     let token = app.service_token().await;
 
     let response = app

@@ -37,7 +37,9 @@ fn call(header: Option<String>, body: &str) -> http::Request<http_body_util::Ful
         None => request,
     };
     request
-        .body(http_body_util::Full::new(bytes::Bytes::from(body.to_owned())))
+        .body(http_body_util::Full::new(bytes::Bytes::from(
+            body.to_owned(),
+        )))
         .unwrap()
 }
 
@@ -52,7 +54,10 @@ async fn accepts_a_signed_call_once() {
     let verifier = verifier();
     let header = format!("t={at},v1={}", signature(at, body));
 
-    let accepted = verifier.verify(call(Some(header.clone()), body)).await.unwrap();
+    let accepted = verifier
+        .verify(call(Some(header.clone()), body))
+        .await
+        .unwrap();
     assert_eq!(accepted, body);
 
     let again = verifier.verify(call(Some(header), body)).await.unwrap_err();
@@ -64,7 +69,10 @@ async fn refuses_a_body_that_was_changed() {
     let at = now();
     let header = format!("t={at},v1={}", signature(at, "{}"));
 
-    let refused = verifier().verify(call(Some(header), "[]")).await.unwrap_err();
+    let refused = verifier()
+        .verify(call(Some(header), "[]"))
+        .await
+        .unwrap_err();
 
     assert_eq!(refused.code(), ZitadelErrorCode::WebhookInvalid);
 }
@@ -74,7 +82,10 @@ async fn refuses_an_old_call() {
     let at = now() - 3600;
     let header = format!("t={at},v1={}", signature(at, "{}"));
 
-    let refused = verifier().verify(call(Some(header), "{}")).await.unwrap_err();
+    let refused = verifier()
+        .verify(call(Some(header), "{}"))
+        .await
+        .unwrap_err();
 
     assert_eq!(refused.code(), ZitadelErrorCode::WebhookInvalid);
 }

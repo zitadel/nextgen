@@ -44,7 +44,10 @@ async fn keeps_the_tokens_of_a_stored_session_on_the_server() {
 
 #[tokio::test]
 async fn ends_after_the_idle_limit() {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
     let clock = ZitadelFixedClock::at(now);
     let mut app = app_with("zitadel", |builder| builder.clock(clock.clone())).await;
     app.serve(Router::new().route("/orders", app.guarded()));
@@ -52,13 +55,21 @@ async fn ends_after_the_idle_limit() {
 
     clock.advance(Duration::from_secs(3601));
 
-    let status = app.still.get(format!("{}/orders", app.url)).send().await.unwrap();
+    let status = app
+        .still
+        .get(format!("{}/orders", app.url))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(status.status(), 302);
 }
 
 #[tokio::test]
 async fn ends_after_its_maximum_life_although_it_was_used() {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
     let clock = ZitadelFixedClock::at(now);
     let mut app = app_with("zitadel", |builder| builder.clock(clock.clone())).await;
     app.serve(Router::new().route("/orders", app.guarded()));
@@ -66,9 +77,18 @@ async fn ends_after_its_maximum_life_although_it_was_used() {
 
     for _ in 0..3 {
         clock.advance(Duration::from_secs(3000));
-        app.still.get(format!("{}/orders", app.url)).send().await.unwrap();
+        app.still
+            .get(format!("{}/orders", app.url))
+            .send()
+            .await
+            .unwrap();
     }
 
-    let status = app.still.get(format!("{}/orders", app.url)).send().await.unwrap();
+    let status = app
+        .still
+        .get(format!("{}/orders", app.url))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(status.status(), 302);
 }
