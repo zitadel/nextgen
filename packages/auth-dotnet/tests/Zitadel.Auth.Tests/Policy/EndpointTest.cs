@@ -1571,6 +1571,18 @@ public class EndpointTest
             Assert.Equal(0, reached);
         }
 
+        [Fact]
+        public async Task GivesThePreflightTheFixedAllowedAndExposedHeaders()
+        {
+            var answer = await Allowing().SendAsync(HttpMethod.Options, headers:
+            [
+                ("origin", Own), ("access-control-request-method", "POST"),
+            ]);
+            Assert.Equal("Authorization, Content-Type, Accept, DPoP, Last-Event-ID, Mcp-Session-Id, Mcp-Protocol-Version, "
+                + "Mcp-Method, Mcp-Name", answer.Header("access-control-allow-headers"));
+            Assert.Equal("Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce", answer.Header("access-control-expose-headers"));
+        }
+
         [Theory]
         [InlineData("tools/list", 200)]
         [InlineData("logging/setLevel", 401)]
@@ -1631,6 +1643,16 @@ public class EndpointTest
         {
             static JsonObject As(string client) => new() { ["sub"] = "alice", ["client_id"] = client };
             var gate = await Opened(As("first"));
+            Assert.Equal(200, await Ping(gate, As("first")));
+            Assert.Equal(404, await Ping(gate, As("second")));
+            Assert.Equal(200, await Ping(gate, As("first")));
+        }
+
+        [Fact]
+        public async Task GivesASessionWithoutATokenToOneClientOfTheUserOnly()
+        {
+            static JsonObject As(string client) => new() { ["sub"] = "alice", ["client_id"] = client };
+            var gate = await Opened();
             Assert.Equal(200, await Ping(gate, As("first")));
             Assert.Equal(404, await Ping(gate, As("second")));
             Assert.Equal(200, await Ping(gate, As("first")));
