@@ -9,7 +9,7 @@ import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
 class OwnTransportSpec {
     @Test
-    void everyCallUsesTheTransportOfTheApplication() {
+    void carriesEveryCallToTheServer() {
         var counting = new Faults();
         app("zitadel", ZitadelAuthOptions.builder().http(counting)).auth.ready();
         assertTrue(counting.calls.get() > 0);
