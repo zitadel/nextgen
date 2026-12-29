@@ -3,6 +3,7 @@ package authspec_test
 import (
 	"go.zitadel.com/auth/testkit"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,11 +65,22 @@ func TestEndsAfterItsMaximumLifeAlthoughItWasUsed(t *testing.T) {
 	a := newApp(t, "zitadel", auth.WithClock(clock.Now))
 	a.protect()
 	a.get(t, "/orders")
+	held := a.cookies(t)
 	for range 10 {
 		clock.Advance(50 * time.Minute)
 		a.get(t, "/orders")
 	}
-	if res := a.send(t, http.MethodGet, "/orders", a.cookies(t)); res.StatusCode != http.StatusFound {
+	res := a.send(t, http.MethodGet, "/orders", held)
+	if res.StatusCode != http.StatusFound {
 		t.Fatal(res.StatusCode)
+	}
+	cleared := false
+	for _, c := range res.Cookies() {
+		if c.Name == strings.TrimPrefix(session.CookieName, "__Host-") && c.MaxAge < 0 {
+			cleared = true
+		}
+	}
+	if !cleared {
+		t.Fatal("kept the cookie of the expired session")
 	}
 }

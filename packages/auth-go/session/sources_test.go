@@ -63,6 +63,45 @@ func TestEndsAfterSecondsWithoutUse(t *testing.T) {
 	}
 }
 
+func TestClearsTheCookieOfAnExpiredSession(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	later := &world{now: w.now.Add(5 * time.Hour)}
+	cookies, err := cookieSource(t, w).Save(t.Context(), login(w))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, found, cleared, err := session.NewSessions(cookieSource(t, later), nil, later.clock, nil).Fresh(request(cookies))
+	if err != nil || found || len(cleared) != 10 {
+		t.Fatal(found, err, cleared)
+	}
+	for _, c := range cleared {
+		if c.MaxAge >= 0 || c.Value != "" || c.Path != "/" || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
+			t.Fatal(c)
+		}
+	}
+	store := session.NewMemoryStore()
+	stored, err := session.NewStored(store, sealer(t), lifetime, w.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookies, err = stored.Save(t.Context(), login(w))
+	if err != nil {
+		t.Fatal(err)
+	}
+	laterStored, err := session.NewStored(store, sealer(t), lifetime, later.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, found, cleared, err = session.NewSessions(laterStored, nil, later.clock, nil).Fresh(request(cookies))
+	if err != nil || found || len(cleared) != 1 || cleared[0].Name != session.CookieName || cleared[0].MaxAge >= 0 {
+		t.Fatal(found, err, cleared)
+	}
+	if _, found, _ := stored.Load(request(cookies)); found {
+		t.Fatal("kept the record of the expired session")
+	}
+}
+
 func TestKeepsOnlyTheIDInTheCookieAndNeverRevivesADeletedSession(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
