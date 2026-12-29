@@ -59,5 +59,5 @@ async fn refuses_a_server_with_a_private_address() {
         .err()
         .unwrap();
 
-    assert!(!error.code().as_str().is_empty());
+    assert_ne!(error.code().as_str(), "");
 }

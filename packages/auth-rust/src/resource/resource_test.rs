@@ -684,7 +684,6 @@ mod a_bound_token_needs_a_check_of_its_key {
     }
 }
 
-#[tokio::test]
 struct Counting(Arc<std::sync::atomic::AtomicUsize>);
 
 #[async_trait]
@@ -710,6 +709,7 @@ async fn runs_every_proof_checker() {
     assert_eq!(checks.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
+#[tokio::test]
 async fn a_role_needs_an_active_team() {
     let app = app();
     let ada = ZitadelFakeUser::new("ada").claim(
@@ -1133,7 +1133,7 @@ async fn a_resource_of_another_issuer_reads_the_keys_of_that_issuer() {
 
     assert_eq!(principal.id.to_string(), "ada");
     let requests = transport.requests();
-    assert!(!requests.is_empty());
+    assert_ne!(requests, Vec::new());
     assert!(requests.iter().all(|(_, url, _)| {
         url::Url::parse(url).unwrap().origin().ascii_serialization() == ZitadelFakeIssuer::ISSUER
     }));

@@ -3,15 +3,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use axum::Router;
-use zitadel_auth::ZitadelSessionId;
 use zitadel_auth::failure::{Result, ZitadelAuthError};
 use zitadel_auth::session::{
     ZitadelMemoryStore, ZitadelUserSessionRecord, ZitadelUserSessionStore,
 };
+use zitadel_auth::{ZitadelServerSessionId, ZitadelSessionId, ZitadelSessionIndex, ZitadelUserId};
 
 use crate::fixture::{App, app_with};
 
 /// A store that answers with an error while the flag is set.
+#[derive(Clone)]
 struct Flaky {
     inner: ZitadelMemoryStore,
     down: Arc<AtomicBool>,
@@ -25,6 +26,19 @@ impl Flaky {
             )));
         }
         Ok(())
+    }
+}
+
+#[async_trait]
+impl ZitadelSessionIndex for Flaky {
+    async fn delete_by_user(&self, id: &ZitadelUserId) -> Result<()> {
+        self.check()?;
+        self.inner.delete_by_user(id).await
+    }
+
+    async fn delete_by_server_session(&self, id: &ZitadelServerSessionId) -> Result<()> {
+        self.check()?;
+        self.inner.delete_by_server_session(id).await
     }
 }
 

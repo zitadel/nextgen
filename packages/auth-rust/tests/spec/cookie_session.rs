@@ -76,7 +76,7 @@ async fn ends_after_its_maximum_life_although_it_was_used() {
     app.get("/orders").await;
 
     for _ in 0..3 {
-        clock.advance(Duration::from_secs(3000));
+        clock.advance(Duration::from_mins(50));
         app.still
             .get(format!("{}/orders", app.url))
             .send()

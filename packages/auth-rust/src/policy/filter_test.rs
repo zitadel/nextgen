@@ -394,7 +394,7 @@ mod a_denial_does_not_hide_the_entries_after_it {
 
     #[tokio::test]
     async fn the_questions_after_a_no_are_asked_again() {
-        let (tools, calls) = listed(false).await;
+        let (tools, calls) = lists_the_entries_after_a_denied_one(false).await;
         assert_eq!(tools, ["onlist", "plain", "secret"]);
         // The first call is about the list itself, and every no starts another one.
         assert_eq!(calls, ["evaluate"; 4]);
@@ -402,7 +402,7 @@ mod a_denial_does_not_hide_the_entries_after_it {
 
     #[tokio::test]
     async fn an_engine_that_answers_everything_is_asked_once() {
-        let (tools, calls) = listed(true).await;
+        let (tools, calls) = lists_the_entries_after_a_denied_one(true).await;
         assert_eq!(tools, ["onlist", "plain", "secret"]);
         assert_eq!(calls, ["evaluate", "evaluate_all"]);
     }
@@ -723,7 +723,7 @@ mod a_visible_entry_still_asks {
         let declared = crate::policy::create(ZitadelPolicy::new().coaz([evaluation])).0;
         let mut meta = ruled(&json!({"public": true}));
         meta.as_object_mut().unwrap().extend(declared);
-        let mut todos = Todos::default();
+        let todos = Todos::default();
         todos.set_tool("mapped", meta);
         let world = world(todos, false, |b| b.visible_to_everyone(true));
         let (status, text) = world.send(None, list()).await;

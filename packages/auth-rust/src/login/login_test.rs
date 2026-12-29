@@ -624,7 +624,7 @@ mod node_parity {
         let app = app();
         let options = ZitadelLoginStartOptions::new()
             .team("t1".parse().unwrap())
-            .login_hint("a@b.c")
+            .login_hint("a@b.c".to_string())
             .prompt(ZitadelPrompt::Login);
 
         let redirect = app.start(options).await;
@@ -634,8 +634,8 @@ mod node_parity {
         assert!(scope.contains("urn:zitadel:iam:org:id:t1"));
         assert_eq!(asked(&redirect, "login_hint"), "a@b.c");
         assert_eq!(asked(&redirect, "prompt"), "login");
-        assert!(!asked(&redirect, "state").is_empty());
-        assert!(!asked(&redirect, "nonce").is_empty());
+        assert_ne!(asked(&redirect, "state"), "");
+        assert_ne!(asked(&redirect, "nonce"), "");
         let cookie = redirect.cookies[0].to_str().unwrap();
         assert!(cookie.starts_with(&format!("{}=", crate::login::ATTEMPT_COOKIE)));
         assert!(!cookie.contains(&asked(&redirect, "state")));

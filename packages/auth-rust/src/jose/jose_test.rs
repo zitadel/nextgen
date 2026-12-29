@@ -696,7 +696,7 @@ mod key_file_and_decrypter_keys {
     fn a_key_file_with_a_pkcs1_key_is_read() {
         use rsa::pkcs1::EncodeRsaPrivateKey as _;
         use rsa::pkcs8::DecodePrivateKey as _;
-        let key = rsa::RsaPrivateKey::from_pkcs8_pem(&keys::pem("rsa")).unwrap();
+        let key = rsa::PrivateKey::from_pkcs8_pem(&keys::pem("rsa")).unwrap();
         let pkcs1 = key.to_pkcs1_pem(rsa::pkcs8::LineEnding::LF).unwrap();
         let file = json!({"type": "serviceaccount", "keyId": "7", "userId": "42", "key": &*pkcs1});
         let signer = ZitadelKeyFileSigner::from_json(&file.to_string()).unwrap();

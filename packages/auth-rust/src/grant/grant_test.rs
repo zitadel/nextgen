@@ -100,8 +100,8 @@ mod send {
 
     #[tokio::test]
     async fn sends_the_client_id_the_grant_and_the_scopes() {
-        let sent = Arc::new(Mutex::new(None));
-        let recorded = Arc::clone(&sent);
+        let received = Arc::new(Mutex::new(None));
+        let recorded = Arc::clone(&received);
         let (client, _) = server(move |_, form| {
             *recorded.lock().unwrap() = Some(form.clone());
             (
@@ -116,7 +116,7 @@ mod send {
             .await
             .unwrap();
 
-        let form: Form = sent.lock().unwrap().take().unwrap();
+        let form: Form = received.lock().unwrap().take().unwrap();
         assert_eq!(form.get("client_id").map(String::as_str), Some("app"));
         assert_eq!(
             form.get("grant_type").map(String::as_str),

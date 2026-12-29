@@ -76,7 +76,7 @@ mod parse {
         let arguments = message.arguments().unwrap();
         assert_eq!(arguments["team_id"], "a");
         assert_eq!(arguments["Name"], "data");
-        assert_eq!(arguments.as_object().unwrap().len(), 2);
+        assert_eq!(arguments.len(), 2);
     }
 
     #[test]

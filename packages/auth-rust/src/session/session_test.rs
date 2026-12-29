@@ -458,7 +458,11 @@ mod renewed_tokens_are_kept {
 
         let after = sessions.load(&request(&cookies)).await.unwrap().unwrap();
 
-        let refresh = after.tokens.refresh_token.as_ref().map(|t| t.reveal());
+        let refresh = after
+            .tokens
+            .refresh_token
+            .as_ref()
+            .map(ZitadelRefreshToken::reveal);
         assert_eq!(refresh, Some("refresh-new"));
     }
     #[tokio::test]
@@ -480,9 +484,11 @@ mod renewed_tokens_are_kept {
         );
         let cookies = source.save(&login()).await.unwrap();
         world.clock.advance(Duration::from_secs(600));
+        let first_request = request(&cookies);
+        let second_request = request(&cookies);
         let (first, second) = tokio::join!(
-            sessions.open(&request(&cookies)),
-            sessions.open(&request(&cookies)),
+            sessions.open(&first_request),
+            sessions.open(&second_request),
         );
         assert!(first.unwrap().is_some());
         assert!(second.unwrap().is_some());
@@ -490,7 +496,11 @@ mod renewed_tokens_are_kept {
 
         let after = sessions.load(&request(&cookies)).await.unwrap().unwrap();
 
-        let refresh = after.tokens.refresh_token.as_ref().map(|t| t.reveal());
+        let refresh = after
+            .tokens
+            .refresh_token
+            .as_ref()
+            .map(ZitadelRefreshToken::reveal);
         assert_eq!(refresh, Some("refresh-new"));
     }
 }
@@ -505,6 +515,6 @@ mod load_does_not_renew {
         let sessions = world.sessions(source.clone());
         let cookies = source.save(&login()).await.unwrap();
         sessions.load(&request(&cookies)).await.unwrap();
-        assert!(world.transport.requests().is_empty());
+        assert_eq!(world.transport.requests(), Vec::new());
     }
 }

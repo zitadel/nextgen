@@ -900,7 +900,7 @@ mod discovery_documents_and_hosts {
     async fn the_resource_metadata() {
         let world = world();
         let path = "/.well-known/oauth-protected-resource/mcp";
-        serves(
+        serves_its_metadata_with_the_scopes_of_the_rules(
             &world,
             world.endpoint.metadata(),
             path,
@@ -913,7 +913,7 @@ mod discovery_documents_and_hosts {
     async fn the_server_metadata() {
         let world = world();
         let path = "/.well-known/oauth-authorization-server";
-        serves(
+        serves_its_metadata_with_the_scopes_of_the_rules(
             &world,
             world.endpoint.server_metadata(),
             path,
@@ -1359,20 +1359,30 @@ mod a_span_carries_the_reason_of_a_refusal {
 
     #[tokio::test]
     async fn a_weak_login() {
-        assert_eq!(reason(Some).await.as_deref(), Some("assurance_required"));
+        assert_eq!(
+            publishes_the_code_of_a_refused_call(Some).await.as_deref(),
+            Some("assurance_required")
+        );
     }
 
     #[tokio::test]
     async fn a_forged_token() {
         assert_eq!(
-            reason(|ada| Some(format!("{ada}x"))).await.as_deref(),
+            publishes_the_code_of_a_refused_call(|ada| Some(format!("{ada}x")))
+                .await
+                .as_deref(),
             Some("token_invalid")
         );
     }
 
     #[tokio::test]
     async fn no_token() {
-        assert_eq!(reason(|_| None).await.as_deref(), Some("login_required"));
+        assert_eq!(
+            publishes_the_code_of_a_refused_call(|_| None)
+                .await
+                .as_deref(),
+            Some("login_required")
+        );
     }
 }
 
