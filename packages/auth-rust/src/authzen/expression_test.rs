@@ -61,7 +61,7 @@ mod cel_subset {
     }
 
     #[test]
-    fn an_optional_selection_of_nothing() {
+    fn leaves_a_missing_optional_key_out() {
         assert_eq!(evaluate("token.?client_id").unwrap(), None);
     }
 
