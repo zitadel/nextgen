@@ -2,10 +2,12 @@ package middleware_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/requestctx"
@@ -25,7 +28,7 @@ import (
 	"go.zitadel.com/auth/testkit"
 )
 
-func TestSessionMiddleware(t *testing.T) {
+func TestHandsTheCallerToTheHandler(t *testing.T) {
 	t.Parallel()
 	secret, _ := credential.NewSecret("0123456789abcdef0123456789abcdef")
 	sealer, _ := credential.NewSealer([]credential.ZitadelSecret{secret})
@@ -39,16 +42,14 @@ func TestSessionMiddleware(t *testing.T) {
 			p, _ := guard.PrincipalFrom(r.Context())
 			_, _ = io.WriteString(w, string(p.ID()))
 		}))
-	for want, set := range map[string][]*http.Cookie{"ada": cookies, "": nil} {
-		r := httptest.NewRequest(http.MethodGet, "/", nil)
-		for _, c := range set {
-			r.AddCookie(c)
-		}
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if w.Body.String() != want {
-			t.Error(w.Body.String())
-		}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, c := range cookies {
+		r.AddCookie(c)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Body.String() != "ada" {
+		t.Error(w.Body.String())
 	}
 	t.Run("an expired token asks to try again", func(t *testing.T) {
 		t.Parallel()
@@ -69,46 +70,29 @@ func TestSessionMiddleware(t *testing.T) {
 	})
 }
 
-// behindTheMiddleware serves a request with bob's token and ada's session cookie
-// through the guard of one instance and then the middleware of another or the same.
-func TestASessionWithoutAPrincipalNamesTheCaller(t *testing.T) {
+func TestPassesARequestWithoutASessionOn(t *testing.T) {
 	t.Parallel()
-	t.Run("hands the handler the token caller instead of a session without a principal", func(t *testing.T) {
-		t.Parallel()
-		issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
-		a, err := auth.New(issuer.Config(), auth.WithHTTPClient(&http.Client{Transport: failingRefresh{}}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		api, err := a.Resource("https://app.example.com")
-		if err != nil {
-			t.Fatal(err)
-		}
-		m, err := a.SessionMiddleware()
-		if err != nil {
-			t.Fatal(err)
-		}
-		s := testkit.NewFakeUser("ada").Session()
-		s.Tokens.ExpiresAt = time.Now().Add(-61 * time.Second)
-		s.Tokens.RefreshToken, _ = credential.NewRefreshToken("r")
-		cookies, err := a.Sessions().Save(t.Context(), s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		h := m.Handler(guard.Middleware(api.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})))
-		r := httptest.NewRequest(http.MethodGet, "/", nil)
-		for _, c := range cookies {
-			r.AddCookie(c)
-		}
-		r.Header.Set("Authorization", "Bearer "+issuer.Token(testkit.NewFakeUser("bob"), "https://app.example.com"))
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if w.Code != http.StatusOK {
-			t.Error(w.Code)
-		}
-	})
+	secret, _ := credential.NewSecret("0123456789abcdef0123456789abcdef")
+	sealer, _ := credential.NewSealer([]credential.ZitadelSecret{secret})
+	source, err := session.NewCookie(sealer, config.ZitadelLifetime{Idle: time.Hour, Max: time.Hour}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	h := middleware.NewSessionMiddleware(session.NewSessions(source, nil, time.Now, nil), dialect.NewV4()).
+		Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, found = session.From(r.Context())
+			_, _ = io.WriteString(w, "passed")
+		}))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Body.String() != "passed" || found {
+		t.Error(w.Body.String(), found)
+	}
 }
 
+// behindTheMiddleware serves a request with bob's token and ada's session cookie
+// through the guard of one instance and then the middleware of another or the same.
 func behindTheMiddleware(t *testing.T, same bool) string {
 	t.Helper()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
@@ -221,17 +205,35 @@ func TestARenewalThatFailsAfterExpiryNamesNoCaller(t *testing.T) {
 	}
 }
 
-func TestRouteConfiguration(t *testing.T) {
+func TestRefusesAReceiver(t *testing.T) {
 	t.Parallel()
 	receiver := http.NotFoundHandler()
-	for name, parts := range map[string]routes.Parts{
-		"nil receiver": {Receivers: map[string]logout.ZitadelLogoutReceiver{"/a": nil}},
-		"relative":     {Receivers: map[string]logout.ZitadelLogoutReceiver{"a": receiver}},
-		"pattern":      {Receivers: map[string]logout.ZitadelLogoutReceiver{"/{x}": receiver}},
+	for name, test := range map[string]struct {
+		parts routes.Parts
+		field string
+	}{
+		"without a handler": {
+			parts: routes.Parts{Receivers: map[string]logout.ZitadelLogoutReceiver{"/a": nil}},
+			field: "logoutReceivers",
+		},
+		"at a path that is not below the base": {
+			parts: routes.Parts{Receivers: map[string]logout.ZitadelLogoutReceiver{"a": receiver}},
+		},
+		"at a pattern": {
+			parts: routes.Parts{Receivers: map[string]logout.ZitadelLogoutReceiver{"/{x}": receiver}},
+		},
 	} {
-		if _, err := routes.New(parts); err == nil {
-			t.Error(name)
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := routes.New(test.parts)
+			if err == nil {
+				t.Fatal("a receiver was accepted")
+			}
+			var refused *failure.ZitadelAuthError
+			if test.field != "" && (!errors.As(err, &refused) || refused.Code != failure.CodeConfigInvalid || refused.Field != test.field) {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 
@@ -268,7 +270,7 @@ func visit(sessions *session.ZitadelSessions, path string, cookie string, guarde
 	return w
 }
 
-func TestAPublicPageRendersWithoutAVerdict(t *testing.T) {
+func TestKeepsTheCookie(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
 	w := visit(hostedSessions(t, 500, &calls), "/", "__Host-zitadel_session_abc", false)
@@ -277,7 +279,7 @@ func TestAPublicPageRendersWithoutAVerdict(t *testing.T) {
 	}
 }
 
-func TestAGuardBehindTheMiddlewareAsksOnce(t *testing.T) {
+func TestAnswersOfTheServerWithAStatus(t *testing.T) {
 	t.Parallel()
 	for status, want := range map[int]int{200: 200, 401: 302, 500: 503} {
 		var calls atomic.Int32
@@ -292,7 +294,7 @@ func TestAGuardBehindTheMiddlewareAsksOnce(t *testing.T) {
 	}
 }
 
-func TestACopiedSessionIsNotCached(t *testing.T) {
+func TestSetsTheCookieOnceGuarded(t *testing.T) {
 	t.Parallel()
 	for _, guarded := range []bool{false, true} {
 		var calls atomic.Int32
@@ -303,7 +305,7 @@ func TestACopiedSessionIsNotCached(t *testing.T) {
 	}
 }
 
-func TestTheProxiedCallsAreNotProbed(t *testing.T) {
+func TestAsksNothingFor(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{"/__nextgen/api/v1/x", "/.well-known/oauth-authorization-server/__nextgen/oauth/abc", "/auth/logout"} {
 		var calls atomic.Int32
@@ -407,7 +409,7 @@ func TestARequestHasOneCaller(t *testing.T) {
 			t.Error(code)
 		}
 	})
-	t.Run("refuses a bad token next to a good session", func(t *testing.T) {
+	t.Run("refuses a bad token next to a good cookie and does not run the handler", func(t *testing.T) {
 		t.Parallel()
 		h := firstSession.Handler(guard.Middleware(cookieOnly)(who))
 		r := testkit.NewFakeUser("ada").Request(http.MethodGet, "/")
@@ -418,7 +420,7 @@ func TestARequestHasOneCaller(t *testing.T) {
 			t.Error(w.Code, w.Body.String())
 		}
 	})
-	t.Run("does not use the session for a login guard next to a token", func(t *testing.T) {
+	t.Run("does not use the cookie of a login guard next to a valid token", func(t *testing.T) {
 		t.Parallel()
 		h := guard.Middleware(cookieOnly)(who)
 		if code := serve(h, false).Code; code != http.StatusOK {
@@ -445,7 +447,7 @@ func TestARequestHasOneCaller(t *testing.T) {
 			t.Error(body)
 		}
 	})
-	t.Run("does not take the session of a login guard behind the middleware of another instance", func(t *testing.T) {
+	t.Run("does not run the handler behind the session middleware of another instance", func(t *testing.T) {
 		t.Parallel()
 		h := guard.Middleware(cookieOnly)(secondSession.Handler(guard.Middleware(secondAPI.Guard())(who)))
 		if code := serve(h, true).Code; code != http.StatusUnauthorized {
@@ -489,7 +491,7 @@ func routesOfTheApplication(t *testing.T) http.Handler {
 	return a.Routes()
 }
 
-func TestLoginPassesTheLoginHintOn(t *testing.T) {
+func TestPassesTheLoginHintOn(t *testing.T) {
 	t.Parallel()
 	w := httptest.NewRecorder()
 	routesOfTheApplication(t).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/auth/login?login_hint=a@b.c", nil))
@@ -499,7 +501,16 @@ func TestLoginPassesTheLoginHintOn(t *testing.T) {
 	}
 }
 
-func TestLoginStartsForTheNamedResource(t *testing.T) {
+func TestStartsALoginForTheNamedTeam(t *testing.T) {
+	t.Parallel()
+	w := httptest.NewRecorder()
+	routesOfTheApplication(t).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/auth/login?team=t9", nil))
+	if !strings.Contains(w.Header().Get("Location"), "urn%3Azitadel%3Aiam%3Aorg%3Aid%3At9") {
+		t.Fatal(w.Code, w.Header().Get("Location"))
+	}
+}
+
+func TestStartsALoginForTheNamedResource(t *testing.T) {
 	t.Parallel()
 	w := httptest.NewRecorder()
 	routesOfTheApplication(t).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/auth/login?resource=https%3A%2F%2Fapi.example.com", nil))
@@ -509,15 +520,78 @@ func TestLoginStartsForTheNamedResource(t *testing.T) {
 	}
 }
 
-func TestLogoutAcceptsAPostFromItsOwnOriginOnly(t *testing.T) {
+func TestMapsABadResourceTo400(t *testing.T) {
 	t.Parallel()
-	routes := routesOfTheApplication(t)
+	w := httptest.NewRecorder()
+	routesOfTheApplication(t).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/auth/login?resource=nope", nil))
+	if w.Code != http.StatusBadRequest {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestMapsABadCallbackTo400(t *testing.T) {
+	t.Parallel()
+	w := httptest.NewRecorder()
+	routesOfTheApplication(t).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/auth/callback?state=x", nil))
+	if w.Code != http.StatusBadRequest {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestStartsAndFinishesALogin(t *testing.T) {
+	t.Parallel()
+	app := routesOfTheApplication(t)
+	start := httptest.NewRecorder()
+	app.ServeHTTP(start, httptest.NewRequest(http.MethodGet, "/auth/login?return_to=/orders", nil))
+	if start.Code != http.StatusFound {
+		t.Fatal(start.Code)
+	}
+	back := httptest.NewRecorder()
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Get(start.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	callback := httptest.NewRequest(http.MethodGet, res.Header.Get("Location"), nil)
+	for _, c := range start.Result().Cookies() {
+		callback.AddCookie(c)
+	}
+	app.ServeHTTP(back, callback)
+	if back.Code != http.StatusSeeOther || back.Header().Get("Location") != "/orders" {
+		t.Fatal(back.Code, back.Header().Get("Location"))
+	}
+}
+
+func TestAnswersARefusedLoginWith403(t *testing.T) {
+	t.Parallel()
+	app := routesOfTheApplication(t)
+	start := httptest.NewRecorder()
+	app.ServeHTTP(start, httptest.NewRequest(http.MethodGet, "/auth/login", nil))
+	location, err := url.Parse(start.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := httptest.NewRequest(http.MethodGet, "/auth/callback?error=access_denied&state="+url.QueryEscape(location.Query().Get("state")), nil)
+	for _, c := range start.Result().Cookies() {
+		refused.AddCookie(c)
+	}
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, refused)
+	if w.Code != http.StatusForbidden {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestLogsOutOnPostFromItsOwnOriginOnly(t *testing.T) {
+	t.Parallel()
+	app := routesOfTheApplication(t)
 	post := func(origin string) int {
 		r := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
 		r.Host = "127.0.0.1:8080"
 		r.Header.Set("Origin", origin)
 		w := httptest.NewRecorder()
-		routes.ServeHTTP(w, r)
+		app.ServeHTTP(w, r)
 		return w.Code
 	}
 	if code := post("https://evil.example"); code != http.StatusForbidden {
@@ -526,9 +600,14 @@ func TestLogoutAcceptsAPostFromItsOwnOriginOnly(t *testing.T) {
 	if code := post("http://127.0.0.1:8080"); code != http.StatusSeeOther {
 		t.Fatal(code)
 	}
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/auth/logout", nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatal(w.Code)
+	}
 }
 
-func TestLogoutRefusesAnotherSiteOfTheSameDomain(t *testing.T) {
+func TestRefusesALogoutOfAnotherSiteOfTheSameDomain(t *testing.T) {
 	t.Parallel()
 	r := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
 	r.Header.Set("Sec-Fetch-Site", "same-site")
@@ -550,7 +629,7 @@ func sessionSource(t *testing.T) *session.ZitadelSessions {
 	return session.NewSessions(source, nil, time.Now, nil)
 }
 
-func TestTheSessionReachesTheHandler(t *testing.T) {
+func TestHandsTheSessionToTheHandler(t *testing.T) {
 	t.Parallel()
 	sessions := sessionSource(t)
 	cookies, err := sessions.Save(t.Context(), testkit.NewFakeUser("ada").Session())
