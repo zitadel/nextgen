@@ -575,7 +575,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test private func SharedSessionVectors() async throws {
+@Test private func keeps() async throws {
     let file = shared
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
     for session in sessionCases {
@@ -593,7 +593,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test private func SharedURIVectors() async throws {
+@Test private func answersThatReadsWithStatus() async throws {
     let file = shared
     let uris = try #require(file["uris"])
     var server = FixtureServer(resources: entries(uris["resources"]))
@@ -607,7 +607,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test private func SharedNoAnonymousListingVectors() async throws {
+@Test private func refusesAListWithoutAToken() async throws {
     let file = shared
     let one = try #require(file["noAnonymousListing"])
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]))
@@ -620,7 +620,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test private func SharedAddressVectors() async throws {
+@Test private func answersThePreflightOfAtForWithStatus() async throws {
     let file = shared
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]))
     for one in addressCases {
@@ -639,7 +639,7 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-@Test private func ACallerWithoutATokenReadsAndEndsItsSession() async throws {
+@Test private func answersOfCallerOnASessionOfOpenerWithStatus() async throws {
     let file = shared
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
     for one in streamCases {
@@ -775,7 +775,7 @@ private func challenge(_ response: ZitadelHttpResponse) -> String {
         ("http://[::1]/mcp", "[::1]:80", 200), (mcpURL, "mcp.example.com:80", 421),
         (mcpURL, "mcp.example.com:8443", 421),
     ])
-    func servesTheHost(_ resourceURL: String, _ host: String, _ status: Int) async throws {
+    func servesToTheHostWith(_ resourceURL: String, _ host: String, _ status: Int) async throws {
         let app = try hard { $0.resourceURL = try ZitadelResourceUrl(resourceURL) }
         let response = try await app.http(
             "POST", headers: ["host": host], body: message("tools/list"), url: resourceURL)
@@ -841,7 +841,7 @@ private let bothInTeam: ZitadelJSON = [
             ("strong", [:], [:], 401), ("strong", ["amr": ["mfa"]], [:], 200), ("broken", [:], [:], 500),
             ("policy", [:], [:], 500), ("plain", machine, [:], 403), ("plain", ["aud": "other"], [:], 401),
         ] as [(String, ZitadelJSON?, ZitadelJSON, Int)])
-    func answers(_ name: String, _ claims: ZitadelJSON?, _ arguments: ZitadelJSON, _ status: Int) async throws {
+    func answersWithAndBy(_ name: String, _ claims: ZitadelJSON?, _ arguments: ZitadelJSON, _ status: Int) async throws {
         #expect(try await todo().call(name, claims, arguments).status == status)
     }
 
@@ -857,7 +857,7 @@ private let bothInTeam: ZitadelJSON = [
     @Test(
         arguments: [("plain", nil, 401), ("scoped", [:], 403), ("plain", ["aud": "other"], 401)]
             as [(String, ZitadelJSON?, Int)])
-    func refusesByAnEmptyBody(_ name: String, _ claims: ZitadelJSON?, _ status: Int) async throws {
+    func refusesWithByAnEmptyBody(_ name: String, _ claims: ZitadelJSON?, _ status: Int) async throws {
         let response = try await todo().call(name, claims)
         #expect(response.status == status)
         #expect(response.text.isEmpty)
@@ -904,7 +904,7 @@ private let bothInTeam: ZitadelJSON = [
     }
 
     @Test(arguments: [false, true])
-    func givesTheToolNoRoles(_ nextgen: Bool) async throws {
+    func givesTheToolNoRolesFor(_ nextgen: Bool) async throws {
         let seen = Box<[Bool]>([])
         let handler = ClosureMcpHandler { _, authInfo in
             let principal = authInfo?.principal
@@ -1010,7 +1010,7 @@ private let bothInTeam: ZitadelJSON = [
 
 @Suite private struct SubscriptionsAndCallersWithoutAToken {
     @Test(arguments: [(["todo://archive"], 403), (["nothing://x"], 403), ([1], 400)] as [(ZitadelJSON, Int)])
-    func appliesTheRuleOfEachResource(_ uris: ZitadelJSON, _ status: Int) async throws {
+    func appliesTheRuleOfEachResourceIn(_ uris: ZitadelJSON, _ status: Int) async throws {
         let params: ZitadelJSON = ["notifications": ["resourceSubscriptions": uris]]
         #expect(try await todo().request("subscriptions/listen", params, [:]).status == status)
     }
@@ -1037,7 +1037,7 @@ private func read(_ app: McpApp, _ uri: String, _ claims: ZitadelJSON? = [:]) as
 
 @Suite private struct ATemplateDoesNotBypassTheRuleOfAResource {
     @Test(arguments: ["note://payroll?x", "note://payroll#x"])
-    func appliesTheRuleOfTheTemplateThatTheSDKMatches(_ uri: String) async throws {
+    func appliesTheRuleOfTheTemplateThatTheSDKMatchesTo(_ uri: String) async throws {
         #expect(try await read(hard(), uri, nil) == 401)
         #expect(try await read(hard(), uri) == 403)
     }
@@ -1068,7 +1068,7 @@ private func read(_ app: McpApp, _ uri: String, _ claims: ZitadelJSON? = [:]) as
         "note://x/../vault", "note://vault/.", "note:////vault", "note://a//b", "note://%76ault", "note://./vault",
         "note://../vault", "note://%2E/vault", "NOTE://vault",
     ])
-    func doesNotReadTheAdminResource(_ uri: String) async throws {
+    func doesNotReadTheAdminResourceAs(_ uri: String) async throws {
         #expect(try await read(hard(vault()), uri) == 403)
     }
 
@@ -1152,7 +1152,7 @@ private func preflight(_ app: McpApp, _ origin: String, _ requested: String? = n
             (["https://app.example"], "https://app.example:443"),
             (["http://app.example:80"], "http://app.example"), ([], "https://mcp.example.com:443"),
         ] as [([String], String)])
-    func takesTheOrigin(_ origins: [String], _ origin: String) async throws {
+    func takesWithOriginsTheOrigin(_ origins: [String], _ origin: String) async throws {
         let app = try hard { $0.origins = origins }
         let answer = try await app.request("tools/list", headers: ["origin": origin])
         #expect(answer.status == 200)
@@ -1196,7 +1196,7 @@ private func preflight(_ app: McpApp, _ origin: String, _ requested: String? = n
     }
 
     @Test(arguments: [("tools/list", 200), ("logging/setLevel", 401)])
-    func letsABrowserOfAnAllowedOriginReadTheAnswer(_ method: String, _ status: Int) async throws {
+    func letsABrowserOfAnAllowedOriginReadTheAnswerOf(_ method: String, _ status: Int) async throws {
         let app = try hard { $0.origins = ["https://app.example"] }
         let response = try await app.request(method, headers: ["origin": "https://app.example"])
         #expect(response.status == status)
@@ -1213,7 +1213,7 @@ private let refusedCalls: [(String, ZitadelJSON, ZitadelJSON?)] = [
 
 @Suite private struct TheChallengeNamesTheScopes {
     @Test(arguments: refusedCalls + [("tools/call", ["name": "scoped"], nil)])
-    func namesTheScopes(_ method: String, _ params: ZitadelJSON, _ claims: ZitadelJSON?) async throws {
+    func namesTheScopesInThe401Of(_ method: String, _ params: ZitadelJSON, _ claims: ZitadelJSON?) async throws {
         let app = try hard { $0.scopes = [try ZitadelScope("mcp")] }
         let response = try await app.request(method, params, claims)
         #expect(response.status == 401)
@@ -1221,7 +1221,7 @@ private let refusedCalls: [(String, ZitadelJSON, ZitadelJSON?)] = [
     }
 
     @Test(arguments: refusedCalls)
-    func namesTheScopesOfTheRules(_ method: String, _ params: ZitadelJSON, _ claims: ZitadelJSON?) async throws {
+    func namesTheScopesOfTheRulesInThe401Of(_ method: String, _ params: ZitadelJSON, _ claims: ZitadelJSON?) async throws {
         let response = try await hard().request(method, params, claims)
         #expect(response.status == 401)
         #expect(challenge(response).contains(#"scope="todos:delete""#))
@@ -1276,7 +1276,7 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
     }
 
     @Test(arguments: ["GET", "DELETE"])
-    func givesASessionToItsUserOnly(_ method: String) async throws {
+    func givesASessionToItsUserOnlyFor(_ method: String) async throws {
         let app = try await opened(["sub": "alice"])
         func use(_ claims: ZitadelJSON?, _ id: String = "s1") async throws -> Int {
             try await app.http(method, claims: claims, headers: ["mcp-session-id": id]).status
@@ -1350,19 +1350,19 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
         #expect(!used.value.contains("of-another"))
     }
 
-    @Test func answers404ForASessionThatItDoesNotKnow() async throws {
+    @Test func answers404ForASessionThatAStatefulTransportDoesNotKnow() async throws {
         let response = try await hard(sessionful()).request(
             "tools/call", ["name": "plain"], [:], headers: ["mcp-session-id": "expired"])
         #expect(response.status == 404)
     }
 }
 
-@Test private func ARoleRuleNeedsAnActiveTeam() async throws {
+@Test private func refusesARoleRuleWhenTheCallerHasNoActiveTeam() async throws {
     let app = try hard { $0.verifier = TeamlessVerifier() }
     #expect(try await app.call("admin", [:]).status == 403)
 }
 
-@Test private func AStatefulSessionWorksWithTheSDKClient() async throws {
+@Test private func answersACallThroughAStatefulTransport() async throws {
     var server = todoServer()
     server.sessionId = "sess-1"
     let app = try McpApp(server)
@@ -1373,7 +1373,7 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
     #expect(answer.text.contains("plain by user-1"))
 }
 
-@Test private func AClientThatLogsInAfterConnectingKeepsItsSession() async throws {
+@Test private func letsAClientLogInWithoutANewSessionOfTheSDKTransport() async throws {
     var server = hardServer()
     server.sessionId = "s1"
     let app = try McpApp(server)
@@ -1386,7 +1386,7 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
     #expect(try await call(["sub": "bob"]).status == 404)
 }
 
-@Test private func ASessionKeepsTheRulesOfItsServer() async throws {
+@Test private func keepsTheRulesWhenALaterRequestAsksForAnotherServer() async throws {
     let strict = FixtureServer(tools: [entry("do", ["roles": ["admin"]])])
     let open = FixtureServer(tools: [entry("do", ["public": true])])
     let sessions = Box<[String: FixtureServer]>([:])
@@ -1415,7 +1415,7 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
     #expect(try await call("unknown") == 404)
 }
 
-@Test private func ASpanCarriesTheReasonOfARefusal() async throws {
+@Test private func publishesTheCodeOfARefusedCall() async throws {
     let codes = Box<[String]>([])
     let app = try McpApp(
         todoServer(),
@@ -1467,7 +1467,7 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
     }
 }
 
-@Test private func SessionsWithoutATokenAreBounded() async throws {
+@Test private func closesTheLeastRecentlyUsedOneForOneMoreThan1000() async throws {
     let made = Box(0)
     let closed = Box<[String?]>([])
     let app = try McpApp(
@@ -1672,7 +1672,7 @@ private func sealer() throws -> ZitadelSealer { try ZitadelSealer([try ZitadelSe
     }
 }
 
-@Test private func ADPoPRuleNeedsAChecker() async throws {
+@Test private func answers500ForARuleThatNoCheckerCanServe() async throws {
     let gate = try await DPoPGate(checker: false)
     #expect(try await gate.call("Bearer", gate.bearer, "proof").status == 500)
 }
