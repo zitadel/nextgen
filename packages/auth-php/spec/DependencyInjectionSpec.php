@@ -80,7 +80,7 @@ it('uses a guard of the application like its own', function (): void {
     expect($response->getStatusCode())->toBe(418);
 });
 
-it('calls the login hook of the application with the user', function (): void {
+it('uses the cache and the login hook of the application', function (): void {
     $seen = new \ArrayObject();
     $app = SpecFixture::start(options: static fn(): array => [
         'loginHooks' => [new readonly class ($seen) implements ZitadelLoginHookInterface {
@@ -99,10 +99,11 @@ it('calls the login hook of the application with the user', function (): void {
 
     $app->visit('/orders');
 
-    expect($seen->getArrayCopy())->toBe(['ada']);
+    expect($seen->getArrayCopy())->toBe(['ada'])
+        ->and($app->cache->get('zitadel:metadata:' . $app->server . '/zitadel'))->not->toBeNull();
 });
 
-it('ends a login that the login hook refuses', function (): void {
+it('ends a login that the hook refuses', function (): void {
     $app = SpecFixture::start(options: static fn(): array => [
         'loginHooks' => [new class implements ZitadelLoginHookInterface {
             #[\Override]

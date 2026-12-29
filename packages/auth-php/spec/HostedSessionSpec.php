@@ -29,12 +29,29 @@ function zitadelHosted(string $project = 'project-1'): array
     return [$app, $api];
 }
 
-it('knows the user of the session that the web components made', function (): void {
+it('names the signed-in user', function (): void {
     [$app] = zitadelHosted();
 
     $response = $app->get('/orders');
 
     expect((string) $response->getBody())->toBe('ada');
+});
+
+it('asks the server who the user is', function (): void {
+    [$app, $api] = zitadelHosted();
+
+    $response = $app->get('/orders');
+
+    expect((string) $response->getBody())->toBe('ada')->and($api->requests)->not->toBeEmpty();
+});
+
+it('copies the session of the server through the proxy', function (): void {
+    [$app] = zitadelHosted();
+    $app->cookies = ['__Host-zitadel_session' => 'hosted-token'];
+
+    $response = $app->send('GET', '/__nextgen/api/v1/projects/project-1/sessions/me');
+
+    expect($response->getHeader('Set-Cookie')[0])->toStartWith('__Host-zitadel_session_project-1=hosted-token; ');
 });
 
 it('sends a visitor to the login page of the application', function (): void {
@@ -64,7 +81,7 @@ it('refuses a session of another project', function (): void {
     expect($response->getStatusCode())->toBe(302);
 });
 
-it('ends the session at ZITADEL at logout', function (): void {
+it('ends the session on logout', function (): void {
     [$app, $api] = zitadelHosted();
 
     $app->send('POST', '/auth/logout');

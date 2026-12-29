@@ -10,6 +10,12 @@ describe("a job", () => {
     expect(token.reveal()).not.toBe("");
     await expect(app.auth.tokens.revoke(token)).resolves.toBeUndefined();
   });
+
+  it("revokes a token without a user", async () => {
+    await using app = await application("zitadel");
+    const token = await app.auth.tokens.service({ resource: ZitadelResourceUrl.from(api) }).token();
+    await expect(app.auth.tokens.revoke(token)).resolves.toBeUndefined();
+  });
 });
 
 describe("a job and its token", () => {

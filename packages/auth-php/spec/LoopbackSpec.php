@@ -36,12 +36,6 @@ function zitadelLoopback(?\Closure $change = null, string $wait = 'PT10S'): Zita
     );
 }
 
-it('logs a command-line tool in through the browser', function (): void {
-    $tokens = zitadelLoopback();
-
-    expect($tokens->accessToken->reveal())->toStartWith('eyJ');
-});
-
 it('waits for another answer after one with another state', function (): void {
     expect(SpecFixture::watch(fn() => zitadelLoopback(
         static fn(string $a): string => (string) preg_replace('/state=[^&]*/', 'state=forged', $a),

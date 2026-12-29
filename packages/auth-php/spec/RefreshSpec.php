@@ -13,7 +13,7 @@ function zitadelExpiring(): SpecFixture
     return $app;
 }
 
-it('renews an expiring token', function (): void {
+it('renews a token that is due', function (): void {
     $app = zitadelExpiring();
     $before = $app->session()->accessToken()->reveal();
 
@@ -32,7 +32,7 @@ it('keeps a token that is not due', function (): void {
     expect($app->calls('/token'))->toBe(1);
 });
 
-it('renews once for requests that send the same old cookie', function (): void {
+it('renews once for parallel requests', function (): void {
     $app = zitadelExpiring();
     $old = $app->cookies;
     $app->get('/orders');
@@ -51,6 +51,28 @@ it('keeps the session when the server cannot be reached', function (): void {
     $response = $app->get('/orders');
 
     expect($response->getStatusCode())->toBe(200)->and($app->cookies)->toHaveKey('__Host-zitadel-session');
+});
+
+it('answers 503 during an outage after the token expired', function (): void {
+    $app = zitadelExpiring();
+    $app->clock->advance(25);
+    $app->transport->failNext(1);
+
+    $response = $app->get('/orders');
+
+    expect($response->getStatusCode())->toBe(503)->and($app->cookies)->toHaveKey('__Host-zitadel-session');
+});
+
+it('asks to try again in the minute after a refused token expired', function (): void {
+    $app = SpecFixture::start('short');
+    $app->visit('/orders');
+    $token = $app->session()->tokens->refreshToken;
+    $app->auth->tokens->revoke($token ?? throw new \RuntimeException('There is no refresh token.'));
+    $app->clock->advance(25);
+
+    $response = $app->get('/orders');
+
+    expect($response->getStatusCode())->toBe(503);
 });
 
 it('logs the user out when a stored session cannot be renewed any more', function (): void {
@@ -75,7 +97,7 @@ it('keeps a cookie session while its refused token still lasts', function (): vo
     expect($response->getStatusCode())->toBe(200);
 });
 
-it('ends a cookie session that cannot be renewed after its token expired', function (): void {
+it('ends a cookie session that cannot be renewed a minute after its token expired', function (): void {
     $app = SpecFixture::start('short');
     $app->visit('/orders');
     $token = $app->session()->tokens->refreshToken;

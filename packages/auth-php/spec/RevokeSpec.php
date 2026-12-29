@@ -36,7 +36,7 @@ it('cancels a refresh token at once', function (): void {
     expect(zitadelRefreshError($app, $token))->toBe('invalid_grant');
 });
 
-it('ends the session although the token could not be cancelled', function (): void {
+it('ends the session although the token could not be revoked', function (): void {
     $app = SpecFixture::start();
     zitadelRefreshToken($app);
     $app->transport->failNext(1);
@@ -46,7 +46,16 @@ it('ends the session although the token could not be cancelled', function (): vo
     expect($app->get('/orders')->getStatusCode())->toBe(302);
 });
 
-it('cancels the tokens at logout when asked', function (): void {
+it('tells the server to drop the token', function (): void {
+    $app = SpecFixture::start();
+    $token = $app->auth->serviceTokens()->token();
+
+    $app->auth->tokens->revoke($token);
+
+    expect($app->calls('/revoke'))->toBe(1);
+});
+
+it('revokes the refresh token of the session', function (): void {
     $app = SpecFixture::start();
     $token = zitadelRefreshToken($app);
 
@@ -55,7 +64,7 @@ it('cancels the tokens at logout when asked', function (): void {
     expect(zitadelRefreshError($app, $token))->toBe('invalid_grant');
 });
 
-it('cancels the tokens at the logout route', function (): void {
+it('revokes the tokens at the logout route', function (): void {
     $app = SpecFixture::start();
     $token = zitadelRefreshToken($app);
 

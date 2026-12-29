@@ -80,6 +80,14 @@ function zitadelNames(SpecFixture $app, string $issuer): void
     };
 }
 
+it('refuses a server with a private address', function (): void {
+    $app = SpecFixture::start();
+    $client = new ZitadelMcpClient($app->auth);
+
+    expect(SpecFixture::watch(fn() => $client->connect(new ZitadelResourceUrl('https://127.0.0.1/mcp'), 'ada')))
+        ->toThrow(ZitadelServerRefusedException::class);
+});
+
 it('starts a login at the login server that the MCP server names', function (): void {
     [$app] = zitadelRemoteMcp();
 
@@ -89,7 +97,7 @@ it('starts a login at the login server that the MCP server names', function (): 
         ->toContain('code_challenge_method=S256')->toContain('resource=' . rawurlencode(SpecMcpServer::ADDRESS));
 });
 
-it('calls a tool with the token of the user', function (): void {
+it('logs in and reaches a protected server', function (): void {
     [$app, $server] = zitadelRemoteMcp();
     $http = zitadelConnected($app, new ZitadelMcpClient($app->auth, appClientServers: ['https://mcp.example.com']));
 
@@ -139,7 +147,7 @@ it('gets a token without a user', function (): void {
     expect($app->lastForm('/token')['grant_type'])->toBe('client_credentials');
 });
 
-it('refuses a login server that is not allowed', function (): void {
+it('refuses one that is not allowed', function (): void {
     [$app] = zitadelRemoteMcp();
     $client = new ZitadelMcpClient($app->auth, allowedIssuers: [new ZitadelIssuer('https://auth.example.com')], appClientServers: ['https://mcp.example.com']);
 
