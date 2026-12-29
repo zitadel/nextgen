@@ -6,14 +6,17 @@ namespace Zitadel\Auth\Tests\Metadata;
 
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Failure\ZitadelAuthException;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelIssuerMismatchException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelHttpClient;
@@ -168,6 +171,60 @@ final class MetadataTest extends AuthTestCase
         yield 'not found' => ['', ZitadelServerRefusedException::class];
     }
 
+    #[TestWith(['localhost', true])]
+    #[TestWith(['127.0.0.1', true])]
+    #[TestWith(['[::1]', true])]
+    #[TestWith(['127.0.0.2', false])]
+    #[TestWith(['app.localhost', false])]
+    public function testHttpIsTakenOnlyOnLoopback(string $host, bool $accepted): void
+    {
+        if (!$accepted) {
+            $this->expectException(ZitadelConfigInvalidException::class);
+        }
+
+        self::assertSame('http://' . $host . '/', (string) new ZitadelIssuer('http://' . $host . '/'));
+    }
+
+    public function testTheCachedDocumentIsTheDocumentOfTheServer(): void
+    {
+        $document = '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys"}';
+        $discovery = new ZitadelDiscovery(
+            new ZitadelIssuer(self::ISSUER),
+            ZitadelHttpClient::from(new ZitadelScriptedTransport(static fn(): Response => new Response(200, [], $document)), $this->factory),
+            $this->cache,
+            clock: $this->clock,
+        );
+        $discovery->metadata();
+        $stored = $this->cache->get('zitadel:metadata:' . self::ISSUER);
+        self::assertIsString($stored);
+
+        self::assertSame(Json::object($document), Json::object($stored)['document'] ?? null);
+    }
+
+    public function testANetworkFailureIsUnavailable(): void
+    {
+        $server = new ZitadelScriptedTransport(static function (): ResponseInterface {
+            throw new class ('offline') extends \RuntimeException implements ClientExceptionInterface {};
+        });
+        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttpClient::from($server, $this->factory), $this->cache, clock: $this->clock);
+        $this->expectException(ZitadelServerUnavailableException::class);
+
+        $discovery->metadata();
+    }
+
+    public function testAnOldCopyIsNotWaitedForWhileAnotherCallerRetries(): void
+    {
+        $server = new ZitadelScriptedTransport(static fn(): Response => new Response(200, [], '{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token"}'));
+        $discovery = new ZitadelDiscovery(new ZitadelIssuer(self::ISSUER), ZitadelHttpClient::from($server, $this->factory), $this->cache, clock: $this->clock);
+        $discovery->metadata();
+        $this->clock->advance(3601);
+        $this->cache->put('zitadel:metadata-retry:' . self::ISSUER, '1', 30);
+        $asked = count($server->requests);
+
+        self::assertSame(self::ISSUER, $discovery->metadata()->issuer->value);
+        self::assertCount($asked, $server->requests);
+    }
+
     /** @param \Closure(self): void $case */
     #[DataProvider('documentRoundTripCases')]
     public function testDocumentRoundTrip(\Closure $case): void
@@ -256,6 +313,7 @@ final class MetadataTest extends AuthTestCase
     {
         yield 'openid-configuration' => [503, 404];
         yield 'oauth-authorization-server' => [404, 503];
+        yield 'status 500' => [500, 404];
     }
 
     private function serving(int $status, string $body, string $issuer = 'https://id.example.com'): ZitadelDiscovery
