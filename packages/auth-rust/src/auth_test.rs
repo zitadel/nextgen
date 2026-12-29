@@ -15,6 +15,7 @@ use crate::failure::ZitadelErrorCode;
 use crate::guard::ZitadelGuardExt as _;
 use crate::identifier::{ZitadelResourceUrl, ZitadelRole};
 use crate::permission::ZitadelDecider;
+use crate::session::ZitadelMemoryStore;
 use crate::session::ZitadelUserSession;
 use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
 
@@ -754,15 +755,19 @@ mod the_shared_routes {
                 "/auth/logout/callback",
                 StatusCode::BAD_REQUEST,
             ),
-            (
-                Method::POST,
-                "/auth/backchannel-logout",
-                StatusCode::BAD_REQUEST,
-            ),
         ];
         for (method, path, status) in cases {
             let response = app(|b| b).call(method.clone(), path, &[]).await;
             assert_eq!(response.status(), status, "{method} {path}");
         }
+        // The back-channel route exists only with a session store, as in the Node library.
+        let plain = app(|b| b)
+            .call(Method::POST, "/auth/backchannel-logout", &[])
+            .await;
+        assert_eq!(plain.status(), StatusCode::NOT_FOUND);
+        let stored = app(|b| b.session_store(ZitadelMemoryStore::default()))
+            .call(Method::POST, "/auth/backchannel-logout", &[])
+            .await;
+        assert_eq!(stored.status(), StatusCode::BAD_REQUEST);
     }
 }

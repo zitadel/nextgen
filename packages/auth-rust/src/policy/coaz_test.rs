@@ -160,7 +160,7 @@ mod coaz {
     #[tokio::test]
     async fn refuses_a_malformed_mapping() {
         let broken = json!({"evaluation": {"action": {"name": "a"}}});
-        let todos = Todos::with_tools(&json!({"broken": broken}));
+        let todos = Todos::with_tools(&json!({"broken": {KEY: broken}}));
         let engine = Engine::default();
         let world = world(todos, false, |b| b.decider(engine.clone()));
         let ada = world.token("ada").await;

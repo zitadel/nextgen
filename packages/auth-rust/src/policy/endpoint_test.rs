@@ -322,6 +322,21 @@ pub(crate) fn serve(tools: &Value) -> World {
     world(Todos::with_tools(tools), false, |b| b)
 }
 
+/// Tools only, which the endpoint lists as a server does with `.tools(..)`.
+pub(crate) fn serve_listed(tools: &Value) -> World {
+    use rmcp::handler::server::router::tool::ToolRoute;
+    let todos = Todos::with_tools(tools);
+    let mut router = ToolRouter::<Todos>::new();
+    for name in tools.as_object().into_iter().flat_map(|t| t.keys()) {
+        if let Some(tool) = todos.tool(name) {
+            router.add_route(ToolRoute::new_dyn(tool, |_| {
+                Box::pin(async { Ok(CallToolResult::success(Vec::new()).into()) })
+            }));
+        }
+    }
+    world(todos, false, |b| b.tools(router))
+}
+
 pub(crate) fn world(
     todos: Todos,
     stateful: bool,
@@ -928,7 +943,7 @@ mod discovery_documents_and_hosts {
     use super::*;
 
     fn world() -> World {
-        serve(&json!({"scoped": ruled(&json!({"scopes": ["todos:do"]}))}))
+        serve_listed(&json!({"scoped": ruled(&json!({"scopes": ["todos:do"]}))}))
     }
 
     async fn serves_its_metadata_with_the_scopes_of_the_rules(
@@ -1889,7 +1904,10 @@ mod a_template_does_not_bypass_the_rule_of_a_resource {
             ("note://vault", ZitadelPolicy::new().roles(["admin"])),
             ("note://{+path}", ZitadelPolicy::new()),
         ]);
-        let (status, text) = world.send(None, read("note://shelf/1?page=2")).await;
+        let token = world.token("ada").await;
+        let (status, text) = world
+            .send(Some(&token), read("note://shelf/1?page=2"))
+            .await;
         assert_eq!(status, 200, "{text}");
     }
 
@@ -2227,7 +2245,7 @@ mod the_challenge_names_the_scopes {
 
     #[tokio::test]
     async fn names_the_scopes_of_the_rules_in_the_401_of_each_call() {
-        let world = serve(&json!({"scoped": ruled(&json!({"scopes": ["todos:delete"]}))}));
+        let world = serve_listed(&json!({"scoped": ruled(&json!({"scopes": ["todos:delete"]}))}));
         for body in [
             rpc("logging/setLevel", &json!({})),
             call("scoped", &json!({})),
@@ -2335,14 +2353,14 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn gives_a_session_to_its_user_only_for_each_method() {
-        for method in ["GET", "DELETE"] {
+        for (method, answered) in [("GET", 200), ("DELETE", 204)] {
             let world = guarded(true, None);
             let alice = world.token("alice").await;
             let bob = world.token("bob").await;
             let id = world.open(Some(&alice)).await;
             assert_eq!(
                 world.step(Some(&alice), method, &id, "").await,
-                200,
+                answered,
                 "{method}"
             );
             assert_eq!(
@@ -2389,14 +2407,21 @@ mod a_session_belongs_to_one_caller {
         assert_eq!(world.step(Some(&alice), "POST", &id, &ping).await, 200);
     }
 
+    async fn token_of_client(world: &World, client: &str) -> String {
+        use crate::port::ZitadelClock as _;
+        let now = crate::port::unix_seconds(world.clock.now());
+        let claims = json!({"iss": ZitadelFakeIssuer::ISSUER, "aud": API, "sub": "alice",
+            "client_id": client, "jti": format!("{client}-{now}"), "auth_time": now,
+            "iat": now, "exp": now + 600, "acr": "pwd", "amr": ["pwd"]});
+        world.issuer.sign("at+jwt", &claims).await
+    }
+
     #[tokio::test]
     async fn gives_a_session_opened_by_each_opener_to_one_client_of_the_user_only() {
         for opened_with_a_token in [true, false] {
             let world = guarded(true, None);
-            let first = ZitadelFakeUser::new("alice").claim("client_id", json!("first"));
-            let second = ZitadelFakeUser::new("alice").claim("client_id", json!("second"));
-            let first = world.token_of(&first).await;
-            let second = world.token_of(&second).await;
+            let first = token_of_client(&world, "first").await;
+            let second = token_of_client(&world, "second").await;
             let opener = opened_with_a_token.then_some(first.as_str());
             let id = world.open(opener).await;
             let ping = rpc("ping", &json!({}));
@@ -2439,8 +2464,7 @@ mod a_session_belongs_to_one_caller {
     #[tokio::test]
     async fn does_not_give_it_to_a_caller_that_the_gate_refuses() {
         let world = guarded(true, None);
-        let machine = ZitadelFakeUser::new("s").claim("client_id", json!("s"));
-        let machine = world.token_of(&machine).await;
+        let machine = world.issuer.service_token("s", API).await;
         let id = world.open(None).await;
         let ping = rpc("ping", &json!({}));
         assert_eq!(world.step(Some(&machine), "POST", &id, &ping).await, 403);

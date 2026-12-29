@@ -61,6 +61,15 @@ impl ZitadelHttpClient for Network {
 }
 
 fn setup(private: &[&str]) -> (Network, ZitadelAuth, ZitadelFixedClock) {
+    setup_with(private, [])
+}
+
+/// Like [`setup`], with more variables, such as a client secret that makes the application
+/// confidential.
+fn setup_with<'a>(
+    private: &[&str],
+    extra: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> (Network, ZitadelAuth, ZitadelFixedClock) {
     let clock = ZitadelFixedClock::at(1_800_000_000);
     let issuer = ZitadelFakeIssuer::new(clock.clone());
     issuer.sign_in(ZitadelFakeUser::new("ada"));
@@ -74,6 +83,8 @@ fn setup(private: &[&str]) -> (Network, ZitadelAuth, ZitadelFixedClock) {
         ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
         ("ZITADEL_CLIENT_ID", "client"),
     ]
+    .into_iter()
+    .chain(extra)
     .map(|(k, v)| (k.into(), v.into()));
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
         .http_client(network.clone())
@@ -325,7 +336,8 @@ mod the_login_request {
     #[tokio::test]
     async fn refuses_an_answer_of_another_issuer() {
         let (_, auth, _) = setup(&["mcp.test", "issuer.test"]);
-        let error = client(&auth).connect(SERVER, "u").await.err().unwrap();
+        let client = client(&auth);
+        let error = client.connect(SERVER, "u").await.err().unwrap();
         let ZitadelAuthError::LoginRequired {
             login_url: Some(login),
             ..
@@ -342,7 +354,7 @@ mod the_login_request {
             .into_owned();
         let uri = format!("{CALLBACK}?code=c&iss=https%3A%2F%2Fevil.example&state={state}");
         let callback = http::Request::get(uri).body(()).unwrap().into_parts().0;
-        let error = client(&auth).finish(&callback, "u").await.err().unwrap();
+        let error = client.finish(&callback, "u").await.err().unwrap();
         assert!(
             matches!(error, ZitadelAuthError::IssuerMismatch),
             "{error:?}"
@@ -387,7 +399,11 @@ mod a_job_cannot_log_in {
 
     #[tokio::test]
     async fn a_missing_scope_is_permission_missing() {
-        let (_, auth, _) = setup(&["mcp.test", "issuer.test"]);
+        let secret = "s".repeat(32);
+        let (_, auth, _) = setup_with(
+            &["mcp.test", "issuer.test"],
+            [("ZITADEL_CLIENT_SECRET", secret.as_str())],
+        );
         let server = Server::default();
         *server.mood.lock().unwrap() = Mood::MissingScope;
         let client = ZitadelMcpClient::with_client(&auth, server)

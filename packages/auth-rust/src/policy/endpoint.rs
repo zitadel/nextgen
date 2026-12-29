@@ -311,6 +311,20 @@ fn bare(address: &str) -> String {
     format!("{scheme}:{}", names.join("/"))
 }
 
+/// The origin of an `Origin` header that has only scheme, host and port. A user, a path, a
+/// query or a fragment makes it no origin.
+fn bare_origin(value: &str) -> Option<url::Origin> {
+    let (scheme, rest) = value.split_once("://")?;
+    let scheme_ok = scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'));
+    if !scheme_ok || rest.is_empty() || rest.contains(['/', '?', '#', '@', '\\']) {
+        return None;
+    }
+    Url::parse(value).ok().map(|url| url.origin())
+}
+
 fn open(method: &str) -> bool {
     matches!(
         method,
@@ -1301,11 +1315,7 @@ impl ZitadelMcpEndpoint {
         let Some(value) = values.next() else {
             return true;
         };
-        let origin = value
-            .to_str()
-            .ok()
-            .and_then(|v| Url::parse(v).ok())
-            .map(|url| url.origin());
+        let origin = value.to_str().ok().and_then(bare_origin);
         values.next().is_none()
             && origin.is_some_and(|origin| {
                 origin == self.inner.address.origin() || self.inner.origins.contains(&origin)
@@ -1340,6 +1350,22 @@ impl ZitadelMcpEndpoint {
         scopes
     }
 
+    /// The scopes of the endpoint and of the listed tools, which a 401 names when it knows none.
+    fn advertised(&self) -> Vec<String> {
+        let mut scopes = self.inner.scopes.clone();
+        let rules = self
+            .inner
+            .listed_tools
+            .iter()
+            .filter_map(|t| ZitadelPolicy::of(t.meta.as_ref()).ok().flatten());
+        for scope in rules.flat_map(|r| r.scopes) {
+            if !scopes.contains(&scope) {
+                scopes.push(scope);
+            }
+        }
+        scopes
+    }
+
     /// A rule that the proofs of the endpoint cannot serve.
     fn provable(&self, rule: &ZitadelPolicy) -> Result<()> {
         let proofs = &self.inner.resource.proofs;
@@ -1361,12 +1387,12 @@ impl ZitadelMcpEndpoint {
         bound: bool,
     ) -> Response {
         let named = challenge.to_string().contains("scope=\"");
-        let challenge =
-            if code == StatusCode::UNAUTHORIZED && !named && !self.inner.scopes.is_empty() {
-                challenge.with("scope", self.inner.scopes.join(" "))
-            } else {
-                challenge
-            };
+        let advertised = self.advertised();
+        let challenge = if code == StatusCode::UNAUTHORIZED && !named && !advertised.is_empty() {
+            challenge.with("scope", advertised.join(" "))
+        } else {
+            challenge
+        };
         let address = self
             .inner
             .metadata_url

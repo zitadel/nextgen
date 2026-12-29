@@ -612,6 +612,7 @@ fn a_scheme_of_bearer_or_dpop_carries_a_token() {
         ("dpop a", true),
         ("DPoP", true),
         ("Bearer a b", true),
+        ("Basic a, Bearer b", true),
         ("Basic a", false),
         ("Bearers a", false),
     ] {

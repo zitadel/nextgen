@@ -715,12 +715,8 @@ mod key_file_and_decrypter_keys {
 
     #[tokio::test]
     async fn an_rsa_decrypter_opens_a_token_from_pem() {
-        let header = r#"{"alg":"RSA1_5","enc":"A256GCM"}"#;
-        let options = keys::Jwe {
-            pkcs1: true,
-            ..keys::Jwe::default()
-        };
-        let body = keys::jwe("rsa", header, b"body", options);
+        let header = r#"{"alg":"RSA-OAEP-256","enc":"A256GCM"}"#;
+        let body = keys::jwe("rsa", header, b"body", keys::Jwe::default());
         let decrypter = ZitadelPemDecrypter::from_pem(&keys::pem("rsa")).unwrap();
         let opened = decrypter.decrypt(body.as_bytes()).await;
         assert_eq!(opened.unwrap(), b"body");
