@@ -672,8 +672,11 @@ mod gate {
     #[tokio::test]
     async fn refuses_each_status_with_each_body_by_an_empty_body() {
         let world = gate_world();
-        for (caller, name, status) in [(Caller::Nobody, "plain", 401), (Caller::Ada, "scoped", 403)]
-        {
+        for (caller, name, status) in [
+            (Caller::Nobody, "plain", 401),
+            (Caller::Ada, "scoped", 403),
+            (Caller::OtherAudience, "plain", 401),
+        ] {
             let token = gate_token(&world, caller).await;
             let (got, _, text) = world
                 .request(
@@ -754,25 +757,97 @@ mod gate {
     }
 
     #[tokio::test]
-    async fn a_repeated_key() {
-        check(
-            Caller::Boss,
-            r#"{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call"}"#.to_owned(),
-            400,
-            "",
-        )
-        .await;
+    async fn names_the_missing_scope_and_the_needed_login_in_the_challenge() {
+        let world = gate_world();
+        let (_, head, _) = world
+            .request("POST", "/mcp", None, &[], bare_call("scoped").into())
+            .await;
+        let challenge = head["www-authenticate"].to_str().unwrap();
+        assert!(challenge.contains(r#"scope="todos:delete""#), "{challenge}");
+        let ada = gate_token(&world, Caller::Ada).await;
+        let (_, head, _) = world
+            .request(
+                "POST",
+                "/mcp",
+                ada.as_deref(),
+                &[],
+                bare_call("strong").into(),
+            )
+            .await;
+        let challenge = head["www-authenticate"].to_str().unwrap();
+        assert!(
+            challenge.contains(r#"error="insufficient_user_authentication", acr_values="mfa""#),
+            "{challenge}"
+        );
+        let (_, head, _) = world
+            .request(
+                "POST",
+                "/mcp",
+                ada.as_deref(),
+                &[],
+                bare_call("admin").into(),
+            )
+            .await;
+        assert!(head.get("www-authenticate").is_none());
     }
 
     #[tokio::test]
-    async fn a_too_large_message() {
-        check(
-            Caller::Ada,
-            format!(r#"{{"method":"{}"}}"#, "a".repeat(2 << 20)),
-            413,
-            "",
-        )
-        .await;
+    async fn applies_the_rule_of_a_resource() {
+        let world = guarded(false, None);
+        let ada = world.token("ada").await;
+        let (status, text) = world.send(Some(&ada), read("file:///docs/admin")).await;
+        assert_eq!(status, 403, "{text}");
+    }
+
+    #[tokio::test]
+    async fn refuses_a_batch() {
+        let world = gate_world();
+        let batch = json!([{"jsonrpc": "2.0", "id": 1, "method": "ping", "params": {}}]);
+        let (status, text) = world.send(None, batch.to_string()).await;
+        assert_eq!(status, 400, "{text}");
+    }
+
+    #[tokio::test]
+    async fn refuses_the_body_by_its_number() {
+        let todos = Todos::with_tools(&json!({"plain": {}}));
+        let world = world(todos, false, |b| b.body_limit(64 * 1024));
+        let bodies = [
+            (
+                r#"{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call"}"#.to_owned(),
+                400,
+            ),
+            (format!(r#"{{"a":"{}"}}"#, "x".repeat(70_000)), 413),
+            ("[]".to_owned(), 400),
+            (format!(r#"{{"method":"{}"}}"#, "a".repeat(2 << 20)), 413),
+        ];
+        for (body, status) in bodies {
+            let (got, text) = world.send(None, body).await;
+            assert_eq!(got, status, "{text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn refuses_a_token_that_is_bound_to_a_key_without_a_checker() {
+        let world = gate_world();
+        let user = ZitadelFakeUser::new("ada")
+            .team("acme")
+            .claim("cnf", json!({"jkt": "x"}));
+        let token = world.token_of(&user).await;
+        let (status, _, text) = world
+            .request("GET", "/mcp", Some(&token), &[], Vec::new())
+            .await;
+        assert_eq!(status, 401, "{text}");
+    }
+
+    #[tokio::test]
+    async fn refuses_a_bound_token_when_no_checker_binds_keys() {
+        let world = gate_world();
+        let user = ZitadelFakeUser::new("ada")
+            .team("acme")
+            .claim("cnf", Value::Null);
+        let token = world.token_of(&user).await;
+        let (status, text) = world.send(Some(&token), call("plain", &json!({}))).await;
+        assert_eq!(status, 401, "{text}");
     }
 
     #[tokio::test]
@@ -833,6 +908,20 @@ mod gate {
         let (status, text) = world.send(None, call("open", &json!({}))).await;
         assert_eq!(status, 200, "{text}");
     }
+}
+
+#[test]
+fn returns_only_a_principal_that_the_gate_wrote() {
+    let principal = ZitadelFakeUser::new("u").principal();
+    let mut parts = http::Request::new(()).into_parts().0;
+    assert!(super::super::caller(&parts).is_none());
+    parts.extensions.insert(principal);
+    assert_eq!(
+        super::super::caller(&parts)
+            .map(|p| p.id.to_string())
+            .as_deref(),
+        Some("u")
+    );
 }
 
 mod discovery_documents_and_hosts {
