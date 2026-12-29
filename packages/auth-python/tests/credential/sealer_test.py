@@ -93,23 +93,29 @@ _COOKIE = {
 }
 
 
-def test_OpenSharedVectors() -> None:
+def test_OpensTheValueSealedForEachPurpose() -> None:
     sealer = ZitadelSealer([ZitadelSecret(_COOKIE["secret"])])
     for case in _COOKIE["cases"]:
         assert sealer.open(case["purpose"], case["sealed"]) == case["plaintext"]
     assert {c["purpose"] for c in _COOKIE["cases"]} <= set(_COOKIE["purposes"])
 
 
-def test_SealerRotationAndPurpose() -> None:
+def test_OpensWhatItSealedAlsoAfterANewFirstSecret() -> None:
     old, new = ZitadelSecret("a" * 32), ZitadelSecret("b" * 32)
     sealed = ZitadelSealer([old]).seal("one", "text")
     assert ZitadelSealer([new, old]).open("one", sealed) == "text"
+
+
+def test_RefusesAChangeAnotherPurposeAnotherSecretAndJunk() -> None:
+    old, new = ZitadelSecret("a" * 32), ZitadelSecret("b" * 32)
+    sealed = ZitadelSealer([old]).seal("one", "text")
     assert ZitadelSealer([new]).open("one", sealed) is None
     assert ZitadelSealer([old]).open("two", sealed) is None
     assert ZitadelSealer([old]).open("one", sealed[:-2] + "AA") is None
+    assert ZitadelSealer([old]).open("one", "%%") is None
 
 
-def test_SealerNeedsLongSecrets() -> None:
+def test_RefusesTheSecretsThatAreEmptyOrShort() -> None:
     with pytest.raises(ZitadelAuthError):
         ZitadelSealer([ZitadelSecret("short")])
     with pytest.raises(ZitadelAuthError):
