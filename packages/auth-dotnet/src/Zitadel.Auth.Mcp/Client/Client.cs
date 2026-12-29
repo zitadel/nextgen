@@ -383,7 +383,7 @@ public sealed class ZitadelMcpClient
             Verifier = request.Verifier,
             StepUps = stepUps,
         };
-        await _store.PutAsync(Key("attempt", request.State), Seal(attempt), TimeSpan.FromSeconds(AttemptSeconds), cancellationToken).ConfigureAwait(false);
+        await KeepAsync(owner, Key("attempt", request.State), attempt, AttemptSeconds, cancellationToken).ConfigureAwait(false);
         var values = request.Params.Where(p => p.Key != "nonce").ToList();
         values.Add(new("response_type", "code"));
         values.Add(new("client_id", clientId));
@@ -495,7 +495,12 @@ public sealed class ZitadelMcpClient
     }
 
     private Task PutAsync(Stored grant, CancellationToken cancellationToken) =>
-        _store.PutAsync(Key("token", grant.Owner, Canonical(grant.Server)), Seal(grant), TimeSpan.FromSeconds(RecordSeconds), cancellationToken);
+        KeepAsync(grant.Owner, Key("token", grant.Owner, Canonical(grant.Server)), grant, RecordSeconds, cancellationToken);
+
+    private Task KeepAsync(string owner, string key, Stored record, int lifeSeconds, CancellationToken cancellationToken) =>
+        _store is ZitadelMemoryTokenStore memory
+            ? memory.PutOwnedAsync(owner, key, Seal(record), TimeSpan.FromSeconds(lifeSeconds))
+            : _store.PutAsync(key, Seal(record), TimeSpan.FromSeconds(lifeSeconds), cancellationToken);
 
     private async Task<Stored> SaveAsync(Stored record, ZitadelTokenSet tokens, CancellationToken cancellationToken)
     {
