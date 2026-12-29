@@ -75,20 +75,17 @@ public final class ZitadelServletFilter implements Filter {
             ZitadelServlets.write(routes.handle(found), response);
             return;
         }
-        ZitadelSessionMiddleware.Opened opened = middleware.open(found);
+        // The guard filters behind this one take the context, so that the session is opened once.
+        ZitadelGuardContext earlier = request.getAttribute(CONTEXT) instanceof ZitadelGuardContext shared
+                && shared.approved() ? shared : null;
+        ZitadelSessionMiddleware.Opened opened = earlier == null ? middleware.open(found)
+                : middleware.open(found, earlier);
         if (opened.response() != null) {
             ZitadelServlets.write(opened.response(), response);
             return;
         }
-        // The guard filters behind this one take the context, so that the session is opened once.
-        ZitadelGuardContext earlier = request.getAttribute(CONTEXT) instanceof ZitadelGuardContext shared
-                && shared.approved() ? shared : null;
         if (earlier == null) {
             request.setAttribute(CONTEXT, opened.context());
-        } else if (!earlier.claim(opened.principal(), opened.session())) {
-            opened.cookies().forEach(cookie -> response.addHeader("set-cookie", cookie));
-            response.setStatus(403);
-            return;
         }
         if (earlier == null || !earlier.approvedBy(own)) {
             request.setAttribute(SESSION, opened.session());

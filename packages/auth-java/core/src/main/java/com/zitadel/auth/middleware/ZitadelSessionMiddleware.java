@@ -94,6 +94,22 @@ public final class ZitadelSessionMiddleware {
         return new Opened(null, principal, session, context, context.cookies(request));
     }
 
+    /**
+     * Opens the session of a request that already has the record of an earlier guard or session. It answers 403
+     * for another caller than that one.
+     */
+    public Opened open(ZitadelHttpRequest request, ZitadelGuardContext earlier) {
+        Opened found = open(request);
+        if (found.response() != null) {
+            return found;
+        }
+        if (!earlier.claim(found.principal(), found.session())) {
+            ZitadelHttpResponse refused = withSessionCookies(ZitadelHttpResponse.of(403), found.cookies());
+            return new Opened(refused, null, null, earlier, List.of());
+        }
+        return new Opened(null, found.principal(), found.session(), earlier, found.cookies());
+    }
+
     private static boolean ownRoute(String path) {
         return path.startsWith(ZitadelHostedProxy.PATH + "/") || path.startsWith(ZitadelHostedProxy.WELL_KNOWN)
                 || path.equals("/auth/logout");
