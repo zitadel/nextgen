@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Zitadel\Auth\Tests\Internal;
+namespace Zitadel\Auth\Tests\Client;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
