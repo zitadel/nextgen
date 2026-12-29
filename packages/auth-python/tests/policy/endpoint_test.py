@@ -1356,6 +1356,29 @@ def test_DiscoveryDocumentsAndHosts() -> None:
     assert world.endpoint.fetch(Request(URL, "POST", evil, b"{}")).status == 421
 
 
+def test_ServesItsMetadataWithTheScopesOfTheRules() -> None:
+    world = World(Server({"scoped": create(scopes=["todos:delete"])}))
+    path = "https://tools.example.com/.well-known/oauth-protected-resource/mcp"
+    document = world.endpoint.fetch(Request(path, "GET", Headers()))
+    body = json.loads(document.body)
+    assert document.status == 200
+    assert body["resource"] == URL and body["scopes_supported"] == ["todos:delete"]
+
+
+def test_RefusesAnotherHostAndFindsNoStreamForAGETWithoutAToken() -> None:
+    world = guarded()
+    evil = Headers({"content-type": "application/json", "host": "evil.example"})
+    body = json.dumps(rpc("ping")).encode()
+    assert world.endpoint.fetch(Request(URL, "POST", evil, body)).status == 421
+    assert world.endpoint.fetch(Request(URL, "GET", Headers())).status == 405
+
+
+def test_LetsAnybodyListAndCallPublicTools() -> None:
+    world = guarded()
+    assert world.send("", rpc("tools/list")).status == 200
+    assert b"open" in world.send("", call("open")).body
+
+
 def test_Gate() -> None:
     rules = {
         "open": create(public=True),
@@ -1490,29 +1513,29 @@ def test_ConfigurationRefusesEachWrongSetting(setting: str, options: dict[str, A
         (_URL, "mcp.example.com:8443", 421),
     ],
 )
-def test_AddressIsServedToItsOwnHostOnly(resource: str, host: str, status: int) -> None:
+def test_ServesToTheHostWith(resource: str, host: str, status: int) -> None:
     gate = Gate(FakeMcpServer(), _MCP["callers"], resource_url=resource)
     headers = Headers({"content-type": "application/json", "host": host})
     body = json.dumps(rpc("tools/list")).encode()
     assert gate.endpoint.fetch(Request(resource, "POST", headers, body)).status == status
 
 
-def test_APortlessAddressIsTheAudienceWithTheDefaultPort() -> None:
+def test_TakesATokenForThePortlessFormOfAnAddressWithTheDefaultPort() -> None:
     resource = ZitadelResourceUrl.from_string("https://mcp.example.com:443/mcp")
     gate = Gate(FakeMcpServer(), _MCP["callers"], resource_url=resource, audiences=None)
-    token = gate.token("ada", {"aud": [str(resource)]})
+    token = gate.token("ada", {"aud": ["https://mcp.example.com/mcp"]})
     headers = Headers({"content-type": "application/json", "authorization": f"Bearer {token}"})
     body = json.dumps(rpc("ping")).encode()
     assert gate.endpoint.fetch(Request(resource, "POST", headers, body)).status == 200
 
 
-def test_AnEmptyAudienceListKeepsTheAddressAsAudience() -> None:
+def test_KeepsTheAddressAsTheAudienceOfAnEmptyList() -> None:
     gate = Gate(FakeMcpServer(), _MCP["callers"], audiences=[])
     body = json.dumps(rpc("ping")).encode()
     assert gate.send("ada", body, claims={"aud": [_URL]}).status == 200
 
 
-def test_AConfiguredHostWithTheDefaultPortIsServed() -> None:
+def test_TakesAConfiguredHostWithTheDefaultPort() -> None:
     gate = Gate(FakeMcpServer(), _MCP["callers"], hosts=["Other.example:443"])
     headers = Headers({"content-type": "application/json", "host": "other.example"})
     answer = gate.endpoint.fetch(
