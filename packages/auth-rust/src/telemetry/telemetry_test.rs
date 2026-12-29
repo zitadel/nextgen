@@ -106,6 +106,16 @@ mod metric_names {
         assert_eq!(unique.len(), 7);
     }
 
+    #[tokio::test]
+    async fn runs_the_work_when_nothing_listens() {
+        let operation = Operation::new(
+            SPAN_TOKEN_REQUEST,
+            span!(SPAN_TOKEN_REQUEST, zitadel.grant.type),
+        );
+
+        assert_eq!(operation.run(async { 7 }).await, 7);
+    }
+
     #[test]
     fn a_span_has_its_name() {
         let text = recorded();
