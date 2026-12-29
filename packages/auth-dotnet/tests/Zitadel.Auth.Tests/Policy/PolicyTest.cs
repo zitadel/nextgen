@@ -307,7 +307,7 @@ public class PolicyTest
     }
 
     [Fact]
-    public void RuleWritesTheVisibility() => Assert.True(JsonNode.DeepEquals(
+    public void WritesTheWireForm() => Assert.True(JsonNode.DeepEquals(
         JsonNode.Parse("""{"com.zitadel/access":{"roles":["admin"],"team":{"argument":"team_id"}}}"""),
         ZitadelPolicy.Create(new() { Roles = ["admin"], Team = new(Argument: "team_id") })));
 
@@ -323,15 +323,25 @@ public class PolicyTest
     [InlineData("""{"login":{"maxAgeSeconds":0}}""")]
     [InlineData("""{"team":{"name":"x"}}""")]
     [InlineData("\"text\"")]
-    public void ParseRule(string rule) => Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(rule)));
+    public void RefusesTheMalformedRule(string rule) => Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(rule)));
 
     [Fact]
-    public void RuleWritesTheProof()
+    public void WritesAndReadsIt()
     {
         var written = ZitadelPolicy.Create(new() { Proof = ZitadelProof.DPoP });
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"com.zitadel/access":{"proof":"dpop"}}"""), written));
         Assert.Equal(ZitadelProof.DPoP, ZitadelPolicy.Parse(written["com.zitadel/access"]).Proof);
-        foreach (var bad in new[] { """{"proof":"mtls"}""", """{"proof":""}""", """{"proof":"DPoP"}""", """{"proof":true}""", """{"proof":null}""", """{"public":true,"proof":"dpop"}""" })
-            Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(bad)));
     }
+
+    [Theory]
+    [InlineData("""{"proof":"mtls"}""")]
+    [InlineData("""{"proof":""}""")]
+    [InlineData("""{"proof":"DPoP"}""")]
+    [InlineData("""{"proof":true}""")]
+    [InlineData("""{"proof":null}""")]
+    public void RefusesTheProof(string bad) => Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse(bad)));
+
+    [Fact]
+    public void RefusesAPublicRuleWithAProof() =>
+        Support.Field("access", () => ZitadelPolicy.Parse(JsonNode.Parse("""{"public":true,"proof":"dpop"}""")));
 }
