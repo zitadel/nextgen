@@ -50,12 +50,17 @@ func TestVerify(t *testing.T) {
 	if rest, _ := io.ReadAll(good.Body); err != nil || string(body) != `{"a":1}` || string(rest) != `{"a":1}` {
 		t.Fatal(string(body), err)
 	}
+	tampered := call("signing", `{"a":2}`, now)
+	tampered.Body = io.NopCloser(strings.NewReader(`{"a":3}`))
 	missing := call("signing", `{}`, now)
 	missing.Header.Del(webhook.SignatureHeader)
 	for name, r := range map[string]*http.Request{
 		"replay":    call("signing", `{"a":1}`, now),
 		"wrong key": call("other", `{}`, now),
+		"old":       call("signing", `{}`, now.Add(-time.Hour)),
+		"tampered":  tampered,
 		"missing":   missing,
+		"too large": call("signing", `{"a":"`+strings.Repeat("x", 30)+`"}`, now),
 		"not JSON":  call("signing", `nonsense`, now),
 	} {
 		if _, err := v.Verify(r); !errors.Is(err, failure.CodeWebhookInvalid) {
