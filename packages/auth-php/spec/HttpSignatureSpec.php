@@ -97,11 +97,12 @@ it('refuses a request that was sent before', function (): void {
     expect($response->getStatusCode())->toBe(401);
 });
 
-it('refuses a request without a signature', function (): void {
+it('needs the signature when the API checks it', function (): void {
     $app = zitadelSignedApi();
     $token = $app->token(['resource' => SpecFixture::API]);
 
     $response = $app->send('GET', '/api', ['Authorization' => 'Bearer ' . $token]);
+    $signed = zitadelAgent($app)->sendRequest(new Request('GET', SpecFixture::API . '/api'));
 
-    expect($response->getStatusCode())->toBe(401);
+    expect($response->getStatusCode())->toBe(401)->and($signed->getStatusCode())->toBe(200);
 });
