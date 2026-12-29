@@ -8,7 +8,7 @@ import (
 	"go.zitadel.com/auth/credential"
 )
 
-func TestPartsHaveDefaultsAndADecoratorSeesThem(t *testing.T) {
+func TestFillsEveryPartWithADefault(t *testing.T) {
 	t.Parallel()
 	var seen auth.ZitadelParts
 	a, err := auth.New(config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"},
@@ -25,7 +25,7 @@ func TestPartsHaveDefaultsAndADecoratorSeesThem(t *testing.T) {
 	}
 }
 
-func TestAnOptionNamesThePartItUses(t *testing.T) {
+func TestUsesThePartThatAnOptionNames(t *testing.T) {
 	t.Parallel()
 	secret, err := credential.NewSecret("the-client-secret-of-the-application")
 	if err != nil {

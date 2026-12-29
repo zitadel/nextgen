@@ -18,12 +18,12 @@ import (
 	"go.zitadel.com/auth/identifier"
 )
 
-func TestMissingPartsAreRefused(t *testing.T) {
+func TestRefusesMissingParts(t *testing.T) {
 	t.Parallel()
 	cfg := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
 	for name, option := range map[string]auth.ZitadelOption{
 		"a logout receiver without a handler": auth.WithLogoutReceiver("/logout-messages", nil),
-		"a receiver path with a pattern":      auth.WithLogoutReceiver("{name}", http.NotFoundHandler()),
+		"a receiver path that no request can match": auth.WithLogoutReceiver("{name}", http.NotFoundHandler()),
 		"a nil decorator":                     auth.WithDecorator(nil),
 	} {
 		if _, err := auth.New(cfg, option); !errors.Is(err, auth.ErrConfigInvalid) {
@@ -32,7 +32,23 @@ func TestMissingPartsAreRefused(t *testing.T) {
 	}
 }
 
-func TestDPoPNeedsAKeyThatItCanUse(t *testing.T) {
+func TestBuildsWithAnES256Key(t *testing.T) {
+	t.Parallel()
+	cfg := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	good, err := jose.FromCryptoSigner(key, jose.ES256, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := auth.New(cfg, auth.WithDPoP(good)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRefusesDPoPKeys(t *testing.T) {
 	t.Parallel()
 	cfg := config.ZitadelAuthConfig{Issuer: "https://id.example.com", ClientID: "app"}
 	signer := func(curve elliptic.Curve, algorithm string) jose.ZitadelSigner {
@@ -47,9 +63,6 @@ func TestDPoPNeedsAKeyThatItCanUse(t *testing.T) {
 		return s
 	}
 	good := signer(elliptic.P256(), jose.ES256)
-	if _, err := auth.New(cfg, auth.WithDPoP(good)); err != nil {
-		t.Fatal(err)
-	}
 	sender, err := proof.NewDPoPSender(good, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +78,7 @@ func TestDPoPNeedsAKeyThatItCanUse(t *testing.T) {
 	for name, options := range map[string][]auth.ZitadelOption{
 		"no key":     {auth.WithDPoP(nil)},
 		"ES384":      {auth.WithDPoP(signer(elliptic.P384(), jose.ES384))},
-		"RS256":      {auth.WithDPoP(rs256)},
+		"an RS256 key": {auth.WithDPoP(rs256)},
 		"two proofs": {auth.WithDPoP(good), auth.WithProofSender(sender)},
 	} {
 		if _, err := auth.New(cfg, options...); !errors.Is(err, auth.ErrConfigInvalid) {
