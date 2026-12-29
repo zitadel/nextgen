@@ -14,14 +14,18 @@ use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelAuthException;
+use Zitadel\Auth\Failure\ZitadelChallenge;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelProofLimitReachedException;
 use Zitadel\Auth\Failure\ZitadelProofRepeatedException;
 use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Internal\Binding;
 use Zitadel\Auth\Internal\Dpop;
 use Zitadel\Auth\Internal\ProofHeaders;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Port\ZitadelAddOutcome;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
@@ -529,6 +533,9 @@ final class DpopTest extends TestCase
     #[TestWith(['https://api.test/x/%2E%2e/a/./b', 'https://api.test/a/b'], 'dot segments')]
     #[TestWith(['https://api.test/a/..', 'https://api.test/'], 'a final dot segment')]
     #[TestWith(['https://api.test/%zz', 'https://api.test/%zz'], 'a broken escape')]
+    #[TestWith(['https://a.example/%24%26%2B%3A%3D%40', 'https://a.example/$&+:=@'], 'escaped reserved characters')]
+    #[TestWith(['https://a.example/!*\'();,', 'https://a.example/%21%2A%27%28%29%3B%2C'], 'reserved characters that are escaped')]
+    #[TestWith(['https://a.example/%ff%c3%A9', 'https://a.example/%FF%C3%A9'], 'escaped bytes in upper case')]
     public function testATargetInItsOneForm(string $address, string $htu): void
     {
         self::assertSame($htu, Dpop::target($address));
@@ -727,6 +734,63 @@ final class DpopTest extends TestCase
             self::assertNotSame('ok', self::outcome($checker, $one, $claims), $name);
         }
         self::assertNotSame('ok', self::outcome($checker, $request, new ZitadelClaims(['cnf' => 'x'])));
+    }
+
+    public function testAByteOrderMarkBeforeTheClaimsIsRefused(): void
+    {
+        $valid = self::dpop()['cases'][0];
+        self::assertSame('a valid proof', $valid['name']);
+        $request = new ServerRequest('GET', self::API, ['Authorization' => 'DPoP ' . $valid['token'], 'DPoP' => "\u{FEFF}" . $valid['proof']]);
+
+        self::assertSame('invalid_dpop_proof', self::outcome(self::checker(self::at(1_700_000_000)), $request, self::bound($valid['jkt'])));
+    }
+
+    /** @return iterable<string, array{string, array{scheme: ?string, token: string, invalid: bool}}> */
+    public static function authorizations(): iterable
+    {
+        yield 'Bearer a' => ['Bearer a', ['scheme' => Binding::BEARER, 'token' => 'a', 'invalid' => false]];
+        yield 'dpop a' => ['dpop a', ['scheme' => Binding::DPOP, 'token' => 'a', 'invalid' => false]];
+        yield 'DPoP  a' => ['DPoP  a', ['scheme' => Binding::DPOP, 'token' => 'a', 'invalid' => false]];
+        yield 'Basic a' => ['Basic a', ['scheme' => null, 'token' => '', 'invalid' => false]];
+        yield 'DPoP' => ['DPoP', ['scheme' => Binding::DPOP, 'token' => '', 'invalid' => true]];
+        yield 'DPoP a, b' => ['DPoP a, b', ['scheme' => Binding::DPOP, 'token' => '', 'invalid' => true]];
+    }
+
+    /** @param array{scheme: ?string, token: string, invalid: bool} $want */
+    #[DataProvider('authorizations')]
+    public function testReadsTheTokenOfAnAuthorization(string $authorization, array $want): void
+    {
+        self::assertSame($want, Binding::token(new ServerRequest('GET', 'https://a.example/', ['Authorization' => $authorization])));
+    }
+
+    public function testGivesACheckerThePublicAddressAndLeavesTheBody(): void
+    {
+        $request = new ServerRequest('POST', 'http://10.0.0.1:8080/a%2Fb?c=1', [], 'x');
+
+        $public = Binding::public($request, new ZitadelResourceUrl('https://api.example.com/base'));
+
+        self::assertSame('https://api.example.com/a%2Fb?c=1', (string) $public->getUri());
+        self::assertSame('x', (string) $public->getBody());
+        self::assertSame('x', (string) $request->getBody());
+    }
+
+    public function testOffersBearerOnlyWithoutADPoPChecker(): void
+    {
+        $challenges = Binding::challenges(['error' => 'invalid_token'], Binding::DPOP, []);
+
+        self::assertEquals([new ZitadelChallenge(Binding::BEARER, ['error' => 'invalid_token'])], $challenges);
+    }
+
+    public function testRefusesAnRSASenderKey(): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+        $pem = '';
+        if ($key === false || !openssl_pkey_export($key, $pem)) {
+            self::fail('No key could be made.');
+        }
+
+        $this->expectException(ZitadelConfigInvalidException::class);
+        new ZitadelDPoPSender(new ZitadelPemSigner(new ZitadelSecret($pem), 'RS256'));
     }
 
     public function testDPoPConfiguration(): void

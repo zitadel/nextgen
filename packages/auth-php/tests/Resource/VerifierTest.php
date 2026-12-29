@@ -73,6 +73,11 @@ final class VerifierTest extends AuthTestCase
                     'error' => 'token_invalid',
                 ],
                 [
+                    'name' => 'expired and wrong audience',
+                    'token' => TestKeys::jws('ec-strict', '{"alg":"ES256","kid":"ec-strict","typ":"at+jwt"}', '{"aud":["https://other.example.com"],"client_id":"app","exp":1799996400,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}'),
+                    'error' => 'token_expired',
+                ],
+                [
                     'name' => 'wrong audience',
                     'token' => TestKeys::jws('rsa-1', '{"alg":"RS256","kid":"rsa-1","typ":"at+jwt"}', '{"aud":"https://other.example.com","client_id":"app","exp":1800003600,"iat":1800000000,"iss":"https://zitadel.example.com","jti":"j1","sub":"ada"}'),
                     'error' => 'token_invalid',

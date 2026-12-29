@@ -30,7 +30,10 @@ final class QuestionTest extends McpTestCase
     {
         yield 'asks on a page and accepts once' => [static fn(self $t) => $t->asksTheUserOnAPageAndAcceptsTheAnswerOnce()];
         yield 'a question it did not make' => [static fn(self $t) => $t->refusesAQuestionThatItDidNotMake()];
+        yield 'an old question is refused' => [static fn(self $t) => $t->refusesAnOldQuestion()];
         yield 'completes only a question' => [static fn(self $t) => $t->completesOnlyAQuestion()];
+        yield 'an empty message' => [static fn(self $t) => $t->refusesTheQuestion('/confirm', '', 600)];
+        yield 'a life past one hour' => [static fn(self $t) => $t->refusesTheQuestion('/confirm', 'Confirm the deletion.', 3601)];
         yield 'an answer under one issuer does not answer another' => [static fn(self $t) => $t->answerUnderOneIssuerDoesNotAnswerTheOther()];
         foreach (self::bad() as $name => $row) {
             yield 'path: ' . self::named($name, $row) => [static fn(self $t) => $t->allowsOnlyALocalPath(...$row)];
@@ -125,6 +128,24 @@ final class QuestionTest extends McpTestCase
     private function refusesAQuestionThatItDidNotMake(): void
     {
         $this->throws(ZitadelCallbackInvalidException::class, fn() => $this->endpoint()->urlAnswer($this->request(query: ['question' => 'forged'])));
+    }
+
+    private function refusesAnOldQuestion(): void
+    {
+        $endpoint = $this->endpoint();
+        $context = $this->context('u');
+        $asked = $endpoint->askUrl($context, new ZitadelUrlQuestion('/confirm', 'Confirm the deletion.'));
+        $json = json_encode($asked->result(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        self::assertSame(1, preg_match('#https://mcp\.example\.com/confirm\?question=([A-Za-z0-9_-]+)#', $json, $match));
+        $page = $this->request(query: ['question' => $match[1] ?? ''])->withAttribute(ZitadelUserSession::class, $this->session('u'));
+
+        $this->clock->advance(601);
+        $this->throws(ZitadelCallbackInvalidException::class, fn() => $endpoint->urlAnswer($page));
+    }
+
+    private function refusesTheQuestion(string $path, string $message, int $lifeSeconds): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => new ZitadelUrlQuestion($path, $message, $lifeSeconds));
     }
 
     private function completesOnlyAQuestion(): void

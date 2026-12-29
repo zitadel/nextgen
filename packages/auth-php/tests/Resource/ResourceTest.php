@@ -286,6 +286,7 @@ final class ResourceTest extends AuthTestCase
         $headers = match ($who) {
             'none' => [],
             'bad' => ['Bearer x.y.z'],
+            'elsewhere' => [$this->header('elsewhere')],
             default => ['Bearer ' . $this->issuer->sign(['aud' => self::API, 'sub' => 'ada', 'auth_time' => $now], $now)],
         };
         $result = $this->resource(scopes: ['orders:read'])->decide($this->call($headers));
@@ -300,6 +301,79 @@ final class ResourceTest extends AuthTestCase
         yield 'none' => ['none'];
         yield 'bad' => ['bad'];
         yield 'scope missing' => ['without'];
+        yield 'another audience' => ['elsewhere'];
+    }
+
+    #[DataProvider('refusedTokens')]
+    public function testARefusedTokenIsAnInvalidToken(string $who): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $claims = ['aud' => self::API, 'sub' => 'ada', 'auth_time' => $now, 'jti' => '1', 'exp' => $now + 60];
+        $header = match ($who) {
+            'another audience' => $this->header('elsewhere'),
+            'an expired token' => $this->bearer($claims, ['exp' => $now - 120], $now, 'at+jwt'),
+            'an ID token' => $this->bearer($claims, ['nonce' => 'n'], $now, 'JWT'),
+            default => $this->bearer($claims, ['cnf' => ['jkt' => 'x']], $now, 'at+jwt'),
+        };
+        $result = $this->resource()->decide($this->call([$header]));
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(401, $result->status);
+        self::assertStringContainsString('error="invalid_token"', (string) $result->challenge?->toHeader());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function refusedTokens(): iterable
+    {
+        yield 'another audience' => ['another audience'];
+        yield 'an expired token' => ['an expired token'];
+        yield 'an ID token' => ['an ID token'];
+        yield 'a bound token without a checker' => ['a bound token without a checker'];
+    }
+
+    #[DataProvider('malformedAuthorizations')]
+    public function testAMalformedAuthorizationIsRefused(string $authorization): void
+    {
+        $result = $this->resource()->decide($this->call([$authorization]));
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(400, $result->status);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function malformedAuthorizations(): iterable
+    {
+        yield 'two bearers' => ['Bearer a, Bearer b'];
+        yield 'a token with a space' => ['Bearer a b'];
+        yield 'a DPoP scheme without a token' => ['DPoP'];
+    }
+
+    public function testAnotherSchemeGetsAChallengeWithoutAnError(): void
+    {
+        $result = $this->resource()->decide($this->call(['Basic abc']));
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(401, $result->status);
+        self::assertStringNotContainsString('error', (string) $result->challenge?->toHeader());
+    }
+
+    public function testAV4JwtWithoutAuthTimeIsTakenFromAService(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->bearer(['aud' => self::API, 'sub' => 'job', 'jti' => '1', 'exp' => $now + 60], ['sid' => null, 'auth_time' => null], $now, 'JWT');
+        $resource = $this->auth()->resource(new ZitadelResourceUrl(self::API), callers: [ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service]);
+
+        self::assertInstanceOf(ZitadelProceed::class, $resource->decide($this->call([$token])));
+    }
+
+    public function testAV4JwtWithoutALoginTraceIsNotTakenForAUser(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->bearer(['aud' => self::API, 'sub' => 'ada', 'jti' => '1', 'exp' => $now + 60], ['sid' => null, 'auth_time' => null], $now, 'JWT');
+        $result = $this->resource()->decide($this->call([$token]));
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(403, $result->status);
     }
 
     private function header(string $who): string
@@ -465,6 +539,20 @@ final class ResourceTest extends AuthTestCase
         $api = $this->api([$signature]);
 
         self::assertInstanceOf(ZitadelProceed::class, $api->decide($request));
+        self::assertSame('order', $request->getBody()->getContents());
+    }
+
+    public function testABodyStaysReadableBehindAnInternalAddress(): void
+    {
+        $signer = DpopKeys::es256();
+        $signature = new ZitadelHttpSignatureChecker([$signer->publicKey()], $this->clock, new ZitadelReplayGuard($this->cache));
+        $sender = new ZitadelHttpSignatureSender($signer, 'agent', $this->clock);
+        $token = $this->issuer->user('ada')->token(self::API);
+        $signed = $sender->prove(new ServerRequest('POST', self::API . '/orders', [], 'order'), $token);
+        self::assertInstanceOf(ServerRequestInterface::class, $signed);
+        $request = $signed->withUri($signed->getUri()->withHost('internal')->withPort(8080))->withHeader('Host', 'internal:8080');
+
+        self::assertInstanceOf(ZitadelProceed::class, $this->api([$signature])->decide($request));
         self::assertSame('order', $request->getBody()->getContents());
     }
 

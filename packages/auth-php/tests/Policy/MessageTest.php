@@ -87,6 +87,23 @@ final class MessageTest extends McpTestCase
         yield 'not json' => ['x', 'mcp.example.com', 400];
         yield 'too long' => ['{"a":"' . str_repeat('a', 70_000) . '"}', 'mcp.example.com', 413];
         yield 'another host' => ['{}', 'evil.test', 421];
+        yield 'a string that never ends' => ['"' . str_repeat('\\"', 20_000), 'mcp.example.com', 400];
+    }
+
+    public function testKeepsTheCaseOfToolArguments(): void
+    {
+        $seen = null;
+
+        self::assertSame(200, $this->endpoint()->process($this->call('open', ['Name' => 'data', 'team_id' => 'a']), $this->handler($seen))->getStatusCode());
+        self::assertSame(['Name' => 'data', 'team_id' => 'a'], json_decode((string) $seen?->getBody(), true, 512, JSON_THROW_ON_ERROR)['params']['arguments']);
+    }
+
+    public function testKeepsExactArgumentNumbers(): void
+    {
+        $seen = null;
+
+        self::assertSame(200, $this->endpoint()->process($this->call('open', ['n' => [1.0, 1e30, -1.5e30, 0.0, 0.30000000000000004]]), $this->handler($seen))->getStatusCode());
+        self::assertSame([1.0, 1e30, -1.5e30, 0.0, 0.30000000000000004], json_decode((string) $seen?->getBody(), true, 512, JSON_THROW_ON_ERROR)['params']['arguments']['n']);
     }
 
     private function refusesTheBody(string $body, int $status): void
