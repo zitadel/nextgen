@@ -33,6 +33,11 @@ private func deliver(_ app: App, _ message: String) async throws -> Int {
     #expect(try await deliver(app, message) == 400)
 }
 
+@Test private func ALogoutMessageIsNotServedWithoutStoredSessions() async throws {
+    let app = try await App.start()
+    #expect(try await deliver(app, logoutToken()) == 404)
+}
+
 @Test private func ALogoutMessageEndsTheStoredSession() async throws {
     let app = try await stored()
     try app.protect()
