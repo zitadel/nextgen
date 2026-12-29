@@ -148,6 +148,10 @@ final class PermissionTest extends AuthTestCase
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelAction('');
         }];
+        yield 'an object needs a type' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelObjectRef('', '1');
+        }];
         yield 'an object needs an id' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelObjectRef('order', '');
@@ -158,6 +162,14 @@ final class PermissionTest extends AuthTestCase
     public function testARoleNeedsATeam(): void
     {
         $answers = new ZitadelRoleDecider()->decide([new ZitadelQuestion($this->principal(null), new ZitadelRole('admin'))]);
+
+        self::assertFalse($answers[0]->allowed);
+    }
+
+    public function testARoleOfNoTeamIsNotHeld(): void
+    {
+        $principal = new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId('ada'), new ZitadelClaims([]), roles: ['admin' => []]);
+        $answers = new ZitadelRoleDecider()->decide([new ZitadelQuestion($principal, new ZitadelRole('admin'))]);
 
         self::assertFalse($answers[0]->allowed);
     }
