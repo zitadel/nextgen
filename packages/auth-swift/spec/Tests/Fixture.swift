@@ -75,6 +75,7 @@ struct Faults: ZitadelHttpClient {
         var renewals = 0
         var discoveries = 0
         var revocations = 0
+        var tokenRequests = 0
         var refuseRevoke = false
         var refuse = false
         var down = false
@@ -98,6 +99,7 @@ struct Faults: ZitadelHttpClient {
             }
         }
         if request.method == "POST", request.address?.path.hasSuffix("/token") == true {
+            state.change { $0.tokenRequests += 1 }
             if String(decoding: request.body, as: UTF8.self).contains("grant_type=refresh_token") {
                 state.change { $0.renewals += 1 }
             }
