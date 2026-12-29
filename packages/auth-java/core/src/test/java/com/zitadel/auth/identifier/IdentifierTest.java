@@ -98,13 +98,13 @@ class IdentifierTest {
     }
 
     @Test
-    void keepsAnAtSignInThePathOfAnAddress() {
+    void keepsAnAtSignInThePath() {
         assertEquals("https://a.example/@x", ZitadelIssuer.of("https://a.example/@x").value());
         assertEquals("https://a.example/@x", ZitadelResourceUrl.of("https://a.example/@x").value());
     }
 
     @Test
-    void stringsAndFromRoundTrip() {
+    void writesBackTheScopesThatItRead() {
         var scopes = Stream.of("a", "b").map(ZitadelScope::of).toList();
         assertEquals(List.of("a", "b"), scopes.stream().map(ZitadelScope::value).toList());
     }
@@ -143,13 +143,13 @@ class IdentifierTest {
 
     @ParameterizedTest
     @MethodSource("simpleIdentifiers")
-    void keepsTheTextOfAnIdentifier(Function<String, Object> make, String field) {
+    void keepsTheText(Function<String, Object> make, String field) {
         assertEquals("abc/", make.apply("abc/").toString());
     }
 
     @ParameterizedTest
     @MethodSource("simpleIdentifiers")
-    void refusesAnEmptyIdentifier(Function<String, Object> make, String field) {
+    void refusesAnInvalidValue(Function<String, Object> make, String field) {
         var error = assertThrows(ZitadelAuthException.class, () -> make.apply(""));
         assertEquals(ZitadelErrorCode.CONFIG_INVALID, error.code());
         assertEquals(field, error.field());
