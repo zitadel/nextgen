@@ -28,28 +28,19 @@ final class QuestionTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function askURLCases(): iterable
     {
-        yield 'asks with a link, and takes the answer of that user once' => [static fn(self $t) => $t->asksTheUserOnAPageAndAcceptsTheAnswerOnce()];
-        yield 'refuses another user, a changed link and an old question' => [static fn(self $t) => $t->refusesAnotherUserAChangedLinkAndAnOldQuestion()];
         yield 'a question it did not make' => [static fn(self $t) => $t->refusesAQuestionThatItDidNotMake()];
         yield 'an old question is refused' => [static fn(self $t) => $t->refusesAnOldQuestion()];
         yield 'completes only a question' => [static fn(self $t) => $t->completesOnlyAQuestion()];
         yield 'an empty message' => [static fn(self $t) => $t->refusesTheQuestion('/confirm', '', 600)];
         yield 'a life past one hour' => [static fn(self $t) => $t->refusesTheQuestion('/confirm', 'Confirm the deletion.', 3601)];
-        yield 'keeps the answer of one issuer from answering the other' => [static fn(self $t) => $t->answerUnderOneIssuerDoesNotAnswerTheOther()];
         foreach (self::bad() as $name => $row) {
             yield 'path: ' . self::named($name, $row) => [static fn(self $t) => $t->allowsOnlyALocalPath(...$row)];
         }
-        yield 'offers the consent page of the login server as a link' => [static fn(self $t) => $t->asksForConsentOnAnAllowedLink()];
-        yield 'offers a link on a listed consent origin' => [static fn(self $t) => $t->offersALinkOnAListedConsentOrigin()];
-        yield 'refuses the link https://other.example.com/consent' => [static fn(self $t) => $t->refusesTheConsentLink('https://other.example.com/consent')];
-        yield 'refuses the link http://consent.example.com/page' => [static fn(self $t) => $t->refusesTheConsentLink('http://consent.example.com/page')];
-        yield 'refuses the link https://user:pass@consent.example.com/page' => [static fn(self $t) => $t->refusesTheConsentLink('https://user:pass@consent.example.com/page')];
-        yield 'refuses a consent origin that is not an https origin' => [static fn(self $t) => $t->refusesAConsentOriginThatIsNotHttps()];
         yield 'consent on another origin is refused' => [static fn(self $t) => $t->refusesAConsentLinkOnAnotherOrigin()];
         yield 'consent without URL mode says nothing of the link' => [static fn(self $t) => $t->refusesConsentWithoutUrlMode()];
     }
 
-    private function asksForConsentOnAnAllowedLink(): void
+    public function testOffersTheConsentPageOfTheLoginServerAsALink(): void
     {
         $link = $this->issuer->issuer->value . '/consent?id=1';
         $asked = $this->endpoint()->askConsent($this->context('u', true), new ZitadelServerRefusedException('refused', serverError: 'consent_required', consentUrl: $link));
@@ -59,7 +50,7 @@ final class QuestionTest extends McpTestCase
 
     }
 
-    private function offersALinkOnAListedConsentOrigin(): void
+    public function testOffersALinkOnAListedConsentOrigin(): void
     {
         $listed = 'https://consent.example.com/page';
         $options = new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['https://consent.example.com']);
@@ -70,7 +61,8 @@ final class QuestionTest extends McpTestCase
         self::assertStringContainsString($listed, json_encode($offered->result(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
     }
 
-    private function refusesTheConsentLink(string $consent): void
+    #[DataProvider('refusesTheLinkCases')]
+    public function testRefusesTheLink(string $consent): void
     {
         $options = new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['https://consent.example.com']);
         $endpoint = new ZitadelMcpEndpoint($this->auth($options), $this->catalog(), new ZitadelResourceUrl(self::URL));
@@ -78,7 +70,15 @@ final class QuestionTest extends McpTestCase
         $this->throws(ZitadelServerRefusedException::class, fn() => $endpoint->askConsent($this->context('u', true), new ZitadelServerRefusedException('refused', consentUrl: $consent)));
     }
 
-    private function refusesAConsentOriginThatIsNotHttps(): void
+    /** @return iterable<string, array{string}> */
+    public static function refusesTheLinkCases(): iterable
+    {
+        yield 'refuses the link https://other.example.com/consent' => ['https://other.example.com/consent'];
+        yield 'refuses the link http://consent.example.com/page' => ['http://consent.example.com/page'];
+        yield 'refuses the link https://user:pass@consent.example.com/page' => ['https://user:pass@consent.example.com/page'];
+    }
+
+    public function testRefusesAConsentOriginThatIsNotAnHttpsOrigin(): void
     {
         $this->throws(ZitadelConfigInvalidException::class, fn() => new ZitadelMcpEndpoint(
             $this->auth(new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['http://consent.example.com'])),
@@ -112,7 +112,7 @@ final class QuestionTest extends McpTestCase
         }
     }
 
-    private function asksTheUserOnAPageAndAcceptsTheAnswerOnce(): void
+    public function testAsksWithALinkAndTakesTheAnswerOfThatUserOnce(): void
     {
         $endpoint = $this->endpoint();
         $context = $this->context('u');
@@ -135,7 +135,7 @@ final class QuestionTest extends McpTestCase
         self::assertFalse($endpoint->askUrl($context, $question)->answered);
     }
 
-    private function answerUnderOneIssuerDoesNotAnswerTheOther(): void
+    public function testKeepsTheAnswerOfOneIssuerFromAnsweringTheOther(): void
     {
         $endpoint = $this->endpoint();
         $other = new ZitadelMcpEndpoint($this->authOf($this->otherIssuer()), $this->catalog(), new ZitadelResourceUrl(self::URL));
@@ -152,7 +152,7 @@ final class QuestionTest extends McpTestCase
         self::assertTrue($endpoint->askUrl($context, $question)->answered);
     }
 
-    private function refusesAnotherUserAChangedLinkAndAnOldQuestion(): void
+    public function testRefusesAnotherUserAChangedLinkAndAnOldQuestion(): void
     {
         $endpoint = $this->endpoint();
         $context = $this->context('u');
