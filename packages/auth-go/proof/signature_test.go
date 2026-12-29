@@ -85,6 +85,8 @@ func TestSignature(t *testing.T) {
 	now = now.Add(time.Second)
 	for name, change := range map[string]func(*http.Request){
 		"method": func(r *http.Request) { r.Method = http.MethodPut },
+		"path":   func(r *http.Request) { r.URL.Path = "/other" },
+		"input":  func(r *http.Request) { r.Header.Del("Signature-Input") },
 		"host":   func(r *http.Request) { r.Host = "evil.example.com" },
 		"query":  func(r *http.Request) { r.URL.RawQuery = "a=2" },
 		"token":  func(r *http.Request) { r.Header.Set("Authorization", "Bearer other") },
@@ -130,6 +132,7 @@ func TestSignature(t *testing.T) {
 			"one more":              {[]string{"x-a"}, "v", true},
 			"a repeated name":       {[]string{"x-a", "x-a"}, "v", false},
 			"repeated, in capitals": {[]string{"x-a", "X-A"}, "v", false},
+			"32 names":              {many[:28], "v", true},
 			"too many names":        {many, "v", false},
 			"too much to sign":      {[]string{"x-a"}, strings.Repeat("v", 70_000), false},
 		} {
@@ -349,16 +352,19 @@ func TestSignatureVectors(t *testing.T) {
 // An ECDSA signature has a second valid form, so the replay key is the signed
 // data and not the signature.
 // signed changes the signature base before it is signed.
-type signed struct{ jose.ZitadelSigner }
+type signed struct {
+	jose.ZitadelSigner
+	created string
+}
 
 func (s signed) Sign(ctx context.Context, base []byte) ([]byte, error) {
-	return s.ZitadelSigner.Sign(ctx, bytes.Replace(base, []byte("created=1000"), []byte("created=+1000"), 1))
+	return s.ZitadelSigner.Sign(ctx, bytes.Replace(base, []byte("created=1000"), []byte("created="+s.created), 1))
 }
 
 // The time of a signature is digits only, also when the signature is right.
-func signedTime(t *testing.T) {
+func signedTime(t *testing.T, created string) {
 	t.Helper()
-	key := signed{signer(t)}
+	key := signed{ZitadelSigner: signer(t), created: created}
 	clock := func() time.Time { return time.Unix(1000, 0) }
 	sender, err := proof.NewHTTPSignatureSender(key, proof.WithSenderClock(clock))
 	if err != nil {
@@ -374,7 +380,7 @@ func signedTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out.Header.Set("Signature-Input", strings.Replace(out.Header.Get("Signature-Input"), "created=1000", "created=+1000", 1))
+	out.Header.Set("Signature-Input", strings.Replace(out.Header.Get("Signature-Input"), "created=1000", "created="+created, 1))
 	if _, err := checker.Check(out, nil); !errors.Is(err, failure.CodeProofInvalid) {
 		t.Error(err)
 	}
@@ -382,7 +388,10 @@ func signedTime(t *testing.T) {
 
 func TestASecondFormOfTheSignatureIsStillAReplay(t *testing.T) {
 	t.Parallel()
-	t.Run("digits only", signedTime)
+	t.Run("a sign", func(t *testing.T) { signedTime(t, "+1000") })
+	t.Run("a fraction", func(t *testing.T) { signedTime(t, "1000.0") })
+	t.Run("an exponent", func(t *testing.T) { signedTime(t, "1000e0") })
+	t.Run("a hex number", func(t *testing.T) { signedTime(t, "0x3e8") })
 	key := signer(t)
 	clock := func() time.Time { return time.Unix(1000, 0) }
 	sender, err := proof.NewHTTPSignatureSender(key, proof.WithSenderClock(clock))
@@ -561,10 +570,75 @@ func TestAnEmptyBodyHasADigest(t *testing.T) {
 			t.Error(name)
 		}
 	}
+	bodied := signed(http.MethodGet, "", "")
+	bodied.Body = io.NopCloser(strings.NewReader("x"))
+	if _, err := checker.Check(bodied, nil); !errors.Is(err, failure.CodeProofInvalid) {
+		t.Error("a body added to a signed request", err)
+	}
+	emptied := signed(http.MethodPost, `{"a":1}`, "")
+	emptied.Body = io.NopCloser(strings.NewReader(""))
+	if _, err := checker.Check(emptied, nil); !errors.Is(err, failure.CodeProofInvalid) {
+		t.Error("a signed body replaced with an empty one", err)
+	}
 	// A signature over a POST without a digest is refused.
 	r := signed(http.MethodGet, "", "")
 	r.Method = http.MethodPost
 	if _, err := checker.Check(r, nil); err == nil {
 		t.Error("a POST without a digest")
+	}
+}
+
+func TestASignedBodyOverAMegabyteIsRefused(t *testing.T) {
+	t.Parallel()
+	sender, err := proof.NewHTTPSignatureSender(signer(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodPost, "https://shop.example.com/orders", strings.NewReader(strings.Repeat("x", 1<<20+1)))
+	if _, err := sender.Prove(r, nil, ""); !errors.Is(err, failure.CodeProofInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestAReadBodyIsRefusedByTheChecker(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	sender, err := proof.NewHTTPSignatureSender(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodPost, "https://shop.example.com/orders", strings.NewReader(`{"n":1}`))
+	out, err := sender.Prove(r, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.ReadAll(out.Body)
+	if _, err := checker.Check(out, nil); !errors.Is(err, failure.CodeProofInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestTheCheckerNeedsAKey(t *testing.T) {
+	t.Parallel()
+	_, err := proof.NewHTTPSignatureChecker(nil, time.Now)
+	var authErr *failure.ZitadelAuthError
+	if !errors.As(err, &authErr) || authErr.Code != failure.CodeConfigInvalid || authErr.Field != "keys" {
+		t.Fatal(err)
+	}
+}
+
+func TestTheSignedDataOver64KiBIsNotMade(t *testing.T) {
+	t.Parallel()
+	sender, err := proof.NewHTTPSignatureSender(signer(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodGet, "https://api.example.com/"+strings.Repeat("a", 65_536), nil)
+	if _, err := sender.Prove(r, nil, ""); !errors.Is(err, failure.CodeCredentialFailed) {
+		t.Fatal(err)
 	}
 }
