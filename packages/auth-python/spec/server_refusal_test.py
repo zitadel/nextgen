@@ -1,5 +1,3 @@
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-
 import fixture
 
 from zitadel_auth.port.transport import Headers, Response

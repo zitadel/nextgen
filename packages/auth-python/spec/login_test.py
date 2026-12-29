@@ -1,6 +1,6 @@
-from http.cookiejar import CookieJar
 import threading
-from urllib.parse import parse_qs, urlsplit, urlencode, urlunsplit
+from http.cookiejar import CookieJar
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit, urlunsplit
 
 import fixture
 
