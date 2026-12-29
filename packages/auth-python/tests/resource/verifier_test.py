@@ -222,7 +222,18 @@ def test_JWTVectors(case: dict) -> None:
     assert error == case["error"]
 
 
-def test_IntrospectionRefusesInactive() -> None:
+def test_RefusesAnInactiveToken() -> None:
+    issuer = ZitadelFakeIssuer()
+    body = {"active": False}
+    issuer.answers["/introspect"] = lambda: Response(200, Headers(), json.dumps(body).encode())
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    with pytest.raises(ZitadelAuthError, match="token_invalid"):
+        auth.token_verifier.verify(
+            ZitadelAccessToken("o"), ZitadelExpectation(issuer.issuer, ("a",))
+        )
+
+
+def test_RemoteVerifierWithoutAnExpectationIsConfigInvalid() -> None:
     issuer = ZitadelFakeIssuer()
     auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
     token = ZitadelAccessToken("unknown")
@@ -236,15 +247,13 @@ def test_IntrospectionRefusesInactive() -> None:
 @pytest.mark.parametrize(
     ("changes", "ok"),
     [
-        ({}, True),
-        ({"exp": None}, False),
-        ({"iss": None}, False),
-        ({"nbf": 3600}, False),
-        ({"exp": "never"}, False),
-        ({"token_type": "refresh_token"}, False),
+        pytest.param({}, True, id="positive"),
+        pytest.param({"exp": None}, False, id="without exp"),
+        pytest.param({"nbf": 3600}, False, id="that is not valid yet"),
+        pytest.param({"exp": "never"}, False, id="exp is not a number"),
     ],
 )
-def test_IntrospectionNeedsExpiryIssuerAndStart(changes: dict, ok: bool) -> None:
+def test_RefusesAToken(changes: dict, ok: bool) -> None:
     api = "https://api.example.com"
     issuer = ZitadelFakeIssuer()
     now = issuer.clock.now()
@@ -270,7 +279,43 @@ def test_IntrospectionNeedsExpiryIssuerAndStart(changes: dict, ok: bool) -> None
             protected.verify(token)
 
 
-def test_IntrospectionKeepsAPositiveAnswerForTheGivenTime() -> None:
+def test_RefusesARefreshTokenThatIntrospectionCallsActive() -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    now = issuer.clock.now()
+    body = {
+        "active": True,
+        "token_type": "refresh_token",
+        "iss": issuer.issuer,
+        "aud": issuer.client_id,
+        "sub": "u",
+        "exp": now + 600,
+    }
+    issuer.answers["/introspect"] = lambda: Response(200, Headers(), json.dumps(body).encode())
+    remote = ZitadelRemoteVerifier(auth.token_client)
+    want = ZitadelExpectation(issuer.issuer, (issuer.client_id,))
+    with pytest.raises(ZitadelAuthError, match="token_invalid"):
+        remote.verify(ZitadelAccessToken("opaque"), want)
+
+
+def test_RefusesATokenWithoutAnIssuer() -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    now = issuer.clock.now()
+    body = {
+        "active": True,
+        "aud": issuer.client_id,
+        "sub": "u",
+        "exp": now + 600,
+    }
+    issuer.answers["/introspect"] = lambda: Response(200, Headers(), json.dumps(body).encode())
+    remote = ZitadelRemoteVerifier(auth.token_client)
+    want = ZitadelExpectation(issuer.issuer, (issuer.client_id,))
+    with pytest.raises(ZitadelAuthError, match="token_invalid"):
+        remote.verify(ZitadelAccessToken("opaque"), want)
+
+
+def test_KeepsAPositiveAnswerForTheGivenTime() -> None:
     issuer = ZitadelFakeIssuer()
     auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
     now = int(issuer.clock.now())
