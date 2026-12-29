@@ -47,6 +47,7 @@ public sealed class Faults() : DelegatingHandler(new SocketsHttpHandler { AllowA
     public int Calls;
     public int Discoveries;
     public int Revocations;
+    public int Tokens;
     public HttpStatusCode? RevokeAnswer;
     public volatile bool Refuse, Down;
     public string Code = "invalid_grant";
@@ -68,6 +69,7 @@ public sealed class Faults() : DelegatingHandler(new SocketsHttpHandler { AllowA
         }
         if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal))
         {
+            Interlocked.Increment(ref Tokens);
             var body = await request.Content!.ReadAsStringAsync(cancellationToken);
             if (body.Contains("grant_type=refresh_token")) Interlocked.Increment(ref Renewals);
             if (Refuse)
