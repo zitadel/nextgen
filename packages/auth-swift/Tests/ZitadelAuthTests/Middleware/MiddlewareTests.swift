@@ -39,8 +39,8 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
 
 // A receiver without a handler does not compile.
 @Suite private struct RouteConfiguration {
-    @Test(arguments: ["/a", "{x}"])
-    func refusesAReceiverAt(_ name: String) async throws {
+    @Test("refuses a receiver %s", arguments: [("at a path that is not below the base", "/a"), ("at a pattern", "{x}")])
+    func refusesAReceiverAt(_ title: String, _ name: String) async throws {
         let auth = try await Setup().auth
         do {
             _ = try ZitadelRouteHandler(
@@ -98,9 +98,12 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
         #expect(location.queryItems.filter { $0.0 == "resource" }.map(\.1) == ["https://api.example.com"])
     }
 
-    @Test(arguments: ["/login?resource=nope", "/callback?state=x"])
-    func mapsABadRequestTo400(_ path: String) async throws {
-        #expect(try await Setup().get(path).status == 400)
+    @Test func mapsABadResourceTo400() async throws {
+        #expect(try await Setup().get("/login?resource=nope").status == 400)
+    }
+
+    @Test func mapsABadCallbackTo400() async throws {
+        #expect(try await Setup().get("/callback?state=x").status == 400)
     }
 
     @Test func answersARefusedLoginWith403() async throws {
@@ -224,7 +227,7 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
         #expect(response.status == 200 && response.text == "bob,none")
     }
 
-    @Test func handsTheHandlerTheTokenCallerBehindAResourceGuard() async throws {
+    @Test func handsTheHandlerTheTokenCallerNextToASessionOfAnotherUser() async throws {
         let found = try await Instances()
         let middleware = try found.setup.auth.middleware()
         let response = try await found.resource.wrap(request(found.setup.cookie, found.bearer)) {
@@ -257,6 +260,41 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
             try await middleware.handle(outer) { _, context in seen(context) }
         }
         #expect(response.text == "none,none")
+    }
+
+    @Test func refusesTwoInstancesThatFindDifferentCallers() async throws {
+        let setup = try await Setup()
+        let ada = try ZitadelAuth(
+            try setup.issuer.config(),
+            options: ZitadelAuthOptions(
+                services: setup.issuer.services, tokenVerifier: Accepting(principal: try caller("ada"))))
+        let bob = try ZitadelAuth(
+            try setup.issuer.config(),
+            options: ZitadelAuthOptions(
+                services: setup.issuer.services, tokenVerifier: Accepting(principal: try caller("bob"))))
+        let audiences = ZitadelProtectedResourceOptions(audiences: [try ZitadelAudience(setup.issuer.clientId)])
+        let first = try ada.resource(try ZitadelResourceUrl("https://app.example.com"), options: audiences)
+        let second = try bob.resource(try ZitadelResourceUrl("https://app.example.com"), options: audiences)
+        let headers = ZitadelHeaders([("authorization", "Bearer at")])
+        let response = await first.wrap(ZitadelHttpRequest(url: url, headers: headers)) { outer, _ in
+            await second.wrap(outer) { _, _ in ZitadelHttpResponse(status: 200) }
+        }
+        #expect(response.status == 403)
+    }
+
+    @Test func doesNotRunTheHandlerBehindTheSessionMiddlewareOfAnotherInstance() async throws {
+        let found = try await Instances()
+        let resource = try found.other.resource(
+            ZitadelResourceUrl("https://app.example.com"),
+            options: ZitadelProtectedResourceOptions(audiences: [try ZitadelAudience(found.setup.issuer.clientId)]))
+        let middleware = try found.other.middleware()
+        let login = try found.setup.auth.guards.login()
+        let response = try await login.wrap(request(found.setup.cookie, found.bearer)) { outer, _ in
+            try await middleware.handle(outer) { inner, _ in
+                try await resource.wrap(inner) { _, _ in ZitadelHttpResponse(status: 200, body: Data("ran".utf8)) }
+            }
+        }
+        #expect(response.text != "ran")
     }
 
     @Test func redirectsATokenAtTheLoginGuardOfAnotherInstance() async throws {
@@ -314,13 +352,13 @@ private struct Hosted {
     }
 }
 
-@Test private func APublicPageRendersWithoutAVerdict() async throws {
+@Test private func keepsTheCookie() async throws {
     let response = try await Hosted(500).visit("/", "__Host-zitadel_session_abc")
     #expect(response.text == "page" && response.headers.values("set-cookie").isEmpty)
 }
 
-@Test(arguments: [(200, 200, 0), (401, 302, 1), (500, 503, 0)])
-private func AGuardBehindTheMiddlewareAsksOnce(_ status: Int, _ want: Int, _ cookies: Int) async throws {
+@Test("answers %i of the server with %i", arguments: [(200, 200, 0), (401, 302, 1), (500, 503, 0)])
+private func answersOfTheServerWith(_ status: Int, _ want: Int, _ cookies: Int) async throws {
     let hosted = try Hosted(status)
     let response = try await hosted.visit("/a", "__Host-zitadel_session_abc", guarded: true)
     #expect(response.status == want)
@@ -329,18 +367,85 @@ private func AGuardBehindTheMiddlewareAsksOnce(_ status: Int, _ want: Int, _ coo
     if cookies > 0 { #expect(response.headers["cache-control"] == "private, no-store") }
 }
 
-@Test(arguments: [false, true])
-private func ACopiedSessionIsNotCached(_ guarded: Bool) async throws {
+@Test("sets the cookie once, guarded: %s", arguments: [false, true])
+private func setsTheCookieOnceGuarded(_ guarded: Bool) async throws {
     let response = try await Hosted(200).visit("/", "__Host-zitadel_session", guarded: guarded)
     #expect(response.headers.values("set-cookie").count == 1)
     #expect(response.headers["cache-control"] == "private, no-store")
 }
 
-@Test(arguments: [
+@Test("asks nothing for %s", arguments: [
     "/__nextgen/api/v1/x", "/.well-known/oauth-authorization-server/__nextgen/oauth/abc", "/auth/logout",
 ])
-private func TheProxiedCallsAreNotProbed(_ path: String) async throws {
+private func asksNothingFor(_ path: String) async throws {
     let hosted = try Hosted(200)
     _ = try await hosted.visit(path, "__Host-zitadel_session")
     #expect(hosted.calls.all.isEmpty)
+}
+
+@Suite private struct ASessionMiddlewareOfAnotherInstance {
+    @Test func doesNotTakeTheCallerOfThisOne() async throws {
+        let setup = try await Setup()
+        var config = try setup.issuer.config()
+        config.secrets = [try ZitadelSecret("another-secret-another-secret-another")]
+        let other = try ZitadelAuth(config, options: ZitadelAuthOptions(services: setup.issuer.services))
+        let login = try setup.auth.guards.login()
+        let middleware = try other.middleware()
+        let headers = ZitadelHeaders([("cookie", setup.cookie)])
+        let response = try await login.wrap(ZitadelHttpRequest(url: "https://app.example.com/orders", headers: headers)) {
+            request, _ in
+            try await middleware.handle(request) { _, context in
+                ZitadelHttpResponse(
+                    status: 200,
+                    body: Data("\(context.principal?.id.value ?? "undefined"),\(context.session?.userId.value ?? "undefined")".utf8))
+            }
+        }
+        #expect(response.text == "undefined,undefined")
+    }
+}
+
+@Suite private struct ATokenDecidesOverTheCookie {
+    @Test func refusesABadTokenNextToAGoodCookieAndDoesNotRunTheHandler() async throws {
+        let setup = try await Setup()
+        let middleware = try setup.auth.middleware()
+        let login = try setup.auth.guards.login()
+        let ran = Calls()
+        let headers: ZitadelHeaders = ["cookie": setup.cookie, "authorization": "Bearer nonsense"]
+        let response = try await middleware.handle(ZitadelHttpRequest(url: "https://app.example.com/orders", headers: headers)) {
+            request, _ in
+            await login.wrap(request) { _, _ in
+                ran.add("ran")
+                return ZitadelHttpResponse(status: 200)
+            }
+        }
+        #expect(ran.all.isEmpty)
+        #expect(response.status != 200)
+    }
+
+    @Test func doesNotUseTheCookieOfALoginGuardNextToAValidToken() async throws {
+        let setup = try await Setup()
+        let token = try await setup.issuer.token(
+            ZitadelJSONObject([("sub", .string("bob")), ("aud", .string(setup.issuer.clientId))]))
+        let login = try setup.auth.guards.login()
+        let ran = Calls()
+        let headers: ZitadelHeaders = ["cookie": setup.cookie, "authorization": "Bearer \(token)"]
+        _ = await login.wrap(ZitadelHttpRequest(url: "https://app.example.com/orders", headers: headers)) { _, _ in
+            ran.add("ran")
+            return ZitadelHttpResponse(status: 200)
+        }
+        #expect(ran.all.isEmpty)
+    }
+}
+
+private struct Accepting: ZitadelTokenVerifier {
+    let principal: ZitadelPrincipal
+    func verify(_ token: ZitadelAccessToken, expecting: ZitadelExpectation) async throws -> ZitadelPrincipal {
+        principal
+    }
+}
+
+private func caller(_ id: String) throws -> ZitadelPrincipal {
+    try ZitadelV4Dialect().principal(
+        ZitadelJSONObject([("sub", .string(id)), ("sid", "s"), ("auth_time", ZitadelJSON(1_767_225_600)), ("amr", ["mfa"])]),
+        token: try ZitadelAccessToken("at"))
 }
