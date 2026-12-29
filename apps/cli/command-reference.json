@@ -826,6 +826,13 @@
           "helpGroup": "REQUIRED FIELD"
         },
         {
+          "name": "only-if-none",
+          "description": "Create the team only when the signed-in person has never been on a team of the platform project.",
+          "type": "boolean",
+          "allowNo": true,
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
           "name": "data",
           "description": "Whole body as a JSON object. Field flags and --set apply over it.",
           "type": "option",
@@ -3775,7 +3782,7 @@
     {
       "id": "project create",
       "group": "Project settings",
-      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.",
+      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. The team --team names owns it at once, else the one team you are an admin of; without one, the command makes you one. The credential needs the project.write scope and, without --team, team.read, and team.write to make a team. With neither, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.",
       "args": [],
       "flags": [
         {
@@ -3829,6 +3836,14 @@
           "type": "boolean"
         },
         {
+          "name": "team",
+          "description": "The id of the team that owns the project, one you are an admin of. Needed only when you are an admin of several.",
+          "type": "option",
+          "exclusive": [
+            "anonymous"
+          ]
+        },
+        {
           "name": "anonymous",
           "description": "Create the project without your credential, instead of as you with ZITADEL_TOKEN or the sign-in login kept: it is claimed later or, on a local server, attached to the local admin's team.",
           "type": "boolean"
@@ -3851,6 +3866,10 @@
         },
         {
           "command": "project create --name shop --origin http://localhost:5173 --preset passkey-first --server local"
+        },
+        {
+          "command": "project create --origin http://localhost:3000 --team <team>",
+          "description": "Say which of your teams owns the project:"
         },
         {
           "command": "project create --origin http://localhost:3000 --anonymous",
@@ -5992,6 +6011,13 @@
           "description": "(required) The name of the team.",
           "type": "option",
           "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "only-if-none",
+          "description": "Create the team only when the signed-in person has never been on a team of the platform project.",
+          "type": "boolean",
+          "allowNo": true,
+          "helpGroup": "OPTIONAL FIELD"
         },
         {
           "name": "data",

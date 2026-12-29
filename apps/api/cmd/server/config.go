@@ -317,24 +317,6 @@ func (c PlatformConfig) ResolvedProjectID() string {
 	return c.ProjectID
 }
 
-// ProvisioningProjectID is the project that receives platform-plane
-// provisioning side effects (personal teams, #527): the built-in platform id
-// when bootstrap_project opted in, empty otherwise — and an empty id turns
-// the provisioning into a universal no-op.
-//
-// Deliberately NOT ResolvedProjectID: a deployment that sets
-// platform.project_id without bootstrap_project keeps a platform project that
-// predates seeding as it was (#527), and does not opt into the platform
-// plane's provisioning. BootstrapProject is the one explicit opt-in (#736),
-// extending #605's rule that no environment gets platform provisioning
-// silently.
-func (c PlatformConfig) ProvisioningProjectID() string {
-	if c.BootstrapProject {
-		return domain.PlatformProjectID
-	}
-	return ""
-}
-
 func (c Config) Validate() error {
 	for _, validate := range []func() error{
 		c.Server.Validate,

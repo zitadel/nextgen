@@ -4,11 +4,11 @@ content:
   application/json:
     schema:
       oneOf:
-        - $ref: '../../../components/schemas/errors/team-already_exists.yaml'
+        - $ref: '../../../components/schemas/errors/team-not_first.yaml'
       discriminator:
         propertyName: code
         mapping:
-          team.already_exists: '../../../components/schemas/errors/team-already_exists.yaml'
+          team.not_first: '../../../components/schemas/errors/team-not_first.yaml'
     examples:
-      team.already_exists:
-        $ref: '../../../components/examples/errors/team-already_exists.yaml'
+      team.not_first:
+        $ref: '../../../components/examples/errors/team-not_first.yaml'

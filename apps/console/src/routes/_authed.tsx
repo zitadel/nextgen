@@ -9,6 +9,7 @@ import {
 import { fetchSession, signOut } from "@/auth/session";
 import { AppShell } from "@/app-shell/app-shell";
 import { clearInvitationToken } from "@/features/invitations/token";
+import { welcomeOnce } from "@/features/onboarding/welcome";
 import { routerRelativeHref, withoutTrailingSlash } from "@/lib/base-path";
 import { knownPlatformAccess, readPlatformAccess } from "@/features/platform/access";
 import {
@@ -60,6 +61,9 @@ export const Route = createFileRoute("/_authed")({
     if (!session) {
       throw redirect({ to: "/login", search: { next: routerRelativeHref(location.href) } });
     }
+    // A failure leaves the console without a first project, and the next
+    // navigation tries again.
+    await welcomeOnce().catch(() => undefined);
     const leaf = matches[matches.length - 1];
     if (!leaf) return { session };
     const here = {

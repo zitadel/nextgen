@@ -33,12 +33,14 @@ describe("the person calling", () => {
         attributes: { email: "ada@example.com", name: "Ada" },
         identifier: "ada@example.com",
         display: "Ada",
+        metadata: { created_at: "2026-10-01T00:00:00Z" },
       },
     });
     expect(await liveDirectory(SERVER).caller(COOKIE)).toEqual({
       user_id: "user_1",
       email: "ada@example.com",
       display: "Ada",
+      created_at: "2026-10-01T00:00:00Z",
     });
     const headers = new Headers(fetch.mock.calls[0]?.[1]?.headers);
     expect(headers.get("cookie")).toBe(COOKIE);
@@ -61,20 +63,19 @@ function membership(
   id: string,
   membership_status: string,
   day: string,
-  { role, personal = false }: { role?: string; personal?: boolean } = { role: "admin" },
+  { role }: { role?: string } = { role: "admin" },
 ) {
   return {
     id,
     name: id,
     membership_status,
-    personal,
     ...(role ? { role } : {}),
     created_at: `2026-${day}T00:00:00Z`,
   };
 }
 
 describe("the person's teams", () => {
-  it("are the active memberships they admin on every page, the personal one as the server names it", async () => {
+  it("are the active memberships they admin on every page", async () => {
     serve({
       "/api/v1/platform/users/me/teams?limit=100": {
         teams: [
@@ -84,17 +85,16 @@ describe("the person's teams", () => {
         next_page_token: "next",
       },
       "/api/v1/platform/users/me/teams?limit=100&page_token=next": {
-        teams: [membership("team_own", "active", "10-01", { role: "admin", personal: true })],
+        teams: [membership("team_own", "active", "10-01", { role: "admin" })],
       },
     });
     expect(await liveDirectory(SERVER).administeredTeams(COOKIE)).toEqual([
       {
         id: "team_shared",
         name: "team_shared",
-        personal: false,
         joined_at: "2026-09-01T00:00:00Z",
       },
-      { id: "team_own", name: "team_own", personal: true, joined_at: "2026-10-01T00:00:00Z" },
+      { id: "team_own", name: "team_own", joined_at: "2026-10-01T00:00:00Z" },
     ]);
   });
 
@@ -105,30 +105,12 @@ describe("the person's teams", () => {
           membership("team_editor", "active", "09-01", { role: "editor" }),
           membership("team_viewer", "active", "09-02", { role: "viewer" }),
           membership("team_none", "active", "09-03", {}),
-          membership("team_own", "active", "10-01", { role: "admin", personal: true }),
+          membership("team_own", "active", "10-01", { role: "admin" }),
         ],
       },
     });
     expect(await liveDirectory(SERVER).administeredTeams(COOKIE)).toEqual([
-      { id: "team_own", name: "team_own", personal: true, joined_at: "2026-10-01T00:00:00Z" },
+      { id: "team_own", name: "team_own", joined_at: "2026-10-01T00:00:00Z" },
     ]);
-  });
-
-  it("are never taken for none when the server predates team roles", async () => {
-    serve({
-      "/api/v1/platform/users/me/teams?limit=100": {
-        teams: [
-          {
-            id: "team_a",
-            name: "team_a",
-            membership_status: "active",
-            created_at: "2026-10-01T00:00:00Z",
-          },
-        ],
-      },
-    });
-    await expect(liveDirectory(SERVER).administeredTeams(COOKIE)).rejects.toThrow(
-      /predates team roles/,
-    );
   });
 });

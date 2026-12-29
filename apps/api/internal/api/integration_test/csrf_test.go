@@ -208,7 +208,7 @@ func TestSessionCSRF(t *testing.T) {
 		require.IsType(t, &api.UpdateMyUserForbidden{}, me, helpers.MustMarshal(t, me))
 		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(me.(*api.UpdateMyUserForbidden).Type))
 
-		claim, err := session.CompleteProjectClaim(t.Context(), &api.CompleteClaimRequest{ChallengeID: "ch_any"},
+		claim, err := session.CompleteProjectClaim(t.Context(), &api.CompleteClaimRequest{ChallengeID: "ch_any", TeamID: "team_any"},
 			api.CompleteProjectClaimParams{ProjectID: api.ProjectID(home.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.CompleteProjectClaimForbidden{}, claim, helpers.MustMarshal(t, claim))

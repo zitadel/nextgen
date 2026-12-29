@@ -98,13 +98,14 @@ export class TeamService extends ApiService {
    * Read the team a reference names: its id, or its name. `team_…` is read as
    * an id first, and a 404 reads as "that was a name", so a team whose name is
    * spelled like an id is still found. Anything else is a name, which the
-   * server matches case-insensitively and holds once per project, so the first
-   * row is the team. A deactivated team is found like any other, because the
-   * server decides what it allows of one.
+   * server matches case-insensitively. Several teams can have it, so a name that
+   * two of them have is refused. A deactivated team is found like any other,
+   * because the server decides what it allows of one.
    *
    * @param reference - The team's id or name.
    * @returns The team.
    * @throws NotFoundError when the project holds no team of that id or name.
+   * @throws ConflictError when more than one team has that name.
    */
   async get(reference: string): Promise<TeamRecord> {
     if (/^team_[a-zA-Z0-9_-]+$/.test(reference)) {
@@ -117,7 +118,7 @@ export class TeamService extends ApiService {
       }
     }
     const first = await this.client.queryTeams(this.projectId, {
-      limit: 1,
+      limit: 2,
       filter: [
         {
           field: "name",
@@ -126,7 +127,16 @@ export class TeamService extends ApiService {
         },
       ],
     });
-    const current = first.teams[0];
+    const [current, other] = first.teams;
+    if (current !== undefined && other !== undefined) {
+      throw new ConflictError(`More than one team is named "${reference}"`, {
+        refused: "backend-team-ambiguous",
+        details: {
+          reference,
+          teams: [current.id, other.id],
+        },
+      });
+    }
     if (current === undefined) {
       throw new NotFoundError(`No team named "${reference}"`, {
         refused: "backend-team-unnamed",

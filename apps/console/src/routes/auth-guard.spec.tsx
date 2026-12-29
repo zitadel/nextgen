@@ -1,5 +1,5 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -99,6 +99,62 @@ beforeEach(() => {
 
 afterEach(() => {
   localStorage.removeItem(THEME_STORAGE_KEY);
+});
+
+describe("sign-up", () => {
+  /** The platform's sign-up answers, for a person on `teams`. Returns the writes. */
+  function stubSignup(teams: unknown[]) {
+    const writes: unknown[] = [];
+    fetchSession.mockResolvedValue(makeTestSession());
+    _setRuntimeForTesting({
+      mode: "standalone",
+      console_project_id: "proj_platform",
+      platform_project_id: "proj_platform",
+    });
+    const record =
+      (id: string) =>
+      async ({ request }: { request: Request }) => {
+        writes.push(await request.json());
+        return HttpResponse.json({ id, name: "New" }, { status: 201 });
+      };
+    server.use(
+      http.get("*/api/v1/platform", () =>
+        HttpResponse.json({ code: "proj.permission_denied", message: "no" }, { status: 403 }),
+      ),
+      http.get("*/api/v1/platform/users/me/teams", () => HttpResponse.json({ teams })),
+      http.get("*/api/v1/platform/users/me", () =>
+        HttpResponse.json({ id: "user_ada", display: "Ada" }),
+      ),
+      http.get("*/api/v1/platform/sessions/me/csrf", () =>
+        HttpResponse.json({ csrf_token: "tok" }),
+      ),
+      http.post("*/api/v1/platform/teams", record("team_1")),
+      http.post("*/api/v1/projects", record("proj_test")),
+    );
+    return writes;
+  }
+
+  it("gives someone who signed up a team and a first project, once", async () => {
+    const writes = stubSignup([]);
+    const router = await renderAt("/");
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toEqual({ project: "proj_test" }),
+    );
+    await act(() => router.navigate({ to: "/projects" }));
+    expect(writes).toEqual([
+      { name: "Ada's team", only_if_none: true },
+      { name: "My first project", team_id: "team_1" },
+    ]);
+  });
+
+  it("makes nothing for someone who is on a team", async () => {
+    const writes = stubSignup([{ id: "team_1", name: "Acme", membership_status: "active" }]);
+    const router = await renderAt("/");
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toEqual({ project: "proj_test" }),
+    );
+    expect(writes).toEqual([]);
+  });
 });
 
 describe("authentication guard", () => {

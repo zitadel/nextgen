@@ -98,11 +98,6 @@ const (
 	// project, so only its admins or a platform admin change its members
 	// (ADR 099 §2).
 	AuthzRefusalTeamAdminsOnly = "team_admins_only"
-	// AuthzRefusalPersonalTeam: on the platform project nobody but a
-	// platform admin takes a user out of the personal team sign-in made for
-	// them, takes admin from them on it, adds anyone else to it or
-	// deactivates it.
-	AuthzRefusalPersonalTeam = "personal_team"
 	// AuthzRefusalTeamLimit: a person who holds no role in the platform
 	// project creates no team there once they are the admin of
 	// PlatformTeamsPerPerson teams.
@@ -112,10 +107,6 @@ const (
 // PlatformTeamsPerPerson is how many teams of the platform project a person
 // may be the admin of before they create no more there without a role.
 const PlatformTeamsPerPerson = 50
-
-// PersonalTeamNamePrefix starts the name the server gives a personal team;
-// a person creating or renaming a team without a role does not choose it.
-const PersonalTeamNamePrefix = "Personal "
 
 // AuthzGrantorTypeConfig marks an assignment the server's configuration
 // grants and revokes (platform.operators, ADR 075 §4).
@@ -435,7 +426,7 @@ func NewSKProjProjectSetupAssignment(projectID string) *AuthzAssignment {
 
 // NewClaimTeamAssignment is the grant claim/complete writes (ADR 046 §1): the
 // team principal on the seeded project.team relation at project scope, making
-// the project owned by the claiming user's personal team. Grantor columns stay
+// the project owned by the team the claiming user named. Grantor columns stay
 // unset — the schema CHECK ties grantor_id to delegation_id, so claimed-by
 // provenance is carried by the role_assignment.created audit event's actor instead.
 func NewClaimTeamAssignment(projectID, teamID string) *AuthzAssignment {
@@ -473,13 +464,6 @@ func NewTeamRoleAssignment(projectID, teamID, userID, role string) *AuthzAssignm
 	}
 	a.ApplyScope(NewTeamAssignmentScope(teamID))
 	return a
-}
-
-// NewPersonalTeamOwnerAssignment makes the user a personal team was created
-// for its admin (ADR 099 §2, sign-up), so a solo developer keeps admin on
-// every project the team holds.
-func NewPersonalTeamOwnerAssignment(projectID, teamID, userID string) *AuthzAssignment {
-	return NewTeamRoleAssignment(projectID, teamID, userID, ProjectRoleAdmin)
 }
 
 // NewTeamAdminAssignment makes userID the admin of the team teamID of

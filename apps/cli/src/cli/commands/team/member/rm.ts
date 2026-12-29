@@ -45,9 +45,8 @@ const PLATFORM_LAST_ADMIN_REFUSAL = {
  * the team, their role on it included, are revoked.
  *
  * A team's last active admin cannot be removed while other members stay; make
- * another member its admin first. The owner of a personal team stays in it
- * unless a platform admin removes them. Removing a user who is not a member
- * changes nothing.
+ * another member its admin first. Removing a user who is not a member changes
+ * nothing.
  */
 export default class TeamMemberRm extends Telemetered(
   OnAProject(

@@ -126,7 +126,7 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"CreateFlow":            {classPublic, "the login flow engine a browser drives before anyone signs in"},
 	"GetFlowStep":           {classPublic, "the login flow engine a browser drives before anyone signs in"},
 	"SubmitFlowStep":        {classPublic, "the login flow engine a browser drives before anyone signs in"},
-	"CreateProject":         {classPublicOrPerson, "anonymous bootstrap, which the claim flow gives an owner; a person's token makes their personal team the owner at once (ADR 094 §5)"},
+	"CreateProject":         {classPublicOrPerson, "anonymous bootstrap, which the claim flow gives an owner; a person names the team that owns it at once (ADR 094 §5)"},
 	"GetProjectClaimWindow": {classPublic, "tells a claim link's holder whether it expired"},
 
 	"AcceptInvitation":     {classTokenCredential, "the invitation token is the credential"},
@@ -359,8 +359,8 @@ func TestPersonOwnOperationsAreSelfService(t *testing.T) {
 }
 
 // An operation classed public or a person's takes a request without a
-// credential and a person's token, and nothing else: a secret is taken as no
-// credential (takesNoSecret), and a person's token reaches it. Every
+// credential and a person's token or session, and nothing else: a secret is
+// taken as no credential (takesNoSecret), and a person's token reaches it. Every
 // operation the spec lets through without a credential beside a scheme is
 // classed so.
 func TestPublicOrPersonOperationsTakeNoCredentialOrAPersonsToken(t *testing.T) {
@@ -377,7 +377,7 @@ func TestPublicOrPersonOperationsTakeNoCredentialOrAPersonsToken(t *testing.T) {
 			continue
 		}
 		assert.True(t, spec.anonymous, "%s %s takes no request without a credential", spec.method, spec.path)
-		assert.Equal(t, map[string]bool{"oauth2": true}, spec.schemes, "%s %s takes a scheme other than a bearer", spec.method, spec.path)
+		assert.Equal(t, map[string]bool{"oauth2": true, "sessionCookie": true}, spec.schemes, "%s %s takes a scheme that is no person's", spec.method, spec.path)
 		assert.True(t, personOrNobodyOperations[api.OperationName(op)], "%s takes a secret as a credential", op)
 		assert.True(t, userBoundSessionOperations[api.OperationName(op)], "%s takes no person's token", op)
 	}

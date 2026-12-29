@@ -31546,382 +31546,6 @@ func (s *ClaimCompletedPayload) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *ClaimNoPersonalTeam) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *ClaimNoPersonalTeam) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("claim.no_personal_team")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfClaimNoPersonalTeam = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes ClaimNoPersonalTeam from json.
-func (s *ClaimNoPersonalTeam) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClaimNoPersonalTeam to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ClaimNoPersonalTeam")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfClaimNoPersonalTeam) {
-					name = jsonFieldsNameOfClaimNoPersonalTeam[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ClaimNoPersonalTeam) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClaimNoPersonalTeam) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s ClaimNoPersonalTeamDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s ClaimNoPersonalTeamDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes ClaimNoPersonalTeamDetails from json.
-func (s *ClaimNoPersonalTeamDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClaimNoPersonalTeamDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ClaimNoPersonalTeamDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ClaimNoPersonalTeamDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClaimNoPersonalTeamDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *ClaimPersonalTeamNotActive) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *ClaimPersonalTeamNotActive) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("claim.personal_team_not_active")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfClaimPersonalTeamNotActive = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes ClaimPersonalTeamNotActive from json.
-func (s *ClaimPersonalTeamNotActive) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClaimPersonalTeamNotActive to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ClaimPersonalTeamNotActive")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfClaimPersonalTeamNotActive) {
-					name = jsonFieldsNameOfClaimPersonalTeamNotActive[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ClaimPersonalTeamNotActive) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClaimPersonalTeamNotActive) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s ClaimPersonalTeamNotActiveDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s ClaimPersonalTeamNotActiveDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes ClaimPersonalTeamNotActiveDetails from json.
-func (s *ClaimPersonalTeamNotActiveDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClaimPersonalTeamNotActiveDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ClaimPersonalTeamNotActiveDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ClaimPersonalTeamNotActiveDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClaimPersonalTeamNotActiveDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *ClaimStatusCompleted) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -33094,10 +32718,15 @@ func (s *CompleteClaimRequest) encodeFields(e *jx.Encoder) {
 		e.FieldStart("challenge_id")
 		s.ChallengeID.Encode(e)
 	}
+	{
+		e.FieldStart("team_id")
+		s.TeamID.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfCompleteClaimRequest = [1]string{
+var jsonFieldsNameOfCompleteClaimRequest = [2]string{
 	0: "challenge_id",
+	1: "team_id",
 }
 
 // Decode decodes CompleteClaimRequest from json.
@@ -33119,6 +32748,16 @@ func (s *CompleteClaimRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"challenge_id\"")
 			}
+		case "team_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -33129,7 +32768,7 @@ func (s *CompleteClaimRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -34408,27 +34047,11 @@ func (s CompleteProjectClaimForbidden) Encode(e *jx.Encoder) {
 
 func (s CompleteProjectClaimForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case ClaimNoPersonalTeamCompleteProjectClaimForbidden:
+	case TeamPermissionDeniedCompleteProjectClaimForbidden:
 		e.FieldStart("code")
-		e.Str("claim.no_personal_team")
+		e.Str("team.permission_denied")
 		{
-			s := s.ClaimNoPersonalTeam
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ClaimPersonalTeamNotActiveCompleteProjectClaimForbidden:
-		e.FieldStart("code")
-		e.Str("claim.personal_team_not_active")
-		{
-			s := s.ClaimPersonalTeamNotActive
+			s := s.TeamPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -34482,11 +34105,8 @@ func (s *CompleteProjectClaimForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "claim.no_personal_team":
-					s.Type = ClaimNoPersonalTeamCompleteProjectClaimForbidden
-					found = true
-				case "claim.personal_team_not_active":
-					s.Type = ClaimPersonalTeamNotActiveCompleteProjectClaimForbidden
+				case "team.permission_denied":
+					s.Type = TeamPermissionDeniedCompleteProjectClaimForbidden
 					found = true
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCompleteProjectClaimForbidden
@@ -34505,12 +34125,8 @@ func (s *CompleteProjectClaimForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case ClaimNoPersonalTeamCompleteProjectClaimForbidden:
-		if err := s.ClaimNoPersonalTeam.Decode(d); err != nil {
-			return err
-		}
-	case ClaimPersonalTeamNotActiveCompleteProjectClaimForbidden:
-		if err := s.ClaimPersonalTeamNotActive.Decode(d); err != nil {
+	case TeamPermissionDeniedCompleteProjectClaimForbidden:
+		if err := s.TeamPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case AuthCsrfInvalidCompleteProjectClaimForbidden:
@@ -51318,6 +50934,22 @@ func (s CreateProjectBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjTeamRequiredCreateProjectBadRequest:
+		e.FieldStart("code")
+		e.Str("proj.team_required")
+		{
+			s := s.ProjTeamRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ReqInvalidCreateProjectBadRequest:
 		e.FieldStart("code")
 		e.Str("req.invalid")
@@ -51375,6 +51007,9 @@ func (s *CreateProjectBadRequest) Decode(d *jx.Decoder) error {
 				case "proj.name_invalid":
 					s.Type = ProjNameInvalidCreateProjectBadRequest
 					found = true
+				case "proj.team_required":
+					s.Type = ProjTeamRequiredCreateProjectBadRequest
+					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidCreateProjectBadRequest
 					found = true
@@ -51410,6 +51045,10 @@ func (s *CreateProjectBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case ProjNameInvalidCreateProjectBadRequest:
 		if err := s.ProjNameInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ProjTeamRequiredCreateProjectBadRequest:
+		if err := s.ProjTeamRequired.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidCreateProjectBadRequest:
@@ -51786,6 +51425,22 @@ func (s CreateProjectForbidden) Encode(e *jx.Encoder) {
 
 func (s CreateProjectForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthCsrfInvalidCreateProjectForbidden:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientCreateProjectForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -51802,27 +51457,11 @@ func (s CreateProjectForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ClaimNoPersonalTeamCreateProjectForbidden:
+	case TeamPermissionDeniedCreateProjectForbidden:
 		e.FieldStart("code")
-		e.Str("claim.no_personal_team")
+		e.Str("team.permission_denied")
 		{
-			s := s.ClaimNoPersonalTeam
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ClaimPersonalTeamNotActiveCreateProjectForbidden:
-		e.FieldStart("code")
-		e.Str("claim.personal_team_not_active")
-		{
-			s := s.ClaimPersonalTeamNotActive
+			s := s.TeamPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -51860,14 +51499,14 @@ func (s *CreateProjectForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidCreateProjectForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateProjectForbidden
 					found = true
-				case "claim.no_personal_team":
-					s.Type = ClaimNoPersonalTeamCreateProjectForbidden
-					found = true
-				case "claim.personal_team_not_active":
-					s.Type = ClaimPersonalTeamNotActiveCreateProjectForbidden
+				case "team.permission_denied":
+					s.Type = TeamPermissionDeniedCreateProjectForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -51883,16 +51522,16 @@ func (s *CreateProjectForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthCsrfInvalidCreateProjectForbidden:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientCreateProjectForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ClaimNoPersonalTeamCreateProjectForbidden:
-		if err := s.ClaimNoPersonalTeam.Decode(d); err != nil {
-			return err
-		}
-	case ClaimPersonalTeamNotActiveCreateProjectForbidden:
-		if err := s.ClaimPersonalTeamNotActive.Decode(d); err != nil {
+	case TeamPermissionDeniedCreateProjectForbidden:
+		if err := s.TeamPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -52134,6 +51773,12 @@ func (s *CreateProjectRequest) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
+	{
 		if s.Origins != nil {
 			e.FieldStart("origins")
 			e.ArrStart()
@@ -52151,10 +51796,11 @@ func (s *CreateProjectRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateProjectRequest = [3]string{
+var jsonFieldsNameOfCreateProjectRequest = [4]string{
 	0: "name",
-	1: "origins",
-	2: "seed_defaults",
+	1: "team_id",
+	2: "origins",
+	3: "seed_defaults",
 }
 
 // Decode decodes CreateProjectRequest from json.
@@ -52178,6 +51824,16 @@ func (s *CreateProjectRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
 			}
 		case "origins":
 			if err := func() error {
@@ -58160,11 +57816,11 @@ func (s CreateTeamConflict) Encode(e *jx.Encoder) {
 
 func (s CreateTeamConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case TeamAlreadyExistsCreateTeamConflict:
+	case TeamNotFirstCreateTeamConflict:
 		e.FieldStart("code")
-		e.Str("team.already_exists")
+		e.Str("team.not_first")
 		{
-			s := s.TeamAlreadyExists
+			s := s.TeamNotFirst
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -58202,8 +57858,8 @@ func (s *CreateTeamConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "team.already_exists":
-					s.Type = TeamAlreadyExistsCreateTeamConflict
+				case "team.not_first":
+					s.Type = TeamNotFirstCreateTeamConflict
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -58219,8 +57875,8 @@ func (s *CreateTeamConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case TeamAlreadyExistsCreateTeamConflict:
-		if err := s.TeamAlreadyExists.Decode(d); err != nil {
+	case TeamNotFirstCreateTeamConflict:
+		if err := s.TeamNotFirst.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -59102,10 +58758,17 @@ func (s *CreateTeamRequest) encodeFields(e *jx.Encoder) {
 		e.FieldStart("name")
 		e.Str(s.Name)
 	}
+	{
+		if s.OnlyIfNone.Set {
+			e.FieldStart("only_if_none")
+			s.OnlyIfNone.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCreateTeamRequest = [1]string{
+var jsonFieldsNameOfCreateTeamRequest = [2]string{
 	0: "name",
+	1: "only_if_none",
 }
 
 // Decode decodes CreateTeamRequest from json.
@@ -59128,6 +58791,16 @@ func (s *CreateTeamRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "only_if_none":
+			if err := func() error {
+				s.OnlyIfNone.Reset()
+				if err := s.OnlyIfNone.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"only_if_none\"")
 			}
 		default:
 			return d.Skip()
@@ -126582,88 +126255,6 @@ func (s *OptClaimCompletedEventDelegationType) UnmarshalJSON(data []byte) error 
 	return s.Decode(d)
 }
 
-// Encode encodes ClaimNoPersonalTeamDetails as json.
-func (o OptClaimNoPersonalTeamDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes ClaimNoPersonalTeamDetails from json.
-func (o *OptClaimNoPersonalTeamDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptClaimNoPersonalTeamDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(ClaimNoPersonalTeamDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptClaimNoPersonalTeamDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptClaimNoPersonalTeamDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptClaimNoPersonalTeamDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ClaimPersonalTeamNotActiveDetails as json.
-func (o OptClaimPersonalTeamNotActiveDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes ClaimPersonalTeamNotActiveDetails from json.
-func (o *OptClaimPersonalTeamNotActiveDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptClaimPersonalTeamNotActiveDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(ClaimPersonalTeamNotActiveDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptClaimPersonalTeamNotActiveDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptClaimPersonalTeamNotActiveDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptClaimPersonalTeamNotActiveDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes CompletedFactorPayload as json.
 func (o OptCompletedFactorPayload) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -138733,6 +138324,47 @@ func (s *OptProjPreviewNotLiveDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ProjTeamRequiredDetails as json.
+func (o OptProjTeamRequiredDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ProjTeamRequiredDetails from json.
+func (o *OptProjTeamRequiredDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptProjTeamRequiredDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(ProjTeamRequiredDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptProjTeamRequiredDetails) MarshalJSON() ([]byte, error) {
+	if !s.Set {
+		return []byte("null"), nil
+	}
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptProjTeamRequiredDetails) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*s = OptProjTeamRequiredDetails{}
+		return nil
+	}
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ProjectCreatedEventDelegationType as json.
 func (o OptProjectCreatedEventDelegationType) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -142019,47 +141651,6 @@ func (s *OptString) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes TeamAlreadyExistsDetails as json.
-func (o OptTeamAlreadyExistsDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes TeamAlreadyExistsDetails from json.
-func (o *OptTeamAlreadyExistsDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptTeamAlreadyExistsDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(TeamAlreadyExistsDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptTeamAlreadyExistsDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptTeamAlreadyExistsDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptTeamAlreadyExistsDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes TeamCreatedEventDelegationType as json.
 func (o OptTeamCreatedEventDelegationType) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -142377,6 +141968,47 @@ func (s OptTeamNameInvalidDetails) MarshalJSON() ([]byte, error) {
 func (s *OptTeamNameInvalidDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptTeamNameInvalidDetails{}
+		return nil
+	}
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes TeamNotFirstDetails as json.
+func (o OptTeamNotFirstDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes TeamNotFirstDetails from json.
+func (o *OptTeamNotFirstDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptTeamNotFirstDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(TeamNotFirstDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptTeamNotFirstDetails) MarshalJSON() ([]byte, error) {
+	if !s.Set {
+		return []byte("null"), nil
+	}
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptTeamNotFirstDetails) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*s = OptTeamNotFirstDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -158698,6 +158330,194 @@ func (s ProjPreviewNotLiveDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProjPreviewNotLiveDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ProjTeamRequired) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProjTeamRequired) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("proj.team_required")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfProjTeamRequired = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes ProjTeamRequired from json.
+func (s *ProjTeamRequired) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjTeamRequired to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjTeamRequired")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProjTeamRequired) {
+					name = jsonFieldsNameOfProjTeamRequired[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProjTeamRequired) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjTeamRequired) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ProjTeamRequiredDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ProjTeamRequiredDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ProjTeamRequiredDetails from json.
+func (s *ProjTeamRequiredDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjTeamRequiredDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjTeamRequiredDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProjTeamRequiredDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjTeamRequiredDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -202207,194 +202027,6 @@ func (s *SubmitPlatformFlowStepBadRequest) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *TeamAlreadyExists) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *TeamAlreadyExists) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("team.already_exists")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfTeamAlreadyExists = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes TeamAlreadyExists from json.
-func (s *TeamAlreadyExists) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode TeamAlreadyExists to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode TeamAlreadyExists")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfTeamAlreadyExists) {
-					name = jsonFieldsNameOfTeamAlreadyExists[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *TeamAlreadyExists) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *TeamAlreadyExists) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s TeamAlreadyExistsDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s TeamAlreadyExistsDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes TeamAlreadyExistsDetails from json.
-func (s *TeamAlreadyExistsDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode TeamAlreadyExistsDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode TeamAlreadyExistsDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s TeamAlreadyExistsDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *TeamAlreadyExistsDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *TeamCreatedEvent) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -205361,6 +204993,194 @@ func (s TeamNameInvalidDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *TeamNameInvalidDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *TeamNotFirst) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *TeamNotFirst) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("team.not_first")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfTeamNotFirst = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes TeamNotFirst from json.
+func (s *TeamNotFirst) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode TeamNotFirst to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode TeamNotFirst")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfTeamNotFirst) {
+					name = jsonFieldsNameOfTeamNotFirst[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *TeamNotFirst) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *TeamNotFirst) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s TeamNotFirstDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s TeamNotFirstDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes TeamNotFirstDetails from json.
+func (s *TeamNotFirstDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode TeamNotFirstDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode TeamNotFirstDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s TeamNotFirstDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *TeamNotFirstDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -210635,97 +210455,6 @@ func (s UpdateTeamBadRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UpdateTeamBadRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UpdateTeamConflict as json.
-func (s UpdateTeamConflict) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s UpdateTeamConflict) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case TeamAlreadyExistsUpdateTeamConflict:
-		e.FieldStart("code")
-		e.Str("team.already_exists")
-		{
-			s := s.TeamAlreadyExists
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes UpdateTeamConflict from json.
-func (s *UpdateTeamConflict) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UpdateTeamConflict to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "team.already_exists":
-					s.Type = TeamAlreadyExistsUpdateTeamConflict
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case TeamAlreadyExistsUpdateTeamConflict:
-		if err := s.TeamAlreadyExists.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UpdateTeamConflict) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UpdateTeamConflict) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -219970,10 +219699,6 @@ func (s *UserTeam) encodeFields(e *jx.Encoder) {
 		s.MembershipStatus.Encode(e)
 	}
 	{
-		e.FieldStart("personal")
-		e.Bool(s.Personal)
-	}
-	{
 		if s.Role.Set {
 			e.FieldStart("role")
 			s.Role.Encode(e)
@@ -219989,14 +219714,13 @@ func (s *UserTeam) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUserTeam = [7]string{
+var jsonFieldsNameOfUserTeam = [6]string{
 	0: "id",
 	1: "name",
 	2: "membership_status",
-	3: "personal",
-	4: "role",
-	5: "created_at",
-	6: "updated_at",
+	3: "role",
+	4: "created_at",
+	5: "updated_at",
 }
 
 // Decode decodes UserTeam from json.
@@ -220042,18 +219766,6 @@ func (s *UserTeam) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"membership_status\"")
 			}
-		case "personal":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				v, err := d.Bool()
-				s.Personal = bool(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"personal\"")
-			}
 		case "role":
 			if err := func() error {
 				s.Role.Reset()
@@ -220065,7 +219777,7 @@ func (s *UserTeam) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"role\"")
 			}
 		case "created_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -220077,7 +219789,7 @@ func (s *UserTeam) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "updated_at":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -220098,7 +219810,7 @@ func (s *UserTeam) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01101111,
+		0b00110111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

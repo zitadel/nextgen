@@ -29,7 +29,6 @@ describe("starting a person's onboarding", () => {
     const team: Team = {
       id: "team_paid",
       name: "Paid",
-      personal: false,
       joined_at: "2026-10-01T00:00:00Z",
     };
     await onboardingSystems().stripe.ensureCustomer(team, MOCK_PERSON);
@@ -41,7 +40,6 @@ describe("starting a person's onboarding", () => {
     const team: Team = {
       id: "team_stripe_down",
       name: "Down",
-      personal: false,
       joined_at: "2026-10-01T00:00:00Z",
     };
     vi.spyOn(onboardingSystems().stripe, "hasCustomer").mockRejectedValue(
@@ -55,7 +53,6 @@ describe("starting a person's onboarding", () => {
     const team: Team = {
       id: "team_sourced",
       name: "Sourced",
-      personal: true,
       joined_at: "2026-10-01T00:00:00Z",
     };
     const sourced = person("user_sourced");
@@ -67,7 +64,6 @@ describe("starting a person's onboarding", () => {
     const team: Team = {
       id: "team_new",
       name: "New",
-      personal: true,
       joined_at: "2026-10-01T00:00:00Z",
     };
     const newcomer = person("user_new");

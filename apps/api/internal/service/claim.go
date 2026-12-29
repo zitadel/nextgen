@@ -14,7 +14,7 @@ import (
 
 // ClaimService is the claim use-case surface (ADR 046): the server side of the
 // init/poll/complete dance that attaches an unclaimed project to the claiming
-// user's personal team. Handler wiring is Claim E2 (#612).
+// user's team. Handler wiring is Claim E2 (#612).
 type ClaimService interface {
 	// Init mints a single-use challenge for an unclaimed project. secretHash
 	// is the hex SHA-256 of the presented project-secret bearer, computed by
@@ -23,10 +23,10 @@ type ClaimService interface {
 	// Status reports the challenge state. challengeID is the plaintext token
 	// from Init; secretHash must match the initiating secret's hash.
 	Status(ctx context.Context, projectID, challengeID string, secretHash domain.Hashed) (*ClaimStatusResult, error)
-	// Complete spends the challenge and attaches the project to userID's
-	// personal team in one transaction. userID comes from the platform-session
-	// check (verifyClaimSession, C2).
-	Complete(ctx context.Context, projectID, challengeID, userID string) (*ClaimCompleteResult, error)
+	// Complete spends the challenge and attaches the project to teamID, a team
+	// userID is the admin of, in one transaction. userID comes from the
+	// platform-session check (verifyClaimSession, C2).
+	Complete(ctx context.Context, projectID, challengeID, teamID, userID string) (*ClaimCompleteResult, error)
 	// Window reports when the project's claim window closes. Authorized by the
 	// challenge alone, so the claim page can show the deadline before the
 	// developer has signed in.
@@ -93,80 +93,41 @@ type claimStatements interface {
 	CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error
 	GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error)
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
-	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
-	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	GetTeam(ctx context.Context, filter database.Filter[domain.TeamField]) (*domain.Team, error)
 	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
 	CreateAuthzAssignment(ctx context.Context, assignment *domain.AuthzAssignment) error
 	InsertEvent(ctx context.Context, event *domain.Event) error
 }
 
-// noPersonalTeamErr splits the resolver's single not-found into the two states
-// behind it. GetPersonalTeamForUser collapses them because the claim is refused
-// either way, but a caller has to tell them apart: "you hold no membership at
-// all" resolves itself, since the next sign-in provisions one (#527), while a
-// membership that exists but is not active will not be provisioned around.
-//
-// What clears the second depends on the status, which is why it travels with
-// the error rather than being summarised in it: `removed` follows a team or
-// user deactivation and needs someone to restore the user's access (a user
-// deactivation cascades without touching their teams, so the team itself may
-// still be active), while `pending` is an invitation the user can still accept.
-//
-// This refines a verdict already reached; it does not revisit it. The two reads
-// take separate snapshots under read-committed, so provisioning or a
-// reactivation committing in between can show an *active* membership here even
-// though the resolver just refused the claim. Reporting "not active: active"
-// would be self-contradictory, so an active membership falls back to the
-// original verdict: the refusal is then transient and the next attempt sees the
-// team. (The same fallback covers an active membership on a deactivated team,
-// which DeactivateTeam's cascade to removed should already prevent.)
-func (s *claimService) noPersonalTeamErr(ctx context.Context, stmts claimStatements, userID string) error {
-	return personalTeamRefusal(ctx, stmts, s.platformProjectID, userID)
-}
-
-// personalTeamRefusal is the refusal for a person GetPersonalTeamForUser
-// found no personal team for in platformProjectID, told apart as
-// noPersonalTeamErr says. Creating a project for a person refuses the same
-// way a claim does, since it attaches the project to the same team.
-func personalTeamRefusal(ctx context.Context, stmts interface {
-	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
-}, platformProjectID, userID string) error {
-	membership, err := stmts.GetPersonalTeamMembership(ctx, platformProjectID, userID)
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return domain.ErrClaimNoPersonalTeam()
-		}
-		return err
-	}
-	if membership.Status == domain.MembershipStatusActive {
-		return domain.ErrClaimNoPersonalTeam()
-	}
-	return domain.ErrPersonalTeamNotActive(membership.Status.String())
-}
-
-// requirePersonalTeamAdmin refuses attaching a project to the team
-// GetPersonalTeamForUser resolved unless userID is its admin (ADR 099 §2).
-// The owner keeps admin on their personal team unless a platform admin takes
-// it, and then the team's projects are its admins', not theirs to add to.
-func requirePersonalTeamAdmin(ctx context.Context, stmts interface {
+// requireOwningTeam refuses giving a project to teamID unless the team is
+// active and userID is its admin (ADR 099 §2). Every other answer is the same
+// refusal, so it says nothing about teams the person is not on.
+func requireOwningTeam(ctx context.Context, stmts interface {
+	GetTeam(ctx context.Context, filter database.Filter[domain.TeamField]) (*domain.Team, error)
 	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
 }, platformProjectID, teamID, userID string) error {
 	held, err := stmts.ListAuthzAssignments(ctx, platformProjectID, domain.AuthzPrincipalTypeUser, userID, false)
 	if err != nil {
 		return err
 	}
+	refused := domain.ErrTeamPermissionDenied().WithMessage("Only an admin of the team gives it a project.")
 	now := time.Now()
-	if slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
+	if !slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
 		return a.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, now)
 	}) {
-		return nil
+		return refused
 	}
-	return domain.ErrClaimNoPersonalTeam().WithMessage(
-		"The user is not the admin of their first team in the platform project, which would hold the project. Ask one of its admins to make them an admin of it.")
+	if _, err := stmts.GetTeam(ctx, activeTeamFilter(platformProjectID, teamID)); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return refused
+		}
+		return err
+	}
+	return nil
 }
 
 // NewClaimService builds the claim service. platformProjectID is the project
-// hosting the claiming humans' accounts and personal teams (ADR 046 §2).
+// hosting the claiming humans' accounts and teams (ADR 046 §2).
 func NewClaimService(v2Pool *DB, consoleBaseURL, platformProjectID string) ClaimService {
 	return &claimService{
 		v2Pool:            v2Pool,
@@ -291,7 +252,7 @@ func (s *claimService) Status(ctx context.Context, projectID, challengeID string
 	return &ClaimStatusResult{Status: domain.ClaimChallengeStatusPending}, nil
 }
 
-func (s *claimService) Complete(ctx context.Context, projectID, challengeID, userID string) (_ *ClaimCompleteResult, err error) {
+func (s *claimService) Complete(ctx context.Context, projectID, challengeID, teamID, userID string) (_ *ClaimCompleteResult, err error) {
 	ctx, end := startSpan(ctx, "ClaimService.Complete")
 	defer end(&err)
 
@@ -334,14 +295,7 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		if challenge.Status == domain.ClaimChallengeStatusPending && time.Now().After(challenge.ExpiresAt) {
 			return domain.ErrProjectClaimExpired()
 		}
-		team, err := stmts.GetPersonalTeamForUser(ctx, s.platformProjectID, userID)
-		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return s.noPersonalTeamErr(ctx, stmts, userID)
-			}
-			return err
-		}
-		if err := requirePersonalTeamAdmin(ctx, stmts, s.platformProjectID, team.ID, userID); err != nil {
+		if err := requireOwningTeam(ctx, stmts, s.platformProjectID, teamID, userID); err != nil {
 			return err
 		}
 		// Single-use guard: the pending→completed UPDATE serializes concurrent
@@ -352,7 +306,7 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 			}
 			return err
 		}
-		asgn := domain.NewClaimTeamAssignment(projectID, team.ID)
+		asgn := domain.NewClaimTeamAssignment(projectID, teamID)
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 			return err
 		}
@@ -372,7 +326,6 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		}); err != nil {
 			return err
 		}
-		teamID := team.ID
 		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 			Type:       domain.EventTypeClaimCompleted,
 			Category:   domain.EventCategoryAdmin,
@@ -387,7 +340,7 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		}); err != nil {
 			return err
 		}
-		result = &ClaimCompleteResult{ProjectID: projectID, TeamID: team.ID, ClaimedAt: asgn.CreatedAt}
+		result = &ClaimCompleteResult{ProjectID: projectID, TeamID: teamID, ClaimedAt: asgn.CreatedAt}
 		return nil
 	})
 	if err != nil {

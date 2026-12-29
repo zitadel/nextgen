@@ -558,18 +558,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		service.WithPersonalAccessTokenProject(tokenProjectID),
 	)
 
-	// The platform project's registration side effect (#527): every flow-created
-	// user on the platform project gets their personal team — the team
-	// claim/complete attaches projects to — ensured idempotently. Gated on the
-	// explicit bootstrap opt-in, never the standalone pin: a pinned deployment's
-	// end-user registrations must not silently mint teams (#605, #736). Note the
-	// deliberate asymmetry with claimService above, which resolves the pin —
-	// a pinned deployment can attempt claims but is never auto-provisioned.
-	personalTeams := service.NewPersonalTeamService(
-		serviceDBPool,
-		cfg.Platform.ProvisioningProjectID(),
-	)
-
 	// ── Flow engine ──────────────────
 	// The sign-up guard asks the project's sign_up policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
@@ -781,7 +769,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			// and an empty handler pin rejects every claim/complete session.
 			cfg.Platform.ResolvedProjectID(),
 		).
-			WithPersonalTeamEnsurer(personalTeams).
 			WithBuiltinSchemaBases(builtinBases).
 			WithRuntimeResolver(runtimeResolver).
 			WithSignInService(signInService).

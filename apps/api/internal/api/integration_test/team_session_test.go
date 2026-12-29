@@ -94,7 +94,7 @@ func TestQueryTeamsSessionAuthorization(t *testing.T) {
 // #1300 (TestConsoleManagementAcceptsSession); deactivateTeam stays secret-only --
 // this is not a blanket "sessions may call everything".
 //
-// The caller is seeded in the post-claim shape (personal team owning the
+// The caller is seeded in the post-claim shape (their own team owning the
 // project) rather than with a direct user grant, because that is what the
 // claim flow actually leaves behind: authority arrives through the team's
 // `member from team` rewrite, not a row naming the user.
@@ -191,7 +191,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 
 // TestTeamReadsSessionWithoutAccess pins the other half: accepting the cookie
 // is not authorizing it. Being signed in is not a grant, so a user whose only
-// fact is a personal team lists nothing and reads no other team; the team they
+// fact is a team of their own lists nothing and reads no other team; the team they
 // are a member of is theirs to read.
 func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 	t.Parallel()

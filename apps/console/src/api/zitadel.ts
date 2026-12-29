@@ -1,5 +1,6 @@
 import { createZitadelApi } from "@zitadel/api/client";
 import { configureZitadel, getClient } from "@zitadel/api/config";
+import { createZitadel } from "@zitadel/sdk-core/zitadel";
 
 import { SessionCsrf } from "@/auth/csrf";
 
@@ -77,3 +78,6 @@ export const csrf = new SessionCsrf(apiOrigin);
  * on the platform's own paths ({@link platformPaths}).
  */
 export const api = createZitadelApi(getClient(project).with({ fetch: platformPaths(csrf.fetch) }));
+
+/** Zitadel as the signed-in person, through the SDK an app would use. */
+export const zitadel = createZitadel({ url: apiBase, fetch: csrf.fetch });

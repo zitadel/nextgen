@@ -533,7 +533,11 @@ export function createMockApp(options: { issuer: string }): express.Express {
         );
         return;
       }
-      const result = completeClaimChallenge(parsed.data.challenge_id, req.params.project_id ?? "");
+      const result = completeClaimChallenge(
+        parsed.data.challenge_id,
+        req.params.project_id ?? "",
+        parsed.data.team_id,
+      );
       res.status(result.status).json(result.body);
     },
   );

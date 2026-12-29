@@ -17,6 +17,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -532,15 +533,35 @@ func claimProject(t *testing.T, projectID string) {
 func cleanupPlatformUserAndTeam(t *testing.T, userID string) {
 	t.Helper()
 	platformID := harness.EnsurePlatformProject(t).ID
+	// The teams they are on now: one a test adds them to later is not theirs.
+	teams := teamsOf(t, platformID, userID)
 	t.Cleanup(func() {
 		ctx := context.Background()
 		stmts := harness.EnsureServiceDB(t).Statements()
-		if membership, err := stmts.GetPersonalTeamMembership(ctx, platformID, userID); err == nil {
-			_, err = stmts.DeactivateTeam(ctx, platformID, membership.TeamID)
+		for _, teamID := range teams {
+			_, err := stmts.DeactivateTeam(ctx, platformID, teamID)
 			assert.NoError(t, err)
 		}
 		_ = stmts.DeleteUserByID(ctx, platformID, userID)
 	})
+}
+
+// teamsOf lists the ids of the teams userID is on.
+func teamsOf(t *testing.T, projectID, userID string) []string {
+	t.Helper()
+	teams, err := harness.EnsureServiceDB(t).Statements().ListUserTeams(t.Context(), &database.ListOptions[domain.UserTeamField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserTeamFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserTeamFieldUserID), userID),
+		),
+		Pagination: database.Page[domain.UserTeamField]{Limit: 100},
+	})
+	require.NoError(t, err)
+	ids := make([]string, len(teams.Items))
+	for i, team := range teams.Items {
+		ids[i] = team.TeamID
+	}
+	return ids
 }
 
 // platformReader signs in a platform user who may read the project's role assignments

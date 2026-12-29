@@ -75,8 +75,7 @@ delete:
     platform project, a team that owns the lifecycle of an active account is
     deactivated only by a platform admin (`403 team.permission_denied`, reason
     `platform_admins_only`). A team is also deactivated by its own
-    admins, and the roles held on it end with it. Nobody but a platform admin deactivates the
-    personal team sign-up gave a user (reason `personal_team`).
+    admins, and the roles held on it end with it.
 
     Deactivating a team ends the roles its members hold through it
     ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
@@ -134,11 +133,8 @@ patch:
   description: |
     Renames an active team.
 
-    Only active teams can be updated. A deactivated team answers `404`. The new
-    name must be unique within the project, and a taken name answers `409`:
-    choose another name. On the platform project, the team's admins rename it
-    too, and no team takes a name of the form the server gives a personal team
-    (`400 team.name_invalid`).
+    Only active teams can be updated. A deactivated team answers `404`. On the
+    platform project, the team's admins rename it too.
 
     The platform's own `updateTeam`: the same operation for the platform project, whose users
     are the people who sign in to the console and manage projects.
@@ -176,9 +172,6 @@ patch:
     '404':
       $ref: ../../../teams/by_id/errors/updateTeam-not-found.yaml
       description: Team not found or not active, or the project does not exist.
-    '409':
-      $ref: ../../../teams/by_id/errors/updateTeam-conflict.yaml
-      description: A team with the same name already exists.
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

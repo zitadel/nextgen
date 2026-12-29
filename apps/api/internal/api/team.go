@@ -15,26 +15,22 @@ func (h *Handler) CreateTeam(ctx context.Context, req *api.CreateTeamRequest, pa
 		ProjectID: string(params.ProjectID),
 		Name:      req.Name,
 	}
+	// Whoever creates a team of the platform becomes its first member and
+	// admin (platform_team.go).
+	person, isPerson := h.platformPerson(ctx, input.ProjectID)
+	input.FirstAdmin = person
 	if err := h.requireProjectAccess(ctx, input.ProjectID, teamAccess, opWrite); err != nil {
-		// A person signed in to the platform creates a team of it without a
-		// role there, and becomes its first member and admin
-		// (platform_team.go).
-		// Without a foothold in the platform project yet, the refusal reads
-		// as the project's miss; the platform project exists either way.
-		person, ok := h.platformPerson(ctx, input.ProjectID)
+		// A person needs no role on the platform for it. Without a foothold
+		// in the platform project yet, the refusal reads as the project's
+		// miss; the platform project exists either way.
 		refused := errors.Is(err, teamAccess.denied()) || errors.Is(err, domain.ErrTeamProjectNotFound())
-		if !ok || !refused {
+		if !isPerson || !refused {
 			return nil, err
 		}
-		// The service counts the person's teams in the transaction that
-		// creates this one, so concurrent creates cannot pass the limit.
-		input.FirstAdmin = person
 		input.TeamLimit = domain.PlatformTeamsPerPerson
 	}
-	if h.platformHomed(input.ProjectID) {
-		if err := refuseReservedTeamName(input.Name); err != nil {
-			return nil, err
-		}
+	if input.OnlyIfNone = req.OnlyIfNone.Or(false); input.OnlyIfNone && !isPerson {
+		return nil, domain.ErrTeamPermissionDenied().WithMessage("only_if_none is for a person signed in to the platform: nobody else has a first team.")
 	}
 	team, err := h.teamService.Create(ctx, input)
 	if err != nil {
@@ -72,11 +68,6 @@ func (h *Handler) UpdateTeam(ctx context.Context, req *api.UpdateTeamRequest, pa
 	if err != nil {
 		return nil, err
 	}
-	if name, ok := req.Name.Get(); ok && h.platformHomed(projectID) {
-		if err := refuseReservedTeamName(name); err != nil {
-			return nil, err
-		}
-	}
 	input := service.UpdateTeamInput{
 		ProjectID: projectID,
 		TeamID:    string(params.TeamID),
@@ -103,9 +94,6 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 	if err := h.requireTeamDeactivation(ctx, projectID, string(params.TeamID)); err != nil {
 		return nil, err
 	}
-	if err := h.refusePersonalTeamDeactivation(ctx, projectID, string(params.TeamID)); err != nil {
-		return nil, err
-	}
 	if err := h.teamService.Delete(ctx, projectID, string(params.TeamID)); err != nil {
 		return nil, err
 	}
@@ -115,9 +103,6 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamMembershipRequest, params api.CreateTeamMembershipParams) (api.CreateTeamMembershipRes, error) {
 	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
 	if err != nil {
-		return nil, err
-	}
-	if err := h.refuseJoiningPersonalTeam(ctx, teamAccess, projectID, string(params.TeamID), string(req.UserID)); err != nil {
 		return nil, err
 	}
 	membership, err := h.teamService.AddMember(ctx, service.AddTeamMemberInput{
@@ -142,9 +127,6 @@ func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamM
 func (h *Handler) DeleteTeamMembership(ctx context.Context, params api.DeleteTeamMembershipParams) (api.DeleteTeamMembershipRes, error) {
 	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
 	if err != nil {
-		return nil, err
-	}
-	if err := h.refuseLeavingPersonalTeam(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
 		return nil, err
 	}
 	if err := h.teamService.RemoveMember(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
@@ -229,7 +211,7 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrTeamPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
-	case domain.ErrTeamAlreadyExists().Code:
+	case domain.ErrTeamNotFirst().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrTeamUserNotActive().Code, domain.ErrTeamLastAdmin().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
@@ -274,9 +256,7 @@ func (h *Handler) GetPlatformTeamRole(ctx context.Context, params api.GetPlatfor
 
 // SetPlatformTeamRole is held to the team rule adding a member is held to: a
 // role on the team holds on every project the team holds, so a team admin or
-// a platform admin gives it (ADR 099 §2). The owner of a personal team keeps
-// admin on it: a lesser role for them is refused unless a platform admin
-// asks, since a personal team holds what its owner creates and claims.
+// a platform admin gives it (ADR 099 §2).
 func (h *Handler) SetPlatformTeamRole(ctx context.Context, req *api.SetTeamRoleRequest, params api.SetPlatformTeamRoleParams) (api.SetPlatformTeamRoleRes, error) {
 	ctx, err := h.onPlatformTeams(ctx)
 	if err != nil {
@@ -286,11 +266,6 @@ func (h *Handler) SetPlatformTeamRole(ctx context.Context, req *api.SetTeamRoleR
 	if err != nil {
 		return nil, err
 	}
-	if string(req.Role) != domain.ProjectRoleAdmin {
-		if err := h.refusePersonalTeamStepDown(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
-			return nil, err
-		}
-	}
 	role, err := h.teamService.SetRole(ctx, projectID, string(params.TeamID), string(params.UserID), string(req.Role))
 	if err != nil {
 		return nil, err
@@ -299,8 +274,7 @@ func (h *Handler) SetPlatformTeamRole(ctx context.Context, req *api.SetTeamRoleR
 }
 
 // DeletePlatformTeamRole takes a member's role on a team away, held as
-// SetPlatformTeamRole is. Like a lesser role, it never takes admin from the
-// owner of a personal team: only a platform admin does.
+// SetPlatformTeamRole is.
 func (h *Handler) DeletePlatformTeamRole(ctx context.Context, params api.DeletePlatformTeamRoleParams) (api.DeletePlatformTeamRoleRes, error) {
 	ctx, err := h.onPlatformTeams(ctx)
 	if err != nil {
@@ -308,9 +282,6 @@ func (h *Handler) DeletePlatformTeamRole(ctx context.Context, params api.DeleteP
 	}
 	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
 	if err != nil {
-		return nil, err
-	}
-	if err := h.refusePersonalTeamStepDown(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
 		return nil, err
 	}
 	if err := h.teamService.RemoveRole(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {

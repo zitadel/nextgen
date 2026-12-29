@@ -15,11 +15,40 @@ building your own middleware or need the types without a framework wrapper.
 | `@zitadel/sdk-core/types` | The SPA widget contract (`ZitadelFlowStepDetail` and the other widget event/config/handler/props types the SPA SDKs re-export) |
 | `@zitadel/sdk-core/jwt` | `verifyJwt`, `decodeJwt`, `isJwtShaped`, `JWKS_TTL_MS` |
 | `@zitadel/sdk-core/session` | The browser's view of the session: `sessionStore()`, the shared, subscribable read of `GET /projects/{project_id}/sessions/me` that the SPA SDKs bind their hooks to, plus the `signIn()` and `signOut()` functions every SDK re-exports |
+| `@zitadel/sdk-core/zitadel` | Zitadel as a person signed in to it: `createZitadel()`, and `onSignup()` for [what happens when they sign up](#when-someone-signs-up) |
 | `@zitadel/sdk-core/middleware` | The middleware layer: `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelMiddlewareOptions`, route matching (`matchesProtectedRoutes` for the routes that need a session, `matchesRoutes` for those to skip), response-header filtering (`filterResponseHeaders`, `HOP_BY_HOP`), session judgement (`resolveSession`, the opaque session check `checkOpaqueSessionToken`), and the session cookie per project (`sessionCookieName`, `proxySessionCookies`, `serializeSessionCookie`) |
 
 It also exports `resolveZitadelRuntime` / `resolveZitadelRuntimeEnv` and
 `ZitadelRuntimeError` for resolving the runtime environment
 (`development` / `preview` / `production`).
+
+## When someone signs up
+
+`onSignup` holds what a new person starts with. It returns a function to call
+after every sign-in: it runs your code for a person who was never on a team,
+once, however many tabs they have open, and does nothing for anyone else.
+
+```ts
+import { createZitadel, onSignup } from "@zitadel/sdk-core/zitadel";
+
+const welcome = onSignup(async ({ person, zitadel }) => {
+  const team = await zitadel.teams.create({ name: `${person.name}'s team` });
+  const project = await zitadel.projects.create({ name: "My first project", team });
+  return { team, project };
+});
+
+// After every sign-in, with the person's access token:
+const zitadel = createZitadel({ url: "https://zitadel.example.com", token });
+await welcome(zitadel);
+```
+
+Create the person's team first: it is what lets only one run through. Whoever
+creates a team is its admin. The token needs the scopes `user.read`,
+`team.read`, `team.write` and `project.write`; a page on Zitadel's own origin
+leaves it out and acts with the session cookie.
+
+It covers the people, teams and projects of Zitadel itself, as its console
+does. The users of your own app live inside one of those projects.
 
 ## How JWT verification works
 

@@ -26,6 +26,16 @@
 > check. This is a wire-contract change to an already-implemented flow; do not
 > implement §2's CSRF posture from this ADR alone.
 >
+> **Proposed amendment (2026-12-29):** the server creates no team for anyone, so
+> [§4](#4-the-personal-team-is-created-at-registration-not-at-claim) no longer
+> holds. The app that signs people up creates their first team, as the person
+> and with the SDK's `onSignup`; the console does. `claim/complete` and
+> `POST /projects` as a person name the team that owns the project
+> (`team_id`), which the person must be an admin of. Team names need not be
+> unique. Every other mention of the personal team in the ADRs and design docs
+> (024, 054, 084, 086, 094, 099, 101) reads as "a team the person is an admin
+> of".
+>
 > **Amendment (2026-08-31):** [§4](#4-the-personal-team-is-created-at-registration-not-at-claim)
 > stated that team names are not unique. That was never true of the schema: the
 > teams table has carried a case-insensitive unique index on the name, scoped to

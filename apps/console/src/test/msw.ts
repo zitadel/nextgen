@@ -41,6 +41,11 @@ const shellHandlers = [
   http.get("*/api/v1/platform/users/me/projects", () =>
     HttpResponse.json({ projects: [{ id: TEST_PROJECT_ID, name: "Test project" }] }),
   ),
+  // Their teams, which the `_authed` guard reads to tell a sign-up: one, so
+  // nobody is signing up.
+  http.get("*/api/v1/platform/users/me/teams", () =>
+    HttpResponse.json({ teams: [{ id: "team_test", name: "Test team", role: "admin" }] }),
+  ),
   // The signed-in person's own schema (account settings' profile): the shipped
   // default, email only, nothing designated for display.
   http.get("*/api/v1/projects/:project_id/users/me/schema", () =>

@@ -712,6 +712,7 @@ var operationRolesSessionCookie = map[string][]string{
 	CreatePlatformTeamOperation:                    []string{},
 	CreatePlatformTeamMembershipOperation:          []string{},
 	CreatePlatformUserOperation:                    []string{},
+	CreateProjectOperation:                         []string{},
 	CreateRoleAssignmentOperation:                  []string{},
 	CreateTeamOperation:                            []string{},
 	CreateTeamMembershipOperation:                  []string{},

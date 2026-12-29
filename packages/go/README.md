@@ -1,9 +1,46 @@
 # Zitadel Go client
 
-The Go client for the Zitadel API: `go.zitadel.com/zitadel/v5`. The `api`
+The Go client for the Zitadel API: `go.zitadel.com/zitadel/v5`. The root
+package `zitadel` is Zitadel as a person signed in to it calls it. The `api`
 package is the generated client for every operation of the API, with the
 request and response types; `ogenx` holds the few hand-written types the
 wire format needs (an ISO 8601 duration).
+
+## When someone signs up
+
+`zitadel.OnSignup` holds what a new person starts with. It returns a function to
+call after every sign-in: it runs your code for a person who was never on a
+team, once, however many requests they send at once, and does nothing for
+anyone else.
+
+```go
+var welcome = zitadel.OnSignup(func(ctx context.Context, s *zitadel.Signup) error {
+	team, err := s.Teams.Create(ctx, zitadel.NewTeam{Name: s.Person.Name + "'s team"})
+	if err != nil {
+		return err
+	}
+	_, err = s.Projects.Create(ctx, zitadel.NewProject{Name: "My first project", Team: team})
+	return err
+})
+
+// After every sign-in, with the person's access token:
+func afterSignIn(ctx context.Context, token string) error {
+	client, err := zitadel.New("https://zitadel.example.com", token)
+	if err != nil {
+		return err
+	}
+	return welcome(ctx, client)
+}
+```
+
+Create the person's team first: it is what lets only one run through. Whoever
+creates a team is its admin. The token needs the scopes `user.read`,
+`team.read`, `team.write` and `project.write`.
+
+It covers the people, teams and projects of Zitadel itself, as its console
+does. The users of your own app live inside one of those projects.
+
+## Every operation
 
 ```go
 import (

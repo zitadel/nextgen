@@ -9,12 +9,10 @@ post:
     A project is the top-level boundary that holds users, sessions and
     configuration.
 
-    With a person's token, an access token issued for them or one of their
-    personal access tokens, the project is owned from the start by the
-    person's personal team in the platform project, as a claim would attach
-    it, and `team_id` names that team. The token needs the `project.write`
-    scope. A person without an active personal team is refused, with
-    `claim.no_personal_team` or `claim.personal_team_not_active`.
+    A person signed in to the platform, with their session or a token issued
+    for them, names the team that owns the project in `team_id`. They must be
+    an admin of that team; any other team is refused with `403
+    team.permission_denied`. A token needs the `project.write` scope.
 
     Without a credential, the project has no owning team until someone claims
     it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A
@@ -26,13 +24,14 @@ post:
     and flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.
   tags:
     - Projects
-  # No credential, or a person's token, whose personal team then owns the
-  # project (ADR 094 §5, ADR 054 §7). A project secret is taken as no
+  # No credential, or a person's, one of whose teams then owns the project
+  # (ADR 094 §5, ADR 054 §7). A project secret is taken as no
   # credential (takesNoSecret).
   security:
     - {}
     - oauth2:
         - project.write
+    - sessionCookie: []
   requestBody:
     required: true
     content:

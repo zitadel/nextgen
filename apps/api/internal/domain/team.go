@@ -28,8 +28,10 @@ func ErrTeamNameInvalid() Error {
 	return newError(PrefixTeam.ErrorCodePrefix("name_invalid"), "The team name is invalid. Expected a non-empty string of at most 200 characters.", nil, nil)
 }
 
-func ErrTeamAlreadyExists() Error {
-	return newError(PrefixTeam.ErrorCodePrefix("already_exists"), "a team with this name already exists in the project", nil, nil)
+// ErrTeamNotFirst answers a create that asked for the person's first team
+// (only_if_none) when they already belong, or once belonged, to one.
+func ErrTeamNotFirst() Error {
+	return newError(PrefixTeam.ErrorCodePrefix("not_first"), "The person already has a team, so this one is not their first.", nil, nil)
 }
 
 func ErrTeamNotFound() Error {
@@ -85,13 +87,6 @@ type Team struct {
 	Status    TeamStatus
 	CreatedAt time.Time
 	UpdatedAt time.Time
-	// PersonalOwnerUserID is the user sign-in made the team for, as their
-	// personal team; empty for every other team. Only provisioning sets it,
-	// when it creates the team (or adopts one made before teams recorded
-	// their owner), and nothing changes it after: a personal team is the team
-	// made for its user, whatever roles anyone holds on it. Team reads carry
-	// it.
-	PersonalOwnerUserID string
 }
 
 func NewTeam(projectID, name string) (*Team, error) {

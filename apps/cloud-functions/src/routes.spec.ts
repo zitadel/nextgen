@@ -1,24 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { MOCK_TEAM, mockSystems } from "./mock";
-import type { Team } from "./ports";
+import { MOCK_PERSON, MOCK_TEAM, mockSystems } from "./mock";
+import type { Caller } from "./ports";
 import { type Runtime, routes } from "./routes";
 
 const ORIGIN = "https://cloud.example";
 
-/** The mock person's personal team, made by their first session a moment ago. */
-const JUST_JOINED: Team = { ...MOCK_TEAM, joined_at: new Date().toISOString() };
+/** The mock person, signed up a moment ago. */
+const NEWCOMER: Caller = { ...MOCK_PERSON, created_at: new Date().toISOString() };
 
 function call(
   method: string,
   path: string,
-  init: { body?: unknown; headers?: HeadersInit; teams?: Team[] } = {},
+  init: { body?: unknown; headers?: HeadersInit; caller?: Caller } = {},
 ) {
   const route = routes[`${method} ${path}`];
   if (!route) throw new Error(`no route ${method} ${path}`);
   const runtime: Runtime = { systems: mockSystems(), provisionOnce: vi.fn(async () => true) };
-  if (init.teams)
-    vi.spyOn(runtime.systems.zitadel, "administeredTeams").mockResolvedValue(init.teams);
+  if (init.caller) vi.spyOn(runtime.systems.zitadel, "caller").mockResolvedValue(init.caller);
   const request = new Request(`${ORIGIN}${path}`, {
     method,
     headers: {
@@ -75,7 +74,7 @@ describe("the add-on's RPC", () => {
 
   it("hands provisioning the sign-up's source, as far as it holds up", async () => {
     const { response, runtime } = call("POST", "/cloud/api/account/ensure", {
-      teams: [JUST_JOINED],
+      caller: NEWCOMER,
       body: {
         attribution: {
           via: "console",
@@ -102,7 +101,7 @@ describe("the add-on's RPC", () => {
 
   it("still provisions when the source is not one it knows", async () => {
     const { response, runtime } = call("POST", "/cloud/api/account/ensure", {
-      teams: [JUST_JOINED],
+      caller: NEWCOMER,
       body: { attribution: { via: "fax", utm_source: "newsletter" } },
     });
     expect(await (await response).json()).toEqual({ state: "started" });

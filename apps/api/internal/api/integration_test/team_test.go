@@ -77,33 +77,17 @@ func TestCreateTeam(t *testing.T) {
 	t.Run("error", func(t *testing.T) {
 		t.Parallel()
 
-		for _, tc := range []struct {
-			name    string
-			nameFor func(string) string
-		}{
-			{"duplicate name", func(name string) string { return name }},
-			{"duplicate name differing only in case", strings.ToUpper},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				t.Parallel()
+		// A project secret is no person, so it has no first team to ask for.
+		t.Run("only_if_none without a person", func(t *testing.T) {
+			t.Parallel()
 
-				name := helpers.TeamName()
-				params := api.CreateTeamParams{
-					ProjectID: api.ProjectID(project.ID),
-				}
-
-				resp, err := client.CreateTeam(t.Context(), &api.CreateTeamRequest{Name: name}, params)
-				require.NoError(t, err)
-				require.IsType(t, &api.TeamResponse{}, resp, helpers.MustMarshal(t, resp))
-
-				resp, err = client.CreateTeam(t.Context(), &api.CreateTeamRequest{Name: tc.nameFor(name)}, params)
-				require.NoError(t, err)
-
-				require.IsType(t, &api.CreateTeamConflict{}, resp, helpers.MustMarshal(t, resp))
-				conflict := resp.(*api.CreateTeamConflict)
-				assert.Equal(t, api.ErrorCode("team.already_exists"), api.ErrorCode(conflict.Type))
-			})
-		}
+			resp, err := client.CreateTeam(t.Context(),
+				&api.CreateTeamRequest{Name: helpers.TeamName(), OnlyIfNone: api.NewOptBool(true)},
+				api.CreateTeamParams{ProjectID: api.ProjectID(project.ID)},
+			)
+			require.NoError(t, err)
+			require.IsType(t, &api.CreateTeamForbidden{}, resp, helpers.MustMarshal(t, resp))
+		})
 
 		// The contract carries minLength/maxLength, so the generated client
 		// rejects these before a request is sent.
@@ -449,43 +433,6 @@ func TestUpdateTeam(t *testing.T) {
 			notFound := resp.(*api.UpdateTeamNotFound)
 			assert.Equal(t, api.ErrorCode("team.team_not_found"), api.ErrorCode(notFound.Type))
 		})
-
-		taken := helpers.TeamName()
-		_, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-			ProjectID: project.ID,
-			Name:      taken,
-		})
-		require.NoError(t, err)
-
-		for _, tc := range []struct {
-			name     string
-			teamName string
-		}{
-			{"duplicate name", taken},
-			{"duplicate name differing only in case", strings.ToUpper(taken)},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				t.Parallel()
-
-				team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-					ProjectID: project.ID,
-					Name:      helpers.TeamName(),
-				})
-				require.NoError(t, err)
-
-				params := api.UpdateTeamParams{
-					ProjectID: api.ProjectID(project.ID),
-					TeamID:    api.TeamID(team.ID),
-				}
-
-				resp, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(tc.teamName)}, params)
-				require.NoError(t, err)
-
-				require.IsType(t, &api.UpdateTeamConflict{}, resp, helpers.MustMarshal(t, resp))
-				conflict := resp.(*api.UpdateTeamConflict)
-				assert.Equal(t, api.ErrorCode("team.already_exists"), api.ErrorCode(conflict.Type))
-			})
-		}
 
 		// The contract carries minLength/maxLength, so the generated client
 		// rejects these before a request is sent.

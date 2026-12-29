@@ -66,7 +66,13 @@ beforeEach(() => {
   _resetClaimAttemptsForTesting();
   // The widget renders only when a project id resolves (ADR 0004 §§2–3). A
   // claim signs in to the platform project, which the runtime document names.
-  _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
+  _setRuntimeForTesting({
+    mode: "standalone",
+    console_project_id: "proj_platform",
+    platform_project_id: "proj_platform",
+  });
+  // They signed in before and administer the team they signed up with.
+  stubTeams([{ id: "team_ada", name: "Ada's team", role: "admin" }]);
   // The page always reads the claim window for its countdown; an open one
   // keeps the cases that are not about the countdown about the claim.
   stubWindow(7);
@@ -87,6 +93,25 @@ function stubWindow(days: number, expired = false) {
     ),
   );
   return expiresAt;
+}
+
+/** Answers the person's teams, and lets them create one. Returns the teams created. */
+function stubTeams(teams: Array<{ id: string; name: string; role?: string }>) {
+  const created: unknown[] = [];
+  server.use(
+    http.get("*/api/v1/platform/users/me/teams", () =>
+      HttpResponse.json({ teams: teams.map((team) => ({ ...team, membership_status: "active" })) }),
+    ),
+    http.get("*/api/v1/platform/users/me", () =>
+      HttpResponse.json({ id: "user_ada", display: "Ada" }),
+    ),
+    http.get("*/api/v1/platform/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "tok" })),
+    http.post("*/api/v1/platform/teams", async ({ request }) => {
+      created.push(await request.json());
+      return HttpResponse.json({ id: "team_new", name: "Ada's team" }, { status: 201 });
+    }),
+  );
+  return created;
 }
 
 /** Records completion calls and answers them with `respond`. */
@@ -123,7 +148,7 @@ describe("claim page", () => {
     const bodies = stubComplete(() =>
       HttpResponse.json({
         project_id: PROJECT_ID,
-        team_id: "team_personal",
+        team_id: "team_ada",
         claimed_at: "2026-08-24T10:00:00Z",
       }),
     );
@@ -132,11 +157,28 @@ describe("claim page", () => {
     expect(await screen.findByRole("heading", { name: "Project claimed" })).toBeInTheDocument();
     // The challenge is single-use (first-claim-wins): one visit must spend it
     // exactly once, whatever React re-renders happen around the effect.
-    expect(bodies).toEqual([{ challenge_id: CHALLENGE_ID }]);
+    expect(bodies).toEqual([{ challenge_id: CHALLENGE_ID, team_id: "team_ada" }]);
     // One next step, not two: the console is where the developer goes, and the
     // CLI picks the claim up on its own without being told to.
     expect(screen.getByRole("link", { name: "Open the console" })).toBeInTheDocument();
     expect(screen.queryByText(/terminal/i)).not.toBeInTheDocument();
+  });
+
+  it("makes a team first for someone who just signed up to claim, and no other project", async () => {
+    fetchSession.mockResolvedValue(makeTestSession());
+    const created = stubTeams([]);
+    const bodies = stubComplete(() =>
+      HttpResponse.json({
+        project_id: PROJECT_ID,
+        team_id: "team_new",
+        claimed_at: "2026-08-24T10:00:00Z",
+      }),
+    );
+    await renderAt(CLAIM_PATH);
+
+    expect(await screen.findByRole("heading", { name: "Project claimed" })).toBeInTheDocument();
+    expect(created).toEqual([{ name: "Ada's team", only_if_none: true }]);
+    expect(bodies).toEqual([{ challenge_id: CHALLENGE_ID, team_id: "team_new" }]);
   });
 
   it("opens the console on the project just claimed, not a list read before it", async () => {
@@ -151,6 +193,10 @@ describe("claim page", () => {
           projects: claimed ? [{ id: PROJECT_ID, name: "Claimed" }] : [],
         }),
       ),
+      // They may not act on the platform itself.
+      http.get("*/api/v1/projects/proj_platform", () =>
+        HttpResponse.json({ code: "proj.not_found", message: "no" }, { status: 404 }),
+      ),
       // The claimed project's Overview, where the console opens (D35).
       http.get(`*/api/v1/projects/${PROJECT_ID}`, () =>
         HttpResponse.json({
@@ -159,7 +205,7 @@ describe("claim page", () => {
           origins: [],
           created_at: "2026-08-24T10:00:00Z",
           updated_at: "2026-08-24T10:00:00Z",
-          owning_team_id: "team_personal",
+          owning_team_id: "team_ada",
         }),
       ),
       http.get("*/api/v1/projects/:project_id/deployments", () =>
@@ -171,7 +217,7 @@ describe("claim page", () => {
       claimed = true;
       return HttpResponse.json({
         project_id: PROJECT_ID,
-        team_id: "team_personal",
+        team_id: "team_ada",
         claimed_at: "2026-08-24T10:00:00Z",
       });
     });
@@ -202,14 +248,14 @@ describe("claim page", () => {
         return calls === 1
           ? HttpResponse.json({
               project_id: PROJECT_ID,
-              team_id: "team_personal",
+              team_id: "team_ada",
               claimed_at: "2026-08-24T10:00:00Z",
             })
           : HttpResponse.json(
               {
                 code: "proj-already_claimed",
                 message: "The project is already claimed by a team.",
-                details: { team_id: "team_personal" },
+                details: { team_id: "team_ada" },
               },
               { status: 409 },
             );
@@ -268,28 +314,20 @@ describe("claim page", () => {
     expect(screen.getByText(/terminal/i)).toBeInTheDocument();
   });
 
-  it("offers a retry on claim.no_personal_team — the contract says it self-clears", async () => {
-    // `claim.no_personal_team` means no membership at all, and the 403's own
-    // contract text says the next sign-in provisions one. Dead-ending here
-    // would tell a developer to give up on the recoverable case.
+  it("offers a retry when the server refuses the team", async () => {
     fetchSession.mockResolvedValue(makeTestSession());
     stubComplete(() =>
       HttpResponse.json(
-        {
-          code: "claim.no_personal_team",
-          message: "The session user has no active personal team in the platform project.",
-        },
+        { code: "team.permission_denied", message: "Only an admin of the team can do this." },
         { status: 403 },
       ),
     );
     await renderAt(CLAIM_PATH);
 
     expect(
-      await screen.findByRole("heading", { name: "Your account has no team yet" }),
+      await screen.findByRole("heading", { name: "Your team cannot claim this project" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("The session user has no active personal team in the platform project."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Only an admin of the team can do this.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
@@ -311,32 +349,10 @@ describe("claim page", () => {
     expect(
       await screen.findByRole("heading", { name: "The claim was not accepted from this page" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Your account has no team yet" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
-  });
-
-  it("dead-ends claim.personal_team_not_active and names the remedy", async () => {
-    // The mirror case: the membership exists but is not active, which
-    // provisioning will not fix. `membership_status` decides the copy —
-    // `removed` is about the user's access, not the team's.
-    fetchSession.mockResolvedValue(makeTestSession());
-    stubComplete(() =>
-      HttpResponse.json(
-        {
-          code: "claim.personal_team_not_active",
-          message: "The user's personal team in the platform project is not active.",
-          details: { membership_status: "removed" },
-        },
-        { status: 403 },
-      ),
-    );
-    await renderAt(CLAIM_PATH);
-
     expect(
-      await screen.findByRole("heading", { name: "This account cannot claim projects" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Restoring this account's access/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+      screen.queryByRole("heading", { name: "Your team cannot claim this project" }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
 
   it("drops a dashboard link that is not http(s)", async () => {
@@ -390,7 +406,7 @@ describe("claim page", () => {
           ? HttpResponse.json({ code: "internal", message: "Something broke." }, { status: 500 })
           : HttpResponse.json({
               project_id: PROJECT_ID,
-              team_id: "team_personal",
+              team_id: "team_ada",
               claimed_at: "2026-08-24T10:00:00Z",
             });
       }),
@@ -505,7 +521,7 @@ describe("claim window countdown", () => {
     const bodies = stubComplete(() =>
       HttpResponse.json({
         project_id: PROJECT_ID,
-        team_id: "team_personal",
+        team_id: "team_ada",
         claimed_at: "2026-08-24T10:00:00Z",
       }),
     );

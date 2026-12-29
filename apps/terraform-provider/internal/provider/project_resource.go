@@ -62,8 +62,8 @@ func (r *projectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A project: the boundary that holds a product's users, sessions, configuration and " +
 			"variables.\n\n" +
-			"Created with a personal access token, the project is owned from the start by the token owner's " +
-			"personal team. Created without a token, or with a project secret, it has no owning team until " +
+			"Created with a personal access token, the project is owned from the start by the team that " +
+			"`owning_team_id` names, which the token's owner must be an admin of. Created without a token, or with a project secret, it has no owning team until " +
 			"someone claims it. Unless the provider's token belongs to a person, the provider manages a " +
 			"project it created with the project's own `project_secret`, which stays valid after a claim. " +
 			"The provider asks the API whose the token is, with `GET /users/me`.\n\n" +
@@ -127,8 +127,11 @@ func (r *projectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"owning_team_id": schema.StringAttribute{
-				MarkdownDescription: "The team that owns the project, or null while nobody has claimed it.",
-				Computed:            true,
+				MarkdownDescription: "The team that owns the project, or null while nobody has claimed it. Set it " +
+					"when the provider's token belongs to a person, and only then. Another team means another project.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"created_at": schema.StringAttribute{
 				MarkdownDescription: "When the project was created.",
@@ -213,11 +216,15 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 		resp.Diagnostics.AddError("Cannot create the project", err.Error())
 		return
 	}
-	created, err := successResponse[*api.CreateProjectResponse](r.data.client.CreateProject(ctx, &api.CreateProjectRequest{
+	request := &api.CreateProjectRequest{
 		Name:         plan.Name.ValueString(),
 		Origins:      []api.ProjectOrigin{},
 		SeedDefaults: api.NewOptBool(plan.SeedDefaults.ValueBool()),
-	}))
+	}
+	if team := plan.OwningTeamID.ValueString(); team != "" {
+		request.TeamID = api.NewOptTeamID(api.TeamID(team))
+	}
+	created, err := successResponse[*api.CreateProjectResponse](r.data.client.CreateProject(ctx, request))
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot create the project", err.Error())
 		return

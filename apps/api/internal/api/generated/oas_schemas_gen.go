@@ -19788,112 +19788,6 @@ func (s *ClaimCompletedPayload) SetTeamID(val OptString) {
 	s.TeamID = val
 }
 
-// Merged schema.
-// Ref: #
-type ClaimNoPersonalTeam struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptClaimNoPersonalTeamDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *ClaimNoPersonalTeam) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *ClaimNoPersonalTeam) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *ClaimNoPersonalTeam) GetDetails() OptClaimNoPersonalTeamDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *ClaimNoPersonalTeam) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *ClaimNoPersonalTeam) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *ClaimNoPersonalTeam) SetDetails(val OptClaimNoPersonalTeamDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type ClaimNoPersonalTeamDetails map[string]jx.Raw
-
-func (s *ClaimNoPersonalTeamDetails) init() ClaimNoPersonalTeamDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type ClaimPersonalTeamNotActive struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptClaimPersonalTeamNotActiveDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *ClaimPersonalTeamNotActive) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *ClaimPersonalTeamNotActive) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *ClaimPersonalTeamNotActive) GetDetails() OptClaimPersonalTeamNotActiveDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *ClaimPersonalTeamNotActive) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *ClaimPersonalTeamNotActive) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *ClaimPersonalTeamNotActive) SetDetails(val OptClaimPersonalTeamNotActiveDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type ClaimPersonalTeamNotActiveDetails map[string]jx.Raw
-
-func (s *ClaimPersonalTeamNotActiveDetails) init() ClaimPersonalTeamNotActiveDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
 // A completed claim. It carries the owning team, when the claim landed and the dashboard where it can
 // be managed. These fields are always present when `status` is `completed`.
 // Ref: #
@@ -20382,6 +20276,8 @@ func (s *ClientAdmitPolicyInput) SetConfig(val ClientAdmitConfig) {
 // Ref: #
 type CompleteClaimRequest struct {
 	ChallengeID ChallengeID `json:"challenge_id"`
+	// The team that owns the project from now on. The developer must be an admin of it.
+	TeamID TeamID `json:"team_id"`
 }
 
 // GetChallengeID returns the value of ChallengeID.
@@ -20389,9 +20285,19 @@ func (s *CompleteClaimRequest) GetChallengeID() ChallengeID {
 	return s.ChallengeID
 }
 
+// GetTeamID returns the value of TeamID.
+func (s *CompleteClaimRequest) GetTeamID() TeamID {
+	return s.TeamID
+}
+
 // SetChallengeID sets the value of ChallengeID.
 func (s *CompleteClaimRequest) SetChallengeID(val ChallengeID) {
 	s.ChallengeID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *CompleteClaimRequest) SetTeamID(val TeamID) {
+	s.TeamID = val
 }
 
 // The result of a completed project claim.
@@ -21202,10 +21108,9 @@ func (*CompleteProjectClaimBadRequest) completeProjectClaimRes() {}
 // CompleteProjectClaimForbidden represents sum type.
 type CompleteProjectClaimForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                       CompleteProjectClaimForbiddenType
-	ClaimNoPersonalTeam        ClaimNoPersonalTeam
-	ClaimPersonalTeamNotActive ClaimPersonalTeamNotActive
-	AuthCsrfInvalid            AuthCsrfInvalid
+	Type                 CompleteProjectClaimForbiddenType
+	TeamPermissionDenied TeamPermissionDenied
+	AuthCsrfInvalid      AuthCsrfInvalid
 }
 
 // CompleteProjectClaimForbiddenType is oneOf type of CompleteProjectClaimForbidden.
@@ -21213,19 +21118,13 @@ type CompleteProjectClaimForbiddenType string
 
 // Possible values for CompleteProjectClaimForbiddenType.
 const (
-	ClaimNoPersonalTeamCompleteProjectClaimForbidden        CompleteProjectClaimForbiddenType = "claim.no_personal_team"
-	ClaimPersonalTeamNotActiveCompleteProjectClaimForbidden CompleteProjectClaimForbiddenType = "claim.personal_team_not_active"
-	AuthCsrfInvalidCompleteProjectClaimForbidden            CompleteProjectClaimForbiddenType = "auth.csrf_invalid"
+	TeamPermissionDeniedCompleteProjectClaimForbidden CompleteProjectClaimForbiddenType = "team.permission_denied"
+	AuthCsrfInvalidCompleteProjectClaimForbidden      CompleteProjectClaimForbiddenType = "auth.csrf_invalid"
 )
 
-// IsClaimNoPersonalTeam reports whether CompleteProjectClaimForbidden is ClaimNoPersonalTeam.
-func (s CompleteProjectClaimForbidden) IsClaimNoPersonalTeam() bool {
-	return s.Type == ClaimNoPersonalTeamCompleteProjectClaimForbidden
-}
-
-// IsClaimPersonalTeamNotActive reports whether CompleteProjectClaimForbidden is ClaimPersonalTeamNotActive.
-func (s CompleteProjectClaimForbidden) IsClaimPersonalTeamNotActive() bool {
-	return s.Type == ClaimPersonalTeamNotActiveCompleteProjectClaimForbidden
+// IsTeamPermissionDenied reports whether CompleteProjectClaimForbidden is TeamPermissionDenied.
+func (s CompleteProjectClaimForbidden) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedCompleteProjectClaimForbidden
 }
 
 // IsAuthCsrfInvalid reports whether CompleteProjectClaimForbidden is AuthCsrfInvalid.
@@ -21233,45 +21132,24 @@ func (s CompleteProjectClaimForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCompleteProjectClaimForbidden
 }
 
-// SetClaimNoPersonalTeam sets CompleteProjectClaimForbidden to ClaimNoPersonalTeam.
-func (s *CompleteProjectClaimForbidden) SetClaimNoPersonalTeam(v ClaimNoPersonalTeam) {
-	s.Type = ClaimNoPersonalTeamCompleteProjectClaimForbidden
-	s.ClaimNoPersonalTeam = v
+// SetTeamPermissionDenied sets CompleteProjectClaimForbidden to TeamPermissionDenied.
+func (s *CompleteProjectClaimForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedCompleteProjectClaimForbidden
+	s.TeamPermissionDenied = v
 }
 
-// GetClaimNoPersonalTeam returns ClaimNoPersonalTeam and true boolean if CompleteProjectClaimForbidden is ClaimNoPersonalTeam.
-func (s CompleteProjectClaimForbidden) GetClaimNoPersonalTeam() (v ClaimNoPersonalTeam, ok bool) {
-	if !s.IsClaimNoPersonalTeam() {
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if CompleteProjectClaimForbidden is TeamPermissionDenied.
+func (s CompleteProjectClaimForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
 		return v, false
 	}
-	return s.ClaimNoPersonalTeam, true
+	return s.TeamPermissionDenied, true
 }
 
-// NewClaimNoPersonalTeamCompleteProjectClaimForbidden returns new CompleteProjectClaimForbidden from ClaimNoPersonalTeam.
-func NewClaimNoPersonalTeamCompleteProjectClaimForbidden(v ClaimNoPersonalTeam) CompleteProjectClaimForbidden {
+// NewTeamPermissionDeniedCompleteProjectClaimForbidden returns new CompleteProjectClaimForbidden from TeamPermissionDenied.
+func NewTeamPermissionDeniedCompleteProjectClaimForbidden(v TeamPermissionDenied) CompleteProjectClaimForbidden {
 	var s CompleteProjectClaimForbidden
-	s.SetClaimNoPersonalTeam(v)
-	return s
-}
-
-// SetClaimPersonalTeamNotActive sets CompleteProjectClaimForbidden to ClaimPersonalTeamNotActive.
-func (s *CompleteProjectClaimForbidden) SetClaimPersonalTeamNotActive(v ClaimPersonalTeamNotActive) {
-	s.Type = ClaimPersonalTeamNotActiveCompleteProjectClaimForbidden
-	s.ClaimPersonalTeamNotActive = v
-}
-
-// GetClaimPersonalTeamNotActive returns ClaimPersonalTeamNotActive and true boolean if CompleteProjectClaimForbidden is ClaimPersonalTeamNotActive.
-func (s CompleteProjectClaimForbidden) GetClaimPersonalTeamNotActive() (v ClaimPersonalTeamNotActive, ok bool) {
-	if !s.IsClaimPersonalTeamNotActive() {
-		return v, false
-	}
-	return s.ClaimPersonalTeamNotActive, true
-}
-
-// NewClaimPersonalTeamNotActiveCompleteProjectClaimForbidden returns new CompleteProjectClaimForbidden from ClaimPersonalTeamNotActive.
-func NewClaimPersonalTeamNotActiveCompleteProjectClaimForbidden(v ClaimPersonalTeamNotActive) CompleteProjectClaimForbidden {
-	var s CompleteProjectClaimForbidden
-	s.SetClaimPersonalTeamNotActive(v)
+	s.SetTeamPermissionDenied(v)
 	return s
 }
 
@@ -31548,6 +31426,7 @@ type CreateProjectBadRequest struct {
 	OriginInvalid         OriginInvalid
 	OriginPrimaryNotExact OriginPrimaryNotExact
 	ProjNameInvalid       ProjNameInvalid
+	ProjTeamRequired      ProjTeamRequired
 	ReqInvalid            ReqInvalid
 }
 
@@ -31561,6 +31440,7 @@ const (
 	OriginInvalidCreateProjectBadRequest         CreateProjectBadRequestType = "origin.invalid"
 	OriginPrimaryNotExactCreateProjectBadRequest CreateProjectBadRequestType = "origin.primary_not_exact"
 	ProjNameInvalidCreateProjectBadRequest       CreateProjectBadRequestType = "proj.name_invalid"
+	ProjTeamRequiredCreateProjectBadRequest      CreateProjectBadRequestType = "proj.team_required"
 	ReqInvalidCreateProjectBadRequest            CreateProjectBadRequestType = "req.invalid"
 )
 
@@ -31587,6 +31467,11 @@ func (s CreateProjectBadRequest) IsOriginPrimaryNotExact() bool {
 // IsProjNameInvalid reports whether CreateProjectBadRequest is ProjNameInvalid.
 func (s CreateProjectBadRequest) IsProjNameInvalid() bool {
 	return s.Type == ProjNameInvalidCreateProjectBadRequest
+}
+
+// IsProjTeamRequired reports whether CreateProjectBadRequest is ProjTeamRequired.
+func (s CreateProjectBadRequest) IsProjTeamRequired() bool {
+	return s.Type == ProjTeamRequiredCreateProjectBadRequest
 }
 
 // IsReqInvalid reports whether CreateProjectBadRequest is ReqInvalid.
@@ -31696,6 +31581,27 @@ func (s CreateProjectBadRequest) GetProjNameInvalid() (v ProjNameInvalid, ok boo
 func NewProjNameInvalidCreateProjectBadRequest(v ProjNameInvalid) CreateProjectBadRequest {
 	var s CreateProjectBadRequest
 	s.SetProjNameInvalid(v)
+	return s
+}
+
+// SetProjTeamRequired sets CreateProjectBadRequest to ProjTeamRequired.
+func (s *CreateProjectBadRequest) SetProjTeamRequired(v ProjTeamRequired) {
+	s.Type = ProjTeamRequiredCreateProjectBadRequest
+	s.ProjTeamRequired = v
+}
+
+// GetProjTeamRequired returns ProjTeamRequired and true boolean if CreateProjectBadRequest is ProjTeamRequired.
+func (s CreateProjectBadRequest) GetProjTeamRequired() (v ProjTeamRequired, ok bool) {
+	if !s.IsProjTeamRequired() {
+		return v, false
+	}
+	return s.ProjTeamRequired, true
+}
+
+// NewProjTeamRequiredCreateProjectBadRequest returns new CreateProjectBadRequest from ProjTeamRequired.
+func NewProjTeamRequiredCreateProjectBadRequest(v ProjTeamRequired) CreateProjectBadRequest {
+	var s CreateProjectBadRequest
+	s.SetProjTeamRequired(v)
 	return s
 }
 
@@ -31938,10 +31844,10 @@ func (*CreateProjectConflict) createProjectRes() {}
 // CreateProjectForbidden represents sum type.
 type CreateProjectForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                       CreateProjectForbiddenType
-	AuthScopeInsufficient      AuthScopeInsufficient
-	ClaimNoPersonalTeam        ClaimNoPersonalTeam
-	ClaimPersonalTeamNotActive ClaimPersonalTeamNotActive
+	Type                  CreateProjectForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	TeamPermissionDenied  TeamPermissionDenied
 }
 
 // CreateProjectForbiddenType is oneOf type of CreateProjectForbidden.
@@ -31949,24 +31855,45 @@ type CreateProjectForbiddenType string
 
 // Possible values for CreateProjectForbiddenType.
 const (
-	AuthScopeInsufficientCreateProjectForbidden      CreateProjectForbiddenType = "auth.scope_insufficient"
-	ClaimNoPersonalTeamCreateProjectForbidden        CreateProjectForbiddenType = "claim.no_personal_team"
-	ClaimPersonalTeamNotActiveCreateProjectForbidden CreateProjectForbiddenType = "claim.personal_team_not_active"
+	AuthCsrfInvalidCreateProjectForbidden       CreateProjectForbiddenType = "auth.csrf_invalid"
+	AuthScopeInsufficientCreateProjectForbidden CreateProjectForbiddenType = "auth.scope_insufficient"
+	TeamPermissionDeniedCreateProjectForbidden  CreateProjectForbiddenType = "team.permission_denied"
 )
+
+// IsAuthCsrfInvalid reports whether CreateProjectForbidden is AuthCsrfInvalid.
+func (s CreateProjectForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateProjectForbidden
+}
 
 // IsAuthScopeInsufficient reports whether CreateProjectForbidden is AuthScopeInsufficient.
 func (s CreateProjectForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientCreateProjectForbidden
 }
 
-// IsClaimNoPersonalTeam reports whether CreateProjectForbidden is ClaimNoPersonalTeam.
-func (s CreateProjectForbidden) IsClaimNoPersonalTeam() bool {
-	return s.Type == ClaimNoPersonalTeamCreateProjectForbidden
+// IsTeamPermissionDenied reports whether CreateProjectForbidden is TeamPermissionDenied.
+func (s CreateProjectForbidden) IsTeamPermissionDenied() bool {
+	return s.Type == TeamPermissionDeniedCreateProjectForbidden
 }
 
-// IsClaimPersonalTeamNotActive reports whether CreateProjectForbidden is ClaimPersonalTeamNotActive.
-func (s CreateProjectForbidden) IsClaimPersonalTeamNotActive() bool {
-	return s.Type == ClaimPersonalTeamNotActiveCreateProjectForbidden
+// SetAuthCsrfInvalid sets CreateProjectForbidden to AuthCsrfInvalid.
+func (s *CreateProjectForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateProjectForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateProjectForbidden is AuthCsrfInvalid.
+func (s CreateProjectForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateProjectForbidden returns new CreateProjectForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateProjectForbidden(v AuthCsrfInvalid) CreateProjectForbidden {
+	var s CreateProjectForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets CreateProjectForbidden to AuthScopeInsufficient.
@@ -31990,45 +31917,24 @@ func NewAuthScopeInsufficientCreateProjectForbidden(v AuthScopeInsufficient) Cre
 	return s
 }
 
-// SetClaimNoPersonalTeam sets CreateProjectForbidden to ClaimNoPersonalTeam.
-func (s *CreateProjectForbidden) SetClaimNoPersonalTeam(v ClaimNoPersonalTeam) {
-	s.Type = ClaimNoPersonalTeamCreateProjectForbidden
-	s.ClaimNoPersonalTeam = v
+// SetTeamPermissionDenied sets CreateProjectForbidden to TeamPermissionDenied.
+func (s *CreateProjectForbidden) SetTeamPermissionDenied(v TeamPermissionDenied) {
+	s.Type = TeamPermissionDeniedCreateProjectForbidden
+	s.TeamPermissionDenied = v
 }
 
-// GetClaimNoPersonalTeam returns ClaimNoPersonalTeam and true boolean if CreateProjectForbidden is ClaimNoPersonalTeam.
-func (s CreateProjectForbidden) GetClaimNoPersonalTeam() (v ClaimNoPersonalTeam, ok bool) {
-	if !s.IsClaimNoPersonalTeam() {
+// GetTeamPermissionDenied returns TeamPermissionDenied and true boolean if CreateProjectForbidden is TeamPermissionDenied.
+func (s CreateProjectForbidden) GetTeamPermissionDenied() (v TeamPermissionDenied, ok bool) {
+	if !s.IsTeamPermissionDenied() {
 		return v, false
 	}
-	return s.ClaimNoPersonalTeam, true
+	return s.TeamPermissionDenied, true
 }
 
-// NewClaimNoPersonalTeamCreateProjectForbidden returns new CreateProjectForbidden from ClaimNoPersonalTeam.
-func NewClaimNoPersonalTeamCreateProjectForbidden(v ClaimNoPersonalTeam) CreateProjectForbidden {
+// NewTeamPermissionDeniedCreateProjectForbidden returns new CreateProjectForbidden from TeamPermissionDenied.
+func NewTeamPermissionDeniedCreateProjectForbidden(v TeamPermissionDenied) CreateProjectForbidden {
 	var s CreateProjectForbidden
-	s.SetClaimNoPersonalTeam(v)
-	return s
-}
-
-// SetClaimPersonalTeamNotActive sets CreateProjectForbidden to ClaimPersonalTeamNotActive.
-func (s *CreateProjectForbidden) SetClaimPersonalTeamNotActive(v ClaimPersonalTeamNotActive) {
-	s.Type = ClaimPersonalTeamNotActiveCreateProjectForbidden
-	s.ClaimPersonalTeamNotActive = v
-}
-
-// GetClaimPersonalTeamNotActive returns ClaimPersonalTeamNotActive and true boolean if CreateProjectForbidden is ClaimPersonalTeamNotActive.
-func (s CreateProjectForbidden) GetClaimPersonalTeamNotActive() (v ClaimPersonalTeamNotActive, ok bool) {
-	if !s.IsClaimPersonalTeamNotActive() {
-		return v, false
-	}
-	return s.ClaimPersonalTeamNotActive, true
-}
-
-// NewClaimPersonalTeamNotActiveCreateProjectForbidden returns new CreateProjectForbidden from ClaimPersonalTeamNotActive.
-func NewClaimPersonalTeamNotActiveCreateProjectForbidden(v ClaimPersonalTeamNotActive) CreateProjectForbidden {
-	var s CreateProjectForbidden
-	s.SetClaimPersonalTeamNotActive(v)
+	s.SetTeamPermissionDenied(v)
 	return s
 }
 
@@ -32221,6 +32127,9 @@ func (*CreateProjectInternalServerError) createProjectRes() {}
 type CreateProjectRequest struct {
 	// The name of the project.
 	Name string `json:"name"`
+	// The team that owns the project: a team of the platform project the signed-in person is an admin of.
+	// Required with a person's credential, and refused without one.
+	TeamID OptTeamID `json:"team_id"`
 	// The origins the project starts with. An omitted or empty list admits no origin except a loopback
 	// origin, which is admitted without a pattern.
 	Origins []ProjectOrigin `json:"origins"`
@@ -32232,6 +32141,11 @@ type CreateProjectRequest struct {
 // GetName returns the value of Name.
 func (s *CreateProjectRequest) GetName() string {
 	return s.Name
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *CreateProjectRequest) GetTeamID() OptTeamID {
+	return s.TeamID
 }
 
 // GetOrigins returns the value of Origins.
@@ -32247,6 +32161,11 @@ func (s *CreateProjectRequest) GetSeedDefaults() OptBool {
 // SetName sets the value of Name.
 func (s *CreateProjectRequest) SetName(val string) {
 	s.Name = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *CreateProjectRequest) SetTeamID(val OptTeamID) {
+	s.TeamID = val
 }
 
 // SetOrigins sets the value of Origins.
@@ -32274,8 +32193,8 @@ type CreateProjectResponse struct {
 	Origins []ProjectOrigin `json:"origins"`
 	// The time when the project was created.
 	CreatedAt time.Time `json:"created_at"`
-	// The team that owns the project: the personal team of the person whose token created it. Absent when
-	// the request carried no credential, since such a project has no owning team until it is claimed.
+	// The team that owns the project: the one the request named. Absent when the request carried no
+	// credential, since such a project has no owning team until it is claimed.
 	TeamID OptTeamID `json:"team_id"`
 }
 
@@ -36676,8 +36595,8 @@ func (*CreateTeamBadRequest) createTeamRes()         {}
 // CreateTeamConflict represents sum type.
 type CreateTeamConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type              CreateTeamConflictType
-	TeamAlreadyExists TeamAlreadyExists
+	Type         CreateTeamConflictType
+	TeamNotFirst TeamNotFirst
 }
 
 // CreateTeamConflictType is oneOf type of CreateTeamConflict.
@@ -36685,32 +36604,30 @@ type CreateTeamConflictType string
 
 // Possible values for CreateTeamConflictType.
 const (
-	TeamAlreadyExistsCreateTeamConflict CreateTeamConflictType = "team.already_exists"
+	TeamNotFirstCreateTeamConflict CreateTeamConflictType = "team.not_first"
 )
 
-// IsTeamAlreadyExists reports whether CreateTeamConflict is TeamAlreadyExists.
-func (s CreateTeamConflict) IsTeamAlreadyExists() bool {
-	return s.Type == TeamAlreadyExistsCreateTeamConflict
+// IsTeamNotFirst reports whether CreateTeamConflict is TeamNotFirst.
+func (s CreateTeamConflict) IsTeamNotFirst() bool { return s.Type == TeamNotFirstCreateTeamConflict }
+
+// SetTeamNotFirst sets CreateTeamConflict to TeamNotFirst.
+func (s *CreateTeamConflict) SetTeamNotFirst(v TeamNotFirst) {
+	s.Type = TeamNotFirstCreateTeamConflict
+	s.TeamNotFirst = v
 }
 
-// SetTeamAlreadyExists sets CreateTeamConflict to TeamAlreadyExists.
-func (s *CreateTeamConflict) SetTeamAlreadyExists(v TeamAlreadyExists) {
-	s.Type = TeamAlreadyExistsCreateTeamConflict
-	s.TeamAlreadyExists = v
-}
-
-// GetTeamAlreadyExists returns TeamAlreadyExists and true boolean if CreateTeamConflict is TeamAlreadyExists.
-func (s CreateTeamConflict) GetTeamAlreadyExists() (v TeamAlreadyExists, ok bool) {
-	if !s.IsTeamAlreadyExists() {
+// GetTeamNotFirst returns TeamNotFirst and true boolean if CreateTeamConflict is TeamNotFirst.
+func (s CreateTeamConflict) GetTeamNotFirst() (v TeamNotFirst, ok bool) {
+	if !s.IsTeamNotFirst() {
 		return v, false
 	}
-	return s.TeamAlreadyExists, true
+	return s.TeamNotFirst, true
 }
 
-// NewTeamAlreadyExistsCreateTeamConflict returns new CreateTeamConflict from TeamAlreadyExists.
-func NewTeamAlreadyExistsCreateTeamConflict(v TeamAlreadyExists) CreateTeamConflict {
+// NewTeamNotFirstCreateTeamConflict returns new CreateTeamConflict from TeamNotFirst.
+func NewTeamNotFirstCreateTeamConflict(v TeamNotFirst) CreateTeamConflict {
 	var s CreateTeamConflict
-	s.SetTeamAlreadyExists(v)
+	s.SetTeamNotFirst(v)
 	return s
 }
 
@@ -37252,8 +37169,11 @@ func (*CreateTeamNotFound) createTeamRes()         {}
 
 // Ref: #
 type CreateTeamRequest struct {
-	// The name of the team. Must be unique within the project, ignoring case.
+	// The name of the team.
 	Name string `json:"name"`
+	// Create the team only when the signed-in person has never been on a team of the platform project. It
+	// is what makes a sign-up run once, however many times or tabs it is started in.
+	OnlyIfNone OptBool `json:"only_if_none"`
 }
 
 // GetName returns the value of Name.
@@ -37261,9 +37181,19 @@ func (s *CreateTeamRequest) GetName() string {
 	return s.Name
 }
 
+// GetOnlyIfNone returns the value of OnlyIfNone.
+func (s *CreateTeamRequest) GetOnlyIfNone() OptBool {
+	return s.OnlyIfNone
+}
+
 // SetName sets the value of Name.
 func (s *CreateTeamRequest) SetName(val string) {
 	s.Name = val
+}
+
+// SetOnlyIfNone sets the value of OnlyIfNone.
+func (s *CreateTeamRequest) SetOnlyIfNone(val OptBool) {
+	s.OnlyIfNone = val
 }
 
 // CreateUserBadRequest represents sum type.
@@ -75173,98 +75103,6 @@ func (o OptClaimCompletedEventDelegationType) Or(d ClaimCompletedEventDelegation
 	return d
 }
 
-// NewOptClaimNoPersonalTeamDetails returns new OptClaimNoPersonalTeamDetails with value set to v.
-func NewOptClaimNoPersonalTeamDetails(v ClaimNoPersonalTeamDetails) OptClaimNoPersonalTeamDetails {
-	return OptClaimNoPersonalTeamDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptClaimNoPersonalTeamDetails is optional ClaimNoPersonalTeamDetails.
-type OptClaimNoPersonalTeamDetails struct {
-	Value ClaimNoPersonalTeamDetails
-	Set   bool
-}
-
-// IsSet returns true if OptClaimNoPersonalTeamDetails was set.
-func (o OptClaimNoPersonalTeamDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptClaimNoPersonalTeamDetails) Reset() {
-	var v ClaimNoPersonalTeamDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptClaimNoPersonalTeamDetails) SetTo(v ClaimNoPersonalTeamDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptClaimNoPersonalTeamDetails) Get() (v ClaimNoPersonalTeamDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptClaimNoPersonalTeamDetails) Or(d ClaimNoPersonalTeamDetails) ClaimNoPersonalTeamDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptClaimPersonalTeamNotActiveDetails returns new OptClaimPersonalTeamNotActiveDetails with value set to v.
-func NewOptClaimPersonalTeamNotActiveDetails(v ClaimPersonalTeamNotActiveDetails) OptClaimPersonalTeamNotActiveDetails {
-	return OptClaimPersonalTeamNotActiveDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptClaimPersonalTeamNotActiveDetails is optional ClaimPersonalTeamNotActiveDetails.
-type OptClaimPersonalTeamNotActiveDetails struct {
-	Value ClaimPersonalTeamNotActiveDetails
-	Set   bool
-}
-
-// IsSet returns true if OptClaimPersonalTeamNotActiveDetails was set.
-func (o OptClaimPersonalTeamNotActiveDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptClaimPersonalTeamNotActiveDetails) Reset() {
-	var v ClaimPersonalTeamNotActiveDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptClaimPersonalTeamNotActiveDetails) SetTo(v ClaimPersonalTeamNotActiveDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptClaimPersonalTeamNotActiveDetails) Get() (v ClaimPersonalTeamNotActiveDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptClaimPersonalTeamNotActiveDetails) Or(d ClaimPersonalTeamNotActiveDetails) ClaimPersonalTeamNotActiveDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptCompletedFactorPayload returns new OptCompletedFactorPayload with value set to v.
 func NewOptCompletedFactorPayload(v CompletedFactorPayload) OptCompletedFactorPayload {
 	return OptCompletedFactorPayload{
@@ -90441,6 +90279,52 @@ func (o OptProjPreviewNotLiveDetails) Or(d ProjPreviewNotLiveDetails) ProjPrevie
 	return d
 }
 
+// NewOptProjTeamRequiredDetails returns new OptProjTeamRequiredDetails with value set to v.
+func NewOptProjTeamRequiredDetails(v ProjTeamRequiredDetails) OptProjTeamRequiredDetails {
+	return OptProjTeamRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjTeamRequiredDetails is optional ProjTeamRequiredDetails.
+type OptProjTeamRequiredDetails struct {
+	Value ProjTeamRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjTeamRequiredDetails was set.
+func (o OptProjTeamRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjTeamRequiredDetails) Reset() {
+	var v ProjTeamRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjTeamRequiredDetails) SetTo(v ProjTeamRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjTeamRequiredDetails) Get() (v ProjTeamRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjTeamRequiredDetails) Or(d ProjTeamRequiredDetails) ProjTeamRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProjectCreatedEventDelegationType returns new OptProjectCreatedEventDelegationType with value set to v.
 func NewOptProjectCreatedEventDelegationType(v ProjectCreatedEventDelegationType) OptProjectCreatedEventDelegationType {
 	return OptProjectCreatedEventDelegationType{
@@ -94167,52 +94051,6 @@ func (o OptString) Or(d string) string {
 	return d
 }
 
-// NewOptTeamAlreadyExistsDetails returns new OptTeamAlreadyExistsDetails with value set to v.
-func NewOptTeamAlreadyExistsDetails(v TeamAlreadyExistsDetails) OptTeamAlreadyExistsDetails {
-	return OptTeamAlreadyExistsDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTeamAlreadyExistsDetails is optional TeamAlreadyExistsDetails.
-type OptTeamAlreadyExistsDetails struct {
-	Value TeamAlreadyExistsDetails
-	Set   bool
-}
-
-// IsSet returns true if OptTeamAlreadyExistsDetails was set.
-func (o OptTeamAlreadyExistsDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTeamAlreadyExistsDetails) Reset() {
-	var v TeamAlreadyExistsDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTeamAlreadyExistsDetails) SetTo(v TeamAlreadyExistsDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTeamAlreadyExistsDetails) Get() (v TeamAlreadyExistsDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTeamAlreadyExistsDetails) Or(d TeamAlreadyExistsDetails) TeamAlreadyExistsDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptTeamCreatedEventDelegationType returns new OptTeamCreatedEventDelegationType with value set to v.
 func NewOptTeamCreatedEventDelegationType(v TeamCreatedEventDelegationType) OptTeamCreatedEventDelegationType {
 	return OptTeamCreatedEventDelegationType{
@@ -94575,6 +94413,52 @@ func (o OptTeamNameInvalidDetails) Get() (v TeamNameInvalidDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTeamNameInvalidDetails) Or(d TeamNameInvalidDetails) TeamNameInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamNotFirstDetails returns new OptTeamNotFirstDetails with value set to v.
+func NewOptTeamNotFirstDetails(v TeamNotFirstDetails) OptTeamNotFirstDetails {
+	return OptTeamNotFirstDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamNotFirstDetails is optional TeamNotFirstDetails.
+type OptTeamNotFirstDetails struct {
+	Value TeamNotFirstDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamNotFirstDetails was set.
+func (o OptTeamNotFirstDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamNotFirstDetails) Reset() {
+	var v TeamNotFirstDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamNotFirstDetails) SetTo(v TeamNotFirstDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamNotFirstDetails) Get() (v TeamNotFirstDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamNotFirstDetails) Or(d TeamNotFirstDetails) TeamNotFirstDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -104193,6 +104077,59 @@ func (s *ProjPreviewNotLive) SetDetails(val OptProjPreviewNotLiveDetails) {
 type ProjPreviewNotLiveDetails map[string]jx.Raw
 
 func (s *ProjPreviewNotLiveDetails) init() ProjPreviewNotLiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ProjTeamRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjTeamRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjTeamRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjTeamRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjTeamRequired) GetDetails() OptProjTeamRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjTeamRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjTeamRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjTeamRequired) SetDetails(val OptProjTeamRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjTeamRequiredDetails map[string]jx.Raw
+
+func (s *ProjTeamRequiredDetails) init() ProjTeamRequiredDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -128895,59 +128832,6 @@ func (*SubmitPlatformFlowStepBadRequestHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
-type TeamAlreadyExists struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptTeamAlreadyExistsDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *TeamAlreadyExists) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *TeamAlreadyExists) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *TeamAlreadyExists) GetDetails() OptTeamAlreadyExistsDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *TeamAlreadyExists) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *TeamAlreadyExists) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *TeamAlreadyExists) SetDetails(val OptTeamAlreadyExistsDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type TeamAlreadyExistsDetails map[string]jx.Raw
-
-func (s *TeamAlreadyExistsDetails) init() TeamAlreadyExistsDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type TeamCreatedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -129930,8 +129814,8 @@ func (s *TeamDeactivatedEventDelegationType) UnmarshalText(data []byte) error {
 
 // Field to filter or sort teams by.
 //
-// Team names are unique per project case-insensitively, so `name` is matched case-insensitively by
-// `equals` as well as by `contains`.
+// `name` is matched case-insensitively, by `equals` as well as by `contains`. Several teams of a
+// project can have the same name.
 // Ref: #
 type TeamFilterField string
 
@@ -130042,8 +129926,8 @@ func (s *TeamLastAdminDetails) init() TeamLastAdminDetails {
 type TeamLocator struct {
 	// Platform-homed team id (`team_<opaque>`). The team must be active.
 	TeamID OptTeamID `json:"team_id"`
-	// Team name, unique per project case-insensitively. Looked up in the platform project. The team must
-	// be active.
+	// Team name, matched case-insensitively. Looked up in the platform project. Exactly one active team
+	// must have it, so name the team by its id when several do.
 	Name OptString `json:"name"`
 }
 
@@ -130866,6 +130750,59 @@ func (s *TeamNameInvalid) SetDetails(val OptTeamNameInvalidDetails) {
 type TeamNameInvalidDetails map[string]jx.Raw
 
 func (s *TeamNameInvalidDetails) init() TeamNameInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TeamNotFirst struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamNotFirstDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamNotFirst) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamNotFirst) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamNotFirst) GetDetails() OptTeamNotFirstDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamNotFirst) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamNotFirst) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamNotFirst) SetDetails(val OptTeamNotFirstDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamNotFirstDetails map[string]jx.Raw
+
+func (s *TeamNotFirstDetails) init() TeamNotFirstDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -133653,50 +133590,6 @@ func NewTeamNameInvalidUpdateTeamBadRequest(v TeamNameInvalid) UpdateTeamBadRequ
 func (*UpdateTeamBadRequest) updatePlatformTeamRes() {}
 func (*UpdateTeamBadRequest) updateTeamRes()         {}
 
-// UpdateTeamConflict represents sum type.
-type UpdateTeamConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type              UpdateTeamConflictType
-	TeamAlreadyExists TeamAlreadyExists
-}
-
-// UpdateTeamConflictType is oneOf type of UpdateTeamConflict.
-type UpdateTeamConflictType string
-
-// Possible values for UpdateTeamConflictType.
-const (
-	TeamAlreadyExistsUpdateTeamConflict UpdateTeamConflictType = "team.already_exists"
-)
-
-// IsTeamAlreadyExists reports whether UpdateTeamConflict is TeamAlreadyExists.
-func (s UpdateTeamConflict) IsTeamAlreadyExists() bool {
-	return s.Type == TeamAlreadyExistsUpdateTeamConflict
-}
-
-// SetTeamAlreadyExists sets UpdateTeamConflict to TeamAlreadyExists.
-func (s *UpdateTeamConflict) SetTeamAlreadyExists(v TeamAlreadyExists) {
-	s.Type = TeamAlreadyExistsUpdateTeamConflict
-	s.TeamAlreadyExists = v
-}
-
-// GetTeamAlreadyExists returns TeamAlreadyExists and true boolean if UpdateTeamConflict is TeamAlreadyExists.
-func (s UpdateTeamConflict) GetTeamAlreadyExists() (v TeamAlreadyExists, ok bool) {
-	if !s.IsTeamAlreadyExists() {
-		return v, false
-	}
-	return s.TeamAlreadyExists, true
-}
-
-// NewTeamAlreadyExistsUpdateTeamConflict returns new UpdateTeamConflict from TeamAlreadyExists.
-func NewTeamAlreadyExistsUpdateTeamConflict(v TeamAlreadyExists) UpdateTeamConflict {
-	var s UpdateTeamConflict
-	s.SetTeamAlreadyExists(v)
-	return s
-}
-
-func (*UpdateTeamConflict) updatePlatformTeamRes() {}
-func (*UpdateTeamConflict) updateTeamRes()         {}
-
 // UpdateTeamForbidden represents sum type.
 type UpdateTeamForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -133899,7 +133792,7 @@ func (*UpdateTeamNotFound) updateTeamRes()         {}
 
 // Ref: #
 type UpdateTeamRequest struct {
-	// The new name of the team. Must be unique within the project, ignoring case.
+	// The new name of the team.
 	Name OptString `json:"name"`
 }
 
@@ -138627,10 +138520,6 @@ type UserTeam struct {
 	Name string `json:"name"`
 	// The user's participation state on this team. Memberships the user was removed from are not returned.
 	MembershipStatus UserTeamMembershipStatus `json:"membership_status"`
-	// Whether the team is the user's personal team: the team their first sign-in made for them, which
-	// holds what they create and claim. Only a platform admin adds anyone else to it. It holds whatever
-	// the membership's status.
-	Personal bool `json:"personal"`
 	// The role the user holds on this team, absent when they hold none. It is reported whatever the
 	// membership's status, so a client deciding what the user may do on the team also checks
 	// `membership_status`. Only the team lists (`listUserTeams`, `listMyTeams`) carry it; the teams a user
@@ -138655,11 +138544,6 @@ func (s *UserTeam) GetName() string {
 // GetMembershipStatus returns the value of MembershipStatus.
 func (s *UserTeam) GetMembershipStatus() UserTeamMembershipStatus {
 	return s.MembershipStatus
-}
-
-// GetPersonal returns the value of Personal.
-func (s *UserTeam) GetPersonal() bool {
-	return s.Personal
 }
 
 // GetRole returns the value of Role.
@@ -138690,11 +138574,6 @@ func (s *UserTeam) SetName(val string) {
 // SetMembershipStatus sets the value of MembershipStatus.
 func (s *UserTeam) SetMembershipStatus(val UserTeamMembershipStatus) {
 	s.MembershipStatus = val
-}
-
-// SetPersonal sets the value of Personal.
-func (s *UserTeam) SetPersonal(val bool) {
-	s.Personal = val
 }
 
 // SetRole sets the value of Role.

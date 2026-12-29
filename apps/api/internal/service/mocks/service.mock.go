@@ -287,44 +287,6 @@ func (c *MockAllStatementsAddAuthAttemptFactorCall) DoAndReturn(f func(context.C
 	return c
 }
 
-// AdoptPersonalTeam mocks base method.
-func (m *MockAllStatements) AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AdoptPersonalTeam", ctx, projectID, userID, teamName)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// AdoptPersonalTeam indicates an expected call of AdoptPersonalTeam.
-func (mr *MockAllStatementsMockRecorder) AdoptPersonalTeam(ctx, projectID, userID, teamName any) *MockAllStatementsAdoptPersonalTeamCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AdoptPersonalTeam", reflect.TypeOf((*MockAllStatements)(nil).AdoptPersonalTeam), ctx, projectID, userID, teamName)
-	return &MockAllStatementsAdoptPersonalTeamCall{Call: call}
-}
-
-// MockAllStatementsAdoptPersonalTeamCall wrap *gomock.Call
-type MockAllStatementsAdoptPersonalTeamCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsAdoptPersonalTeamCall) Return(arg0 error) *MockAllStatementsAdoptPersonalTeamCall {
-	c.Call = c.Call.Return(arg0)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsAdoptPersonalTeamCall) Do(f func(context.Context, string, string, string) error) *MockAllStatementsAdoptPersonalTeamCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsAdoptPersonalTeamCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsAdoptPersonalTeamCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // AuthAttemptChallengeFailed mocks base method.
 func (m *MockAllStatements) AuthAttemptChallengeFailed(ctx context.Context, projectID, authAttemptID string, challenge domain.AuthChallenge) error {
 	m.ctrl.T.Helper()
@@ -5189,84 +5151,6 @@ func (c *MockAllStatementsGetOriginCall) DoAndReturn(f func(context.Context, dat
 	return c
 }
 
-// GetPersonalTeamForUser mocks base method.
-func (m *MockAllStatements) GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetPersonalTeamForUser", ctx, projectID, userID)
-	ret0, _ := ret[0].(*domain.Team)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetPersonalTeamForUser indicates an expected call of GetPersonalTeamForUser.
-func (mr *MockAllStatementsMockRecorder) GetPersonalTeamForUser(ctx, projectID, userID any) *MockAllStatementsGetPersonalTeamForUserCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPersonalTeamForUser", reflect.TypeOf((*MockAllStatements)(nil).GetPersonalTeamForUser), ctx, projectID, userID)
-	return &MockAllStatementsGetPersonalTeamForUserCall{Call: call}
-}
-
-// MockAllStatementsGetPersonalTeamForUserCall wrap *gomock.Call
-type MockAllStatementsGetPersonalTeamForUserCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsGetPersonalTeamForUserCall) Return(arg0 *domain.Team, arg1 error) *MockAllStatementsGetPersonalTeamForUserCall {
-	c.Call = c.Call.Return(arg0, arg1)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsGetPersonalTeamForUserCall) Do(f func(context.Context, string, string) (*domain.Team, error)) *MockAllStatementsGetPersonalTeamForUserCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsGetPersonalTeamForUserCall) DoAndReturn(f func(context.Context, string, string) (*domain.Team, error)) *MockAllStatementsGetPersonalTeamForUserCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
-// GetPersonalTeamMembership mocks base method.
-func (m *MockAllStatements) GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetPersonalTeamMembership", ctx, projectID, userID)
-	ret0, _ := ret[0].(*domain.TeamMembership)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetPersonalTeamMembership indicates an expected call of GetPersonalTeamMembership.
-func (mr *MockAllStatementsMockRecorder) GetPersonalTeamMembership(ctx, projectID, userID any) *MockAllStatementsGetPersonalTeamMembershipCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPersonalTeamMembership", reflect.TypeOf((*MockAllStatements)(nil).GetPersonalTeamMembership), ctx, projectID, userID)
-	return &MockAllStatementsGetPersonalTeamMembershipCall{Call: call}
-}
-
-// MockAllStatementsGetPersonalTeamMembershipCall wrap *gomock.Call
-type MockAllStatementsGetPersonalTeamMembershipCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsGetPersonalTeamMembershipCall) Return(arg0 *domain.TeamMembership, arg1 error) *MockAllStatementsGetPersonalTeamMembershipCall {
-	c.Call = c.Call.Return(arg0, arg1)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsGetPersonalTeamMembershipCall) Do(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockAllStatementsGetPersonalTeamMembershipCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsGetPersonalTeamMembershipCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockAllStatementsGetPersonalTeamMembershipCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // GetPolicy mocks base method.
 func (m *MockAllStatements) GetPolicy(ctx context.Context, filter database.Filter[domain.PolicyField]) (*domain.Policy, error) {
 	m.ctrl.T.Helper()
@@ -9929,44 +9813,6 @@ func (c *MockAllStatementsRedeemAuthRequestCodeCall) Do(f func(context.Context, 
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsRedeemAuthRequestCodeCall) DoAndReturn(f func(context.Context, string, domain.Hashed) (*domain.AuthRequest, error)) *MockAllStatementsRedeemAuthRequestCodeCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
-// ReleasePersonalTeam mocks base method.
-func (m *MockAllStatements) ReleasePersonalTeam(ctx context.Context, projectID, userID string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ReleasePersonalTeam", ctx, projectID, userID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// ReleasePersonalTeam indicates an expected call of ReleasePersonalTeam.
-func (mr *MockAllStatementsMockRecorder) ReleasePersonalTeam(ctx, projectID, userID any) *MockAllStatementsReleasePersonalTeamCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleasePersonalTeam", reflect.TypeOf((*MockAllStatements)(nil).ReleasePersonalTeam), ctx, projectID, userID)
-	return &MockAllStatementsReleasePersonalTeamCall{Call: call}
-}
-
-// MockAllStatementsReleasePersonalTeamCall wrap *gomock.Call
-type MockAllStatementsReleasePersonalTeamCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsReleasePersonalTeamCall) Return(arg0 error) *MockAllStatementsReleasePersonalTeamCall {
-	c.Call = c.Call.Return(arg0)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsReleasePersonalTeamCall) Do(f func(context.Context, string, string) error) *MockAllStatementsReleasePersonalTeamCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsReleasePersonalTeamCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsReleasePersonalTeamCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -17398,44 +17244,6 @@ func (m *MockClaimStatements) EXPECT() *MockClaimStatementsMockRecorder {
 	return m.recorder
 }
 
-// AdoptPersonalTeam mocks base method.
-func (m *MockClaimStatements) AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AdoptPersonalTeam", ctx, projectID, userID, teamName)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// AdoptPersonalTeam indicates an expected call of AdoptPersonalTeam.
-func (mr *MockClaimStatementsMockRecorder) AdoptPersonalTeam(ctx, projectID, userID, teamName any) *MockClaimStatementsAdoptPersonalTeamCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AdoptPersonalTeam", reflect.TypeOf((*MockClaimStatements)(nil).AdoptPersonalTeam), ctx, projectID, userID, teamName)
-	return &MockClaimStatementsAdoptPersonalTeamCall{Call: call}
-}
-
-// MockClaimStatementsAdoptPersonalTeamCall wrap *gomock.Call
-type MockClaimStatementsAdoptPersonalTeamCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockClaimStatementsAdoptPersonalTeamCall) Return(arg0 error) *MockClaimStatementsAdoptPersonalTeamCall {
-	c.Call = c.Call.Return(arg0)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockClaimStatementsAdoptPersonalTeamCall) Do(f func(context.Context, string, string, string) error) *MockClaimStatementsAdoptPersonalTeamCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimStatementsAdoptPersonalTeamCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockClaimStatementsAdoptPersonalTeamCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // CreateChallenge mocks base method.
 func (m *MockClaimStatements) CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error {
 	m.ctrl.T.Helper()
@@ -17513,84 +17321,6 @@ func (c *MockClaimStatementsGetChallengeByIDCall) DoAndReturn(f func(context.Con
 	return c
 }
 
-// GetPersonalTeamForUser mocks base method.
-func (m *MockClaimStatements) GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetPersonalTeamForUser", ctx, projectID, userID)
-	ret0, _ := ret[0].(*domain.Team)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetPersonalTeamForUser indicates an expected call of GetPersonalTeamForUser.
-func (mr *MockClaimStatementsMockRecorder) GetPersonalTeamForUser(ctx, projectID, userID any) *MockClaimStatementsGetPersonalTeamForUserCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPersonalTeamForUser", reflect.TypeOf((*MockClaimStatements)(nil).GetPersonalTeamForUser), ctx, projectID, userID)
-	return &MockClaimStatementsGetPersonalTeamForUserCall{Call: call}
-}
-
-// MockClaimStatementsGetPersonalTeamForUserCall wrap *gomock.Call
-type MockClaimStatementsGetPersonalTeamForUserCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockClaimStatementsGetPersonalTeamForUserCall) Return(arg0 *domain.Team, arg1 error) *MockClaimStatementsGetPersonalTeamForUserCall {
-	c.Call = c.Call.Return(arg0, arg1)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockClaimStatementsGetPersonalTeamForUserCall) Do(f func(context.Context, string, string) (*domain.Team, error)) *MockClaimStatementsGetPersonalTeamForUserCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimStatementsGetPersonalTeamForUserCall) DoAndReturn(f func(context.Context, string, string) (*domain.Team, error)) *MockClaimStatementsGetPersonalTeamForUserCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
-// GetPersonalTeamMembership mocks base method.
-func (m *MockClaimStatements) GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetPersonalTeamMembership", ctx, projectID, userID)
-	ret0, _ := ret[0].(*domain.TeamMembership)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetPersonalTeamMembership indicates an expected call of GetPersonalTeamMembership.
-func (mr *MockClaimStatementsMockRecorder) GetPersonalTeamMembership(ctx, projectID, userID any) *MockClaimStatementsGetPersonalTeamMembershipCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPersonalTeamMembership", reflect.TypeOf((*MockClaimStatements)(nil).GetPersonalTeamMembership), ctx, projectID, userID)
-	return &MockClaimStatementsGetPersonalTeamMembershipCall{Call: call}
-}
-
-// MockClaimStatementsGetPersonalTeamMembershipCall wrap *gomock.Call
-type MockClaimStatementsGetPersonalTeamMembershipCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockClaimStatementsGetPersonalTeamMembershipCall) Return(arg0 *domain.TeamMembership, arg1 error) *MockClaimStatementsGetPersonalTeamMembershipCall {
-	c.Call = c.Call.Return(arg0, arg1)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockClaimStatementsGetPersonalTeamMembershipCall) Do(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockClaimStatementsGetPersonalTeamMembershipCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimStatementsGetPersonalTeamMembershipCall) DoAndReturn(f func(context.Context, string, string) (*domain.TeamMembership, error)) *MockClaimStatementsGetPersonalTeamMembershipCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // IsStatements mocks base method.
 func (m *MockClaimStatements) IsStatements() {
 	m.ctrl.T.Helper()
@@ -17661,44 +17391,6 @@ func (c *MockClaimStatementsMarkChallengeCompletedCall) Do(f func(context.Contex
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockClaimStatementsMarkChallengeCompletedCall) DoAndReturn(f func(context.Context, string, string) error) *MockClaimStatementsMarkChallengeCompletedCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
-// ReleasePersonalTeam mocks base method.
-func (m *MockClaimStatements) ReleasePersonalTeam(ctx context.Context, projectID, userID string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ReleasePersonalTeam", ctx, projectID, userID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// ReleasePersonalTeam indicates an expected call of ReleasePersonalTeam.
-func (mr *MockClaimStatementsMockRecorder) ReleasePersonalTeam(ctx, projectID, userID any) *MockClaimStatementsReleasePersonalTeamCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleasePersonalTeam", reflect.TypeOf((*MockClaimStatements)(nil).ReleasePersonalTeam), ctx, projectID, userID)
-	return &MockClaimStatementsReleasePersonalTeamCall{Call: call}
-}
-
-// MockClaimStatementsReleasePersonalTeamCall wrap *gomock.Call
-type MockClaimStatementsReleasePersonalTeamCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockClaimStatementsReleasePersonalTeamCall) Return(arg0 error) *MockClaimStatementsReleasePersonalTeamCall {
-	c.Call = c.Call.Return(arg0)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockClaimStatementsReleasePersonalTeamCall) Do(f func(context.Context, string, string) error) *MockClaimStatementsReleasePersonalTeamCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimStatementsReleasePersonalTeamCall) DoAndReturn(f func(context.Context, string, string) error) *MockClaimStatementsReleasePersonalTeamCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -21394,18 +21086,18 @@ func (m *MockClaimService) EXPECT() *MockClaimServiceMockRecorder {
 }
 
 // Complete mocks base method.
-func (m *MockClaimService) Complete(ctx context.Context, projectID, challengeID, userID string) (*service.ClaimCompleteResult, error) {
+func (m *MockClaimService) Complete(ctx context.Context, projectID, challengeID, teamID, userID string) (*service.ClaimCompleteResult, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Complete", ctx, projectID, challengeID, userID)
+	ret := m.ctrl.Call(m, "Complete", ctx, projectID, challengeID, teamID, userID)
 	ret0, _ := ret[0].(*service.ClaimCompleteResult)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Complete indicates an expected call of Complete.
-func (mr *MockClaimServiceMockRecorder) Complete(ctx, projectID, challengeID, userID any) *MockClaimServiceCompleteCall {
+func (mr *MockClaimServiceMockRecorder) Complete(ctx, projectID, challengeID, teamID, userID any) *MockClaimServiceCompleteCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Complete", reflect.TypeOf((*MockClaimService)(nil).Complete), ctx, projectID, challengeID, userID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Complete", reflect.TypeOf((*MockClaimService)(nil).Complete), ctx, projectID, challengeID, teamID, userID)
 	return &MockClaimServiceCompleteCall{Call: call}
 }
 
@@ -21421,13 +21113,13 @@ func (c *MockClaimServiceCompleteCall) Return(arg0 *service.ClaimCompleteResult,
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockClaimServiceCompleteCall) Do(f func(context.Context, string, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceCompleteCall {
+func (c *MockClaimServiceCompleteCall) Do(f func(context.Context, string, string, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceCompleteCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimServiceCompleteCall) DoAndReturn(f func(context.Context, string, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceCompleteCall {
+func (c *MockClaimServiceCompleteCall) DoAndReturn(f func(context.Context, string, string, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceCompleteCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -21652,18 +21344,18 @@ func (c *MockProjectServiceCreateCall) DoAndReturn(f func(context.Context, strin
 }
 
 // CreateOwned mocks base method.
-func (m *MockProjectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error) {
+func (m *MockProjectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, teamID, userID string) (*domain.Project, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateOwned", ctx, name, origins, seedDefaults, platformProjectID, userID)
+	ret := m.ctrl.Call(m, "CreateOwned", ctx, name, origins, seedDefaults, platformProjectID, teamID, userID)
 	ret0, _ := ret[0].(*domain.Project)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CreateOwned indicates an expected call of CreateOwned.
-func (mr *MockProjectServiceMockRecorder) CreateOwned(ctx, name, origins, seedDefaults, platformProjectID, userID any) *MockProjectServiceCreateOwnedCall {
+func (mr *MockProjectServiceMockRecorder) CreateOwned(ctx, name, origins, seedDefaults, platformProjectID, teamID, userID any) *MockProjectServiceCreateOwnedCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOwned", reflect.TypeOf((*MockProjectService)(nil).CreateOwned), ctx, name, origins, seedDefaults, platformProjectID, userID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOwned", reflect.TypeOf((*MockProjectService)(nil).CreateOwned), ctx, name, origins, seedDefaults, platformProjectID, teamID, userID)
 	return &MockProjectServiceCreateOwnedCall{Call: call}
 }
 
@@ -21679,13 +21371,13 @@ func (c *MockProjectServiceCreateOwnedCall) Return(arg0 *domain.Project, arg1 er
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockProjectServiceCreateOwnedCall) Do(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+func (c *MockProjectServiceCreateOwnedCall) Do(f func(context.Context, string, []domain.Origin, bool, string, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockProjectServiceCreateOwnedCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+func (c *MockProjectServiceCreateOwnedCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

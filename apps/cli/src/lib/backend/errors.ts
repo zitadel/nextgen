@@ -22,6 +22,7 @@ export type BackendReason =
   | "backend-preview-unset"
   | "backend-release-revoked"
   | "backend-schema-unnamed"
+  | "backend-team-ambiguous"
   | "backend-team-unnamed"
   | "backend-user-ambiguous"
   | "backend-user-too-long"

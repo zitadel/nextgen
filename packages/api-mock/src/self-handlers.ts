@@ -238,7 +238,6 @@ function seedStore(session: GetMySession200, userId: string): SelfStore {
         id: "team_mock_research",
         name: "Research",
         membership_status: "active",
-        personal: false,
         role: "editor",
         created_at: shift(created, -15),
         updated_at: shift(created, -15),

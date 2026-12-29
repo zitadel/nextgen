@@ -41,13 +41,14 @@ type ProjectService interface {
 	CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
 
 	// CreateOwned is Create for a person (ADR 094 §5, ADR 054 §7): the
-	// project is owned from the start by the personal team userID has in
-	// platformProjectID, attached as a claim attaches it and in the same
+	// project is owned from the start by teamID, a team of platformProjectID
+	// userID is the admin of, attached as a claim attaches it and in the same
 	// transaction, so no project of theirs is ever unowned. The returned
 	// project's OwningTeamID names that team.
-	// Returns domain.ErrClaimNoPersonalTeam or domain.ErrPersonalTeamNotActive
-	// when the person has no active personal team there, and creates nothing.
-	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
+	// Returns domain.ErrProjectTeamRequired without a team, or
+	// domain.ErrTeamPermissionDenied for one that is not theirs to give a
+	// project to, and creates nothing.
+	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, teamID, userID string) (*domain.Project, error)
 
 	// Get retrieves a project by ID, with what opts asks for besides.
 	// Returns [database.NoRowFoundError] when no project with the given ID exists.
@@ -145,7 +146,7 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	return s.create(ctx, project, seedDefaults, nil)
 }
 
-func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (_ *domain.Project, err error) {
+func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, teamID, userID string) (_ *domain.Project, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.CreateOwned")
 	defer end(&err)
 
@@ -156,29 +157,21 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
-	// Without a platform project nobody has a personal team to own it.
-	if platformProjectID == "" || userID == "" {
-		return nil, domain.ErrClaimNoPersonalTeam()
+	if teamID == "" {
+		return nil, domain.ErrProjectTeamRequired()
 	}
 	return s.create(ctx, project, seedDefaults, func(ctx context.Context, stmts AllStatements, project *domain.Project) error {
-		team, err := stmts.GetPersonalTeamForUser(ctx, platformProjectID, userID)
-		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return personalTeamRefusal(ctx, stmts, platformProjectID, userID)
-			}
+		if err := requireOwningTeam(ctx, stmts, platformProjectID, teamID, userID); err != nil {
 			return err
 		}
-		if err := requirePersonalTeamAdmin(ctx, stmts, platformProjectID, team.ID, userID); err != nil {
-			return err
-		}
-		asgn := domain.NewClaimTeamAssignment(project.ID, team.ID)
+		asgn := domain.NewClaimTeamAssignment(project.ID, teamID)
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")
 		}
 		if err := emitRoleAssignmentCreated(ctx, stmts, asgn, nil, nil); err != nil {
 			return err
 		}
-		project.OwningTeamID = team.ID
+		project.OwningTeamID = teamID
 		return nil
 	})
 }
@@ -414,7 +407,7 @@ func (s *projectService) DefaultProject(ctx context.Context, cfgProjectID string
 	// invalidate when `zitadel project create` creates the first project.
 	//
 	// The platform project is skipped: it is infrastructure (the claiming
-	// humans and their personal teams, ADR 046 §2), never the deployment's
+	// humans and their teams, ADR 046 §2), never the deployment's
 	// own product project — and CLI-managed local servers seed it at startup,
 	// which would otherwise make it the "first-created" project of every
 	// local deployment. There is exactly one platform row, so two candidates

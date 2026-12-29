@@ -3,14 +3,15 @@ post:
   x-zitadel-availability: project
   summary: Complete a project claim
   description: |
-    Completes a claim by attaching the project to the signed-in developer's
-    personal team.
+    Completes a claim by attaching the project to a team of the signed-in
+    developer.
 
     A [claim attaches a project to a team](/docs/concepts/project-team-user#claim),
     so that the team's members administer it. The claim page in the browser
     calls this operation after the developer signs in, with the session cookie.
     The `challenge_id` from the claim URL that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns is the
-    request's single-use, browser-safe authorization.
+    request's single-use, browser-safe authorization, and `team_id` names the
+    team, which the developer must be an admin of.
 
     Claims are first-claim-wins and spend the challenge. If a team already
     claimed the project, the request answers `409`. If the challenge lapsed
@@ -45,25 +46,10 @@ post:
             $ref: ../../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
       description: |
-        The session user has no active personal team in the platform project,
-        the project developers sign in to when they claim. So there is no team
-        to attach the claimed project to. Two codes carry this.
-        `claim.no_personal_team` means no membership at all. It clears itself,
-        because the next sign-in provisions a team.
-        `claim.personal_team_not_active` means the membership exists but is not
-        active, so provisioning will not clear it. What will depends on
-        `membership_status` in the details. The details object is otherwise
-        untyped, so the values to expect are listed here.
+        `team.permission_denied` means the developer is not an admin of the
+        team, or the team is not active.
 
-          * `removed` — the membership was withdrawn, by deactivating either the
-            team or the user. A user deactivation cascades to that user's
-            memberships without touching their teams, so the team may well still
-            be active: what unblocks the claim is restoring the user's access,
-            not necessarily the team.
-          * `inactive` — the membership is suspended.
-          * `pending` — an invitation the user has not accepted yet.
-
-        `auth.csrf_invalid` is the third code: the request came from another
+        `auth.csrf_invalid` is the other code: the request came from another
         site, or did not carry the session's `X-Zitadel-CSRF` token (see the
         `sessionCookie` scheme). It is refused before the claim is looked at.
         Send the token with the request.
@@ -74,14 +60,12 @@ post:
             # schemas differ only by a `const` code, so without it ogen cannot
             # infer one and silently skips the whole operation.
             oneOf:
-              - $ref: ../../../../../components/schemas/errors/claim-no_personal_team.yaml
-              - $ref: ../../../../../components/schemas/errors/claim-personal_team_not_active.yaml
+              - $ref: ../../../../../components/schemas/errors/team-permission_denied.yaml
               - $ref: ../../../../../components/schemas/errors/auth-csrf_invalid.yaml
             discriminator:
               propertyName: code
               mapping:
-                claim.no_personal_team: ../../../../../components/schemas/errors/claim-no_personal_team.yaml
-                claim.personal_team_not_active: ../../../../../components/schemas/errors/claim-personal_team_not_active.yaml
+                team.permission_denied: ../../../../../components/schemas/errors/team-permission_denied.yaml
                 auth.csrf_invalid: ../../../../../components/schemas/errors/auth-csrf_invalid.yaml
     '404':
       $ref: errors/completeProjectClaim-not-found.yaml

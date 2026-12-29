@@ -962,8 +962,9 @@ never the secret: keep it that way, and never read `.zitadel/secret` or the
 `NUXT_PUBLIC_`, `VITE_` or `PUBLIC_`) also writes the project id and the
 publishable key under the names the framework exposes to browser code. It
 refuses a folder that already holds a project. It creates the project as you,
-with `ZITADEL_TOKEN` else the `zitadel login` sign-in, so your personal team
-owns it at once (`data.team_id`). With neither, or with `--anonymous`, on a
+with `ZITADEL_TOKEN` else the `zitadel login` sign-in, and a team you are an
+admin of owns it at once (`data.team_id`): the one `--team` names, else your
+only one, made if you have none. With neither, or with `--anonymous`, on a
 local server that hosts the platform, it attaches the project to the local
 admin's team (`data.team_id`). Either way there is nothing to claim.
 
@@ -1438,17 +1439,20 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
   while the shell's `ZITADEL_URL` names another server it refuses with
   `E_CREDENTIAL_MISSING` rather than send that server's token to the cloud,
   and suggests the same command with that `--server`, or with `--anonymous`.
-  Your personal team owns the project from the start, `data.team_id`
-  names it, it is recorded in `.zitadel/secret`, and no `claim` is
-  suggested. The credential needs `project.write`: the sign-in's consent page
-  ticks only reads, so a person ticks it there, or uses a personal access
-  token that holds it. A credential the server refuses fails the run with
-  `E_AUTH` before anything is created, each with its own message: one it does
-  not accept, one without `project.write`, an owner with no personal team yet
-  (their next sign-in makes one), or an owner whose personal team is not
-  active. A sign-in that ended, or could not be refreshed, is refused the same
+  A team you are an admin of owns the project from the start: the one `--team
+  <id>` names, else your only one. Without one, the command makes you a team
+  first. With several it refuses with `E_VALIDATION`, names them and suggests
+  the same command with `--team`: ask which one, then pass it. `data.team_id`
+  names the team, it is recorded in `.zitadel/secret`, and no `claim` is
+  suggested. The credential needs `project.write` and, without `--team`,
+  `team.read`, and `team.write` to make a team: the sign-in's consent page
+  ticks only reads, so a person ticks the writes there, or uses a personal
+  access token that holds them. A credential the server refuses fails the run
+  with `E_AUTH` before the project is created, each with its own message: one
+  it does not accept, one without a scope the command needs, or one whose
+  person is not an admin of the team `--team` names. A sign-in that ended, or could not be refreshed, is refused the same
   way before anything is created (`E_NETWORK` when its server did not answer
-  the refresh). Each offers the same command with `--anonymous`. A sign-in without `project.write` is fixed by
+  the refresh). Each offers the same command with `--anonymous`. A sign-in without a scope is fixed by
   running `zitadel login` again and ticking it, not with a personal access
   token, which cannot hold a scope its sign-in lacks.
 - `--anonymous`, or a run with neither `ZITADEL_TOKEN` nor a sign-in, creates
@@ -1458,7 +1462,7 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
   `data.team_id` names the team and no `claim` is suggested. Without that
   admin, or when attaching fails, the project is still created, a warning
   says why, and `claim` stays the way to own it. A project created as you is
-  not attached to the local admin's team: your personal team owns it, so the
+  not attached to the local admin's team: your own team owns it, so the
   local admin's console lists it only when you are that admin.
 - It refuses with `E_CONFLICT` a directory that already holds a project
   (`zitadel.json` or `.zitadel/secret`), and a configuration file it would

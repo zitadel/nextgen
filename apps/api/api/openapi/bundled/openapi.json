@@ -250,7 +250,7 @@
         "x-zitadel-cli": "user create",
         "x-zitadel-availability": "both",
         "summary": "Create a user",
-        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it. A personal\nteam of the platform project holds its owner alone: nobody but a platform\nadmin creates a user into it (reason `personal_team`).\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only a platform admin creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `platform_admins_only`.\n",
+        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only a platform admin creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `platform_admins_only`.\n",
         "tags": [
           "Users"
         ],
@@ -4713,7 +4713,7 @@
         "operationId": "createProject",
         "x-zitadel-returns-secret": true,
         "summary": "Create a project",
-        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
+        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nA person signed in to the platform, with their session or a token issued\nfor them, names the team that owns the project in `team_id`. They must be\nan admin of that team; any other team is refused with `403\nteam.permission_denied`. A token needs the `project.write` scope.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
         "tags": [
           "Projects"
         ],
@@ -4723,6 +4723,9 @@
             "oauth2": [
               "project.write"
             ]
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -5367,7 +5370,7 @@
         "operationId": "completeProjectClaim",
         "x-zitadel-availability": "project",
         "summary": "Complete a project claim",
-        "description": "Completes a claim by attaching the project to the signed-in developer's\npersonal team.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim),\nso that the team's members administer it. The claim page in the browser\ncalls this operation after the developer signs in, with the session cookie.\nThe `challenge_id` from the claim URL that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns is the\nrequest's single-use, browser-safe authorization.\n\nClaims are first-claim-wins and spend the challenge. If a team already\nclaimed the project, the request answers `409`. If the challenge lapsed\n(`410` with `proj.claim_expired`), call `createProjectClaim` again for a fresh one.\n",
+        "description": "Completes a claim by attaching the project to a team of the signed-in\ndeveloper.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim),\nso that the team's members administer it. The claim page in the browser\ncalls this operation after the developer signs in, with the session cookie.\nThe `challenge_id` from the claim URL that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns is the\nrequest's single-use, browser-safe authorization, and `team_id` names the\nteam, which the developer must be an admin of.\n\nClaims are first-claim-wins and spend the challenge. If a team already\nclaimed the project, the request answers `409`. If the challenge lapsed\n(`410` with `proj.claim_expired`), call `createProjectClaim` again for a fresh one.\n",
         "tags": [
           "Projects"
         ],
@@ -5417,16 +5420,13 @@
             }
           },
           "403": {
-            "description": "The session user has no active personal team in the platform project,\nthe project developers sign in to when they claim. So there is no team\nto attach the claimed project to. Two codes carry this.\n`claim.no_personal_team` means no membership at all. It clears itself,\nbecause the next sign-in provisions a team.\n`claim.personal_team_not_active` means the membership exists but is not\nactive, so provisioning will not clear it. What will depends on\n`membership_status` in the details. The details object is otherwise\nuntyped, so the values to expect are listed here.\n\n  * `removed` — the membership was withdrawn, by deactivating either the\n    team or the user. A user deactivation cascades to that user's\n    memberships without touching their teams, so the team may well still\n    be active: what unblocks the claim is restoring the user's access,\n    not necessarily the team.\n  * `inactive` — the membership is suspended.\n  * `pending` — an invitation the user has not accepted yet.\n\n`auth.csrf_invalid` is the third code: the request came from another\nsite, or did not carry the session's `X-Zitadel-CSRF` token (see the\n`sessionCookie` scheme). It is refused before the claim is looked at.\nSend the token with the request.\n",
+            "description": "`team.permission_denied` means the developer is not an admin of the\nteam, or the team is not active.\n\n`auth.csrf_invalid` is the other code: the request came from another\nsite, or did not carry the session's `X-Zitadel-CSRF` token (see the\n`sessionCookie` scheme). It is refused before the claim is looked at.\nSend the token with the request.\n",
             "content": {
               "application/json": {
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/claim-no_personal_team"
-                    },
-                    {
-                      "$ref": "#/components/schemas/claim-personal_team_not_active"
+                      "$ref": "#/components/schemas/team-permission_denied"
                     },
                     {
                       "$ref": "#/components/schemas/auth-csrf_invalid"
@@ -5435,8 +5435,7 @@
                   "discriminator": {
                     "propertyName": "code",
                     "mapping": {
-                      "claim.no_personal_team": "#/components/schemas/claim-no_personal_team",
-                      "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active",
+                      "team.permission_denied": "#/components/schemas/team-permission_denied",
                       "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid"
                     }
                   }
@@ -7944,7 +7943,7 @@
         "x-zitadel-cli": "team create",
         "x-zitadel-availability": "both",
         "summary": "Create a team",
-        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are the admin of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n",
+        "description": "Creates a team in the project.\n\nA team groups users inside a project and can represent a customer. Two\nteams may have the same name. The new team has no members yet, with one\nexception: on the platform project, the person who creates a team becomes\nits first member and its admin, and needs no role on the platform for it.\nWithout one they are refused with `403 team.permission_denied`, reason\n`team_limit`, once they are the admin of 50 teams of the platform project.\n\nA sign-up sends `only_if_none`, so that a person who already has a team\ngets no second one: that is refused with `409 team.not_first`.\n",
         "tags": [
           "Teams"
         ],
@@ -8002,7 +8001,7 @@
           },
           "409": {
             "$ref": "#/components/responses/createTeam-conflict",
-            "description": "A team with the given name already exists in this project. Choose\nanother name.\n"
+            "description": "The request asked for the person's first team (`only_if_none`), and\nthey already have one.\n"
           },
           "413": {
             "$ref": "#/components/responses/request-entity-too-large-response"
@@ -8217,7 +8216,7 @@
         "x-zitadel-cli": "team deactivate",
         "x-zitadel-availability": "both",
         "summary": "Deactivate a team",
-        "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active admin of a team that holds\na project is refused with `409 proj.last_owner`, which names those\nprojects: make another member that team's admin first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by a platform admin (`403 team.permission_denied`, reason\n`platform_admins_only`). A team is also deactivated by its own\nadmins, and the roles held on it end with it. Nobody but a platform admin deactivates the\npersonal team sign-up gave a user (reason `personal_team`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
+        "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active admin of a team that holds\na project is refused with `409 proj.last_owner`, which names those\nprojects: make another member that team's admin first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by a platform admin (`403 team.permission_denied`, reason\n`platform_admins_only`). A team is also deactivated by its own\nadmins, and the roles held on it end with it.\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
         "tags": [
           "Teams"
         ],
@@ -8285,7 +8284,7 @@
         "x-zitadel-cli": "team update",
         "x-zitadel-availability": "both",
         "summary": "Update a team",
-        "description": "Renames an active team.\n\nOnly active teams can be updated. A deactivated team answers `404`. The new\nname must be unique within the project, and a taken name answers `409`:\nchoose another name. On the platform project, the team's admins rename it\ntoo, and no team takes a name of the form the server gives a personal team\n(`400 team.name_invalid`).\n",
+        "description": "Renames an active team.\n\nOnly active teams can be updated. A deactivated team answers `404`. On the\nplatform project, the team's admins rename it too.\n",
         "tags": [
           "Teams"
         ],
@@ -8345,10 +8344,6 @@
             "$ref": "#/components/responses/updateTeam-not-found",
             "description": "Team not found or not active, or the project does not exist."
           },
-          "409": {
-            "$ref": "#/components/responses/updateTeam-conflict",
-            "description": "A team with the same name already exists."
-          },
           "413": {
             "$ref": "#/components/responses/request-entity-too-large-response"
           },
@@ -8381,7 +8376,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-asks": true,
         "summary": "Create a team membership",
-        "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA platform admin holds both.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nOn the platform project a personal team, the team sign-in made for a\nuser, holds its owner alone for now: nobody but a platform admin adds\nanyone else to it (`403 team.permission_denied`, reason `personal_team`).\nOther teams take members as above.\n\nA membership confers the role assignments made to the team, and nothing\non the projects the team holds: those come from a role on the team, not\nfrom membership\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),\nor the call answers `403` with `details.details.reason`\n`target_holds_more`. A team of any other project is that project's to\nmanage.\n",
+        "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA platform admin holds both.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the role assignments made to the team, and nothing\non the projects the team holds: those come from a role on the team, not\nfrom membership\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),\nor the call answers `403` with `details.details.reason`\n`target_holds_more`. A team of any other project is that project's to\nmanage.\n",
         "tags": [
           "Teams"
         ],
@@ -8475,7 +8470,7 @@
         "x-zitadel-cli": "team member rm",
         "x-zitadel-availability": "both",
         "summary": "Delete a team membership",
-        "description": "Removes a user from a team, and revokes the user's role assignments that are limited to that team.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself. On the platform project nobody\nbut a platform admin takes a user out of the personal team sign-up gave them\n(`403 team.permission_denied`, reason `personal_team`). The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and a `role_assignment.deleted` event for each\nrevoked role assignment.\n\nRemoving the last active admin of a team that holds a project is refused\nwith `409 proj.last_owner`, which names those projects: make another\nmember the team's admin, then try again. The user's roles on the team go\nwith the membership.\n\nRemoving a member ends the role assignments made to the team for them, so\nit is held to the rule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives (`403 team.permission_denied`, reason `target_holds_more`).\n",
+        "description": "Removes a user from a team, and revokes the user's role assignments that are limited to that team.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and a `role_assignment.deleted` event for each\nrevoked role assignment.\n\nRemoving the last active admin of a team that holds a project is refused\nwith `409 proj.last_owner`, which names those projects: make another\nmember the team's admin, then try again. The user's roles on the team go\nwith the membership.\n\nRemoving a member ends the role assignments made to the team for them, so\nit is held to the rule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives (`403 team.permission_denied`, reason `target_holds_more`).\n",
         "tags": [
           "Teams"
         ],
@@ -15349,7 +15344,7 @@
         "x-zitadel-cli": "platform user create",
         "x-zitadel-availability": "platform",
         "summary": "Create a user on the platform",
-        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it. A personal\nteam of the platform project holds its owner alone: nobody but a platform\nadmin creates a user into it (reason `personal_team`).\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only a platform admin creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `platform_admins_only`.\n\nThe platform's own `createUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only a platform admin creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `platform_admins_only`.\n\nThe platform's own `createUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -21094,7 +21089,7 @@
         "x-zitadel-cli": "platform team create",
         "x-zitadel-availability": "platform",
         "summary": "Create a team on the platform",
-        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are the admin of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n\nThe platform's own `createTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Creates a team in the project.\n\nA team groups users inside a project and can represent a customer. Two\nteams may have the same name. The new team has no members yet, with one\nexception: on the platform project, the person who creates a team becomes\nits first member and its admin, and needs no role on the platform for it.\nWithout one they are refused with `403 team.permission_denied`, reason\n`team_limit`, once they are the admin of 50 teams of the platform project.\n\nA sign-up sends `only_if_none`, so that a person who already has a team\ngets no second one: that is refused with `409 team.not_first`.\n\nThe platform's own `createTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -21147,7 +21142,7 @@
           },
           "409": {
             "$ref": "#/components/responses/createTeam-conflict",
-            "description": "A team with the given name already exists in this project. Choose\nanother name.\n"
+            "description": "The request asked for the person's first team (`only_if_none`), and\nthey already have one.\n"
           },
           "413": {
             "$ref": "#/components/responses/request-entity-too-large-response"
@@ -21357,7 +21352,7 @@
         "x-zitadel-cli": "platform team deactivate",
         "x-zitadel-availability": "platform",
         "summary": "Deactivate a team on the platform",
-        "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active admin of a team that holds\na project is refused with `409 proj.last_owner`, which names those\nprojects: make another member that team's admin first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by a platform admin (`403 team.permission_denied`, reason\n`platform_admins_only`). A team is also deactivated by its own\nadmins, and the roles held on it end with it. Nobody but a platform admin deactivates the\npersonal team sign-up gave a user (reason `personal_team`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n\nThe platform's own `deactivateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active admin of a team that holds\na project is refused with `409 proj.last_owner`, which names those\nprojects: make another member that team's admin first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by a platform admin (`403 team.permission_denied`, reason\n`platform_admins_only`). A team is also deactivated by its own\nadmins, and the roles held on it end with it.\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n\nThe platform's own `deactivateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -21423,7 +21418,7 @@
         "x-zitadel-cli": "platform team update",
         "x-zitadel-availability": "platform",
         "summary": "Update a team on the platform",
-        "description": "Renames an active team.\n\nOnly active teams can be updated. A deactivated team answers `404`. The new\nname must be unique within the project, and a taken name answers `409`:\nchoose another name. On the platform project, the team's admins rename it\ntoo, and no team takes a name of the form the server gives a personal team\n(`400 team.name_invalid`).\n\nThe platform's own `updateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Renames an active team.\n\nOnly active teams can be updated. A deactivated team answers `404`. On the\nplatform project, the team's admins rename it too.\n\nThe platform's own `updateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -21480,10 +21475,6 @@
             "$ref": "#/components/responses/updateTeam-not-found",
             "description": "Team not found or not active, or the project does not exist."
           },
-          "409": {
-            "$ref": "#/components/responses/updateTeam-conflict",
-            "description": "A team with the same name already exists."
-          },
           "413": {
             "$ref": "#/components/responses/request-entity-too-large-response"
           },
@@ -21517,7 +21508,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-asks": true,
         "summary": "Create a team membership on the platform",
-        "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA platform admin holds both.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nOn the platform project a personal team, the team sign-in made for a\nuser, holds its owner alone for now: nobody but a platform admin adds\nanyone else to it (`403 team.permission_denied`, reason `personal_team`).\nOther teams take members as above.\n\nA membership confers the role assignments made to the team, and nothing\non the projects the team holds: those come from a role on the team, not\nfrom membership\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),\nor the call answers `403` with `details.details.reason`\n`target_holds_more`. A team of any other project is that project's to\nmanage.\n\nThe platform's own `createTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA platform admin holds both.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the role assignments made to the team, and nothing\non the projects the team holds: those come from a role on the team, not\nfrom membership\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),\nor the call answers `403` with `details.details.reason`\n`target_holds_more`. A team of any other project is that project's to\nmanage.\n\nThe platform's own `createTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -21609,7 +21600,7 @@
         "x-zitadel-cli": "platform team member rm",
         "x-zitadel-availability": "platform",
         "summary": "Delete a team membership on the platform",
-        "description": "Removes a user from a team, and revokes the user's role assignments that are limited to that team.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself. On the platform project nobody\nbut a platform admin takes a user out of the personal team sign-up gave them\n(`403 team.permission_denied`, reason `personal_team`). The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and a `role_assignment.deleted` event for each\nrevoked role assignment.\n\nRemoving the last active admin of a team that holds a project is refused\nwith `409 proj.last_owner`, which names those projects: make another\nmember the team's admin, then try again. The user's roles on the team go\nwith the membership.\n\nRemoving a member ends the role assignments made to the team for them, so\nit is held to the rule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives (`403 team.permission_denied`, reason `target_holds_more`).\n\nThe platform's own `deleteTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Removes a user from a team, and revokes the user's role assignments that are limited to that team.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and a `role_assignment.deleted` event for each\nrevoked role assignment.\n\nRemoving the last active admin of a team that holds a project is refused\nwith `409 proj.last_owner`, which names those projects: make another\nmember the team's admin, then try again. The user's roles on the team go\nwith the membership.\n\nRemoving a member ends the role assignments made to the team for them, so\nit is held to the rule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives (`403 team.permission_denied`, reason `target_holds_more`).\n\nThe platform's own `deleteTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -29695,7 +29686,6 @@
           "id",
           "name",
           "membership_status",
-          "personal",
           "created_at",
           "updated_at"
         ],
@@ -29716,10 +29706,6 @@
               "active",
               "inactive"
             ]
-          },
-          "personal": {
-            "type": "boolean",
-            "description": "Whether the team is the user's personal team: the team their first\nsign-in made for them, which holds what they create and claim. Only a\nplatform admin adds anyone else to it. It holds whatever the\nmembership's status.\n"
           },
           "role": {
             "$ref": "#/components/schemas/team-role-name",
@@ -35267,6 +35253,10 @@
             "type": "string",
             "description": "The name of the project."
           },
+          "team_id": {
+            "$ref": "#/components/schemas/team-id",
+            "description": "The team that owns the project: a team of the platform project the\nsigned-in person is an admin of. Required with a person's credential,\nand refused without one.\n"
+          },
           "origins": {
             "type": "array",
             "items": {
@@ -35322,7 +35312,7 @@
           },
           "team_id": {
             "$ref": "#/components/schemas/team-id",
-            "description": "The team that owns the project: the personal team of the person whose\ntoken created it. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
+            "description": "The team that owns the project: the one the request named. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
           }
         }
       },
@@ -35386,8 +35376,8 @@
           }
         ]
       },
-      "claim-no_personal_team": {
-        "description": "The user has no active personal team in the platform project.\n\nError code: claim.no_personal_team\n",
+      "proj-team_required": {
+        "description": "Name the team that owns the project in team_id.\n\nError code: proj.team_required\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -35397,27 +35387,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "claim.no_personal_team"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "claim-personal_team_not_active": {
-        "description": "The user's personal team in the platform project is not active.\n\nError code: claim.personal_team_not_active\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "claim.personal_team_not_active"
+                "const": "proj.team_required"
               }
             },
             "required": [
@@ -36003,11 +35973,16 @@
         "type": "object",
         "description": "The request to complete a project claim.",
         "required": [
-          "challenge_id"
+          "challenge_id",
+          "team_id"
         ],
         "properties": {
           "challenge_id": {
             "$ref": "#/components/schemas/challenge-id"
+          },
+          "team_id": {
+            "$ref": "#/components/schemas/team-id",
+            "description": "The team that owns the project from now on. The developer must be an admin of it."
           }
         }
       },
@@ -37471,10 +37446,14 @@
         ],
         "properties": {
           "name": {
-            "description": "The name of the team. Must be unique within the project, ignoring case.",
+            "description": "The name of the team.",
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "only_if_none": {
+            "description": "Create the team only when the signed-in person has never been on a team\nof the platform project. It is what makes a sign-up run once, however\nmany times or tabs it is started in.\n",
+            "type": "boolean"
           }
         }
       },
@@ -37518,8 +37497,8 @@
           }
         ]
       },
-      "team-already_exists": {
-        "description": "A team with this name already exists in the project\n\nError code: team.already_exists\n",
+      "team-not_first": {
+        "description": "The person already has a team, so this one is not their first.\n\nError code: team.not_first\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -37529,7 +37508,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "team.already_exists"
+                "const": "team.not_first"
               }
             },
             "required": [
@@ -37540,7 +37519,7 @@
       },
       "team-filter-field": {
         "type": "string",
-        "description": "Field to filter or sort teams by.\n\nTeam names are unique per project case-insensitively, so `name` is matched\ncase-insensitively by `equals` as well as by `contains`.\n",
+        "description": "Field to filter or sort teams by.\n\n`name` is matched case-insensitively, by `equals` as well as by `contains`.\nSeveral teams of a project can have the same name.\n",
         "enum": [
           "created_at",
           "name",
@@ -37657,7 +37636,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "description": "The new name of the team. Must be unique within the project, ignoring case.",
+            "description": "The new name of the team.",
             "type": "string",
             "minLength": 1,
             "maxLength": 200
@@ -40857,7 +40836,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "description": "Team name, unique per project case-insensitively. Looked up in\nthe platform project. The team must be active.\n",
+            "description": "Team name, matched case-insensitively. Looked up in the platform\nproject. Exactly one active team must have it, so name the team by its\nid when several do.\n",
             "example": "Acme AI Admins"
           }
         }
@@ -47563,18 +47542,11 @@
           "message": "The project name is invalid. Expected a non-empty string."
         }
       },
-      "claim-no_personal_team": {
-        "summary": "claim.no_personal_team",
+      "proj-team_required": {
+        "summary": "proj.team_required",
         "value": {
-          "code": "claim.no_personal_team",
-          "message": "The user has no active personal team in the platform project."
-        }
-      },
-      "claim-personal_team_not_active": {
-        "summary": "claim.personal_team_not_active",
-        "value": {
-          "code": "claim.personal_team_not_active",
-          "message": "The user's personal team in the platform project is not active."
+          "code": "proj.team_required",
+          "message": "Name the team that owns the project in team_id."
         }
       },
       "origin-kind_conflict": {
@@ -47766,11 +47738,11 @@
           "message": "project not found"
         }
       },
-      "team-already_exists": {
-        "summary": "team.already_exists",
+      "team-not_first": {
+        "summary": "team.not_first",
         "value": {
-          "code": "team.already_exists",
-          "message": "a team with this name already exists in the project"
+          "code": "team.not_first",
+          "message": "The person already has a team, so this one is not their first."
         }
       },
       "team-owns_project": {
@@ -55290,6 +55262,9 @@
                   "$ref": "#/components/schemas/proj-name_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-team_required"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 }
               ],
@@ -55301,6 +55276,7 @@
                   "origin.invalid": "#/components/schemas/origin-invalid",
                   "origin.primary_not_exact": "#/components/schemas/origin-primary_not_exact",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
+                  "proj.team_required": "#/components/schemas/proj-team_required",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
               }
@@ -55321,6 +55297,9 @@
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"
               },
+              "proj.team_required": {
+                "$ref": "#/components/examples/proj-team_required"
+              },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
               }
@@ -55335,33 +55314,33 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
-                  "$ref": "#/components/schemas/claim-no_personal_team"
-                },
-                {
-                  "$ref": "#/components/schemas/claim-personal_team_not_active"
+                  "$ref": "#/components/schemas/team-permission_denied"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "claim.no_personal_team": "#/components/schemas/claim-no_personal_team",
-                  "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active"
+                  "team.permission_denied": "#/components/schemas/team-permission_denied"
                 }
               }
             },
             "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
-              "claim.no_personal_team": {
-                "$ref": "#/components/examples/claim-no_personal_team"
-              },
-              "claim.personal_team_not_active": {
-                "$ref": "#/components/examples/claim-personal_team_not_active"
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
               }
             }
           }
@@ -57951,19 +57930,19 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/team-already_exists"
+                  "$ref": "#/components/schemas/team-not_first"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "team.already_exists": "#/components/schemas/team-already_exists"
+                  "team.not_first": "#/components/schemas/team-not_first"
                 }
               }
             },
             "examples": {
-              "team.already_exists": {
-                "$ref": "#/components/examples/team-already_exists"
+              "team.not_first": {
+                "$ref": "#/components/examples/team-not_first"
               }
             }
           }
@@ -58358,31 +58337,6 @@
               },
               "team.project_not_found": {
                 "$ref": "#/components/examples/team-project_not_found"
-              }
-            }
-          }
-        }
-      },
-      "updateTeam-conflict": {
-        "description": "Conflict",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/team-already_exists"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "team.already_exists": "#/components/schemas/team-already_exists"
-                }
-              }
-            },
-            "examples": {
-              "team.already_exists": {
-                "$ref": "#/components/examples/team-already_exists"
               }
             }
           }

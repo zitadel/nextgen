@@ -32,12 +32,12 @@ export const MOCK_PERSON: Caller = {
   user_id: "user_mock",
   email: "ada@example.com",
   display: "Ada Lovelace",
+  created_at: "2026-10-01T00:00:00Z",
 };
 
 export const MOCK_TEAM: Team = {
   id: "team_mock",
   name: "Ada's team",
-  personal: true,
   joined_at: "2026-10-01T00:00:00Z",
 };
 

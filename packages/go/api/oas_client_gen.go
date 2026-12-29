@@ -255,13 +255,13 @@ type Invoker interface {
 	CompletePlatformUserPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompletePlatformUserPasskeyRegistrationParams) (CompletePlatformUserPasskeyRegistrationRes, error)
 	// CompleteProjectClaim invokes completeProjectClaim operation.
 	//
-	// Completes a claim by attaching the project to the signed-in developer's personal team.
+	// Completes a claim by attaching the project to a team of the signed-in developer.
 	//
 	// A [claim attaches a project to a team], so that the team's members administer it. The claim page in
 	// the browser calls this operation after the developer signs in, with the session cookie. The
 	// `challenge_id` from the claim URL that `createProjectClaim`
 	// (`POST /projects/{project_id}/claim/init`) returns is the request's single-use, browser-safe
-	// authorization.
+	// authorization, and `team_id` names the team, which the developer must be an admin of.
 	//
 	// Claims are first-claim-wins and spend the challenge. If a team already claimed the project, the
 	// request answers `409`. If the challenge lapsed (`410` with `proj.claim_expired`), call
@@ -906,14 +906,16 @@ type Invoker interface {
 	CreatePlatformSession(ctx context.Context, request *CreateSessionRequest) (CreatePlatformSessionRes, error)
 	// CreatePlatformTeam invokes createPlatformTeam operation.
 	//
-	// Creates a team in the project, with a name no other team in the project has.
+	// Creates a team in the project.
 	//
-	// A team groups users inside a project and can represent a customer. A taken name is refused with
-	// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
-	// on the platform project, a person signed in to it creates a team without a role there and becomes
-	// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-	// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
-	// the server gives a personal team is refused with `400 team.name_invalid`.
+	// A team groups users inside a project and can represent a customer. Two teams may have the same name.
+	// The new team has no members yet, with one exception: on the platform project, the person who creates
+	// a team becomes its first member and its admin, and needs no role on the platform for it. Without one
+	// they are refused with `403 team.permission_denied`, reason `team_limit`, once they are the admin of
+	// 50 teams of the platform project.
+	//
+	// A sign-up sends `only_if_none`, so that a person who already has a team gets no second one: that is
+	// refused with `409 team.not_first`.
 	//
 	// The platform's own `createTeam`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -933,10 +935,6 @@ type Invoker interface {
 	//
 	// The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 	// active is refused with `409 team.user_not_active`: reactivate the user first.
-	//
-	// On the platform project a personal team, the team sign-in made for a user, holds its owner alone for
-	// now: nobody but a platform admin adds anyone else to it (`403 team.permission_denied`, reason
-	// `personal_team`). Other teams take members as above.
 	//
 	// A membership confers the role assignments made to the team, and nothing on the projects the team
 	// holds: those come from a role on the team, not from membership ([ADR 099] §2). For a team of the
@@ -964,8 +962,7 @@ type Invoker interface {
 	//
 	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
 	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
-	// it. A personal team of the platform project holds its owner alone: nobody but a platform admin
-	// creates a user into it (reason `personal_team`).
+	// it.
 	//
 	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
@@ -1011,11 +1008,9 @@ type Invoker interface {
 	//
 	// A project is the top-level boundary that holds users, sessions and configuration.
 	//
-	// With a person's token, an access token issued for them or one of their personal access tokens, the
-	// project is owned from the start by the person's personal team in the platform project, as a claim
-	// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
-	// without an active personal team is refused, with `claim.no_personal_team` or
-	// `claim.personal_team_not_active`.
+	// A person signed in to the platform, with their session or a token issued for them, names the team
+	// that owns the project in `team_id`. They must be an admin of that team; any other team is refused
+	// with `403 team.permission_denied`. A token needs the `project.write` scope.
 	//
 	// Without a credential, the project has no owning team until someone claims it; see
 	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
@@ -1186,14 +1181,16 @@ type Invoker interface {
 	CreateSignUp(ctx context.Context, request *CreateSignUpRequest, params CreateSignUpParams) (CreateSignUpRes, error)
 	// CreateTeam invokes createTeam operation.
 	//
-	// Creates a team in the project, with a name no other team in the project has.
+	// Creates a team in the project.
 	//
-	// A team groups users inside a project and can represent a customer. A taken name is refused with
-	// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
-	// on the platform project, a person signed in to it creates a team without a role there and becomes
-	// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-	// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
-	// the server gives a personal team is refused with `400 team.name_invalid`.
+	// A team groups users inside a project and can represent a customer. Two teams may have the same name.
+	// The new team has no members yet, with one exception: on the platform project, the person who creates
+	// a team becomes its first member and its admin, and needs no role on the platform for it. Without one
+	// they are refused with `403 team.permission_denied`, reason `team_limit`, once they are the admin of
+	// 50 teams of the platform project.
+	//
+	// A sign-up sends `only_if_none`, so that a person who already has a team gets no second one: that is
+	// refused with `409 team.not_first`.
 	//
 	// POST /projects/{project_id}/teams
 	CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error)
@@ -1210,10 +1207,6 @@ type Invoker interface {
 	//
 	// The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 	// active is refused with `409 team.user_not_active`: reactivate the user first.
-	//
-	// On the platform project a personal team, the team sign-in made for a user, holds its owner alone for
-	// now: nobody but a platform admin adds anyone else to it (`403 team.permission_denied`, reason
-	// `personal_team`). Other teams take members as above.
 	//
 	// A membership confers the role assignments made to the team, and nothing on the projects the team
 	// holds: those come from a role on the team, not from membership ([ADR 099] §2). For a team of the
@@ -1238,8 +1231,7 @@ type Invoker interface {
 	//
 	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
 	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
-	// it. A personal team of the platform project holds its owner alone: nobody but a platform admin
-	// creates a user into it (reason `personal_team`).
+	// it.
 	//
 	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
@@ -1289,8 +1281,7 @@ type Invoker interface {
 	// with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 	// On the deployment's platform project, a team that owns the lifecycle of an active account is
 	// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
-	// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
-	// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
+	// A team is also deactivated by its own admins, and the roles held on it end with it.
 	//
 	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 	// deployment's platform project, the caller must hold, on every project the team holds a role
@@ -1321,8 +1312,7 @@ type Invoker interface {
 	// with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 	// On the deployment's platform project, a team that owns the lifecycle of an active account is
 	// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
-	// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
-	// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
+	// A team is also deactivated by its own admins, and the roles held on it end with it.
 	//
 	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 	// deployment's platform project, the caller must hold, on every project the team holds a role
@@ -1493,10 +1483,8 @@ type Invoker interface {
 	//
 	// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 	//
-	// The caller needs the `admin` role on the team's project or on the team itself. On the platform
-	// project nobody but a platform admin takes a user out of the personal team sign-up gave them
-	// (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
-	// but they no longer carry the team's roles.
+	// The caller needs the `admin` role on the team's project or on the team itself. The user keeps their
+	// sessions and tokens, but they no longer carry the team's roles.
 	//
 	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 	// `204` and changes nothing. A change sends a `team.membership.updated` event, and a
@@ -1625,10 +1613,8 @@ type Invoker interface {
 	//
 	// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 	//
-	// The caller needs the `admin` role on the team's project or on the team itself. On the platform
-	// project nobody but a platform admin takes a user out of the personal team sign-up gave them
-	// (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
-	// but they no longer carry the team's roles.
+	// The caller needs the `admin` role on the team's project or on the team itself. The user keeps their
+	// sessions and tokens, but they no longer carry the team's roles.
 	//
 	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 	// `204` and changes nothing. A change sends a `team.membership.updated` event, and a
@@ -4925,10 +4911,8 @@ type Invoker interface {
 	//
 	// Renames an active team.
 	//
-	// Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
-	// within the project, and a taken name answers `409`: choose another name. On the platform project,
-	// the team's admins rename it too, and no team takes a name of the form the server gives a personal
-	// team (`400 team.name_invalid`).
+	// Only active teams can be updated. A deactivated team answers `404`. On the platform project, the
+	// team's admins rename it too.
 	//
 	// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -4986,10 +4970,8 @@ type Invoker interface {
 	//
 	// Renames an active team.
 	//
-	// Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
-	// within the project, and a taken name answers `409`: choose another name. On the platform project,
-	// the team's admins rename it too, and no team takes a name of the form the server gives a personal
-	// team (`400 team.name_invalid`).
+	// Only active teams can be updated. A deactivated team answers `404`. On the platform project, the
+	// team's admins rename it too.
 	//
 	// PATCH /projects/{project_id}/teams/{team_id}
 	UpdateTeam(ctx context.Context, request *UpdateTeamRequest, params UpdateTeamParams) (UpdateTeamRes, error)
@@ -6629,13 +6611,13 @@ func (c *Client) sendCompletePlatformUserPasskeyRegistration(ctx context.Context
 
 // CompleteProjectClaim invokes completeProjectClaim operation.
 //
-// Completes a claim by attaching the project to the signed-in developer's personal team.
+// Completes a claim by attaching the project to a team of the signed-in developer.
 //
 // A [claim attaches a project to a team], so that the team's members administer it. The claim page in
 // the browser calls this operation after the developer signs in, with the session cookie. The
 // `challenge_id` from the claim URL that `createProjectClaim`
 // (`POST /projects/{project_id}/claim/init`) returns is the request's single-use, browser-safe
-// authorization.
+// authorization, and `team_id` names the team, which the developer must be an admin of.
 //
 // Claims are first-claim-wins and spend the challenge. If a team already claimed the project, the
 // request answers `409`. If the challenge lapsed (`410` with `proj.claim_expired`), call
@@ -9894,14 +9876,16 @@ func (c *Client) sendCreatePlatformSession(ctx context.Context, request *CreateS
 
 // CreatePlatformTeam invokes createPlatformTeam operation.
 //
-// Creates a team in the project, with a name no other team in the project has.
+// Creates a team in the project.
 //
-// A team groups users inside a project and can represent a customer. A taken name is refused with
-// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
-// on the platform project, a person signed in to it creates a team without a role there and becomes
-// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
-// the server gives a personal team is refused with `400 team.name_invalid`.
+// A team groups users inside a project and can represent a customer. Two teams may have the same name.
+// The new team has no members yet, with one exception: on the platform project, the person who creates
+// a team becomes its first member and its admin, and needs no role on the platform for it. Without one
+// they are refused with `403 team.permission_denied`, reason `team_limit`, once they are the admin of
+// 50 teams of the platform project.
+//
+// A sign-up sends `only_if_none`, so that a person who already has a team gets no second one: that is
+// refused with `409 team.not_first`.
 //
 // The platform's own `createTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -10052,10 +10036,6 @@ func (c *Client) sendCreatePlatformTeam(ctx context.Context, request *CreateTeam
 //
 // The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 // active is refused with `409 team.user_not_active`: reactivate the user first.
-//
-// On the platform project a personal team, the team sign-in made for a user, holds its owner alone for
-// now: nobody but a platform admin adds anyone else to it (`403 team.permission_denied`, reason
-// `personal_team`). Other teams take members as above.
 //
 // A membership confers the role assignments made to the team, and nothing on the projects the team
 // holds: those come from a role on the team, not from membership ([ADR 099] §2). For a team of the
@@ -10236,8 +10216,7 @@ func (c *Client) sendCreatePlatformTeamMembership(ctx context.Context, request *
 //
 // With `team_id`, the new user joins that team, which confers its roles: the team rule of
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
-// it. A personal team of the platform project holds its owner alone: nobody but a platform admin
-// creates a user into it (reason `personal_team`).
+// it.
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
@@ -10599,11 +10578,9 @@ func (c *Client) sendCreatePlatformUserPasskeyRegistration(ctx context.Context, 
 //
 // A project is the top-level boundary that holds users, sessions and configuration.
 //
-// With a person's token, an access token issued for them or one of their personal access tokens, the
-// project is owned from the start by the person's personal team in the platform project, as a claim
-// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
-// without an active personal team is refused, with `claim.no_personal_team` or
-// `claim.personal_team_not_active`.
+// A person signed in to the platform, with their session or a token issued for them, names the team
+// that owns the project in `team_id`. They must be an admin of that team; any other team is refused
+// with `403 team.permission_denied`. A token needs the `project.write` scope.
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
@@ -10692,12 +10669,24 @@ func (c *Client) sendCreateProject(ctx context.Context, request *CreateProjectRe
 				return res, errors.Wrap(err, "security \"OAuth2\"")
 			}
 		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreateProjectOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{},
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -11731,14 +11720,16 @@ func (c *Client) sendCreateSignUp(ctx context.Context, request *CreateSignUpRequ
 
 // CreateTeam invokes createTeam operation.
 //
-// Creates a team in the project, with a name no other team in the project has.
+// Creates a team in the project.
 //
-// A team groups users inside a project and can represent a customer. A taken name is refused with
-// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
-// on the platform project, a person signed in to it creates a team without a role there and becomes
-// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
-// the server gives a personal team is refused with `400 team.name_invalid`.
+// A team groups users inside a project and can represent a customer. Two teams may have the same name.
+// The new team has no members yet, with one exception: on the platform project, the person who creates
+// a team becomes its first member and its admin, and needs no role on the platform for it. Without one
+// they are refused with `403 team.permission_denied`, reason `team_limit`, once they are the admin of
+// 50 teams of the platform project.
+//
+// A sign-up sends `only_if_none`, so that a person who already has a team gets no second one: that is
+// refused with `409 team.not_first`.
 //
 // POST /projects/{project_id}/teams
 func (c *Client) CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error) {
@@ -11908,10 +11899,6 @@ func (c *Client) sendCreateTeam(ctx context.Context, request *CreateTeamRequest,
 //
 // The team must be active: a deactivated team answers `404 team.team_not_found`. A user who is not
 // active is refused with `409 team.user_not_active`: reactivate the user first.
-//
-// On the platform project a personal team, the team sign-in made for a user, holds its owner alone for
-// now: nobody but a platform admin adds anyone else to it (`403 team.permission_denied`, reason
-// `personal_team`). Other teams take members as above.
 //
 // A membership confers the role assignments made to the team, and nothing on the projects the team
 // holds: those come from a role on the team, not from membership ([ADR 099] §2). For a team of the
@@ -12111,8 +12098,7 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 //
 // With `team_id`, the new user joins that team, which confers its roles: the team rule of
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
-// it. A personal team of the platform project holds its owner alone: nobody but a platform admin
-// creates a user into it (reason `personal_team`).
+// it.
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
@@ -12522,8 +12508,7 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 // with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 // On the deployment's platform project, a team that owns the lifecycle of an active account is
 // deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
-// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
-// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
+// A team is also deactivated by its own admins, and the roles held on it end with it.
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -12682,8 +12667,7 @@ func (c *Client) sendDeactivatePlatformTeam(ctx context.Context, params Deactiva
 // with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 // On the deployment's platform project, a team that owns the lifecycle of an active account is
 // deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
-// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
-// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
+// A team is also deactivated by its own admins, and the roles held on it end with it.
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -13736,10 +13720,8 @@ func (c *Client) sendDeletePlatformAdmin(ctx context.Context, params DeletePlatf
 //
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
-// The caller needs the `admin` role on the team's project or on the team itself. On the platform
-// project nobody but a platform admin takes a user out of the personal team sign-up gave them
-// (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
-// but they no longer carry the team's roles.
+// The caller needs the `admin` role on the team's project or on the team itself. The user keeps their
+// sessions and tokens, but they no longer carry the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 // `204` and changes nothing. A change sends a `team.membership.updated` event, and a
@@ -14803,10 +14785,8 @@ func (c *Client) sendDeleteRoleAssignment(ctx context.Context, params DeleteRole
 //
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
-// The caller needs the `admin` role on the team's project or on the team itself. On the platform
-// project nobody but a platform admin takes a user out of the personal team sign-up gave them
-// (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
-// but they no longer carry the team's roles.
+// The caller needs the `admin` role on the team's project or on the team itself. The user keeps their
+// sessions and tokens, but they no longer carry the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 // `204` and changes nothing. A change sends a `team.membership.updated` event, and a
@@ -46262,10 +46242,8 @@ func (c *Client) sendUpdatePlatform(ctx context.Context, request *PatchProjectRe
 //
 // Renames an active team.
 //
-// Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
-// within the project, and a taken name answers `409`: choose another name. On the platform project,
-// the team's admins rename it too, and no team takes a name of the form the server gives a personal
-// team (`400 team.name_invalid`).
+// Only active teams can be updated. A deactivated team answers `404`. On the platform project, the
+// team's admins rename it too.
 //
 // The platform's own `updateTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -46779,10 +46757,8 @@ func (c *Client) sendUpdateProject(ctx context.Context, request *PatchProjectReq
 //
 // Renames an active team.
 //
-// Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
-// within the project, and a taken name answers `409`: choose another name. On the platform project,
-// the team's admins rename it too, and no team takes a name of the form the server gives a personal
-// team (`400 team.name_invalid`).
+// Only active teams can be updated. A deactivated team answers `404`. On the platform project, the
+// team's admins rename it too.
 //
 // PATCH /projects/{project_id}/teams/{team_id}
 func (c *Client) UpdateTeam(ctx context.Context, request *UpdateTeamRequest, params UpdateTeamParams) (UpdateTeamRes, error) {

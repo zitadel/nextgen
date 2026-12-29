@@ -84,7 +84,7 @@ func TestSelfServiceThroughAPersonsToken(t *testing.T) {
 
 	t.Run("a person's token looks up, accepts and rejects invitations", func(t *testing.T) {
 		t.Parallel()
-		person, _ := personWithPersonalTeam(t)
+		person, _ := personWithTeam(t)
 		session := connect(t, harness.AccessToken(t, person, helpers.EndpointAudience, "role_assignment.read", "role_assignment.create", "project.write"))
 		tools := listed(t, session)
 		for _, name := range []string{"lookupInvitation", "acceptInvitation", "rejectInvitation"} {
@@ -106,7 +106,7 @@ func TestSelfServiceThroughAPersonsToken(t *testing.T) {
 
 	t.Run("a person's token updates their profile", func(t *testing.T) {
 		t.Parallel()
-		person, _ := personWithPersonalTeam(t)
+		person, _ := personWithTeam(t)
 		session := connect(t, harness.AccessToken(t, person, helpers.EndpointAudience, "user.write"))
 		require.True(t, listed(t, session)["updateMyUser"])
 

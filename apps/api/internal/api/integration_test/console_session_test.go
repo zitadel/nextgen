@@ -1446,16 +1446,13 @@ func TestConsoleSessionReadsUserTeams(t *testing.T) {
 	})
 }
 
-// TestPersonalTeamOwnerRenamesTheirTeam: the team a platform user is given at
-// sign-up is theirs to rename (the owner grant EnsurePersonalTeam writes), and
-// the grant reaches no other team. Run against a project of the test's own,
-// configured as the platform project for the ensure.
-func TestPersonalTeamOwnerRenamesTheirTeam(t *testing.T) {
+// TestTeamCreatorRenamesTheirTeam: the team a person creates is theirs to
+// rename, and the role they hold on it reaches no other team.
+func TestTeamCreatorRenamesTheirTeam(t *testing.T) {
 	t.Parallel()
 
 	platform, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
-	ensurer := service.NewPersonalTeamService(harness.EnsureServiceDB(t), platform.ID)
 	signUp := func(t *testing.T) (*http.Cookie, string) {
 		t.Helper()
 		user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
@@ -1464,7 +1461,7 @@ func TestPersonalTeamOwnerRenamesTheirTeam(t *testing.T) {
 			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, helpers.ProjectName()+"@example.com"),
 		})
 		require.NoError(t, err)
-		require.NoError(t, ensurer.EnsurePersonalTeam(t.Context(), platform.ID, user.ID))
+		harness.CreateTeamOf(t, platform.ID, user.ID)
 		cookie := sessionCookieIn(t, platform, user.ID)
 		status, body := consoleCall(t, cookie, http.MethodGet, "/projects/"+platform.ID+"/users/me/teams", "")
 		require.Equal(t, http.StatusOK, status, body)

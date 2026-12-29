@@ -75,7 +75,7 @@ func (h *Handler) CompleteProjectClaim(ctx context.Context, req *api.CompleteCla
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.claimService.Complete(ctx, string(params.ProjectID), string(req.ChallengeID), userID)
+	res, err := h.claimService.Complete(ctx, string(params.ProjectID), string(req.ChallengeID), string(req.TeamID), userID)
 	if err != nil {
 		if resp, ok := alreadyClaimedResponse(err); ok {
 			return resp, nil
@@ -191,17 +191,6 @@ func claimErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrClaimChallengeInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrClaimNoPersonalTeam().Code:
-		// The session is authenticated but the user is not eligible to receive
-		// the project: no active personal team to attach it to. Reachable until
-		// #527 auto-creates the personal team at registration.
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
-	case domain.ErrPersonalTeamNotActive("").Code:
-		// Same refusal, different cause: the membership exists but is not
-		// active, so #527's auto-creation will not clear it. A distinct code so
-		// the console can say that instead of implying the user needs to wait;
-		// the membership status in the details says what would clear it.
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	default:
 		// The claim.session_* sentinels only ever leave verifyClaimSession
 		// wrapped in auth.unauthorized. Anything landing here unwrapped is an

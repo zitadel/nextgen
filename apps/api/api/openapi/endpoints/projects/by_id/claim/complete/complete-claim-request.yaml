@@ -2,6 +2,10 @@ type: object
 description: The request to complete a project claim.
 required:
   - challenge_id
+  - team_id
 properties:
   challenge_id:
     $ref: ../../../../../components/schemas/challenge-id.yaml
+  team_id:
+    $ref: ../../../../../components/schemas/team-id.yaml
+    description: The team that owns the project from now on. The developer must be an admin of it.

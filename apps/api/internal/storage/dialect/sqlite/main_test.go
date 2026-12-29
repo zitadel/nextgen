@@ -81,14 +81,3 @@ func TestProjectCRUD(t *testing.T) {
 	_, err = testPool.GetProjectByID(ctx, id)
 	require.Error(t, err)
 }
-
-func TestTeamNameUniqueness(t *testing.T) {
-	ctx := t.Context()
-	projectID := "proj-team-" + t.Name()
-	require.NoError(t, testPool.CreateProject(ctx, &domain.Project{ID: projectID, Name: "p"}))
-	t.Cleanup(func() { _, _ = testPool.DeleteProjectByID(context.Background(), projectID) })
-
-	require.NoError(t, testPool.CreateTeam(ctx, &domain.Team{ProjectID: projectID, ID: "t1", Name: "Engineering"}))
-	err := testPool.CreateTeam(ctx, &domain.Team{ProjectID: projectID, ID: "t2", Name: "engineering"})
-	require.Error(t, err)
-}

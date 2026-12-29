@@ -51,15 +51,6 @@ func TestTeamService_Create(t *testing.T) {
 			wantErr: domain.ErrTeamNameInvalid(),
 		},
 		{
-			name:  "duplicate name",
-			input: service.CreateTeamInput{ProjectID: "proj_1", Name: "team-1"},
-			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().CreateTeam(gomock.Any(), gomock.Any()).
-					Return(database.NewUniqueError("teams", "uq_teams_project_name", nil))
-			},
-			wantErr: domain.ErrTeamAlreadyExists(),
-		},
-		{
 			name:  "create fails",
 			input: service.CreateTeamInput{ProjectID: "proj_1", Name: "team-1"},
 			setupStmt: func(s *servicemocks.MockAllStatements) {
@@ -205,15 +196,6 @@ func TestTeamService_Update(t *testing.T) {
 			name:    "omitted name",
 			input:   service.UpdateTeamInput{ProjectID: "proj_1", TeamID: "team_1"},
 			wantErr: domain.ErrTeamNameInvalid(),
-		},
-		{
-			name:  "duplicate name",
-			input: service.UpdateTeamInput{ProjectID: "proj_1", TeamID: "team_1", Name: new("renamed")},
-			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().UpdateTeam(gomock.Any(), &domain.Team{ProjectID: "proj_1", ID: "team_1", Name: "renamed"}).
-					Return(database.NewUniqueError("teams", "uq_teams_project_name", nil))
-			},
-			wantErr: domain.ErrTeamAlreadyExists(),
 		},
 		{
 			name:  "team not found",
@@ -1117,7 +1099,7 @@ func TestTeamService_RemoveMember(t *testing.T) {
 
 	created := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	teamScoped := func(id, teamID string) *domain.AuthzAssignment {
-		a := domain.NewPersonalTeamOwnerAssignment("proj_1", teamID, "user_1")
+		a := domain.NewTeamAdminAssignment("proj_1", teamID, "user_1")
 		a.ID = id
 		return a
 	}
