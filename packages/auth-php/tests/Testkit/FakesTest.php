@@ -71,6 +71,10 @@ final class FakesTest extends TestCase
         self::assertSame('aba', new \Random\Randomizer(new ZitadelFixedRandom('ab'))->getBytes(3));
     }
 
+    /**
+     * @param non-empty-string $seed
+     * @param int<1, max> $length
+     */
     #[DataProvider('repeatsProvider')]
     public function testFixedRandomRepeats(string $seed, int $length, string $want): void
     {

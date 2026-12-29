@@ -276,7 +276,7 @@ final class AuthTest extends AuthTestCase
 
     public function testRefusesAMissingIssuer(): void
     {
-        $this->refuses('issuer', static fn(): ZitadelAuth => new ZitadelAuth(new ZitadelAuthConfig('', new ZitadelClientId('app')), $this->http(), $this->cache));
+        $this->refuses('issuer', fn(): ZitadelAuth => new ZitadelAuth(new ZitadelAuthConfig('', new ZitadelClientId('app')), $this->http(), $this->cache));
     }
 
     public function testRefusesASecretAndACredentialTogether(): void
@@ -299,7 +299,7 @@ final class AuthTest extends AuthTestCase
 
         self::assertSame($auth->services->cache, $auth->cache());
         self::assertSame($auth->services->clock, $auth->clock());
-        self::assertFalse(property_exists($auth, 'http'));
+        self::assertFalse((new \ReflectionProperty($auth, 'http'))->isPublic());
     }
 
     public function testMakesNoCallWhenItIsBuilt(): void

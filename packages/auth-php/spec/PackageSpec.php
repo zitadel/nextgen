@@ -11,7 +11,7 @@ it('loads through require()', function (): void {
 it('needs no helper of a bundler', function (): void {
     $code = '';
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__) . '/src')) as $file) {
-        if ($file->getExtension() === 'php') {
+        if ($file instanceof SplFileInfo && $file->getExtension() === 'php') {
             $code .= file_get_contents($file->getPathname());
         }
     }

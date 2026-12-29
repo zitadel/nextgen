@@ -34,7 +34,7 @@ it('keeps the tokens of a stored session on the server', function (): void {
     $session = array_filter($app->cookies, static fn(string $name): bool => !str_contains($name, 'attempt'), ARRAY_FILTER_USE_KEY);
     expect((string) $response->getBody())->toBe('ada')
         ->and($session)->toHaveCount(1)
-        ->and(strlen(current($session)))->toBeLessThan(200);
+        ->and(strlen((string) current($session)))->toBeLessThan(200);
 });
 
 it('ends after the idle limit', function (): void {

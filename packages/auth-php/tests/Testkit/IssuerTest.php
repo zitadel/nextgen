@@ -12,6 +12,7 @@ use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelServerSessionId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
@@ -57,7 +58,8 @@ final class IssuerTest extends AuthTestCase
         $token = $this->issuer->user('ada')->token('https://api.example.com')->reveal();
         $jwt = ZitadelJwt::parse($token);
 
-        $jwt->verify($this->issuer->signer->publicKey(), [$jwt->algorithm()]);
+        $algorithm = ZitadelStandardAlgorithms::named($jwt->algorithm()) ?? self::fail('The token has no known algorithm.');
+        $jwt->verify($this->issuer->signer->publicKey(), [$algorithm]);
 
         self::assertSame($this->issuer->issuer->value, $jwt->claims->string('iss'));
         self::assertSame(404, $this->issuer->sendRequest(new Request('GET', $this->issuer->issuer->value . '/nothing'))->getStatusCode());

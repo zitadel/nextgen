@@ -231,6 +231,7 @@ final class VerifierTest extends AuthTestCase
         ];
     }
 
+    /** @param array<string, mixed> $answer */
     #[DataProvider('refusesAnInactiveTokenCases')]
     public function testRefusesAnInactiveToken(array $answer): void
     {
@@ -265,6 +266,7 @@ final class VerifierTest extends AuthTestCase
         yield 'keeps the answer for the cache time' => ['PT30S', 1];
     }
 
+    /** @param array<string, mixed> $changes */
     #[DataProvider('refusesATokenCases')]
     public function testRefusesAToken(array $changes, ?int $start = null): void
     {
@@ -288,6 +290,7 @@ final class VerifierTest extends AuthTestCase
         $this->refusesTheIncompleteAnswer(['token_type' => 'refresh_token']);
     }
 
+    /** @param array<string, mixed> $changes */
     #[DataProvider('incomplete')]
     public function testIntrospectionNeedsExpiryIssuerAndStart(array $changes, ?int $start = null, bool $accepted = false): void
     {
@@ -375,7 +378,6 @@ final class VerifierTest extends AuthTestCase
         yield 'an ID token by its type' => [['type' => 'JWT', 'error' => 'token_invalid']];
     }
 
-    /** @param array<string, mixed> $changes */
     public function testATokenIdThatIsAnEmptyStringIsAccepted(): void
     {
         $token = $this->issuer->sign(['aud' => 'api', 'sub' => 'u', 'jti' => ''], $this->clock->now()->getTimestamp(), 'JWT');

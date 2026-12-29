@@ -72,7 +72,11 @@ it('drops a caller that an earlier part planted', function (): void {
     expect((string) $response->getBody())->toBe('guest');
 });
 
-/** Runs a guard in front of a handler that answers with the body of the request. */
+/**
+ * Runs a guard in front of a handler that answers with the body of the request.
+ *
+ * @param array<string, string> $headers
+ */
 function zitadelBodyThrough(SpecFixture $app, ZitadelGuardInterface $guard, string $body, array $headers = []): ResponseInterface
 {
     $request = $app->request('POST', '/api', $headers, body: $body);

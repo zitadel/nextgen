@@ -864,7 +864,7 @@ final class ContractsTest extends TestCase
 
     public function testTheTokenStoreContractRefusesAStoreThatGivesAValueTwice(): void
     {
-        $store = new class (new ZitadelMemoryTokenStore()) implements ZitadelTokenStoreInterface {
+        $store = new readonly class (new ZitadelMemoryTokenStore()) implements ZitadelTokenStoreInterface {
             public function __construct(private ZitadelTokenStoreInterface $store) {}
 
             #[\Override]
@@ -902,7 +902,7 @@ final class ContractsTest extends TestCase
 
     public function testTheCacheContractRefusesACacheThatAddsAKeyTwice(): void
     {
-        $cache = new class (new ZitadelMemoryCache()) implements ZitadelCacheInterface {
+        $cache = new readonly class (new ZitadelMemoryCache()) implements ZitadelCacheInterface {
             public function __construct(private ZitadelCacheInterface $cache) {}
 
             #[\Override]

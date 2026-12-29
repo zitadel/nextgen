@@ -30,7 +30,6 @@ use Zitadel\Auth\Tests\AuthTestCase;
 
 final class GuardTest extends AuthTestCase
 {
-    /** @param \Closure(self): void $case */
     public function testWritesAnEmpty403(): void
     {
         $response = new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing)->toResponse($this->factory, $this->factory);

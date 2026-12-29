@@ -408,9 +408,10 @@ final class WebhookTest extends AuthTestCase
 
     private function nearMiss(string $mac): string
     {
-        return 'v1=' . substr($mac, 0, -1) . ('0' === substr($mac, -1) ? '1' : '0');
+        return 'v1=' . substr($mac, 0, -1) . (str_ends_with($mac, '0') ? '1' : '0');
     }
 
+    /** @param \Closure(self, ZitadelWebhookVerifier, int): \Psr\Http\Message\ServerRequestInterface $make */
     private static function refusing(\Closure $make): \Closure
     {
         return static function (self $t) use ($make): void {

@@ -24,21 +24,6 @@ use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 
 final class AuthorizeTest extends TestCase
 {
-    private const array PKCE = [
-        [
-            'verifier' => 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
-            'challenge' => 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
-        ],
-        [
-            'verifier' => 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-            'challenge' => 'ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA',
-        ],
-        [
-            'verifier' => '0123456789-._~ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh',
-            'challenge' => 'i_caBufRJjOkDKFmp-Kjis2bTbI-Qv4ZqkKLiIwoPp8',
-        ],
-    ];
-
     public function testGivesTheChallengeOfTheRfc(): void
     {
         $request = self::pkce('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk');
@@ -193,7 +178,7 @@ final class AuthorizeTest extends TestCase
         new ZitadelAssurance(maxAge: new \DateInterval('PT0S'));
     }
 
-    /** @return iterable<string, array{ZitadelAssurance, array<string, mixed>, bool}> */
+    /** @return iterable<string, array{ZitadelAssurance, array{acr?: string, amr?: list<string>, authTime?: int}, bool}> */
     public static function assuranceMetProvider(): iterable
     {
         yield '{mfa: true} with {amr: [mfa]} gives true' => [new ZitadelAssurance(mfa: true), ['amr' => ['mfa']], true];
@@ -210,13 +195,13 @@ final class AuthorizeTest extends TestCase
         yield '{maxAgeSeconds: 10} with {} gives false' => [new ZitadelAssurance(maxAge: new \DateInterval('PT10S')), [], false];
     }
 
-    /** @param array<string, mixed> $login */
+    /** @param array{acr?: string, amr?: list<string>, authTime?: int} $login */
     #[DataProvider('assuranceMetProvider')]
     public function testAssuranceMet(ZitadelAssurance $assurance, array $login, bool $expected): void
     {
-        $acr = is_string($login['acr'] ?? null) ? $login['acr'] : null;
-        $amr = is_array($login['amr'] ?? null) ? $login['amr'] : [];
-        $authTime = is_int($login['authTime'] ?? null) ? $login['authTime'] : null;
+        $acr = $login['acr'] ?? null;
+        $amr = $login['amr'] ?? [];
+        $authTime = $login['authTime'] ?? null;
 
         self::assertSame($expected, $assurance->isMet($acr, $amr, $authTime, 10_000, ['mfa'], 0));
     }
