@@ -52,15 +52,15 @@ final class IdentifierTest extends TestCase
     /** @return iterable<string, array{class-string, string, string}> */
     public static function addresses(): iterable
     {
-        yield 'the audience of a resource' => [ZitadelResourceUrl::class, 'audience', 'https://API.example.com/x/'];
+        yield 'keeps the slash as an audience' => [ZitadelResourceUrl::class, 'audience', 'https://API.example.com/x/'];
         foreach (['resource' => ZitadelResourceUrl::class, 'issuer' => ZitadelIssuer::class] as $kind => $class) {
             foreach (self::ADDRESSES as $address) {
-                yield "$kind keeps $address" => [$class, 'text', $address];
+                yield "keeps the text of $address" => [$class, 'text', $address];
                 yield "$kind keeps the URI $address" => [$class, 'uri', $address];
             }
             $bad = $class === ZitadelIssuer::class ? [...self::BAD_ADDRESSES, 'https://example.com/?a=1'] : self::BAD_ADDRESSES;
             foreach ($bad as $address) {
-                yield "$kind refuses '$address'" => [$class, 'refused', $address];
+                yield "refuses $address" => [$class, 'refused', $address];
             }
         }
     }
@@ -91,11 +91,33 @@ final class IdentifierTest extends TestCase
         yield 'a scope refuses a space' => [ZitadelScope::class, 'refused', 'read write'];
     }
 
-    public function testScopesWriteBackTheValuesThatTheyRead(): void
+    public function testWritesBackTheScopesThatItRead(): void
     {
         $scopes = array_map(static fn(string $one): ZitadelScope => new ZitadelScope($one), ['a', 'b']);
 
         self::assertSame(['a', 'b'], array_map(static fn(ZitadelScope $scope): string => (string) $scope, $scopes));
+    }
+
+    public function testKeepsTheText(): void
+    {
+        foreach ([ZitadelAudience::class, ZitadelClientId::class, ZitadelKeyId::class, ZitadelProjectId::class, ZitadelRole::class, ZitadelScope::class, ZitadelServerSessionId::class, ZitadelSessionId::class, ZitadelTeamId::class, ZitadelUserId::class] as $class) {
+            self::assertSame('abc/', (string) new $class('abc/'));
+        }
+        self::assertSame('123', (string) new ZitadelIdpId('123'));
+    }
+
+    public function testRefusesAnInvalidValue(): void
+    {
+        foreach ([ZitadelAudience::class, ZitadelClientId::class, ZitadelIdpId::class, ZitadelKeyId::class, ZitadelProjectId::class, ZitadelRole::class, ZitadelScope::class, ZitadelServerSessionId::class, ZitadelSessionId::class, ZitadelTeamId::class, ZitadelUserId::class] as $class) {
+            self::assertRefused(static fn(): object => new $class(''));
+        }
+        self::assertRefused(static fn(): object => new ZitadelScope('a b'));
+    }
+
+    public function testKeepsAnAtSignInThePath(): void
+    {
+        self::assertSame('https://a.example/@x', (string) new ZitadelIssuer('https://a.example/@x'));
+        self::assertSame('https://a.example/@x', (string) new ZitadelResourceUrl('https://a.example/@x'));
     }
 
     private static function assertRefused(\Closure $build): void
