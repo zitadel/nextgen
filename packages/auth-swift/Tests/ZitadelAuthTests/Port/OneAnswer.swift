@@ -20,7 +20,7 @@ final class OneAnswer: @unchecked Sendable {
     private let done = DispatchSemaphore(value: 0)
     private var received = ""
 
-    init(_ response: String) throws {
+    init(_ response: String?) throws {
         let listener = socket(AF_INET, streamType, 0)
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET)
@@ -52,8 +52,12 @@ final class OneAnswer: @unchecked Sendable {
                 }
             }
             received = String(decoding: bytes, as: UTF8.self)
-            let out = Array(response.utf8)
-            _ = send(client, out, out.count, 0)
+            if let response {
+                let out = Array(response.utf8)
+                _ = send(client, out, out.count, 0)
+            } else {
+                Thread.sleep(forTimeInterval: 2)
+            }
             _ = close(client)
             _ = close(listener)
             done.signal()

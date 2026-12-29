@@ -84,3 +84,12 @@ private func givesNoBodyWhereThereIsNoneAndFollowsNoRedirect() async throws {
     let moved = try OneAnswer("HTTP/1.1 302 Found\r\nlocation: /x\r\ncontent-length: 0\r\n\r\n")
     #expect(try await ZitadelURLSessionClient().send(pinned(moved)).status == 302)
 }
+
+@Test private func StopsWithTheReasonOfTheSignal() async throws {
+    let server = try OneAnswer(nil)
+    var request = pinned(server)
+    request.timeout = 0.2
+    await #expect(throws: (any Error).self) {
+        _ = try await ZitadelURLSessionClient().send(request)
+    }
+}
