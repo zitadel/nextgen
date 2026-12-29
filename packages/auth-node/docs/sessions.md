@@ -21,7 +21,7 @@ const auth = new ZitadelAuth(config, {
 });
 ```
 
-`ZitadelMemoryStore` holds sessions of one process; it keeps at most 100 records per user and 100000 in total, removes expired records on create and refuses a create over the total limit. For more processes, write a store and test it with `sessionStoreContract`.
+`ZitadelMemoryStore` holds sessions of one process. The memory store keeps at most 100 records per user and 100000 in total; when a limit is reached, the oldest record is dropped. For more processes, write a store and test it with `sessionStoreContract`.
 
 ## Use the session of the web components
 

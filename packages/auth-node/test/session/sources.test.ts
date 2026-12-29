@@ -928,44 +928,33 @@ describe("AHostedSessionNeedsItsSettings", () => {
 });
 
 describe("MemoryStoreLimits", () => {
-  function record(id: string, userId: string, expiresAt: Date) {
+  function record(id: string, userId: string) {
     return {
       id: ZitadelSessionId.from(id),
       userId: ZitadelUserId.from(userId),
       data: "sealed",
-      expiresAt,
+      expiresAt: new Date("2100-01-01T00:00:00Z"),
     };
   }
-
-  const later = new Date(Date.now() + 3_600_000);
-
-  it("removes an expired record when a record is created", async () => {
-    const store = new ZitadelMemoryStore();
-    await store.create(record("expired", "user", new Date(Date.now() - 1000)));
-    await store.create(record("live", "other", later));
-    expect(await store.read(ZitadelSessionId.from("expired"))).toBeUndefined();
-    expect(await store.read(ZitadelSessionId.from("live"))).toBeDefined();
-  });
 
   it("drops the oldest record of a user who holds one hundred", async () => {
     const store = new ZitadelMemoryStore();
     for (let index = 0; index <= 100; index++) {
-      await store.create(record(`session-${index}`, "user", later));
+      await store.create(record(`session-${index}`, "user"));
     }
     expect(await store.read(ZitadelSessionId.from("session-0"))).toBeUndefined();
     expect(await store.read(ZitadelSessionId.from("session-1"))).toBeDefined();
     expect(await store.read(ZitadelSessionId.from("session-100"))).toBeDefined();
   });
 
-  it("refuses a create over the total limit and removes no live record", async () => {
+  it("drops the oldest record overall when the store is full", async () => {
     const store = new ZitadelMemoryStore();
     for (let index = 0; index < 100_000; index++) {
-      await store.create(record(`session-${index}`, `user-${index}`, later));
+      await store.create(record(`session-${index}`, `user-${index}`));
     }
-    await expect(store.create(record("overflow", "user-overflow", later))).rejects.toThrow(
-      "store_unavailable",
-    );
-    expect(await store.read(ZitadelSessionId.from("session-0"))).toBeDefined();
-    expect(await store.read(ZitadelSessionId.from("session-99999"))).toBeDefined();
+    await store.create(record("newest", "user-newest"));
+    expect(await store.read(ZitadelSessionId.from("session-0"))).toBeUndefined();
+    expect(await store.read(ZitadelSessionId.from("session-1"))).toBeDefined();
+    expect(await store.read(ZitadelSessionId.from("newest"))).toBeDefined();
   });
 });
