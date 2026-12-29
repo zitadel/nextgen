@@ -361,7 +361,7 @@ def test_RefusesAFormOfAnotherSite() -> None:
     assert auth.routes()(foreign).status == 403
 
 
-def test_AnswersA401WithoutARedirect() -> None:
+def test_Answers401WithoutARedirect() -> None:
     auth, _ = _hosted()
     guarded = wrap(
         auth.guards.step_up(ZitadelAssurance(mfa=True)), lambda request, context: Response(200)

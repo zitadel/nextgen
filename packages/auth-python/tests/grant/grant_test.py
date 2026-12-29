@@ -259,7 +259,7 @@ def test_IsUnavailableNotRefusedWhenTheServerIsDown() -> None:
     assert code_of(lambda: renewer.renew(held)) == "server_unavailable"
 
 
-def test_RenewsOnceForParallelCallersAndKeepsTheResultForLateOnes() -> None:
+def test_RenewsOnceForParallelCallsAndKeepsTheResultForLateOnes() -> None:
     renewer, held, sent = _renewer(lambda r: answer({**_TOKEN, "refresh_token": "r1"}))
     with ThreadPoolExecutor(8) as pool:
         found = list(pool.map(lambda _: renewer.renew(held), range(8)))
@@ -495,6 +495,13 @@ def test_SignsTheSubjectAndTheAudienceIntoTheAssertion() -> None:
     grant = ZitadelAssertionGrant(signer=fake_signer(), subject="u", audience="https://id")
     claims = dict(ZitadelJwt.peek(dict(grant.parameters())["assertion"]))
     assert (claims["sub"], claims["aud"]) == ("u", "https://id")
+
+
+def test_RenewsOnceForTwentyParallelCallers() -> None:
+    renewer, held, sent = _renewer(lambda r: answer({**_TOKEN, "refresh_token": "r1"}))
+    with ThreadPoolExecutor(20) as pool:
+        found = list(pool.map(lambda _: renewer.renew(held), range(20)))
+    assert len(sent) == 1 and {t.access_token.reveal() for t in found} == {"a"}
 
 
 def test_RenewsEachOfTwoAPIsOnceForTwentyCallers() -> None:
