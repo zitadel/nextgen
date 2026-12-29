@@ -37,7 +37,9 @@ def test_EndsAfterItsMaximumLifeAlthoughItWasUsed() -> None:
     for _ in range(3):
         app.fake.clock.advance(3000)
         app.send("/orders", jar=app.jar)
-    assert app.send("/orders", jar=app.jar)[0] == 302
+    status, headers, _, _ = app.send("/orders", jar=app.jar)
+    assert status == 302
+    assert "max-age=0" in headers["set-cookie"].lower()
     assert not any("session" in cookie.name for cookie in app.jar)
 
 

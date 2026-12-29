@@ -107,6 +107,46 @@ def test_EndsAStoredSessionAfterARefusal() -> None:
     assert store.read("s1") is None
 
 
+def test_clears_the_cookie_of_an_expired_session() -> None:
+    clock = Clock(10_000)
+    source = cookie_source(clock)
+    sessions = ZitadelSessions(source=source, clock=clock)
+    cookies = source.save(login(clock))
+    clock.time += LIFETIME.idle_seconds + 1
+
+    opened = sessions.open(browser(cookies))
+
+    assert opened.session is None
+    assert len(opened.cookies) == 10
+    assert all("Max-Age=0" in cookie for cookie in opened.cookies)
+    assert opened.cookies[0].startswith("__Host-zitadel-session=;")
+
+
+def test_clears_the_stored_cookie_of_an_expired_session() -> None:
+    clock = Clock(10_000)
+    store = ZitadelMemoryStore()
+    source = ZitadelStoredSession(sealer=sealer(), lifetime=LIFETIME, store=store, clock=clock)
+    sessions = ZitadelSessions(source=source, clock=clock)
+    cookies = source.save(login(clock))
+    clock.time += LIFETIME.idle_seconds + 1
+
+    opened = sessions.open(browser(cookies))
+
+    assert opened.session is None
+    assert len(opened.cookies) == 1 and "Max-Age=0" in opened.cookies[0]
+    assert store.read("s1") is None
+
+
+def test_keeps_a_cookie_that_the_library_did_not_seal() -> None:
+    clock = Clock(10_000)
+    sessions = ZitadelSessions(source=cookie_source(clock), clock=clock)
+
+    opened = sessions.open(browser(["__Host-zitadel-session=forged; Path=/"]))
+
+    assert opened.session is None
+    assert opened.cookies == ()
+
+
 def test_SwitchesOnlyToTheActiveTeamWithoutANewLogin() -> None:
     clock = Clock(10_000)
     sessions = ZitadelSessions(
