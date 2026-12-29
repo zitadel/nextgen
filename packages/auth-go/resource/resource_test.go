@@ -665,7 +665,7 @@ func TestAnswersTheAudienceList(t *testing.T) {
 	a := newApp(t)
 	for _, c := range []struct {
 		name   string
-		aud    string
+		aud    identifier.ZitadelResourceURL
 		opts   []resource.ZitadelResourceOption
 		status int
 		says   string
