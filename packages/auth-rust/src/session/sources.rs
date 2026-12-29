@@ -16,10 +16,10 @@ use bytes::Bytes;
 use http::request::Parts;
 use http::{HeaderValue, Method, StatusCode, header};
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use url::Url;
 
 /// The name of the session cookie over `https`.
@@ -245,16 +245,118 @@ impl<T: ZitadelUserSessionStore + ?Sized> ZitadelUserSessionStore for Arc<T> {
     }
 }
 
+/// The most records of one user that a memory store keeps. The oldest one goes first.
+const MEMORY_RECORDS_PER_USER: usize = 100;
+
+/// The most records that a memory store keeps. A create beyond it fails.
+const MEMORY_RECORDS: usize = 100_000;
+
+/// A record of a memory store, with the order in which it was created.
+struct MemoryEntry {
+    sequence: u64,
+    record: ZitadelUserSessionRecord,
+}
+
+/// The records of a memory store, indexed by creation order, expiry and user.
+#[derive(Default)]
+struct MemoryRecords {
+    next: u64,
+    entries: HashMap<ZitadelSessionId, MemoryEntry>,
+    by_sequence: BTreeMap<u64, ZitadelSessionId>,
+    by_expiry: BTreeSet<(u64, u64)>,
+    by_user: HashMap<ZitadelUserId, BTreeSet<u64>>,
+}
+
+impl MemoryRecords {
+    fn put(&mut self, record: ZitadelUserSessionRecord, sequence: u64) {
+        self.by_sequence.insert(sequence, record.id.clone());
+        self.by_expiry.insert((record.expires_at, sequence));
+        self.by_user
+            .entry(record.user_id.clone())
+            .or_default()
+            .insert(sequence);
+        self.entries
+            .insert(record.id.clone(), MemoryEntry { sequence, record });
+    }
+
+    fn remove(&mut self, id: &ZitadelSessionId) {
+        let Some(entry) = self.entries.remove(id) else {
+            return;
+        };
+        self.by_sequence.remove(&entry.sequence);
+        self.by_expiry
+            .remove(&(entry.record.expires_at, entry.sequence));
+        if let Some(sequences) = self.by_user.get_mut(&entry.record.user_id) {
+            sequences.remove(&entry.sequence);
+            if sequences.is_empty() {
+                self.by_user.remove(&entry.record.user_id);
+            }
+        }
+    }
+
+    fn oldest(&self, user: &ZitadelUserId) -> Option<ZitadelSessionId> {
+        let sequence = self.by_user.get(user)?.first()?;
+        self.by_sequence.get(sequence).cloned()
+    }
+
+    fn expire(&mut self, now: u64) {
+        while let Some(&(expires_at, sequence)) = self.by_expiry.first() {
+            if expires_at > now {
+                break;
+            }
+            let Some(id) = self.by_sequence.get(&sequence).cloned() else {
+                break;
+            };
+            self.remove(&id);
+        }
+    }
+
+    fn create(&mut self, record: ZitadelUserSessionRecord, now: u64) -> Result<()> {
+        self.remove(&record.id);
+        self.expire(now);
+        if self.entries.len() >= MEMORY_RECORDS {
+            return Err(ZitadelAuthError::store_unavailable(std::io::Error::other(
+                "the session store is full",
+            )));
+        }
+        while self
+            .by_user
+            .get(&record.user_id)
+            .is_some_and(|sequences| sequences.len() >= MEMORY_RECORDS_PER_USER)
+        {
+            let Some(oldest) = self.oldest(&record.user_id) else {
+                break;
+            };
+            self.remove(&oldest);
+        }
+        let sequence = self.next;
+        self.next += 1;
+        self.put(record, sequence);
+        Ok(())
+    }
+
+    fn update(&mut self, record: ZitadelUserSessionRecord) -> bool {
+        let Some(sequence) = self.entries.get(&record.id).map(|entry| entry.sequence) else {
+            return false;
+        };
+        self.remove(&record.id);
+        self.put(record, sequence);
+        true
+    }
+}
+
 /// A store in memory, for tests and one-process applications.
+///
+/// It keeps at most 100 records per user and 100000 in total. A create removes the expired
+/// records first, drops the oldest record of a user who holds 100, and fails with
+/// `store_unavailable` when the store is still full.
 #[derive(Clone, Default)]
 pub struct ZitadelMemoryStore {
-    records: Arc<Mutex<HashMap<ZitadelSessionId, ZitadelUserSessionRecord>>>,
+    records: Arc<Mutex<MemoryRecords>>,
 }
 
 impl ZitadelMemoryStore {
-    fn records(
-        &self,
-    ) -> std::sync::MutexGuard<'_, HashMap<ZitadelSessionId, ZitadelUserSessionRecord>> {
+    fn records(&self) -> std::sync::MutexGuard<'_, MemoryRecords> {
         self.records.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -262,21 +364,20 @@ impl ZitadelMemoryStore {
 #[async_trait]
 impl ZitadelUserSessionStore for ZitadelMemoryStore {
     async fn create(&self, record: ZitadelUserSessionRecord) -> Result<()> {
-        self.records().insert(record.id.clone(), record);
-        Ok(())
+        let now = unix_seconds(SystemTime::now());
+        self.records().create(record, now)
     }
 
     async fn read(&self, id: &ZitadelSessionId) -> Result<Option<ZitadelUserSessionRecord>> {
-        Ok(self.records().get(id).cloned())
+        Ok(self
+            .records()
+            .entries
+            .get(id)
+            .map(|entry| entry.record.clone()))
     }
 
     async fn update_if_present(&self, record: ZitadelUserSessionRecord) -> Result<bool> {
-        let mut records = self.records();
-        let present = records.contains_key(&record.id);
-        if present {
-            records.insert(record.id.clone(), record);
-        }
-        Ok(present)
+        Ok(self.records().update(record))
     }
 
     async fn delete(&self, id: &ZitadelSessionId) -> Result<()> {
@@ -288,13 +389,31 @@ impl ZitadelUserSessionStore for ZitadelMemoryStore {
 #[async_trait]
 impl ZitadelSessionIndex for ZitadelMemoryStore {
     async fn delete_by_user(&self, id: &ZitadelUserId) -> Result<()> {
-        self.records().retain(|_, r| r.user_id != *id);
+        let mut records = self.records();
+        let ids: Vec<ZitadelSessionId> = records
+            .by_user
+            .get(id)
+            .into_iter()
+            .flatten()
+            .filter_map(|sequence| records.by_sequence.get(sequence).cloned())
+            .collect();
+        for id in ids {
+            records.remove(&id);
+        }
         Ok(())
     }
 
     async fn delete_by_server_session(&self, id: &ZitadelServerSessionId) -> Result<()> {
-        self.records()
-            .retain(|_, r| r.server_session_id.as_ref() != Some(id));
+        let mut records = self.records();
+        let ids: Vec<ZitadelSessionId> = records
+            .entries
+            .iter()
+            .filter(|(_, entry)| entry.record.server_session_id.as_ref() == Some(id))
+            .map(|(key, _)| key.clone())
+            .collect();
+        for id in ids {
+            records.remove(&id);
+        }
         Ok(())
     }
 }

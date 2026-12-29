@@ -236,7 +236,7 @@ fn build(config: ZitadelAuthConfig) -> Result<ZitadelAuth, Box<dyn std::error::E
 }
 ```
 
-`ZitadelMemoryStore` is for development. A database store implements `ZitadelUserSessionStore` and `ZitadelSessionIndex`.
+`ZitadelMemoryStore` is for development. It keeps at most 100 records per user and 100000 in total, removes expired records on create, and refuses creates over the total limit. A database store implements `ZitadelUserSessionStore` and `ZitadelSessionIndex`.
 
 `POST /auth/logout` ends the session in the application and then at ZITADEL. You can also start a logout in your own handler.
 
