@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 
 	"go.zitadel.com/zitadel/v5/api"
@@ -31,7 +32,8 @@ type SignupRules struct {
 	// user. In an update, it names the fields to add or replace, and nil for
 	// one to stop asking for. What people already answered stays on their
 	// users. What people sign in with, such as "email", always stays required.
-	// It is empty when the project lets nobody sign up.
+	// It is empty when the project lets nobody sign up. New fields come last on
+	// the form, by name.
 	Ask map[string]*SignupField
 	// Password is what a new password must be.
 	Password PasswordRules
@@ -94,13 +96,13 @@ func (s *SignupSettings) Update(ctx context.Context, project Project, change Sig
 	if err != nil {
 		return err
 	}
-	var bundle api.ConfigurationBundle
+	projectID := api.ProjectID(project.ID)
 	if len(change.Ask) > 0 {
 		if live.step == nil {
 			return fmt.Errorf("zitadel: nobody can sign up to project %s: no login flow of it registers", project.ID)
 		}
-		for name, field := range change.Ask {
-			if err := live.ask(name, field); err != nil {
+		for _, name := range slices.Sorted(maps.Keys(change.Ask)) {
+			if err := live.ask(name, change.Ask[name]); err != nil {
 				return err
 			}
 		}
@@ -108,8 +110,19 @@ func (s *SignupSettings) Update(ctx context.Context, project Project, change Sig
 		if err != nil {
 			return err
 		}
-		bundle.FlowDefinitions = []api.FlowDefinition{live.flow}
-		bundle.Schemas = []api.ConfigurationBundleSchemasItem{api.NewUserSchemaConfigurationBundleSchemasItem(schema)}
+		// The schema first: a flow is checked against it.
+		schemaRes, err := s.api.PublishSchema(ctx, api.NewUserSchemaPublishSchemaReq(schema), api.PublishSchemaParams{ProjectID: projectID})
+		newSchema, err := answer[*api.Schema](schemaRes, err)
+		if err != nil {
+			return err
+		}
+		flowRes, err := s.api.PublishFlowDefinition(ctx, &api.CreateFlowDefinitionRequest{FlowDefinition: live.flow}, api.PublishFlowDefinitionParams{ProjectID: projectID})
+		newFlow, err := answer[*api.FlowDefinitionResponse](flowRes, err)
+		if err != nil {
+			return err
+		}
+		live.pin(api.ReleasePointerKindSchema, live.flow.UserSchema, newSchema.ID)
+		live.pin(api.ReleasePointerKindFlowDefinition, live.flow.Name, newFlow.ID)
 	}
 	if change.Password != (PasswordRules{}) {
 		if change.Password.MinLength != 0 {
@@ -118,20 +131,25 @@ func (s *SignupSettings) Update(ctx context.Context, project Project, change Sig
 		if change.Password.HistoryDepth != 0 {
 			live.password.HistoryDepth = api.NewOptInt(change.Password.HistoryDepth)
 		}
-		bundle.Policies = []api.PublishPolicyRequest{api.NewPasswordSetPolicyInputPublishPolicyRequest(
-			api.PasswordSetPolicyInput{Policy: api.PasswordPolicyNamePassword, Config: live.password})}
+		res, err := s.api.PublishPolicy(ctx, api.NewPasswordSetPolicyInputPublishPolicyRequest(
+			api.PasswordSetPolicyInput{Policy: api.PasswordPolicyNamePassword, Config: live.password}), api.PublishPolicyParams{ProjectID: projectID})
+		newPolicy, err := answer[*api.Policy](res, err)
+		if err != nil {
+			return err
+		}
+		live.pin(api.ReleasePointerKindPolicy, "password", string(newPolicy.PasswordSetPolicy.RevisionID))
 	}
 
-	res, err := s.api.BuildRelease(ctx, &api.BuildReleaseRequest{
-		Bundle:        bundle,
-		BaseReleaseID: api.NewOptReleaseID(live.release),
-		Message:       api.NewOptString("Change what sign-up asks for"),
-	}, api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)})
+	var pins []api.CreateReleasePointer
+	for _, pointer := range live.pointers {
+		pins = append(pins, api.CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
+	}
+	res, err := s.api.CreateRelease(ctx, &api.CreateReleaseRequest{Pointers: pins}, api.CreateReleaseParams{ProjectID: projectID})
 	var release api.ReleaseID
-	if reused, ok := res.(*api.BuildReleaseOK); ok {
+	if reused, ok := res.(*api.CreateReleaseOK); ok {
 		release = reused.ID
 	} else {
-		built, err := answer[*api.BuildReleaseCreated](res, err)
+		built, err := answer[*api.CreateReleaseCreated](res, err)
 		if err != nil {
 			return err
 		}
@@ -141,7 +159,7 @@ func (s *SignupSettings) Update(ctx context.Context, project Project, change Sig
 		ReleaseID:            api.NewOptReleaseID(release),
 		Targets:              api.NewDeploymentPrimaryTargetDeploymentTargetsRequest(api.DeploymentPrimaryTargetPrimary),
 		ExpectedDeploymentID: api.NewOptDeploymentID(live.deployment),
-	}, api.CreateDeploymentParams{ProjectID: api.ProjectID(project.ID)})
+	}, api.CreateDeploymentParams{ProjectID: projectID})
 	if _, unchanged := deployed.(*api.CreateDeploymentOK); unchanged {
 		return nil
 	}
@@ -153,13 +171,20 @@ func (s *SignupSettings) Update(ctx context.Context, project Project, change Sig
 // origins serve them.
 type liveSignup struct {
 	deployment api.DeploymentID
-	release    api.ReleaseID
-	flow       api.FlowDefinition
+	// pointers are what the live release pins, and pin changes one of them.
+	pointers []api.ReleasePointer
+	flow     api.FlowDefinition
 	// step is the first step of signing up, which holds the fields, nil when no
 	// flow of the project signs people up.
 	step     *api.FlowDefinitionStep
 	schema   userSchema
 	password api.PasswordSetConfig
+}
+
+// pin replaces the revision of a document in the release, or adds it.
+func (l *liveSignup) pin(kind api.ReleasePointerKind, handle, revision string) {
+	l.pointers = slices.DeleteFunc(l.pointers, func(p api.ReleasePointer) bool { return p.Kind == kind && p.Handle == handle })
+	l.pointers = append(l.pointers, api.ReleasePointer{Kind: kind, Handle: handle, RevisionID: revision})
 }
 
 // ask adds or changes a field, or takes it away when field is nil.
@@ -200,7 +225,7 @@ func (s *SignupSettings) live(ctx context.Context, project Project) (*liveSignup
 		return nil, err
 	}
 	pinned := deployment.Release.Value
-	live := &liveSignup{deployment: deployment.ID, release: pinned.ID}
+	live := &liveSignup{deployment: deployment.ID, pointers: pinned.Pointers}
 
 	for _, pointer := range pinned.Pointers {
 		if pointer.Kind != api.ReleasePointerKindFlowDefinition || live.step != nil {

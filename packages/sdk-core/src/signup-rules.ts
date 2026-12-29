@@ -1,12 +1,19 @@
 import {
-  buildRelease,
   createDeployment,
+  createRelease,
   getFlowDefinition,
   getPolicyRevision,
   getSchema,
   listDeployments,
+  publishFlowDefinition,
+  publishPolicy,
+  publishSchema,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
-import type { BuildReleaseBodyBundle } from "@zitadel/api/generated/model";
+import type {
+  ListDeployments200DeploymentsItemReleasePointersItem as Pointer,
+  PublishFlowDefinitionBody,
+  PublishSchemaBody,
+} from "@zitadel/api/generated/model";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
 
 /**
@@ -78,8 +85,7 @@ export interface SignupChange {
 /** The keywords of a schema property that a {@link SignupField} shows. */
 const FIELD_KEYWORDS = ["type", "title", "format", "enum"] as const;
 
-type Bundle<Kind extends keyof BuildReleaseBodyBundle> = NonNullable<BuildReleaseBodyBundle[Kind]>;
-type Flow = Bundle<"flow_definitions">[number];
+type Flow = PublishFlowDefinitionBody["flow_definition"];
 type UserSchema = Record<string, unknown> & {
   properties: Record<string, Record<string, unknown>>;
   required: string[];
@@ -88,7 +94,8 @@ type UserSchema = Record<string, unknown> & {
 /** The documents sign-up is made of, as the project's primary origins serve them. */
 interface LiveSignup {
   deploymentId: string;
-  releaseId: string;
+  /** Everything the live release pins, which a change keeps. */
+  pointers: readonly Pointer[];
   /** Left out when no flow of the project signs people up. */
   form?: {
     flow: Flow;
@@ -131,7 +138,8 @@ export async function updateSignupRules(
   init: RequestInit,
 ): Promise<void> {
   const live = await readLive(client, projectId, init);
-  const bundle: BuildReleaseBodyBundle = {};
+  /** The new revision of each document that changes, over the live one. */
+  const changed: Pointer[] = [];
 
   const asked = Object.entries(change.ask ?? {});
   if (asked.length > 0) {
@@ -164,8 +172,17 @@ export async function updateSignupRules(
     }
     step.fields = [...fields];
     schema.required = [...required];
-    bundle.flow_definitions = [flow];
-    bundle.schemas = [schema as unknown as Bundle<"schemas">[number]];
+    // The schema first: a flow is checked against it.
+    const newSchema = await publishSchema(
+      client,
+      projectId,
+      schema as unknown as PublishSchemaBody,
+      undefined,
+      init,
+    );
+    changed.push({ kind: "schema", handle: flow.user_schema, revision_id: newSchema.id });
+    const newFlow = await publishFlowDefinition(client, projectId, { flow_definition: flow }, init);
+    changed.push({ kind: "flow_definition", handle: flow.name, revision_id: newFlow.id });
   }
   const { minLength, historyDepth } = change.password ?? {};
   if (minLength !== undefined || historyDepth !== undefined) {
@@ -174,18 +191,18 @@ export async function updateSignupRules(
       ...(minLength !== undefined && { min_length: minLength }),
       ...(historyDepth !== undefined && { history_depth: historyDepth }),
     };
-    bundle.policies = [{ policy: "password", config }];
+    const newPolicy = await publishPolicy(client, projectId, { policy: "password", config }, init);
+    changed.push({ kind: "policy", handle: "password", revision_id: newPolicy.revision_id });
   }
-  if (Object.keys(bundle).length === 0) {
+  if (changed.length === 0) {
     return;
   }
 
-  const release = await buildRelease(
-    client,
-    projectId,
-    { bundle, base_release_id: live.releaseId, message: "Change what sign-up asks for" },
-    init,
+  const kept = live.pointers.filter(
+    (pin) => !changed.some(({ kind, handle }) => kind === pin.kind && handle === pin.handle),
   );
+  const pointers = [...changed, ...kept].map(({ kind, revision_id }) => ({ kind, revision_id }));
+  const release = await createRelease(client, projectId, { pointers }, init);
   await createDeployment(
     client,
     projectId,
@@ -220,7 +237,7 @@ async function readLive(
   const { $id: _, ...document } = { ...read?.schema } as Record<string, unknown>;
   return {
     deploymentId,
-    releaseId: release.id,
+    pointers: release.pointers,
     form: flow && step && { flow, step, schema: { properties: {}, required: [], ...document } },
     password: { ...policy?.config },
   };

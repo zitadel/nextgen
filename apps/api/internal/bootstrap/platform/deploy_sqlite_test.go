@@ -188,11 +188,12 @@ func TestEnsureDeployedSQLiteKeepsWhatAnAdminDeployed(t *testing.T) {
 		return release
 	}
 	seeded := live()
-	built, err := releases.Build(ctx, service.BuildReleaseInput{
-		ProjectID:     domain.PlatformProjectID,
-		BaseReleaseID: seeded.ID,
-		Policies:      []service.BuildPolicy{{Name: "password", Config: map[string]any{"min_length": 12}}},
+	shorter, err := releases.Build(ctx, service.BuildReleaseInput{
+		ProjectID: domain.PlatformProjectID,
+		Policies:  []service.BuildPolicy{{Name: "password", Config: map[string]any{"min_length": 12}}},
 	})
+	require.NoError(t, err)
+	built, err := overlayRelease(ctx, releases, seeded.ID, shorter.Release)
 	require.NoError(t, err)
 	_, err = deployments.Deploy(ctx, service.DeployInput{
 		ProjectID: domain.PlatformProjectID,

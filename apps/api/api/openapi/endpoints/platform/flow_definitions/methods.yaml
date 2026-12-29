@@ -27,6 +27,7 @@ post:
   security:
     - oauth2:
         - flow_definition.write
+    - sessionCookie: []
   requestBody:
     required: true
     content:

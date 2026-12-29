@@ -12,13 +12,6 @@ additionalProperties: false
 properties:
   bundle:
     $ref: configuration-bundle.yaml
-  base_release_id:
-    description: |
-      The release of the project to start from. The new release pins what that
-      one pins, except the resources the bundle carries, so changing one
-      resource takes a bundle with that one. Omitted, the release pins the
-      bundle and what it references.
-    $ref: ../../../components/schemas/release-id.yaml
   message:
     type: string
     maxLength: 1024

@@ -29,11 +29,17 @@ const SCHEMA = {
 
 /** A server with one deployed project, recording every write it takes. */
 function serve({ deployed = true, conflict = false } = {}) {
-  const writes: Record<string, unknown>[] = [];
+  const writes: { path: string; body: unknown }[] = [];
+  const write = (path: string, answer: object, status = 201) =>
+    http.post(`${PROJECT}/${path}`, async ({ request }) => {
+      writes.push({ path, body: await request.json() });
+      return HttpResponse.json(answer, { status });
+    });
   const pointers = [
     { kind: "flow_definition", handle: "default-login", revision_id: "flow_1" },
     { kind: "schema", handle: "human-user", revision_id: "sch_1" },
     { kind: "policy", handle: "password", revision_id: "polrev_1" },
+    { kind: "branding", handle: "default", revision_id: "brnd_1" },
   ];
   const preview = { id: "dep_0", kind: "preview", release: { id: "rel_0", pointers: [] } };
   const primary = { id: "dep_1", kind: "primary", release: { id: "rel_1", pointers } };
@@ -57,16 +63,13 @@ function serve({ deployed = true, conflict = false } = {}) {
       http.get(`${PROJECT}/policies/revisions/polrev_1`, () =>
         HttpResponse.json({ policy: "password", config: { min_length: 15, history_depth: 4 } }),
       ),
-      http.post(`${PROJECT}/releases/build`, async ({ request }) => {
-        writes.push((await request.json()) as Record<string, unknown>);
-        return HttpResponse.json({ id: "rel_2", pointers }, { status: 201 });
-      }),
-      http.post(`${PROJECT}/deployments`, async ({ request }) => {
-        writes.push((await request.json()) as Record<string, unknown>);
-        return conflict
-          ? HttpResponse.json({ code: "dep.conflict", message: "changed" }, { status: 409 })
-          : HttpResponse.json({ id: "dep_2" }, { status: 201 });
-      }),
+      write("schemas", { id: "sch_2" }),
+      write("flow_definitions", { id: "flow_2" }),
+      write("policies", { revision_id: "polrev_2" }),
+      write("releases", { id: "rel_2" }),
+      conflict
+        ? write("deployments", { code: "dep.conflict", message: "changed" }, 409)
+        : write("deployments", { id: "dep_2" }),
     ],
   };
 }
@@ -96,30 +99,45 @@ describe("signup", () => {
     const { $id: _, ...schema } = SCHEMA;
     expect(writes).toEqual([
       {
-        base_release_id: "rel_1",
-        message: "Change what sign-up asks for",
-        bundle: {
-          flow_definitions: [
-            {
-              ...FLOW,
-              steps: [
-                FLOW.steps[0],
-                { name: "register", fields: ["email", "company_name"] },
-                FLOW.steps[2],
-              ],
-            },
-          ],
-          schemas: [
-            {
-              ...schema,
-              properties: { ...schema.properties, company_name: { type: "string" } },
-              required: ["email", "company_name"],
-            },
-          ],
-          policies: [{ policy: "password", config: { min_length: 12, history_depth: 4 } }],
+        path: "schemas",
+        body: {
+          ...schema,
+          properties: { ...schema.properties, company_name: { type: "string" } },
+          required: ["email", "company_name"],
         },
       },
-      { release_id: "rel_2", targets: "primary", expected_deployment_id: "dep_1" },
+      {
+        path: "flow_definitions",
+        body: {
+          flow_definition: {
+            ...FLOW,
+            steps: [
+              FLOW.steps[0],
+              { name: "register", fields: ["email", "company_name"] },
+              FLOW.steps[2],
+            ],
+          },
+        },
+      },
+      {
+        path: "policies",
+        body: { policy: "password", config: { min_length: 12, history_depth: 4 } },
+      },
+      {
+        path: "releases",
+        body: {
+          pointers: [
+            { kind: "schema", revision_id: "sch_2" },
+            { kind: "flow_definition", revision_id: "flow_2" },
+            { kind: "policy", revision_id: "polrev_2" },
+            { kind: "branding", revision_id: "brnd_1" },
+          ],
+        },
+      },
+      {
+        path: "deployments",
+        body: { release_id: "rel_2", targets: "primary", expected_deployment_id: "dep_1" },
+      },
     ]);
   });
 
@@ -128,10 +146,10 @@ describe("signup", () => {
     server.use(...handlers);
 
     await zitadel.signup.update(project, { password: { minLength: 12 } });
-    expect(Object.keys(writes[0]?.bundle as object)).toEqual(["policies"]);
+    expect(writes.map(({ path }) => path)).toEqual(["policies", "releases", "deployments"]);
 
     await zitadel.signup.update(project, {});
-    expect(writes).toHaveLength(2);
+    expect(writes).toHaveLength(3);
   });
 
   mockIt("keeps asking for what people sign in with", async ({ server }) => {
@@ -146,15 +164,9 @@ describe("signup", () => {
     await zitadel.signup.update(project, {
       ask: { email: { type: "string", title: "Work email" } },
     });
-    expect(writes[0]).toMatchObject({
-      bundle: {
-        schemas: [
-          {
-            properties: { email: { type: "string", title: "Work email", "x-unique": "project" } },
-            required: ["email"],
-          },
-        ],
-      },
+    expect(writes[0]?.body).toMatchObject({
+      properties: { email: { type: "string", title: "Work email", "x-unique": "project" } },
+      required: ["email"],
     });
   });
 

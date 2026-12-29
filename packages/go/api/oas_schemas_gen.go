@@ -17679,7 +17679,6 @@ func (*BuildReleaseCreated) buildReleaseRes() {}
 type BuildReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  BuildReleaseForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
@@ -17690,16 +17689,10 @@ type BuildReleaseForbiddenType string
 
 // Possible values for BuildReleaseForbiddenType.
 const (
-	AuthCsrfInvalidBuildReleaseForbidden       BuildReleaseForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchBuildReleaseForbidden   BuildReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientBuildReleaseForbidden BuildReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedBuildReleaseForbidden   BuildReleaseForbiddenType = "rel.permission_denied"
 )
-
-// IsAuthCsrfInvalid reports whether BuildReleaseForbidden is AuthCsrfInvalid.
-func (s BuildReleaseForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidBuildReleaseForbidden
-}
 
 // IsAuthProjectMismatch reports whether BuildReleaseForbidden is AuthProjectMismatch.
 func (s BuildReleaseForbidden) IsAuthProjectMismatch() bool {
@@ -17714,27 +17707,6 @@ func (s BuildReleaseForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether BuildReleaseForbidden is RelPermissionDenied.
 func (s BuildReleaseForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedBuildReleaseForbidden
-}
-
-// SetAuthCsrfInvalid sets BuildReleaseForbidden to AuthCsrfInvalid.
-func (s *BuildReleaseForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidBuildReleaseForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if BuildReleaseForbidden is AuthCsrfInvalid.
-func (s BuildReleaseForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidBuildReleaseForbidden returns new BuildReleaseForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidBuildReleaseForbidden(v AuthCsrfInvalid) BuildReleaseForbidden {
-	var s BuildReleaseForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
 }
 
 // SetAuthProjectMismatch sets BuildReleaseForbidden to AuthProjectMismatch.
@@ -18010,10 +17982,6 @@ func (*BuildReleaseOK) buildReleaseRes() {}
 // Ref: #
 type BuildReleaseRequest struct {
 	Bundle ConfigurationBundle `json:"bundle"`
-	// The release of the project to start from. The new release pins what that one pins, except the
-	// resources the bundle carries, so changing one resource takes a bundle with that one. Omitted, the
-	// release pins the bundle and what it references.
-	BaseReleaseID OptReleaseID `json:"base_release_id"`
 	// A short summary of what the release changes, analogous to a git commit message. Recorded on the
 	// release and shown when listing releases.
 	Message OptString `json:"message"`
@@ -18027,11 +17995,6 @@ type BuildReleaseRequest struct {
 // GetBundle returns the value of Bundle.
 func (s *BuildReleaseRequest) GetBundle() ConfigurationBundle {
 	return s.Bundle
-}
-
-// GetBaseReleaseID returns the value of BaseReleaseID.
-func (s *BuildReleaseRequest) GetBaseReleaseID() OptReleaseID {
-	return s.BaseReleaseID
 }
 
 // GetMessage returns the value of Message.
@@ -18052,11 +18015,6 @@ func (s *BuildReleaseRequest) GetGitDirty() OptBool {
 // SetBundle sets the value of Bundle.
 func (s *BuildReleaseRequest) SetBundle(val ConfigurationBundle) {
 	s.Bundle = val
-}
-
-// SetBaseReleaseID sets the value of BaseReleaseID.
-func (s *BuildReleaseRequest) SetBaseReleaseID(val OptReleaseID) {
-	s.BaseReleaseID = val
 }
 
 // SetMessage sets the value of Message.
@@ -32553,6 +32511,7 @@ func (*CreateReleaseCreated) createReleaseRes() {}
 type CreateReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateReleaseForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
@@ -32563,10 +32522,16 @@ type CreateReleaseForbiddenType string
 
 // Possible values for CreateReleaseForbiddenType.
 const (
+	AuthCsrfInvalidCreateReleaseForbidden       CreateReleaseForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchCreateReleaseForbidden   CreateReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateReleaseForbidden CreateReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedCreateReleaseForbidden   CreateReleaseForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthCsrfInvalid reports whether CreateReleaseForbidden is AuthCsrfInvalid.
+func (s CreateReleaseForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateReleaseForbidden
+}
 
 // IsAuthProjectMismatch reports whether CreateReleaseForbidden is AuthProjectMismatch.
 func (s CreateReleaseForbidden) IsAuthProjectMismatch() bool {
@@ -32581,6 +32546,27 @@ func (s CreateReleaseForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether CreateReleaseForbidden is RelPermissionDenied.
 func (s CreateReleaseForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedCreateReleaseForbidden
+}
+
+// SetAuthCsrfInvalid sets CreateReleaseForbidden to AuthCsrfInvalid.
+func (s *CreateReleaseForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateReleaseForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateReleaseForbidden is AuthCsrfInvalid.
+func (s CreateReleaseForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateReleaseForbidden returns new CreateReleaseForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateReleaseForbidden(v AuthCsrfInvalid) CreateReleaseForbidden {
+	var s CreateReleaseForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthProjectMismatch sets CreateReleaseForbidden to AuthProjectMismatch.
@@ -107117,6 +107103,7 @@ func (*PublishFlowDefinitionConflict) publishPlatformFlowDefinitionRes() {}
 type PublishFlowDefinitionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    PublishFlowDefinitionForbiddenType
+	AuthCsrfInvalid         AuthCsrfInvalid
 	AuthProjectMismatch     AuthProjectMismatch
 	AuthScopeInsufficient   AuthScopeInsufficient
 	FlowdefPermissionDenied FlowdefPermissionDenied
@@ -107127,10 +107114,16 @@ type PublishFlowDefinitionForbiddenType string
 
 // Possible values for PublishFlowDefinitionForbiddenType.
 const (
+	AuthCsrfInvalidPublishFlowDefinitionForbidden         PublishFlowDefinitionForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchPublishFlowDefinitionForbidden     PublishFlowDefinitionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishFlowDefinitionForbidden   PublishFlowDefinitionForbiddenType = "auth.scope_insufficient"
 	FlowdefPermissionDeniedPublishFlowDefinitionForbidden PublishFlowDefinitionForbiddenType = "flowdef.permission_denied"
 )
+
+// IsAuthCsrfInvalid reports whether PublishFlowDefinitionForbidden is AuthCsrfInvalid.
+func (s PublishFlowDefinitionForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidPublishFlowDefinitionForbidden
+}
 
 // IsAuthProjectMismatch reports whether PublishFlowDefinitionForbidden is AuthProjectMismatch.
 func (s PublishFlowDefinitionForbidden) IsAuthProjectMismatch() bool {
@@ -107145,6 +107138,27 @@ func (s PublishFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
 // IsFlowdefPermissionDenied reports whether PublishFlowDefinitionForbidden is FlowdefPermissionDenied.
 func (s PublishFlowDefinitionForbidden) IsFlowdefPermissionDenied() bool {
 	return s.Type == FlowdefPermissionDeniedPublishFlowDefinitionForbidden
+}
+
+// SetAuthCsrfInvalid sets PublishFlowDefinitionForbidden to AuthCsrfInvalid.
+func (s *PublishFlowDefinitionForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidPublishFlowDefinitionForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if PublishFlowDefinitionForbidden is AuthCsrfInvalid.
+func (s PublishFlowDefinitionForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidPublishFlowDefinitionForbidden returns new PublishFlowDefinitionForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidPublishFlowDefinitionForbidden(v AuthCsrfInvalid) PublishFlowDefinitionForbidden {
+	var s PublishFlowDefinitionForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthProjectMismatch sets PublishFlowDefinitionForbidden to AuthProjectMismatch.
@@ -107590,6 +107604,7 @@ func (*PublishPolicyConflict) publishPolicyRes()         {}
 type PublishPolicyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishPolicyForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
@@ -107600,10 +107615,16 @@ type PublishPolicyForbiddenType string
 
 // Possible values for PublishPolicyForbiddenType.
 const (
+	AuthCsrfInvalidPublishPolicyForbidden       PublishPolicyForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchPublishPolicyForbidden   PublishPolicyForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishPolicyForbidden PublishPolicyForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedPublishPolicyForbidden   PublishPolicyForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthCsrfInvalid reports whether PublishPolicyForbidden is AuthCsrfInvalid.
+func (s PublishPolicyForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidPublishPolicyForbidden
+}
 
 // IsAuthProjectMismatch reports whether PublishPolicyForbidden is AuthProjectMismatch.
 func (s PublishPolicyForbidden) IsAuthProjectMismatch() bool {
@@ -107618,6 +107639,27 @@ func (s PublishPolicyForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether PublishPolicyForbidden is PolPermissionDenied.
 func (s PublishPolicyForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedPublishPolicyForbidden
+}
+
+// SetAuthCsrfInvalid sets PublishPolicyForbidden to AuthCsrfInvalid.
+func (s *PublishPolicyForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidPublishPolicyForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if PublishPolicyForbidden is AuthCsrfInvalid.
+func (s PublishPolicyForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidPublishPolicyForbidden returns new PublishPolicyForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidPublishPolicyForbidden(v AuthCsrfInvalid) PublishPolicyForbidden {
+	var s PublishPolicyForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthProjectMismatch sets PublishPolicyForbidden to AuthProjectMismatch.
@@ -108203,6 +108245,7 @@ func (*PublishSchemaConflict) publishSchemaRes()         {}
 type PublishSchemaForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishSchemaForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SchPermissionDenied   SchPermissionDenied
@@ -108213,10 +108256,16 @@ type PublishSchemaForbiddenType string
 
 // Possible values for PublishSchemaForbiddenType.
 const (
+	AuthCsrfInvalidPublishSchemaForbidden       PublishSchemaForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchPublishSchemaForbidden   PublishSchemaForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishSchemaForbidden PublishSchemaForbiddenType = "auth.scope_insufficient"
 	SchPermissionDeniedPublishSchemaForbidden   PublishSchemaForbiddenType = "sch.permission_denied"
 )
+
+// IsAuthCsrfInvalid reports whether PublishSchemaForbidden is AuthCsrfInvalid.
+func (s PublishSchemaForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidPublishSchemaForbidden
+}
 
 // IsAuthProjectMismatch reports whether PublishSchemaForbidden is AuthProjectMismatch.
 func (s PublishSchemaForbidden) IsAuthProjectMismatch() bool {
@@ -108231,6 +108280,27 @@ func (s PublishSchemaForbidden) IsAuthScopeInsufficient() bool {
 // IsSchPermissionDenied reports whether PublishSchemaForbidden is SchPermissionDenied.
 func (s PublishSchemaForbidden) IsSchPermissionDenied() bool {
 	return s.Type == SchPermissionDeniedPublishSchemaForbidden
+}
+
+// SetAuthCsrfInvalid sets PublishSchemaForbidden to AuthCsrfInvalid.
+func (s *PublishSchemaForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidPublishSchemaForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if PublishSchemaForbidden is AuthCsrfInvalid.
+func (s PublishSchemaForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidPublishSchemaForbidden returns new PublishSchemaForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidPublishSchemaForbidden(v AuthCsrfInvalid) PublishSchemaForbidden {
+	var s PublishSchemaForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthProjectMismatch sets PublishSchemaForbidden to AuthProjectMismatch.

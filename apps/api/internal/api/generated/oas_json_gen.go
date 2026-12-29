@@ -28167,22 +28167,6 @@ func (s BuildReleaseForbidden) Encode(e *jx.Encoder) {
 
 func (s BuildReleaseForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AuthCsrfInvalidBuildReleaseForbidden:
-		e.FieldStart("code")
-		e.Str("auth.csrf_invalid")
-		{
-			s := s.AuthCsrfInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthProjectMismatchBuildReleaseForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -28257,9 +28241,6 @@ func (s *BuildReleaseForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "auth.csrf_invalid":
-					s.Type = AuthCsrfInvalidBuildReleaseForbidden
-					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchBuildReleaseForbidden
 					found = true
@@ -28283,10 +28264,6 @@ func (s *BuildReleaseForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AuthCsrfInvalidBuildReleaseForbidden:
-		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
-			return err
-		}
 	case AuthProjectMismatchBuildReleaseForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
@@ -28644,12 +28621,6 @@ func (s *BuildReleaseRequest) encodeFields(e *jx.Encoder) {
 		s.Bundle.Encode(e)
 	}
 	{
-		if s.BaseReleaseID.Set {
-			e.FieldStart("base_release_id")
-			s.BaseReleaseID.Encode(e)
-		}
-	}
-	{
 		if s.Message.Set {
 			e.FieldStart("message")
 			s.Message.Encode(e)
@@ -28669,12 +28640,11 @@ func (s *BuildReleaseRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfBuildReleaseRequest = [5]string{
+var jsonFieldsNameOfBuildReleaseRequest = [4]string{
 	0: "bundle",
-	1: "base_release_id",
-	2: "message",
-	3: "git_sha",
-	4: "git_dirty",
+	1: "message",
+	2: "git_sha",
+	3: "git_dirty",
 }
 
 // Decode decodes BuildReleaseRequest from json.
@@ -28696,16 +28666,6 @@ func (s *BuildReleaseRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"bundle\"")
-			}
-		case "base_release_id":
-			if err := func() error {
-				s.BaseReleaseID.Reset()
-				if err := s.BaseReleaseID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"base_release_id\"")
 			}
 		case "message":
 			if err := func() error {
@@ -52510,6 +52470,22 @@ func (s CreateReleaseForbidden) Encode(e *jx.Encoder) {
 
 func (s CreateReleaseForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthCsrfInvalidCreateReleaseForbidden:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthProjectMismatchCreateReleaseForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -52584,6 +52560,9 @@ func (s *CreateReleaseForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidCreateReleaseForbidden
+					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchCreateReleaseForbidden
 					found = true
@@ -52607,6 +52586,10 @@ func (s *CreateReleaseForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthCsrfInvalidCreateReleaseForbidden:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
 	case AuthProjectMismatchCreateReleaseForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
@@ -163555,6 +163538,22 @@ func (s PublishFlowDefinitionForbidden) Encode(e *jx.Encoder) {
 
 func (s PublishFlowDefinitionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthCsrfInvalidPublishFlowDefinitionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthProjectMismatchPublishFlowDefinitionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -163629,6 +163628,9 @@ func (s *PublishFlowDefinitionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidPublishFlowDefinitionForbidden
+					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchPublishFlowDefinitionForbidden
 					found = true
@@ -163652,6 +163654,10 @@ func (s *PublishFlowDefinitionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthCsrfInvalidPublishFlowDefinitionForbidden:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
 	case AuthProjectMismatchPublishFlowDefinitionForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
@@ -164443,6 +164449,22 @@ func (s PublishPolicyForbidden) Encode(e *jx.Encoder) {
 
 func (s PublishPolicyForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthCsrfInvalidPublishPolicyForbidden:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthProjectMismatchPublishPolicyForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -164517,6 +164539,9 @@ func (s *PublishPolicyForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidPublishPolicyForbidden
+					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchPublishPolicyForbidden
 					found = true
@@ -164540,6 +164565,10 @@ func (s *PublishPolicyForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthCsrfInvalidPublishPolicyForbidden:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
 	case AuthProjectMismatchPublishPolicyForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
@@ -165190,6 +165219,22 @@ func (s PublishSchemaForbidden) Encode(e *jx.Encoder) {
 
 func (s PublishSchemaForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthCsrfInvalidPublishSchemaForbidden:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthProjectMismatchPublishSchemaForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -165264,6 +165309,9 @@ func (s *PublishSchemaForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidPublishSchemaForbidden
+					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchPublishSchemaForbidden
 					found = true
@@ -165287,6 +165335,10 @@ func (s *PublishSchemaForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthCsrfInvalidPublishSchemaForbidden:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
 	case AuthProjectMismatchPublishSchemaForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err

@@ -49,7 +49,12 @@ const PROJECT = `${API}/projects/${PROJECT_ID}`;
 
 /** The project's primary origins serving a sign-up, and the writes it takes. */
 function serveSignup(password: Record<string, unknown> = { min_length: 15, history_depth: 4 }) {
-  const writes: unknown[] = [];
+  const writes: Record<string, unknown> = {};
+  const write = (path: string, answer: object) =>
+    http.post(`${PROJECT}/${path}`, async ({ request }) => {
+      writes[path] = await request.json();
+      return HttpResponse.json(answer, { status: 201 });
+    });
   const flow = {
     name: "default-login",
     user_schema: "human-user",
@@ -105,14 +110,11 @@ function serveSignup(password: Record<string, unknown> = { min_length: 15, histo
     http.get(`${PROJECT}/policies/revisions/polrev_1`, () =>
       HttpResponse.json({ revision_id: "polrev_1", policy: "password", config: password }),
     ),
-    http.post(`${PROJECT}/releases/build`, async ({ request }) => {
-      writes.push(await request.json());
-      return HttpResponse.json({ id: "rel_2", pointers: [] }, { status: 201 });
-    }),
-    http.post(`${PROJECT}/deployments`, async ({ request }) => {
-      writes.push(await request.json());
-      return HttpResponse.json({ id: "dep_2" }, { status: 201 });
-    }),
+    write("schemas", { id: "sch_2" }),
+    write("flow_definitions", { id: "flow_2" }),
+    write("policies", { revision_id: "polrev_2" }),
+    write("releases", { id: "rel_2" }),
+    write("deployments", { id: "dep_2" }),
   );
   return writes;
 }
@@ -146,17 +148,17 @@ describe("project sign-up", () => {
     await user.click(card.getByLabelText("Required"));
     await user.click(card.getByRole("button", { name: "Add field" }));
 
-    await waitFor(() => expect(writes).toHaveLength(2));
-    expect(writes[0]).toMatchObject({
-      base_release_id: "rel_1",
-      bundle: {
-        flow_definitions: [
-          { steps: [{ fields: ["email"] }, { fields: ["email", "nickname", "company_name"] }] },
-        ],
-        schemas: [{ required: ["email", "company_name"] }],
+    await waitFor(() => expect(writes.deployments).toBeDefined());
+    expect(writes.flow_definitions).toMatchObject({
+      flow_definition: {
+        steps: [{ fields: ["email"] }, { fields: ["email", "nickname", "company_name"] }],
       },
     });
-    expect(writes[1]).toMatchObject({ release_id: "rel_2", expected_deployment_id: "dep_1" });
+    expect(writes.schemas).toMatchObject({ required: ["email", "company_name"] });
+    expect(writes.deployments).toMatchObject({
+      release_id: "rel_2",
+      expected_deployment_id: "dep_1",
+    });
   });
 
   it("changes the minimum password length alone", async () => {
@@ -169,10 +171,12 @@ describe("project sign-up", () => {
     await user.type(length, "12");
     await user.click(card.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(writes).toHaveLength(2));
-    expect(writes[0]).toMatchObject({
-      bundle: { policies: [{ policy: "password", config: { min_length: 12, history_depth: 4 } }] },
+    await waitFor(() => expect(writes.deployments).toBeDefined());
+    expect(writes.policies).toEqual({
+      policy: "password",
+      config: { min_length: 12, history_depth: 4 },
     });
+    expect(writes.schemas).toBeUndefined();
   });
 
   it("stops asking for a field, but not for what people sign in with", async () => {
@@ -182,12 +186,12 @@ describe("project sign-up", () => {
 
     await user.click(card.getByRole("button", { name: "Stop asking for email" }));
     expect(await card.findByText(/people sign in with it/)).toBeInTheDocument();
-    expect(writes).toEqual([]);
+    expect(writes).toEqual({});
 
     await user.click(card.getByRole("button", { name: "Stop asking for Nickname" }));
-    await waitFor(() => expect(writes).toHaveLength(2));
-    expect(writes[0]).toMatchObject({
-      bundle: { flow_definitions: [{ steps: [{}, { fields: ["email"] }] }] },
+    await waitFor(() => expect(writes.deployments).toBeDefined());
+    expect(writes.flow_definitions).toMatchObject({
+      flow_definition: { steps: [{}, { fields: ["email"] }] },
     });
   });
 

@@ -51,20 +51,24 @@ func EnsureDeployed(
 		return fmt.Errorf("read the platform deployment: %w", err)
 	}
 
+	// What the settings name goes over what is live, or over the defaults.
 	bundle := oauthBundle(oauth)
 	deploy := service.DeployInput{
 		ProjectID: domain.PlatformProjectID,
 		To:        domain.DeployToPrimary(),
 		Reason:    domain.DeploymentReasonDeploy,
 	}
-	if live := primaryDeployment(list.Items); live != nil {
+	live := primaryDeployment(list.Items)
+	if live != nil {
 		deploy.ReleaseID, deploy.ExpectedDeploymentID = live.ReleaseID, &live.ID
-		bundle.BaseReleaseID = live.ReleaseID
 	} else if err := addDefaults(&bundle, builtinBase); err != nil {
 		return err
 	}
-	if deploy.ReleaseID == "" || oauth.Enabled {
+	if live == nil || oauth.Enabled {
 		built, err := buildRelease(ctx, releases, bundle)
+		if err == nil && live != nil {
+			built, err = overlayRelease(ctx, releases, live.ReleaseID, built.Release)
+		}
 		if err != nil {
 			return fmt.Errorf("build platform release: %w", err)
 		}
@@ -102,6 +106,28 @@ func buildRelease(ctx context.Context, releases service.ReleaseService, bundle s
 			return built, err
 		}
 	}
+}
+
+// overlayRelease is the release that pins what over pins, and what the live
+// release pins beside it.
+func overlayRelease(ctx context.Context, releases service.ReleaseService, liveID string, over *domain.Release) (*service.CreateReleaseOutput, error) {
+	live, err := releases.Get(ctx, domain.PlatformProjectID, liveID)
+	if err != nil {
+		return nil, err
+	}
+	input := service.CreateReleaseInput{ProjectID: domain.PlatformProjectID}
+	pin := func(pointer domain.ReleasePointer) {
+		input.Pointers = append(input.Pointers, service.CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
+	}
+	for _, pointer := range over.Pointers {
+		pin(pointer)
+	}
+	for _, pointer := range live.Pointers {
+		if _, replaced := over.Pins(pointer.Kind)[pointer.Handle]; !replaced {
+			pin(pointer)
+		}
+	}
+	return releases.Create(ctx, input)
 }
 
 // primaryDeployment is the newest primary deployment among live, what the
