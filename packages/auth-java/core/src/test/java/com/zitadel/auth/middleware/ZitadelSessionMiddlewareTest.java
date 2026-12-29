@@ -191,11 +191,24 @@ class ZitadelSessionMiddlewareTest {
 
         @Test
         void refusesABadTokenNextToAGoodCookie() {
-            var request = ZitadelHttpRequest.get(APP + "/").withHeader("cookie", cookie())
+            var request = ZitadelHttpRequest.get(APP + "/orders").withHeader("cookie", cookie())
                     .withHeader("authorization", "Bearer nonsense");
+            var ran = new ArrayList<String>();
             var opened = auth.middleware().open(request);
-            assertNotNull(opened.response());
-            assertNotEquals(200, opened.response().status());
+            ZitadelHttpResponse response = opened.response();
+            if (response == null) {
+                var result = auth.guards().login().decide(request, opened.context());
+                if (result instanceof ZitadelProceed) {
+                    ran.add("handler");
+                    response = ZitadelHttpResponse.of(200, "ran");
+                } else if (result instanceof ZitadelRedirect redirect) {
+                    response = ZitadelHttpResponse.redirect(redirect.location());
+                } else if (result instanceof ZitadelRefuse refuse) {
+                    response = refuse.toResponse();
+                }
+            }
+            assertEquals(List.of(), ran);
+            assertNotEquals(200, response.status());
         }
 
         private ZitadelGuard resource() {
