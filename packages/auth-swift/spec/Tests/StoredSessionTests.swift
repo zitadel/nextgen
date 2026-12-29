@@ -21,7 +21,7 @@ struct FailingStore: ZitadelUserSessionStore {
     func delete(_ id: ZitadelSessionId) async throws { await base.delete(id) }
 }
 
-@Test private func AStoredSessionIsGoneAfterLogoutEvenWithTheOldCookie() async throws {
+@Test("is gone after logout even with the old cookie") private func IsGoneAfterLogoutEvenWithTheOldCookie() async throws {
     let app = try await stored()
     try app.protect()
     _ = try await app.get("/orders")
@@ -31,7 +31,7 @@ struct FailingStore: ZitadelUserSessionStore {
     #expect(again.status == 302)
 }
 
-@Test private func AStoreThatFailsAnswers503AndKeepsTheCookie() async throws {
+@Test("answers 503 and keeps the cookie") private func Answers503AndKeepsTheCookie() async throws {
     let store = FailingStore()
     let source = ZitadelStoredSession(
         store: store, sealer: try ZitadelSealer([ZitadelSecret(seal)]), lifetime: try lifetime(), secure: false)
@@ -42,7 +42,7 @@ struct FailingStore: ZitadelUserSessionStore {
     #expect(try await app.send("/orders", jar: app.jar).status == 503)
 }
 
-@Test private func AStoredSessionThatTheStoreNoLongerHoldsIsForgotten() async throws {
+@Test("forgets a session that the store no longer holds") private func ForgetsASessionThatTheStoreNoLongerHolds() async throws {
     let app = try await stored()
     try app.protect()
     _ = try await app.send(try await app.callback(), jar: app.jar)
