@@ -45,7 +45,7 @@ private func code(_ verifier: ZitadelWebhookVerifier, _ request: ZitadelHttpRequ
     await errorCode { _ = try await verifier.verify(request) }
 }
 
-@Test private func ARepeatedCallIsRefusedWithoutAConfiguredGuard() async throws {
+@Test private func RefusesARepeatedCallWithoutAConfiguredGuard() async throws {
     let setup = Setup()
     let verifier = try setup.verifier()
     let call = setup.call("1")
@@ -53,7 +53,7 @@ private func code(_ verifier: ZitadelWebhookVerifier, _ request: ZitadelHttpRequ
     #expect(await code(verifier, call) == "webhook_invalid")
 }
 
-@Test private func ARepeatedCallIsAcceptedWhenTheGuardIsOff() async throws {
+@Test private func AcceptsARepeatedCallWhenTheGuardIsOff() async throws {
     let setup = Setup()
     let verifier = try ZitadelWebhookVerifier(try ZitadelSecret(key), clock: setup.clock, replayProtection: false)
     let call = setup.call("1")
@@ -61,7 +61,7 @@ private func code(_ verifier: ZitadelWebhookVerifier, _ request: ZitadelHttpRequ
     #expect(await code(verifier, call) == nil)
 }
 
-@Test private func AChangedHeaderIsStillAReplay() async throws {
+@Test private func IsRefusedWhenTheHeaderHasOneMoreSignature() async throws {
     let setup = Setup()
     let verifier = try setup.verifier(replay: replayGuard(setup.clock))
     let first = setup.call("1")
@@ -81,7 +81,7 @@ private func ASignatureAmongManyIsFoundOnlyWhenItMatches(_ valid: Bool) async th
     #expect(await code(try setup.verifier(), call) == (valid ? nil : "webhook_invalid"))
 }
 
-@Test private func AReplayAtTheLastMomentIsRefused() async throws {
+@Test private func IsRefusedAtTheLastMomentOfItsWindow() async throws {
     let setup = Setup()
     let verifier = try setup.verifier(replay: replayGuard(setup.clock))
     let time = Int(setup.clock.now().timeIntervalSince1970) + 300
@@ -129,6 +129,11 @@ private struct Opens: ZitadelDecrypter {
     }
 }
 
+private let refusedCalls: [(String, String, Int)] = [
+    ("b", "a", 0), ("a", "a", 301), ("a", "a", -301),
+    (String(repeating: "a", count: 101), String(repeating: "a", count: 101), 0), ("a.b.c.d.e", "a.b.c.d.e", 0),
+]
+
 @Suite private struct Verify {
     @Test func returnsTheSignedBody() async throws {
         let setup = Setup()
@@ -136,10 +141,7 @@ private struct Opens: ZitadelDecrypter {
         #expect(String(decoding: body, as: UTF8.self) == "{\"a\":1}")
     }
 
-    @Test(arguments: [
-        ("b", "a", 0), ("a", "a", 301), ("a", "a", -301),
-        (String(repeating: "a", count: 101), String(repeating: "a", count: 101), 0), ("a.b.c.d.e", "a.b.c.d.e", 0),
-    ])
+    @Test(arguments: refusedCalls)
     func refusesACall(_ body: String, _ signed: String, _ age: Int) async throws {
         let setup = Setup()
         #expect(await code(try setup.verifier(), setup.call(body, signed: signed, age: age)) == "webhook_invalid")

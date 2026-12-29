@@ -35,7 +35,7 @@ private func transport() -> ZitadelScriptedTransport {
     }
 }
 
-@Test private func FakeUserIsInTheContextOfItsRequest() async throws {
+@Test private func PutsTheUserInItsRequest() async throws {
     let session = try await sessionOf(ZitadelFakeUser.named("ada").inTeam(try ZitadelTeamId("acme")).withMfa())
     #expect(session?.userId.value == "ada")
     #expect(session?.team?.value == "acme")
@@ -66,7 +66,7 @@ private func transport() -> ZitadelScriptedTransport {
     }
 }
 
-@Test private func FixedClockMovesOnlyOnAdvance() {
+@Test private func MovesOnlyOnAdvance() {
     let clock = ZitadelFixedClock(Date(timeIntervalSince1970: 10))
     let first = clock.now()
     clock.advance(60)
@@ -74,11 +74,11 @@ private func transport() -> ZitadelScriptedTransport {
     #expect(clock.now().timeIntervalSince1970 == 70)
 }
 
-@Test private func FixedRandomRepeats() {
+@Test private func RepeatsTheBytes() {
     #expect(ZitadelFixedRandom([1, 2]).bytes(5) == Data([1, 2, 1, 2, 1]))
 }
 
-@Test private func ScriptedTransportFailsAsAsked() async throws {
+@Test private func FailsAsAsked() async throws {
     let broken = transport()
     broken.failNext(1)
     try await refusedOnce(broken)

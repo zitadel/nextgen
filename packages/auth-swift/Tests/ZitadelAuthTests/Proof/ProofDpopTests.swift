@@ -719,7 +719,7 @@ private let dpopCases: [Vector] = [
 ]
 
 @Test(arguments: dpopCases)
-private func DPoPVectors(_ one: Vector) async throws {
+private func GivesResultForName(_ one: Vector) async throws {
     let check = try checker(clockAt(one["now"]))
     var head = ZitadelHeaders()
     head.set("authorization", "DPoP \(try #require(one["token"]?.string))")
@@ -791,22 +791,24 @@ private let dpopTargets: [Vector] = [
         value: ["address": "https://api.example.com/a%2Fb/%7e%20x", "htu": "https://api.example.com/a%2Fb/~%20x"]),
 ]
 
+private let escapedPaths: [(String, String)] = [
+    ("https://a.example/%24%26%2B%3A%3D%40", "https://a.example/$&+:=@"),
+    ("https://a.example/!*'();,", "https://a.example/%21%2A%27%28%29%3B%2C"),
+    ("https://a.example/%ff%c3%a9", "https://a.example/%FF%C3%A9"),
+    ("https://a.example/x/../orders", "https://a.example/orders"),
+    ("https://a.example/x/%2E%2e/./orders", "https://a.example/orders"),
+    ("https://a.example/a/..", "https://a.example/"),
+    ("https://a.example/%-0", "https://a.example/%-0"),
+]
+
 @Suite private struct DPoPTargets {
     @Test(arguments: dpopTargets)
-    func writes(_ one: Vector) async throws {
+    func writesAddressAsHtu(_ one: Vector) async throws {
         #expect(try await target(try #require(one["address"]?.string)) == one["htu"]?.string)
     }
 
-    @Test(arguments: [
-        ("https://a.example/%24%26%2B%3A%3D%40", "https://a.example/$&+:=@"),
-        ("https://a.example/!*'();,", "https://a.example/%21%2A%27%28%29%3B%2C"),
-        ("https://a.example/%ff%c3%a9", "https://a.example/%FF%C3%A9"),
-        ("https://a.example/x/../orders", "https://a.example/orders"),
-        ("https://a.example/x/%2E%2e/./orders", "https://a.example/orders"),
-        ("https://a.example/a/..", "https://a.example/"),
-        ("https://a.example/%-0", "https://a.example/%-0"),
-    ])
-    func escapesThePathAsTheOtherLibrariesDo(_ address: String, _ htu: String) async throws {
+    @Test(arguments: escapedPaths)
+    func escapesThePathOfAddressAsTheOtherLibrariesDo(_ address: String, _ htu: String) async throws {
         #expect(try await target(address) == htu)
     }
 }
@@ -944,7 +946,7 @@ private actor Owners: ZitadelCache {
     }
 }
 
-@Test private func DPoPNonce() async throws {
+@Test private func AsksForItsOwnNonceAndRenewsItAfterHalfAWindow() async throws {
     let time = frozen()
     let sealer = try ZitadelSealer([try ZitadelSecret("0123456789abcdef0123456789abcdef")])
     let one = try checker(time, nonce: sealer)
@@ -1081,4 +1083,20 @@ private struct OwnChecker: ZitadelSchemeChecker {
     #expect(!allowsBearer([OwnChecker()]))
     let challenges = bindingChallenges(ZitadelChallenge(), scheme: "DPoP", checkers: [OwnChecker()])
     #expect(challenges.map(\.scheme) == ["DPoP"])
+}
+
+private let readTokenCases: [(String, SentToken)] = [
+    ("Bearer a", SentToken(scheme: "Bearer", token: "a")),
+    ("dpop a", SentToken(scheme: "DPoP", token: "a")),
+    ("DPoP  a", SentToken(scheme: "DPoP", token: "a")),
+    ("Basic a", SentToken(scheme: "")),
+    ("DPoP", SentToken(scheme: "DPoP", invalid: true)),
+    ("DPoP a, b", SentToken(scheme: "DPoP", invalid: true)),
+    ("Basic a, Bearer b", SentToken(scheme: "Bearer", invalid: true)),
+]
+
+@Test(arguments: readTokenCases)
+private func ReadsTheTokenOf(_ authorization: String, _ want: SentToken) {
+    let request = ZitadelHttpRequest(url: "https://a.example/", headers: ["authorization": authorization])
+    #expect(readToken(request) == want)
 }

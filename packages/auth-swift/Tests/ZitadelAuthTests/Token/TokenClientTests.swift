@@ -75,7 +75,7 @@ private func refusedField(_ work: () async throws -> Void) async -> String? {
             await refusedField { _ = try ZitadelAuthorizedClient(Source(), origin: "http://api.example") } == "origin")
     }
 
-    @Test func appliesTheProofOfTheSource() async throws {
+    @Test func addsTheProofOfTheApplicationToAnAuthorizedFetch() async throws {
         let seen = Seen()
         _ = try await client(Source(proof: Marking()), seen).send(ZitadelHttpRequest(url: address))
         #expect(await seen.requests.first?.headers["x-proof"] == "1")
