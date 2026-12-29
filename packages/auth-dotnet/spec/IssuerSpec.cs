@@ -13,7 +13,7 @@ public class IssuerSpec
     }
 
     [Fact]
-    public async Task AnIssuerThatDiffersByATrailingSlashIsAConfigurationError()
+    public async Task IsAConfigurationErrorWhenItDiffersByATrailingSlash()
     {
         var auth = new ZitadelAuth(new() { Issuer = $"{MockServer.Address}/zitadel/", ClientId = "test-client" });
         await Throws(ZitadelErrorCode.ConfigInvalid, () => auth.ReadyAsync());
