@@ -155,7 +155,7 @@ class ContractsTest {
         return Stream.of(
                 of("cache", () -> ZitadelCacheContract.verify(new ZitadelMemoryCache())),
                 of("locker", () -> ZitadelLockerContract.verify(new ZitadelMemoryLocker())),
-                of("clock", () -> ZitadelClockContract.verify(com.zitadel.auth.port.ZitadelClock.SYSTEM))));
+                of("clock", () -> ZitadelClockContract.verify(com.zitadel.auth.port.ZitadelClock.SYSTEM)));
     }
 
     @ParameterizedTest
