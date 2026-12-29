@@ -117,16 +117,24 @@ private func serviceError(_ setup: Setup, _ status: Int, _ body: String) async t
     }
 }
 
+private struct Refusal: Sendable {
+    let status: Int
+    let body: String
+    let code: String
+}
+
+private let refusalAnswers = [
+    Refusal(status: 400, body: "{\"error\":\"invalid_client\",\"error_description\":\"secret\"}", code: "server_refused"),
+    Refusal(status: 500, body: "{}", code: "server_unavailable"),
+    Refusal(status: 200, body: "{}", code: "token_invalid"),
+]
+
 @Suite private struct SendRefusals {
-    @Test(arguments: [
-        (400, "{\"error\":\"invalid_client\",\"error_description\":\"secret\"}", "server_refused"),
-        (500, "{}", "server_unavailable"), (200, "{}", "token_invalid"),
-    ])
-    func mapsTheAnswer(_ status: Int, _ body: String, _ code: String) async throws {
-        #expect(try await serviceError(try await Setup(), status, body) == code)
+    @Test(arguments: refusalAnswers) func mapsTheAnswer(_ one: Refusal) async throws {
+        #expect(try await serviceError(try await Setup(), one.status, one.body) == one.code)
     }
 
-    @Test func keepsTheConsentLinkAndCauseAndSucceedsAfterConsent() async throws {
+    @Test func keepsTheConsentLinkAndCauseOfAConsentRequiredAnswer() async throws {
         let setup = try await Setup()
         setup.issuer.answer("/token") {
             .json(
@@ -138,8 +146,13 @@ private func serviceError(_ setup: Setup, _ status: Int, _ body: String) async t
         let error = await #expect(throws: ZitadelAuthError.self) {
             try await setup.client.request(ZitadelServiceGrant())
         }
+        #expect(error?.code == .serverRefused)
         #expect(error?.consentURL == "https://issuer.example.com/ui/consent?id=1")
         #expect(error?.consentCause == "scope")
+    }
+
+    @Test func succeedsAfterConsent() async throws {
+        let setup = try await Setup()
         setup.issuer.answer("/token") {
             .json(["access_token": "at", "token_type": "Bearer", "expires_in": ZitadelJSON(60)])
         }
@@ -264,8 +277,7 @@ private func serviceError(_ setup: Setup, _ status: Int, _ body: String) async t
         #expect(try await text(grant).contains("refresh_token=refresh-1&scope=a"))
     }
 
-    // The types of Swift leave no way to build a grant without a signer or a refresh token.
-    @Test func needsASubjectForAnAssertion() async {
+    @Test func needsASignerAndASubjectForAnAssertion() async {
         let grant = ZitadelAssertionGrant(signer: zitadelFakeSigner(), subject: "", audience: "a")
         #expect(await errorCode { _ = try await grant.parameters() } == "config_invalid")
     }
@@ -433,7 +445,7 @@ private func answer(_ status: Int, _ body: ZitadelJSON, nonce: String? = nil) ->
     return out
 }
 
-@Test private func ADPoPTokenRequest() async throws {
+@Test private func SendsAProofTakesTheNonceAndKeepsItAlsoWithAnotherCredential() async throws {
     let calls = Calls()
     let client = try dpopClient(calls) { request in
         try claims(request.headers["dpop"])["nonce"]?.string == "n-1"
@@ -468,7 +480,7 @@ private func call(_ path: String, _ client: ZitadelTokenClient) async throws {
     }
 
     @Test(arguments: tokenCalls)
-    func sendsAProof(_ path: String) async throws {
+    func sendsAProofOn(_ path: String) async throws {
         let calls = Calls()
         try await call(path, try dpopClient(calls, Self.active))
         #expect(await calls.seen.count == 1)
@@ -512,7 +524,7 @@ private func call(_ path: String, _ client: ZitadelTokenClient) async throws {
     }
 
     @Test(arguments: tokenCalls)
-    func asksAServerThatListsNoAlgorithm(_ path: String) async throws {
+    func asksOnPathAServerThatListsNoAlgorithm(_ path: String) async throws {
         let calls = Calls()
         try await call(path, try dpopClient(calls, algorithms: [], Self.active))
         #expect(await calls.seen.count == 1)
@@ -520,13 +532,15 @@ private func call(_ path: String, _ client: ZitadelTokenClient) async throws {
     }
 
     @Test(arguments: tokenCalls)
-    func sendsNoProofWithoutDPoP(_ path: String) async throws {
+    func sendsNoProofOnPathWithoutDPoP(_ path: String) async throws {
         let setup = try await Setup()
         try await call(path, setup.client)
         #expect(setup.requests.count == 1)
         #expect(setup.requests.first?.headers["dpop"] == nil)
     }
 }
+
+private let noAlgorithmLists: [[String]] = [[], ["EdDSA"]]
 
 @Suite private struct ADPoPClientNeverTakesABearerToken {
     private static let bearer: @Sendable (ZitadelHttpRequest) throws -> ZitadelHttpResponse = { _ in
@@ -544,7 +558,7 @@ private func call(_ path: String, _ client: ZitadelTokenClient) async throws {
         }
     }
 
-    @Test(arguments: [[String](), ["EdDSA"]])
+    @Test(arguments: noAlgorithmLists)
     func asksNoServerThatLists(_ algorithms: [String]) async throws {
         let calls = Calls()
         let client = try dpopClient(calls, algorithms: algorithms.isEmpty ? nil : algorithms, Self.bearer)
