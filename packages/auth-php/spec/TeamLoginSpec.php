@@ -33,10 +33,10 @@ it('is refused when the server answers for another team', function (): void {
     expect(SpecFixture::watch(fn() => $app->auth->login->finish($app->request('GET', $callback))))->toThrow(ZitadelLoginRefusedException::class);
 });
 
-it('makes the team of the user the active team', function (): void {
+it('gives a session of that team', function (): void {
     $app = SpecFixture::start();
 
     $app->visit('/orders');
 
-    expect($app->session()->team?->value)->toBe('acme');
+    expect($app->session()->team?->value)->toBe('acme')->and((string) $app->get('/orders')->getBody())->toBe('ada');
 });

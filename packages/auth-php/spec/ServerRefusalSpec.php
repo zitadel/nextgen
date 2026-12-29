@@ -70,3 +70,12 @@ it('passes on the refusal of a service account assertion', function (): void {
 
     expect($error)->toBe('invalid_scope')->and($app->calls('/token'))->toBe(1);
 });
+
+it('does not log the user in', function (): void {
+    $app = SpecFixture::start();
+    $callback = (string) preg_replace('/code=[^&]*/', 'code=wrong', $app->callback());
+
+    $response = $app->get($callback);
+
+    expect($response->getStatusCode())->toBeGreaterThanOrEqual(400)->and($app->cookies)->not->toHaveKey('__Host-zitadel-session');
+});
