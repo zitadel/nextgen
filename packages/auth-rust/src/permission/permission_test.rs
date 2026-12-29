@@ -189,3 +189,29 @@ impl ZitadelDecider for OwnRoles {
         true
     }
 }
+
+mod role_needs_a_team {
+    use super::*;
+
+    #[tokio::test]
+    async fn never_counts_a_role_of_some_team_when_the_caller_has_no_team() {
+        let homeless = principal(json!({
+            "sub": "u", "auth_time": 1,
+            "urn:zitadel:iam:org:project:roles": {"admin": {"t": "x"}},
+        }));
+        let question = ZitadelQuestion::new(homeless, ZitadelRole::new("admin"));
+        let answers = ZitadelRoleDecider.decide(&[question]).await.unwrap();
+        assert!(!answers[0].allowed);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_role_that_belongs_to_no_team() {
+        let nextgen = principal(json!({
+            "sub": "u", "auth_time": 1,
+            "urn:zitadel:iam:org:project:roles": {"admin": {}},
+        }));
+        let question = ZitadelQuestion::new(nextgen, ZitadelRole::new("admin"));
+        let answers = ZitadelRoleDecider.decide(&[question]).await.unwrap();
+        assert!(!answers[0].allowed);
+    }
+}
