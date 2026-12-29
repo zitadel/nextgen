@@ -563,7 +563,13 @@ final readonly class ZitadelMcpClient
     private function save(string $key, array $record, int $lifeSeconds): void
     {
         $value = Json::encode($record);
-        $this->store->put($key, $this->sealer->seal(self::PURPOSE, $value), $lifeSeconds);
+        $sealed = $this->sealer->seal(self::PURPOSE, $value);
+        if ($this->store instanceof ZitadelMemoryTokenStore) {
+            $this->store->putOwned($this->text($record, 'owner'), $key, $sealed, $lifeSeconds);
+
+            return;
+        }
+        $this->store->put($key, $sealed, $lifeSeconds);
     }
 
     /** @return array<string, mixed>|null */
