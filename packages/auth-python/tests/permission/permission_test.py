@@ -71,7 +71,7 @@ class _Silent:
         return []
 
 
-def test_DecideGivesAnActionToTheOwnDecider() -> None:
+def test_GivesAnActionToTheOwnDecider() -> None:
     question = ZitadelQuestion(_ADA, ZitadelAction("edit"), ZitadelObjectRef("document", "42"))
     assert ZitadelPermissions([_Allowing()]).decide([question]) == [ZitadelAnswer(True)]
 
@@ -87,7 +87,7 @@ def test_DeniesWhenADeciderAnswersNothing() -> None:
     assert code_of(lambda: ZitadelPermissions([_Silent()]).decide([question])) == "server_refused"
 
 
-def test_ScopeDeciderRefusesARoleQuestion() -> None:
+def test_RefusesARoleQuestionToTheScopeDecider() -> None:
     question = ZitadelQuestion(_ADA, ZitadelRole("admin"))
     assert code_of(lambda: ZitadelScopeDecider().decide([question])) == "config_invalid"
 
