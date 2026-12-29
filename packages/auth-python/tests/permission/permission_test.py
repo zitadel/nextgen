@@ -58,7 +58,9 @@ def test_RefusesARoleThatBelongsToNoTeam() -> None:
     nobody = ZitadelPrincipal(kind="user", id="bo", roles={"admin": []})
     answer = ZitadelRoleDecider().decide([ZitadelQuestion(nobody, ZitadelRole("admin"))])
     assert not answer[0].allowed
-    assert not ZitadelPermissions().decide([ZitadelQuestion(nobody, ZitadelRole("admin"))])[0].allowed
+    assert (
+        not ZitadelPermissions().decide([ZitadelQuestion(nobody, ZitadelRole("admin"))])[0].allowed
+    )
 
 
 class _Allowing:
@@ -77,7 +79,10 @@ def test_GivesAnActionToTheOwnDecider() -> None:
 
 
 def test_GivesConfigInvalidForAQuestionThatNothingCanAnswer() -> None:
-    assert code_of(lambda: ZitadelPermissions().decide([ZitadelQuestion(_ADA, ZitadelAction("read"))])) == "config_invalid"
+    assert (
+        code_of(lambda: ZitadelPermissions().decide([ZitadelQuestion(_ADA, ZitadelAction("read"))]))
+        == "config_invalid"
+    )
     question = ZitadelQuestion(_ADA, ZitadelRole("a"), ZitadelObjectRef("document", "1"))
     assert code_of(lambda: ZitadelPermissions().decide([question])) == "config_invalid"
 

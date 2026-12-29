@@ -73,6 +73,7 @@ def test_RefusesALoginThatTheLoginServerRefused() -> None:
     callback = urlunsplit(parts._replace(query=urlencode(query)))
     assert app.send(callback, jar=app.jar)[0] == 403
 
+
 def test_RefusesACookieThatWasChanged() -> None:
     app = fixture.App()
     app.protect()

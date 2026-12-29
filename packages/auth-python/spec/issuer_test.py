@@ -1,9 +1,8 @@
 from dataclasses import replace
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-import pytest
-
 import fixture
+import pytest
 
 from zitadel_auth.failure.failure import ZitadelAuthError
 

@@ -4,9 +4,9 @@ from zitadel_auth.port.transport import Headers, Response
 
 
 def _refused() -> Response:
-    return Response(400, Headers({"content-type": "application/json"}), b'{"error":"invalid_grant"}')
-
-
+    return Response(
+        400, Headers({"content-type": "application/json"}), b'{"error":"invalid_grant"}'
+    )
 
 
 def test_ARefusedCodeIsSentOnce() -> None:

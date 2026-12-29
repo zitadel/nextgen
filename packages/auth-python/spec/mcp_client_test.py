@@ -42,7 +42,9 @@ def test_RefusesOneThatIsNotAllowed() -> None:
             return urllib_transport(request, timeout)
         if "oauth-protected-resource" in request.url:
             body = {"resource": fixture.API, "authorization_servers": ["https://other.example.com"]}
-            return Response(200, Headers({"content-type": "application/json"}), json.dumps(body).encode())
+            return Response(
+                200, Headers({"content-type": "application/json"}), json.dumps(body).encode()
+            )
         return Response(401)
 
     app = fixture.App(transport=transport)

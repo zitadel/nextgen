@@ -84,7 +84,10 @@ def test_KeepsAnAtSignInThePath(kind: type[str]) -> None:
 
 
 def test_KeepsTheSlashAsAnAudience() -> None:
-    assert str(ids.ZitadelResourceUrl.from_string("https://api.example.com")) == "https://api.example.com"
+    assert (
+        str(ids.ZitadelResourceUrl.from_string("https://api.example.com"))
+        == "https://api.example.com"
+    )
     address = ids.ZitadelResourceUrl.from_string("https://api.example.com/")
     assert str(ids.ZitadelAudience.from_string(address)) == "https://api.example.com/"
 

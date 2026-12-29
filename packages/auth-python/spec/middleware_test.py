@@ -1,6 +1,7 @@
 from typing import Any
 
 import fixture
+
 from zitadel_auth.guard.guard import wrap
 from zitadel_auth.port.transport import Request, Response
 

@@ -82,14 +82,18 @@ def test_AsksOneQuestionAndReadsTheDecision() -> None:
 
 
 def test_AsksSeveralQuestionsInOneCall() -> None:
-    decider, sent = _setup(lambda r: answer({"evaluations": [{"decision": True}, {"decision": False}]}))
+    decider, sent = _setup(
+        lambda r: answer({"evaluations": [{"decision": True}, {"decision": False}]})
+    )
     assert [a.allowed for a in decider.evaluate([_q("1"), _q("2")])] == [True, False]
     assert sent[0].url == f"{_PDP}/access/v1/evaluations"
 
 
 def test_EncodesIDsForOpenFGA() -> None:
     decider, sent = _setup(lambda r: answer({"decision": False}), id_encoding="openfga")
-    decider.evaluate([ZitadelEvaluation(ZitadelEntity("identity", "u:1"), "read", ZitadelEntity("doc", "1"))])
+    decider.evaluate(
+        [ZitadelEvaluation(ZitadelEntity("identity", "u:1"), "read", ZitadelEntity("doc", "1"))]
+    )
     assert json.loads(sent[0].body)["subject"] == {"type": "identity", "id": "u%3A1"}
 
 
@@ -125,7 +129,9 @@ def test_ReadsAYesAndThenANoAsARefusalOfTheRest() -> None:
 
 
 def test_FailsOnAnythingButABooleanDecision() -> None:
-    decider, _ = _setup(lambda r: answer({"evaluations": [{"decision": "true"}, {"decision": True}]}))
+    decider, _ = _setup(
+        lambda r: answer({"evaluations": [{"decision": "true"}, {"decision": True}]})
+    )
     assert code_of(lambda: decider.evaluate([_q(), _q()])) == "server_unavailable"
 
 
@@ -153,7 +159,14 @@ def test_LimitsTheNumberOfQuestionsAndRequiresHTTPS() -> None:
         answer({"decision": "true"}),
         Response(200, Headers(), b"yes"),
     ],
-    ids=["status 500", "a redirect", "status 201", "no decision", "a text as the decision", "not JSON"],
+    ids=[
+        "status 500",
+        "a redirect",
+        "status 201",
+        "no decision",
+        "a text as the decision",
+        "not JSON",
+    ],
 )
 def test_FailsClosedFor(reply: Response) -> None:
     decider, _ = _setup(lambda r: reply)
@@ -195,13 +208,21 @@ def test_FindsTheEndpointsOf(issuer: str) -> None:
     address = "https://a.example/.well-known/authzen-configuration"
     if "tenant1" in issuer:
         address += "/tenant1"
-    assert [request.url for request in sent] == [address, f"{_PDP}/v1/one", f"{_PDP}/v1/one", f"{_PDP}/v1/one"]
+    assert [request.url for request in sent] == [
+        address,
+        f"{_PDP}/v1/one",
+        f"{_PDP}/v1/one",
+        f"{_PDP}/v1/one",
+    ]
 
 
 @pytest.mark.parametrize(
     "document",
     [
-        {"policy_decision_point": "https://other.example", "access_evaluation_endpoint": f"{_PDP}/one"},
+        {
+            "policy_decision_point": "https://other.example",
+            "access_evaluation_endpoint": f"{_PDP}/one",
+        },
         {"policy_decision_point": _PDP},
         {"policy_decision_point": _PDP, "access_evaluation_endpoint": "http://plain.example"},
     ],
@@ -260,7 +281,9 @@ def test_RefusesAnAnswerThatIs(body: bytes) -> None:
 
 
 def test_AsksForEveryAnswer() -> None:
-    decider, sent = _setup(lambda r: answer({"evaluations": [{"decision": True}, {"decision": False}]}))
+    decider, sent = _setup(
+        lambda r: answer({"evaluations": [{"decision": True}, {"decision": False}]})
+    )
     assert [a.allowed for a in decider.evaluate_all([_q("1"), _q("2")])] == [True, False]
     assert json.loads(sent[0].body)["options"] == {"evaluations_semantic": "execute_all"}
 

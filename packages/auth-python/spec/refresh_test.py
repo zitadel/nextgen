@@ -27,7 +27,9 @@ def _faked() -> fixture.App:
 
 
 def _refused() -> Response:
-    return Response(400, Headers({"content-type": "application/json"}), b'{"error":"invalid_grant"}')
+    return Response(
+        400, Headers({"content-type": "application/json"}), b'{"error":"invalid_grant"}'
+    )
 
 
 def _outage() -> Response:

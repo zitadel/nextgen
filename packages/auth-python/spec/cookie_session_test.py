@@ -22,8 +22,6 @@ def test_KeepsTheTokensOfAStoredSessionOnTheServer() -> None:
     assert len(cookies) == 1 and len(cookies[0].value or "") <= 200
 
 
-
-
 def test_EndsAfterTheIdleLimit() -> None:
     app = fixture.faked()
     app.protect()
