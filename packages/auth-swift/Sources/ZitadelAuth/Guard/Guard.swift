@@ -26,6 +26,8 @@ public actor ZitadelRequestState {
     }
 
     public func open(_ sessions: ZitadelSessions, _ request: ZitadelHttpRequest) async throws -> ZitadelOpenedSession {
+        // A request with a token is decided by the token alone, so no cookie is read or renewed.
+        if carriesToken(request) { return ZitadelOpenedSession(session: nil) }
         if let found = opened[sessions.identity] { return found }
         if let failed = undecided[sessions.identity] { throw failed }
         do {
@@ -234,6 +236,14 @@ func crossSite(_ request: ZitadelHttpRequest, _ sessions: ZitadelSessions, probl
             origin == nil || ZitadelURL(origin!)?.hostWithPort == host
         }
     return own ? nil : ZitadelRefuse(status: 403, code: .permissionMissing, problemDetails: problemDetails)
+}
+
+/// Whether the request names a `Bearer` or `DPoP` scheme, also when the token is empty or malformed.
+func carriesToken(_ request: ZitadelHttpRequest) -> Bool {
+    request.headers.values("authorization").contains { value in
+        let scheme = value.split(whereSeparator: \.isWhitespace).first?.lowercased()
+        return scheme == "bearer" || scheme == "dpop"
+    }
 }
 
 /// The bearer token of the request, or `nil` when none was sent.

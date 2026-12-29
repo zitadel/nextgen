@@ -32,6 +32,13 @@ private func caller(_ id: String) -> ZitadelPrincipal {
         token: try! ZitadelAccessToken("at"))
 }
 
+private struct Accepting: ZitadelTokenVerifier {
+    let principal: ZitadelPrincipal
+    func verify(_ token: ZitadelAccessToken, expecting: ZitadelExpectation) async throws -> ZitadelPrincipal {
+        principal
+    }
+}
+
 private func passing(_ id: String? = nil, headers: ZitadelHeaders = [:]) -> Stub {
     Stub(.proceed(ZitadelProceed(principal: id.map(caller), headers: headers)))
 }
@@ -382,10 +389,30 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         #expect(response.status == 200 && response.text == "bob")
     }
 
-    @Test func refusesAResourceGuardThatFindsAnotherCallerThanTheSession() async throws {
+    @Test func redirectsALoginGuardThatHasATokenInsteadOfReadingTheCookie() async throws {
         let mixed = try await Mixed(try await adminSession())
-        let all = try ZitadelAllGuards([try mixed.setup.auth.guards.login(), mixed.resource])
-        #expect(await mixed.call(all).status == 403)
+        let response = await mixed.call(try mixed.setup.auth.guards.login())
+        #expect(response.status == 302 && response.headers["location"]?.contains("/authorize?") == true)
+    }
+
+    @Test func refusesTwoInstancesThatFindDifferentCallers() async throws {
+        let setup = try await Setup()
+        let ada = try ZitadelAuth(
+            try setup.issuer.config(),
+            options: ZitadelAuthOptions(
+                services: setup.issuer.services, tokenVerifier: Accepting(principal: caller("ada"))))
+        let bob = try ZitadelAuth(
+            try setup.issuer.config(),
+            options: ZitadelAuthOptions(
+                services: setup.issuer.services, tokenVerifier: Accepting(principal: caller("bob"))))
+        let audiences = ZitadelProtectedResourceOptions(audiences: [try ZitadelAudience(setup.issuer.clientId)])
+        let first = try ada.resource(try ZitadelResourceUrl("https://app.example.com"), options: audiences)
+        let second = try bob.resource(try ZitadelResourceUrl("https://app.example.com"), options: audiences)
+        let headers = ZitadelHeaders([("authorization", "Bearer at")])
+        let response = await first.wrap(ZitadelHttpRequest(url: url, headers: headers)) { outer, _ in
+            await second.wrap(outer) { _, _ in ZitadelHttpResponse(status: 200) }
+        }
+        #expect(response.status == 403)
     }
 
     @Test func doesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() async throws {
@@ -394,10 +421,10 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         let all = try ZitadelAllGuards([mixed.resource, try other.auth.guards.role(try admin())])
         var headers = mixed.headers
         headers.set("cookie", other.cookie)
-        #expect(await mixed.setup.call(all, headers).status == 403)
+        #expect(await mixed.setup.call(all, headers).status == 302)
     }
 
-    @Test func refusesStackedGuardsThatFindDifferentCallers() async throws {
+    @Test func redirectsAStackedLoginGuardThatHasATokenInsteadOfReadingTheCookie() async throws {
         let mixed = try await Mixed(try await adminSession())
         let login = try mixed.setup.auth.guards.login()
         var headers = mixed.headers
@@ -405,7 +432,7 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         let response = await mixed.resource.wrap(ZitadelHttpRequest(url: url, headers: headers)) { request, _ in
             await login.wrap(request) { _, _ in ZitadelHttpResponse(status: 200) }
         }
-        #expect(response.status == 403)
+        #expect(response.status == 302)
     }
 
     @Test func aSessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne() async throws {

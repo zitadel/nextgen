@@ -46,7 +46,7 @@ let admin = try ZitadelAllGuards([
 ])
 ```
 
-A guard decides about a request with `decide`, runs your handler with `wrap`, or protects a route of Hummingbird or Vapor with the `protect` of the adapter guard. See [guards](docs/guards.md).
+A guard decides about a request with `decide`, runs your handler with `wrap`, or protects a route of Hummingbird or Vapor with the `protect` of the adapter guard. A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before. See [guards](docs/guards.md).
 
 ## Protect an API
 

@@ -19,7 +19,9 @@ return await admin.wrap(request) { _, caller in
 | `ZitadelAllGuards` | every guard of the list proceeds |
 | `signedOut()` | the request has no session |
 
-Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked guards and middleware. The session middleware is held to the same rule: it refuses a session of another caller than an earlier step approved.
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A guard or middleware that finds a different caller than an earlier step approved is refused, inside `ZitadelAllGuards` and across stacked guards and middleware.
 
 A service token passes a guard only with `callers: [.service]` and an expectation.
 
