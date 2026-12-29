@@ -22,7 +22,7 @@ func TestProjectDomainsAPI(t *testing.T) {
 	h := harness.EnsureTestServer(t)
 	projectClient := func(t *testing.T) (*helpers.ApiClient, api.ProjectID) {
 		t.Helper()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		client, err := helpers.NewApiClient(h.URL)
 		require.NoError(t, err)
@@ -112,7 +112,7 @@ func TestProjectDomainsAPI(t *testing.T) {
 func TestProjectDomainsAPI_RefusedHostnames(t *testing.T) {
 	t.Parallel()
 	h := harness.EnsureTestServer(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(h.URL)
 	require.NoError(t, err)

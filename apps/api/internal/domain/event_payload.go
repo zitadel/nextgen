@@ -51,6 +51,10 @@ type ProjectPayload struct {
 	// PasskeyDomain records a change of the domain the project's passkeys
 	// belong to: absent when untouched, empty when cleared.
 	PasskeyDomain *string `json:"passkey_domain,omitempty"`
+	// LinkTarget is the URL the link target was set to. Like
+	// PasswordHashAlgorithm it is a pointer: nil when the request did not send
+	// link_target, the empty string when the link target was removed.
+	LinkTarget *string `json:"link_target,omitempty"`
 }
 
 // OriginPayload is the allowlisted body for origin.added and origin.removed.

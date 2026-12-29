@@ -303,7 +303,7 @@ func TestSSOCallbackOnAHostnameOfAnotherProjectIsRefused(t *testing.T) {
 	query := "?state=" + url.QueryEscape(authorize.Query().Get("state")) + "&code=the-code"
 
 	hosted, domains := newHostedLogin(t)
-	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	others, own := newHostname(), newHostname()
 	verifyHostname(t, domains, other.ID, others)

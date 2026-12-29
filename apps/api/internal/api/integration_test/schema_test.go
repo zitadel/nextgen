@@ -23,7 +23,7 @@ import (
 func TestCreateSchema(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -149,7 +149,7 @@ func TestCreateSchema(t *testing.T) {
                 }
                 `, helpers.BuiltinSchemaBaseURL)
 
-			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 			require.NoError(t, err)
 			harness.CreateUserSchema(t, project, schema)
 
@@ -214,7 +214,7 @@ func TestCreateSchema(t *testing.T) {
 func TestGetSchema(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -264,7 +264,7 @@ func TestGetSchema(t *testing.T) {
 			// A project of its own: "ok/simple" creates the same object type in
 			// the shared one, and two revisions created in the same microsecond
 			// conflict (idx_json_schemas_object_type_revision).
-			owner, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+			owner, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 			require.NoError(t, err)
 			ownerClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 			require.NoError(t, err)
@@ -278,7 +278,7 @@ func TestGetSchema(t *testing.T) {
 			require.NoError(t, err)
 			schemaID := harness.CreateUserSchema(t, owner, string(schemaJSON))
 
-			other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+			other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 			require.NoError(t, err)
 
 			// The project's own secret may read the schema, but not on another
@@ -308,7 +308,7 @@ func TestGetSchema(t *testing.T) {
 func TestSchemaRevisions(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -435,7 +435,7 @@ func TestSchemaRevisions(t *testing.T) {
 func TestSchemaKindFilter(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -499,7 +499,7 @@ func TestSchemaKindFilter(t *testing.T) {
 func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -545,7 +545,7 @@ func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
 func TestSchemaDocumentsAreFetchedFirst(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)

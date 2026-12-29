@@ -10862,6 +10862,44 @@ func (c *MockAllStatementsSetPeriodicCall) DoAndReturn(f func(context.Context, s
 	return c
 }
 
+// SetProjectLinkTarget mocks base method.
+func (m *MockAllStatements) SetProjectLinkTarget(ctx context.Context, projectID string, target *domain.LinkTarget) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectLinkTarget", ctx, projectID, target)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectLinkTarget indicates an expected call of SetProjectLinkTarget.
+func (mr *MockAllStatementsMockRecorder) SetProjectLinkTarget(ctx, projectID, target any) *MockAllStatementsSetProjectLinkTargetCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectLinkTarget", reflect.TypeOf((*MockAllStatements)(nil).SetProjectLinkTarget), ctx, projectID, target)
+	return &MockAllStatementsSetProjectLinkTargetCall{Call: call}
+}
+
+// MockAllStatementsSetProjectLinkTargetCall wrap *gomock.Call
+type MockAllStatementsSetProjectLinkTargetCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsSetProjectLinkTargetCall) Return(arg0 error) *MockAllStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsSetProjectLinkTargetCall) Do(f func(context.Context, string, *domain.LinkTarget) error) *MockAllStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsSetProjectLinkTargetCall) DoAndReturn(f func(context.Context, string, *domain.LinkTarget) error) *MockAllStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // SetProjectPasskeyDomain mocks base method.
 func (m *MockAllStatements) SetProjectPasskeyDomain(ctx context.Context, projectID, passkeyDomain string) error {
 	m.ctrl.T.Helper()
@@ -12124,6 +12162,44 @@ func (c *MockProjectStatementsLockProjectCall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockProjectStatementsLockProjectCall) DoAndReturn(f func(context.Context, string) error) *MockProjectStatementsLockProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// SetProjectLinkTarget mocks base method.
+func (m *MockProjectStatements) SetProjectLinkTarget(ctx context.Context, projectID string, target *domain.LinkTarget) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectLinkTarget", ctx, projectID, target)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectLinkTarget indicates an expected call of SetProjectLinkTarget.
+func (mr *MockProjectStatementsMockRecorder) SetProjectLinkTarget(ctx, projectID, target any) *MockProjectStatementsSetProjectLinkTargetCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectLinkTarget", reflect.TypeOf((*MockProjectStatements)(nil).SetProjectLinkTarget), ctx, projectID, target)
+	return &MockProjectStatementsSetProjectLinkTargetCall{Call: call}
+}
+
+// MockProjectStatementsSetProjectLinkTargetCall wrap *gomock.Call
+type MockProjectStatementsSetProjectLinkTargetCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectStatementsSetProjectLinkTargetCall) Return(arg0 error) *MockProjectStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectStatementsSetProjectLinkTargetCall) Do(f func(context.Context, string, *domain.LinkTarget) error) *MockProjectStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectStatementsSetProjectLinkTargetCall) DoAndReturn(f func(context.Context, string, *domain.LinkTarget) error) *MockProjectStatementsSetProjectLinkTargetCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -21923,18 +21999,18 @@ func (c *MockProjectServiceAddOriginCall) DoAndReturn(f func(context.Context, st
 }
 
 // Create mocks base method.
-func (m *MockProjectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error) {
+func (m *MockProjectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, linkTarget *string) (*domain.Project, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Create", ctx, name, origins, seedDefaults)
+	ret := m.ctrl.Call(m, "Create", ctx, name, origins, seedDefaults, linkTarget)
 	ret0, _ := ret[0].(*domain.Project)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Create indicates an expected call of Create.
-func (mr *MockProjectServiceMockRecorder) Create(ctx, name, origins, seedDefaults any) *MockProjectServiceCreateCall {
+func (mr *MockProjectServiceMockRecorder) Create(ctx, name, origins, seedDefaults, linkTarget any) *MockProjectServiceCreateCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProjectService)(nil).Create), ctx, name, origins, seedDefaults)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockProjectService)(nil).Create), ctx, name, origins, seedDefaults, linkTarget)
 	return &MockProjectServiceCreateCall{Call: call}
 }
 
@@ -21950,30 +22026,30 @@ func (c *MockProjectServiceCreateCall) Return(arg0 *domain.Project, arg1 error) 
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockProjectServiceCreateCall) Do(f func(context.Context, string, []domain.Origin, bool) (*domain.Project, error)) *MockProjectServiceCreateCall {
+func (c *MockProjectServiceCreateCall) Do(f func(context.Context, string, []domain.Origin, bool, *string) (*domain.Project, error)) *MockProjectServiceCreateCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockProjectServiceCreateCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool) (*domain.Project, error)) *MockProjectServiceCreateCall {
+func (c *MockProjectServiceCreateCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, *string) (*domain.Project, error)) *MockProjectServiceCreateCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // CreateOwned mocks base method.
-func (m *MockProjectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error) {
+func (m *MockProjectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string, linkTarget *string) (*domain.Project, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateOwned", ctx, name, origins, seedDefaults, platformProjectID, userID)
+	ret := m.ctrl.Call(m, "CreateOwned", ctx, name, origins, seedDefaults, platformProjectID, userID, linkTarget)
 	ret0, _ := ret[0].(*domain.Project)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CreateOwned indicates an expected call of CreateOwned.
-func (mr *MockProjectServiceMockRecorder) CreateOwned(ctx, name, origins, seedDefaults, platformProjectID, userID any) *MockProjectServiceCreateOwnedCall {
+func (mr *MockProjectServiceMockRecorder) CreateOwned(ctx, name, origins, seedDefaults, platformProjectID, userID, linkTarget any) *MockProjectServiceCreateOwnedCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOwned", reflect.TypeOf((*MockProjectService)(nil).CreateOwned), ctx, name, origins, seedDefaults, platformProjectID, userID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOwned", reflect.TypeOf((*MockProjectService)(nil).CreateOwned), ctx, name, origins, seedDefaults, platformProjectID, userID, linkTarget)
 	return &MockProjectServiceCreateOwnedCall{Call: call}
 }
 
@@ -21989,13 +22065,13 @@ func (c *MockProjectServiceCreateOwnedCall) Return(arg0 *domain.Project, arg1 er
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockProjectServiceCreateOwnedCall) Do(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+func (c *MockProjectServiceCreateOwnedCall) Do(f func(context.Context, string, []domain.Origin, bool, string, string, *string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockProjectServiceCreateOwnedCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+func (c *MockProjectServiceCreateOwnedCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string, string, *string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

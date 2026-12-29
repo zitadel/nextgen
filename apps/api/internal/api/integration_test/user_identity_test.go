@@ -21,7 +21,7 @@ import (
 func TestUserResponses_CarryDerivedIdentity(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	// A schema designating both identifier and display, alongside the seeded

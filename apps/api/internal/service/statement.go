@@ -180,6 +180,10 @@ type ProjectStatements interface {
 	// to; the empty string clears it. Returns a [database.NoRowFoundError]
 	// when no project carries the id.
 	SetProjectPasskeyDomain(ctx context.Context, projectID, passkeyDomain string) error
+	// SetProjectLinkTarget writes the link target set on the project. A nil
+	// target removes it. Returns a [database.NoRowFoundError] when no project
+	// carries the id.
+	SetProjectLinkTarget(ctx context.Context, projectID string, target *domain.LinkTarget) error
 	ListProjects(ctx context.Context, filter *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error)
 	// DeleteProjectByID removes the project. changed is false when no row matched.
 	DeleteProjectByID(ctx context.Context, id string) (changed bool, err error)

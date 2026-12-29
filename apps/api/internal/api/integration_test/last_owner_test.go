@@ -245,7 +245,7 @@ func newLastOwnerFixture(t *testing.T) lastOwnerFixture {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, platformClient, platform)
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	customerClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)

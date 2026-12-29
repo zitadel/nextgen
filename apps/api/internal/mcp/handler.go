@@ -1252,7 +1252,7 @@ func cannotAskNote(version string) string {
 }
 
 // hiddenSecretBody stands in a question for the body of an operation that
-// takes a secret.
+// takes a secret, or for a key of that body which may hold it.
 const hiddenSecretBody = "(not shown: it holds a secret)"
 
 // freeTextField is the one body field a question cuts, at [maxShownText]
@@ -1285,7 +1285,7 @@ const (
 // (a control or bidirectional character cannot rearrange the question). Every
 // argument is shown, and only a long [freeTextField] is cut.
 func question(op operation, inner *http.Request, arguments json.RawMessage) string {
-	shown := shownArguments(arguments, op.takesSecret)
+	shown := shownArguments(arguments, op)
 	if shown == "" {
 		return fmt.Sprintf("Call %s (%s %s) on %s? %s", op.id, op.method, inner.URL.EscapedPath(), inner.Host, op.does())
 	}
@@ -1293,16 +1293,27 @@ func question(op operation, inner *http.Request, arguments json.RawMessage) stri
 }
 
 // shownArguments is arguments as a question shows them, empty when the call
-// has none. The body of an operation that takes a secret is not shown: the
+// has none. The secret of an operation that takes one is not shown: the
 // question passes through the client, and the secret would sit in its
-// transcript.
-func shownArguments(arguments json.RawMessage, takesSecret bool) string {
+// transcript. Where the body says which fields hold none ([operation.shownBody]),
+// those are shown and every other key of the body is hidden, an undeclared
+// one too; otherwise the whole body is hidden.
+func shownArguments(arguments json.RawMessage, op operation) string {
 	var canonical map[string]any
 	if decodeArguments(arguments, &canonical) != nil {
 		return ""
 	}
-	if _, ok := canonical[bodyArgument]; ok && takesSecret {
-		canonical[bodyArgument] = hiddenSecretBody
+	if given, ok := canonical[bodyArgument]; ok && op.takesSecret {
+		body, isObject := given.(map[string]any)
+		if op.shownBody == nil || !isObject {
+			canonical[bodyArgument] = hiddenSecretBody
+		} else {
+			for key := range body {
+				if !slices.Contains(op.shownBody, key) {
+					body[key] = hiddenSecretBody
+				}
+			}
+		}
 	}
 	// fields only cuts the answer, and says nothing of what the call does:
 	// shown, a long one would push the arguments that do out of the cut.

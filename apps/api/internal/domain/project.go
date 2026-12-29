@@ -109,6 +109,9 @@ type Project struct {
 	// works on every page on or under it. Empty means each page's own
 	// hostname. See [Project.PasskeyRPID].
 	PasskeyDomain string
+	// LinkTarget is the link target stored on the project. Nil means none
+	// was set: a project has no default link target.
+	LinkTarget *LinkTarget
 	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
 	// while none does. Read only when a project read asks for it.
 	OwningTeamID string

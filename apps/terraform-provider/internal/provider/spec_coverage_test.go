@@ -41,7 +41,10 @@ type operationCoverage struct {
 var apiCoverage = map[string]operationCoverage{
 	"createProject": {
 		sends: []string{"name", "seed_defaults"},
-		skips: map[string]string{"origins": "zitadel_project_origin manages the origins"},
+		skips: map[string]string{
+			"origins":     "zitadel_project_origin manages the origins",
+			"link_target": "zitadel_project has no link target attribute",
+		},
 	},
 	"updateProject": {
 		sends: []string{
@@ -51,6 +54,7 @@ var apiCoverage = map[string]operationCoverage{
 		},
 		skips: map[string]string{
 			"passkey_domain": "it needs an origin or domain on it, and those are created after the project",
+			"link_target":    "zitadel_project has no link target attribute",
 		},
 	},
 	"getProject":          {},

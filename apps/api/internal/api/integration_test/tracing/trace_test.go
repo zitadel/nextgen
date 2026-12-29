@@ -33,7 +33,7 @@ type fixture struct {
 func newFixture(tb testing.TB) fixture {
 	tb.Helper()
 	ctx := tb.Context()
-	project, err := harness.EnsureProjectService(tb).Create(ctx, helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(tb).Create(ctx, helpers.ProjectName(), nil, true, nil)
 	require.NoError(tb, err)
 	user, err := harness.EnsureUserService(tb).CreateUser(ctx, service.CreateUserInput{
 		ProjectID:  project.ID,

@@ -91,7 +91,7 @@ func mcpText(t *testing.T, result *sdk.CallToolResult) string {
 // what the same request answers over HTTP.
 func TestMCPEndpoint(t *testing.T) {
 	t.Parallel()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	server := newMCPServer(t)
 	session := connectMCP(t, server, project)
@@ -127,7 +127,7 @@ func TestMCPEndpoint(t *testing.T) {
 	})
 
 	t.Run("another project is out of the credential's reach", func(t *testing.T) {
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 
 		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
@@ -241,7 +241,7 @@ func TestMCPEndpoint(t *testing.T) {
 	})
 
 	t.Run("an invitation is created through its tool, which answers with the link", func(t *testing.T) {
-		claimed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		claimed, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		claimProject(t, claimed.ID)
 		result, err := connectMCP(t, server, claimed).CallTool(t.Context(), &sdk.CallToolParams{

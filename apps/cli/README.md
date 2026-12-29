@@ -3634,7 +3634,7 @@ Create a project and link this folder to it.
 ```
 USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
-    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
+    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--link-target <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
     NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
 
@@ -3653,6 +3653,9 @@ FLAGS
       --force                   Replace the ZITADEL_ values the env files already hold, which name another project.
       --input=<value>           The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag
                                 names; positional arguments go under "args". Only the global flags may stand beside it.
+      --link-target=<value>     The URL of the login page that a link opens when the server creates the link outside a
+                                browser request: one of the --origin URLs followed by a path, like
+                                https://app.acme.com/login.
       --name=<value>            The project's name. Defaults to the folder's name.
       --origin=<value>...       (required) The URL the app is served from, admitted as a primary origin; repeat it for
                                 several. The first is the issuer the env files name.
@@ -3778,7 +3781,7 @@ USAGE
     argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>] [--password-hash-params-memory
     <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost <value>]
     [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
-    [--passkey-domain <value>] [--data <value> | --file <value>] [--set <value>...]
+    [--passkey-domain <value>] [--link-target <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
@@ -3807,6 +3810,8 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 OPTIONAL FIELD FLAGS
+  --link-target=<value>     The URL of the login page that a link opens when the server creates the link outside a
+                            browser request.
   --name=<value>            The name of the project.
   --passkey-domain=<value>  The domain this project's passkeys belong to, such as `example.com`.
 

@@ -3791,6 +3791,11 @@
           "multiple": true
         },
         {
+          "name": "link-target",
+          "description": "The URL of the login page that a link opens when the server creates the link outside a browser request: one of the --origin URLs followed by a path, like https://app.acme.com/login.",
+          "type": "option"
+        },
+        {
           "name": "preset",
           "description": "Which sign-in method the default login flow starts with.",
           "type": "option",
@@ -4027,6 +4032,12 @@
         {
           "name": "passkey-domain",
           "description": "The domain this project's passkeys belong to, such as `example.com`.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "link-target",
+          "description": "The URL of the login page that a link opens when the server creates the link outside a browser request.",
           "type": "option",
           "helpGroup": "OPTIONAL FIELD"
         },
