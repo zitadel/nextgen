@@ -141,6 +141,9 @@ func TestGate(t *testing.T) {
 		"broken rule":            {ada, call("broken", ""), 500, ""},
 		"repeated key":           {boss, `{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call"}`, 400, ""},
 		"too large":              {ada, `{"method":"` + strings.Repeat("a", 2<<20) + `"}`, 413, ""},
+		"service token":          {w.issuer.ServiceToken("s", identifier.ZitadelResourceURL(w.api)), call("plain", ""), 403, ""},
+		"other audience":         {w.issuer.Token(testkit.NewFakeUser("ada"), identifier.ZitadelResourceURL("https://other.example/mcp")), call("plain", ""), 401, ""},
+		"tools/run":              {ada, rpc("tools/run", `{"name":"plain"}`), 403, ""},
 	} {
 		res, body := w.send(t, c.token, c.body)
 		if res.StatusCode != c.status || !strings.Contains(body+res.Header.Get("WWW-Authenticate"), c.says) {
@@ -186,6 +189,62 @@ func TestDiscoveryDocumentsAndHosts(t *testing.T) {
 	_ = other.Body.Close()
 	if other.StatusCode != http.StatusMisdirectedRequest {
 		t.Error("another port", other.StatusCode)
+	}
+}
+
+func TestTheMetadataHasTheScopesOfTheRules(t *testing.T) {
+	t.Parallel()
+	w := serve(t)
+	res, err := http.Get(w.url + "/.well-known/oauth-protected-resource/mcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	var metadata struct {
+		ScopesSupported []string `json:"scopes_supported"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&metadata); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(metadata.ScopesSupported, []string{"todos:delete"}) {
+		t.Error(metadata.ScopesSupported)
+	}
+}
+
+func TestServesTheHostsOfItsAddress(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		address, host string
+		status        int
+	}{
+		{"https://mcp.example.com/mcp", "mcp.example.com:443", http.StatusOK},
+		{"https://mcp.example.com:443/mcp", "mcp.example.com", http.StatusOK},
+		{"https://mcp.example.com/mcp", "mcp.example.com:80", http.StatusMisdirectedRequest},
+		{"https://mcp.example.com/mcp", "mcp.example.com:8443", http.StatusMisdirectedRequest},
+	} {
+		t.Run(c.address+" "+c.host, func(t *testing.T) {
+			t.Parallel()
+			a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config())
+			if err != nil {
+				t.Fatal(err)
+			}
+			factory := func(*http.Request) *mcp.Server { return mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil) }
+			endpoint, err := policy.Serve(a, factory,
+				policy.WithResourceURL(identifier.ZitadelResourceURL(c.address)),
+				policy.WithStreamableHTTPOptions(&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := httptest.NewRequest(http.MethodPost, "http://localhost/mcp", strings.NewReader(rpc("tools/list", `{}`)))
+			r.Host = c.host
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Accept", "application/json, text/event-stream")
+			rec := httptest.NewRecorder()
+			endpoint.ServeHTTP(rec, r)
+			if rec.Code != c.status {
+				t.Error(rec.Code, rec.Body.String())
+			}
+		})
 	}
 }
 
