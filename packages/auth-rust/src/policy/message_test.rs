@@ -14,7 +14,7 @@ mod parse {
     }
 
     #[test]
-    fn ambiguous_messages_and_batches_are_refused() {
+    fn refuses_each_bad_message() {
         for bad in [
             r#"[{"method":"ping"}]"#,
             r#"{"method":"a","method":"b"}"#,
@@ -51,7 +51,7 @@ mod parse {
     }
 
     #[test]
-    fn exact_argument_numbers_are_kept() {
+    fn keeps_exact_argument_numbers() {
         let body = br#"{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"#;
         let message = parse(body).unwrap();
         let wanted: serde_json::Value =
@@ -60,11 +60,36 @@ mod parse {
     }
 
     #[test]
-    fn a_string_that_never_ends_is_refused_quickly() {
+    fn refuses_a_string_that_never_ends() {
         let body = format!("\"{}", r#"\""#.repeat(100_000));
         let start = std::time::Instant::now();
         assert!(parse(body.as_bytes()).is_none());
         assert!(start.elapsed() < std::time::Duration::from_secs(1));
+    }
+
+    #[test]
+    fn keeps_the_case_of_tool_arguments() {
+        let message = parse(
+            br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"team_id":"a","Name":"data"}}}"#,
+        )
+        .unwrap();
+        let arguments = message.arguments().unwrap();
+        assert_eq!(arguments["team_id"], "a");
+        assert_eq!(arguments["Name"], "data");
+        assert_eq!(arguments.as_object().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn refuses_the_argument_number() {
+        for number in [
+            "9007199254740993.0",
+            "1.00000000000000001",
+            "1e-400",
+            "1.5e-9223372036854775808",
+        ] {
+            let body = format!(r#"{{"params":{{"arguments":{{"n":{number}}}}}}}"#);
+            assert!(parse(body.as_bytes()).is_none(), "{number}");
+        }
     }
 
     #[test]
@@ -86,6 +111,23 @@ mod parse {
 
 mod parse_agrees_with_the_server {
     use super::*;
+
+    #[test]
+    fn refuses_each_text() {
+        let deep = "[".repeat(65) + &"]".repeat(65);
+        for bad in [
+            r#"{"a":1,"a":2}"#,
+            r#"{"method":"x","Method":"y"}"#,
+            r#"{"params":{"NAME":"x"}}"#,
+            r#"{"params":{"arguments":{"Name":"a","name":"b"}}}"#,
+            r#"{"params":{"arguments":{"\u017fize":1}}}"#,
+            r#"{"params":{"Arguments":{}}}"#,
+            deep.as_str(),
+            "{",
+        ] {
+            assert!(parse(bad.as_bytes()).is_none(), "{bad}");
+        }
+    }
 
     #[test]
     fn a_name_is_read_from_where_the_method_takes_it() {

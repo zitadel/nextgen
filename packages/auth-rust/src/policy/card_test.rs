@@ -114,7 +114,7 @@ mod server_card_and_catalog {
     }
 
     #[tokio::test]
-    async fn the_catalog_lists_the_given_cards() {
+    async fn lists_the_cards() {
         let given = url::Url::parse("https://mcp.test/mcp/server-card").unwrap();
         let (_, _, body) = get(endpoint().ai_catalog([given])).await;
         let value: serde_json::Value = serde_json::from_str(&body).unwrap();

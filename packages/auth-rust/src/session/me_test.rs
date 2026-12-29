@@ -10,7 +10,7 @@ async fn reads(zitadel: &Zitadel) -> ZitadelMe {
 }
 
 #[tokio::test]
-async fn me_read_vectors() {
+async fn reads_each_path() {
     let zitadel = Zitadel::live();
     let me = reads(&zitadel).await;
     let vectors = json_hosted();
@@ -37,7 +37,7 @@ async fn me_read_vectors() {
 }
 
 #[tokio::test]
-async fn me_sends_the_query_and_the_named_project() {
+async fn names_the_other_project_in_the_path() {
     let zitadel = Zitadel::live();
     let me = reads(&zitadel).await;
 
@@ -52,7 +52,7 @@ async fn me_sends_the_query_and_the_named_project() {
 }
 
 #[tokio::test]
-async fn me_fails_when_the_server_refuses() {
+async fn maps_each_status_to_its_error() {
     let zitadel = Zitadel::live();
     let me = reads(&zitadel).await;
     for (status, code) in [
@@ -80,7 +80,7 @@ async fn me_fails_when_the_server_refuses() {
 }
 
 #[test]
-fn me_needs_a_session() {
+fn has_no_reads_without_one() {
     let tokens =
         crate::grant::ZitadelTokenSet::new(crate::credential::ZitadelAccessToken::new(""), 0);
     let session = ZitadelUserSession::new("s".parse().unwrap(), "ada".parse().unwrap(), tokens, 0);

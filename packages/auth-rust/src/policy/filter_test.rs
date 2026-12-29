@@ -143,7 +143,7 @@ mod lists_show_what_the_caller_can_call {
     }
 
     #[tokio::test]
-    async fn a_caller_without_a_token() {
+    async fn lists_nothing_without_a_token_when_anonymous_listing_is_off() {
         sees(None, &["open", "plain"], &["secret"]).await;
     }
 
@@ -173,7 +173,7 @@ mod lists_show_what_the_caller_can_call {
     }
 
     #[tokio::test]
-    async fn a_replayed_list_in_pieces() {
+    async fn filters_a_list_that_a_stateful_transport_replays() {
         // A replayed list that comes in pieces.
         let pieces = vec![
             "id: 1\ndata: {\"result\":{\"tools\":[{\"na",
@@ -261,7 +261,7 @@ mod a_list_without_a_policy_answer_fails {
     }
 
     #[tokio::test]
-    async fn an_engine_that_does_not_answer() {
+    async fn answers_a_list_with_an_error_when_the_decision_point_is_down() {
         let world = world(Todos::with_tools(&json!({"plain": {}})), false, |b| {
             b.decider(ListsOnly)
         });
@@ -377,7 +377,7 @@ mod a_denial_does_not_hide_the_entries_after_it {
     use super::*;
 
     /// The tools that the boss sees, and how the engine was asked.
-    async fn listed(complete: bool) -> (Vec<String>, Vec<&'static str>) {
+    async fn lists_the_entries_after_a_denied_one(complete: bool) -> (Vec<String>, Vec<&'static str>) {
         let engine = Stopping {
             complete,
             ..Stopping::default()
@@ -486,7 +486,7 @@ mod a_filtered_list_is_one_page_without_a_cursor {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_first_requests_are_filtered_too() {
+async fn filters_lists_that_are_asked_for_at_once_on_a_fresh_stateful_gate() {
     for _ in 0..20 {
         let world = std::sync::Arc::new(world(paged(0), false, |b| b));
         let requests: Vec<_> = (0..16)
@@ -705,7 +705,7 @@ mod a_visible_entry_still_asks {
     use super::*;
 
     #[tokio::test]
-    async fn a_mapping_without_a_decision_point_is_hidden() {
+    async fn hides_an_entry_with_a_mapping_that_no_decision_point_can_check() {
         let evaluation = ZitadelCoazEvaluation::new("use", "entry", "mapped");
         let declared = crate::policy::create(ZitadelPolicy::new().coaz([evaluation])).0;
         let mut meta = ruled(&json!({"public": true}));

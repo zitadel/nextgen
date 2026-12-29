@@ -20,7 +20,7 @@ mod replay_guard {
     }
 
     #[tokio::test]
-    async fn a_value_is_accepted_once_for_each_kind() {
+    async fn accepts_a_value_once_for_each_kind() {
         let guard = ZitadelReplayGuard::new(Arc::new(ZitadelMemoryCache::default()));
         guard.first_use("jti", "a", LIFE).await.unwrap();
         let again = guard.first_use("jti", "a", LIFE).await;

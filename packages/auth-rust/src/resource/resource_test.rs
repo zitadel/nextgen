@@ -197,7 +197,7 @@ mod guard {
     use super::*;
 
     #[tokio::test]
-    async fn valid() {
+    async fn accepts_a_signed_token() {
         let app = app();
         let headers = ada(&app, API).await;
         let answer = call(&app.resource(), "/", &headers).await;
@@ -230,7 +230,7 @@ mod guard {
     }
 
     #[tokio::test]
-    async fn without_a_token() {
+    async fn challenges_a_request_without_a_token() {
         let app = app();
         answers(&app.resource(), "/", &[], 401, "Bearer resource_metadata").await;
     }
@@ -251,7 +251,7 @@ mod guard {
     }
 
     #[tokio::test]
-    async fn a_token_for_the_portless_address_with_the_default_port() {
+    async fn takes_a_token_for_the_portless_form_of_an_address_with_the_default_port() {
         let app = app();
         let headers = ada(&app, API).await;
         let address = "https://orders.example.com:443".parse().unwrap();
@@ -269,7 +269,7 @@ mod guard {
     }
 
     #[tokio::test]
-    async fn token_in_the_query() {
+    async fn refuses_a_token_in_the_query() {
         let app = app();
         let headers = ada(&app, API).await;
         let target = "/?access_token=x";
@@ -290,7 +290,7 @@ mod guard {
     }
 
     #[tokio::test]
-    async fn missing_scope() {
+    async fn asks_for_a_missing_scope() {
         of_ada(|a| scoped(a, "orders:write"), 403, "insufficient_scope").await;
     }
 
@@ -313,7 +313,7 @@ mod guard {
     }
 
     #[tokio::test]
-    async fn both_roles_in_the_active_team() {
+    async fn needs_every_role_of_the_list_in_the_active_team() {
         let app = app();
         let user = ZitadelFakeUser::new("ada")
             .team("acme")
@@ -438,22 +438,22 @@ mod expired_and_bound_and_forged_tokens {
     }
 
     #[tokio::test]
-    async fn expired_says_invalid_token() {
+    async fn refuses_an_expired_token_with_invalid_token() {
         refused_as_invalid_token("at+jwt", json!({"exp": NOW - 120})).await;
     }
 
     #[tokio::test]
-    async fn id_token_says_invalid_token() {
+    async fn refuses_an_id_token_with_invalid_token() {
         refused_as_invalid_token("JWT", json!({"nonce": "n"})).await;
     }
 
     #[tokio::test]
-    async fn bound_says_invalid_token() {
+    async fn refuses_a_bound_token_with_invalid_token() {
         refused_as_invalid_token("at+jwt", json!({"cnf": {"jkt": "x"}})).await;
     }
 
     #[tokio::test]
-    async fn other_issuer_says_invalid_token() {
+    async fn refuses_another_issuer_with_invalid_token() {
         refused_as_invalid_token("at+jwt", json!({"iss": "https://evil"})).await;
     }
 
@@ -468,14 +468,14 @@ mod expired_and_bound_and_forged_tokens {
     }
 
     #[tokio::test]
-    async fn v4_without_sid_or_auth_time_is_no_user() {
+    async fn does_not_take_a_v4_jwt_without_a_login_trace_for_a_user() {
         let app = app();
         let token = app.token("JWT", json!({"auth_time": null})).await;
         answers(&app.resource(), "/", &bearer(&token), 403, "").await;
     }
 
     #[tokio::test]
-    async fn a_service_token_with_a_user_id_is_no_user() {
+    async fn does_not_take_a_service_token_with_its_own_user_id_for_a_user() {
         let app = app();
         let claims = json!({"sub": "123", "client_id": "robot", "auth_time": null});
         let token = app.token("at+jwt", claims).await;
@@ -520,7 +520,7 @@ mod document_and_configuration {
     }
 
     #[tokio::test]
-    async fn the_document() {
+    async fn publishes_its_metadata() {
         let (address, mut document) = document();
         let read = document.call(http::Request::new(())).await.unwrap();
         assert_eq!(read.headers()["content-type"], "application/json");
@@ -547,7 +547,7 @@ mod document_and_configuration {
     }
 
     #[test]
-    fn an_address_that_is_no_url() {
+    fn refuses_an_address_that_is_no_resource() {
         refuses_the_address("nonsense");
     }
 
@@ -732,12 +732,12 @@ mod every_challenge_names_the_scopes {
     use super::*;
 
     #[tokio::test]
-    async fn without_a_token() {
+    async fn names_the_scopes_in_the_401_of_no_token() {
         names_the_scopes(&[]).await;
     }
 
     #[tokio::test]
-    async fn with_a_bad_token() {
+    async fn names_the_scopes_in_the_401_of_a_bad_token() {
         names_the_scopes(&bearer("x.y.z")).await;
     }
 }

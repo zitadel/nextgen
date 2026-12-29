@@ -99,7 +99,7 @@ mod send {
     }
 
     #[tokio::test]
-    async fn an_answer_is_the_token_set() {
+    async fn returns_a_token_set_with_its_expiry() {
         let set = service()
             .send(&ZitadelServiceGrant::new(scopes(), Vec::new()))
             .await
@@ -159,7 +159,7 @@ mod send_refusals {
     }
 
     #[tokio::test]
-    async fn a_consent_answer_keeps_the_link_and_cause() {
+    async fn keeps_the_consent_link_and_cause_of_a_consent_required_answer() {
         let (client, _) = server(|_, _| {
             (
                 400,
@@ -322,7 +322,7 @@ mod renew_once_for_parallel_callers {
     }
 
     #[tokio::test]
-    async fn the_sealed_set_reads_back_equal() {
+    async fn round_trip_the_sealed_form() {
         let (renewer, _) = counting();
         let first = renewer.renew(old()).await.unwrap();
 
@@ -337,7 +337,7 @@ mod renew_once_for_parallel_callers {
     }
 
     #[tokio::test]
-    async fn the_cache_has_the_shared_format() {
+    async fn has_the_form_and_the_key_that_all_libraries_share() {
         let (renewer, _) = counting();
         renewer.renew(old()).await.unwrap();
 
@@ -390,19 +390,19 @@ mod renew_refused {
     }
 
     #[tokio::test]
-    async fn invalid_grant() {
+    async fn treats_invalid_grant_as_a_refused_renewal() {
         let error = code(400, "invalid_grant").await;
         assert_eq!(error.code().as_str(), "renewal_refused");
     }
 
     #[tokio::test]
-    async fn invalid_request() {
+    async fn treats_invalid_request_as_a_refused_renewal() {
         let error = code(400, "invalid_request").await;
         assert_eq!(error.code().as_str(), "renewal_refused");
     }
 
     #[tokio::test]
-    async fn an_outage_is_temporary() {
+    async fn is_unavailable_not_refused_when_the_server_is_down() {
         let error = code(503, "").await;
         assert_eq!(error.code().as_str(), "server_unavailable");
         assert!(error.is_temporary());
@@ -452,7 +452,7 @@ mod parameters {
     }
 
     #[tokio::test]
-    async fn a_refresh_grant_sends_its_scopes() {
+    async fn asks_for_the_given_scopes() {
         let form = old().scopes(scopes()).parameters().await.unwrap();
         assert_eq!(
             form,
@@ -465,7 +465,7 @@ mod parameters {
     }
 
     #[tokio::test]
-    async fn a_refresh_grant_without_a_token() {
+    async fn needs_a_login_without_a_refresh_token() {
         let empty = ZitadelRefreshGrant::new(ZitadelRefreshToken::new(""));
         let error = empty.parameters().await.unwrap_err();
         assert_eq!(error.code().as_str(), "login_required");
@@ -484,7 +484,7 @@ mod parameters {
     }
 
     #[tokio::test]
-    async fn an_assertion_grant_signs_for_the_subject() {
+    async fn signs_the_subject_and_the_audience_into_the_assertion() {
         let form = assertion("u").parameters().await.unwrap();
         let signed = &form.iter().find(|(name, _)| name == "assertion").unwrap().1;
         let token = ZitadelJwt::parse(signed).unwrap();
@@ -616,7 +616,7 @@ impl ZitadelHttpClient for Bound {
 }
 
 #[tokio::test]
-async fn a_dpop_token_request() {
+async fn sends_a_proof_takes_the_nonce_and_keeps_it_also_with_another_credential() {
     let (client, calls) = dpop_client(&["ES256"], |_, proof| {
         let claims = proof.unverified_claims();
         let good = claims.string("htm") == Some("POST")
@@ -744,7 +744,7 @@ mod a_dpop_introspection_and_revocation {
     }
 
     #[tokio::test]
-    async fn sends_a_proof() {
+    async fn sends_a_proof_on_each_path() {
         for call in TOKEN_CALLS {
             let (client, seen) = recording(true, active);
 
@@ -788,7 +788,7 @@ mod a_dpop_introspection_and_revocation {
     }
 
     #[tokio::test]
-    async fn tries_only_once_more() {
+    async fn tries_each_path_only_once_more() {
         for call in TOKEN_CALLS {
             let (client, seen) = recording(true, |number, _| {
                 let error = json!({"error": "use_dpop_nonce"});
@@ -807,7 +807,7 @@ mod a_dpop_introspection_and_revocation {
     }
 
     #[tokio::test]
-    async fn asks_a_server_that_lists_no_algorithm() {
+    async fn asks_each_path_a_server_that_lists_no_algorithm() {
         for call in TOKEN_CALLS {
             let (client, seen) = recording(true, active);
 
@@ -820,7 +820,7 @@ mod a_dpop_introspection_and_revocation {
     }
 
     #[tokio::test]
-    async fn sends_no_proof_without_dpop() {
+    async fn sends_no_proof_on_each_path_without_dpop() {
         for call in TOKEN_CALLS {
             let (client, seen) = recording(false, active);
 

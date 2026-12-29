@@ -128,7 +128,7 @@ mod fresh_renews {
     }
 
     #[tokio::test]
-    async fn an_expired_token() {
+    async fn renews_an_expiring_token_and_returns_the_new_cookie() {
         let renewed = opened(600).await;
 
         assert_ne!(renewed.cookies.len(), 0);
@@ -245,7 +245,7 @@ mod refused_renewal_keeps_the_cookie {
     }
 
     #[tokio::test]
-    async fn without_a_refresh_token_the_login_ends_with_its_token() {
+    async fn ends_a_login_without_a_refresh_token_with_its_token() {
         let world = World::new();
         let source = Arc::new(world.cookie_source());
         let sessions = world.sessions(source.clone());
@@ -257,7 +257,7 @@ mod refused_renewal_keeps_the_cookie {
     }
 
     #[tokio::test]
-    async fn an_outage_keeps_an_expired_session() {
+    async fn keeps_the_session_when_the_server_is_down() {
         let opened = opened(900, 503).await.unwrap();
         assert_eq!(code(&opened), Some("server_unavailable"));
     }
@@ -287,7 +287,7 @@ mod refused_renewal_ends_a_stored_session {
     }
 
     #[tokio::test]
-    async fn the_session_is_deleted_and_its_cookie_cleared() {
+    async fn ends_a_stored_session_after_a_refusal() {
         let (sessions, store, cookies) = refused().await;
 
         let (opened, cleared) = sessions.fresh(&request(&cookies)).await.unwrap();
@@ -339,6 +339,13 @@ mod switch_team {
             "https://app.test/auth/callback?team=b"
         );
     }
+
+    #[tokio::test]
+    async fn switches_only_to_the_active_team_without_a_new_login() {
+        assert!(switched("a").await.is_ok());
+        let other = switched("b").await;
+        assert!(matches!(other, Err(ZitadelAuthError::LoginRequired { .. })));
+    }
 }
 
 mod principal_and_context {
@@ -382,7 +389,7 @@ mod principal_and_context {
     }
 
     #[test]
-    fn the_login_of_the_session_is_in_the_principal() {
+    fn describes_the_caller() {
         let mut session = login();
         session.amr = vec!["mfa".into()];
         session.auth_time = Some(7);
@@ -397,7 +404,7 @@ mod principal_and_context {
 }
 
 #[test]
-fn the_granted_scopes_of_a_session_are_those_of_its_principal() {
+fn gives_the_principal_the_granted_scopes() {
     let mut session = login();
     session.tokens.scopes = scopes();
 
@@ -437,13 +444,45 @@ mod renewed_tokens_are_kept {
         let refresh = after.tokens.refresh_token.as_ref().map(|t| t.reveal());
         assert_eq!(refresh, Some("refresh-new"));
     }
+    #[tokio::test]
+    async fn renews_a_stored_session_once_for_parallel_requests_and_saves_it() {
+        let world = World::new();
+        let store = ZitadelMemoryStore::default();
+        let source = Arc::new(ZitadelStoredSession::new(
+            store,
+            sealer(),
+            LIFETIME,
+            &url(),
+            world.services.clone(),
+        ));
+        let sessions = world.sessions(source.clone());
+        world.transport.answer(
+            200,
+            &serde_json::json!({"access_token": "access-new", "token_type": "Bearer",
+                "expires_in": 600, "refresh_token": "refresh-new"}),
+        );
+        let cookies = source.save(&login()).await.unwrap();
+        world.clock.advance(Duration::from_secs(600));
+        let (first, second) = tokio::join!(
+            sessions.open(&request(&cookies)),
+            sessions.open(&request(&cookies)),
+        );
+        assert!(first.unwrap().is_some());
+        assert!(second.unwrap().is_some());
+        assert_eq!(world.transport.requests().len(), 1);
+
+        let after = sessions.load(&request(&cookies)).await.unwrap().unwrap();
+
+        let refresh = after.tokens.refresh_token.as_ref().map(|t| t.reveal());
+        assert_eq!(refresh, Some("refresh-new"));
+    }
 }
 
 mod load_does_not_renew {
     use super::*;
 
     #[tokio::test]
-    async fn no_token_request_is_sent_on_load() {
+    async fn does_not_renew_on_load_so_that_no_cookie_is_lost() {
         let world = World::new();
         let source = Arc::new(world.cookie_source());
         let sessions = world.sessions(source.clone());

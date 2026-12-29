@@ -42,7 +42,7 @@ mod parse_rule {
     }
 
     #[test]
-    fn unknown_key_is_refused() {
+    fn refuses_the_malformed_rule_unknown_key() {
         assert!(ZitadelPolicy::read(&json!({"rols": ["a"]})).is_err());
     }
 
@@ -52,7 +52,7 @@ mod parse_rule {
     }
 
     #[test]
-    fn wrong_type_is_refused() {
+    fn refuses_the_malformed_rule_public_as_text() {
         assert!(ZitadelPolicy::read(&json!({"public": "false"})).is_err());
     }
 
@@ -62,7 +62,7 @@ mod parse_rule {
     }
 
     #[test]
-    fn empty_scope_is_refused() {
+    fn refuses_the_malformed_rule_empty_scope() {
         assert!(ZitadelPolicy::read(&json!({"scopes": [""]})).is_err());
     }
 
@@ -72,27 +72,27 @@ mod parse_rule {
     }
 
     #[test]
-    fn zero_age_is_refused() {
+    fn refuses_the_malformed_rule_zero_age() {
         assert!(ZitadelPolicy::read(&json!({"login": {"maxAgeSeconds": 0}})).is_err());
     }
 
     #[test]
-    fn unknown_team_key_is_refused() {
+    fn refuses_the_malformed_rule_unknown_team_key() {
         assert!(ZitadelPolicy::read(&json!({"team": {"arg": "x"}})).is_err());
     }
 
     #[test]
-    fn empty_callers_is_refused() {
+    fn refuses_the_malformed_rule_empty_callers() {
         assert!(ZitadelPolicy::read(&json!({"callers": []})).is_err());
     }
 
     #[test]
-    fn other_caller_is_refused() {
+    fn refuses_the_malformed_rule_other_caller() {
         assert!(ZitadelPolicy::read(&json!({"callers": ["robot"]})).is_err());
     }
 
     #[test]
-    fn public_and_more_is_refused() {
+    fn refuses_the_malformed_rule_public_and_more() {
         assert!(ZitadelPolicy::read(&json!({"public": true, "roles": ["a"]})).is_err());
     }
 
@@ -102,8 +102,18 @@ mod parse_rule {
     }
 
     #[test]
-    fn not_an_object_is_refused() {
+    fn refuses_the_malformed_rule_text() {
         assert!(ZitadelPolicy::read(&json!("public")).is_err());
+    }
+
+    #[test]
+    fn refuses_the_malformed_rule_visible_to_everyone_as_text() {
+        assert!(ZitadelPolicy::read(&json!({"visibleToEveryone": "yes"})).is_err());
+    }
+
+    #[test]
+    fn refuses_the_malformed_rule_public_with_visibility() {
+        assert!(ZitadelPolicy::read(&json!({"public": true, "visibleToEveryone": true})).is_err());
     }
 
     #[test]
@@ -137,13 +147,26 @@ mod rule_writes_the_visibility {
             r#"{"com.zitadel/access":{"visibleToEveryone":false}}"#
         );
     }
+
+    #[test]
+    fn writes_the_wire_form() {
+        let meta = create(
+            ZitadelPolicy::new()
+                .roles(["admin"])
+                .team(ZitadelTeamRule::argument("team_id")),
+        );
+        assert_eq!(
+            serde_json::to_value(&meta).unwrap(),
+            json!({"com.zitadel/access": {"roles": ["admin"], "team": {"argument": "team_id"}}})
+        );
+    }
 }
 
 mod rule_writes_the_proof {
     use super::*;
 
     #[test]
-    fn a_proof_is_read_as_it_is_written() {
+    fn writes_and_reads_it() {
         let access = ZitadelPolicy::new().proof(ZitadelProof::DPoP);
         let meta = create(access.clone());
         assert_eq!(meta.0[ZitadelPolicy::KEY], json!({"proof": "dpop"}));
@@ -151,7 +174,7 @@ mod rule_writes_the_proof {
     }
 
     #[test]
-    fn another_value_is_refused() {
+    fn refuses_the_proof() {
         for value in [
             json!("mtls"),
             json!(""),
@@ -167,7 +190,7 @@ mod rule_writes_the_proof {
     }
 
     #[test]
-    fn a_public_entry_has_no_proof() {
+    fn refuses_a_public_rule_with_a_proof() {
         assert!(ZitadelPolicy::read(&json!({"public": true, "proof": "dpop"})).is_err());
     }
 }
