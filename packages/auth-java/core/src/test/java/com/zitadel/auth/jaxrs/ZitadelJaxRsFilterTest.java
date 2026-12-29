@@ -99,4 +99,25 @@ class ZitadelJaxRsFilterTest {
             assertEquals(403, server.send(post).statusCode());
         }
     }
+
+    @Test
+    void logsOutOnPost() throws Exception {
+        Fixture fixture = new Fixture();
+        try (Server server = new Server(new ResourceConfig(Pages.class)
+                .register(new ZitadelJaxRsFilter(fixture.auth)))) {
+            var start = server.send(server.to("/auth/login"));
+            var sent = Params.parse(URI.create(start.headers().firstValue("location").orElseThrow()).getRawQuery());
+            fixture.issuer.answer("/token", 200, Json.write(Map.of("access_token", "opaque", "token_type", "Bearer",
+                    "expires_in", 60, "id_token",
+                    fixture.issuer.sign(Map.of("aud", "app", "sid", "session-1", "nonce", sent.get("nonce"))))));
+            var done = server.send(server.to("/auth/callback?code=c&state=" + sent.get("state"))
+                    .header("cookie", start.headers().firstValue("set-cookie").orElseThrow().split(";")[0]));
+            String cookies = done.headers().allValues("set-cookie").stream().map(c -> c.split(";")[0])
+                    .collect(Collectors.joining("; "));
+            var out = server.send(server.to("/auth/logout").header("cookie", cookies)
+                    .POST(HttpRequest.BodyPublishers.noBody()));
+            assertEquals(303, out.statusCode());
+            assertTrue(!out.headers().allValues("set-cookie").isEmpty());
+        }
+    }
 }
