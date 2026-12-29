@@ -19,7 +19,7 @@ let seal = "0123456789abcdef0123456789abcdef"
 
 private let image = "ghcr.io/zitadel/mock-oauth2-server:8.1.0-zitadel.5"
 private let mockConfig = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent().appendingPathComponent("../Fixtures/navikt-config.json").standardized
+    .deletingLastPathComponent().appendingPathComponent("../Fixtures/navikt/config.json").standardized
 
 /// A value that several tasks read and change.
 final class Locked<Value>: @unchecked Sendable {

@@ -1,6 +1,6 @@
 package com.zitadel.auth.policy;
 
-import com.zitadel.auth.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.authorize.ZitadelAuthorizeRequest;
 import com.zitadel.auth.credential.ZitadelSealer;
 import com.zitadel.auth.dialect.ZitadelPrincipal;

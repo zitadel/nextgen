@@ -54,15 +54,6 @@ router.get("/orders") { request, _ in
 
 On Zitadel v4, access tokens carry the project ID as audience. Set `audiences` of an API to the project ID.
 
-## Supported frameworks
-
-| Framework | How to integrate | Tested |
-| --- | --- | --- |
-| Hummingbird 2 | `ZitadelHummingbirdMiddleware` and `ZitadelHummingbirdGuard` of `hummingbird-adapter/` | Yes |
-| Official MCP Swift SDK | `ZitadelMcpSDKHandler`, `ZitadelMcpTransport` and `ZitadelPinnedHttpClient` of `mcp-adapter/` | Yes |
-| Vapor 4 | `ZitadelVaporMiddleware` and `ZitadelVaporGuard` of `vapor-adapter/` | Compiled only |
-| Other servers | `auth.routes()` and the guards take a `ZitadelHttpRequest` | No |
-
-"Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
+The supported frameworks are in [frameworks.md](frameworks.md).
 
 The proxy of the hosted login tells ZITADEL the peer address with Hummingbird only when the context is a `RemoteAddressRequestContext`.

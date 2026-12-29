@@ -196,12 +196,12 @@ class ZitadelGuardFilterTest {
         assertFalse(reached.get());
     }
 
-    private static com.zitadel.auth.auth.ZitadelAuth auth(com.zitadel.auth.testkit.ZitadelFakeIssuer issuer,
+    private static com.zitadel.auth.ZitadelAuth auth(com.zitadel.auth.testkit.ZitadelFakeIssuer issuer,
             com.zitadel.auth.testkit.ZitadelFixedClock clock, String secret) {
-        return new com.zitadel.auth.auth.ZitadelAuth(com.zitadel.auth.config.ZitadelAuthConfig.builder()
+        return new com.zitadel.auth.ZitadelAuth(com.zitadel.auth.config.ZitadelAuthConfig.builder()
                 .issuer(issuer.issuer()).clientId("app").redirectUrl("https://app.example.com/auth/callback")
                 .secrets(secret).lifetime(3600, 86_400).build(),
-                com.zitadel.auth.auth.ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
+                com.zitadel.auth.ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
     }
 
     private static String behindTheSessionFilter(boolean sameInstance, boolean token) throws Exception {
@@ -261,8 +261,8 @@ class ZitadelGuardFilterTest {
     }
 
     private static final class TwoInstances {
-        private final com.zitadel.auth.auth.ZitadelAuth first;
-        private final com.zitadel.auth.auth.ZitadelAuth second;
+        private final com.zitadel.auth.ZitadelAuth first;
+        private final com.zitadel.auth.ZitadelAuth second;
         private final java.util.HashMap<String, String> headers = new java.util.HashMap<>();
         private final AtomicReference<String> seen = new AtomicReference<>();
 
@@ -277,7 +277,7 @@ class ZitadelGuardFilterTest {
                     com.zitadel.auth.testkit.ZitadelFakeUser.named("bob"), "https://app.example.com"));
         }
 
-        ZitadelGuardFilter resource(com.zitadel.auth.auth.ZitadelAuth of) {
+        ZitadelGuardFilter resource(com.zitadel.auth.ZitadelAuth of) {
             return new ZitadelGuardFilter(of.resource(
                     com.zitadel.auth.identifier.ZitadelResourceUrl.of("https://app.example.com")).guard());
         }
