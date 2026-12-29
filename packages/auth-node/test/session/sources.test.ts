@@ -193,6 +193,25 @@ describe("CookieEnds", () => {
     const { source } = cookieSource();
     await expect(source.load(request(["__Host-zitadel-session=abc"]))).resolves.toBeUndefined();
   });
+
+  it("clears the cookie of an expired session", async () => {
+    const { clock, source } = cookieSource();
+    const cookies = await source.save(user(clock));
+    clock.advance(600);
+    const cleared = await source.expired(request(cookies));
+    expect(cleared).toHaveLength(10);
+    expect(cleared[0]).toBe(
+      "__Host-zitadel-session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+    );
+    expect(cleared[9]).toBe(
+      "__Host-zitadel-session.9=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+    );
+  });
+
+  it("clears nothing for a cookie that is not a session", async () => {
+    const { source } = cookieSource();
+    await expect(source.expired(request(["app=1"]))).resolves.toEqual([]);
+  });
 });
 
 describe("CookieRoundTrip", () => {
@@ -393,6 +412,15 @@ describe("StoredSession", () => {
     await store.deleteByUser(session.userId);
     await expect(source.load(request(cookies))).resolves.toBeUndefined();
     await expect(source.save(session)).rejects.toMatchObject({ code: "login_required" });
+  });
+
+  it("clears the cookie of an expired session", async () => {
+    const { clock, source } = storedSource();
+    const cookies = await source.save(user(clock));
+    clock.advance(600);
+    await expect(source.expired(request(cookies))).resolves.toEqual([
+      "__Host-zitadel-session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+    ]);
   });
 
   it("deletes the record at the end", async () => {

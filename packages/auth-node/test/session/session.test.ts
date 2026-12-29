@@ -169,6 +169,28 @@ describe("RefusedRenewalKeepsTheCookie", () => {
   });
 });
 
+describe("ExpiredSessionClearsItsCookie", () => {
+  it("clears the cookie of an expired session", async () => {
+    const { clock, sessions, cookies } = await openSessions();
+    clock.advance(600);
+    const opened = await sessions.open(request(cookies));
+    expect(opened.session).toBeUndefined();
+    expect(opened.cookies).toHaveLength(10);
+    expect(opened.cookies[0]).toBe(
+      "__Host-zitadel-session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+    );
+  });
+
+  it("clears the cookie of an expired stored session", async () => {
+    const { clock, sessions, cookies } = await openSessions(true);
+    clock.advance(600);
+    await expect(sessions.open(request(cookies))).resolves.toEqual({
+      session: undefined,
+      cookies: ["__Host-zitadel-session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"],
+    });
+  });
+});
+
 describe("SwitchTeam", () => {
   it("switches only to the active team without a new login", async () => {
     const { sessions } = await openSessions();

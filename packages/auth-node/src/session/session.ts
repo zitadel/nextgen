@@ -24,7 +24,7 @@ import {
   systemClock,
   ZitadelMemoryLocker,
 } from "../port/port.ts";
-import { ZitadelHostedSession, ZitadelStoredSession } from "./sources.ts";
+import { ZitadelCookieSession, ZitadelHostedSession, ZitadelStoredSession } from "./sources.ts";
 
 /**
  * The values of one {@link ZitadelUserSession}.
@@ -435,11 +435,15 @@ export class ZitadelSessions {
       return this.#source.probe(request, options);
     }
     const session = await this.#source.load(request, options);
-    const { expiresAt, refreshToken } = session?.tokens ?? {};
+    if (session === undefined) {
+      // A session past its idle or maximum life is refused, and its cookie is cleared.
+      return { session: undefined, cookies: await this.#expired(request, options) };
+    }
+    const { expiresAt, refreshToken } = session.tokens ?? {};
     // Nothing can renew it, so the login ends with its token.
     const over =
       refreshToken === undefined && expiresAt !== undefined && expiresAt <= this.#clock.now();
-    if (session === undefined || over) {
+    if (over) {
       return { session: undefined, cookies: [] };
     }
     if (this.#source instanceof ZitadelStoredSession && this.#renewable(session)) {
@@ -448,6 +452,20 @@ export class ZitadelSessions {
     const { next, refused } = await this.#renew(session, options);
     // Another server can have renewed the same cookie, so an old one is not written.
     return refused ? { session: next, cookies: [] } : this.#touch(session, next, options);
+  }
+
+  /**
+   * The cookies that clear a refused session, so that the browser drops them. Only
+   * the stored and cookie sources have cookies of their own.
+   */
+  async #expired(request: Request, options?: ZitadelCallOptions): Promise<readonly string[]> {
+    if (
+      this.#source instanceof ZitadelCookieSession ||
+      this.#source instanceof ZitadelStoredSession
+    ) {
+      return this.#source.expired(request, options);
+    }
+    return [];
   }
 
   /**

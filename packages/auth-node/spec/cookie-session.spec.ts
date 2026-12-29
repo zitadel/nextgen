@@ -42,6 +42,6 @@ describe("the limits of a session", () => {
       await status(app);
     }
     expect(await status(app)).toBe(302);
-    expect(cookies(app)).not.toContain("zitadel_session=");
+    expect(cookies(app)).not.toContain("zitadel-session=");
   });
 });

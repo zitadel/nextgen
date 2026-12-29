@@ -112,6 +112,23 @@ function ended(session: ZitadelUserSession, lifetime: ZitadelLifetime, now: Date
   );
 }
 
+/**
+ * The `Set-Cookie` values that clear a cookie and every one of its chunks.
+ *
+ * @example
+ * ```ts
+ * const header = cleared(cookieName(sessionName, true), true);
+ * ```
+ */
+function cleared(name: string, secure: boolean): string[] {
+  const out = [setCookie(name, "", 0, secure)];
+  // Every part, so that a part of an earlier login cannot come back.
+  for (let index = 1; index <= maxChunks; index++) {
+    out.push(setCookie(`${name}.${index}`, "", 0, secure));
+  }
+  return out;
+}
+
 function remaining(session: ZitadelUserSession, lifetime: ZitadelLifetime, now: Date): number {
   return Math.max(
     1,
@@ -153,6 +170,32 @@ export class ZitadelCookieSession implements ZitadelUserSessionSource {
     options?: ZitadelCallOptions,
   ): Promise<ZitadelUserSession | undefined> {
     options?.signal?.throwIfAborted();
+    const session = await this.#unended(request);
+    if (session === undefined || ended(session, this.#lifetime, this.#clock.now())) {
+      return undefined;
+    }
+    Object.assign(storageOf(session), { stored: true });
+    return session;
+  }
+
+  /**
+   * The cookies that clear a session which the request carries but which is past
+   * its idle or maximum lifetime. Any other request gets none.
+   *
+   * @internal
+   */
+  async expired(request: Request, options?: ZitadelCallOptions): Promise<readonly string[]> {
+    options?.signal?.throwIfAborted();
+    const session = await this.#unended(request);
+    return session !== undefined && ended(session, this.#lifetime, this.#clock.now())
+      ? cleared(cookieName(sessionName, this.#secure), this.#secure)
+      : [];
+  }
+
+  /**
+   * The session of the cookies of the request, whatever its lifetime.
+   */
+  async #unended(request: Request): Promise<ZitadelUserSession | undefined> {
     const cookies = readCookies(request);
     const name = cookieName(sessionName, this.#secure);
     let value = cookies.get(name) ?? "";
@@ -169,10 +212,9 @@ export class ZitadelCookieSession implements ZitadelUserSessionSource {
     }
     const plain = value === "" ? undefined : await this.#sealer.open("session", value);
     const session = plain === undefined ? undefined : decodeSession(plain, this.#clock);
-    if (session === undefined || ended(session, this.#lifetime, this.#clock.now())) {
-      return undefined;
+    if (session !== undefined) {
+      Object.assign(storageOf(session), { chunks });
     }
-    Object.assign(storageOf(session), { chunks, stored: true });
     return session;
   }
 
@@ -210,13 +252,7 @@ export class ZitadelCookieSession implements ZitadelUserSessionSource {
 
   async end(_: ZitadelUserSession, options?: ZitadelCallOptions): Promise<readonly string[]> {
     options?.signal?.throwIfAborted();
-    const name = cookieName(sessionName, this.#secure);
-    const out = [setCookie(name, "", 0, this.#secure)];
-    // Every part, so that a part of an earlier login cannot come back.
-    for (let index = 1; index <= maxChunks; index++) {
-      out.push(setCookie(`${name}.${index}`, "", 0, this.#secure));
-    }
-    return out;
+    return cleared(cookieName(sessionName, this.#secure), this.#secure);
   }
 }
 
@@ -409,9 +445,22 @@ export class ZitadelStoredSession implements ZitadelUserSessionSource {
     request: Request,
     options?: ZitadelCallOptions,
   ): Promise<ZitadelUserSession | undefined> {
-    const value = readCookies(request).get(cookieName(sessionName, this.#secure));
-    const id = value === undefined ? undefined : await this.#sealer.open("session-id", value);
-    return id === undefined ? undefined : this.read(id as ZitadelSessionId, options);
+    const id = await this.#idOf(request);
+    return id === undefined ? undefined : this.read(id, options);
+  }
+
+  /**
+   * The cookie that clears a session which the request carries but which is past
+   * its idle or maximum lifetime. Any other request gets none.
+   *
+   * @internal
+   */
+  async expired(request: Request, options?: ZitadelCallOptions): Promise<readonly string[]> {
+    const id = await this.#idOf(request);
+    const session = id === undefined ? undefined : await this.#unended(id, options);
+    return session !== undefined && ended(session, this.#lifetime, this.#clock.now())
+      ? [setCookie(cookieName(sessionName, this.#secure), "", 0, this.#secure)]
+      : [];
   }
 
   /**
@@ -421,20 +470,33 @@ export class ZitadelStoredSession implements ZitadelUserSessionSource {
     id: ZitadelSessionId,
     options?: ZitadelCallOptions,
   ): Promise<ZitadelUserSession | undefined> {
+    const session = await this.#unended(id, options);
+    if (session === undefined || ended(session, this.#lifetime, this.#clock.now())) {
+      return undefined;
+    }
+    storageOf(session).stored = true;
+    return session;
+  }
+
+  async #idOf(request: Request): Promise<ZitadelSessionId | undefined> {
+    const value = readCookies(request).get(cookieName(sessionName, this.#secure));
+    const id = value === undefined ? undefined : await this.#sealer.open("session-id", value);
+    return id === undefined ? undefined : (id as ZitadelSessionId);
+  }
+
+  /**
+   * The session of the record with the ID, whatever its lifetime.
+   */
+  async #unended(
+    id: ZitadelSessionId,
+    options?: ZitadelCallOptions,
+  ): Promise<ZitadelUserSession | undefined> {
     const record = await stored(() => this.#store.read(id, options));
     const plain =
       record === undefined ? undefined : await this.#sealer.open("session", record.data);
     const session = plain === undefined ? undefined : decodeSession(plain, this.#clock);
     // The record must belong to the ID, so that a store mix-up ends the session.
-    if (
-      session === undefined ||
-      session.id !== id ||
-      ended(session, this.#lifetime, this.#clock.now())
-    ) {
-      return undefined;
-    }
-    storageOf(session).stored = true;
-    return session;
+    return session === undefined || session.id !== id ? undefined : session;
   }
 
   async save(
