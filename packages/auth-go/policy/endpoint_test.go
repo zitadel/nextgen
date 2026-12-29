@@ -1391,7 +1391,7 @@ func TestASessionBelongsToOneClientOfItsUser(t *testing.T) {
 	token := func(client, id string) string {
 		now := float64(time.Now().Unix())
 		return w.issuer.Sign("at+jwt", jose.ZitadelClaims{
-			"iss": w.issuer.URL, "aud": []any{w.api}, "sub": "ada", "client_id": client, "jti": id,
+			"iss":       w.issuer.URL, "aud": []any{w.api}, "sub": "ada", "client_id": client, "jti": id,
 			"auth_time": now, "iat": now, "exp": now + 600,
 		})
 	}
