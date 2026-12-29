@@ -1545,6 +1545,12 @@ type EventStatements interface {
 	// GetEventSinkCursor returns (nil, nil) when no cursor row exists.
 	GetEventSinkCursor(ctx context.Context, sinkID, projectID string) (*domain.EventSinkCursor, error)
 	UpsertEventSinkCursor(ctx context.Context, cursor *domain.EventSinkCursor) error
+	// ListDeletedProjectIDsToShip lists the projects that are gone and still
+	// have events after the sink's cursor, their project.deleted among them.
+	ListDeletedProjectIDsToShip(ctx context.Context, sinkID string) ([]string, error)
+	// DeleteOrphanedEventSinkCursors deletes the cursors of projects that are
+	// gone and have no event left.
+	DeleteOrphanedEventSinkCursors(ctx context.Context) error
 	// ListEventsAfterCursor lists the project's settled events after the
 	// cursor, oldest first (see EventsSettledBefore): once it has returned an
 	// event, no event that commits later sorts at or before it.

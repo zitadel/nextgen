@@ -22,6 +22,10 @@
 > **Amendment (2026-11-10):** §4's gate lets platform operators read every
 > project, and §3's deployment sinks ship every project, claimed or not. See
 > [the amendment](#amendment-2026-11-10-platform-operators-see-every-project).
+>
+> **Amendment (2026-12-29):** §3's sinks get the last events of a deleted
+> project, `project.deleted` among them. See
+> [the amendment](#amendment-2026-12-29-a-deleted-projects-last-events-ship).
 
 ## Context
 
@@ -402,9 +406,9 @@ Per [ADR 046](046-claim-lifecycle-v2.md) and
   `(type, scope, url)`. Changing a webhook URL starts a new sink and re-ships
   retained history from epoch for that new id; the previous `event_sinks` row
   and cursors stay behind (no auto-disable in v1).
-- **Deleted-project export gap:** `events.project_id` is not a live FK, so audit
-  rows survive hard delete, but the shipper only walks claimed live projects —
-  post-delete history is not re-exported in v1 (retention still purges by age).
+- **Deleted projects:** `events.project_id` is not a live FK, so audit rows
+  survive a hard delete, and the sinks still get them
+  ([amendment 2026-12-29](#amendment-2026-12-29-a-deleted-projects-last-events-ship)).
 - **Request event volume:** high-traffic projects generate large `/events`
   result sets when filtering `category=request`; operators should prefer SIEM
   export over repeated full scans.
@@ -579,3 +583,22 @@ not, and the deployment's sinks ship them.
 - Each shipper tick now reads a cursor and a page for every project and sink,
   unclaimed projects included. A project's retained history ships from the
   start (§3), without waiting for the claim.
+
+## Amendment (2026-12-29): a deleted project's last events ship
+
+The shipper walked only the projects that exist, and a project's cursors were
+deleted with it. `project.deleted` commits in the transaction that deletes the
+project, so no sink ever got it, nor the events of the seconds before. With
+`deleteProject` in the API, an external audit log would miss every deletion.
+
+**Decision.** A deleted project ships until each sink has its last event.
+
+- `event_sink_cursors.project_id` has no foreign key: the cursor outlives the
+  project, as its events do. Without it, a sink would get the project's
+  retained history again.
+- After the live projects, each tick asks per sink which deleted projects have
+  an event after the sink's cursor. The `project.deleted` event names them,
+  through a partial index, so a deletion has to record that event to ship.
+- The retention purge deletes the cursors of a deleted project once its last
+  event is gone. This is the one write to `event_sink_cursors` that is not the
+  shipper's (§2).

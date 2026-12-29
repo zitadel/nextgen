@@ -20,6 +20,9 @@ import (
 // orphaned project_id values after hard-delete), and returns how many.
 type EventPurger interface {
 	DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error)
+	// DeleteOrphanedEventSinkCursors deletes the export cursors of deleted
+	// projects whose last event is gone.
+	DeleteOrphanedEventSinkCursors(ctx context.Context) error
 }
 
 // RetentionConfig controls time-only event purge (ADR 049).
@@ -187,8 +190,11 @@ func (j *RetentionJob) deleteExpired(ctx context.Context) (int64, error) {
 	for {
 		n, err := j.purge.DeleteEventsOlderThan(ctx, createdBefore, retentionBatchSize)
 		deleted += n
-		if err != nil || n < retentionBatchSize {
+		if err != nil {
 			return deleted, err
+		}
+		if n < retentionBatchSize {
+			return deleted, j.purge.DeleteOrphanedEventSinkCursors(ctx)
 		}
 	}
 }
