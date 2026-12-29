@@ -272,6 +272,33 @@ def _sign_in(values: dict) -> ZitadelSignInOptions:
     )
 
 
+_WEB = {
+    "ZITADEL_ISSUER": "https://id.example.com",
+    "ZITADEL_CLIENT_ID": "app",
+    "ZITADEL_REDIRECT_URL": "https://app.example.com/auth/callback",
+    "ZITADEL_SECRET": "a" * 32 + "," + "b" * 32,
+    "ZITADEL_SESSION_IDLE": "60",
+    "ZITADEL_SESSION_MAX": "120",
+}
+_HOSTED_ENV = {
+    "ZITADEL_URL": "https://id.example.com",
+    "ZITADEL_PROJECT_ID": "p",
+    "ZITADEL_PROJECT_SECRET": "s",
+}
+
+
+def _valid(**changes: object) -> ZitadelAuthConfig:
+    values: dict = {
+        "issuer": "https://id.example.com",
+        "client_id": "app",
+        "redirect_url": "https://app.example.com/cb",
+        "secrets": (ZitadelSecret("a" * 32),),
+        "lifetime": ZitadelLifetime(60, 120),
+        **changes,
+    }
+    return ZitadelAuthConfig(**values)
+
+
 _MISSING = [
     (_WEB, name)
     for name in (
