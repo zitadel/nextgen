@@ -720,6 +720,49 @@ public class SourcesTest
         await Support.CodeAsync("store_unavailable", () => new ZitadelStoredSession(Sealed, Short, new DownStore(), clock).SaveAsync(ZitadelFakes.User(clock)));
     }
 
+    private static ZitadelUserSessionRecord MemoryRecord(string user, DateTimeOffset expiresAt) => new(
+        ZitadelSessionId.From(Guid.NewGuid().ToString()), ZitadelUserId.From(user), null, "sealed", expiresAt);
+
+    [Fact]
+    public async Task MemoryStoreRemovesExpiredRecordsOnCreate()
+    {
+        var store = new ZitadelMemoryStore();
+        var expired = MemoryRecord("ada", DateTimeOffset.UtcNow.AddMinutes(-1));
+        await store.CreateAsync(expired, TestContext.Current.CancellationToken);
+        await store.CreateAsync(MemoryRecord("grace", DateTimeOffset.UtcNow.AddHours(1)), TestContext.Current.CancellationToken);
+        Assert.Null(await store.ReadAsync(expired.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task MemoryStoreDropsTheOldestRecordOfAFullUser()
+    {
+        var store = new ZitadelMemoryStore();
+        var expires = DateTimeOffset.UtcNow.AddHours(1);
+        var records = Enumerable.Range(0, 101).Select(_ => MemoryRecord("ada", expires)).ToList();
+        foreach (var record in records) await store.CreateAsync(record, TestContext.Current.CancellationToken);
+        Assert.Null(await store.ReadAsync(records[0].Id, TestContext.Current.CancellationToken));
+        foreach (var record in records.Skip(1))
+        {
+            Assert.NotNull(await store.ReadAsync(record.Id, TestContext.Current.CancellationToken));
+        }
+    }
+
+    [Fact]
+    public async Task MemoryStoreRefusesACreateOverTheTotalLimit()
+    {
+        var store = new ZitadelMemoryStore();
+        var expires = DateTimeOffset.UtcNow.AddHours(1);
+        var records = Enumerable.Range(0, 100_000).Select(index => MemoryRecord($"user-{index}", expires)).ToList();
+        foreach (var record in records) await store.CreateAsync(record, TestContext.Current.CancellationToken);
+        var refused = MemoryRecord("user-overflow", expires);
+        await Support.CodeAsync("store_unavailable", () => store.CreateAsync(refused, TestContext.Current.CancellationToken));
+        Assert.Null(await store.ReadAsync(refused.Id, TestContext.Current.CancellationToken));
+        foreach (var record in records)
+        {
+            Assert.NotNull(await store.ReadAsync(record.Id, TestContext.Current.CancellationToken));
+        }
+    }
+
     private const string Own = "__Host-zitadel_session_abc";
     private const string Shared = "__Host-zitadel_session";
     private const string Live = """{"session_id":"s","project_id":"abc","user_id":"ada","expires_at":"2100-01-01T00:00:00Z","user":{"identifier":"ada@example.com","identifier_property":"email","display":"Ada"}}""";

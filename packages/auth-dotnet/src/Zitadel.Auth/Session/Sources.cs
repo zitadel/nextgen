@@ -128,30 +128,67 @@ public interface IZitadelSessionIndex
 
 public sealed class ZitadelMemoryStore : IZitadelIndexedStore
 {
-    private readonly ConcurrentDictionary<ZitadelSessionId, ZitadelUserSessionRecord> _records = new();
+    private const int MaxRecords = 100_000;
+    private const int MaxRecordsPerUser = 100;
+
+    private sealed record Entry(ZitadelUserSessionRecord Record, long Sequence);
+
+    private static readonly IComparer<Entry> ByExpiry = Comparer<Entry>.Create(static (a, b) =>
+    {
+        var order = a.Record.ExpiresAt.CompareTo(b.Record.ExpiresAt);
+        return order != 0 ? order : a.Sequence.CompareTo(b.Sequence);
+    });
+
+    private static readonly IComparer<Entry> BySequence = Comparer<Entry>.Create(static (a, b) => a.Sequence.CompareTo(b.Sequence));
+
+    private readonly object _gate = new();
+    private readonly Dictionary<ZitadelSessionId, Entry> _records = new();
+    private readonly SortedSet<Entry> _byExpiry = new(ByExpiry);
+    private readonly Dictionary<ZitadelUserId, SortedSet<Entry>> _byUser = new();
+    private long _sequence;
 
     public Task CreateAsync(ZitadelUserSessionRecord record, CancellationToken cancellationToken = default)
     {
-        _records[record.Id] = record;
-        return Task.CompletedTask;
+        lock (_gate)
+        {
+            if (_records.TryGetValue(record.Id, out var same)) Remove(same);
+            Expire(SystemClock.Instance.Now());
+            if (_records.Count >= MaxRecords) return Task.FromException(new ZitadelAuthException(ZitadelErrorCode.StoreUnavailable));
+            if (_byUser.TryGetValue(record.UserId, out var owned))
+            {
+                while (owned.Count >= MaxRecordsPerUser) Remove(owned.Min!);
+            }
+            Add(record, ++_sequence);
+            return Task.CompletedTask;
+        }
     }
 
-    public Task<ZitadelUserSessionRecord?> ReadAsync(ZitadelSessionId id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_records.GetValueOrDefault(id));
+    public Task<ZitadelUserSessionRecord?> ReadAsync(ZitadelSessionId id, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_records.TryGetValue(id, out var found) ? found.Record : null);
+        }
+    }
 
     public Task<bool> UpdateIfPresentAsync(ZitadelUserSessionRecord record, CancellationToken cancellationToken = default)
     {
-        while (_records.TryGetValue(record.Id, out var old))
+        lock (_gate)
         {
-            if (_records.TryUpdate(record.Id, record, old)) return Task.FromResult(true);
+            if (!_records.TryGetValue(record.Id, out var old)) return Task.FromResult(false);
+            Remove(old);
+            Add(record, old.Sequence);
+            return Task.FromResult(true);
         }
-        return Task.FromResult(false);
     }
 
     public Task DeleteAsync(ZitadelSessionId id, CancellationToken cancellationToken = default)
     {
-        _records.TryRemove(id, out _);
-        return Task.CompletedTask;
+        lock (_gate)
+        {
+            if (_records.TryGetValue(id, out var found)) Remove(found);
+            return Task.CompletedTask;
+        }
     }
 
     public Task DeleteByUserAsync(ZitadelUserId id, CancellationToken cancellationToken = default) => DeleteWhere(r => r.UserId == id);
@@ -159,8 +196,40 @@ public sealed class ZitadelMemoryStore : IZitadelIndexedStore
 
     private Task DeleteWhere(Func<ZitadelUserSessionRecord, bool> matches)
     {
-        foreach (var record in _records.Values.Where(matches).ToList()) _records.TryRemove(record.Id, out _);
-        return Task.CompletedTask;
+        lock (_gate)
+        {
+            foreach (var found in _records.Values.Where(e => matches(e.Record)).ToList()) Remove(found);
+            return Task.CompletedTask;
+        }
+    }
+
+    private void Expire(DateTimeOffset now)
+    {
+        while (_byExpiry.Count > 0 && _byExpiry.Min!.Record.ExpiresAt <= now) Remove(_byExpiry.Min!);
+    }
+
+    private void Add(ZitadelUserSessionRecord record, long sequence)
+    {
+        var entry = new Entry(record, sequence);
+        _records[record.Id] = entry;
+        _byExpiry.Add(entry);
+        if (!_byUser.TryGetValue(record.UserId, out var owned))
+        {
+            owned = new SortedSet<Entry>(BySequence);
+            _byUser[record.UserId] = owned;
+        }
+        owned.Add(entry);
+    }
+
+    private void Remove(Entry entry)
+    {
+        _records.Remove(entry.Record.Id);
+        _byExpiry.Remove(entry);
+        if (_byUser.TryGetValue(entry.Record.UserId, out var owned))
+        {
+            owned.Remove(entry);
+            if (owned.Count == 0) _byUser.Remove(entry.Record.UserId);
+        }
     }
 }
 
