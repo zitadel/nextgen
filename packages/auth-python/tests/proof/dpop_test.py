@@ -630,7 +630,7 @@ _FILE = {
 
 
 @pytest.mark.parametrize("case", _FILE["cases"], ids=lambda c: c["name"])
-def test_DPoPVectors(case: dict) -> None:
+def test_GivesAResultForEachCase(case: dict) -> None:
     clock = Clock(case["now"])
     checker = ZitadelDPoPChecker(
         ZitadelReplayGuard(ZitadelMemoryCache(clock=clock)),
@@ -695,9 +695,7 @@ def _limit_check(checker, sender, token, claims, method="GET"):  # type: ignore[
     checker.check(Request(_URL, method, out.headers), claims)
 
 
-def test_AUserHoldsALimitedNumberOfProofs_refuses_the_next_proof_of_that_user_and_client_only() -> (
-    None
-):
+def test_RefusesTheNextProofOfThatUserAndClientOnly() -> None:
     _, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
     alice = {**claims, "sub": "alice", "client_id": "web"}
     used = sender.prove(Request(_URL), token)
@@ -711,9 +709,7 @@ def test_AUserHoldsALimitedNumberOfProofs_refuses_the_next_proof_of_that_user_an
     _limit_check(checker, sender, token, {**alice, "client_id": "cli"})
 
 
-def test_AUserHoldsALimitedNumberOfProofs_counts_tokens_without_a_subject_against_their_key() -> (
-    None
-):
+def test_CountsTokensWithoutASubjectAgainstTheirKey() -> None:
     _, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
     _limit_check(checker, sender, token, claims)
     with pytest.raises(ZitadelAuthError, match="proof_limit_reached"):
@@ -721,7 +717,7 @@ def test_AUserHoldsALimitedNumberOfProofs_counts_tokens_without_a_subject_agains
     _limit_check(checker, sender, token, {**claims, "sub": "alice", "client_id": "web"})
 
 
-def test_AUserHoldsALimitedNumberOfProofs_keeps_a_separate_limit_for_each_issuer() -> None:
+def test_KeepsASeparateLimitForEachIssuer() -> None:
     _, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
     for user in ({**claims, "sub": "alice", "client_id": "web"}, claims):
         one = {**user, "iss": "https://a.example"}
@@ -731,14 +727,14 @@ def test_AUserHoldsALimitedNumberOfProofs_keeps_a_separate_limit_for_each_issuer
         _limit_check(checker, sender, token, {**user, "iss": "https://b.example"})
 
 
-def test_AUserHoldsALimitedNumberOfProofs_does_not_count_a_refused_proof() -> None:
+def test_DoesNotCountARefusedProof() -> None:
     _, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
     with pytest.raises(ZitadelAuthError, match="proof_invalid"):
         _limit_check(checker, sender, token, claims, "PUT")
     _limit_check(checker, sender, token, claims)
 
 
-def test_AUserHoldsALimitedNumberOfProofs_stores_only_the_hash_of_the_owner() -> None:
+def test_StoresOnlyTheHashOfTheOwner() -> None:
     owners: list[str] = []
 
     class Recording(ZitadelMemoryCache):
@@ -762,14 +758,14 @@ def test_AUserHoldsALimitedNumberOfProofs_stores_only_the_hash_of_the_owner() ->
     assert owners == [f"zitadel:replay:owner:{b64url(digest)}"]
 
 
-def test_AUserHoldsALimitedNumberOfProofs_frees_room_when_a_proof_expires() -> None:
+def test_FreesRoomWhenAProofExpires() -> None:
     clock, sender, checker, token, claims = _dpop(max_proofs_per_user=1)
     _limit_check(checker, sender, token, claims)
     clock.advance(301)
     _limit_check(checker, sender, token, claims)
 
 
-def test_AUserHoldsALimitedNumberOfProofs_holds_5000_proofs_by_default() -> None:
+def test_Holds5000ProofsByDefault() -> None:
     assert _dpop()[2].max_proofs_per_user == 5000
     assert _dpop(max_proofs_per_user=7)[2].max_proofs_per_user == 7
 
@@ -788,15 +784,18 @@ def test_AProofNeedsOneTokenOfTheDPoPScheme() -> None:
     assert _check_code(checker, out, {}) == "invalid_token"
 
 
-def test_DPoPTargets() -> None:
+@pytest.mark.parametrize("case", _FILE["targets"], ids=lambda c: c["address"])
+def test_WritesAddressAsHtu(case: dict) -> None:
+    assert dpop._target(case["address"]) == case["htu"]
+
+
+def test_RefusesAProofMovedToAnotherAddressOrMethod() -> None:
     _, sender, checker, token, claims = _dpop()
     out = sender.prove(Request(_URL + "?a=1"), token)
     for url, method in (("https://api.example.com/other", "GET"), (_URL, "POST")):
         moved = Request(url, method, out.headers)
         assert _check_code(checker, moved, claims) == "invalid_dpop_proof"
     assert _check_code(checker, Request(_URL + "?b=2", "GET", out.headers), claims) is None
-    for case in _FILE["targets"]:
-        assert dpop._target(case["address"]) == case["htu"], case["address"]
 
 
 def test_DPoPNonce() -> None:
@@ -811,12 +810,8 @@ def test_DPoPNonce() -> None:
     assert clock.now()
 
 
-def test_DPoPConfiguration() -> None:
-    replay = ZitadelReplayGuard(ZitadelMemoryCache())
-    for options in ({"window_seconds": 301}, {"window_seconds": 0}, {"algorithms": ["HS256"]}):
-        with pytest.raises(ZitadelAuthError):
-            ZitadelDPoPChecker(replay, **options)
-    with pytest.raises(ZitadelAuthError):
+def test_RefusesNoSigner() -> None:
+    with pytest.raises(ZitadelAuthError, match="dpop"):
         ZitadelDPoPSender(None)  # type: ignore[arg-type]
 
 
@@ -828,7 +823,7 @@ def test_DPoPCheckerContract() -> None:
         case.run()
 
 
-def test_DPoPSender_signs_the_method_the_address_the_token_and_the_nonce() -> None:
+def test_SignsTheMethodTheAddressTheTokenAndTheNonce() -> None:
     _, sender, _, token, _ = _dpop()
     out = sender.prove(Request(_URL + "?a=1", "POST"), token, "n-1")
     claims = ZitadelJwt.peek(out.headers.get("dpop") or "")
@@ -845,7 +840,7 @@ def test_DPoPSender_signs_the_method_the_address_the_token_and_the_nonce() -> No
         ("https://a.example/%ff%c3%a9", "https://a.example/%FF%C3%A9"),
     ],
 )
-def test_DPoPTargets_escapes_the_path_as_the_other_libraries_do(address: str, htu: str) -> None:
+def test_EscapesThePathOfEachAddressAsTheOtherLibrariesDo(address: str, htu: str) -> None:
     assert dpop._target(address) == htu
 
 
@@ -856,7 +851,7 @@ class _Down(ZitadelMemoryCache):
         raise OSError("down")
 
 
-def test_AProofWorksOnce_fails_closed_with_a_cache_that_fails() -> None:
+def test_FailsClosedWithACacheThatFails() -> None:
     clock, sender, _, token, claims = _dpop()
     down = ZitadelDPoPChecker(ZitadelReplayGuard(_Down()), clock=clock)
     out = sender.prove(Request(_URL), token)
@@ -864,7 +859,7 @@ def test_AProofWorksOnce_fails_closed_with_a_cache_that_fails() -> None:
         down.check(out, claims)
 
 
-def test_AProofNeedsOneTokenOfTheDPoPScheme_refuses_a_cnf_claim_that_is_no_object() -> None:
+def test_RefusesACnfClaimThatIsNoObject() -> None:
     _, sender, checker, token, _ = _dpop()
     out = sender.prove(Request(_URL), token)
     assert _check_code(checker, out, {"cnf": "x"}) == "invalid_token"
@@ -891,9 +886,7 @@ def test_AProofNeedsOneTokenOfTheDPoPScheme_refuses_an_iat_beyond_any_float() ->
         ("Basic a, Bearer b", dpop.SentToken("Bearer", invalid=True)),
     ],
 )
-def test_AProofNeedsOneTokenOfTheDPoPScheme_reads_the_token_of(
-    authorization: str, want: dpop.SentToken
-) -> None:
+def test_ReadsTheTokenOfTheHeader(authorization: str, want: dpop.SentToken) -> None:
     headers = Headers({"authorization": authorization})
     assert dpop.read_token(Request("https://a.example/", "GET", headers)) == want
 
@@ -922,14 +915,14 @@ def test_ACarriedTokenIsTheSchemeAlone_is_found_in_a_second_header() -> None:
     assert dpop.carries_token(Request("https://a.example/", "GET", headers))
 
 
-def test_AProofNeedsOneTokenOfTheDPoPScheme_gives_a_checker_the_public_address() -> None:
+def test_GivesACheckerThePublicAddressAndLeavesTheBodyOfTheRequest() -> None:
     request = Request("http://10.0.0.1:8080/a%2Fb?c=1", "POST", Headers(), b"x")
     seen = dpop.public_request(request, "https://api.example.com/base")
     assert seen.url == "https://api.example.com/a%2Fb?c=1"
     assert seen.body == b"x"
 
 
-def test_AProofNeedsOneTokenOfTheDPoPScheme_offers_bearer_only_without_a_DPoP_checker() -> None:
+def test_OffersBearerOnlyWithoutADPoPChecker() -> None:
     found = dpop.binding_challenges({"error": "invalid_token"}, "DPoP", [])
     assert found == [ZitadelChallenge(error="invalid_token")]
 
@@ -951,7 +944,10 @@ def test_AProofNeedsOneTokenOfTheDPoPScheme_knows_a_checker_of_its_own() -> None
 @pytest.mark.parametrize(
     "options",
     [
+        {"window_seconds": 301},
+        {"window_seconds": 0},
         {"algorithms": ["none"]},
+        {"algorithms": ["HS256"]},
         {"algorithms": []},
         {"nonce": object()},
         {"max_proofs_per_user": 0},
@@ -961,7 +957,10 @@ def test_AProofNeedsOneTokenOfTheDPoPScheme_knows_a_checker_of_its_own() -> None
         {"max_proofs_per_user": float("nan")},
     ],
     ids=[
+        "a wide window",
+        "no window",
         "none",
+        "a shared secret",
         "no algorithm",
         "no sealer",
         "a limit of no proofs",
@@ -971,17 +970,17 @@ def test_AProofNeedsOneTokenOfTheDPoPScheme_knows_a_checker_of_its_own() -> None
         "a limit that is no number",
     ],
 )
-def test_DPoPConfiguration_refuses(options: dict) -> None:
+def test_RefusesAnOption(options: dict) -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         ZitadelDPoPChecker(ZitadelReplayGuard(ZitadelMemoryCache()), **options)
 
 
-def test_DPoPConfiguration_needs_a_replay_guard() -> None:
+def test_NeedsAReplayGuard() -> None:
     with pytest.raises(ZitadelAuthError, match="config_invalid"):
         ZitadelDPoPChecker(None)  # type: ignore[arg-type]
 
 
-def test_DPoPConfiguration_accepts_only_its_algorithms() -> None:
+def test_AcceptsOnlyItsAlgorithms() -> None:
     _, sender, checker, token, claims = _dpop(algorithms=["ES256"], allow_bearer=True)
     assert (checker.allow_bearer, checker.algorithms, checker.binds_key) == (True, ("ES256",), True)
     _, _, other, _, _ = _dpop(algorithms=["RS256"])
@@ -990,7 +989,7 @@ def test_DPoPConfiguration_accepts_only_its_algorithms() -> None:
 
 
 @pytest.mark.parametrize("algorithm", ["RS256", "ES384"])
-def test_DPoPConfiguration_refuses_a_sender_key_for(algorithm: str) -> None:
+def test_RefusesASenderKeyFor(algorithm: str) -> None:
     key = (
         rsa.generate_private_key(65537, 2048)
         if algorithm == "RS256"
@@ -1007,7 +1006,7 @@ def _refusal(work: Callable[[], object]) -> ZitadelAuthError:
     return raised.value
 
 
-def test_DPoPSender_names_its_key_and_algorithm() -> None:
+def test_NamesItsKeyAndAlgorithm() -> None:
     sender = ZitadelDPoPSender(
         ZitadelPemSigner(pem_of(_KEY), algorithm="EdDSA"), clock=ZitadelFixedClock()
     )
@@ -1015,7 +1014,7 @@ def test_DPoPSender_names_its_key_and_algorithm() -> None:
     assert sender.algorithm() == "EdDSA"
 
 
-def test_AProofWorksOnce_keeps_a_used_proof_as_long_as_it_is_fresh() -> None:
+def test_KeepsAProofUsedForAsLongAsItIsFreshAndNoLongerRefusedOnes() -> None:
     clock, sender, checker, token, claims = _dpop()
     clock.advance(300)
     out = sender.prove(Request(_URL), token)
@@ -1028,7 +1027,7 @@ def test_AProofWorksOnce_keeps_a_used_proof_as_long_as_it_is_fresh() -> None:
         assert (error.code, error.server_error) == ("proof_repeated", "invalid_dpop_proof")
 
 
-def test_DPoPNonce_asks_for_its_own_nonce_and_renews_it_after_half_a_window() -> None:
+def test_AsksForItsOwnNonceAndRenewsItAfterHalfAWindow() -> None:
     sealer = ZitadelSealer([ZitadelSecret("n" * 32)])
     clock, sender, checker, token, claims = _dpop(nonce=sealer)
 
@@ -1054,6 +1053,10 @@ def _second_proof(headers: Headers) -> None:
     headers.add("dpop", headers.get("dpop") or "")
 
 
+def _bearer(headers: Headers) -> None:
+    headers.set("authorization", "Bearer at")
+
+
 def _without_token(headers: Headers) -> None:
     headers.delete("authorization")
 
@@ -1062,11 +1065,19 @@ def _second_token(headers: Headers) -> None:
     headers.add("authorization", "DPoP tok")
 
 
-@pytest.mark.parametrize("change", [_second_proof, _without_token, _second_token])
-def test_AProofNeedsOneTokenOfTheDPoPScheme_refuses_a_second_proof_no_token_and_a_second_token(
-    change: Callable[[Headers], None],
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        pytest.param(_second_proof, "invalid_dpop_proof", id="two proofs"),
+        pytest.param(_bearer, "invalid_token", id="bearer"),
+        pytest.param(_without_token, "invalid_dpop_proof", id="no token"),
+        pytest.param(_second_token, "invalid_dpop_proof", id="two tokens"),
+    ],
+)
+def test_RefusesAProofWithAChangedTokenOrProof(
+    change: Callable[[Headers], None], code: str
 ) -> None:
     _, sender, checker, token, claims = _dpop()
     headers = sender.prove(Request(_URL), token).headers
     change(headers)
-    assert _check_code(checker, Request(_URL, "GET", headers), claims) == "invalid_dpop_proof"
+    assert _check_code(checker, Request(_URL, "GET", headers), claims) == code
