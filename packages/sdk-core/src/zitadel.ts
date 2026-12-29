@@ -86,7 +86,8 @@ export interface ZitadelOptions {
    */
   url: string;
   /**
-   * The person's access token. Left out, `fetch` signs the calls: Zitadel's own console sends its
+   * The person's access token. For `signIn` and `signup` it may be the project secret, on your
+   * server only. Left out, `fetch` signs the calls: Zitadel's own console sends its
    * session cookie and CSRF token there.
    */
   token?: string;

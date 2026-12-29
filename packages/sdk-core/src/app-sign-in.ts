@@ -25,6 +25,11 @@ export interface SignInInput {
    * What the browser returned for a passkey, as `credential.toJSON()` writes it.
    */
   passkey?: Record<string, unknown>;
+  /**
+   * The visitor's address and `User-Agent` header, for the project's events and the person's list of
+   * sessions. Left out, those show your server.
+   */
+  visitor?: { ip?: string; userAgent?: string };
 }
 
 /**
@@ -41,6 +46,11 @@ export interface SignInNextAction {
    * `passkey_register`.
    */
   options?: Record<string, unknown>;
+  /**
+   * What to ask for together with a `password`. When it is `readOnly`, show its `value`. Left out, the
+   * person is known, so ask for the password alone.
+   */
+  identifier?: { value?: string; readOnly?: boolean };
 }
 
 /**
@@ -56,6 +66,10 @@ export type SignInResult =
        * The token of their session. Keep it in an `HttpOnly` cookie.
        */
       sessionToken: string;
+      /**
+       * Who signed in: their user id in the project.
+       */
+      userId: string;
     }
   | {
       /**
@@ -78,19 +92,31 @@ export type SignInResult =
 export async function signInOnServer(
   client: ZitadelClient,
   projectId: string,
-  { attempt, identifier, ...proof }: SignInInput,
+  { origin, attempt, identifier, password, passkey, visitor }: SignInInput,
   init: RequestInit,
 ): Promise<SignInResult> {
-  const { passkey, ...first } = proof;
-  const answer = attempt
-    ? await verifySignIn(client, projectId, attempt, { ...proof, identifier }, init)
-    : await createSignIn(client, projectId, { ...first, identifier }, init);
-  if (answer.session_token) {
-    return { done: true, sessionToken: answer.session_token };
+  if (passkey && !attempt) {
+    throw new Error("A passkey answers an earlier sign-in, so send its `attempt` too.");
   }
-  if (!answer.attempt_id) {
+  const body = {
+    origin,
+    identifier,
+    password,
+    ...(visitor && { client: { ip: visitor.ip, user_agent: visitor.userAgent } }),
+  };
+  const answer = attempt
+    ? await verifySignIn(client, projectId, attempt, { ...body, passkey }, init)
+    : await createSignIn(client, projectId, body, init);
+  if (answer.session_token && answer.session?.user_id) {
+    return { done: true, sessionToken: answer.session_token, userId: answer.session.user_id };
+  }
+  if (answer.state === "done" || !answer.attempt_id) {
     throw new Error("The server answered a sign-in without a session or a way to go on.");
   }
-  const actions = answer.actions as SignInNextAction[];
+  const actions = answer.actions.map(({ type, options, identifier: ask }) => ({
+    type: type as SignInNextAction["type"],
+    ...(options && { options }),
+    ...(ask && { identifier: { value: ask.value, readOnly: ask.read_only } }),
+  }));
   return { done: false, attempt: answer.attempt_id, actions };
 }

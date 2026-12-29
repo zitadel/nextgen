@@ -26,6 +26,10 @@ type SignInInput struct {
 	// Passkey is what the browser returned for a passkey, the JSON that
 	// credential.toJSON() writes.
 	Passkey json.RawMessage
+	// VisitorIP and VisitorUserAgent are the visitor's address and User-Agent
+	// header, for the project's events and the person's list of sessions.
+	// Empty, those show your server.
+	VisitorIP, VisitorUserAgent string
 }
 
 // SignInAction is something the person can do to get further. Send it to your
@@ -38,6 +42,16 @@ type SignInAction struct {
 	// PublicKeyCredential.parseRequestOptionsFromJSON, and with
 	// parseCreationOptionsFromJSON for "passkey_register".
 	Options json.RawMessage `json:"options,omitempty"`
+	// Identifier is what to ask for together with a password. Nil, the person
+	// is known, so ask for the password alone.
+	Identifier *SignInIdentifier `json:"identifier,omitempty"`
+}
+
+// SignInIdentifier is the identifier to ask for. When it is ReadOnly, show its
+// Value.
+type SignInIdentifier struct {
+	Value    string `json:"value,omitempty"`
+	ReadOnly bool   `json:"readOnly,omitempty"`
 }
 
 // SignInResult is where a sign-in stands.
@@ -46,6 +60,8 @@ type SignInResult struct {
 	// in, and empty while the project asks for more. Keep it in an HttpOnly
 	// cookie.
 	SessionToken string
+	// UserID says who signed in, set together with SessionToken.
+	UserID string
 	// Attempt goes with the next proof. Keep it on your server or in an
 	// HttpOnly cookie.
 	Attempt string
@@ -60,7 +76,14 @@ type SignInResult struct {
 // A wrong password and an unknown person are both refused with the code
 // "sign_in.refused".
 func (c *Client) SignIn(ctx context.Context, project Project, input SignInInput) (*SignInResult, error) {
+	if len(input.Passkey) > 0 && input.Attempt == "" {
+		return nil, errors.New("zitadel: a passkey answers an earlier sign-in, so send its Attempt too")
+	}
+	visitor := api.OptSignInClient{Set: input.VisitorIP != "" || input.VisitorUserAgent != ""}
+	visitor.Value.IP = api.OptString{Value: input.VisitorIP, Set: input.VisitorIP != ""}
+	visitor.Value.UserAgent = api.OptString{Value: input.VisitorUserAgent, Set: input.VisitorUserAgent != ""}
 	var (
+		origin     = api.NewOptAppOrigin(api.AppOrigin(input.Origin))
 		identifier = api.OptString{Value: input.Identifier, Set: input.Identifier != ""}
 		password   = api.OptString{Value: input.Password, Set: input.Password != ""}
 		res        any
@@ -68,10 +91,10 @@ func (c *Client) SignIn(ctx context.Context, project Project, input SignInInput)
 	)
 	if input.Attempt == "" {
 		res, err = c.api.CreateSignIn(ctx, &api.CreateSignInRequest{
-			Origin: api.NewOptAppOrigin(api.AppOrigin(input.Origin)), Identifier: identifier, Password: password,
+			Origin: origin, Client: visitor, Identifier: identifier, Password: password,
 		}, api.CreateSignInParams{ProjectID: api.ProjectID(project.ID)})
 	} else {
-		request := &api.VerifySignInRequest{Origin: api.NewOptAppOrigin(api.AppOrigin(input.Origin)), Identifier: identifier, Password: password}
+		request := &api.VerifySignInRequest{Origin: origin, Client: visitor, Identifier: identifier, Password: password}
 		if len(input.Passkey) > 0 {
 			var passkey api.PasskeyCredential
 			if err := passkey.Decode(jx.DecodeBytes(input.Passkey)); err != nil {
@@ -86,7 +109,7 @@ func (c *Client) SignIn(ctx context.Context, project Project, input SignInInput)
 		return nil, err
 	}
 	answered := headers.Response
-	result := &SignInResult{SessionToken: answered.SessionToken.Or(""), Attempt: string(answered.AttemptID.Or(""))}
+	result := &SignInResult{SessionToken: answered.SessionToken.Or(""), UserID: string(answered.Session.Value.UserID.Or("")), Attempt: string(answered.AttemptID.Or(""))}
 	if result.SessionToken == "" && result.Attempt == "" {
 		return nil, errors.New("zitadel: the server answered a sign-in without a session or a way to go on")
 	}
@@ -96,6 +119,9 @@ func (c *Client) SignIn(ctx context.Context, project Project, input SignInInput)
 			if next.Options, err = action.Options.Value.MarshalJSON(); err != nil {
 				return nil, err
 			}
+		}
+		if ask, ok := action.Identifier.Get(); ok {
+			next.Identifier = &SignInIdentifier{Value: ask.Value.Or(""), ReadOnly: ask.ReadOnly.Or(false)}
 		}
 		result.Actions = append(result.Actions, next)
 	}

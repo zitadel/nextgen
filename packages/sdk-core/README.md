@@ -87,10 +87,11 @@ A field takes:
 
 Only what you name changes. A field you name is replaced as a whole, and `null`
 stops asking for it, also when nobody was asked: `ask: { company_name: null }`.
-What people sign in with, such as `email`, can't be taken away. `get` returns every field
-the form asks for, the ones a new project starts with included. Answers are
-stored on the user under the field's name, and stay when you stop asking.
-People who signed up before are not asked again.
+What people sign in with, such as `email`, can't be taken away. Fields inside an
+object, such as `address.city`, change with `zitadel deploy`. `get` returns
+every other field the form asks for, the ones a new project starts with
+included. Answers are stored on the user under the field's name, and stay when
+you stop asking. People who signed up before are not asked again.
 
 `password` takes `minLength`, and `historyDepth`: how many of the person's last
 passwords a new one can't repeat.
@@ -126,6 +127,7 @@ const origin = "https://shop.example.com"; // where your login page runs
 
 const result = await zitadel.signIn(project, { origin, identifier: email, password });
 if (result.done) {
+  // result.userId says who signed in
   setSessionCookie(result.sessionToken); // HttpOnly, and Secure over https
 }
 ```
@@ -146,7 +148,7 @@ const next = await zitadel.signIn(project, { origin, attempt: result.attempt, pa
 
 | `type` of an action | What your page does |
 | --- | --- |
-| `password` | Asks for the identifier and the password |
+| `password` | Asks for the password, and for the identifier when the action has an `identifier` |
 | `passkey` | Asks for a passkey: `navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })` |
 | `passkey_register` | Sets up a new passkey: `navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })` |
 
@@ -157,6 +159,9 @@ To sign in with a passkey alone, start with `signIn(project, { origin })`: the
 A refused call rejects with an error whose `code` says why. A wrong password and
 an unknown person are both `sign_in.refused`, so your page can't tell strangers
 who has an account. Keep `attempt` on your server or in an `HttpOnly` cookie.
+
+Send `visitor: { ip, userAgent }` along, so that the project's events show the
+person's address and browser instead of your server's.
 
 `origin` has to be one of the project's origins: `zitadel origin add` adds one. The project secret stays on your server. The project needs a first `zitadel deploy`. For providers such as Google,
 use `<ZitadelLogin/>` or the

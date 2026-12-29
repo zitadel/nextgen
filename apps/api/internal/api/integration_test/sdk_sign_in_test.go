@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/descope/virtualwebauthn"
@@ -47,12 +48,20 @@ func TestSDKSignsIn(t *testing.T) {
 	assert.NotEmpty(t, registered.SessionToken)
 	authenticator.AddCredential(credential)
 
-	first, err := client.SignIn(t.Context(), project, zitadel.SignInInput{Origin: app.origin, Identifier: email, Password: password})
+	_, err = client.SignIn(t.Context(), project, zitadel.SignInInput{Origin: app.origin, Passkey: []byte("{}")})
+	require.ErrorContains(t, err, "send its Attempt too")
+
+	first, err := client.SignIn(t.Context(), project, zitadel.SignInInput{
+		Origin: app.origin, Identifier: email, Password: password, VisitorIP: "192.0.2.1", VisitorUserAgent: "Firefox",
+	})
 	require.NoError(t, err)
 	assert.Empty(t, first.SessionToken)
 	require.Len(t, first.Actions, 1)
 	assert.Equal(t, "passkey", first.Actions[0].Type)
 
+	page, err := json.Marshal(first.Actions[0])
+	require.NoError(t, err)
+	assert.Contains(t, string(page), `"options":{`, "the page reads the options as they are")
 	request, err := virtualwebauthn.ParseAssertionOptions(string(first.Actions[0].Options))
 	require.NoError(t, err)
 	second, err := client.SignIn(t.Context(), project, zitadel.SignInInput{
@@ -61,5 +70,7 @@ func TestSDKSignsIn(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.NotEmpty(t, second.SessionToken)
+	assert.Equal(t, registered.UserID, second.UserID)
+	assert.NotEmpty(t, second.UserID)
 	assert.Empty(t, second.Actions)
 }

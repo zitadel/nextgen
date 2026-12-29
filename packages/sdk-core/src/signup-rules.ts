@@ -46,7 +46,8 @@ export interface SignupField {
  */
 export interface SignupRules {
   /**
-   * What the sign-up form asks for, by the name the value has on the user.
+   * What the sign-up form asks for, by the name the value has on the user. A field inside an object,
+   * such as `address.city`, is not among them.
    */
   ask: Record<string, SignupField>;
   /**
@@ -126,7 +127,7 @@ export async function getSignupRules(
   const { properties, required } = schema?.document ?? { properties: {}, required: [] };
   for (const name of new Set([...asked(schema?.document), ...required])) {
     const property = properties[name];
-    if (property) {
+    if (property && property.type !== "object" && property.type !== "array") {
       const shown = FIELD_KEYWORDS.filter((keyword) => property[keyword] !== undefined);
       ask[name] = {
         ...(Object.fromEntries(shown.map((k) => [k, property[k]])) as unknown as SignupField),
@@ -186,6 +187,9 @@ async function update(
     const fields = new Set(asked(document));
     const required = new Set(document.required);
     for (const [name, field] of changes) {
+      if (name.includes(".")) {
+        throw new Error(`${name} is inside an object. Change it with \`zitadel deploy\`.`);
+      }
       const signsIn = name === document["x-identifier"];
       if (field === null && signsIn) {
         throw new Error(`Sign-up has to ask for ${name}, because people sign in with it.`);

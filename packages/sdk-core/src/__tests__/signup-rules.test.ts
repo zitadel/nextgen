@@ -80,16 +80,24 @@ describe("signup", () => {
       ...SCHEMA.properties,
       nickname: { type: "string" },
       age: { type: "integer" },
+      address: { type: "object" },
     };
     server.use(
       ...serve({
-        schema: { properties, required: ["age", "email"], "x-sign-up": ["nickname", "email"] },
+        schema: {
+          properties,
+          required: ["age", "email", "address"],
+          "x-sign-up": ["nickname", "email", "address.zip"],
+        },
       }).handlers,
     );
 
     const { ask } = await zitadel.signup.get(project);
     expect(Object.keys(ask)).toEqual(["nickname", "email", "age"]);
     expect(ask.nickname).toEqual({ type: "string", required: false });
+    await expect(
+      zitadel.signup.update(project, { ask: { "address.city": { type: "string" } } }),
+    ).rejects.toThrow("inside an object");
   });
 
   mockIt("sends only what a change touches, on top of what is live", async ({ server }) => {

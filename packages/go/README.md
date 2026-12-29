@@ -85,10 +85,11 @@ A `SignupField` has:
 
 Only what you name changes. A field you name is replaced as a whole, and `nil`
 stops asking for it, also when nobody was asked. What people sign in with, such
-as `email`, can't be taken away. `Get` returns every field the form asks for, the ones a new
-project starts with included. Answers are stored on the user under the field's
-name, and stay when you stop asking. People who signed up before are not asked
-again.
+as `email`, can't be taken away. Fields inside an object, such as
+`address.city`, change with `zitadel deploy`. `Get` returns every other field
+the form asks for, the ones a new project starts with included. Answers are
+stored on the user under the field's name, and stay when you stop asking. People
+who signed up before are not asked again.
 
 `PasswordRules` has `MinLength`, and `HistoryDepth`: how many of the person's
 last passwords a new one can't repeat. In an update, 0 leaves a rule as it is.
@@ -131,6 +132,7 @@ if err != nil {
 	return err
 }
 if result.SessionToken != "" {
+	// result.UserID says who signed in
 	setSessionCookie(w, result.SessionToken) // HttpOnly, and Secure over https
 }
 ```
@@ -148,11 +150,11 @@ next, err := client.SignIn(ctx, project, zitadel.SignInInput{Origin: origin, Att
 
 | `Type` of an action | What your page does |
 | --- | --- |
-| `password` | Asks for the identifier and the password |
+| `password` | Asks for the password, and for the identifier when the action has an `identifier` |
 | `passkey` | Asks for a passkey: `navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })` |
 | `passkey_register` | Sets up a new passkey: `navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })` |
 
-Send `Actions` to the page as JSON: it gets `type` and `options`. `Passkey` in
+Send `Actions` to the page as JSON: it gets `type`, `options` and `identifier`. `Passkey` in
 your call is what the browser returned, the JSON of `credential.toJSON()`. To
 sign in with a passkey alone, start with only an `Origin`: the `passkey` action
 has the `Options`. Passkeys work on `localhost` and over HTTPS.
@@ -161,6 +163,9 @@ A refused call returns a `*zitadel.Error`, whose `Code` says why. A wrong passwo
 and an unknown person are both `sign_in.refused`, so your page can't tell
 strangers who has an account. Keep `Attempt` on your server or in an `HttpOnly`
 cookie.
+
+Send `VisitorIP` and `VisitorUserAgent` along, so that the project's events show
+the person's address and browser instead of your server's.
 
 `Origin` has to be one of the project's origins: `zitadel origin add` adds one.
 The project secret stays on your server. The project needs a first `zitadel deploy`. For providers such as Google,

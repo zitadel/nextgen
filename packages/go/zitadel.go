@@ -84,7 +84,8 @@ type Client struct {
 
 // New connects to the Zitadel server at url, such as
 // "https://auth.example.com", as the person token was issued for: their
-// access token or one of their personal access tokens.
+// access token or one of their personal access tokens. For SignIn and Signup it
+// may be the project secret, on your server only.
 func New(url, token string) (*Client, error) {
 	client, err := api.New(url, personToken(token))
 	if err != nil {

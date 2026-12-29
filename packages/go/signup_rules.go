@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"go.zitadel.com/zitadel/v5/api"
 )
@@ -36,7 +37,8 @@ type SignupRules struct {
 	// user. In an update, it names the fields to add or replace, and nil for
 	// one to stop asking for. What people already answered stays on their
 	// users. What people sign in with, such as "email", always stays required.
-	// New fields come last on the form, by name.
+	// New fields come last on the form, by name. A field inside an object, such
+	// as "address.city", is not among them.
 	Ask map[string]*SignupField
 	// Password is what a new password must be.
 	Password PasswordRules
@@ -70,7 +72,7 @@ func (s *SignupSettings) Get(ctx context.Context, project Project) (*SignupRules
 	}
 	for _, name := range append(live.schema.asked(), live.schema.Required...) {
 		property, ok := live.schema.Properties[name]
-		if !ok {
+		if !ok || property["type"] == "object" || property["type"] == "array" {
 			continue
 		}
 		field := &SignupField{Required: slices.Contains(live.schema.Required, name)}
@@ -190,6 +192,9 @@ func (l *liveSignup) pin(kind api.ReleasePointerKind, handle, revision string) {
 
 // ask adds or changes a field, or takes it away when field is nil.
 func (l *liveSignup) ask(name string, field *SignupField) error {
+	if strings.Contains(name, ".") {
+		return fmt.Errorf("zitadel: %s is inside an object: change it with zitadel deploy", name)
+	}
 	signsIn := name == l.schema.Identifier
 	if field == nil && signsIn {
 		return fmt.Errorf("zitadel: sign-up has to ask for %s, because people sign in with it", name)
@@ -326,8 +331,8 @@ func newUserSchema(document api.SchemaDocument) (schema userSchema, err error) {
 
 func (s userSchema) document() (document api.UserSchema, err error) {
 	s.rest["properties"] = s.Properties
-	s.rest["required"] = s.Required
-	s.rest["x-sign-up"] = s.SignUp
+	s.rest["required"] = append([]string{}, s.Required...)
+	s.rest["x-sign-up"] = append([]string{}, s.SignUp...)
 	err = convert(s.rest, &document)
 	return document, err
 }
