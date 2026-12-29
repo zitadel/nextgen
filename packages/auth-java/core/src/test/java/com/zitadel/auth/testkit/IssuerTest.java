@@ -50,6 +50,12 @@ class IssuerTest {
         }
 
         @Test
+        void buildsALogoutTokenForAUserThatLoggedIn() {
+            issuer.logIn(ZitadelFakeUser.named("grace").withMfa());
+            assertEquals("grace", ZitadelJwt.peek(issuer.logoutToken("grace", "sid")).text("sub"));
+        }
+
+        @Test
         void answersNothingElse() {
             assertEquals(404, send(ZitadelHttpRequest.get(issuer.issuer() + "/nothing")).status());
         }
