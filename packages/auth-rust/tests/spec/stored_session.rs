@@ -64,7 +64,7 @@ async fn app_with_store(down: Arc<AtomicBool>) -> App {
 }
 
 #[tokio::test]
-async fn a_store_that_is_down_answers_unavailable_and_keeps_the_session() {
+async fn answers_503_and_keeps_the_cookie() {
     let down = Arc::new(AtomicBool::new(false));
     let app = app_with_store(Arc::clone(&down)).await;
     assert_eq!(app.get("/orders").await.text().await.unwrap(), "ada");
