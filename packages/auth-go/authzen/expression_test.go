@@ -28,3 +28,14 @@ func TestCELSubset(t *testing.T) {
 		}
 	}
 }
+
+func TestCELSubsetRefusesAMissingKeyOfThePrototype(t *testing.T) {
+	t.Parallel()
+	token := map[string]any{"sub": "ada"}
+	params := map[string]any{"arguments": map[string]any{"list": []any{"a"}}}
+	for _, bad := range []string{"token.constructor", "params.arguments.list[0]"} {
+		if _, _, err := (authzen.ZitadelCELSubset{}).Evaluate(bad, token, params); err == nil {
+			t.Error(bad)
+		}
+	}
+}
