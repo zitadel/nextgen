@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Zitadel.Auth.AspNetCore;
+using static Zitadel.Auth.Spec.Spec;
 
 namespace Zitadel.Auth.Spec;
 
@@ -16,6 +17,33 @@ public class MiddlewareSpec
         Assert.Equal("user=", (await app.GetAsync("/who")).Body);
         await app.GetAsync("/auth/login");
         Assert.Equal("user=ada", (await app.GetAsync("/who")).Body);
+    }
+
+    private static Task<App> Echo() => App.StartAsync(map: (web, auth, url) =>
+    {
+        Protect(web, auth, url);
+        web.MapPost("/api", async (HttpRequest request) => await new StreamReader(request.Body).ReadToEndAsync())
+            .RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api)).Guard());
+    });
+
+    [Fact]
+    public async Task AnApiGuardLeavesTheBodyToTheHandler()
+    {
+        await using var app = await Echo();
+        var token = Token((await app.GetAsync("/orders")).Response);
+        using var client = new HttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, app.Url + "/api") { Content = new StringContent("hello") };
+        request.Headers.TryAddWithoutValidation("authorization", $"Bearer {token}");
+        Assert.Equal("hello", await (await client.SendAsync(request)).Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task TheMiddlewareEndsTheSessionOnLogout()
+    {
+        await using var app = await Who();
+        await app.GetAsync("/auth/login");
+        await app.Stay.PostAsync(app.Url + "/auth/logout", new FormUrlEncodedContent(new Dictionary<string, string>()));
+        Assert.Equal("user=", (await app.GetAsync("/who")).Body);
     }
 
     [Fact]
