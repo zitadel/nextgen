@@ -59,10 +59,10 @@ class DependencyInjectionSpec {
     @Test
     void endsALoginThatTheHookRefuses() {
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().loginHooks(java.util.List.of(session -> {
-            throw new IllegalStateException("blocked");
+            throw new ZitadelAuthException(ZitadelErrorCode.LOGIN_REFUSED);
         }))));
         String path = App.pathOf(a.callback("/orders"));
-        assertTrue(a.step("GET", path, null).status() >= 400);
+        assertEquals(403, a.step("GET", path, null).status());
         assertTrue(a.jar.keySet().stream().noneMatch(name -> name.contains("session")), a.jar.keySet().toString());
     }
 
