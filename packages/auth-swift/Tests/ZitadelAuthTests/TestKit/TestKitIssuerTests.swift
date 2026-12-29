@@ -98,3 +98,17 @@ private func TheFakeLoginRedirectsOnlyToSafeAddresses(_ redirect: String, _ stat
     let response = try await issuer.send(ZitadelHttpRequest(url: "\(issuer.issuer)/authorize?\(query)"))
     #expect(response.status == status)
 }
+
+@Test("answers %s with %d") private func answersARedirectWithItsStatus() async throws {
+    let cases: [(String, Int)] = [
+        ("https://app.example.com/auth/callback", 302), ("http://localhost:3000/auth/callback", 302),
+        ("http://evil.example.com/", 400), ("//evil.example.com", 400), ("javascript:alert(1)", 400),
+        ("https://a@app.example.com/", 400), ("https://app.example.com/#x", 400), ("/relative", 400),
+    ]
+    for (redirect, status) in cases {
+        let issuer = ZitadelFakeIssuer()
+        let query = ZitadelForm.encode([("client_id", issuer.clientId), ("redirect_uri", redirect)])
+        let answer = try await issuer.send(ZitadelHttpRequest(url: "\(issuer.issuer)/authorize?\(query)"))
+        #expect(answer.status == status)
+    }
+}
