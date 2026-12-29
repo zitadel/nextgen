@@ -2,10 +2,12 @@ package authspec_test
 
 import (
 	"errors"
+	"net/http"
 	"testing"
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/token"
 )
 
@@ -23,19 +25,39 @@ func serviceToken(t *testing.T, a app) credential.ZitadelAccessToken {
 	return got
 }
 
-func TestAnAPIRefusesTheTokenOfAnotherAPI(t *testing.T) {
+func TestAcceptsATokenForThisAPIAndRefusesOneForAnother(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
-	protected, err := a.auth.Resource("https://billing.example.com")
+	issued := serviceToken(t, a)
+	mine, err := a.auth.Resource(api)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := protected.Verify(t.Context(), serviceToken(t, a)); !errors.Is(err, auth.ErrTokenInvalid) {
+	if _, err := mine.Verify(t.Context(), issued); err != nil {
+		t.Fatal(err)
+	}
+	other, err := a.auth.Resource("https://other.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Verify(t.Context(), issued); !errors.Is(err, auth.ErrTokenInvalid) {
 		t.Fatal(err)
 	}
 }
 
-func TestAnAPIRefusesAChangedToken(t *testing.T) {
+func TestAcceptsAnUnchangedToken(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	protected, err := a.auth.Resource(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := protected.Verify(t.Context(), serviceToken(t, a)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRefusesAChangedToken(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	protected, err := a.auth.Resource(api)
@@ -45,5 +67,19 @@ func TestAnAPIRefusesAChangedToken(t *testing.T) {
 	changed, _ := credential.NewAccessToken(serviceToken(t, a).Reveal() + "x")
 	if _, err := protected.Verify(t.Context(), changed); !errors.Is(err, auth.ErrTokenInvalid) {
 		t.Fatal(err)
+	}
+}
+
+func TestRefusesATokenInTheAddress(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	protected, err := a.auth.Resource(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mux.Handle("/api", guard.Middleware(protected.Guard())(whoami))
+	res, _ := a.get(t, "/api?access_token="+serviceToken(t, a).Reveal())
+	if res.StatusCode < http.StatusBadRequest {
+		t.Fatal(res.Status)
 	}
 }
