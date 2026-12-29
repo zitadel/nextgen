@@ -73,8 +73,8 @@ public class MiddlewareSpec
         Assert.Equal("user=", (await app.GetAsync("/who")).Body);
         await app.GetAsync("/auth/login");
         Assert.Equal("user=ada", (await app.GetAsync("/who")).Body);
-        var out = await app.Stay.PostAsync(app.Url + "/auth/logout", new FormUrlEncodedContent(new Dictionary<string, string>()));
-        Assert.Equal(HttpStatusCode.SeeOther, out.StatusCode);
+        var response = await app.Stay.PostAsync(app.Url + "/auth/logout", new FormUrlEncodedContent(new Dictionary<string, string>()));
+        Assert.Equal(HttpStatusCode.SeeOther, response.StatusCode);
         Assert.DoesNotContain(app.Jar.GetAllCookies().Cast<Cookie>(), cookie => cookie.Name.Contains("session"));
         Assert.Equal("user=", (await app.GetAsync("/who")).Body);
     }
