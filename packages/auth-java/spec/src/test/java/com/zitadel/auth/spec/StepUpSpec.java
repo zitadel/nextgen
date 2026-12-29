@@ -36,4 +36,33 @@ class StepUpSpec {
         });
         assertTrue(a.get("/start").status() >= 400);
     }
+
+    @Test
+    void aFreshEnoughLoginGetsIn() {
+        App a = app("zitadel");
+        a.on("/safe", a.auth.guards().stepUp(new ZitadelAssurance(false, 600L, null)), whoami(a.auth));
+        assertEquals(200, a.get("/safe").status());
+    }
+
+    @Test
+    void aLoginThatIsTooOldGoesToTheLoginPage() {
+        var clock = new MovableClock();
+        App a = app("zitadel", ZitadelAuthOptions.builder().clock(clock));
+        a.on("/safe", a.auth.guards().stepUp(new ZitadelAssurance(false, 60L, null)), whoami(a.auth));
+        a.on("/", a.auth.guards().login(), whoami(a.auth));
+        a.get("/");
+        clock.advance(180);
+        var found = a.step("GET", "/safe", null);
+        assertTrue(found.header("location").contains("max_age=60"), found.header("location"));
+    }
+
+    @Test
+    void anApiCallerIsAskedForAStrongerLogin() {
+        App a = app("zitadel");
+        a.on("/api", a.auth.guards().stepUp(ZitadelAssurance.withMfa(), a.auth.resource(API).guard()),
+                (request, context) -> ZitadelHttpResponse.of(204));
+        var found = a.send("GET", "/api", null, null, "authorization", "Bearer " + serviceToken(a.auth).reveal());
+        assertTrue(found.header("www-authenticate").contains("insufficient_user_authentication"),
+                found.header("www-authenticate"));
+    }
 }
