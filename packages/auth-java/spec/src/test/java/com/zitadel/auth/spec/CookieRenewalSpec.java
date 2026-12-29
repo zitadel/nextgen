@@ -6,15 +6,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 class CookieRenewalSpec {
     @Test
-    void aRenewedSessionIsSavedInTheCookie() {
+    void writesTheRenewedTokensBackToTheCookie() {
         App a = protect(app("short"));
         a.get("/orders");
+        var before = Map.copyOf(a.jar);
         var found = a.get("/orders");
         assertEquals("ada", found.body());
         assertFalse(found.headers().getOrDefault("set-cookie", java.util.List.of()).isEmpty());
+        assertNotEquals(before, a.jar);
     }
 
     @Test
