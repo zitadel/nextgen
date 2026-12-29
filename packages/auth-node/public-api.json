@@ -58,7 +58,8 @@
         "ZitadelMemoryTokenStore",
         "ZitadelRegisteredClient",
         "ZitadelRegistration",
-        "ZitadelTokenStore"
+        "ZitadelTokenStore",
+        "ZitadelTokenStoreOptions"
       ]
     },
     "./client/testkit": {
