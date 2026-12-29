@@ -77,21 +77,47 @@ async fn an_mcp_server_answers_a_call_with_a_token() {
 }
 
 #[tokio::test]
-async fn an_mcp_server_refuses_a_call_without_a_token() {
+async fn refuses_a_call_without_a_token_and_names_its_login_server() {
     let mut app = app("zitadel").await;
     let address = serve_mcp(&mut app);
 
     let response = post(&address, "tools/call", None).await;
 
     assert_eq!(response.status(), 401);
+    assert!(
+        response.headers()["www-authenticate"]
+            .to_str()
+            .unwrap()
+            .contains("resource_metadata=")
+    );
 }
 
 #[tokio::test]
-async fn an_mcp_server_refuses_a_token_that_is_not_one() {
+async fn refuses_a_token_that_is_not_one() {
     let mut app = app("zitadel").await;
     let address = serve_mcp(&mut app);
 
     let response = post(&address, "tools/call", Some("nonsense")).await;
 
     assert_eq!(response.status(), 401);
+}
+
+#[tokio::test]
+async fn refuses_a_request_for_another_host() {
+    let mut app = app("zitadel").await;
+    let address = serve_mcp(&mut app);
+
+    let response = reqwest::Client::new()
+        .post(&address)
+        .header("host", "evil.example.com")
+        .header("accept", "application/json, text/event-stream")
+        .json(&serde_json::json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "a"}
+        }))
+        .send()
+        .await
+        .unwrap();
+
+    assert!(response.status().as_u16() >= 400);
 }
