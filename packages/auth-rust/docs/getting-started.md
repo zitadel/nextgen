@@ -29,7 +29,7 @@ The examples in `examples/` show an API, a web application and an MCP server.
 | Feature | What it adds |
 | --- | --- |
 | `tokio` (default) | the clock, sleep and tasks of tokio |
-| `reqwest` (default) | the HTTP client |
+| `reqwest` (default) | the HTTP client, which negotiates HTTP/2 over TLS and falls back to HTTP/1.1 |
 | `mcp` | the MCP endpoint and the MCP client |
 | `opentelemetry` | metrics on the global meter |
 | `testkit` | a login server in memory and contract tests |

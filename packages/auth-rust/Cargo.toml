@@ -58,7 +58,7 @@ tower-service = "0.3"
 tracing = "0.1"
 url = { version = "2", features = ["serde"] }
 zeroize = { version = "1", features = ["serde"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls"], optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls"], optional = true }
 aes-kw = "0.3.1"
 
 [dev-dependencies]
