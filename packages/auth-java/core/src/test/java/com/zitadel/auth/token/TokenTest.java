@@ -2,8 +2,8 @@ package com.zitadel.auth.token;
 
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
-import com.zitadel.auth.auth.ZitadelAuth;
-import com.zitadel.auth.auth.ZitadelAuthOptions;
+import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.credential.ZitadelRefreshToken;

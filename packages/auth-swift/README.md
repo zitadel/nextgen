@@ -94,7 +94,7 @@ Parts such as the session source, the decider, DPoP or the token verifier are re
 
 ## Guides
 
-[Getting started](docs/getting-started.md), [login](docs/login.md), [web components](docs/web-components.md), [logout](docs/logout.md), [sessions](docs/sessions.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [tokens](docs/tokens.md), [stolen token protection](docs/stolen-token-protection.md), [permission](docs/permission.md), [MCP](docs/mcp.md), [errors](docs/errors.md), [testing](docs/testing.md), [own implementations](docs/own-implementations.md), [standards](docs/standards.md).
+[Getting started](docs/getting-started.md), [frameworks](docs/frameworks.md), [login](docs/login.md), [web components](docs/web-components.md), [logout](docs/logout.md), [sessions](docs/sessions.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [tokens](docs/tokens.md), [stolen token protection](docs/stolen-token-protection.md), [permission](docs/permission.md), [MCP](docs/mcp.md), [errors](docs/errors.md), [testing](docs/testing.md), [own implementations](docs/own-implementations.md), [standards](docs/standards.md).
 
 ## Testing
 

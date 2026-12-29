@@ -1,6 +1,6 @@
 package com.zitadel.auth.spec;
 
-import com.zitadel.auth.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.guard.ZitadelGuard;
 import com.zitadel.auth.guard.ZitadelGuardContext;
 import com.zitadel.auth.port.ZitadelHttpRequest;

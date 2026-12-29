@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.zitadel.auth.internal.Json;
-import com.zitadel.auth.auth.ZitadelAuth;
-import com.zitadel.auth.auth.ZitadelAuthOptions;
+import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.authorize.ZitadelAssurance;
 import com.zitadel.auth.authorize.ZitadelAssuranceStep;
 import com.zitadel.auth.authorize.ZitadelIssuerStep;

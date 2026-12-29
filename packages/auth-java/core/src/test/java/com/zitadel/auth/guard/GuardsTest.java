@@ -3,8 +3,8 @@ package com.zitadel.auth.guard;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.zitadel.auth.TestKeys;
-import com.zitadel.auth.auth.ZitadelAuth;
-import com.zitadel.auth.auth.ZitadelAuthOptions;
+import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.authorize.ZitadelAssurance;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.config.ZitadelSignInOptions;
