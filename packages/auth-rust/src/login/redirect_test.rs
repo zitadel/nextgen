@@ -337,3 +337,41 @@ fn json_cookie() -> serde_json::Value {
 fn json_resources() -> serde_json::Value {
     serde_json::json!({ "audience": serde_json::Value::Array(vec![serde_json::json!({ "accepted": serde_json::Value::Bool(true), "aud": serde_json::Value::Array(vec![serde_json::Value::from("287456")]), "dialect": serde_json::Value::from("v4"), "name": serde_json::Value::from("v4 with a project"), "project": serde_json::Value::from("287456"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(false), "aud": serde_json::Value::Array(vec![serde_json::Value::from("https://payroll.example.com")]), "dialect": serde_json::Value::from("v4"), "name": serde_json::Value::from("v4 with a project, only the resource"), "project": serde_json::Value::from("287456"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(true), "aud": serde_json::Value::Array(vec![serde_json::Value::from("https://payroll.example.com")]), "dialect": serde_json::Value::from("v4"), "name": serde_json::Value::from("v4 without a project"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(false), "aud": serde_json::Value::Array(vec![serde_json::Value::from("287456")]), "dialect": serde_json::Value::from("v4"), "name": serde_json::Value::from("v4 without a project, another audience"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(false), "aud": serde_json::Value::Array(vec![serde_json::Value::from("287456")]), "dialect": serde_json::Value::from("v5"), "name": serde_json::Value::from("v5 ignores the project"), "project": serde_json::Value::from("287456"), "resource": serde_json::Value::from("https://payroll.example.com") }), serde_json::json!({ "accepted": serde_json::Value::Bool(false), "aud": serde_json::Value::Array(vec![serde_json::Value::from("https://payroll.example.com/")]), "dialect": serde_json::Value::from("v5"), "name": serde_json::Value::from("a slash is another address"), "resource": serde_json::Value::from("https://payroll.example.com") })]), "payloads": serde_json::Value::Array(vec![serde_json::json!({ "json": serde_json::json!({ "id": serde_json::Value::from("s1"), "user_id": serde_json::Value::from("ada"), "tokens": serde_json::json!({ "access_token": serde_json::Value::from("access-1"), "expires_at": serde_json::Value::from(1700003600), "refresh_token": serde_json::Value::from("refresh-1") }), "resources": serde_json::json!({ "https://api.example.com": serde_json::json!({ "access_token": serde_json::Value::from("access-2"), "expires_at": serde_json::Value::from(1700003600) }), "https://calendar.example.com": serde_json::json!({}), "https://payroll.example.com": serde_json::json!({ "project": serde_json::Value::from("287456") }) }), "created_at": serde_json::Value::from(1700000000), "last_used": serde_json::Value::from(1700000000) }), "name": serde_json::Value::from("session"), "now": serde_json::Value::from(1700000000), "purpose": serde_json::Value::from("session"), "sealed": serde_json::Value::from("AYdqNb0uu-dJ2dZBHCujumz9OpuAEZ_esZ3J1zmtuGQC4V3Gq_YIigdZgX9WB4jDbx7ekmItdZh7fUWjeeKZIMykfoKglDzNynIFk6pntMR82qQbzyCNulDtuqRZVVqF-JsKhJujZbnxZlmmEvpCwDIqVWV1l-3pRTYw754etN6pZ831TB2Z_wUiFw9svsetOt-HwqMOSxufQqzWLURMo6QtLEkYGVu7iN4xqlhqLY-IPoT-Tx8znBzUvduotZLKAH42Ih488zmv4Bi8UdVc-Zab-tOz900L7a1hxZcIgjJm1sDiVEMiKeOSg3rR4QL06TJvXzHVGaKYVDlJQK2Q-7oBst5sfhiGvdAxMCXeBCZbLjvlQynzioHwvE-D9F3fCNFqs1ATWKWBKN0BBgHmpUR4ezfVYjAYWUMmYgBvRVq_Zd7BBcftTRci7dZqc0Z_fNUWYA8rOqExFSgPNN5FiFHN-R4GF3XEHTMogIjDcwOZ") }), serde_json::json!({ "json": serde_json::Value::Array(vec![serde_json::json!({ "state": serde_json::Value::from("state-1"), "nonce": serde_json::Value::from("nonce-1"), "verifier": serde_json::Value::from("verifier-1"), "return_to": serde_json::Value::from("/home"), "created_at": serde_json::Value::from(1700000000), "resources": serde_json::Value::Array(vec![serde_json::Value::from("https://calendar.example.com"), serde_json::Value::from("https://payroll.example.com")]), "projects": serde_json::json!({ "https://payroll.example.com": serde_json::Value::from("287456") }) })]), "name": serde_json::Value::from("login attempts"), "now": serde_json::Value::from(1700000000), "purpose": serde_json::Value::from("attempt"), "sealed": serde_json::Value::from("AXLntN22yAsJZFqsj0AII_9vcfrxC6Xg0Ft1XGorCjxKz-zJKfpiqobwWJTOyPsowtLEYNU48lebUxwIOw6i4n8WbiHbEDfWO49acFeCisOMMXvulgPQbtrKe61KrCqUdcDGDHZd-0u2qHSSk015n25wul4jYrkodXEQ4rlHXcLG7hbt8X0CNJAdaIBRWAUn_8UHamKFvcyOiM0rpEQI4uS6tYwMJKBnCAcjXSyf4RWptSgrDQ-YiYsbQRh-qn_MGyz7eDWth1o0j9i6d0_rBCCxGy27_a07K5Hb1WyHxtlwJIF7IKp-0xwmFS1gOZj_rBTIjOamiokgqnsIRYfrhs2nkAqK39o") })]), "secret": serde_json::Value::from("0123456789abcdef0123456789abcdef") })
 }
+
+mod node_parity {
+    use super::*;
+    use crate::authorize::ZitadelAssurance as Assurance;
+    use serde_json::json;
+
+    #[test]
+    fn the_assurance_is_written_in_the_form_of_the_other_libraries() {
+        let mut one = attempt(0);
+        one.assurance = Some(
+            Assurance::new()
+                .mfa()
+                .max_age(Duration::from_secs(2))
+                .acr(["x"]),
+        );
+        let jar = ZitadelAttemptCookie::new(sealer(&"s".repeat(32)), &origin());
+
+        let cookie = jar.write(&[one]).unwrap();
+        let plain = sealer(&"s".repeat(32))
+            .open("attempt", value(&cookie))
+            .unwrap();
+        let written: Value = serde_json::from_slice(&plain).unwrap();
+
+        assert_eq!(
+            written[0]["assurance"],
+            json!({"mfa": true, "maxAgeSeconds": 2, "acrValues": ["x"]})
+        );
+    }
+
+    #[test]
+    fn a_double_slash_next_names_no_other_host() {
+        let request: http::Uri = "https://app.example.com//evil.example".parse().unwrap();
+
+        let page = login_page_url("/login", &request, &ZitadelSignInOptions::new());
+
+        assert_eq!(page, "/login?next=%2Fevil.example");
+    }
+}
