@@ -505,7 +505,9 @@ public class DpopTest
             return request;
         }
 
-        [Theory, MemberData(nameof(Cases))]
+        [Theory]
+
+        [MemberData(nameof(Cases))]
         public async Task GivesTheResultForTheCase(int index, string name)
         {
             var file = DpopData;
@@ -581,19 +583,26 @@ public class DpopTest
 
         public static TheoryData<int, string> Cases => Support.Rows(DpopData["targets"]!.AsArray());
 
-        [Theory, MemberData(nameof(Cases))]
+        [Theory]
+
+        [MemberData(nameof(Cases))]
         public async Task WritesTheAddressAsHtu(int index, string name)
         {
             var one = DpopData["targets"]!.AsArray()[index]!;
             Assert.True(one["htu"].Text() == await TargetAsync(one["address"].Text()), name);
         }
 
+        public static TheoryData<string, string> Escapes => new()
+        {
+            { "https://a.example/%24%26%2B%3A%3D%40", "https://a.example/$&+:=@" },
+            { "https://a.example/!*'();,", "https://a.example/%21%2A%27%28%29%3B%2C" },
+            { "https://a.example/%ff%c3%A9", "https://a.example/%FF%C3%A9" },
+            { "https://bücher.example:8443/a", "https://xn--bcher-kva.example:8443/a" },
+            { "https://[::1]:8443/a", "https://[::1]:8443/a" },
+        };
+
         [Theory]
-        [InlineData("https://a.example/%24%26%2B%3A%3D%40", "https://a.example/$&+:=@")]
-        [InlineData("https://a.example/!*'();,", "https://a.example/%21%2A%27%28%29%3B%2C")]
-        [InlineData("https://a.example/%ff%c3%A9", "https://a.example/%FF%C3%A9")]
-        [InlineData("https://bücher.example:8443/a", "https://xn--bcher-kva.example:8443/a")]
-        [InlineData("https://[::1]:8443/a", "https://[::1]:8443/a")]
+        [MemberData(nameof(Escapes))]
         public async Task EscapesThePathOfAnAddressAsTheOtherLibrariesDo(string address, string htu) =>
             Assert.Equal(htu, await TargetAsync(address));
     }
