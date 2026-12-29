@@ -139,14 +139,16 @@ final class Fixture {
         }
     }
 
-    /** Stands between the application and the server: counts renewals, refuses, or is down. */
+    /** Stands between the application and the server: counts renewals and revocations, refuses, or is down. */
     static final class Faults implements ZitadelHttpClient {
         private final ZitadelHttpClient network = new ZitadelJdkHttp();
         final AtomicInteger renewals = new AtomicInteger();
+        final AtomicInteger revocations = new AtomicInteger();
         final AtomicInteger calls = new AtomicInteger();
         volatile boolean refuse;
         volatile boolean down;
         volatile String code = "invalid_grant";
+        volatile int revokeStatus;
 
         @Override
         public ZitadelHttpResponse send(com.zitadel.auth.port.ZitadelHttpRequest request,
@@ -161,6 +163,12 @@ final class Fixture {
                 }
                 if (refuse) {
                     return ZitadelHttpResponse.json(400, "{\"error\":\"" + code + "\"}");
+                }
+            }
+            if (request.method().equals("POST") && request.url().getPath().endsWith("/revoke")) {
+                revocations.incrementAndGet();
+                if (revokeStatus != 0) {
+                    return ZitadelHttpResponse.json(revokeStatus, "{\"error\":\"unsupported_token_type\"}");
                 }
             }
             return network.send(request, timeout);
