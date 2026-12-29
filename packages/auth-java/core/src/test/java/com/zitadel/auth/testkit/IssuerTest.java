@@ -40,7 +40,7 @@ class IssuerTest {
         @Test
         void signsTokensThatItsOwnKeysVerify() {
             var jwk = Json.map(Json.list(Json.object(
-                    send(ZitadelHttpRequest.get(issuer.issuer() + "/keys"), Duration.ofSeconds(1)).text()).get("keys"))
+                    send(ZitadelHttpRequest.get(issuer.issuer() + "/keys")).text()).get("keys"))
                     .get(0));
             var key = new ZitadelPublicKey(jwk, (String) jwk.get("alg"), null);
             var claims = new ZitadelJwt(clock).verify(issuer.token(ZitadelFakeUser.named("ada"), "a"),
