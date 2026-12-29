@@ -33,24 +33,35 @@ class WebhookSpec {
                 "t=" + stamp + ",v1=" + HexFormat.of().formatHex(mac.doFinal((stamp + "." + BODY).getBytes())));
     }
 
-    @Test
-    void aSignedCallOfTheServerIsAccepted() throws Exception {
-        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.of(SEAL), ZitadelClock.SYSTEM);
-        assertEquals(BODY, new String(verifier.verify(call(Instant.now(), BODY))));
+    private static ZitadelWebhookVerifier replayed() {
+        return new ZitadelWebhookVerifier(ZitadelSecret.of(SEAL), ZitadelClock.SYSTEM,
+                new ZitadelWebhookVerifier.Options(null, null, null,
+                        new ZitadelReplayGuard(new ZitadelMemoryCache()), null));
     }
 
     @Test
-    void aCallThatIsUnsignedOldChangedOrRepeatedIsRefused() throws Exception {
-        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.of(SEAL), ZitadelClock.SYSTEM,
-                new ZitadelWebhookVerifier.Options(null, null, null,
-                        new ZitadelReplayGuard(new ZitadelMemoryCache()), null));
-        Instant now = Instant.now();
-        for (ZitadelHttpRequest bad : new ZitadelHttpRequest[] {call(null, BODY), call(now.minusSeconds(3600), BODY),
-                call(now, BODY + " ")}) {
-            assertThrows(ZitadelAuthException.class, () -> verifier.verify(bad));
-        }
-        var good = call(now, BODY);
-        verifier.verify(good);
+    void acceptsASignedCallOnce() throws Exception {
+        var verifier = replayed();
+        var good = call(Instant.now(), BODY);
+        assertEquals(BODY, new String(verifier.verify(good)));
         assertThrows(ZitadelAuthException.class, () -> verifier.verify(good));
+    }
+
+    @Test
+    void refusesABodyThatWasChanged() throws Exception {
+        var verifier = replayed();
+        assertThrows(ZitadelAuthException.class, () -> verifier.verify(call(Instant.now(), BODY + " ")));
+    }
+
+    @Test
+    void refusesAnOldCall() throws Exception {
+        var verifier = replayed();
+        assertThrows(ZitadelAuthException.class, () -> verifier.verify(call(Instant.now().minusSeconds(3600), BODY)));
+    }
+
+    @Test
+    void refusesACallWithoutASignature() throws Exception {
+        var verifier = replayed();
+        assertThrows(ZitadelAuthException.class, () -> verifier.verify(call(null, BODY)));
     }
 }
