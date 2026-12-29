@@ -194,7 +194,10 @@ mod ask_url {
     async fn a_changed_link_is_refused() {
         let it = Asking::new();
         let address = it.link("{}").await;
-        let changed = it.endpoint.url_answer(&page(&format!("{address}x"), "ada")).await;
+        let changed = it
+            .endpoint
+            .url_answer(&page(&format!("{address}x"), "ada"))
+            .await;
         assert!(matches!(changed, Err(ZitadelAuthError::CallbackInvalid)));
     }
 

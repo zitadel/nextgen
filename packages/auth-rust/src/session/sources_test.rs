@@ -115,7 +115,10 @@ mod cookie_round_trip {
     #[test]
     fn a_cookie_over_http_has_no_prefix() {
         let http = url::Url::parse("http://localhost:3000/").unwrap();
-        assert_eq!(Cookies::for_address(&http).name(SESSION_COOKIE), "zitadel-session");
+        assert_eq!(
+            Cookies::for_address(&http).name(SESSION_COOKIE),
+            "zitadel-session"
+        );
     }
 
     #[tokio::test]

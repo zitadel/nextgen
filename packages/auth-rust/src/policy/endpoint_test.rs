@@ -664,10 +664,8 @@ mod gate {
     #[tokio::test]
     async fn a_refusal_has_an_empty_body() {
         let world = gate_world();
-        for (caller, name, status) in [
-            (Caller::Nobody, "plain", 401),
-            (Caller::Ada, "scoped", 403),
-        ] {
+        for (caller, name, status) in [(Caller::Nobody, "plain", 401), (Caller::Ada, "scoped", 403)]
+        {
             let token = gate_token(&world, caller).await;
             let (got, _, text) = world
                 .request(

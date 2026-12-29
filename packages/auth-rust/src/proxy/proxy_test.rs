@@ -294,9 +294,7 @@ fn a_redirect_of_the_headers_alone_is_moved() {
         http::header::LOCATION,
         "https://evil.example/ui/login?a=1".parse().unwrap(),
     );
-    headers
-        .response(&mut moved, "/__nextgen/api/v1/x")
-        .unwrap();
+    headers.response(&mut moved, "/__nextgen/api/v1/x").unwrap();
     assert_eq!(moved[http::header::LOCATION], "/ui/login?a=1");
 }
 

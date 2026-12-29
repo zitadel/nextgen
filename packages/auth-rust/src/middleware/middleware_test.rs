@@ -931,7 +931,11 @@ async fn sets_the_cookie_once_guarded_or_not() {
 
         let cookies = response.headers().get_all(http::header::SET_COOKIE);
         assert_eq!(cookies.iter().count(), 1, "{guarded}");
-        assert_eq!(response.headers()["cache-control"], "private, no-store", "{guarded}");
+        assert_eq!(
+            response.headers()["cache-control"],
+            "private, no-store",
+            "{guarded}"
+        );
     }
 }
 

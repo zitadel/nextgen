@@ -715,7 +715,10 @@ mod a_visible_entry_still_asks {
         let world = world(todos, false, |b| b.visible_to_everyone(true));
         let (status, text) = world.send(None, list()).await;
         assert_eq!(status, 200, "{text}");
-        assert!(!names(&text, "tools").contains(&"mapped".to_owned()), "{text}");
+        assert!(
+            !names(&text, "tools").contains(&"mapped".to_owned()),
+            "{text}"
+        );
     }
 
     #[tokio::test]
