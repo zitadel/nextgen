@@ -149,12 +149,15 @@ private func sharedEntries() throws -> FixtureServer {
     FixtureServer(tools: ruled(shared["visibility"]?["entries"]))
 }
 
-@Test private func SharedVisibilityVectors() async throws {
+@Test private func listsWithTheGateTo() async throws {
     for one in visibilityLists {
         let gate = try SharedGate(try sharedEntries()) { $0.visibleToEveryone = one["visibleToEveryone"]!.bool! }
         let names = try listed(try await gate.app.request("tools/list", [:], gate.claims(one["caller"])))
         #expect(names == one["names"]!.strings!.sorted(), "\(one.value.text())")
     }
+}
+
+@Test private func answersACallOfByWith() async throws {
     let gate = try SharedGate(try sharedEntries()) { $0.visibleToEveryone = true }
     for one in visibilityCalls {
         let status = try await gate.call(one["caller"], one["tool"])
@@ -162,14 +165,14 @@ private func sharedEntries() throws -> FixtureServer {
     }
 }
 
-@Test private func SharedMalformedVisibilityIsRefused() async throws {
+@Test private func answersTheBrokenRuleWith500() async throws {
     for one in visibilityMalformed {
         let gate = try SharedGate(FixtureServer(tools: [broken("broken", one.value)]))
         #expect(try await gate.call("ada", "broken") == 500, "\(one.value.text())")
     }
 }
 
-@Test private func SharedPolicyVisibilityVectors() async throws {
+@Test private func listsWithTheGateToACallerWithoutAToken() async throws {
     let policy = try #require(shared["policy"])
     var server = FixtureServer()
     for (name, one) in try #require(policy["entries"]?.object) {
@@ -329,7 +332,7 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
     }
 
     @Test(arguments: [false, true])
-    func listsEveryToolByTheGate(_ signedIn: Bool) async throws {
+    func lists(_ signedIn: Bool) async throws {
         let gate = try app { $0.visibleToEveryone = true }
         let claims: ZitadelJSON? = signedIn ? [:] : nil
         #expect(
@@ -348,14 +351,14 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
     }
 
     @Test(arguments: listMethods)
-    func letsOneEntryBeVisibleToEveryone(_ method: String, _ key: String) async throws {
+    func letsOneEntryOfBeVisibleToEveryone(_ method: String, _ key: String) async throws {
         let gate = try app(visibleServer())
         #expect(try listed(try await gate.request(method), key) == [shown("shown", method)])
         #expect(try listed(try await gate.request(method, [:], [:]), key) == [shown("shown", method)])
     }
 
     @Test(arguments: listMethods)
-    func letsOneEntryStayHiddenFromTheRest(_ method: String, _ key: String) async throws {
+    func letsOneEntryOfStayHiddenFromTheRest(_ method: String, _ key: String) async throws {
         let gate = try app(visibleServer()) { $0.visibleToEveryone = true }
         let found = try listed(try await gate.request(method), key)
         #expect(found.count == 2)
@@ -368,7 +371,7 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
             (false, nil, true, false),
             (false, nil, nil, false), (true, nil, false, false), (true, false, nil, false), (true, nil, nil, true),
         ] as [(Bool, Bool?, Bool?, Bool)])
-    func listsAResource(_ gate: Bool, _ own: Bool?, _ template: Bool?, _ expected: Bool) async throws {
+    func listsAResourceWithTheGateItsRuleAndItsTemplate(_ gate: Bool, _ own: Bool?, _ template: Bool?, _ expected: Bool) async throws {
         let built = try app(overlap(own, template)) { $0.visibleToEveryone = gate }
         let found = try listed(try await built.request("resources/list", [:], [:]), "uri")
         #expect(found == (expected ? ["note://one"] : []))
@@ -385,7 +388,7 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
         ("tools/call", "name", "shown"), ("prompts/get", "name", "shown"),
         ("resources/read", "uri", "note://shown"),
     ])
-    func neverLetsAnEntryRunBecauseItIsVisible(_ method: String, _ key: String, _ value: String) async throws {
+    func neverLetsRunBecauseTheEntryIsVisible(_ method: String, _ key: String, _ value: String) async throws {
         let gate = try app(visibleServer()) { $0.visibleToEveryone = true }
         let params = ZitadelJSON.object(ZitadelJSONObject([(key, .string(value))]))
         #expect(try await gate.request(method, params).status == 401)
@@ -398,7 +401,7 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
             ("a user without roles", [:], ["plain", "pub", "scoped"]),
             ("an admin", adminInTeam, ["admin", "owner_team", "plain", "pub", "scoped"]),
         ] as [(String, ZitadelJSON?, [String])])
-    func listsOnlyTheToolsThatTheCallerCanCall(_ name: String, _ claims: ZitadelJSON?, _ tools: [String])
+    func listsToOnlyTheToolsThatItCanCall(_ name: String, _ claims: ZitadelJSON?, _ tools: [String])
         async throws
     {
         #expect(try listed(try await app().request("tools/list", [:], claims)) == tools)
@@ -463,7 +466,7 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
         (#"{"jsonrpc":"2.0","id":77,"result":{"tools":"secret"}}"#, "application/json"),
         ("secret", "text/plain"),
     ])
-    func neverPassesItAsAList(_ answer: String, _ type: String) async throws {
+    func neverPassesAsAList(_ answer: String, _ type: String) async throws {
         let gate = try app(listAnswer(answer, type))
         let response = try await gate.request("tools/list", [:], [:], id: 77)
         #expect(!response.text.contains("secret"))
@@ -471,14 +474,14 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
     }
 }
 
-@Test private func ThePolicyFiltersLists() async throws {
+@Test private func listsOnlyWhatTheDecisionPointAllowsAndAsksNothingAboutArguments() async throws {
     let pdp = Pdp { _, questions in questions.map { ZitadelAnswer(allowed: $0.resource.id != "plain") } }
     let gate = try app { $0.decider = pdp }
     #expect(
         try listed(try await gate.request("tools/list", [:], [:])) == ["mapped", "pub", "pubmapped", "scoped"])
 }
 
-@Test private func AListWithoutAPolicyAnswerFails() async throws {
+@Test private func answersAListWithAnErrorWhenTheDecisionPointIsDown() async throws {
     struct Down: Error {}
     let pdp = Pdp { call, questions in
         if call > 1 { throw Down() }
@@ -520,7 +523,7 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
     }
 }
 
-@Test private func TheFirstRequestsAreFilteredToo() async throws {
+@Test private func filtersListsThatAreAskedForAtOnceOnAFreshStatefulGate() async throws {
     let gate = try app(stateful())
     let answers = try await withThrowingTaskGroup(of: String.self) { group in
         for id in [5, 6] {
@@ -537,7 +540,7 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
 
 @Suite private struct AtMost100PagesAreRead {
     @Test(arguments: [(101, 503), (100, 200)])
-    func hasRulesUpToTheLimit(_ count: Int, _ status: Int) async throws {
+    func hasNoRulesWhenTheServerHasMorePagesThanTheGateReads(_ count: Int, _ status: Int) async throws {
         let answer = try await app(pages(count)).call("t0", [:])
         #expect(answer.status == status, "\(answer.status) \(answer.text.prefix(300))")
     }
@@ -547,7 +550,7 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
     }
 }
 
-@Test private func ADenialDoesNotHideTheEntriesAfterIt() async throws {
+@Test private func listsTheEntriesAfterADeniedOne() async throws {
     // A decision point that stops at its first no must not hide what comes after.
     let pdp = Pdp { _, questions in
         let stop = questions.firstIndex { ["b", "d"].contains($0.resource.id) }
