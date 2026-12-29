@@ -112,6 +112,65 @@ public class MiddlewareTest
         Assert.NotNull(seen.Session);
     }
 
+    [Fact]
+    public async Task RefusesASessionOfAnotherUserBehindAResourceGuard()
+    {
+        var world = await World.StartAsync();
+        var request = await BesideATokenAsync(world, world.Cookie);
+        Assert.IsType<ZitadelProceed>(await Resource(world.Auth).DecideAsync(request, cancellationToken: TestContext.Current.CancellationToken));
+
+        var response = await world.Auth.Middleware().HandleAsync(request, (_, _, _) => Task.FromResult(Text("ran")), TestContext.Current.CancellationToken);
+
+        Assert.Equal(403, (int)response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesATokenOfAnotherUserBehindASessionWithoutAPrincipal()
+    {
+        var world = await World.StartAsync();
+        world.Issuer.Answers["/token"] = () => Stub.Json("""{"error":"invalid_grant"}""", 400);
+        var user = ZitadelFakes.User(world.Issuer.Clock) with
+        {
+            Tokens = new ZitadelTokenSet(ZitadelAccessToken.From("fake-access-token"))
+            {
+                ExpiresAt = world.Issuer.Clock.Now().AddSeconds(-61),
+                RefreshToken = ZitadelRefreshToken.From("r"),
+            },
+        };
+        var saved = await world.Auth.Sessions.SaveAsync(user);
+        var request = await BesideATokenAsync(world, string.Join("; ", saved.Select(c => c.Split(';')[0])));
+        ZitadelGuardResult? decided = null;
+
+        await world.Auth.Middleware().HandleAsync(request, async (r, c, t) =>
+        {
+            decided = await Resource(world.Auth).DecideAsync(r, c, t);
+            return Text("");
+        }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(403, Assert.IsType<ZitadelRefuse>(decided).Status);
+    }
+
+    [Fact]
+    public async Task DoesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards()
+    {
+        var world = await World.StartAsync();
+        var second = new ZitadelAuth(world.Issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, world.Issuer.Options());
+        var request = Get("/orders", ("cookie", world.Cookie));
+        var all = new ZitadelAllGuards(second.Guards.SignedOut("/home"), world.Auth.Guards.Login());
+        Assert.IsType<ZitadelProceed>(await all.DecideAsync(request, cancellationToken: TestContext.Current.CancellationToken));
+        ZitadelGuardContext? seen = null;
+
+        await second.Middleware().HandleAsync(request, (_, c, _) => { seen = c; return Task.FromResult(Text("")); }, TestContext.Current.CancellationToken);
+
+        Assert.Null(seen!.Principal);
+        Assert.Null(seen.Session);
+    }
+
+    private static IZitadelGuard Resource(ZitadelAuth auth) => auth.Resource(ZitadelResourceUrl.From("https://api.example.com")).Guard();
+
+    private static async Task<HttpRequestMessage> BesideATokenAsync(World world, string cookie) => Get("/", ("cookie", cookie),
+        ("authorization", $"Bearer {await world.Issuer.TokenAsync(new() { ["sub"] = "bob", ["aud"] = "https://api.example.com" })}"));
+
     // An application of the hosted mode behind the middleware, whose server answers each probe with the status.
     private sealed class Hosted
     {

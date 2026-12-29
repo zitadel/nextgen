@@ -42,6 +42,11 @@ public sealed class ZitadelSessionMiddleware(ZitadelSessions sessions, IZitadelD
         ZitadelPrincipal? principal = null;
         try { principal = !usable || dialect is null ? null : session?.Principal(dialect); }
         catch (ZitadelAuthException) { /* A session without a readable principal is no principal. */ }
+        if (!Guarding.Claim(request, principal, session))
+        {
+            var forbidden = ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing);
+            return (Guarding.Response(forbidden, request), null);
+        }
         return (null, new(principal, session));
     }
 
