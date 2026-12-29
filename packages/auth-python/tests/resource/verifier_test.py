@@ -268,3 +268,23 @@ def test_IntrospectionNeedsExpiryIssuerAndStart(changes: dict, ok: bool) -> None
     else:
         with pytest.raises(ZitadelAuthError):
             protected.verify(token)
+
+
+def test_IntrospectionKeepsAPositiveAnswerForTheGivenTime() -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    now = int(issuer.clock.now())
+    body = {
+        "active": True,
+        "iss": issuer.issuer,
+        "aud": [issuer.client_id],
+        "sub": "u",
+        "amr": ["pwd"],
+        "exp": now + 600,
+    }
+    issuer.answers["/introspect"] = lambda: Response(200, Headers(), json.dumps(body).encode())
+    remote = ZitadelRemoteVerifier(auth.token_client, cache_for_seconds=30)
+    want = ZitadelExpectation(issuer.issuer, (issuer.client_id,))
+    remote.verify(ZitadelAccessToken("opaque"), want)
+    remote.verify(ZitadelAccessToken("opaque"), want)
+    assert len([r for r in issuer.requests if r.url.endswith("/introspect")]) == 1
