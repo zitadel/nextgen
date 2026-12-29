@@ -23,8 +23,11 @@ import com.zitadel.auth.testkit.ZitadelFixedClock;
 import com.zitadel.auth.jose.ZitadelPublicKey;
 import com.zitadel.auth.jose.ZitadelThumbprint;
 import java.net.URI;
+import com.zitadel.auth.failure.ZitadelChallenge;
+import com.zitadel.auth.resource.ZitadelSentToken;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 class DpopTest {
@@ -456,6 +459,47 @@ class DpopTest {
         } catch (ZitadelAuthException e) {
             return e.serverError();
         }
+    }
+
+    @Test
+    void namesItsKeyAndAlgorithm() throws java.security.GeneralSecurityException {
+        var pair = TestKeys.ed25519();
+        var sender = new ZitadelDPoPSender(new ZitadelPemSigner(TestKeys.pem(pair), "EdDSA", null), clock);
+        var encoded = pair.getPublic().getEncoded();
+        var x = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(Arrays.copyOfRange(encoded, encoded.length - 32, encoded.length));
+        var canonical = "{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"" + x + "\"}";
+        var thumbprint = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+                java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertEquals(thumbprint, sender.thumbprint());
+        assertEquals("EdDSA", sender.algorithm());
+    }
+
+    @Test
+    void readsTheTokenOfARequest() {
+        Object[][] cases = {
+            {"Bearer a", "bearer", "a", false},
+            {"dpop a", "dpop", "a", false},
+            {"DPoP  a", "dpop", "a", false},
+            {"Basic a", "", null, false},
+            {"DPoP", "dpop", null, true},
+            {"DPoP a, b", "dpop", null, true},
+            {"Basic a, Bearer b", "bearer", null, true},
+        };
+        for (var c : cases) {
+            var request = ZitadelHttpRequest.get("https://a.example/").withHeader("authorization", (String) c[0]);
+            var sent = ZitadelSentToken.read(request);
+            assertEquals(c[1], sent.scheme(), (String) c[0]);
+            assertEquals(c[2], sent.token(), (String) c[0]);
+            assertEquals(c[3], sent.invalid(), (String) c[0]);
+        }
+    }
+
+    @Test
+    void offersBearerOnlyWithoutADPoPChecker() {
+        var base = ZitadelChallenge.builder().scheme("Bearer").error("invalid_token").build();
+        assertEquals(List.of(base), ZitadelBinding.challenges(base, "dpop", List.of()));
     }
 
     @Test
