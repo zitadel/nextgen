@@ -290,108 +290,81 @@ public class FailureTest
     }
     """)!.AsObject();
 
-    [Fact]
-    public void ErrorVectors()
+    public static TheoryData<int, string> ErrorRows => Support.Rows(ErrorsData["codes"]!.AsArray());
+
+    public static TheoryData<int> BuildRows() => Indexes(ChallengeData["build"]!.AsArray().Count);
+
+    public static TheoryData<int> ReadRows() => Indexes(ChallengeData["read"]!.AsArray().Count);
+
+    private static TheoryData<int> Indexes(int count)
     {
-        foreach (var (at, one) in ErrorsData["codes"]!.AsArray().Index())
-        {
-            var error = new ZitadelAuthException(one!["code"].Text());
-            Assert.Equal(one["temporary"]!.GetValue<bool>(), error.Temporary);
-            Assert.Equal(one["httpStatus"]!.GetValue<int>(), error.HttpStatus);
-        }
+        var data = new TheoryData<int>();
+        for (var index = 0; index < count; index++) data.Add(index);
+        return data;
+    }
+
+    public static TheoryData<string> TemporaryCodes => ["credential_failed", "server_unavailable", "store_unavailable", "try_again"];
+
+    public static TheoryData<string, int, bool> StatusRows => new()
+    {
+        { "callback_invalid", 400, false }, { "token_expired", 401, false }, { "permission_missing", 403, false },
+        { "config_invalid", 500, false }, { "server_refused", 502, false }, { "try_again", 503, true },
+        { "proof_limit_reached", 429, true }, { "store_unavailable", 503, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(ErrorRows))]
+    public void ErrorVectors(int index, string name)
+    {
+        var one = ErrorsData["codes"]!.AsArray()[index]!;
+        var error = new ZitadelAuthException(one["code"].Text());
+        Assert.Equal(one["temporary"]!.GetValue<bool>(), error.Temporary);
+        Assert.Equal(one["httpStatus"]!.GetValue<int>(), error.HttpStatus);
     }
 
     [Fact]
-    public void ChallengeVectors()
-    {
-        var file = ChallengeData;
-        foreach (var (at, one) in file["build"]!.AsArray().Index())
-        {
-            var fields = one!["challenge"]!.AsObject();
-            string? Get(string name) => fields[name]?.ToString();
-            IReadOnlyList<string>? List(string name) => fields[name] switch
-            {
-                JsonArray a => [.. a.Select(v => v.Text())],
-                JsonValue v => v.ToString().Split(' '),
-                _ => null,
-            };
-            var challenge = new ZitadelChallenge
-            {
-                Scheme = Get("scheme") ?? "Bearer",
-                Realm = Get("realm"),
-                Error = Get("error"),
-                ErrorDescription = Get("errorDescription") ?? Get("error_description"),
-                Scope = List("scope"),
-                AcrValues = List("acrValues") ?? List("acr_values"),
-                MaxAgeSeconds = long.TryParse(Get("maxAgeSeconds") ?? Get("maxAge") ?? Get("max_age"), out var age) ? age : null,
-                ResourceMetadata = Get("resourceMetadata") ?? Get("resource_metadata"),
-                Algs = List("algs"),
-            };
-            if (one["header"] is { } header) Assert.Equal(header.Text(), challenge.ToString());
-        }
-        foreach (var (at, one) in file["read"]!.AsArray().Index())
-        {
-            var found = ZitadelChallenge.Parse(one!["headers"].Texts());
-            Assert.Equal(one["found"]!.GetValue<bool>(), found is not null);
-            if (found is null || one["challenge"] is not JsonObject want) { continue; }
-            foreach (var (name, value) in want)
-            {
-                var got = name.Replace("_", "").ToLowerInvariant() switch
-                {
-                    "scheme" => found.Scheme,
-                    "realm" => found.Realm,
-                    "error" => found.Error,
-                    "errordescription" => found.ErrorDescription,
-                    "scope" => string.Join(' ', found.Scope ?? []),
-                    "acrvalues" => string.Join(' ', found.AcrValues ?? []),
-                    "maxageseconds" or "maxage" => found.MaxAgeSeconds?.ToString(),
-                    "resourcemetadata" => found.ResourceMetadata,
-                    "algs" => string.Join(' ', found.Algs ?? []),
-                    _ => throw new InvalidOperationException(name),
-                };
-                var expected = value is JsonArray a ? string.Join(' ', a.Select(v => v.Text())) : value?.ToString();
-                Assert.Equal(expected, got);
-            }
-        }
-    }
-
-    [Fact]
-    public void ErrorMatchesCodeAndCause()
+    public void CarriesTheCodeTheDetailsAndTheCause()
     {
         var cause = new InvalidOperationException("x");
         var error = new ZitadelAuthException("config_invalid", "issuer", cause);
         Assert.Equal(("issuer", "config_invalid (issuer)", false), (error.Field, error.Message, error.Temporary));
         Assert.Same(cause, error.InnerException);
+    }
+
+    [Fact]
+    public void IsRecognizedByCode()
+    {
         var token = new ZitadelAuthException("token_invalid");
         Assert.True(ZitadelAuthException.Is(token, "token_invalid"));
         Assert.False(ZitadelAuthException.Is(token, "token_expired"));
-        Assert.False(ZitadelAuthException.Is(cause, "token_invalid"));
+        Assert.False(ZitadelAuthException.Is(new InvalidOperationException("x"), "token_invalid"));
     }
 
     [Fact]
-    public void ErrorMessageHidesServerDescription() =>
+    public void NeverPutsTheServerDescriptionIntoTheMessage() =>
         Assert.DoesNotContain("s3cret", new ZitadelAuthException("server_refused", serverDescription: "s3cret").Message, StringComparison.Ordinal);
 
     [Fact]
-    public void Codes()
+    public void ListsTheTwentyCodesOfTheContract()
     {
         var codes = typeof(ZitadelErrorCode).GetFields().Select(f => (string)f.GetRawConstantValue()!).Distinct().ToList();
         Assert.Equal(21, codes.Count);
-        foreach (var code in new[] { "credential_failed", "server_unavailable", "store_unavailable", "try_again" })
-            Assert.True(new ZitadelAuthException(code).Temporary);
-        foreach (var (code, status, temporary) in new[]
-        {
-            ("callback_invalid", 400, false), ("token_expired", 401, false), ("permission_missing", 403, false),
-            ("config_invalid", 500, false), ("server_refused", 502, false), ("try_again", 503, true), ("proof_limit_reached", 429, true), ("store_unavailable", 503, true),
-        })
-        {
-            var error = new ZitadelAuthException(code);
-            Assert.Equal((status, temporary), (error.HttpStatus, error.Temporary));
-        }
+    }
+
+    [Theory]
+    [MemberData(nameof(TemporaryCodes))]
+    public void MarksAsTemporary(string code) => Assert.True(new ZitadelAuthException(code).Temporary);
+
+    [Theory]
+    [MemberData(nameof(StatusRows))]
+    public void GivesTheStatus(string code, int status, bool temporary)
+    {
+        var error = new ZitadelAuthException(code);
+        Assert.Equal((status, temporary), (error.HttpStatus, error.Temporary));
     }
 
     [Fact]
-    public void CodesAreTheContractCodes()
+    public void HasTheSameCodes()
     {
         var codes = typeof(ZitadelErrorCode).GetFields().Select(f => (string)f.GetRawConstantValue()!).Order();
         var contract = ErrorsData["codes"]!.AsArray().Select(one => one!["code"].Text()).Order();
@@ -399,7 +372,7 @@ public class FailureTest
     }
 
     [Fact]
-    public void CodeOf()
+    public void ReadsTheCodeOfAnErrorOfThisLibraryOnly()
     {
         Exception error = new ZitadelAuthException("login_refused");
         Assert.Equal("login_refused", (error as ZitadelAuthException)?.Code);
@@ -407,23 +380,37 @@ public class FailureTest
     }
 
     [Fact]
-    public async Task ProblemWrite()
+    public async Task WritesAProblemResponse()
     {
         using var response = new ZitadelProblem("Closed", 409).ToResponse();
         Assert.Equal((409, "application/problem+json"), ((int)response.StatusCode, response.Content.Headers.ContentType!.ToString()));
         Assert.Equal("""{"title":"Closed","status":409}""", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        foreach (var status in new[] { 200, 600 }) Support.Field("status", () => new ZitadelProblem("x", status));
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(600)]
+    public void RefusesTheStatus(int status) => Support.Field("status", () => new ZitadelProblem("x", status));
+
+    [Fact]
+    public void WritesTheExtensionsWhichCannotReplaceAMember()
+    {
         var extended = new ZitadelProblem("Closed", 409, extensions: new Dictionary<string, object?> { ["status"] = 200, ["order"] = "1" }).ToJson();
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"title":"Closed","status":409,"order":"1"}"""), JsonNode.Parse(extended)), extended);
     }
 
     [Fact]
-    public void ChallengeRoundTrip()
+    public void ReadsWhatItWrites()
     {
         var made = new ZitadelChallenge { Error = "insufficient_scope", Scope = ["a"], Realm = "x \"y\"" };
         var read = ZitadelChallenge.Parse(made.ToString())!;
         Assert.Equal((made.Error, made.Realm, "a"), (read.Error, read.Realm, read.Scope!.Single()));
-        made = new()
+    }
+
+    [Fact]
+    public void ReadsEveryMemberThatItWrites()
+    {
+        var made = new ZitadelChallenge
         {
             Error = "insufficient_user_authentication",
             ErrorDescription = "say \"hi\"",
@@ -436,30 +423,93 @@ public class FailureTest
     }
 
     [Fact]
-    public void ChallengeCannotInjectHeaderLines()
+    public void CannotAddAHeaderLine() => Assert.Equal("Bearer error=\"ab\"", new ZitadelChallenge { Error = "a\r\nb" }.ToString());
+
+    [Fact]
+    public void CannotAddAHeaderLineThroughTheRealm()
     {
-        Assert.Equal("Bearer error=\"ab\"", new ZitadelChallenge { Error = "a\r\nb" }.ToString());
         var realm = new ZitadelChallenge { Realm = "a\r\nX: y" }.ToString();
         Assert.DoesNotContain('\r', realm);
         Assert.DoesNotContain('\n', realm);
     }
 
     [Fact]
-    public void ParseChallengeWithoutBearer()
+    public void ReadsOnlyABearerOrDPoPChallenge()
     {
         Assert.Equal(60, ZitadelChallenge.Parse("DPoP max_age=60")!.MaxAgeSeconds);
         Assert.Equal("Bearer", ZitadelChallenge.Parse("Basic x", "Bearer")!.ToString());
         Assert.Null(ZitadelChallenge.Parse("Basic x"));
-        foreach (var header in new[] { "Bearer " + new string('-', 200_000), "Bearer " + string.Concat(Enumerable.Repeat("a=\"\\", 50_000)) })
+    }
+
+    [Theory]
+    [InlineData("a run of dashes")]
+    [InlineData("quoted values that never end")]
+    public void ReadsQuickly(string name)
+    {
+        var header = name == "a run of dashes" ? "Bearer " + new string('-', 200_000) : "Bearer " + string.Concat(Enumerable.Repeat("a=\"\\", 50_000));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(ZitadelChallenge.Parse(header)?.Error);
+        Assert.True(clock.ElapsedMilliseconds < 1000);
+    }
+
+    [Theory]
+    [MemberData(nameof(BuildRows))]
+    public void BuildsChallenge(int index)
+    {
+        var one = ChallengeData["build"]!.AsArray()[index]!;
+        var fields = one["challenge"]!.AsObject();
+        string? Get(string name) => fields[name]?.ToString();
+        IReadOnlyList<string>? List(string name) => fields[name] switch
         {
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            Assert.Null(ZitadelChallenge.Parse(header)?.Error);
-            Assert.True(clock.ElapsedMilliseconds < 1000);
+            JsonArray a => [.. a.Select(v => v.Text())],
+            JsonValue v => v.ToString().Split(' '),
+            _ => null,
+        };
+        var challenge = new ZitadelChallenge
+        {
+            Scheme = Get("scheme") ?? "Bearer",
+            Realm = Get("realm"),
+            Error = Get("error"),
+            ErrorDescription = Get("errorDescription") ?? Get("error_description"),
+            Scope = List("scope"),
+            AcrValues = List("acrValues") ?? List("acr_values"),
+            MaxAgeSeconds = long.TryParse(Get("maxAgeSeconds") ?? Get("maxAge") ?? Get("max_age"), out var age) ? age : null,
+            ResourceMetadata = Get("resourceMetadata") ?? Get("resource_metadata"),
+            Algs = List("algs"),
+        };
+        if (one["header"] is { } header) Assert.Equal(header.Text(), challenge.ToString());
+    }
+
+    [Theory]
+    [MemberData(nameof(ReadRows))]
+    public void ReadsHeaders(int index)
+    {
+        var one = ChallengeData["read"]!.AsArray()[index]!;
+        var found = ZitadelChallenge.Parse(one["headers"].Texts());
+        Assert.Equal(one["found"]!.GetValue<bool>(), found is not null);
+        if (found is null || one["challenge"] is not JsonObject want) return;
+        foreach (var (name, value) in want)
+        {
+            var got = name.Replace("_", "").ToLowerInvariant() switch
+            {
+                "scheme" => found.Scheme,
+                "realm" => found.Realm,
+                "error" => found.Error,
+                "errordescription" => found.ErrorDescription,
+                "scope" => string.Join(' ', found.Scope ?? []),
+                "acrvalues" => string.Join(' ', found.AcrValues ?? []),
+                "maxageseconds" or "maxage" => found.MaxAgeSeconds?.ToString(),
+                "resourcemetadata" => found.ResourceMetadata,
+                "algs" => string.Join(' ', found.Algs ?? []),
+                _ => throw new InvalidOperationException(name),
+            };
+            var expected = value is JsonArray a ? string.Join(' ', a.Select(v => v.Text())) : value?.ToString();
+            Assert.Equal(expected, got);
         }
     }
 
     [Fact]
-    public void ADPoPChallengeNamesTheAlgorithms()
+    public void WritesThemAfterTheAddressOfTheMetadataAndReadsThemBack()
     {
         var header = new ZitadelChallenge { Scheme = "DPoP", ResourceMetadata = "https://a.example/m", Algs = ["ES256", "EdDSA"] }.ToString();
         Assert.Equal("DPoP resource_metadata=\"https://a.example/m\", algs=\"ES256 EdDSA\"", header);
