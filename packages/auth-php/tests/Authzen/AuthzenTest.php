@@ -159,7 +159,7 @@ final class AuthzenTest extends AuthTestCase
         new ZitadelAuthZenDecider($this->auth(), self::PDP)->evaluate([$this->question('a'), $this->question('b')]);
     }
 
-    public function testTakesAShortAnswerThatEndsWithANoOnlyForEvaluations(): void
+    public function testTakesAShortAnswerThatEndsWithANoOnlyForMcpCalls(): void
     {
         $this->issuer->answer(self::ALL, ['evaluations' => [['decision' => false]]]);
         $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP);
