@@ -54,13 +54,21 @@ impl ZitadelHttpClient for Faults {
 
 /// A logged-in user whose access token is due for a renewal.
 async fn expiring(change: impl FnOnce(ZitadelAuthBuilder) -> ZitadelAuthBuilder) -> (App, Faults) {
+    expiring_at("short", change).await
+}
+
+/// A logged-in user of `issuer`, whose access token is renewed as the clock of the test says.
+async fn expiring_at(
+    issuer: &str,
+    change: impl FnOnce(ZitadelAuthBuilder) -> ZitadelAuthBuilder,
+) -> (App, Faults) {
     let faults = Faults {
         inner: Arc::new(ZitadelReqwestClient::new().unwrap()),
         renewals: Arc::default(),
         mode: Arc::new(AtomicU8::new(WORKS)),
     };
     let transport = faults.clone();
-    let mut app = app_with("short", |builder| change(builder.http_client(transport))).await;
+    let mut app = app_with(issuer, |builder| change(builder.http_client(transport))).await;
     app.serve(Router::new().route("/orders", app.guarded()));
     assert_eq!(app.get("/orders").await.text().await.unwrap(), "ada");
     faults.renewals.store(0, Ordering::SeqCst);
@@ -120,7 +128,7 @@ async fn keeps_the_session_when_the_server_cannot_be_reached() {
     let clock = clock();
     let shared = clock.clone();
     let (app, faults) = expiring(|builder| builder.clock(shared)).await;
-    clock.advance(Duration::from_secs(280));
+    clock.advance(Duration::from_secs(10));
     faults.mode.store(DOWN, Ordering::SeqCst);
     assert_eq!(status(&app).await, 200);
 
@@ -142,7 +150,7 @@ async fn renews_a_token_that_is_due() {
 
 #[tokio::test]
 async fn keeps_a_token_that_is_not_due() {
-    let (app, faults) = expiring(|builder| builder).await;
+    let (app, faults) = expiring_at("zitadel", |builder| builder).await;
 
     assert_eq!(status(&app).await, 200);
     assert_eq!(faults.renewals.load(Ordering::SeqCst), 0);
@@ -167,7 +175,7 @@ async fn asks_to_try_again_in_the_minute_after_a_refused_token_expired() {
     let clock = clock();
     let shared = clock.clone();
     let (app, faults) = expiring(|builder| builder.clock(shared)).await;
-    clock.advance(Duration::from_secs(301));
+    clock.advance(Duration::from_secs(21));
     faults.mode.store(REFUSES, Ordering::SeqCst);
 
     assert_eq!(status(&app).await, 503);
