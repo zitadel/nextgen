@@ -253,7 +253,10 @@ that service. The field is a list for this reason.
 3. Which domain carries the default addresses, and are custom domains part of
    every plan?
 4. A deployment to `primary` needs a primary origin. Should a verified domain
-   count as one, so that a project with no app can deploy its login?
+   count as one, so that a project with no app can deploy its login? The
+   link target of a project ([ADR 081](081-customer-hosted-login-and-oidc-provider.md),
+   amendment of 2026-12-24) must also be on a primary origin, so a link cannot
+   open the hosted login yet.
 5. Changing the passkey domain of a project whose users have passkeys can lock
    out who has no other way to sign in. Should the server record the domain of
    each passkey, so that it can say how many are affected and let their owners
