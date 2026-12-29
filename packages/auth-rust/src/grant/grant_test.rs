@@ -134,7 +134,7 @@ mod send_refusals {
     }
 
     #[tokio::test]
-    async fn another_token_type() {
+    async fn refuses_the_tokens_of_another_type() {
         refused(json!({"access_token": "at", "token_type": "DPoP"})).await;
     }
 
@@ -144,12 +144,32 @@ mod send_refusals {
     }
 
     #[tokio::test]
-    async fn no_access_token() {
+    async fn refuses_the_tokens_without_an_access_token() {
         refused(json!({"token_type": "Bearer"})).await;
     }
 
     #[tokio::test]
-    async fn a_server_error_is_unavailable() {
+    async fn maps_the_answer_200() {
+        refused(json!({})).await;
+    }
+
+    #[tokio::test]
+    async fn maps_the_answer_400() {
+        let (client, _) = server(|_, _| {
+            (
+                400,
+                json!({"error": "invalid_client", "error_description": "secret"}),
+            )
+        });
+        let error = client
+            .send(&ZitadelServiceGrant::default())
+            .await
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "server_refused");
+    }
+
+    #[tokio::test]
+    async fn maps_the_answer_500() {
         let (client, _) = server(|_, _| (500, json!({})));
         let error = client
             .send(&ZitadelServiceGrant::default())
@@ -291,7 +311,7 @@ mod renew_once_for_parallel_callers {
     }
 
     #[tokio::test]
-    async fn one_call_serves_all_callers() {
+    async fn renews_once_for_twenty_parallel_callers() {
         let (renewer, calls) = counting();
 
         let jobs: Vec<_> = (0..20)
@@ -302,6 +322,7 @@ mod renew_once_for_parallel_callers {
             .collect();
         for job in jobs {
             let set = job.await.unwrap().unwrap();
+            assert_eq!(set.access_token.reveal(), "new");
             assert_eq!(set.refresh_token.unwrap().reveal(), "next");
             assert_eq!(set.expires_at, 1060);
         }
@@ -311,13 +332,16 @@ mod renew_once_for_parallel_callers {
 
     /// Other libraries read these values from a shared cache.
     #[tokio::test]
-    async fn a_late_call_is_served_from_the_cache() {
+    async fn renews_once_for_parallel_calls_and_keeps_the_result_for_late_ones() {
         let (renewer, calls) = counting();
-        renewer.renew(old()).await.unwrap();
 
+        let (first, second) = tokio::join!(renewer.renew(old()), renewer.renew(old()));
+        let first = first.unwrap();
+        let second = second.unwrap();
         let late = renewer.renew(old()).await.unwrap();
 
         assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(second.access_token.reveal(), first.access_token.reveal());
         assert_eq!(late.access_token.reveal(), "new");
     }
 
@@ -496,14 +520,14 @@ mod parameters {
     }
 
     #[tokio::test]
-    async fn an_assertion_grant_without_a_subject() {
+    async fn needs_a_signer_and_a_subject_for_an_assertion() {
         let error = assertion("").parameters().await.unwrap_err();
         assert_eq!(error.code().as_str(), "config_invalid");
     }
 }
 
 #[tokio::test]
-async fn renew_two_apis_with_one_use_refresh_tokens() {
+async fn renews_each_of_two_apis_once_for_twenty_callers() {
     let state = Arc::new(Mutex::new(("r0".to_owned(), 0)));
     let shared = Arc::clone(&state);
     let renewer = renewer(move |_, form| {
@@ -762,7 +786,7 @@ mod a_dpop_introspection_and_revocation {
     }
 
     #[tokio::test]
-    async fn tries_once_more_with_the_nonce_and_a_fresh_client_assertion() {
+    async fn tries_on_each_path_once_more_with_the_nonce_and_a_fresh_client_assertion() {
         for call in TOKEN_CALLS {
             let (client, seen) = recording(true, |_, proof| {
                 if claim(proof, "nonce").as_deref() == Some("n-1") {
@@ -788,7 +812,7 @@ mod a_dpop_introspection_and_revocation {
     }
 
     #[tokio::test]
-    async fn tries_each_path_only_once_more() {
+    async fn tries_on_each_path_only_once_more() {
         for call in TOKEN_CALLS {
             let (client, seen) = recording(true, |number, _| {
                 let error = json!({"error": "use_dpop_nonce"});
@@ -807,7 +831,7 @@ mod a_dpop_introspection_and_revocation {
     }
 
     #[tokio::test]
-    async fn asks_each_path_a_server_that_lists_no_algorithm() {
+    async fn asks_on_each_path_a_server_that_lists_no_algorithm() {
         for call in TOKEN_CALLS {
             let (client, seen) = recording(true, active);
 
@@ -833,35 +857,52 @@ mod a_dpop_introspection_and_revocation {
     }
 }
 
+fn bearer_answer(_: &str, _: &ZitadelJwt) -> (u16, Value, Option<&'static str>) {
+    (
+        200,
+        json!({"access_token": "at", "token_type": "Bearer"}),
+        None,
+    )
+}
+
 #[tokio::test]
-async fn a_dpop_client_never_takes_a_bearer_token() {
-    let bearer = |_: &str, _: &ZitadelJwt| {
-        (
-            200,
-            json!({"access_token": "at", "token_type": "Bearer"}),
-            None,
-        )
-    };
-    let refusal = async |client: ZitadelTokenClient| {
-        let sent = client.send(&ZitadelServiceGrant::default()).await;
-        sent.err().map(|e| e.code().as_str())
-    };
-    let (client, _) = dpop_client(&["ES256"], bearer);
-    assert_eq!(refusal(client).await, Some("proof_invalid"));
+async fn refuses_a_bearer_answer() {
+    let (client, _) = dpop_client(&["ES256"], bearer_answer);
+    let error = client
+        .send(&ZitadelServiceGrant::default())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code().as_str(), "proof_invalid");
+}
+
+#[tokio::test]
+async fn asks_no_server_that_lists_algorithms() {
     for algorithms in [&[] as &[&str], &["EdDSA"]] {
-        let (client, calls) = dpop_client(algorithms, bearer);
-        assert_eq!(
-            refusal(client).await,
-            Some("server_refused"),
-            "{algorithms:?}"
-        );
+        let (client, calls) = dpop_client(algorithms, bearer_answer);
+        let error = client
+            .send(&ZitadelServiceGrant::default())
+            .await
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "server_refused", "{algorithms:?}");
         assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
-    // A server that keeps asking for a nonce gets one retry.
+}
+
+#[tokio::test]
+async fn tries_a_server_that_keeps_asking_for_a_nonce_only_once_more() {
     let (client, calls) = dpop_client(&["ES256"], |_, _| {
         (400, json!({"error": "use_dpop_nonce"}), Some("n"))
     });
-    assert_eq!(refusal(client).await, Some("server_refused"));
+    let error = client
+        .send(&ZitadelServiceGrant::default())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code().as_str(), "server_refused");
+    assert!(matches!(
+        &error,
+        ZitadelAuthError::ServerRefused { server_error, .. }
+            if server_error.as_deref() == Some("use_dpop_nonce")
+    ));
     assert_eq!(calls.load(Ordering::SeqCst), 2);
 }
 
