@@ -212,6 +212,40 @@ mod ask_url {
     }
 
     #[tokio::test]
+    async fn refuses_another_user_a_changed_link_and_an_old_question() {
+        let it = Asking::new();
+        let address = it.link("{}").await;
+        let other = it.endpoint.url_answer(&page(&address, "eve")).await;
+        assert!(matches!(
+            other,
+            Err(ZitadelAuthError::PermissionMissing { .. })
+        ));
+        let changed = it
+            .endpoint
+            .url_answer(&page(&format!("{address}x"), "ada"))
+            .await;
+        assert!(matches!(changed, Err(ZitadelAuthError::CallbackInvalid)));
+        it.clock.advance(QUESTION_LIFE + Duration::from_secs(1));
+        let late = it.endpoint.url_answer(&page(&address, "ada")).await;
+        assert!(matches!(late, Err(ZitadelAuthError::CallbackInvalid)));
+    }
+
+    #[tokio::test]
+    async fn refuses_each_question() {
+        let it = Asking::new();
+        let mut long = question();
+        long.ttl = Duration::from_secs(3601);
+        for asked in [
+            ZitadelUrlQuestion::new("https://evil.example/x", "Connect."),
+            ZitadelUrlQuestion::new("//evil.example/x", "Connect."),
+            ZitadelUrlQuestion::new("/connect/google", ""),
+            long,
+        ] {
+            assert!(it.endpoint.ask_url(&call("{}"), asked).await.is_err());
+        }
+    }
+
+    #[tokio::test]
     async fn an_old_question_is_refused() {
         let it = Asking::new();
         let address = it.link("{}").await;
@@ -276,7 +310,7 @@ mod ask_consent {
     }
 
     #[tokio::test]
-    async fn refuses_a_link_that_leads_away() {
+    async fn refuses_the_link() {
         let clock = ZitadelFixedClock::at(1000);
         let endpoint = listed(&clock);
         for page in [
