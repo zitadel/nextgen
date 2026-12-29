@@ -120,9 +120,7 @@ mod fake_user_request {
 
     #[tokio::test]
     async fn gives_a_fake_user_a_session_and_a_token() {
-        let ada = ZitadelFakeUser::new("ada")
-            .role("admin", "t")
-            .scope("s");
+        let ada = ZitadelFakeUser::new("ada").role("admin", "t").scope("s");
         let session = session_of(&ada);
         assert_eq!(session.user_id.as_str(), "ada");
 

@@ -28,10 +28,16 @@ mod memory_token_store {
     #[tokio::test]
     async fn gives_a_value_once_and_not_after_its_life() {
         let (store, clock) = store();
-        store.put("a", value(), Some(Duration::from_secs(10))).await.unwrap();
+        store
+            .put("a", value(), Some(Duration::from_secs(10)))
+            .await
+            .unwrap();
         assert_eq!(store.take("a").await.unwrap(), Some(value()));
         assert_eq!(store.take("a").await.unwrap(), None);
-        store.put("b", value(), Some(Duration::from_secs(10))).await.unwrap();
+        store
+            .put("b", value(), Some(Duration::from_secs(10)))
+            .await
+            .unwrap();
         clock.advance(Duration::from_secs(10));
         assert_eq!(store.get("b").await.unwrap(), None);
     }

@@ -82,8 +82,22 @@ mod parts_have_defaults_and_a_decorator_sees_them {
         let config = ZitadelAuthConfig::new(issuer(), "app".parse().unwrap());
         let auth = ZitadelAuth::builder(config).build().unwrap();
         let parts = auth.parts();
-        assert!(parts.services.cache.add_if_absent("k", DEFAULT_TIMEOUT).await.unwrap());
-        assert!(parts.services.locker.lock("k", DEFAULT_TIMEOUT, DEFAULT_TIMEOUT).await.is_ok());
+        assert!(
+            parts
+                .services
+                .cache
+                .add_if_absent("k", DEFAULT_TIMEOUT)
+                .await
+                .unwrap()
+        );
+        assert!(
+            parts
+                .services
+                .locker
+                .lock("k", DEFAULT_TIMEOUT, DEFAULT_TIMEOUT)
+                .await
+                .is_ok()
+        );
         assert!(parts.credential.is_public());
         assert_ne!(parts.dialect.scopes(None, None, &[]).len(), 0);
     }
@@ -92,7 +106,10 @@ mod parts_have_defaults_and_a_decorator_sees_them {
     async fn uses_the_part_that_an_option_names() {
         let config = ZitadelAuthConfig::new(issuer(), "app".parse().unwrap());
         let secret = ZitadelSecretCredential::new(ZitadelSecret::new("x"));
-        let auth = ZitadelAuth::builder(config).credential(secret).build().unwrap();
+        let auth = ZitadelAuth::builder(config)
+            .credential(secret)
+            .build()
+            .unwrap();
         assert!(!auth.parts().credential.is_public());
     }
 }

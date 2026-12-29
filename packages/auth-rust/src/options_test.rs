@@ -74,7 +74,10 @@ fn builds_with_an_es256_key() {
 fn refuses_an_rs256_key() {
     let refused = |builder: ZitadelAuthBuilder| builder.build().err().map(|e| e.code());
     let rsa = crate::testkit::keys::signer("rsa");
-    assert_eq!(refused(builder().dpop(rsa)), Some(ZitadelErrorCode::ConfigInvalid));
+    assert_eq!(
+        refused(builder().dpop(rsa)),
+        Some(ZitadelErrorCode::ConfigInvalid)
+    );
 }
 
 #[test]

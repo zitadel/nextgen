@@ -872,7 +872,12 @@ mod discovery_documents_and_hosts {
         serve(&json!({"scoped": ruled(&json!({"scopes": ["todos:do"]}))}))
     }
 
-    async fn serves_its_metadata_with_the_scopes_of_the_rules(world: &World, kind: ZitadelMcpDocument, path: &str, says: &str) {
+    async fn serves_its_metadata_with_the_scopes_of_the_rules(
+        world: &World,
+        kind: ZitadelMcpDocument,
+        path: &str,
+        says: &str,
+    ) {
         let (status, _, text) = world.request("GET", path, None, &[], Vec::new()).await;
         assert_eq!(status, 200, "{path}: {text}");
         assert!(text.contains(says), "{path}: {text}");
@@ -1339,7 +1344,9 @@ impl Subscriber for Spans {
 mod a_span_carries_the_reason_of_a_refusal {
     use super::*;
 
-    async fn publishes_the_code_of_a_refused_call(token: impl FnOnce(String) -> Option<String>) -> Option<String> {
+    async fn publishes_the_code_of_a_refused_call(
+        token: impl FnOnce(String) -> Option<String>,
+    ) -> Option<String> {
         let world = serve(&json!({"strong": ruled(&json!({"login": {"mfa": true}}))}));
         let ada = world.token("ada").await;
         Spans::install();
