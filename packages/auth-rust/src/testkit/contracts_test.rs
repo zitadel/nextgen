@@ -440,10 +440,14 @@ mod broken_contracts {
         }
     }
 
-    #[tokio::test]
-    #[should_panic(expected = "one of 1000 parallel adds wins")]
-    async fn a_cache_that_adds_every_key_is_refused() {
-        test_cache(Arc::new(AddsEveryKey(ZitadelMemoryCache::default()))).await;
+    mod cache_contract {
+        use super::*;
+
+        #[tokio::test]
+        #[should_panic(expected = "one of 1000 parallel adds wins")]
+        async fn fails_for_an_implementation_that_breaks_a_rule() {
+            test_cache(Arc::new(AddsEveryKey(ZitadelMemoryCache::default()))).await;
+        }
     }
 
     /// A guard that lets every request through, without a caller.
@@ -461,10 +465,14 @@ mod broken_contracts {
         }
     }
 
-    #[tokio::test]
-    #[should_panic(expected = "passes without a caller")]
-    async fn a_guard_that_passes_without_a_caller_is_refused() {
-        test_guard(&PassesEverything).await;
+    mod guard_contract {
+        use super::*;
+
+        #[tokio::test]
+        #[should_panic(expected = "passes without a caller")]
+        async fn fails_for_an_implementation_that_breaks_a_rule() {
+            test_guard(&PassesEverything).await;
+        }
     }
 
     #[cfg(feature = "mcp")]

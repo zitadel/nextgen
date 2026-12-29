@@ -104,7 +104,7 @@ mod v4_principal {
         assert_eq!(p.actor.as_ref().map(ZitadelUserId::as_str), Some("boss"));
         assert!(p.has_role(&role("admin"), Some(&team("t2"))));
         assert!(!p.has_role(&role("admin"), Some(&team("t1"))));
-        assert!(!p.has_role(&role("admin"), None));
+        assert!(!p.has_role(&role("admin"), p.team.as_ref()));
         assert!(p.has_scope(&"b".parse().unwrap()));
     }
 

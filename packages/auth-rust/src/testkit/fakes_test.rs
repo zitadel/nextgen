@@ -128,7 +128,8 @@ mod fake_user_request {
 
         let issuer = ZitadelFakeIssuer::new(ZitadelFixedClock::at(1_800_000_000));
         let token = issuer.access_token(&ada, "a", 3600).await;
-        let claims = ZitadelJwt::parse(&token).unwrap().unverified_claims();
+        let jwt = ZitadelJwt::parse(&token).unwrap();
+        let claims = jwt.unverified_claims();
         assert_eq!(claims.string("sub"), Some("ada"));
         assert_eq!(claims.string("scope"), Some("s"));
     }

@@ -69,3 +69,18 @@ fn dpop_needs_a_key_that_it_can_use() {
 fn builds_with_an_es256_key() {
     assert_eq!(code(builder().dpop(ec_signer())), None);
 }
+
+#[test]
+fn refuses_an_rs256_key() {
+    let refused = |builder: ZitadelAuthBuilder| builder.build().err().map(|e| e.code());
+    let rsa = crate::testkit::keys::signer("rsa");
+    assert_eq!(refused(builder().dpop(rsa)), Some(ZitadelErrorCode::ConfigInvalid));
+}
+
+#[test]
+fn refuses_two_proofs() {
+    let refused = |builder: ZitadelAuthBuilder| builder.build().err().map(|e| e.code());
+    let sender = ZitadelDPoPSender::new(ec_signer()).unwrap();
+    let both = builder().dpop(ec_signer()).proof_sender(sender);
+    assert_eq!(refused(both), Some(ZitadelErrorCode::ConfigInvalid));
+}

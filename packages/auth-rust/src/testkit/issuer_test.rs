@@ -87,20 +87,6 @@ mod fake_issuer_signs_tokens {
 mod fake_issuer_serves {
     use super::*;
 
-    fn form(pairs: &[(&str, &str)]) -> Bytes {
-        let mut serializer = url::form_urlencoded::Serializer::new(String::new());
-        for (name, value) in pairs {
-            serializer.append_pair(name, value);
-        }
-        Bytes::from(serializer.finish())
-    }
-
-    fn post(path: &str, body: Bytes) -> http::Request<Bytes> {
-        http::Request::post(format!("{}{path}", ZitadelFakeIssuer::ISSUER))
-            .body(body)
-            .unwrap()
-    }
-
     #[tokio::test]
     async fn an_unknown_path_is_not_found() {
         let issuer = issuer(1_800_000_000);
@@ -160,13 +146,13 @@ mod transport_and_issuer {
 
     #[tokio::test]
     async fn does_not_accept_a_token_that_it_did_not_sign() {
-        let issuer = issuer(1_800_000_000);
+        let server = issuer(1_800_000_000);
         let stranger = issuer(1_800_000_000);
         let token = stranger
             .access_token(&ZitadelFakeUser::new("ada"), API, 3600)
             .await;
 
-        let response = issuer
+        let response = server
             .send(post("/introspect", form(&[("token", token.as_str())])))
             .await
             .unwrap();
