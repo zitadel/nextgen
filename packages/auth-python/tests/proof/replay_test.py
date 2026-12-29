@@ -5,14 +5,17 @@ from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.testkit.fakes import ZitadelFixedClock
 
 
-def test_ReplayGuard() -> None:
+def test_AcceptsAValueOnceForEachKind() -> None:
     clock = ZitadelFixedClock()
     guard = ZitadelReplayGuard(ZitadelMemoryCache(clock=clock))
-    assert guard.first("a", "v", 10) and not guard.first("a", "v", 10)
+    assert guard.first("a", "v", 10)
+    assert not guard.first("a", "v", 10)
     assert guard.first("b", "v", 10)
     clock.advance(10)
     assert guard.first("a", "v", 10)
 
+
+def test_FailsClosedWhenTheCacheFails() -> None:
     class Down:
         def add_if_absent(self, key: str, life: float) -> bool:
             raise OSError("down")
@@ -21,7 +24,7 @@ def test_ReplayGuard() -> None:
     assert code_of(lambda: broken.first("a", "v", 1)) == "store_unavailable"
 
 
-def test_ReplayGuard_refuses_a_new_value_of_an_owner_at_the_limit() -> None:
+def test_RefusesANewValueOfAnOwnerAtTheLimit() -> None:
     guard = ZitadelReplayGuard(ZitadelMemoryCache())
     quota = ZitadelQuota("alice", 1)
     assert guard.first("jti", "a", 60, quota)
@@ -29,7 +32,7 @@ def test_ReplayGuard_refuses_a_new_value_of_an_owner_at_the_limit() -> None:
     assert not guard.first("jti", "a", 60, quota)
 
 
-def test_ReplayGuard_fails_closed_on_an_answer_that_it_does_not_know() -> None:
+def test_FailsClosedOnAnAnswerThatItDoesNotKnow() -> None:
     class Odd(ZitadelMemoryCache):
         def add_within_limit(self, key: str, life: float, quota: ZitadelQuota):  # type: ignore[no-untyped-def, override]
             return True
@@ -39,7 +42,7 @@ def test_ReplayGuard_fails_closed_on_an_answer_that_it_does_not_know() -> None:
     assert code_of(lambda: guard.first("jti", "a", 60, quota)) == "store_unavailable"
 
 
-def test_ReplayGuard_fails_closed_when_the_cache_is_full() -> None:
+def test_FailsClosedWhenTheCacheIsFull() -> None:
     guard = ZitadelReplayGuard(ZitadelMemoryCache(max_entries=1))
     assert guard.first("jti", "a", 60)
     assert code_of(lambda: guard.first("jti", "b", 60)) == "store_unavailable"
