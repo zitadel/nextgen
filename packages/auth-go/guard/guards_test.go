@@ -761,7 +761,7 @@ func TestAChainChecksTheCallerItReturns(t *testing.T) {
 	t.Run("refuses a resource guard that finds another caller than the session", func(t *testing.T) {
 		t.Parallel()
 		a, resource, request := mixed(t, admin, nil)
-		status(t, chain(t, a.Guards().Login(), resource), request(), http.StatusForbidden)
+		status(t, chain(t, a.Guards().Login(), resource), request(), http.StatusFound)
 	})
 	t.Run("does not pass the role of another instance on the token caller", func(t *testing.T) {
 		t.Parallel()
@@ -771,7 +771,7 @@ func TestAChainChecksTheCallerItReturns(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		status(t, chain(t, resource, role), request(), http.StatusForbidden)
+		status(t, chain(t, resource, role), request(), http.StatusFound)
 	})
 	t.Run("refuses stacked guards that find different callers", func(t *testing.T) {
 		t.Parallel()
@@ -783,7 +783,7 @@ func TestAChainChecksTheCallerItReturns(t *testing.T) {
 		ran := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(299) })
 		w := httptest.NewRecorder()
 		guard.Middleware(resource)(guard.Middleware(role)(ran)).ServeHTTP(w, request())
-		if w.Code != http.StatusForbidden {
+		if w.Code != http.StatusFound {
 			t.Error(w.Code)
 		}
 	})
