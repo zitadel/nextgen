@@ -236,6 +236,10 @@ public class GuardTest
     }
 
     [Fact]
+    public void ReadsTheTokenOfALowerCaseScheme() =>
+        Assert.Equal("abc", Guarding.BearerToken(Support.Get("/", ("authorization", "bearer abc")))!.Reveal());
+
+    [Fact]
     public void CookiesAreSecureExceptOnTheOwnMachine()
     {
         var away = new HttpRequestMessage(HttpMethod.Get, "http://app.example.com/");
@@ -290,6 +294,22 @@ public class GuardTest
     {
         var proceed = new ZitadelProceed(Headers: new Dictionary<string, string> { ["dpop-nonce"] = "n" });
         Assert.Equal("n", proceed.Headers!["dpop-nonce"]);
+    }
+
+    [Fact]
+    public void ARefusalBelowFourHundredWritesAServerError() =>
+        Assert.Equal(500, (int)Guarding.Response(ZitadelRefuse.Of(200, ZitadelErrorCode.PermissionMissing), Support.Get("/orders")).StatusCode);
+
+    [Fact]
+    public void AProblemRefusalWritesItsStatus() =>
+        Assert.Equal(503, (int)Guarding.Response(ZitadelRefuse.Of(503, ZitadelErrorCode.TryAgain, problemDetails: true), Support.Get("/orders")).StatusCode);
+
+    [Fact]
+    public void WritesEachChallengeOfARefusal()
+    {
+        var challenges = new[] { new ZitadelChallenge(), new ZitadelChallenge { Scheme = "DPoP" } };
+        var response = Guarding.Response(ZitadelRefuse.Of(401, ZitadelErrorCode.LoginRequired, challenges), Support.Get("/orders"));
+        Assert.Equal(["Bearer", "DPoP"], response.Headers.NonValidated["www-authenticate"].ToArray());
     }
 
     [Fact]
