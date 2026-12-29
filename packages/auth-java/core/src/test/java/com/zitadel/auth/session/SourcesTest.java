@@ -162,6 +162,38 @@ class SourcesTest {
     }
 
     @Test
+    void splitsALargeSessionAndClearsUnusedChunks() {
+        var source = cookies();
+        var big = login(clock, "r").toBuilder().claims(Map.of("x", "a".repeat(6000))).build();
+        var loaded = source.load(request(source.save(big)));
+        var small = source.save(loaded.toBuilder().claims(Map.of()).build());
+        assertEquals(3, small.stream().filter(one -> one.contains("Max-Age=0")).count());
+    }
+
+    @Test
+    void deletesTheRecordAtTheEnd() {
+        var store = new ZitadelMemoryStore();
+        var source = new ZitadelStoredSession(store, sealer(), LIFETIME, clock, true);
+        var session = login(clock, "r");
+        source.save(session);
+        source.end(session);
+        assertNull(store.read(ZitadelSessionId.of("s1")));
+    }
+
+    @Test
+    void offersTheIndexOfItsStore() {
+        var store = new ZitadelMemoryStore();
+        assertSame(store, new ZitadelStoredSession(store, sealer(), LIFETIME, clock, true).index());
+    }
+
+    @Test
+    void isACookieOfTheBrowserSessionWithoutAnEnd() {
+        var endless = LIVE.replace("\"expires_at\":\"2100-01-01T00:00:00Z\",", "");
+        var opened = hosted(200, endless).probe(holding(SHARED + "=tok"));
+        assertEquals(List.of(OWN + "=tok; Path=/; HttpOnly; SameSite=Lax; Secure"), opened.cookies());
+    }
+
+    @Test
     void cookieChunksAndLimit() {
         var source = cookies();
         var big = login(clock, "r").toBuilder().claims(Map.of("x", "a".repeat(9000))).build();
@@ -193,6 +225,7 @@ class SourcesTest {
         var store = new ZitadelMemoryStore();
         var source = new ZitadelStoredSession(store, sealer(), LIFETIME, clock, true);
         var cookies = source.save(login(clock, "r"));
+        assertTrue(cookies.get(0).length() < 200, "the cookie holds only the ID");
         assertFalse(store.read(ZitadelSessionId.of("s1")).data().contains("access-old"), "the store sees the token");
         var loaded = source.load(request(cookies));
         assertNotNull(loaded);
