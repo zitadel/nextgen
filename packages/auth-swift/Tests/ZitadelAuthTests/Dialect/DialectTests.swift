@@ -166,7 +166,7 @@ import ZitadelAuthTestKit
 
 private func object(_ json: String) throws -> ZitadelClaims { try #require(try ZitadelJSON.parse(json).object) }
 
-@Test private func V4Principal() throws {
+@Test private func ReadsRolesWithTheirOrganizations() throws {
     let principal = try ZitadelV4Dialect().principal(
         object(
             #"{"sub":"u","auth_time":10,"scope":"a b","act":{"sub":"boss"},"urn:zitadel:iam:user:resourceowner:id":"t1","urn:zitadel:iam:org:project:roles":{"admin":{"t2":"x"}}}"#
@@ -178,28 +178,38 @@ private func object(_ json: String) throws -> ZitadelClaims { try #require(try Z
     #expect(principal.hasScope(try ZitadelScope("b")))
     #expect(!principal.holds(admin))
     #expect(principal.withTeam(try ZitadelTeamId("t2")).holds(admin))
-    let other = try ZitadelV4Dialect().principal(
+}
+
+@Test private func ReadsNoRoleOfAnotherProjectAndKeepsTheTokenOutOfTheJSON() throws {
+    let principal = try ZitadelV4Dialect().principal(
         object(#"{"sub":"u","urn:zitadel:iam:org:project:999:roles":{"owner":{"t1":"x"}}}"#),
         token: ZitadelAccessToken("secret-token"))
-    #expect(!other.hasRole(try ZitadelRole("owner")))
+    #expect(!principal.hasRole(try ZitadelRole("owner")))
     var dumped = ""
-    dump(other, to: &dumped)
-    #expect(!"\(other) \(dumped)".contains("secret-token"))
+    dump(principal, to: &dumped)
+    #expect(!"\(principal) \(dumped)".contains("secret-token"))
 }
 
 private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     try ZitadelV4Dialect().principal(object(json), token: nil).kind
 }
 
-@Test private func ServiceIsNeverTakenForAUser() throws {
+@Test private func KnowsAServiceTokenAndRefusesATokenWithoutASubject() throws {
     #expect(try kind(#"{"sub":"s","client_id":"s"}"#) == .service)
     let error = #expect(throws: ZitadelAuthError.self) { _ = try kind("{}") }
     #expect(error?.code == .tokenInvalid)
-    #expect(try kind(#"{"sub":"job","client_id":"job","auth_time":1}"#) == .service)
-    #expect(try kind(#"{"sub":"123","client_id":"job"}"#) == .service)
 }
 
-@Test private func Scopes() throws {
+private let serviceClaims: [String] = [
+    #"{"sub":"job","client_id":"job","auth_time":1}"#,
+    #"{"sub":"123","client_id":"job"}"#,
+]
+
+@Test(arguments: serviceClaims) private func TakesClaimsForAService(_ json: String) throws {
+    #expect(try kind(json) == .service)
+}
+
+@Test private func BuildsTheScopesOfATeamAProviderAndAProject() throws {
     let team = try ZitadelTeamId("t")
     let scopes = ZitadelV4Dialect().scopes(
         team: team, idpHint: try ZitadelIdpId("i"), projects: [try ZitadelProjectId("p")]
@@ -208,10 +218,13 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     #expect(scopes.contains("urn:zitadel:iam:org:id:t"))
     #expect(scopes.contains("urn:zitadel:iam:org:idp:id:i"))
     #expect(scopes.contains("urn:zitadel:iam:org:project:id:p:aud"))
+}
+
+@Test private func AddsNoScopeOnV5WithoutATeam() {
     #expect(ZitadelV5Dialect().scopes(team: nil, idpHint: nil, projects: []).isEmpty)
 }
 
-@Test private func V5Principal() throws {
+@Test private func UsesTeamClaimsAndScopes() throws {
     let team = try ZitadelTeamId("t")
     #expect(ZitadelV5Dialect().scopes(team: team, idpHint: nil, projects: []).map(\.value) == ["team:t"])
     let principal = try ZitadelV5Dialect().principal(
@@ -219,40 +232,56 @@ private func kind(_ json: String) throws -> ZitadelPrincipalKind {
     #expect(principal.hasRole(try ZitadelRole("r"), team: team))
 }
 
-@Test private func Expectation() async throws {
+@Test private func NeedsAnIssuerAndAnAudience() throws {
     let issuer = try ZitadelIssuer("https://i.example")
     #expect(throws: ZitadelAuthError.self) { try ZitadelExpectation(issuer: issuer, audiences: []).check() }
     try ZitadelExpectation(issuer: issuer, audiences: [ZitadelAudience("a")]).check()
+}
+
+private let expectationCases: [(String, Bool)] = [
+    (#"{"iss":"i","aud":"a"}"#, true), (#"{"iss":"i","aud":["x","a"]}"#, true),
+    (#"{"iss":"i","aud":"a/"}"#, false), (#"{"iss":"i/","aud":"a"}"#, false), (#"{"iss":"i"}"#, false),
+]
+
+@Test(arguments: expectationCases) private func MatchesTheClaims(_ claims: String, _ accepted: Bool) async throws {
     let signer = zitadelFakeSigner()
     let jwt = ZitadelJwt()
-    let cases: [(String, Bool)] = [
-        (#"{"iss":"i","aud":"a"}"#, true), (#"{"iss":"i","aud":["x","a"]}"#, true),
-        (#"{"iss":"i","aud":"a/"}"#, false), (#"{"iss":"i/","aud":"a"}"#, false), (#"{"iss":"i"}"#, false),
-    ]
-    for (claims, accepted) in cases {
-        var found = try object(claims)
-        found["exp"] = ZitadelJSON(Int(Date().timeIntervalSince1970) + 60)
-        let token = try await jwt.sign(.object(found), signer: signer, header: ZitadelJSONObject())
-        let taken = await errorCode {
-            _ = try await jwt.verify(
-                token, keys: { _ in [try signer.publicKey()] },
-                expecting: ZitadelJwtExpectation(issuer: "i", audiences: ["a"]))
-        }
-        #expect((taken == nil) == accepted, "\(claims)")
+    var found = try object(claims)
+    found["exp"] = ZitadelJSON(Int(Date().timeIntervalSince1970) + 60)
+    let token = try await jwt.sign(.object(found), signer: signer, header: ZitadelJSONObject())
+    let taken = await errorCode {
+        _ = try await jwt.verify(
+            token, keys: { _ in [try signer.publicKey()] },
+            expecting: ZitadelJwtExpectation(issuer: "i", audiences: ["a"]))
     }
+    #expect((taken == nil) == accepted, "\(claims)")
 }
 
-@Test private func ASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience() throws {
-    #expect(try kind(#"{"sub":"1","client_id":"2","aud":["9","2","7"]}"#) == .user)
-    #expect(try kind(#"{"sub":"3","client_id":"job","aud":["7"]}"#) == .service)
-    #expect(try kind(#"{"sub":"1","client_id":"2"}"#) == .service)
-    #expect(try kind(#"{"sub":"job","client_id":"job","aud":["job"]}"#) == .service)
-    #expect(try kind(#"{"sub":"1","aud":["7"]}"#) == .service)
+private let signedV4Cases: [(String, String, ZitadelPrincipalKind)] = [
+    ("person", #"{"sub":"1","client_id":"2","aud":["9","2","7"]}"#, .user),
+    ("machine", #"{"sub":"3","client_id":"job","aud":["7"]}"#, .service),
+    ("no audience", #"{"sub":"1","client_id":"2"}"#, .service),
+    ("own name is the sub", #"{"sub":"job","client_id":"job","aud":["job"]}"#, .service),
+    ("no client_id, no login", #"{"sub":"1","aud":["7"]}"#, .service),
+]
+
+@Test(arguments: signedV4Cases) private func ReadsASignedV4Token(
+    _ name: String, _ json: String, _ expected: ZitadelPrincipalKind
+) throws {
+    #expect(try kind(json) == expected, "\(name)")
 }
 
-@Test private func AnIntrospectedMachineIsNotAUser() throws {
+private let introspectionCases: [(String, String, ZitadelPrincipalKind)] = [
+    ("a machine", #"{"sub":"3","client_id":"job","username":"job"}"#, .service),
+    ("a person", #"{"sub":"1","client_id":"2@shop","username":"ada"}"#, .user),
+    ("a session", #"{"sub":"1","client_id":"ada","username":"ada","sid":"s"}"#, .user),
+    ("a subject with a session", #"{"sub":"job","client_id":"job","sid":"s"}"#, .service),
+]
+
+@Test(arguments: introspectionCases) private func ReadsAnIntrospectedPrincipal(
+    _ name: String, _ json: String, _ expected: ZitadelPrincipalKind
+) throws {
     let login = #""amr":["pwd"],"auth_time":1700000000"#
-    #expect(try kind(#"{"sub":"3","client_id":"job","username":"job",\#(login)}"#) == .service)
-    #expect(try kind(#"{"sub":"1","client_id":"2@shop","username":"ada",\#(login)}"#) == .user)
-    #expect(try kind(#"{"sub":"1","client_id":"ada","username":"ada","sid":"s"}"#) == .user)
+    let claims = String(json.dropLast()) + "," + login + "}"
+    #expect(try kind(claims) == expected, "\(name)")
 }
