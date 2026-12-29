@@ -28,7 +28,7 @@ func sealer(t *testing.T, secrets ...credential.ZitadelSecret) credential.Zitade
 	return s
 }
 
-func TestSealerRotationAndPurpose(t *testing.T) {
+func TestOpensWhatItSealedAlsoAfterANewFirstSecret(t *testing.T) {
 	t.Parallel()
 	old := sealer(t, secret(t, "a"))
 	value, err := old.Seal("session", []byte("data"))
@@ -39,6 +39,16 @@ func TestSealerRotationAndPurpose(t *testing.T) {
 	if plain, err := rotated.Open("session", value); err != nil || string(plain) != "data" {
 		t.Fatal(err)
 	}
+}
+
+func TestRefusesAChangeAnotherPurposeAnotherSecretAndJunk(t *testing.T) {
+	t.Parallel()
+	old := sealer(t, secret(t, "a"))
+	value, err := old.Seal("session", []byte("data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated := sealer(t, secret(t, "b"), secret(t, "a"))
 	if _, err := rotated.Open("attempt", value); err == nil {
 		t.Error("opened for another purpose")
 	}
@@ -54,7 +64,7 @@ func TestSealerRotationAndPurpose(t *testing.T) {
 	}
 }
 
-func TestSealerNeedsLongSecrets(t *testing.T) {
+func TestRefusesTheSecrets(t *testing.T) {
 	t.Parallel()
 	short, _ := credential.NewSecret("short")
 	for _, list := range [][]credential.ZitadelSecret{nil, {short}} {
@@ -68,7 +78,7 @@ func TestSealerNeedsLongSecrets(t *testing.T) {
 }
 
 // The vectors are read by all four libraries.
-func TestOpenSharedVectors(t *testing.T) {
+func TestOpensTheValueSealedFor(t *testing.T) {
 	t.Parallel()
 	shared := struct{ Secret string }{
 		Secret: "0123456789abcdef0123456789abcdef",

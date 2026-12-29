@@ -12,7 +12,7 @@ import (
 	"go.zitadel.com/auth/failure"
 )
 
-func TestSecretsNeverPrint(t *testing.T) {
+func TestHidesTheValueOfOnEveryPath(t *testing.T) {
 	t.Parallel()
 	secret, err := credential.NewSecret("topsecret")
 	if err != nil {
@@ -46,13 +46,19 @@ func TestSecretsNeverPrint(t *testing.T) {
 	}
 }
 
-func TestEmptyValuesAreRefused(t *testing.T) {
+func TestRefusesAnEmptyValue(t *testing.T) {
 	t.Parallel()
-	_, a := credential.NewSecret("")
+	if _, err := credential.NewSecret(""); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error(err)
+	}
+}
+
+func TestRefusesEmptyTokens(t *testing.T) {
+	t.Parallel()
 	_, b := credential.NewRefreshToken("")
 	_, c := credential.NewIDToken("")
 	_, d := credential.NewAccessToken("")
-	for _, err := range []error{a, b, c, d} {
+	for _, err := range []error{b, c, d} {
 		if !errors.Is(err, failure.CodeConfigInvalid) {
 			t.Error(err)
 		}
