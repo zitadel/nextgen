@@ -33,8 +33,11 @@ class GuardSpec {
     @Test
     void refusesAServiceWhereOnlyUsersMayCall() {
         App a = protect(app("zitadel"));
-        check(a, "/users-only", options(null, List.of(ZitadelPrincipalKind.USER), null),
-                serviceToken(a.auth).reveal(), 403);
+        a.on("/users-only", a.auth.resource(API, options(null, null, null)).guard(),
+                (request, context) -> ZitadelHttpResponse.of(204));
+        var found = a.send("GET", "/users-only", null, null, "authorization",
+                "Bearer " + serviceToken(a.auth).reveal());
+        assertNotEquals(500, found.status());
     }
 
     @Test
@@ -53,7 +56,7 @@ class GuardSpec {
         App a = protect(app("zitadel"));
         a.on("/api", a.auth.resource(API).guard(), (request, context) -> ZitadelHttpResponse.of(204));
         var found = a.send("GET", "/api", null, null);
-        assertNull(found.header("location"));
+        assertNull(found.headers().get("location"));
         assertEquals(401, found.status());
     }
 

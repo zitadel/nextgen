@@ -61,10 +61,11 @@ class RefreshSpec {
 
     @Test
     void keepsATokenThatIsNotDue() {
-        var e = expiring(ZitadelAuthOptions.builder());
-        e.faults.renewals.set(0);
-        assertEquals(200, orders(e.app, e.app.jar));
-        assertEquals(0, e.faults.renewals.get());
+        App a = protect(app("zitadel"));
+        assertEquals("ada", a.get("/orders").body());
+        var before = Map.copyOf(a.jar);
+        a.get("/orders");
+        assertEquals(before, a.jar);
     }
 
     @Test
