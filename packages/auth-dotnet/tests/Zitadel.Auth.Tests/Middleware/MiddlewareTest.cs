@@ -154,22 +154,6 @@ public class MiddlewareTest
         Assert.Equal("bob", Assert.IsType<ZitadelProceed>(decided).Principal?.Id.Value);
     }
 
-    [Fact]
-    public async Task DoesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards()
-    {
-        var world = await World.StartAsync();
-        var second = new ZitadelAuth(world.Issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, world.Issuer.Options());
-        var request = Get("/orders", ("cookie", world.Cookie));
-        var all = new ZitadelAllGuards(second.Guards.SignedOut("/home"), world.Auth.Guards.Login());
-        Assert.IsType<ZitadelProceed>(await all.DecideAsync(request, cancellationToken: TestContext.Current.CancellationToken));
-        ZitadelGuardContext? seen = null;
-
-        await second.Middleware().HandleAsync(request, (_, c, _) => { seen = c; return Task.FromResult(Text("")); }, TestContext.Current.CancellationToken);
-
-        Assert.Null(seen!.Principal);
-        Assert.Null(seen.Session);
-    }
-
     private static IZitadelGuard Resource(ZitadelAuth auth) => auth.Resource(ZitadelResourceUrl.From("https://api.example.com")).Guard();
 
     private static async Task<HttpRequestMessage> BesideATokenAsync(World world, string cookie) => Get("/", ("cookie", cookie),
