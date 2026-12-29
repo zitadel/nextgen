@@ -3,9 +3,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use axum::Router;
-use zitadel_auth::failure::{Result, ZitadelAuthError};
-use zitadel_auth::session::{ZitadelMemoryStore, ZitadelUserSessionRecord, ZitadelUserSessionStore};
 use zitadel_auth::ZitadelSessionId;
+use zitadel_auth::failure::{Result, ZitadelAuthError};
+use zitadel_auth::session::{
+    ZitadelMemoryStore, ZitadelUserSessionRecord, ZitadelUserSessionStore,
+};
 
 use crate::fixture::{App, app_with};
 

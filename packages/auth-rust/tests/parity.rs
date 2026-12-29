@@ -280,7 +280,10 @@ fn source_text() -> String {
 
 #[test]
 fn the_hosted_proxy_is_under_the_shared_path() {
-    let path = shared()["routes"]["hostedProxy"].as_str().unwrap().to_owned();
+    let path = shared()["routes"]["hostedProxy"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     assert!(source_text().contains(&format!("\"{path}\"")));
 }
 

@@ -82,10 +82,7 @@ mod memory_cache_keeps_its_markers {
         let (cache, _) = cache();
         let cache = cache.max_entries(1);
         cache.add_if_absent("a", MINUTE).await.unwrap();
-        let full = cache
-            .put("b", Bytes::from("v"), MINUTE)
-            .await
-            .unwrap_err();
+        let full = cache.put("b", Bytes::from("v"), MINUTE).await.unwrap_err();
         assert_eq!(full.code(), ZitadelErrorCode::StoreUnavailable);
         assert!(!cache.add_if_absent("a", MINUTE).await.unwrap());
     }

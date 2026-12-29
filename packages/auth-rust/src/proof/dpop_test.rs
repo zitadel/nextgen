@@ -379,8 +379,14 @@ fn dot_segments_are_removed() {
 #[test]
 fn the_path_is_escaped_as_the_other_libraries_do() {
     for (htu, want) in [
-        ("https://a.example/%24%26%2B%3A%3D%40", "https://a.example/$&+:=@"),
-        ("https://a.example/!*'();,", "https://a.example/%21%2A%27%28%29%3B%2C"),
+        (
+            "https://a.example/%24%26%2B%3A%3D%40",
+            "https://a.example/$&+:=@",
+        ),
+        (
+            "https://a.example/!*'();,",
+            "https://a.example/%21%2A%27%28%29%3B%2C",
+        ),
         ("https://a.example/%ff%c3%A9", "https://a.example/%FF%C3%A9"),
     ] {
         assert_eq!(canonical_htu(htu).as_deref(), Some(want), "{htu}");
