@@ -21,5 +21,48 @@ class StoreTest {
             clock.advance(Duration.ofSeconds(10));
             assertNull(store.get("b"));
         }
+
+        private ZitadelMemoryTokenStore filled() {
+            var store = new ZitadelMemoryTokenStore();
+            store.put("bob", "other", "1", 60);
+            for (int i = 0; i < 100; i++) {
+                store.put("ada", "k" + i, "1", 60);
+            }
+            return store;
+        }
+
+        @Test
+        void dropsTheOldestRecordOfAUserAtTheLimitOfTheUser() {
+            var store = filled();
+            store.put("ada", "k100", "1", 60);
+            assertNull(store.get("k0"));
+            assertEquals("1", store.get("k1"));
+            assertEquals("1", store.get("other"));
+        }
+
+        @Test
+        void dropsNothingWhenARecordIsWrittenAgain() {
+            var store = filled();
+            store.put("ada", "k99", "2", 60);
+            assertEquals("1", store.get("k0"));
+        }
+
+        @Test
+        void freesThePlaceOfATakenRecord() {
+            var store = filled();
+            store.take("k50");
+            store.put("ada", "k100", "1", 60);
+            assertEquals("1", store.get("k0"));
+        }
+
+        @Test
+        void dropsTheOldestRecordAtTheTotalLimit() {
+            var store = new ZitadelMemoryTokenStore();
+            for (int i = 0; i <= 100_000; i++) {
+                store.put("k" + i, "1", 60);
+            }
+            assertNull(store.get("k0"));
+            assertEquals("1", store.get("k1"));
+        }
     }
 }
