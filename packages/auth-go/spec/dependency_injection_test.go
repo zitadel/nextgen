@@ -7,6 +7,7 @@ import (
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/metadata"
+	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/token"
 	"net/http"
 	"sync/atomic"
@@ -27,12 +28,42 @@ func (c cache) Get(ctx context.Context, key string) ([]byte, bool, error) {
 	return c.ZitadelCache.Get(ctx, key)
 }
 
-func TestTheCacheOfTheApplicationIsUsed(t *testing.T) {
+// renaming is a login hook that gives the session of the login another user.
+type renaming struct{}
+
+func (renaming) AfterLogin(_ context.Context, s session.ZitadelUserSession) (session.ZitadelUserSession, error) {
+	s.UserID = "grace"
+	return s, nil
+}
+
+// refusing is a login hook that refuses every login.
+type refusing struct{}
+
+func (refusing) AfterLogin(context.Context, session.ZitadelUserSession) (session.ZitadelUserSession, error) {
+	return session.ZitadelUserSession{}, &failure.ZitadelAuthError{Code: failure.CodeLoginRefused}
+}
+
+func TestUsesTheCacheAndTheLoginHookOfTheApplication(t *testing.T) {
 	t.Parallel()
 	var reads atomic.Int32
-	a := newApp(t, "zitadel", auth.WithCache(cache{port.NewMemoryCache(time.Now, port.DefaultMaxEntries), &reads}))
+	a := newApp(t, "zitadel",
+		auth.WithCache(cache{port.NewMemoryCache(time.Now, port.DefaultMaxEntries), &reads}),
+		auth.WithLoginHooks(renaming{}))
 	if err := a.auth.Ready(t.Context()); err != nil || reads.Load() == 0 {
 		t.Fatal(reads.Load(), err)
+	}
+	a.protect()
+	if _, body := a.get(t, "/orders"); body != "grace" {
+		t.Fatal(body)
+	}
+}
+
+func TestEndsALoginThatTheHookRefuses(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel", auth.WithLoginHooks(refusing{}))
+	a.protect()
+	if res, _ := a.get(t, "/orders"); res.StatusCode != http.StatusForbidden {
+		t.Fatal(res.StatusCode)
 	}
 }
 
