@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Zitadel\Auth\Credential\ZitadelPublicCredential;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Grant\ZitadelTokenClient;
+use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Port\ZitadelFileLocker;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
@@ -37,14 +38,17 @@ final class PartsTest extends AuthTestCase
         yield 'no post of a caller\'s own form' => [static function (self $t): void {
             self::assertNotContains('post', get_class_methods(ZitadelTokenClient::class));
         }];
-        yield 'the locker' => [static function (self $t): void {
-            self::assertInstanceOf(ZitadelFileLocker::class, (new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache))->services->locker);
+        yield 'fills every part with a default' => [static function (self $t): void {
+            $auth = new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache);
+            self::assertNotNull($auth->services->cache);
+            self::assertInstanceOf(ZitadelFileLocker::class, $auth->services->locker);
+            self::assertInstanceOf(ZitadelPublicCredential::class, $auth->credential);
+            self::assertInstanceOf(ZitadelV4Dialect::class, $auth->options->dialect);
         }];
-        yield 'the credential' => [static function (self $t): void {
-            self::assertInstanceOf(ZitadelPublicCredential::class, (new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache))->credential);
-        }];
-        yield 'the dialect' => [static function (self $t): void {
-            self::assertInstanceOf(ZitadelV4Dialect::class, (new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache))->options->dialect);
+        yield 'uses the part that an option names' => [static function (self $t): void {
+            $credential = new ZitadelPublicCredential(new ZitadelClientId('other'));
+            $auth = new ZitadelAuth($t->issuer->config(), $t->http(), $t->cache, new ZitadelAuthOptions(credential: $credential));
+            self::assertSame($credential, $auth->credential);
         }];
         yield 'no session source' => [static function (self $t): void {
             self::assertNull(new ZitadelAuthOptions()->sessionSource);
