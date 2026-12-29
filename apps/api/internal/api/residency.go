@@ -90,7 +90,7 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 		if err := h.placement.refuseAnonymous(ctx, residency); err != nil {
 			return nil, false, err
 		}
-		project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
+		project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults, requestedLinkTarget(req))
 		return project, false, err
 	}
 	var clientAddress string
@@ -103,7 +103,7 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 	}, answer, residency, teamID); err != nil {
 		return nil, false, err
 	}
-	project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
+	project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults, requestedLinkTarget(req))
 	if err != nil {
 		return nil, false, err
 	}

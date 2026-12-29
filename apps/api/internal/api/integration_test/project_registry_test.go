@@ -22,7 +22,7 @@ func TestTheRegistryFollowsAProject(t *testing.T) {
 	stmts := harness.EnsureServiceDB(t).Statements()
 	projects := harness.EnsureProjectService(t)
 
-	project, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	entry, err := stmts.GetProjectRegistryEntry(t.Context(), project.ID)
 	require.NoError(t, err)
@@ -45,7 +45,7 @@ func TestTheRegistryFollowsAProject(t *testing.T) {
 	platformID := harness.EnsurePlatformProject(t).ID
 	person := platformUser(t)
 	team := harness.CreatePersonalTeam(t, platformID, person)
-	owned, err := projects.CreateOwned(t.Context(), helpers.ProjectName(), nil, true, platformID, person, "")
+	owned, err := projects.CreateOwned(t.Context(), helpers.ProjectName(), nil, true, platformID, person, "", nil)
 	require.NoError(t, err)
 	entry, err = stmts.GetProjectRegistryEntry(t.Context(), owned.ID)
 	require.NoError(t, err)

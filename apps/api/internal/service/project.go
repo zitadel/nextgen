@@ -26,8 +26,10 @@ type ProjectService interface {
 	// Create generates a new project with server-minted secrets and persists it.
 	// If seedDefaults is true, server fallback schema and flow resources are
 	// created with the project for non-CLI creation paths.
+	// linkTarget, when not nil, is the link target the project starts with. It
+	// must start with a primary origin in origins.
 	// Returns the stored project including timestamps.
-	Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
+	Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, linkTarget *string) (*domain.Project, error)
 
 	// AddOrigin stores one origin pattern on the project (idempotent for the
 	// same pattern+kind; rejects kind conflicts).
@@ -51,7 +53,7 @@ type ProjectService interface {
 	// when, without teamID, the person has no active personal team there;
 	// with it, domain.ErrTeamNotFound (TeamNotHoldableMessage) or domain.ErrTeamAdminRequired
 	// (PlatformAccess.TeamToHold). Either way it creates nothing.
-	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID, teamID string) (*domain.Project, error)
+	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID, teamID string, linkTarget *string) (*domain.Project, error)
 
 	// Get retrieves a project by ID, with what opts asks for besides.
 	// Returns [database.NoRowFoundError] when no project with the given ID exists.
@@ -161,7 +163,7 @@ type projectService struct {
 
 var _ ProjectService = (*projectService)(nil)
 
-func (s *projectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (_ *domain.Project, err error) {
+func (s *projectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, linkTarget *string) (_ *domain.Project, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.Create")
 	defer end(&err)
 
@@ -172,10 +174,15 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
+	if linkTarget != nil {
+		if project.LinkTarget, err = domain.NewLinkTarget(*linkTarget, project.Origins); err != nil {
+			return nil, err
+		}
+	}
 	return s.create(ctx, project, seedDefaults, nil)
 }
 
-func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID, teamID string) (_ *domain.Project, err error) {
+func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID, teamID string, linkTarget *string) (_ *domain.Project, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.CreateOwned")
 	defer end(&err)
 
@@ -185,6 +192,11 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 	}
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
+	}
+	if linkTarget != nil {
+		if project.LinkTarget, err = domain.NewLinkTarget(*linkTarget, project.Origins); err != nil {
+			return nil, err
+		}
 	}
 	// Without a platform project nobody has a team to own it.
 	if platformProjectID == "" || userID == "" {
@@ -408,8 +420,9 @@ func emitProjectCreated(ctx context.Context, stmts EventStatements, project *dom
 		EntityType: "project",
 		EntityID:   project.ID,
 		Payload: domain.ProjectPayload{
-			Name:    project.Name,
-			Origins: project.Origins,
+			Name:       project.Name,
+			Origins:    project.Origins,
+			LinkTarget: (*string)(project.LinkTarget),
 		},
 	})
 }
@@ -525,6 +538,11 @@ type UpdateProjectRequest struct {
 	// pointer. Wire null is how an admin says "stop choosing", and that is a
 	// different instruction from saying nothing.
 	PasswordHashPolicy **domain.PasswordHashPolicy
+	// LinkTarget has the same three states as PasswordHashPolicy: absent,
+	// present, and present-but-nil, which removes the link target. A present
+	// value is the URL the caller sent: Update checks it against the project's
+	// origins before it is stored.
+	LinkTarget **string
 }
 
 func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
@@ -532,7 +550,7 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 		return domain.ErrProjectMissingID()
 	}
 
-	if req.Name == nil && req.PasswordHashPolicy == nil {
+	if req.Name == nil && req.PasswordHashPolicy == nil && req.LinkTarget == nil {
 		// Unchanged from when the name was the only field there was to patch: a
 		// body that names nothing to write is a bad request rather than a no-op,
 		// and it is the name it is missing.
@@ -544,6 +562,14 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 			return domain.ErrProjectNameInvalid()
 		}
 		req.Name = new(name)
+	}
+
+	// The server replaces the platform project's primary origin when its public
+	// base changes. A link target there would block that at start-up.
+	if req.ID == domain.PlatformProjectID && req.LinkTarget != nil && *req.LinkTarget != nil {
+		return domain.ErrProjectLinkTargetInvalid().
+			WithMessage("the platform project cannot have a link target").
+			WithDetails(domain.RequestInvalidFieldDetails{Field: "link_target"})
 	}
 
 	if req.PasswordHashPolicy != nil && *req.PasswordHashPolicy != nil {
@@ -569,6 +595,23 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 
 	project := &domain.Project{ID: req.ID}
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if req.LinkTarget != nil {
+			var target *domain.LinkTarget
+			if url := *req.LinkTarget; url != nil {
+				// RemoveOrigin takes the same lock, so the origin cannot be
+				// removed between this check and the write.
+				locked, err := tx.Statements().LockAndGetProject(ctx, req.ID)
+				if err != nil {
+					return err
+				}
+				if target, err = domain.NewLinkTarget(*url, locked.Origins); err != nil {
+					return err
+				}
+			}
+			if err := tx.Statements().SetProjectLinkTarget(ctx, req.ID, target); err != nil {
+				return err
+			}
+		}
 		if req.PasswordHashPolicy != nil {
 			if err := tx.Statements().SetProjectPasswordHashPolicy(ctx, req.ID, *req.PasswordHashPolicy); err != nil {
 				return err
@@ -589,7 +632,7 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 		if err := s.projectChanged(ctx, tx.Statements(), project); err != nil {
 			return err
 		}
-		return emitProjectUpdated(ctx, tx.Statements(), project.ID, updateProjectPayload(req))
+		return emitProjectUpdated(ctx, tx.Statements(), project.ID, updateProjectPayload(req, project.LinkTarget))
 	})
 	if err != nil {
 		return nil, s.mapUpdateError(err)
@@ -621,7 +664,9 @@ func emitProjectUpdated(ctx context.Context, stmts EventStatements, projectID st
 	})
 }
 
-func updateProjectPayload(req UpdateProjectRequest) domain.ProjectUpdatedPayload {
+// stored is the link target the project holds after the update: the payload
+// records the checked value, not the caller's input.
+func updateProjectPayload(req UpdateProjectRequest, stored *domain.LinkTarget) domain.ProjectUpdatedPayload {
 	payload := domain.ProjectUpdatedPayload{}
 	if req.Name != nil {
 		payload.Name = *req.Name
@@ -634,6 +679,13 @@ func updateProjectPayload(req UpdateProjectRequest) domain.ProjectUpdatedPayload
 			algorithm = string((*req.PasswordHashPolicy).Algorithm)
 		}
 		payload.PasswordHashAlgorithm = &algorithm
+	}
+	if req.LinkTarget != nil {
+		url := ""
+		if stored != nil {
+			url = string(*stored)
+		}
+		payload.LinkTarget = &url
 	}
 	return payload
 }

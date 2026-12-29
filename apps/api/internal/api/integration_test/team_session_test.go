@@ -26,7 +26,7 @@ import (
 func TestQueryTeamsSessionAuthorization(t *testing.T) {
 	t.Parallel()
 
-	home, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	home, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	userID, ownTeamID := harness.CreateUserOwnedByTeam(t, home.ID)
 	hiddenTeam, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -34,7 +34,7 @@ func TestQueryTeamsSessionAuthorization(t *testing.T) {
 		Name:      helpers.TeamName(),
 	})
 	require.NoError(t, err)
-	foreign, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	foreign, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	foreignTeam, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
 		ProjectID: foreign.ID,
@@ -206,7 +206,7 @@ func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 
 	session := sessionClientForUser(t, strangerID)
 
-	otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	_, foreignTeamID := harness.CreateUserOwnedByTeam(t, otherProject.ID)
 

@@ -35,17 +35,20 @@ func _LogFormatNoOp() {
 var _LogFormatValues = []LogFormat{LogFormatUnspecified, LogFormatDisabled, LogFormatText, LogFormatJSON, LogFormatGCP, LogFormatGCPErrorReporting}
 
 var _LogFormatNameToValueMap = map[string]LogFormat{
-	_LogFormatName[0:0]:        LogFormatUnspecified,
+	_LogFormatName[0:0]:   LogFormatUnspecified,
+	_LogFormatName[0:8]:   LogFormatDisabled,
+	_LogFormatName[8:12]:  LogFormatText,
+	_LogFormatName[12:16]: LogFormatJSON,
+	_LogFormatName[16:19]: LogFormatGCP,
+	_LogFormatName[19:38]: LogFormatGCPErrorReporting,
+}
+
+var _LogFormatLowerNameToValueMap = map[string]LogFormat{
 	_LogFormatLowerName[0:0]:   LogFormatUnspecified,
-	_LogFormatName[0:8]:        LogFormatDisabled,
 	_LogFormatLowerName[0:8]:   LogFormatDisabled,
-	_LogFormatName[8:12]:       LogFormatText,
 	_LogFormatLowerName[8:12]:  LogFormatText,
-	_LogFormatName[12:16]:      LogFormatJSON,
 	_LogFormatLowerName[12:16]: LogFormatJSON,
-	_LogFormatName[16:19]:      LogFormatGCP,
 	_LogFormatLowerName[16:19]: LogFormatGCP,
-	_LogFormatName[19:38]:      LogFormatGCPErrorReporting,
 	_LogFormatLowerName[19:38]: LogFormatGCPErrorReporting,
 }
 
@@ -65,7 +68,7 @@ func LogFormatString(s string) (LogFormat, error) {
 		return val, nil
 	}
 
-	if val, ok := _LogFormatNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _LogFormatLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to LogFormat values", s)

@@ -60,7 +60,7 @@ func TestRoleAssignmentCreateGetRevoke(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	claimProject(t, project.ID)
 
@@ -161,7 +161,7 @@ func TestRoleAssignmentCreateGetRevoke(t *testing.T) {
 	t.Run("foreign project secret is refused before any lookup", func(t *testing.T) {
 		t.Parallel()
 
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		foreign, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -259,7 +259,7 @@ func TestRoleAssignmentCreateGetRevoke(t *testing.T) {
 // own.
 func publishSchemaWithID(t *testing.T, id string) {
 	t.Helper()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	harness.CreateUserSchema(t, project, fmt.Sprintf(`{
 		"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -277,7 +277,7 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	claimProject(t, project.ID)
 
@@ -348,7 +348,7 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 		t.Parallel()
 		// Own project: sibling t.Parallel() creates on the shared project
 		// would otherwise make a global QueryRoleAssignments length assertion race.
-		isolated, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		isolated, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		claimProject(t, isolated.ID)
 		isolatedClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -562,7 +562,7 @@ func TestRoleAssignmentQuery(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -741,7 +741,7 @@ func TestRoleAssignmentQueryExpand(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	claimProject(t, project.ID)
 
@@ -992,7 +992,7 @@ func TestRoleAssignmentSessionCaller(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	claimProject(t, project.ID)
 

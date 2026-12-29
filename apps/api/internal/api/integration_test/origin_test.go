@@ -20,7 +20,7 @@ func TestOriginsAddRemove(t *testing.T) {
 	t.Parallel()
 
 	h := harness.EnsureTestServer(t)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(h.URL)

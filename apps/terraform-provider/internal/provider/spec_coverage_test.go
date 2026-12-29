@@ -42,8 +42,9 @@ var apiCoverage = map[string]operationCoverage{
 	"createProject": {
 		sends: []string{"name", "seed_defaults", "?residency"},
 		skips: map[string]string{
-			"origins": "zitadel_project_origin manages the origins",
-			"team_id": "the provider does not choose the owning team yet: a person's token gives the project to their personal team",
+			"origins":     "zitadel_project_origin manages the origins",
+			"team_id":     "the provider does not choose the owning team yet: a person's token gives the project to their personal team",
+			"link_target": "zitadel_project has no link target attribute",
 		},
 	},
 	"updateProject": {
@@ -52,6 +53,7 @@ var apiCoverage = map[string]operationCoverage{
 			"password_hash.params.time", "password_hash.params.memory", "password_hash.params.threads",
 			"password_hash.params.cost", "password_hash.params.rounds", "password_hash.params.hash",
 		},
+		skips: map[string]string{"link_target": "zitadel_project has no link target attribute"},
 	},
 	"getProject":          {},
 	"getMyPlatformUser":   {},

@@ -1,5 +1,5 @@
 -- +goose Up
--- See the postgres migration 000094_project_registry_unclaimed.sql.
+-- See the postgres migration 000095_project_registry_unclaimed.sql.
 
 -- +goose StatementBegin
 CREATE INDEX project_registry_unclaimed

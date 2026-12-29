@@ -37,19 +37,22 @@ func _ReleasePointerKindNoOp() {
 var _ReleasePointerKindValues = []ReleasePointerKind{ReleasePointerKindSchema, ReleasePointerKindFlowDefinition, ReleasePointerKindBranding, ReleasePointerKindIDP, ReleasePointerKindPolicy, ReleasePointerKindOauth, ReleasePointerKindApplication}
 
 var _ReleasePointerKindNameToValueMap = map[string]ReleasePointerKind{
-	_ReleasePointerKindName[0:6]:        ReleasePointerKindSchema,
+	_ReleasePointerKindName[0:6]:   ReleasePointerKindSchema,
+	_ReleasePointerKindName[6:21]:  ReleasePointerKindFlowDefinition,
+	_ReleasePointerKindName[21:29]: ReleasePointerKindBranding,
+	_ReleasePointerKindName[29:32]: ReleasePointerKindIDP,
+	_ReleasePointerKindName[32:38]: ReleasePointerKindPolicy,
+	_ReleasePointerKindName[38:43]: ReleasePointerKindOauth,
+	_ReleasePointerKindName[43:54]: ReleasePointerKindApplication,
+}
+
+var _ReleasePointerKindLowerNameToValueMap = map[string]ReleasePointerKind{
 	_ReleasePointerKindLowerName[0:6]:   ReleasePointerKindSchema,
-	_ReleasePointerKindName[6:21]:       ReleasePointerKindFlowDefinition,
 	_ReleasePointerKindLowerName[6:21]:  ReleasePointerKindFlowDefinition,
-	_ReleasePointerKindName[21:29]:      ReleasePointerKindBranding,
 	_ReleasePointerKindLowerName[21:29]: ReleasePointerKindBranding,
-	_ReleasePointerKindName[29:32]:      ReleasePointerKindIDP,
 	_ReleasePointerKindLowerName[29:32]: ReleasePointerKindIDP,
-	_ReleasePointerKindName[32:38]:      ReleasePointerKindPolicy,
 	_ReleasePointerKindLowerName[32:38]: ReleasePointerKindPolicy,
-	_ReleasePointerKindName[38:43]:      ReleasePointerKindOauth,
 	_ReleasePointerKindLowerName[38:43]: ReleasePointerKindOauth,
-	_ReleasePointerKindName[43:54]:      ReleasePointerKindApplication,
 	_ReleasePointerKindLowerName[43:54]: ReleasePointerKindApplication,
 }
 
@@ -70,7 +73,7 @@ func ReleasePointerKindString(s string) (ReleasePointerKind, error) {
 		return val, nil
 	}
 
-	if val, ok := _ReleasePointerKindNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _ReleasePointerKindLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to ReleasePointerKind values", s)

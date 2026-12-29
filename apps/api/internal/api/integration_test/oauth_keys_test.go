@@ -28,7 +28,7 @@ func TestOAuthJWKS(t *testing.T) {
 		t.Helper()
 		project, err := projects.Create(t.Context(), helpers.ProjectName(), []domain.Origin{
 			{Pattern: oauthAppOrigin, Kind: domain.OriginKindPrimary},
-		}, false)
+		}, false, nil)
 		require.NoError(t, err)
 		deployBundle(t, project.ID, service.BuildReleaseInput{
 			ProjectID: project.ID,

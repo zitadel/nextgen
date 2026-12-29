@@ -25,10 +25,10 @@ type stubProjectService struct {
 	owned *[3]string
 }
 
-func (s stubProjectService) Create(context.Context, string, []domain.Origin, bool) (*domain.Project, error) {
+func (s stubProjectService) Create(context.Context, string, []domain.Origin, bool, *string) (*domain.Project, error) {
 	return s.created, nil
 }
-func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, userID, teamID string) (*domain.Project, error) {
+func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, userID, teamID string, _ *string) (*domain.Project, error) {
 	if s.owned == nil {
 		return nil, domain.ErrInternal(nil).WithMessage("CreateOwned was not expected")
 	}
@@ -216,10 +216,6 @@ func TestCreateProject_ATeamWithoutAPersonIsRefused(t *testing.T) {
 	}
 }
 
-// TestProjectDetailResponseCarriesProjectResponse keeps the two project bodies
-// in step: every field projectResponse sets must reach projectDetailResponse
-// with the same value, so a field added to one cannot be left out of the
-// other. The fixture fills every field, which the first check enforces.
 func TestMyProjectResponseIsTheRegistryEntry(t *testing.T) {
 	now := time.Now()
 	entry := &domain.ProjectRegistryEntry{

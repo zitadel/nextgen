@@ -1,5 +1,5 @@
 -- +goose Up
--- See the postgres migration 000091_cell_enrollment.sql. Times are unix nanos
+-- See the postgres migration 000092_cell_enrollment.sql. Times are unix nanos
 -- set in Go.
 
 -- +goose StatementBegin

@@ -32,9 +32,12 @@ func _FlowOnSuccessNoOp() {
 var _FlowOnSuccessValues = []FlowOnSuccess{FlowOnSuccessCreateUser, FlowOnSuccessCreateUserWithSso}
 
 var _FlowOnSuccessNameToValueMap = map[string]FlowOnSuccess{
-	_FlowOnSuccessName[0:11]:       FlowOnSuccessCreateUser,
+	_FlowOnSuccessName[0:11]:  FlowOnSuccessCreateUser,
+	_FlowOnSuccessName[11:31]: FlowOnSuccessCreateUserWithSso,
+}
+
+var _FlowOnSuccessLowerNameToValueMap = map[string]FlowOnSuccess{
 	_FlowOnSuccessLowerName[0:11]:  FlowOnSuccessCreateUser,
-	_FlowOnSuccessName[11:31]:      FlowOnSuccessCreateUserWithSso,
 	_FlowOnSuccessLowerName[11:31]: FlowOnSuccessCreateUserWithSso,
 }
 
@@ -50,7 +53,7 @@ func FlowOnSuccessString(s string) (FlowOnSuccess, error) {
 		return val, nil
 	}
 
-	if val, ok := _FlowOnSuccessNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _FlowOnSuccessLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to FlowOnSuccess values", s)

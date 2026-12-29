@@ -55,6 +55,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		ProjectSecret: projectSecret,
 		PreviewSecret: previewSecret,
 		Origins:       domainOriginsToAPI(project.Origins),
+		LinkTarget:    linkTargetResponse(project),
 		CreatedAt:     project.CreatedAt,
 		TeamID:        optTeamID(project.OwningTeamID),
 		Claimed:       claimed,
@@ -79,14 +80,22 @@ func (h *Handler) createHere(ctx context.Context, req *api.CreateProjectRequest,
 	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
 	teamID := string(req.TeamID.Or(""))
 	if person, ok := projectCreator(ctx); ok {
-		project, err := h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person, teamID)
+		project, err := h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person, teamID, requestedLinkTarget(req))
 		return project, err == nil, err
 	}
 	if teamID != "" {
 		return nil, false, domain.ErrProjectTeamAnonymous()
 	}
-	project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
+	project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults, requestedLinkTarget(req))
 	return project, false, err
+}
+
+// requestedLinkTarget is the link target a create asks for, nil for none.
+func requestedLinkTarget(req *api.CreateProjectRequest) *string {
+	if url, ok := req.LinkTarget.Get(); ok {
+		return new(string(url))
+	}
+	return nil
 }
 
 // projectCreator is the person a request to create a project is made for: the
@@ -142,6 +151,13 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 			return nil, err
 		}
 		update.PasswordHashPolicy = &policy
+	}
+	if req.LinkTarget.IsSet() {
+		var target *string
+		if url, ok := req.LinkTarget.Get(); ok {
+			target = new(string(url))
+		}
+		update.LinkTarget = &target
 	}
 
 	project, err := h.projectService.Update(ctx, update)
@@ -410,6 +426,16 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 	return svcReq
 }
 
+func linkTargetResponse(project *domain.Project) api.OptNilLinkTarget {
+	target := project.LinkTarget
+	if target == nil {
+		var none api.OptNilLinkTarget
+		none.SetToNull()
+		return none
+	}
+	return api.NewOptNilLinkTarget(api.LinkTarget(*target))
+}
+
 // projectResponse is the project body getProject, updateProject and every
 // item of queryProjects answer with: the project as its cell holds it, with
 // no team, which is the platform's (ADR 104 §2).
@@ -419,6 +445,7 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
+		LinkTarget:   linkTargetResponse(project),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
@@ -454,7 +481,7 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
-		domain.ErrProjectPasswordHashInvalid().Code,
+		domain.ErrProjectPasswordHashInvalid().Code, domain.ErrProjectLinkTargetInvalid().Code,
 		domain.ErrProjectResidencyUnknown().Code, domain.ErrProjectResidencyUnsupported().Code,
 		domain.ErrProjectResidencyRequired().Code, domain.ErrProjectTeamAnonymous().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
@@ -481,7 +508,7 @@ func originErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrOriginInvalid().Code, domain.ErrOriginPrimaryNotExact().Code,
 		domain.ErrOriginUnbounded().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrOriginKindConflict().Code:
+	case domain.ErrOriginKindConflict().Code, domain.ErrOriginUsedByLinkTarget().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)

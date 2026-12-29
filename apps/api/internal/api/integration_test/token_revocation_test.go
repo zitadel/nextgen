@@ -93,7 +93,7 @@ func signedInSession(t *testing.T, project *domain.Project, email string) (*doma
 func TestRevokedSessionTokenIsRejected(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	t.Run("revoking the record rejects the token", func(t *testing.T) {

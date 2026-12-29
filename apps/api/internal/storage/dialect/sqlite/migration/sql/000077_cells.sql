@@ -1,5 +1,5 @@
 -- +goose Up
--- See the postgres migration 000089_cells.sql.
+-- See the postgres migration 000090_cells.sql.
 -- +goose StatementBegin
 CREATE TABLE cell_identity (
     singleton  INTEGER NOT NULL CHECK (singleton = 1),

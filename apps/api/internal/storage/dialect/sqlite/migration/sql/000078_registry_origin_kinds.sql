@@ -1,5 +1,5 @@
 -- +goose Up
--- See the postgres migration 000090_registry_origin_kinds.sql.
+-- See the postgres migration 000091_registry_origin_kinds.sql.
 -- +goose StatementBegin
 ALTER TABLE project_registry ADD COLUMN origin_kinds TEXT NOT NULL DEFAULT ('[]');
 -- +goose StatementEnd

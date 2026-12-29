@@ -101,7 +101,7 @@ func TestCreateProjectForANamedTeam(t *testing.T) {
 		{
 			name: "a team of another project",
 			team: func(t *testing.T, userID string) string {
-				project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+				project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 				require.NoError(t, err)
 				team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
 					ProjectID: project.ID,
@@ -143,7 +143,7 @@ func TestCreateProjectForANamedTeam(t *testing.T) {
 
 	t.Run("a project secret names no team", func(t *testing.T) {
 		t.Parallel()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 
 		status, answer := anonymousCreateProject(t, harness.ProjectSecret(t, project), body("team_"+helpers.RandString(12)))

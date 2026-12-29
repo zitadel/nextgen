@@ -13,7 +13,7 @@ import (
 	storageproject "github.com/zitadel/nextgen/internal/storage/project"
 )
 
-const createProjectStmt = `INSERT INTO zitadel_nextgen.projects (id, name, password_hash_policy) VALUES ($1, $2, $3) RETURNING id, created_at, updated_at`
+const createProjectStmt = `INSERT INTO zitadel_nextgen.projects (id, name, password_hash_policy, link_target) VALUES ($1, $2, $3, $4) RETURNING id, created_at, updated_at`
 
 type projectStatements struct {
 	statement
@@ -40,7 +40,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 	}
 	origins := domain.NormalizeOrigins(project.Origins)
 	return withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
-		if err := wrapError(tx.QueryRow(ctx, createProjectStmt, project.ID, project.Name, policy).
+		if err := wrapError(tx.QueryRow(ctx, createProjectStmt, project.ID, project.Name, policy, project.LinkTarget).
 			Scan(&project.ID, &project.CreatedAt, &project.UpdatedAt)); err != nil {
 			return err
 		}
@@ -61,7 +61,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 
 const (
 	deleteByIDProjectStmt = `DELETE FROM zitadel_nextgen.projects WHERE id = $1`
-	projectQuery          = "SELECT id, name, password_hash_policy, created_at, updated_at, " + projectOriginsColumn + " FROM zitadel_nextgen.projects"
+	projectQuery          = "SELECT id, name, password_hash_policy, link_target, created_at, updated_at, " + projectOriginsColumn + " FROM zitadel_nextgen.projects"
 
 	// projectOriginsColumn reads a project's origins in the same statement as
 	// its row, ordered as ListOrigins orders them, so a project read is one
@@ -108,8 +108,9 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 }
 
 const (
-	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, created_at, updated_at`
+	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, link_target, created_at, updated_at`
 	setProjectPasswordHashPolicyStmt = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
+	setProjectLinkTargetStmt         = `UPDATE zitadel_nextgen.projects SET link_target = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
 )
 
 // UpdateProject implements [service.ProjectStatements].
@@ -118,7 +119,7 @@ const (
 func (ps projectStatements) UpdateProject(ctx context.Context, project *domain.Project) error {
 	var policy []byte
 	if err := wrapError(ps.client.QueryRow(ctx, updateProjectStmt, project.ID, project.Name).
-		Scan(&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt)); err != nil {
+		Scan(&project.ID, &project.Name, &policy, &project.LinkTarget, &project.CreatedAt, &project.UpdatedAt)); err != nil {
 		return err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)
@@ -139,6 +140,12 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 	}
 	var updatedAt time.Time
 	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, projectID, encoded).Scan(&updatedAt))
+}
+
+// SetProjectLinkTarget implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectLinkTarget(ctx context.Context, projectID string, target *domain.LinkTarget) error {
+	var updatedAt time.Time
+	return wrapError(ps.client.QueryRow(ctx, setProjectLinkTargetStmt, projectID, target).Scan(&updatedAt))
 }
 
 // ListProjects implements [service.ProjectStatements].
@@ -196,7 +203,7 @@ func (ps projectStatements) scanProject(row pgx.CollectableRow) (*domain.Project
 func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any) (*domain.Project, error) {
 	project := new(domain.Project)
 	var policy, origins []byte
-	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt, &origins}, extra...)...); err != nil {
+	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.LinkTarget, &project.CreatedAt, &project.UpdatedAt, &origins}, extra...)...); err != nil {
 		return nil, err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)

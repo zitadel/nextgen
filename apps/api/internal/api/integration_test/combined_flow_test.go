@@ -24,7 +24,7 @@ import (
 // drives the same behavior through the real HTTP service so the cookie
 // rotation + service-layer dispatch don't regress.
 func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
@@ -196,7 +196,7 @@ func combinedPasswordFlowDefinition(userSchema string) api.FlowDefinition {
 // toggle loop also pins the cookie-size bound: purpose-entry toggling is
 // coalesced as an undo, so the encrypted _zflow value must not grow.
 func TestPurposeNavRotatesAuthAttempt(t *testing.T) {
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
@@ -317,7 +317,7 @@ func TestPurposeNavRotatesAuthAttempt(t *testing.T) {
 // rotation itself against a mocked attempt service; only here does the real
 // guard run.
 func TestBackToIdentifierRotatesAuthAttempt(t *testing.T) {
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)

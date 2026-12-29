@@ -8,6 +8,7 @@ content:
         - $ref: '../../../components/schemas/errors/sch-invalid_request.yaml'
         - $ref: '../../../components/schemas/errors/origin-invalid.yaml'
         - $ref: '../../../components/schemas/errors/origin-primary_not_exact.yaml'
+        - $ref: '../../../components/schemas/errors/proj-link_target_invalid.yaml'
         - $ref: '../../../components/schemas/errors/proj-name_invalid.yaml'
         - $ref: '../../../components/schemas/errors/proj-residency_required.yaml'
         - $ref: '../../../components/schemas/errors/proj-residency_unknown.yaml'
@@ -21,6 +22,7 @@ content:
           sch.invalid_request: '../../../components/schemas/errors/sch-invalid_request.yaml'
           origin.invalid: '../../../components/schemas/errors/origin-invalid.yaml'
           origin.primary_not_exact: '../../../components/schemas/errors/origin-primary_not_exact.yaml'
+          proj.link_target_invalid: '../../../components/schemas/errors/proj-link_target_invalid.yaml'
           proj.name_invalid: '../../../components/schemas/errors/proj-name_invalid.yaml'
           proj.residency_required: '../../../components/schemas/errors/proj-residency_required.yaml'
           proj.residency_unknown: '../../../components/schemas/errors/proj-residency_unknown.yaml'
@@ -36,6 +38,8 @@ content:
         $ref: '../../../components/examples/errors/origin-invalid.yaml'
       origin.primary_not_exact:
         $ref: '../../../components/examples/errors/origin-primary_not_exact.yaml'
+      proj.link_target_invalid:
+        $ref: '../../../components/examples/errors/proj-link_target_invalid.yaml'
       proj.name_invalid:
         $ref: '../../../components/examples/errors/proj-name_invalid.yaml'
       proj.residency_required:

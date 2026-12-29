@@ -63,7 +63,7 @@ same TX (shared `request_id`).
 
 | Resource | Allowlisted in payload | Intentionally omitted |
 |----------|------------------------|------------------------|
-| **Project** | `name`, `origins` (full array as stored) | Secrets, key material |
+| **Project** | `name`, `origins` (full array as stored), `link_target` (its URL) | Secrets, key material |
 | **Origin** | `pattern`, `kind` | — |
 | **Team** | `name` | — |
 | **Flow definition** | `name`, `user_schema`, `purposes`, `audience` | Full `steps` graph |
@@ -232,8 +232,8 @@ tracked below.
 
 | Statement / operation | `event_type` | `category` | `entity_type` | Payload properties |
 |----------------------|--------------|------------|---------------|--------------------|
-| `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]` |
-| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default) |
+| `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]`, `link_target` (when the request sent `link_target`: its URL) |
+| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default), `link_target` (when the request sent `link_target`: its URL; empty when it was removed) |
 | `DeleteProjectByID` (when a row was deleted) | `project.deleted` | `entity` | `project` | _(empty)_ |
 | cell.unclaimed_deletion job (`UnclaimedDeletion.Perform`) deleted a project of its cell that no team held once its window had passed (ADR 046, amendment of 2026-12-16); its deletion goes to the platform through the outbox in the same transaction | `project.expired` | `entity` | `project` | `claim_deadline`; actor type system |
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |

@@ -1,5 +1,5 @@
 -- +goose Up
--- See the postgres migration 000092_cell_outbox.sql. Times are unix nanos
+-- See the postgres migration 000093_cell_outbox.sql. Times are unix nanos
 -- set in Go.
 
 -- +goose StatementBegin

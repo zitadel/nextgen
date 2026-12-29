@@ -30,7 +30,7 @@ func TestPlatformAccessIsThePlatforms(t *testing.T) {
 	stmts := h.EnsureServiceDB(t).Statements()
 
 	ownerID := reservedUser(t, h)
-	project, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { h.CleanupProject(t, project.ID) })
 	holding := createLastOwnerTeam(t, platform.ID)

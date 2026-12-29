@@ -59,7 +59,7 @@ func TestListMyProjects(t *testing.T) {
 		// seedDefaults stays false in this file: the endpoint reads neither
 		// schemas nor flows, and every seeded project leaves rows behind in the
 		// shared emulator database that the list-predicate suites pay for.
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(project.ID, teamID)))
 
@@ -74,7 +74,7 @@ func TestListMyProjects(t *testing.T) {
 		t.Parallel()
 
 		userID := harness.CreateUserWithTeam(t, platform.ID)
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		harness.SeedProjectViewer(t, project.ID, userID)
 
@@ -98,7 +98,7 @@ func TestListMyProjects(t *testing.T) {
 		t.Parallel()
 
 		userID := harness.CreateUserWithTeam(t, platform.ID)
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		asgn := harness.SeedProjectViewer(t, project.ID, userID)
 
@@ -113,7 +113,7 @@ func TestListMyProjects(t *testing.T) {
 		t.Parallel()
 
 		userID := harness.CreateUserWithTeam(t, platform.ID)
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		expired := time.Now().Add(-time.Hour)
 		asgn := &domain.AuthzAssignment{
@@ -148,7 +148,7 @@ func TestListMyProjects(t *testing.T) {
 		// Membership alone gives nothing on the team's projects (ADR 099 §2).
 		harness.SeedTeamRole(t, platform.ID, granting.ID, userID, domain.ProjectRoleViewer)
 
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(project.ID, granting.ID)))
 
@@ -165,9 +165,9 @@ func TestListMyProjects(t *testing.T) {
 		t.Parallel()
 
 		userID := harness.CreateUserWithTeam(t, platform.ID)
-		first, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		first, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
-		second, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		second, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		harness.SeedProjectViewer(t, first.ID, userID)
 		harness.SeedProjectViewer(t, second.ID, userID)
@@ -200,9 +200,9 @@ func TestListMyProjects(t *testing.T) {
 
 		userID := harness.CreateUserWithTeam(t, platform.ID)
 		name := helpers.ProjectName()
-		excluded, err := harness.EnsureProjectService(t).Create(t.Context(), name+" one", nil, false)
+		excluded, err := harness.EnsureProjectService(t).Create(t.Context(), name+" one", nil, false, nil)
 		require.NoError(t, err)
-		kept, err := harness.EnsureProjectService(t).Create(t.Context(), name+" two", nil, false)
+		kept, err := harness.EnsureProjectService(t).Create(t.Context(), name+" two", nil, false, nil)
 		require.NoError(t, err)
 		harness.SeedProjectViewer(t, excluded.ID, userID)
 		harness.SeedProjectViewer(t, kept.ID, userID)
@@ -229,7 +229,7 @@ func TestListMyProjects(t *testing.T) {
 		userID := harness.CreateUserWithTeam(t, platform.ID)
 		created := make([]*domain.Project, 0, 3)
 		for range 3 {
-			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 			require.NoError(t, err)
 			harness.SeedProjectViewer(t, project.ID, userID)
 			created = append(created, project)
@@ -283,7 +283,7 @@ func TestListMyProjects(t *testing.T) {
 		t.Parallel()
 
 		userID := harness.CreateUserWithTeam(t, platform.ID)
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 		require.NoError(t, err)
 		harness.SeedProjectViewer(t, project.ID, userID)
 

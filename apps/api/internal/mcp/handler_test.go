@@ -967,6 +967,36 @@ func TestQuestionHidesASecretBody(t *testing.T) {
 	assert.Contains(t, question(op, inner, json.RawMessage(`{"body":{"note":"shown"}}`)), "shown")
 }
 
+// A body that declares its secret writeOnly is shown without it: the person
+// confirms the fields beside the secret, nested values included, while the
+// secret, and any key the body does not declare, stays out of the question.
+// A body that declares no such field stays hidden whole.
+func TestQuestionShowsABodyBesideItsSecret(t *testing.T) {
+	t.Parallel()
+	op := operation{id: "writeThing", method: http.MethodPost, takesSecret: true, shownBody: []string{"thing"}}
+	inner := httptest.NewRequest(http.MethodPost, apiPrefix+"/projects/proj_1/things", nil)
+
+	asked := question(op, inner, json.RawMessage(`{"project_id":"proj_1","body":{`+
+		`"thing":{"issuer":"https://issuer.example","domains":["example.com"]},`+
+		`"secret":"declared-secret","sekret":"undeclared-secret"}}`))
+	assert.Contains(t, asked, `"issuer":"https://issuer.example"`)
+	assert.Contains(t, asked, `"domains":["example.com"]`)
+	assert.Contains(t, asked, `"secret":"`+hiddenSecretBody+`"`)
+	assert.Contains(t, asked, `"sekret":"`+hiddenSecretBody+`"`)
+	assert.NotContains(t, asked, "declared-secret")
+	assert.NotContains(t, asked, "undeclared-secret")
+
+	notAnObject := question(op, inner, json.RawMessage(`{"body":["declared-secret"]}`))
+	assert.Contains(t, notAnObject, `"body":"`+hiddenSecretBody+`"`)
+	assert.NotContains(t, notAnObject, "declared-secret")
+
+	op.shownBody = nil
+	asked = question(op, inner, json.RawMessage(`{"body":{"thing":"shown-elsewhere","secret":"declared-secret"}}`))
+	assert.Contains(t, asked, `"body":"`+hiddenSecretBody+`"`)
+	assert.NotContains(t, asked, "shown-elsewhere")
+	assert.NotContains(t, asked, "declared-secret")
+}
+
 // A number is shown, and bound to its question, as it was written: read as a
 // float, an integer past 2^53 would be another number than the API receives.
 func TestConfirmationKeepsNumbersAsWritten(t *testing.T) {

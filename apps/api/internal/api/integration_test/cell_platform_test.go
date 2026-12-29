@@ -82,7 +82,7 @@ func TestACellAsksThePlatform(t *testing.T) {
 		WithPlatformAuthority(platform.Client(cphttp.WithCache(), cphttp.WithClock(clock.Now)))
 	server := harness.NewTestServerWith(t, security)
 
-	customer, err := harness.EnsureProjectService(t).Create(ctx, helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(ctx, helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	project := "/projects/" + customer.ID
 	userID, cookie := platformSessionUser(t)

@@ -35,17 +35,20 @@ func _StreamNoOp() {
 var _StreamValues = []Stream{StreamUnspecified, StreamRuntime, StreamReady, StreamRequest, StreamService, StreamStorage}
 
 var _StreamNameToValueMap = map[string]Stream{
-	_StreamName[0:11]:       StreamUnspecified,
+	_StreamName[0:11]:  StreamUnspecified,
+	_StreamName[11:18]: StreamRuntime,
+	_StreamName[18:23]: StreamReady,
+	_StreamName[23:30]: StreamRequest,
+	_StreamName[30:37]: StreamService,
+	_StreamName[37:44]: StreamStorage,
+}
+
+var _StreamLowerNameToValueMap = map[string]Stream{
 	_StreamLowerName[0:11]:  StreamUnspecified,
-	_StreamName[11:18]:      StreamRuntime,
 	_StreamLowerName[11:18]: StreamRuntime,
-	_StreamName[18:23]:      StreamReady,
 	_StreamLowerName[18:23]: StreamReady,
-	_StreamName[23:30]:      StreamRequest,
 	_StreamLowerName[23:30]: StreamRequest,
-	_StreamName[30:37]:      StreamService,
 	_StreamLowerName[30:37]: StreamService,
-	_StreamName[37:44]:      StreamStorage,
 	_StreamLowerName[37:44]: StreamStorage,
 }
 
@@ -65,7 +68,7 @@ func StreamString(s string) (Stream, error) {
 		return val, nil
 	}
 
-	if val, ok := _StreamNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _StreamLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to Stream values", s)

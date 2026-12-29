@@ -91,7 +91,7 @@ func TestPlatformAdminConsoleSession(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	customerUserID, _ := harness.CreateUserOwnedByTeam(t, customer.ID)
 
@@ -170,7 +170,7 @@ func TestPlatformAdminConsoleSession(t *testing.T) {
 func TestPlatformAdminReadsUnclaimedEvents(t *testing.T) {
 	t.Parallel()
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	stored, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), events.ListOptions(customer.ID, 1))
 	require.NoError(t, err)

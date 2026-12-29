@@ -59,9 +59,9 @@ func TestPlatformAuthorityContract(t *testing.T) {
 	ctx := t.Context()
 	stmts := harness.EnsureServiceDB(t).Statements()
 	platform := harness.EnsurePlatformProject(t)
-	customer, err := harness.EnsureProjectService(t).Create(ctx, helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(ctx, helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
-	other, err := harness.EnsureProjectService(t).Create(ctx, helpers.ProjectName(), nil, true)
+	other, err := harness.EnsureProjectService(t).Create(ctx, helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	customerUser, customerTeam := harness.CreateUserOwnedByTeam(t, customer.ID)
 

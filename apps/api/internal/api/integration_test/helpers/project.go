@@ -62,8 +62,8 @@ type cleanupProjectService struct {
 // registered here, before anything the test itself registers, so under
 // t.Cleanup's last in, first out order it runs last: every cleanup the test
 // adds afterwards still sees the project.
-func (s cleanupProjectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error) {
-	project, err := s.ProjectService.Create(ctx, name, origins, seedDefaults)
+func (s cleanupProjectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, linkTarget *string) (*domain.Project, error) {
+	project, err := s.ProjectService.Create(ctx, name, origins, seedDefaults, linkTarget)
 	if err != nil {
 		return project, err
 	}
@@ -118,7 +118,7 @@ func (h *Harness) EnsurePlatformProject(t testing.TB) *domain.Project {
 		if h.ReservedPlatformProject {
 			h.platformProject.value = h.ensureReservedPlatformProject(t)
 		} else {
-			project, err := h.ensureProjectService(t).Create(t.Context(), ProjectName(), nil, true)
+			project, err := h.ensureProjectService(t).Create(t.Context(), ProjectName(), nil, true, nil)
 			require.NoError(t, err)
 			h.platformProject.value = project
 		}

@@ -43,9 +43,9 @@ func TestSealedTokensNameTheirProject(t *testing.T) {
 	t.Parallel()
 
 	projects := harness.EnsureProjectService(t)
-	project, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
-	other, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true)
+	other, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	secret, err := harness.EnsureTokenService(t).GenerateJWE(t.Context(), project.Token())

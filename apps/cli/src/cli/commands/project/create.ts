@@ -348,6 +348,10 @@ export default class ProjectCreate extends Telemetered(
         description:
           "The URL the app is served from, admitted as a primary origin; repeat it for several. The first is the issuer the env files name.",
       }),
+      "link-target": nonBlankString({
+        description:
+          "The URL of the login page that a link opens when the server creates the link outside a browser request: one of the --origin URLs followed by a path, like https://app.acme.com/login.",
+      }),
       preset: Flags.option({
         description: "Which sign-in method the default login flow starts with.",
         options: SETUP_PRESETS,
@@ -541,6 +545,12 @@ export default class ProjectCreate extends Telemetered(
       ...(signupPolicy
         ? []
         : ["The server does not take a sign-up policy yet, so the default configuration has none"]),
+      // A server that does not know link_target drops it without an error.
+      ...(flags.linkTarget !== undefined && created.link_target === undefined
+        ? [
+            "The server does not take a link target when it creates a project, so the project has none",
+          ]
+        : []),
       ...(mcp.warning === undefined ? [] : [mcp.warning]),
       ...(ownership.warning === undefined ? [] : [ownership.warning]),
     ];
@@ -588,7 +598,7 @@ export default class ProjectCreate extends Telemetered(
    * @returns The body.
    */
   private request(
-    flags: Pick<Admitted<typeof ProjectCreate>["flags"], "name" | "origin">,
+    flags: Pick<Admitted<typeof ProjectCreate>["flags"], "name" | "origin" | "linkTarget">,
     teamId: string | undefined,
   ) {
     return {
@@ -596,6 +606,7 @@ export default class ProjectCreate extends Telemetered(
       origins: flags.origin.map((pattern) => {
         return { pattern, kind: "primary" as const };
       }),
+      ...(flags.linkTarget === undefined ? {} : { link_target: flags.linkTarget }),
       seed_defaults: false,
       ...(teamId === undefined ? {} : { team_id: teamId }),
     };
