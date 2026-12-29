@@ -271,7 +271,7 @@ async fn clears_the_cookie_of_an_expired_session() {
         world.services.clone(),
     );
     let stored_cookies = stored.save(&login()).await.unwrap();
-    world.clock.advance(Duration::from_secs(5 * 3600));
+    world.clock.advance(Duration::from_hours(5));
 
     let (none, nothing) = cookie.load_lapsing(&request(&[])).await.unwrap();
     assert!(none.is_none() && nothing.is_empty());

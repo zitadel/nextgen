@@ -522,7 +522,7 @@ mod lapsed_session {
             .sessions(source.clone())
             .with_lapsing(Some(source.clone()));
         let cookies = source.save(&login()).await.unwrap();
-        world.clock.advance(Duration::from_secs(5 * 3600));
+        world.clock.advance(Duration::from_hours(5));
 
         let (session, cleared) = sessions.fresh(&request(&cookies)).await.unwrap();
 
