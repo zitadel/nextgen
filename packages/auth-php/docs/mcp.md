@@ -155,6 +155,7 @@ Expressions start with `$` and select from `token` and `params`. Give another `Z
 
 The decider speaks AuthZEN 1.0. There is no separate OpenFGA client: for an OpenFGA server, build the decider with its AuthZEN address and `idEncoding: ZitadelIdEncoding::OpenFga`, and pass it as `decider`, as `examples/mcp` does.
 
+- An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
 - An entry with a COAZ mapping needs a decider, from `authzen` or `decider`. Without one, the endpoint answers 500.
 - A public entry with a COAZ mapping still needs a token.
 
@@ -360,6 +361,10 @@ function confirmed(ZitadelMcpEndpoint $endpoint, ServerRequestInterface $request
     $endpoint->urlAnswer($request)->complete();
 }
 ```
+
+### Ask for consent
+
+A call to another API can fail with `consent_required`. The error keeps the link as `consentUrl` and the reason as `consentCause`. `askConsent($context, $error)` offers the link as an MCP URL mode elicitation. The link must be https on the origin of the login server, or on one of the `consentOrigins` of `ZitadelAuthOptions`; the library never fetches it. A client without URL mode gets an error whose message has no link. Retrying the call after the consent works, and a retry that still needs consent asks again. The consent page of the login server must check that the user who consents is the user who made the call.
 
 ### Server card, AI catalog and server metadata
 

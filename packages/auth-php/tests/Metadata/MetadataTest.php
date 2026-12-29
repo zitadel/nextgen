@@ -70,13 +70,35 @@ final class MetadataTest extends AuthTestCase
             'error' => null,
         ],
         [
-            'name' => 'other issuer',
+            'name' => 'trailing slash in the document',
             'issuer' => 'https://zitadel.example.com',
             'document' => [
                 'issuer' => 'https://zitadel.example.com/',
                 'authorization_endpoint' => 'https://zitadel.example.com//oauth/v2/authorize',
                 'token_endpoint' => 'https://zitadel.example.com//oauth/v2/token',
                 'jwks_uri' => 'https://zitadel.example.com//oauth/v2/keys',
+            ],
+            'error' => 'config_invalid',
+        ],
+        [
+            'name' => 'trailing slash in the configured issuer',
+            'issuer' => 'https://zitadel.example.com/',
+            'document' => [
+                'issuer' => 'https://zitadel.example.com',
+                'authorization_endpoint' => 'https://zitadel.example.com/oauth/v2/authorize',
+                'token_endpoint' => 'https://zitadel.example.com/oauth/v2/token',
+                'jwks_uri' => 'https://zitadel.example.com/oauth/v2/keys',
+            ],
+            'error' => 'config_invalid',
+        ],
+        [
+            'name' => 'other issuer',
+            'issuer' => 'https://zitadel.example.com',
+            'document' => [
+                'issuer' => 'https://other.example.com',
+                'authorization_endpoint' => 'https://other.example.com/oauth/v2/authorize',
+                'token_endpoint' => 'https://other.example.com/oauth/v2/token',
+                'jwks_uri' => 'https://other.example.com/oauth/v2/keys',
             ],
             'error' => 'issuer_mismatch',
         ],
@@ -140,7 +162,7 @@ final class MetadataTest extends AuthTestCase
     /** @return iterable<string, array{string, class-string<ZitadelAuthException>}> */
     public static function refusedDocuments(): iterable
     {
-        yield 'another issuer' => ['{"issuer":"https://id.example.com/"}', ZitadelIssuerMismatchException::class];
+        yield 'another issuer' => ['{"issuer":"https://other.example.com"}', ZitadelIssuerMismatchException::class];
         yield 'an endpoint without TLS' => ['{"issuer":"https://id.example.com","token_endpoint":"http://evil.example"}', ZitadelServerRefusedException::class];
         yield 'no JSON' => ['nope', ZitadelServerRefusedException::class];
         yield 'not found' => ['', ZitadelServerRefusedException::class];

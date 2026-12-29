@@ -2,6 +2,7 @@ import type { ZitadelDialect, ZitadelPrincipal } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { ZitadelResourceUrl, type ZitadelTeamId } from "../identifier/identifier.ts";
 import {
+  claimCaller,
   openSession,
   refusal,
   sessionCookies,
@@ -12,6 +13,7 @@ import type { ZitadelLogin } from "../login/login.ts";
 import { hostedProxyPath, wellKnownPath } from "../proxy/proxy.ts";
 import type { ZitadelLogout, ZitadelLogoutReceiver } from "../logout/logout.ts";
 import type { ZitadelSessions, ZitadelUserSession } from "../session/session.ts";
+import { publishLog } from "../telemetry/channel.ts";
 
 /**
  * Loads the session, renews it before the handler runs, and writes its cookies.
@@ -34,6 +36,11 @@ export class ZitadelSessionMiddleware {
     this.#dialect = dialect;
   }
 
+  /** @internal */
+  opens(sessions: unknown): boolean {
+    return sessions === this.#sessions;
+  }
+
   async handle(
     request: Request,
     next: (request: Request, context: ZitadelGuardContext) => Promise<Response>,
@@ -52,6 +59,7 @@ export class ZitadelSessionMiddleware {
       const open = hosted && ZitadelAuthError.is(error, "server_unavailable");
       if (!open && !ZitadelAuthError.is(error, "renewal_refused")) {
         const refused = refusal(error);
+        publishLog("info", refused.code);
         return new Response(null, { status: refused.status, headers: refused.headers });
       }
     }
@@ -72,6 +80,11 @@ export class ZitadelSessionMiddleware {
       principal = usable ? this.#dialect && session?.principal(this.#dialect) : undefined;
     } catch {
       // A guard decides about a session that names no caller.
+    }
+    if (!claimCaller(request, principal, session)) {
+      publishLog("info", "permission_missing");
+      const response = new Response(null, { status: 403 });
+      return withSessionCookies(response, sessionCookies(request));
     }
     return withSessionCookies(
       await next(request, { principal, session, signal: request.signal }),

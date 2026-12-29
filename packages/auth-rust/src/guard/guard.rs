@@ -76,6 +76,28 @@ pub struct ZitadelProceed {
 }
 
 impl ZitadelProceed {
+    /// The refusal of a chain that already approved another caller than this one. It carries
+    /// the cookies of this decision.
+    #[doc(hidden)]
+    pub fn another_caller(&self, earlier: &ZitadelPrincipal) -> Option<ZitadelRefuse> {
+        let same = match (&self.principal, &self.session) {
+            (Some(principal), _) => earlier.same_caller(principal),
+            (None, Some(session)) => earlier.id() == &session.user_id,
+            (None, None) => true,
+        };
+        if same {
+            return None;
+        }
+        let error = ZitadelAuthError::permission_missing(Vec::new());
+        let mut refuse = ZitadelRefuse::from(error);
+        for cookie in &self.cookies {
+            refuse
+                .headers
+                .append(http::header::SET_COOKIE, cookie.clone());
+        }
+        Some(refuse)
+    }
+
     /// The cookie of a guard as the answer to this host carries it. It only travels over
     /// `https`, except to the own machine, where development runs on `http`.
     #[doc(hidden)]
@@ -227,6 +249,13 @@ pub trait ZitadelGuard: Send + Sync {
     fn telemetry_name(&self) -> Option<&'static str> {
         None
     }
+
+    /// The auth instance that the guard belongs to. A caller that one instance found is reused
+    /// only by guards of that instance.
+    #[doc(hidden)]
+    fn owner(&self) -> Option<usize> {
+        None
+    }
 }
 
 #[async_trait]
@@ -239,6 +268,9 @@ impl<G: ZitadelGuard + ?Sized> ZitadelGuard for Arc<G> {
     }
     fn telemetry_name(&self) -> Option<&'static str> {
         (**self).telemetry_name()
+    }
+    fn owner(&self) -> Option<usize> {
+        (**self).owner()
     }
 }
 
@@ -264,6 +296,21 @@ pub(super) fn refused(mut refuse: ZitadelRefuse, cookies: Vec<HeaderValue>) -> Z
         refuse.headers.append(http::header::SET_COOKIE, cookie);
     }
     ZitadelGuardResult::Refuse(refuse)
+}
+
+/// The caller that an earlier guard layer of the request approved.
+#[derive(Clone)]
+pub(crate) struct Approved(pub(crate) ZitadelPrincipal, pub(crate) Option<usize>);
+
+/// Guards that run after each other are one chain, so they approve one caller.
+fn chained(extensions: &http::Extensions, decision: ZitadelGuardResult) -> ZitadelGuardResult {
+    let another = match (&decision, extensions.get::<Approved>()) {
+        (ZitadelGuardResult::Proceed(proceed), Some(Approved(earlier, _))) => {
+            proceed.another_caller(earlier)
+        }
+        _ => None,
+    };
+    another.map_or(decision, ZitadelGuardResult::Refuse)
 }
 
 /// The `tower` layer of a guard.
@@ -370,6 +417,7 @@ where
             let (parts, body) = request.into_parts();
             let local = own_machine(&parts);
             let limit = guard.body_limit();
+            let instance = guard.owner();
             let (body, buffered) = if limit == 0 {
                 (ZitadelBody::new(body), None)
             } else {
@@ -389,10 +437,17 @@ where
             };
             let copy = seen.copy();
             let decision = observed(guard.as_ref(), copy).await;
+            let decision = chained(&seen.parts.extensions, decision);
             match decision {
                 ZitadelGuardResult::Proceed(proceed) => {
                     let extensions = &mut seen.parts.extensions;
+                    // A caller from a token is no session: an earlier cookie session is removed.
+                    if proceed.principal.is_some() && proceed.session.is_none() {
+                        extensions.remove::<ZitadelUserSession>();
+                    }
                     if let Some(principal) = proceed.principal {
+                        let first = extensions.get::<Approved>().and_then(|a| a.1);
+                        extensions.insert(Approved(principal.clone(), first.or(instance)));
                         extensions.insert(principal);
                     }
                     if let Some(session) = proceed.session {
@@ -428,6 +483,11 @@ where
                     Ok(response)
                 }
                 ZitadelGuardResult::Refuse(refuse) => {
+                    tracing::warn!(
+                        code = %refuse.code,
+                        status = refuse.status.as_u16(),
+                        "a request was refused"
+                    );
                     let mut response = refuse.into_response();
                     secure_cookies(local, response.headers_mut());
                     Ok(response)

@@ -351,7 +351,7 @@ def _owner(principal: ZitadelPrincipal | None) -> str:
 
 def _has_role(access: ZitadelPolicy, principal: ZitadelPrincipal) -> bool:
     roles = access.roles or ()
-    return not roles or any(principal.holds(ZitadelRole.from_string(r)) for r in roles)
+    return not roles or all(principal.holds(ZitadelRole.from_string(r)) for r in roles)
 
 
 def _subscribed(message: dict[str, Any]) -> list[dict[str, Any]] | None:
@@ -486,6 +486,12 @@ class ZitadelMcpEndpoint:
         self, context: ZitadelToolContext, question: ZitadelUrlQuestion
     ) -> ZitadelUrlQuestionState:
         return self._questions.ask(context, question)
+
+    def ask_consent(
+        self, context: ZitadelToolContext, error: ZitadelAuthError
+    ) -> ZitadelUrlQuestionState:
+        """Offers the consent page of a consent_required error as URL mode elicitation."""
+        return self._questions.consent(context, error)
 
     def url_answer(self, request: Request) -> ZitadelUrlAnswer:
         return self._questions.answer(request)

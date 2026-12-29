@@ -111,11 +111,17 @@ A refusal is a JSON-RPC error with code `-32001` and HTTP status 200. If the pol
 
 The endpoint checks only what the question names. In the example it checks the list, so the tool must still refuse a to-do of another list.
 
+An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
+
 OpenFGA answers the AuthZEN API. For a direct call to an OpenFGA server, add `.id_encoding(ZitadelIdEncoding::OpenFga)` to the decider, as above. The [to-do example](../examples/mcp/README.md) does this.
 
 With a decider the endpoint asks the policy about each call of a caller with a token. The policy decides about a caller, so a call of an entry with a mapping needs a token and answers 401 without one. A list needs no token. A public entry without a mapping stays open.
 
 `ZitadelMcpServer::resource_mappings` sets the question for a resource or a resource template. A request for a resource with a mapping is an error without a decider on the endpoint. A resource whose URI has no `{` is a single resource. Another spelling of its URI, such as one with a query, a userinfo, a default port or a dot after the host, gets 403, also when a template matches it. One `subscriptions/listen` can name at most 19 resources.
+
+## Consent
+
+A tool whose call fails with `consent_required` gets the page of the login server in the error: the `consent` field of `ZitadelAuthError::ServerRefused` holds the link and the cause. `ZitadelMcpEndpoint::ask_consent` turns that error into an MCP URL mode elicitation, so the client opens the page. The link must be `https` on the origin of the login server or on an origin in `consent_origins` of the builder. The library never fetches it. A client without URL mode gets a text without the link. Retrying the call after consent works. The consent page of the login server must check that it is the same user who is logged in.
 
 ## Sender-bound tokens (DPoP)
 

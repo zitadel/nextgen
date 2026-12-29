@@ -6,8 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -124,6 +126,72 @@ func (g *ZitadelMCPEndpoint) AskURL(ctx context.Context, req *mcp.CallToolReques
 		RequestState:  id,
 	}
 	return state, nil
+}
+
+// AskConsent asks the user of the call to give consent on the page that the
+// consent_required error names. The link must be https on the origin of the login
+// server or on an origin of WithConsentOrigins, and it is never fetched. A client
+// without URL mode gets the text without the link. Retrying the call after consent
+// works. The consent page of the login server must check that it is the same user.
+// An error without a consent link is returned as it is.
+func (g *ZitadelMCPEndpoint) AskConsent(ctx context.Context, req *mcp.CallToolRequest, err error) (ZitadelURLQuestionState, error) {
+	var state ZitadelURLQuestionState
+	var authErr *failure.ZitadelAuthError
+	if !errors.As(err, &authErr) || authErr.ConsentURL == nil {
+		return state, err
+	}
+	caller, ok := CallerFrom(req)
+	if !ok {
+		return state, failure.New(failure.CodeLoginRequired)
+	}
+	link := authErr.ConsentURL
+	if origin := consentOrigin(link); origin == "" || !slices.Contains(g.consentOrigins(), origin) {
+		return state, failure.New(failure.CodeServerRefused)
+	}
+	if !opensURL(req) {
+		state.result = &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: "Give consent in your browser, then try again."}},
+			IsError: true,
+		}
+		return state, nil
+	}
+	var arguments any
+	if len(req.Params.Arguments) > 0 {
+		if err := json.Unmarshal(req.Params.Arguments, &arguments); err != nil {
+			return state, fail.ConfigInvalid("arguments")
+		}
+	}
+	bound, err := json.Marshal([]any{string(g.auth.Config().Issuer), string(caller.ID()), req.Params.Name, arguments, link.String()})
+	if err != nil {
+		return state, err
+	}
+	sum := sha256.Sum256(bound)
+	state.result = &mcp.CallToolResult{
+		InputRequests: mcp.InputRequestMap{"url": &mcp.ElicitParams{Mode: "url", Message: "Give consent to continue, then try again.", URL: link.String(), ElicitationID: hex.EncodeToString(sum[:16])}},
+		RequestState:  hex.EncodeToString(sum[:16]),
+	}
+	return state, nil
+}
+
+// opensURL says whether the client of the call can open a link in URL mode.
+func opensURL(req *mcp.CallToolRequest) bool {
+	caps := req.ClientCapabilities()
+	return caps != nil && caps.Elicitation != nil && caps.Elicitation.URL != nil
+}
+
+// consentOrigin is the origin of an https address without credentials, or "".
+// The default port is left out, as in the origin of a browser.
+func consentOrigin(u *url.URL) string {
+	if u == nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+		return ""
+	}
+	return "https://" + strings.TrimSuffix(strings.ToLower(u.Host), ":443")
+}
+
+// consentOrigins are the origins whose consent pages AskConsent may link to.
+func (g *ZitadelMCPEndpoint) consentOrigins() []string {
+	issuer, _ := url.Parse(string(g.auth.Config().Issuer))
+	return append([]string{consentOrigin(issuer)}, g.options.consentOrigins...)
 }
 
 // ZitadelURLAnswer is a question that its own user opened.

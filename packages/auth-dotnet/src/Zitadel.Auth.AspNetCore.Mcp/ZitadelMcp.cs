@@ -16,10 +16,11 @@ public static class ZitadelMcpExtensions
         CancellationToken, Task<HttpResponseMessage>>, ZitadelMcpEndpoint> create)
     {
         var current = new AsyncLocal<(HttpContext Context, RequestDelegate Next)?>();
-        var endpoint = create((request, cancellationToken) =>
+        ZitadelMcpEndpoint? endpoint = null;
+        endpoint = create((request, cancellationToken) =>
         {
             var (context, next) = current.Value ?? throw new InvalidOperationException("no request to serve");
-            return ForwardAsync(context, next, request, cancellationToken);
+            return ForwardAsync(context, next, endpoint!.GuardOwner, request, cancellationToken);
         });
         var metadataPath = $"/.well-known/oauth-protected-resource{(path == "/" ? "" : path)}";
         var mount = new PathString(path.TrimEnd('/'));
@@ -42,7 +43,7 @@ public static class ZitadelMcpExtensions
     }
 
     /// <summary>Runs the rest of the pipeline and gives its answer back as a message, while it is still written.</summary>
-    private static async Task<HttpResponseMessage> ForwardAsync(HttpContext context, RequestDelegate next, HttpRequestMessage request,
+    private static async Task<HttpResponseMessage> ForwardAsync(HttpContext context, RequestDelegate next, object? owner, HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
         var inner = new DefaultHttpContext(new FeatureCollection(context.Features));
@@ -79,6 +80,7 @@ public static class ZitadelMcpExtensions
             inner.User = info.Principal.ToClaimsPrincipal();
             inner.Items[ZitadelMcpAuthInfo.Key.Key] = info;
             inner.Items[ZitadelApplicationExtensions.ContextKey] = new ZitadelGuardContext(info.Principal);
+            inner.Items[ZitadelApplicationExtensions.ApprovedKey] = new ZitadelApproval(info.Principal, [owner]);
         }
         _ = Task.Run(async () =>
         {

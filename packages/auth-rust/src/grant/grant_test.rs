@@ -148,6 +148,43 @@ mod send_refusals {
         refused(json!({"token_type": "Bearer"})).await;
     }
 
+    #[tokio::test]
+    async fn a_consent_answer_keeps_the_link_and_cause() {
+        let (client, _) = server(|_, _| {
+            (
+                400,
+                json!({"error": "consent_required", "consent_url": "https://login.example/consent", "cause": "scope"}),
+            )
+        });
+        let error = client
+            .send(&ZitadelServiceGrant::default())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            &error,
+            ZitadelAuthError::ServerRefused { consent: Some(consent), .. }
+                if consent.0 == "https://login.example/consent" && consent.1.as_deref() == Some("scope")
+        ));
+    }
+
+    #[tokio::test]
+    async fn another_refusal_has_no_consent_link() {
+        let (client, _) = server(|_, _| {
+            (
+                400,
+                json!({"error": "invalid_request", "consent_url": "https://login.example/consent"}),
+            )
+        });
+        let error = client
+            .send(&ZitadelServiceGrant::default())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            &error,
+            ZitadelAuthError::ServerRefused { consent: None, .. }
+        ));
+    }
+
     async fn life(expires_in: Option<Value>) -> Option<i64> {
         let (client, services) = server(move |_, _| {
             let mut answer = json!({"access_token": "at", "token_type": "Bearer"});
@@ -783,4 +820,29 @@ async fn a_dpop_client_never_takes_a_bearer_token() {
 
 fn json_refresh() -> serde_json::Value {
     serde_json::json!({ "cases": serde_json::Value::Array(vec![serde_json::json!({ "name": serde_json::Value::from("renewed"), "status": serde_json::Value::from(200), "body": serde_json::json!({ "access_token": serde_json::Value::from("new"), "token_type": serde_json::Value::from("Bearer"), "expires_in": serde_json::Value::from(3600), "refresh_token": serde_json::Value::from("r2") }), "error": serde_json::Value::Null }), serde_json::json!({ "name": serde_json::Value::from("invalid grant"), "status": serde_json::Value::from(400), "body": serde_json::json!({ "error": serde_json::Value::from("invalid_grant") }), "error": serde_json::Value::from("renewal_refused") }), serde_json::json!({ "name": serde_json::Value::from("invalid request"), "status": serde_json::Value::from(400), "body": serde_json::json!({ "error": serde_json::Value::from("invalid_request") }), "error": serde_json::Value::from("renewal_refused") }), serde_json::json!({ "name": serde_json::Value::from("invalid client"), "status": serde_json::Value::from(401), "body": serde_json::json!({ "error": serde_json::Value::from("invalid_client") }), "error": serde_json::Value::from("server_refused") }), serde_json::json!({ "name": serde_json::Value::from("server error"), "status": serde_json::Value::from(500), "body": serde_json::json!({}), "error": serde_json::Value::from("server_unavailable") }), serde_json::json!({ "name": serde_json::Value::from("too many requests"), "status": serde_json::Value::from(429), "body": serde_json::json!({}), "error": serde_json::Value::from("server_unavailable") })]) })
+}
+
+mod without_a_client_id {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_grant_names_the_client_id() {
+        let issuer: ZitadelIssuer = "https://issuer.test".parse().unwrap();
+        let services = services(
+            Server(Box::new(|_, _| (200, json!({})))),
+            ZitadelFixedClock::at(1000),
+        );
+        let client = ZitadelTokenClient::new(
+            issuer.clone(),
+            ZitadelClientId::new(""),
+            Arc::new(ZitadelPublicCredential),
+            ZitadelDiscovery::new(issuer, services.clone()),
+            services,
+        );
+        let code = match client.send(&old()).await {
+            Ok(_) => "ok",
+            Err(error) => error.code().as_str(),
+        };
+        assert_eq!(code, "config_invalid");
+    }
 }

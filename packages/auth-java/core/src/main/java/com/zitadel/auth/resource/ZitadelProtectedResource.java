@@ -9,6 +9,7 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelChallenge;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.guard.ZitadelGuard;
+import com.zitadel.auth.internal.ZitadelOwned;
 import com.zitadel.auth.guard.ZitadelGuardResult;
 import com.zitadel.auth.guard.ZitadelProceed;
 import com.zitadel.auth.guard.ZitadelRefuse;
@@ -43,9 +44,16 @@ public final class ZitadelProtectedResource {
     private final Options options;
     private final ZitadelTokenVerifier verifier;
     private final String address;
+    private final ZitadelGuard guard;
 
     public ZitadelProtectedResource(ZitadelResourceUrl address, ZitadelIssuer issuer, ZitadelTokenVerifier verifier,
             Options options) {
+        this(address, issuer, verifier, options, null);
+    }
+
+    /** {@code owner} is what the guards of the instance have in common, so that they share the caller, or null. */
+    public ZitadelProtectedResource(ZitadelResourceUrl address, ZitadelIssuer issuer, ZitadelTokenVerifier verifier,
+            Options options, Object owner) {
         List<ZitadelAudience> audiences = options.audiences() == null || options.audiences().isEmpty()
                 ? List.of(ZitadelAudience.of(address.value()))
                 : options.audiences();
@@ -58,6 +66,7 @@ public final class ZitadelProtectedResource {
         this.options = options;
         this.verifier = options.verifier() != null ? options.verifier() : verifier;
         this.address = address.value();
+        this.guard = new Guard(owner);
     }
 
     public ZitadelExpectation expectation() {
@@ -69,18 +78,31 @@ public final class ZitadelProtectedResource {
     }
 
     public ZitadelGuard guard() {
-        return new ZitadelGuard() {
-            @Override
-            public ZitadelGuardResult decide(ZitadelHttpRequest request,
-                    com.zitadel.auth.guard.ZitadelGuardContext context) {
-                return check(request);
-            }
+        return guard;
+    }
 
-            @Override
-            public String name() {
-                return "resource";
-            }
-        };
+    private final class Guard implements ZitadelGuard, ZitadelOwned {
+        private final Object owner;
+
+        Guard(Object owner) {
+            this.owner = owner;
+        }
+
+        @Override
+        public Object owner() {
+            return owner;
+        }
+
+        @Override
+        public ZitadelGuardResult decide(ZitadelHttpRequest request,
+                com.zitadel.auth.guard.ZitadelGuardContext context) {
+            return check(request);
+        }
+
+        @Override
+        public String name() {
+            return "resource";
+        }
     }
 
     private ZitadelGuardResult check(ZitadelHttpRequest request) {
@@ -120,7 +142,8 @@ public final class ZitadelProtectedResource {
             return ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING,
                     challenges(sent, "insufficient_scope", needed), binding.headers(), details, null);
         }
-        if (!allowed || (!roles.isEmpty() && roles.stream().noneMatch(r -> principal.holds(r, principal.team())))) {
+        if (!allowed || (!roles.isEmpty()
+                && !roles.stream().allMatch(r -> principal.holds(r, principal.team())))) {
             return ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING, List.of(), binding.headers(), details,
                     null);
         }

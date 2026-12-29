@@ -40,7 +40,7 @@ public record ZitadelParts(ZitadelServices services, ZitadelDialect dialect, Zit
         }
         ZitadelCredential credential = options.credential();
         ZitadelClientId id = config.clientId();
-        if (credential == null) {
+        if (credential == null && (id != null || config.projectId() != null)) {
             // The hosted mode has no client; the token endpoint then refuses a request.
             ZitadelClientId name = id != null ? id : ZitadelClientId.of(config.projectId().value());
             credential = config.clientSecret() != null ? new ZitadelSecretCredential(name, config.clientSecret())

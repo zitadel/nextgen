@@ -9,9 +9,13 @@ from urllib.parse import parse_qs, urlsplit
 from zitadel_auth.dialect.dialect import ZitadelDialect, ZitadelPrincipal
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.guard.guard import (
+    SESSION_USER,
     ZitadelGuardContext,
+    keep_caller,
+    kept_caller,
     open_session,
     refusal,
+    same_caller,
     session_cookies,
     with_session_cookies,
 )
@@ -39,9 +43,16 @@ def _own_route(path: str) -> bool:
 class ZitadelSessionMiddleware:
     """Opens the session of every request and keeps its cookies current."""
 
-    def __init__(self, sessions: ZitadelSessions, dialect: ZitadelDialect | None = None) -> None:
+    def __init__(
+        self,
+        sessions: ZitadelSessions,
+        dialect: ZitadelDialect | None = None,
+        *,
+        instance: object | None = None,
+    ) -> None:
         self._sessions = sessions
         self._dialect = dialect
+        self._instance = instance
 
     def handle(
         self, request: Request, next: Callable[[Request, ZitadelGuardContext], Response]
@@ -72,6 +83,19 @@ class ZitadelSessionMiddleware:
                 principal = session.principal(self._dialect)
         except ZitadelAuthError:
             pass
+        first = kept_caller(request)
+        if first is not None and session is not None:
+            same = (
+                first.id == session.user_id if principal is None else same_caller(first, principal)
+            )
+            if not same:
+                forbidden = Response(403, Headers())
+                return with_session_cookies(forbidden, session_cookies(request))
+        if first is None:
+            keep_caller(request, principal, self._instance)
+            if principal is None and session is not None:
+                request.__dict__.setdefault(SESSION_USER, session.user_id)
+        principal = kept_caller(request, self._instance) or principal
         answer = next(request, ZitadelGuardContext(principal, session))
         return with_session_cookies(answer, session_cookies(request))
 

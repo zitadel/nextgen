@@ -48,7 +48,7 @@ type ZitadelPolicy struct {
 	VisibleToEveryone *bool
 	// Scopes are all needed.
 	Scopes []string
-	// Roles needs one of them in the active team.
+	// Roles needs all of them in the active team.
 	Roles []string
 	Team  ZitadelTeamRule
 	Login ZitadelLoginRule
@@ -94,7 +94,7 @@ func Create(p ZitadelPolicy) mcp.Meta {
 	return meta
 }
 
-// Roles returns the _meta of an entry that needs one of the roles in the active
+// Roles returns the _meta of an entry that needs all of the roles in the active
 // team.
 func Roles(names ...string) mcp.Meta { return Create(ZitadelPolicy{Roles: names}) }
 

@@ -279,6 +279,13 @@ private func TheSharedCookieGoesUpWithTheSessionProbeOnly(_ path: String, _ want
     #expect(response.headers["cache-control"] == "public, max-age=60")
 }
 
+@Test private func AProbeAnswerThatIsTooLargeIsNotKept() async throws {
+    let world = try World { _ in ZitadelHttpResponse(status: 200, body: Data(count: (1 << 20) + 1)) }
+    let response = await world.call("GET", probe, ["cookie": "\(shared)=tok"])
+    #expect(response.status == 502)
+    #expect(response.headers.values("set-cookie").isEmpty)
+}
+
 @Test private func AProbedSharedSessionIsCopied() async throws {
     let world = try World { _ in ZitadelHttpResponse(status: 200, body: Data(session.utf8)) }
     let response = await world.call("GET", probe, ["cookie": "\(shared)=tok"])

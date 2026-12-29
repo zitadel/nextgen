@@ -1,6 +1,6 @@
 import { isLoopback } from "../identifier/identifier.ts";
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
-import { observe } from "../telemetry/channel.ts";
+import { observe, publishLog } from "../telemetry/channel.ts";
 import { ZitadelAccessToken } from "../credential/credential.ts";
 import type { ZitadelPrincipal } from "../dialect/dialect.ts";
 import {
@@ -247,6 +247,89 @@ function guardName(guard: ZitadelGuard): string {
   return name ?? guard.constructor.name.replace(/^Zitadel|Guards?$/g, "").toLowerCase();
 }
 
+// The caller that a request was first approved for. A session without a
+// principal names it until a principal does.
+interface Caller {
+  readonly principal: ZitadelPrincipal | undefined;
+  readonly session: ZitadelUserSession | undefined;
+}
+
+const approved = new WeakMap<Request, Caller>();
+
+// Every field that a check of a caller reads.
+function described(principal: ZitadelPrincipal): string {
+  const { kind, id, team, clientId, scopes, acr, amr, authTime, actor, claims } = principal;
+  const roles = principal.roles().filter((role) => principal.holds(role));
+  return JSON.stringify([
+    ...[kind, id, team, clientId, acr, amr, authTime, actor, claims],
+    scopes.map(String),
+    roles.map(String),
+  ]);
+}
+
+/**
+ * Whether every check of one caller gives the same answer for the other.
+ *
+ * @internal
+ */
+export function sameCaller(one: ZitadelPrincipal, other: ZitadelPrincipal): boolean {
+  return one === other || described(one) === described(other);
+}
+
+/**
+ * Keeps the approved caller of a request on a second object for the same request.
+ *
+ * @internal
+ */
+export function keepCaller(from: Request, to: Request): void {
+  const caller = approved.get(from);
+  if (caller !== undefined) {
+    approved.set(to, caller);
+  }
+}
+
+function sameUser(one: Caller, other: Caller): boolean {
+  if (one.principal !== undefined && other.principal !== undefined) {
+    return sameCaller(one.principal, other.principal);
+  }
+  const id = (caller: Caller) => String(caller.principal?.id ?? caller.session?.userId);
+  const issuer = (caller: Caller) => (caller.principal ?? caller.session)?.claims.iss;
+  return id(one) === id(other) && (issuer(one) ?? issuer(other)) === (issuer(other) ?? issuer(one));
+}
+
+/**
+ * Approves the caller that a guard or the session middleware found. It is
+ * `false` for another caller than the request already has.
+ *
+ * @internal
+ */
+export function claimCaller(
+  request: Request,
+  principal: ZitadelPrincipal | undefined,
+  session: ZitadelUserSession | undefined,
+): boolean {
+  if (principal === undefined && session === undefined) {
+    return true;
+  }
+  const found = { principal, session };
+  const earlier = approved.get(request);
+  if (earlier !== undefined && !sameUser(earlier, found)) {
+    return false;
+  }
+  if (earlier?.principal === undefined) {
+    approved.set(request, found);
+  }
+  return true;
+}
+
+// Guards that run after each other are one chain, so they approve one caller.
+function chained(request: Request, result: ZitadelGuardResult): ZitadelGuardResult {
+  if (result.kind !== "proceed" || claimCaller(request, result.principal, result.session)) {
+    return result;
+  }
+  return refuse(403, "permission_missing");
+}
+
 /**
  * Turns a guard into a handler. It is the only place that writes a guard result.
  *
@@ -261,7 +344,7 @@ export function wrap<A extends unknown[]>(
 ): (request: Request, ...rest: A) => Promise<Response> {
   return async (request, ...rest) => {
     const result = await observe(ZitadelAttributes.spanGuardDecide, {}, async (attributes) => {
-      const decided = await guard.decide(request, { signal: request.signal });
+      const decided = chained(request, await guard.decide(request, { signal: request.signal }));
       attributes[ZitadelAttributes.guardName] = guardName(guard);
       attributes[ZitadelAttributes.guardResult] = decided.kind;
       if (decided.kind === "refuse") {
@@ -276,6 +359,7 @@ export function wrap<A extends unknown[]>(
       return withSessionCookies(response, cookies);
     }
     if (result.kind === "refuse") {
+      publishLog("info", result.code);
       const status = result.status < 400 ? 500 : result.status;
       const response =
         result.problem?.toResponse(result.headers) ??

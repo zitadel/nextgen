@@ -496,7 +496,8 @@ final class ZitadelServiceProvider extends ServiceProvider
     /** The login page of the application for a guest of the hosted mode. */
     private static function loginPage(ZitadelAuth $auth, Request $request): string
     {
-        $checked = $request->attributes->get(ZitadelSessions::CHECKED);
+        $mark = $request->attributes->get(ZitadelSessions::CHECKED);
+        $checked = is_array($mark) && ($mark[0] ?? null) === $auth->sessions ? ($mark[1] ?? null) : null;
         if ($checked instanceof ZitadelTemporaryException) {
             throw new HttpException(503, $checked->errorCode->value, $checked, ['Retry-After' => '5']);
         }

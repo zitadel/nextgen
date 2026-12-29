@@ -118,6 +118,18 @@ private struct OwnCredential: ZitadelCredential {
             } == "config_invalid (serverMetadata)")
     }
 
+    @Test(arguments: [
+        "http://consent.example.com", "https://consent.example.com/path", "https://u@consent.example.com",
+        "not a url",
+    ])
+    func refusesAConsentOriginThatIsNotAnHttpsOrigin(_ origin: String) throws {
+        #expect(
+            refusedField {
+                _ = try ZitadelAuth(
+                    issuer.config(), options: ZitadelAuthOptions(services: issuer.services, consentOrigins: [origin]))
+            } == "config_invalid (consentOrigins)")
+    }
+
     @Test func refusesAMissingIssuer() {
         #expect(refusedField { _ = try ZitadelIssuer("") } == "config_invalid (issuer)")
     }
@@ -133,6 +145,22 @@ private struct OwnCredential: ZitadelCredential {
         #expect(refusedField { _ = try auth.logout } == "config_invalid (redirectUrl)")
         await #expect(throws: ZitadelAuthError.self) { _ = try await auth.login.start() }
         _ = try auth.resource(ZitadelResourceUrl("https://a.example"))
+    }
+
+    @Test func protectsAnAPIWithoutAClientID() throws {
+        var config = try apiOnly(issuer)
+        config.clientId = nil
+        _ = try auth(config).resource(ZitadelResourceUrl("https://a.example"))
+    }
+
+    @Test func refusesAServiceTokenWithoutAClientID() async throws {
+        var config = try apiOnly(issuer)
+        config.clientId = nil
+        let error = await #expect(throws: ZitadelAuthError.self) {
+            try await auth(config).tokens.service().token()
+        }
+        #expect(error?.description == "config_invalid (clientId)")
+        #expect(!issuer.requests.contains { $0.url.path == "/token" })
     }
 
     @Test func hasNoSessionsWithoutWebSettings() throws {

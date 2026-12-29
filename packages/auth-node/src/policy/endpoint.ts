@@ -6,7 +6,7 @@ import {
   schemeChecker,
 } from "../proof/dpop.ts";
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
-import { observe, server } from "../telemetry/channel.ts";
+import { observe, publishLog, server } from "../telemetry/channel.ts";
 import type { ZitadelProofChecker } from "../proof/signature.ts";
 import { type ZitadelAuth, warn } from "../auth.ts";
 import {
@@ -42,6 +42,7 @@ import { listings, type Message, open, parseStrict, record, fold } from "./messa
 import { accessKey, parsePolicy, type ZitadelPolicy } from "./policy.ts";
 import {
   type ZitadelUrlQuestionState,
+  type ZitadelQuestionResult,
   type ZitadelToolCall,
   type ZitadelToolContext,
   type ZitadelUrlAnswer,
@@ -110,6 +111,11 @@ export interface ZitadelMcpEndpointOptions {
    * `resourceUrl`. A request without `Origin` is not from a browser page.
    */
   readonly origins?: readonly string[] | undefined;
+  /**
+   * The `https` origins, besides the one of the login server, whose consent pages
+   * `askConsent` may link to. Default: none.
+   */
+  readonly consentOrigins?: readonly string[] | undefined;
   /**
    * Whether a caller without a token can connect, list the entries that have no
    * rule and no mapping or are visible to everyone, and read and end a session
@@ -428,7 +434,7 @@ export class ZitadelMcpEndpoint {
     this.#bodyLimit = limit;
     this.#hosts = new Set((options.hosts ?? [resource.host]).map((host) => this.#hostOf(host)));
     this.#callers = options.callers ?? ["user"];
-    this.#questions = new ZitadelUrlQuestions(auth, options.resourceUrl);
+    this.#questions = new ZitadelUrlQuestions(auth, options.resourceUrl, options.consentOrigins);
     this.#lists = new ListFilter({
       coaz: decider,
       visibleToEveryone: options.visibleToEveryone,
@@ -500,6 +506,21 @@ export class ZitadelMcpEndpoint {
    */
   urlAnswer(request: Request, options?: ZitadelCallOptions): Promise<ZitadelUrlAnswer> {
     return this.#questions.answer(request, options);
+  }
+
+  /**
+   * Asks the caller of a tool to give consent on the page that a `consent_required`
+   * error names. It offers the link in URL mode, and a text without a link to a
+   * client that cannot open one.
+   *
+   * @throws ZitadelAuthError `login_required` or `server_refused`. Rethrows an error without a consent link.
+   * @example
+   * ```ts
+   * return endpoint.askConsent(ctx, error);
+   * ```
+   */
+  askConsent(context: ZitadelToolContext, error: ZitadelAuthError): Promise<ZitadelQuestionResult> {
+    return this.#questions.consent(context, error);
   }
 
   /**
@@ -1127,6 +1148,7 @@ export class ZitadelMcpEndpoint {
    * Keeps why the endpoint refuses, for the span of the call.
    */
   #refused(response: Response, code: ZitadelErrorCode): Response {
+    publishLog("info", code);
     this.#refusals.set(response, code);
     return response;
   }
@@ -1740,7 +1762,7 @@ function ownerOf(principal: ZitadelPrincipal | undefined): string {
 function hasRole(access: ZitadelPolicy, principal: ZitadelPrincipal): boolean {
   const roles = access.roles ?? [];
   return (
-    roles.length === 0 || roles.some((role) => principal.holds(ZitadelRole.from(String(role))))
+    roles.length === 0 || roles.every((role) => principal.holds(ZitadelRole.from(String(role))))
   );
 }
 

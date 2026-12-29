@@ -27,15 +27,18 @@ final class StrictJson
             return false;
         }
         $tokens = $matches[0];
-        /** @var list<array{seen: array<string, true>, protected: bool}> $open */
+        /** @var list<array{seen: array<string, true>, protected: bool, sent: bool}> $open */
         $open = [];
         $protected = true;
+        // Whether the value is in `params`, so the server reads it as it was sent.
+        $sent = false;
         foreach ($tokens as $index => $token) {
             if ($token === '{' || $token === '[') {
-                $open[] = ['seen' => [], 'protected' => $protected];
+                $open[] = ['seen' => [], 'protected' => $protected, 'sent' => $sent];
             } elseif ($token === '}' || $token === ']') {
                 array_pop($open);
                 $protected = array_last($open)['protected'] ?? true;
+                $sent = array_last($open)['sent'] ?? false;
             } elseif (($tokens[$index + 1] ?? null) === ':') {
                 $object = array_pop($open);
                 $key = json_decode($token);
@@ -53,11 +56,13 @@ final class StrictJson
                 $object['seen'][$folded] = true;
                 $open[] = $object;
                 $protected = $object['protected'] && $key !== 'arguments';
+                $sent = $object['sent'] || $key === 'params';
             } elseif ($token !== ':') {
-                if (!$protected && self::losesDigits($token)) {
+                if ($sent && self::losesDigits($token)) {
                     return false;
                 }
                 $protected = array_last($open)['protected'] ?? true;
+                $sent = array_last($open)['sent'] ?? false;
             }
         }
 
@@ -76,7 +81,7 @@ final class StrictJson
         }
         $value = (float) $digits;
 
-        return !is_finite($value) || (floor($value) === $value && self::decimal($digits) !== self::decimal((string) json_encode($value)));
+        return !is_finite($value) || self::decimal($digits) !== self::decimal((string) json_encode($value));
     }
 
     /**
@@ -108,7 +113,7 @@ final class StrictJson
             return true;
         }
         $params = $message->params ?? null;
-        if (!$texts($message, 'method') || !$object($params) || !$texts($params, 'name', 'uri')) {
+        if (!$texts($message, 'method') || !$object($params) || !$texts($params, 'name', 'uri', 'taskId')) {
             return false;
         }
         $named = $params instanceof \stdClass ? $params : new \stdClass();

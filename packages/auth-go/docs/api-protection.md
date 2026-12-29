@@ -11,7 +11,9 @@ mux.Handle("/.well-known/oauth-protected-resource", api.Document())
 mux.Handle("/orders", guard.Middleware(api.Guard())(handler))
 ```
 
-The guard accepts users only. Use `resource.WithCallers` to accept services. Use `resource.WithIntrospection` to ask Zitadel about every token. Opaque tokens always use introspection. The introspection answer must have `iss` and `exp`. A refresh token is refused.
+An API needs no client ID. Login, logout and calls to the token endpoint report `config_invalid` until one is set.
+
+The guard accepts users only. Use `resource.WithCallers` to accept services. `resource.WithRoles` needs every role, in the active team of the caller. Use `resource.WithIntrospection` to ask Zitadel about every token. Opaque tokens always use introspection. The introspection answer must have `iss` and `exp`. A refresh token is refused.
 
 The document at `/.well-known/oauth-protected-resource` follows RFC 9728.
 

@@ -390,9 +390,15 @@ const mcpVectors = (() => {
       },
       boss: {
         team: "acme",
-        roles: ["owner"],
+        roles: ["admin", "owner"],
         scopes: ["todos:delete"],
         mfa: true,
+      },
+      lead: {
+        team: "acme",
+        roles: ["owner"],
+        scopes: [],
+        mfa: false,
       },
     },
     malformedRules: [
@@ -510,6 +516,20 @@ const mcpVectors = (() => {
         name: "role",
         caller: "boss",
         status: 200,
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "admin",
+            arguments: {},
+          },
+        },
+      },
+      {
+        name: "one of the two roles",
+        caller: "lead",
+        status: 403,
         body: {
           jsonrpc: "2.0",
           id: 1,

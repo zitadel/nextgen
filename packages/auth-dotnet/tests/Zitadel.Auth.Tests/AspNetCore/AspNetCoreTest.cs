@@ -53,6 +53,112 @@ public class AspNetCoreTest
     }
 
     [Fact]
+    public async Task DoesNotExposeTheFirstSessionToAnotherInstance()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var first = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var second = new ZitadelAuth(issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, issuer.Options());
+        var resource = first.Resource(ZitadelResourceUrl.From("https://api.example.com"));
+        var (app, client) = await StartAsync(b =>
+        {
+            b.Services.AddZitadelAuth(second);
+            b.Services.AddAuthentication(ZitadelAuthenticationHandler.Scheme).AddZitadel(resource);
+        }, a =>
+        {
+            a.UseAuthentication();
+            a.UseZitadel();
+            a.MapGet("/orders", (HttpContext c) => c.GetZitadelPrincipal()?.Id.Value ?? "none");
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("authorization",
+            $"Bearer {await issuer.TokenAsync(new() { ["sub"] = "bob", ["aud"] = "https://api.example.com" })}");
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal("none", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task RefusesStackedGuardsThatFindDifferentCallers()
+    {
+        var (status, _) = await TokenNextToSessionAsync(stacked: true);
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+    }
+
+    [Fact]
+    public async Task RefusesASessionOfAnotherUserBehindAResourceGuard()
+    {
+        var (status, _) = await TokenNextToSessionAsync(stacked: false);
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+    }
+
+    [Fact]
+    public Task RefusesASessionOfAnotherUserBehindTheGuardsOfTwoInstances() => OneCallerAsync(async (first, second, client, request) =>
+    {
+        using var response = await client.SendAsync(request("/guards"), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    });
+
+    [Fact]
+    public Task RefusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance() => OneCallerAsync(async (first, second, client, request) =>
+    {
+        using var response = await client.SendAsync(request("/token"), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    });
+
+    private static async Task OneCallerAsync(Func<ZitadelAuth, ZitadelAuth, HttpClient, Func<string, HttpRequestMessage>, Task> check)
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var first = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var second = new ZitadelAuth(issuer.Config() with { Secrets = [ZitadelSecret.From(new string('z', 32))] }, issuer.Options());
+        var api = ZitadelResourceUrl.From("https://api.example.com");
+        var saved = await first.Sessions.SaveAsync(ZitadelFakes.User(issuer.Clock), TestContext.Current.CancellationToken);
+        var token = await issuer.TokenAsync(new() { ["sub"] = "bob", ["aud"] = "https://api.example.com" });
+        var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(first), a =>
+        {
+            a.MapGet("/guards", () => "ran").RequireZitadel(first.Resource(api).Guard())
+                .RequireZitadel(second.Resource(api).Guard()).RequireZitadel(first.Guards.Login());
+            a.UseWhen(c => c.Request.Path == "/token", branch => branch.UseZitadel());
+            a.MapGet("/token", () => "ran").RequireZitadel(second.Resource(api).Guard());
+        });
+        await using var _ = app;
+        await check(first, second, client, path =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.TryAddWithoutValidation("cookie", string.Join("; ", saved.Select(c => c.Split(';')[0])));
+            request.Headers.TryAddWithoutValidation("authorization", $"Bearer {token}");
+            return request;
+        });
+    }
+
+    private static async Task<(HttpStatusCode Status, string Body)> TokenNextToSessionAsync(bool stacked)
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var resource = auth.Resource(ZitadelResourceUrl.From("https://api.example.com"));
+        var saved = await auth.Sessions.SaveAsync(ZitadelFakes.User(issuer.Clock), TestContext.Current.CancellationToken);
+        var (app, client) = await StartAsync(b =>
+        {
+            b.Services.AddZitadelAuth(auth);
+            b.Services.AddAuthentication(ZitadelAuthenticationHandler.Scheme).AddZitadel(resource);
+            b.Services.AddAuthorization();
+        }, a =>
+        {
+            a.UseAuthentication();
+            a.UseZitadel();
+            a.UseAuthorization();
+            var route = a.MapGet("/orders", (HttpContext c) => c.GetZitadelPrincipal()!.Id.Value).RequireAuthorization();
+            if (stacked) route.RequireZitadel(auth.Guards.Login());
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.TryAddWithoutValidation("cookie", string.Join("; ", saved.Select(c => c.Split(';')[0])));
+        request.Headers.TryAddWithoutValidation("authorization",
+            $"Bearer {await issuer.TokenAsync(new() { ["sub"] = "bob", ["aud"] = "https://api.example.com" })}");
+        using var response = await client.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task TheMcpEndpointStandsInFrontOfARoute()
     {
         var issuer = new ZitadelFakeIssuer();
@@ -114,6 +220,33 @@ public class AspNetCoreTest
             cancellationToken: TestContext.Current.CancellationToken);
         var result = await client.CallToolAsync("whoami", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("user-1", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+    }
+
+    [Fact]
+    public void ARoleComesOnlyFromTheActiveTeam()
+    {
+        var roles = new Dictionary<string, IReadOnlyList<ZitadelTeamId>>
+        {
+            ["admin"] = [ZitadelTeamId.From("other")],
+            ["viewer"] = [ZitadelTeamId.From("active")],
+        };
+        var principal = new ZitadelPrincipal(ZitadelPrincipalKind.User, ZitadelUserId.From("user-1"), ZitadelTeamId.From("active"), roles: roles);
+
+        var user = principal.ToClaimsPrincipal();
+
+        Assert.False(user.IsInRole("admin"));
+        Assert.True(user.IsInRole("viewer"));
+    }
+
+    [Fact]
+    public void ANoTeamHasNoRoles()
+    {
+        var roles = new Dictionary<string, IReadOnlyList<ZitadelTeamId>> { ["admin"] = [ZitadelTeamId.From("other")] };
+        var principal = new ZitadelPrincipal(ZitadelPrincipalKind.User, ZitadelUserId.From("user-1"), roles: roles);
+
+        var user = principal.ToClaimsPrincipal();
+
+        Assert.Empty(user.FindAll(System.Security.Claims.ClaimTypes.Role));
     }
 
     private static int Free()

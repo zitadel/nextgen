@@ -5,7 +5,8 @@ import {
   ZitadelSecret,
 } from "../../src/credential/credential.ts";
 import { wrap } from "../../src/guard/guard.ts";
-import { ZitadelProjectId } from "../../src/identifier/identifier.ts";
+import { ZitadelAllGuards } from "../../src/guard/guards.ts";
+import { ZitadelProjectId, ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
 import { ZitadelRouteHandler } from "../../src/middleware/middleware.ts";
 import { fakeUser } from "../../src/testkit/fakes.ts";
@@ -257,5 +258,97 @@ describe("TheProxiedCallsAreNotProbed", () => {
     const { visit, calls } = hosted(200);
     await visit(path, "__Host-zitadel_session");
     expect(calls).toEqual([]);
+  });
+});
+
+describe("ASessionMiddlewareOfAnotherInstance", () => {
+  it("does not take the caller of this one", async () => {
+    const { auth, cookie, issuer } = await setup();
+    const secrets = [ZitadelSecret.from("another-secret-".repeat(3))];
+    const other = new ZitadelAuth(issuer.config({ secrets }), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+    });
+    const handler = wrap(auth.guards.login(), async (request) =>
+      other
+        .middleware()
+        .handle(
+          request,
+          async (_found, { principal, session }) =>
+            new Response(`${principal?.id},${session?.userId}`),
+        ),
+    );
+
+    const response = await handler(new Request(`${app}/orders`, { headers: { cookie } }));
+
+    expect(await response.text()).toBe("undefined,undefined");
+  });
+});
+
+describe("ARequestHasOneCaller", () => {
+  async function instances() {
+    const found = await setup();
+    const { issuer } = found;
+    const secrets = [ZitadelSecret.from("another-secret-".repeat(3))];
+    const other = new ZitadelAuth(issuer.config({ secrets }), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+    });
+    const saved = await other.sessions.save(fakeUser({ clock: issuer.clock }));
+    const otherCookie = saved.map((one) => one.split(";")[0]).join("; ");
+    const guardOf = (one: ZitadelAuth) =>
+      one.resource(ZitadelResourceUrl.from(app), { audiences: [issuer.clientId as never] }).guard();
+    const token = await issuer.token({ sub: "bob", aud: [issuer.clientId] });
+    const bearer = `Bearer ${token}`;
+    const call = (handler: (request: Request) => Promise<Response>, cookie: string) =>
+      handler(new Request(`${app}/orders`, { headers: { cookie, authorization: bearer } }));
+    const behind = (one: ZitadelAuth) => async (request: Request) =>
+      one
+        .middleware()
+        .handle(
+          request,
+          async (_found, { principal, session }) =>
+            new Response(`${principal?.id},${session?.userId}`),
+        );
+    return { ...found, other, otherCookie, guardOf, call, behind };
+  }
+
+  it("refuses a session of another user behind the guards of two instances", async () => {
+    const { auth, other, otherCookie, guardOf, call, behind } = await instances();
+    const inner = wrap(guardOf(other), behind(other));
+
+    const response = await call(wrap(guardOf(auth), inner), otherCookie);
+
+    expect(response.status).toBe(403);
+  });
+
+  it("refuses a session of another user behind a resource guard", async () => {
+    const { auth, cookie, guardOf, call, behind } = await instances();
+
+    const response = await call(wrap(guardOf(auth), behind(auth)), cookie);
+
+    expect(response.status).toBe(403);
+  });
+
+  it("does not expose the first session to another instance behind all guards", async () => {
+    const { auth, cookie, other, call, behind } = await instances();
+    const guest = other.guards.signedOut("/home");
+    const all = new ZitadelAllGuards(guest, auth.guards.login());
+
+    const response = await call(wrap(all, behind(other)), cookie);
+
+    expect(await response.text()).toBe("undefined,undefined");
+  });
+
+  it("refuses a token of another user behind the session middleware of another instance", async () => {
+    const { auth, cookie, other, guardOf, call } = await instances();
+    const resource = wrap(guardOf(other), async () => new Response("ran"));
+    const session = wrap(auth.guards.login(), async (request) =>
+      other.middleware().handle(request, resource),
+    );
+
+    const response = await call(session, cookie);
+
+    expect(response.status).toBe(403);
   });
 });

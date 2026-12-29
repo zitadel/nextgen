@@ -130,6 +130,48 @@ public struct ZitadelUrlQuestions: Sendable {
         ])
     }
 
+    /// Offers the consent link of a `consent_required` error to the user. The link is never fetched.
+    /// The consent page must check that its user is the one who asked, because the link is not
+    /// tied to a session of the application.
+    public func askConsent(_ context: ZitadelToolContext, _ error: ZitadelAuthError) throws
+        -> ZitadelUrlQuestionState
+    {
+        guard let link = error.consentURL else { throw ZitadelAuthError.config("consentUrl") }
+        guard let url = ZitadelURL(link), url.scheme == "https", url.userInfo == nil,
+            consentOrigins().contains(url.origin)
+        else { throw ZitadelAuthError(.serverRefused) }
+        let opensLinks = context.envelope?["io.modelcontextprotocol/clientCapabilities"]?["elicitation"]?["url"] != nil
+        if !opensLinks {
+            let text = "The app needs your consent for this request. Give consent, then try again."
+            return .unanswered(
+                result: ["content": [["type": "text", "text": .string(text)]], "isError": true])
+        }
+        let id = sha256(Data(url.description.utf8)).map { String(format: "%02x", $0) }.joined()
+        let short = String(id.prefix(32))
+        return .unanswered(result: [
+            "resultType": "input_required",
+            "inputRequests": [
+                "url": [
+                    "method": "elicitation/create",
+                    "params": [
+                        "mode": "url", "message": "Give consent, then try again.", "url": .string(url.description),
+                        "elicitationId": .string(short),
+                    ],
+                ]
+            ],
+            "requestState": .string(short),
+        ])
+    }
+
+    private func consentOrigins() -> Set<String> {
+        var found: Set<String> = []
+        if let issuer = ZitadelURL(auth.issuer.value) { found.insert(issuer.origin) }
+        for origin in auth.options.consentOrigins {
+            if let allowed = ZitadelURL(origin) { found.insert(allowed.origin) }
+        }
+        return found
+    }
+
     /// Reads the question on the page of the application, for the signed-in user.
     public func answer(_ request: ZitadelHttpRequest) async throws -> ZitadelUrlAnswer {
         let invalid = ZitadelAuthError(.callbackInvalid)

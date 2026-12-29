@@ -48,3 +48,6 @@ class ZitadelAuthOptions:
     server_metadata: ZitadelServerMetadata | None = None
     signing_keys: Sequence[ZitadelPublicKey] | None = None
     allowed_private_hosts: Sequence[str] | None = None
+    consent_origins: Sequence[str] = ()
+    """Other https origins, besides the login server, whose consent page may be offered
+    to the user (see ``ZitadelMcpEndpoint.ask_consent``)."""

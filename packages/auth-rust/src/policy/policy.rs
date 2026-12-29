@@ -97,7 +97,7 @@ pub struct ZitadelPolicy {
     /// Every one is needed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scopes: Vec<String>,
-    /// One of them in the active team.
+    /// All of them in the active team.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roles: Vec<String>,
     /// The team rule.
@@ -160,7 +160,7 @@ impl ZitadelPolicy {
         self
     }
 
-    /// One role in the active team.
+    /// Every role in the active team.
     #[must_use]
     pub fn roles(mut self, roles: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.roles = words(roles);
@@ -267,7 +267,7 @@ pub fn create(mut policy: ZitadelPolicy) -> MetaObject {
     MetaObject(meta)
 }
 
-/// The `_meta` of an entry that needs one of these roles in the active team.
+/// The `_meta` of an entry that needs all of these roles in the active team.
 #[must_use]
 pub fn roles(roles: impl IntoIterator<Item = impl Into<String>>) -> MetaObject {
     create(ZitadelPolicy::new().roles(roles))

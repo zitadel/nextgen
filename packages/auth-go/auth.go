@@ -20,6 +20,7 @@ import (
 	"go.zitadel.com/auth/internal/bridge"
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/handover"
+	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/routes"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/jose"
@@ -33,6 +34,7 @@ import (
 	"go.zitadel.com/auth/proxy"
 	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/session"
+	"go.zitadel.com/auth/telemetry"
 	"go.zitadel.com/auth/token"
 )
 
@@ -245,7 +247,7 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 	}
 	a.guards = guard.NewGuards(guard.ZitadelGuardParts{
 		Sessions: a.sessions, Login: guardLogin, LoginPath: loginPath, SignIn: cfg.SignIn, Dialect: a.parts.Dialect, Verifier: verifier,
-		Clock: services.Clock, Leeway: cfg.Leeway, MFAValues: cfg.MFAAcrValues, Observer: services.Observer, Decider: a.parts.Decider,
+		Clock: services.Clock, Leeway: cfg.Leeway, MFAValues: cfg.MFAAcrValues, Observer: logRefusals(services), Decider: a.parts.Decider,
 	})
 	a.defaults = s.defaultGuard
 	if a.defaults == nil {
@@ -406,7 +408,9 @@ func (a *ZitadelAuth) SessionMiddleware() (*middleware.ZitadelSessionMiddleware,
 	if a.sessions == nil {
 		return nil, fail.ConfigInvalid("sessionSource")
 	}
-	return middleware.NewSessionMiddleware(a.sessions, a.parts.Dialect), nil
+	out := middleware.NewSessionMiddleware(a.sessions, a.parts.Dialect)
+	bridge.OwnMiddleware(out, bridge.GuardsOwner(a.guards))
+	return out, nil
 }
 
 // Tokens gets tokens for jobs and further APIs.
@@ -434,6 +438,20 @@ func (a *ZitadelAuth) Clock() func() time.Time { return a.parts.Services.Clock }
 // Dialect reads the claims of the server.
 func (a *ZitadelAuth) Dialect() dialect.ZitadelDialect { return a.parts.Dialect }
 
+// logRefusals writes one line with the code of each refused request. It keeps
+// the observer of the services, and never reads the token.
+func logRefusals(services port.ZitadelServices) port.ZitadelObserver {
+	return func(ctx context.Context, operation string) (context.Context, port.ZitadelOperationEnd) {
+		ctx, end := observe.Start(ctx, services.Observer, operation)
+		return ctx, func(err error, attributes ...telemetry.ZitadelAttribute) {
+			end(err, attributes...)
+			if err != nil && operation == telemetry.SpanGuardDecide {
+				services.Logger.WarnContext(ctx, "a request was refused", "code", failure.CodeOf(err))
+			}
+		}
+	}
+}
+
 func (a *ZitadelAuth) localVerifier() *resource.ZitadelLocalVerifier {
 	return resource.NewLocalVerifierFrom(a.KeySet, a.parts.Dialect, a.parts.Algorithms, a.parts.Services.Clock, a.config.Leeway).
 		Observed(a.parts.Services.Observer)
@@ -442,7 +460,7 @@ func (a *ZitadelAuth) localVerifier() *resource.ZitadelLocalVerifier {
 // Resource protects one API. Its address is the audience of its tokens.
 func (a *ZitadelAuth) Resource(address identifier.ZitadelResourceURL, opts ...resource.ZitadelResourceOption) (*resource.ZitadelProtectedResource, error) {
 	server := a.config.Issuer
-	parts := resource.ZitadelResourceParts{Issuer: server, Local: a.parts.TokenVerifier, Observer: a.parts.Services.Observer}
+	parts := resource.ZitadelResourceParts{Issuer: server, Local: a.parts.TokenVerifier, Observer: logRefusals(a.parts.Services)}
 	if parts.Local == nil {
 		parts.Local = a.localVerifier()
 		parts.Remote = func(cacheFor time.Duration) dialect.ZitadelTokenVerifier {
@@ -451,7 +469,11 @@ func (a *ZitadelAuth) Resource(address identifier.ZitadelResourceURL, opts ...re
 	} else {
 		parts.Remote = func(time.Duration) dialect.ZitadelTokenVerifier { return a.parts.TokenVerifier }
 	}
-	return resource.NewProtectedResource(parts, address, opts...)
+	protected, err := resource.NewProtectedResource(parts, address, opts...)
+	if err == nil {
+		bridge.OwnResource(protected, bridge.GuardsOwner(a.guards))
+	}
+	return protected, err
 }
 
 // Can reports whether the caller is allowed. An error gives false. Decide gives

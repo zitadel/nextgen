@@ -29,10 +29,10 @@ final class Message {
         return key.toUpperCase(Locale.ROOT).toLowerCase(Locale.ROOT);
     }
 
-    /** Refuses repeated keys, keys in another case, lossy numbers in arguments and wrong types. */
+    /** Refuses repeated keys, keys in another case, lossy numbers in the parameters and wrong types. */
     static Object parseStrict(String text) {
         Object value = Json.parseUnique(text);
-        walk(value, false);
+        walk(value, false, false);
         checkTypes(value);
         return value;
     }
@@ -40,7 +40,7 @@ final class Message {
     private static final List<String> PROTOCOL = List.of("jsonrpc", "id", "method", "params", "name", "uri",
             "arguments", "ref", "type", "result", "error");
 
-    private static void walk(Object value, boolean inArguments) {
+    private static void walk(Object value, boolean inArguments, boolean inParams) {
         if (value instanceof Map<?, ?> map) {
             map.forEach((k, v) -> {
                 String key = (String) k;
@@ -48,13 +48,12 @@ final class Message {
                         && PROTOCOL.stream().anyMatch(known -> !known.equals(key) && known.equals(fold(key))))) {
                     throw new IllegalArgumentException("key in another case");
                 }
-                walk(v, inArguments || key.equals("arguments"));
+                walk(v, inArguments || key.equals("arguments"), inParams || key.equals("params"));
             });
         } else if (value instanceof List<?> list) {
-            list.forEach(v -> walk(v, inArguments));
-        } else if (inArguments && value instanceof Number n && (n instanceof BigDecimal
-                || (n.doubleValue() == Math.rint(n.doubleValue())
-                        && (n instanceof Long l ? Math.abs(l) > 1L << 53 : Math.abs(n.doubleValue()) > 0x1p53)))) {
+            list.forEach(v -> walk(v, inArguments, inParams));
+        } else if (inParams && (value instanceof BigDecimal
+                || (value instanceof Long l && (l > 1L << 53 || l < -(1L << 53))))) {
             throw new IllegalArgumentException("number that loses digits");
         }
     }
@@ -83,7 +82,7 @@ final class Message {
             return;
         }
         Map<String, Object> top = members(message, "method");
-        Map<String, Object> read = members(top.get("params"), "name", "uri");
+        Map<String, Object> read = members(top.get("params"), "name", "uri", "taskId");
         members(read.get("arguments"));
         Map<String, Object> named = "completion/complete".equals(top.get("method"))
                 ? members(read.get("ref"), "type", "name", "uri") : read;

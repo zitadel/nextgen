@@ -39,6 +39,7 @@ const (
 
 // ZitadelGuardResult is what a guard decided. The zero value writes 500.
 type ZitadelGuardResult struct {
+	owner     any
 	outcome   outcome
 	principal dialect.ZitadelPrincipal
 	session   *session.ZitadelUserSession
@@ -198,12 +199,45 @@ func setCookie(w http.ResponseWriter, r *http.Request, c *http.Cookie) {
 // Context returns a context with the caller and the session of the result.
 func (r ZitadelGuardResult) Context(ctx context.Context) context.Context {
 	if p, ok := r.Principal(); ok {
-		ctx = requestctx.WithPrincipal(ctx, p)
+		ctx = requestctx.WithApproved(requestctx.WithPrincipal(ctx, p), requestctx.Approval{Principal: p})
+		if _, session := r.Session(); !session {
+			ctx = requestctx.WithSession(ctx, nil)
+		}
 	}
 	if s, ok := r.Session(); ok {
 		ctx = requestctx.WithSession(ctx, *s)
 	}
 	return ctx
+}
+
+// sameCaller reports whether every check of one caller gives the same answer for
+// the other.
+func sameCaller(one, other dialect.ZitadelPrincipal) bool {
+	return requestctx.SameCaller(one, other)
+}
+
+// chained refuses a guard that finds another caller than one before it on the
+// same request. Guards that run after each other are one chain.
+func chained(r *http.Request, result ZitadelGuardResult) ZitadelGuardResult {
+	approval, _ := requestctx.Approved(r.Context(), r)
+	earlier, approved := approval.Principal.(dialect.ZitadelPrincipal)
+	if p, ok := result.Principal(); ok && approved && !sameCaller(earlier, p) {
+		return otherCaller(result)
+	}
+	return result
+}
+
+// approve gives the context of the handler behind the guard.
+func approve(r *http.Request, g ZitadelGuard, result ZitadelGuardResult) context.Context {
+	ctx := result.Context(r.Context())
+	p, ok := result.Principal()
+	if !ok {
+		return ctx
+	}
+	approval, _ := requestctx.Approved(r.Context(), r)
+	approval.Principal, approval.Request = p, requestctx.Credentials(r)
+	approval.Owners = append(slices.Clip(approval.Owners), finderOf(g, result))
+	return requestctx.WithApproved(ctx, approval)
 }
 
 // PrincipalFrom returns the caller that a guard put into the context.
@@ -212,7 +246,7 @@ func PrincipalFrom(ctx context.Context) (dialect.ZitadelPrincipal, bool) {
 	return p, ok
 }
 
-// Middleware protects a handler with a guard.
+// Middleware protects a handler with a guard. Stacked guards approve one caller.
 func Middleware(g ZitadelGuard) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -223,10 +257,10 @@ func Middleware(g ZitadelGuard) func(http.Handler) http.Handler {
 			if l, ok := g.(ZitadelBodyLimiter); ok && r.Body != nil && l.BodyLimit() > 0 {
 				r.Body = http.MaxBytesReader(w, r.Body, l.BodyLimit())
 			}
-			result := g.Decide(r)
+			result := chained(r, g.Decide(r))
 			result.Write(w, r)
 			if result.Allowed() {
-				next.ServeHTTP(w, r.WithContext(result.Context(r.Context())))
+				next.ServeHTTP(w, r.WithContext(approve(r, g, result)))
 			}
 		})
 	}

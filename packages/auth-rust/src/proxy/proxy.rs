@@ -293,6 +293,9 @@ impl ZitadelHostedProxy {
             request.headers_mut().insert(header::AUTHORIZATION, value);
         }
         let mut response = self.hosted.send(request).await?;
+        if probe && response.body().len() > Self::BODY_LIMIT {
+            return Err(ZitadelAuthError::ServerUnavailable { source: None });
+        }
         headers.response(response.headers_mut(), parts.uri.path())?;
         let Some(old) = token(&shared) else {
             return Ok(response);

@@ -111,7 +111,7 @@ public final class ZitadelLogin {
                 .forEach(s -> scopes.add(s.value()));
         Params params = new Params();
         params.add("response_type", "code");
-        params.add("client_id", config.clientId().value());
+        params.add("client_id", config.requireClientId().value());
         params.add("redirect_uri", redirectUrl);
         params.add("scope", String.join(" ", scopes));
         if (start.loginHint() != null && !start.loginHint().isEmpty()) {
@@ -255,12 +255,12 @@ public final class ZitadelLogin {
         ZitadelJwt jwt = parts.jwt() != null ? parts.jwt()
                 : new ZitadelJwt(null, parts.services().clock(), parts.config().leeway());
         ZitadelClaims claims = jwt.verify(set.idToken().reveal(), parts.keys().get(),
-                ZitadelJwtExpectation.of(metadata.issuer(), parts.config().clientId().value()));
+                ZitadelJwtExpectation.of(metadata.issuer(), parts.config().requireClientId().value()));
         if (nonce == null || !nonce.equals(claims.values().get("nonce"))) {
             throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
         }
         Object azp = claims.values().get("azp");
-        if (claims.values().containsKey("azp") && !parts.config().clientId().value().equals(azp)) {
+        if (claims.values().containsKey("azp") && !parts.config().requireClientId().value().equals(azp)) {
             throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
         }
         ZitadelPrincipal principal = parts.dialect().principal(claims);

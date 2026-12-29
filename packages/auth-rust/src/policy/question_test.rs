@@ -37,6 +37,10 @@ impl ZitadelUserSessionSource for Signed {
 }
 
 fn endpoint(clock: &ZitadelFixedClock) -> ZitadelMcpEndpoint {
+    built(clock, Vec::new()).unwrap()
+}
+
+fn built(clock: &ZitadelFixedClock, consent: Vec<url::Url>) -> Result<ZitadelMcpEndpoint> {
     let secret = "s".repeat(32);
     let variables = [
         ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
@@ -55,8 +59,8 @@ fn endpoint(clock: &ZitadelFixedClock) -> ZitadelMcpEndpoint {
         .unwrap();
     ZitadelMcpEndpoint::builder(&auth)
         .resource_url("https://app.test/mcp".parse().unwrap())
+        .consent_origins(consent)
         .build()
-        .unwrap()
 }
 
 fn call(arguments: &str) -> http::request::Parts {
@@ -68,6 +72,7 @@ fn call(arguments: &str) -> http::request::Parts {
     parts.extensions.insert(CalledTool {
         name: "connect".into(),
         arguments: serde_json::from_str(arguments).unwrap(),
+        url_mode: true,
     });
     parts
 }
@@ -192,5 +197,129 @@ mod ask_url {
         it.clock.advance(Duration::from_secs(3600));
         let late = it.endpoint.url_answer(&page(&address, "ada")).await;
         assert!(matches!(late, Err(ZitadelAuthError::CallbackInvalid)));
+    }
+}
+
+mod ask_consent {
+    use super::*;
+
+    const CONSENT: &str = "https://consent.example.com";
+
+    fn refusal(url: &str) -> ZitadelAuthError {
+        ZitadelAuthError::ServerRefused {
+            server_error: Some("consent_required".into()),
+            server_description: None,
+            consent: Some(Box::new((url.into(), Some("scope".into())))),
+        }
+    }
+
+    fn listed(clock: &ZitadelFixedClock) -> ZitadelMcpEndpoint {
+        built(clock, vec![url::Url::parse(CONSENT).unwrap()]).unwrap()
+    }
+
+    fn plain() -> http::request::Parts {
+        let mut parts = call("{}");
+        parts.extensions.get_mut::<CalledTool>().unwrap().url_mode = false;
+        parts
+    }
+
+    fn link_of(prompt: ZitadelConsentPrompt) -> String {
+        let ZitadelConsentPrompt::Link(result) = prompt else {
+            panic!("a link was expected")
+        };
+        let value = serde_json::to_value(result).unwrap();
+        value["inputRequests"]["url"]["params"]["url"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    #[tokio::test]
+    async fn offers_the_consent_page_of_the_login_server_as_a_link() {
+        let clock = ZitadelFixedClock::at(1000);
+        let page = format!("{}/consent?r=1", ZitadelFakeIssuer::ISSUER);
+        let prompt = endpoint(&clock)
+            .ask_consent(&call("{}"), &refusal(&page))
+            .unwrap();
+        assert_eq!(link_of(prompt), page);
+    }
+
+    #[tokio::test]
+    async fn offers_a_link_on_a_listed_consent_origin() {
+        let clock = ZitadelFixedClock::at(1000);
+        let page = "https://consent.example.com/page";
+        let prompt = listed(&clock)
+            .ask_consent(&call("{}"), &refusal(page))
+            .unwrap();
+        assert_eq!(link_of(prompt), page);
+    }
+
+    #[tokio::test]
+    async fn refuses_a_link_that_leads_away() {
+        let clock = ZitadelFixedClock::at(1000);
+        let endpoint = listed(&clock);
+        for page in [
+            "https://other.example.com/consent",
+            "http://consent.example.com/page",
+            "https://user:pass@consent.example.com/page",
+        ] {
+            let asked = endpoint.ask_consent(&call("{}"), &refusal(page));
+            assert_eq!(
+                asked.unwrap_err().code().as_str(),
+                "server_refused",
+                "{page}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn gives_the_text_without_a_link_to_a_client_that_cannot_open_one() {
+        let clock = ZitadelFixedClock::at(1000);
+        let prompt = listed(&clock)
+            .ask_consent(&plain(), &refusal("https://consent.example.com/page"))
+            .unwrap();
+        let ZitadelConsentPrompt::Text(result) = prompt else {
+            panic!("a text was expected")
+        };
+        let value = serde_json::to_value(&result).unwrap();
+        assert_eq!(value["isError"], true);
+        assert!(!value.to_string().contains("https://"));
+    }
+
+    #[tokio::test]
+    async fn an_error_without_a_link_is_returned_unchanged() {
+        let clock = ZitadelFixedClock::at(1000);
+        let error = ZitadelAuthError::login_refused("no");
+        let got = endpoint(&clock)
+            .ask_consent(&call("{}"), &error)
+            .unwrap_err();
+        assert_eq!(got.code().as_str(), "login_refused");
+    }
+
+    #[tokio::test]
+    async fn without_a_caller_the_user_must_log_in() {
+        let clock = ZitadelFixedClock::at(1000);
+        let parts = http::Request::new(()).into_parts().0;
+        let got = listed(&clock)
+            .ask_consent(&parts, &refusal("https://consent.example.com/page"))
+            .unwrap_err();
+        assert_eq!(got.code().as_str(), "login_required");
+    }
+
+    #[test]
+    fn refuses_a_consent_origin_that_is_not_an_https_origin() {
+        let clock = ZitadelFixedClock::at(1000);
+        for origin in [
+            "http://consent.example.com",
+            "https://consent.example.com/page",
+            "https://user@consent.example.com",
+        ] {
+            let built = built(&clock, vec![url::Url::parse(origin).unwrap()]);
+            assert_eq!(
+                built.err().unwrap().code().as_str(),
+                "config_invalid",
+                "{origin}"
+            );
+        }
     }
 }

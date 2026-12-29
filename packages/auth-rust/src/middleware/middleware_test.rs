@@ -7,7 +7,7 @@ use tower_service::Service;
 use super::*;
 use crate::auth::ZitadelAuth;
 use crate::config::ZitadelAuthConfig;
-use crate::guard::ZitadelGuardExt;
+use crate::guard::{ZitadelAllGuards, ZitadelGuard, ZitadelGuardExt};
 use crate::session::ZitadelMemoryStore;
 use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
 
@@ -872,5 +872,158 @@ async fn the_proxied_calls_are_not_probed() {
         through(&zitadel, OWN, target, false).await;
 
         assert!(zitadel.calls().is_empty(), "{target}");
+    }
+}
+
+#[tokio::test]
+async fn refuses_the_session_middleware_behind_a_guard_with_a_different_caller() {
+    use crate::dialect::ZitadelDialect as _;
+    let mut app = App::new(false);
+    app.log_in().await;
+    let claims = json!({"sub": "bob", "sid": "s"});
+    let claims = claims.as_object().cloned().unwrap_or_default();
+    let bob = crate::dialect::ZitadelV5Dialect
+        .principal(&claims.into())
+        .unwrap();
+    let mut request = app.request(Method::GET, "https://app.test/", String::new());
+    request.extensions_mut().insert(bob.clone());
+    request
+        .extensions_mut()
+        .insert(crate::guard::Approved(bob, None));
+    let mut service = app.auth.session_middleware().unwrap().layer(Who);
+
+    let response = service.call(request).await.unwrap();
+
+    assert_eq!(response.status(), 403);
+}
+
+fn another_instance(app: &App) -> ZitadelAuth {
+    let secret = "o".repeat(32);
+    let variables = [
+        ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
+        ("ZITADEL_CLIENT_ID", "client"),
+        ("ZITADEL_REDIRECT_URL", "https://app.test/auth/callback"),
+        ("ZITADEL_SECRET", &secret),
+        ("ZITADEL_SESSION_IDLE", "86400"),
+        ("ZITADEL_SESSION_MAX", "86400"),
+    ]
+    .map(|(k, v)| (k.into(), v.into()));
+    ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+        .http_client(app.issuer.clone())
+        .clock(app.clock.clone())
+        .build()
+        .unwrap()
+}
+
+const API: &str = "https://api.example.com";
+
+fn api(auth: &ZitadelAuth) -> Arc<dyn ZitadelGuard> {
+    Arc::new(auth.resource(API.parse().unwrap()).guard())
+}
+
+async fn bearer(app: &App) -> String {
+    let bob = ZitadelFakeUser::new("bob");
+    format!("Bearer {}", app.issuer.access_token(&bob, API, 300).await)
+}
+
+async fn status_of<S>(app: &App, mut service: S) -> u16
+where
+    S: Service<http::Request<ZitadelBody>, Response = Response, Error = Infallible>,
+{
+    let mut request = app.request(Method::GET, "https://app.test/orders", String::new());
+    let token = bearer(app).await.parse().unwrap();
+    request
+        .headers_mut()
+        .insert(http::header::AUTHORIZATION, token);
+    service.call(request).await.unwrap().status().as_u16()
+}
+
+#[tokio::test]
+async fn refuses_a_session_of_another_user_behind_the_guards_of_two_instances() {
+    let mut app = App::new(false);
+    app.log_in().await;
+    let other = another_instance(&app);
+    let session = app.auth.session_middleware().unwrap().layer(Who);
+    let second = api(&other).into_layer().layer(session);
+    let service = api(&app.auth).into_layer().layer(second);
+
+    assert_eq!(status_of(&app, service).await, 403);
+}
+
+#[tokio::test]
+async fn refuses_a_session_of_another_user_behind_a_resource_guard() {
+    let mut app = App::new(false);
+    app.log_in().await;
+    let session = app.auth.session_middleware().unwrap().layer(Who);
+    let service = api(&app.auth).into_layer().layer(session);
+
+    assert_eq!(status_of(&app, service).await, 403);
+}
+
+#[tokio::test]
+async fn does_not_expose_the_first_session_to_another_instance_behind_all_guards() {
+    use http_body_util::BodyExt as _;
+    let mut app = App::new(false);
+    app.log_in().await;
+    let other = another_instance(&app);
+    let guest: Arc<dyn ZitadelGuard> = Arc::new(other.guards().signed_out("/home").unwrap());
+    let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
+    let all: Arc<dyn ZitadelGuard> = Arc::new(ZitadelAllGuards::new([guest, login]).unwrap());
+    let mut service = all
+        .into_layer()
+        .layer(other.session_middleware().unwrap().layer(Seen));
+    let request = app.request(Method::GET, "https://app.test/orders", String::new());
+
+    let response = service.call(request).await.unwrap();
+
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(body, "false,false");
+}
+
+#[tokio::test]
+async fn refuses_a_token_of_another_user_behind_the_session_middleware_of_another_instance() {
+    let mut app = App::new(false);
+    app.log_in().await;
+    let other = another_instance(&app);
+    let resource = api(&other).into_layer().layer(Who);
+    let session = other.session_middleware().unwrap().layer(resource);
+    let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
+    let service = login.into_layer().layer(session);
+
+    assert_eq!(status_of(&app, service).await, 403);
+}
+
+#[tokio::test]
+async fn a_session_middleware_of_another_instance_does_not_take_the_caller_of_this_one() {
+    use http_body_util::BodyExt as _;
+    let mut app = App::new(false);
+    app.log_in().await;
+    let secret = "o".repeat(32);
+    let variables = [
+        ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
+        ("ZITADEL_CLIENT_ID", "client"),
+        ("ZITADEL_REDIRECT_URL", "https://app.test/auth/callback"),
+        ("ZITADEL_SECRET", &secret),
+        ("ZITADEL_SESSION_IDLE", "86400"),
+        ("ZITADEL_SESSION_MAX", "86400"),
+    ]
+    .map(|(k, v)| (k.into(), v.into()));
+    let other = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+        .http_client(app.issuer.clone())
+        .clock(app.clock.clone())
+        .build()
+        .unwrap();
+    let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
+    let all = ZitadelAllGuards::new([Arc::clone(&login), Arc::clone(&login)]).unwrap();
+    let guards: [Arc<dyn ZitadelGuard>; 2] = [login, Arc::new(all)];
+    for guard in guards {
+        let inner = other.session_middleware().unwrap().layer(Seen);
+        let mut service = guard.into_layer().layer(inner);
+        let request = app.request(Method::GET, "https://app.test/orders", String::new());
+
+        let response = service.call(request).await.unwrap();
+
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(body, "false,false");
     }
 }

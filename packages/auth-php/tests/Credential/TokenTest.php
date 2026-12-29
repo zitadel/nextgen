@@ -76,7 +76,7 @@ final class TokenTest extends TestCase
     #[TestWith([ZitadelSecret::class], 'Secret')]
     #[TestWith([ZitadelRefreshToken::class], 'RefreshToken')]
     #[TestWith([ZitadelIdToken::class], 'IdToken')]
-    public function testEmptyValuesAreRefused(string $class): void
+    public function testRefusesAnEmptyValue(string $class): void
     {
         $this->expectException(ZitadelConfigInvalidException::class);
         new $class('');

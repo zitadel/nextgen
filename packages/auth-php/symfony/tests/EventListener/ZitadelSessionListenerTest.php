@@ -134,14 +134,28 @@ final class ZitadelSessionListenerTest extends TestCase
     {
         $server = Fixtures::sessionServer(500);
         $request = Request::create('http://localhost/', cookies: ['zitadel_session_abc' => 'tok']);
+        $auth = Fixtures::hosted($server);
 
-        [$event, $response] = $this->roundTrip(Fixtures::hosted($server), $request);
+        [$event, $response] = $this->roundTrip($auth, $request);
 
         self::assertNull($event->getResponse());
-        self::assertInstanceOf(ZitadelTemporaryException::class, $request->attributes->get(ZitadelSessions::CHECKED));
+        $mark = $request->attributes->get(ZitadelSessions::CHECKED);
+        self::assertIsArray($mark);
+        self::assertSame($auth->sessions, $mark[0]);
+        self::assertInstanceOf(ZitadelTemporaryException::class, $mark[1]);
         self::assertNull($request->attributes->get(ZitadelPrincipal::class));
         self::assertSame([], $response->headers->getCookies());
         self::assertCount(1, $server->requests);
+    }
+
+    public function testMarksTheVerdictOfTheHostedModeWithItsSessions(): void
+    {
+        $request = Request::create('http://localhost/', cookies: ['zitadel_session' => 'tok']);
+        $auth = Fixtures::hosted(Fixtures::sessionServer());
+
+        $this->roundTrip($auth, $request);
+
+        self::assertSame([$auth->sessions, true], $request->attributes->get(ZitadelSessions::CHECKED));
     }
 
     public function testCopiesTheSharedCookieOfTheHostedMode(): void

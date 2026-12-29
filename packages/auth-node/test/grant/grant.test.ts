@@ -89,6 +89,21 @@ describe("SendRefusals", () => {
     await expect(client.request(new ZitadelServiceGrant())).rejects.toMatchObject({ code });
   });
 
+  it("keeps the consent link and cause of a consent_required answer", async () => {
+    const { issuer, client } = await setup();
+    issuer.answers.set("/token", () =>
+      Response.json(
+        { error: "consent_required", consent_url: "https://login.example/consent", cause: "scope" },
+        { status: 400 },
+      ),
+    );
+    await expect(client.request(new ZitadelServiceGrant())).rejects.toMatchObject({
+      code: "server_refused",
+      consentUrl: "https://login.example/consent",
+      consentCause: "scope",
+    });
+  });
+
   it.each([{ access_token: "at", token_type: "DPoP" }, { token_type: "Bearer" }])(
     "refuses the tokens %j",
     async (body) => {

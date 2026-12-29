@@ -12,6 +12,8 @@ from zitadel_auth.guard.guard import (
     ZitadelGuard,
     ZitadelGuardContext,
     decide,
+    instance_of,
+    keep_caller,
     refused_response,
     session_cookies,
     with_session_cookies,
@@ -86,7 +88,12 @@ class ZitadelChecked:
     headers: list[tuple[str, str]] = field(default_factory=list)
 
 
-def check(guard: ZitadelGuard, request: Request) -> ZitadelChecked:
+def check(
+    guard: ZitadelGuard, request: Request, earlier: ZitadelGuardContext | None = None
+) -> ZitadelChecked:
+    """``earlier`` is the context of a guard that already ran for this request."""
+    instance = None if earlier is None else earlier.instance
+    keep_caller(request, None if earlier is None else earlier.principal, instance)
     result = decide(guard, request)
     if result.kind != "proceed":
         return ZitadelChecked(response=refused_response(request, result))
@@ -95,6 +102,12 @@ def check(guard: ZitadelGuard, request: Request) -> ZitadelChecked:
         Response(200, Headers(list(result.headers or ()))), session_cookies(request)
     )
     return ZitadelChecked(
-        context=ZitadelGuardContext(result.principal, result.session),
+        context=earlier
+        if earlier is not None and result.principal is None
+        else ZitadelGuardContext(
+            result.principal,
+            result.session,
+            instance=instance or result.owner or instance_of(guard),
+        ),
         headers=list(added.headers),
     )

@@ -11,6 +11,7 @@ use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelProceed;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Login\ZitadelRedirect;
+use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelUserSession;
 
 /**
@@ -21,12 +22,19 @@ use Zitadel\Auth\Session\ZitadelUserSession;
  */
 final readonly class AfterLogin implements ZitadelGuardInterface
 {
-    public function __construct(private ZitadelGuardInterface $login, public ZitadelGuardInterface $guard) {}
+    public function __construct(
+        private ZitadelGuardInterface $login,
+        public ZitadelGuardInterface $guard,
+        private ?ZitadelSessions $sessions = null,
+    ) {}
 
     #[\Override]
     public function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRedirect|ZitadelRefuse
     {
-        return $request->getAttribute(ZitadelPrincipal::class) instanceof ZitadelPrincipal
+        $principal = $request->getAttribute(ZitadelPrincipal::class);
+
+        return $principal instanceof ZitadelPrincipal
+            && !Caller::foreign($principal, $this->sessions)
             && !$request->getAttribute(ZitadelUserSession::class) instanceof ZitadelUserSession
                 ? $this->guard->decide($request)
                 : new ZitadelAllGuards($this->login, $this->guard)->decide($request);

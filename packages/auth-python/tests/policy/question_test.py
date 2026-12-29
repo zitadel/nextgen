@@ -1,6 +1,10 @@
+from typing import Any
 from urllib.parse import urlsplit
 
+import pytest
+
 from zitadel_auth.auth import ZitadelAuth
+from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.policy.question import (
     ZitadelToolCall,
@@ -52,3 +56,61 @@ def test_AskURL() -> None:
     questions.answer(Request(visit.url, "POST", visit.headers)).complete()
     assert questions.ask(context, question).answered
     assert not questions.ask(context, question).answered
+
+
+def _consent(link: str, opens: bool = True, **options: Any) -> tuple[ZitadelUrlQuestions, Any]:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(
+        issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock, **options)
+    )
+    questions = ZitadelUrlQuestions(auth, "https://app.example.com/mcp")
+    principal = auth.dialect.principal({"sub": "ada"}, None)
+    context = ZitadelToolContext(principal, ZitadelToolCall("orders", {}), opens)
+    error = ZitadelAuthError(
+        "server_refused",
+        server_error="consent_required",
+        consent_url=link,
+        consent_cause="orders",
+    )
+    return questions, (context, error, issuer)
+
+
+def test_AConsentPageIsOfferedAsURLElicitationWithoutBeingFetched() -> None:
+    link = "https://issuer.example.com/ui/consent?id=1"
+    questions, (context, error, issuer) = _consent(link)
+    state = questions.consent(context, error)
+    params = state.result["inputRequests"]["url"]["params"]
+    assert params["mode"] == "url" and params["url"] == link
+    assert all(link not in request.url for request in issuer.requests)
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "http://issuer.example.com/ui/consent",
+        "https://evil.example/consent",
+        "https://issuer.example.com@evil.example/consent",
+        "https://issuer.example.com.evil.example/consent",
+    ],
+)
+def test_AConsentLinkOffTheLoginServerIsRefused(link: str) -> None:
+    questions, (context, error, _) = _consent(link)
+    with pytest.raises(ZitadelAuthError) as refused:
+        questions.consent(context, error)
+    assert link not in str(refused.value)
+
+
+def test_AConsentOriginListedInOptionsIsOffered() -> None:
+    link = "https://accounts.example.com/consent"
+    questions, (context, error, _) = _consent(
+        link, consent_origins=["https://accounts.example.com"]
+    )
+    assert questions.consent(context, error).result is not None
+
+
+def test_AClientWithoutURLModeGetsAnErrorWithoutTheLink() -> None:
+    link = "https://issuer.example.com/ui/consent?id=1"
+    questions, (context, error, _) = _consent(link, opens=False)
+    state = questions.consent(context, error)
+    assert state.result is not None and state.result["isError"] is True
+    assert link not in str(state.result)

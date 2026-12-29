@@ -32,10 +32,12 @@ from zitadel_auth.guard.guard import (
     ZitadelProceed,
     ZitadelRefuse,
     cross_site,
+    instance_of,
     is_loopback,
     open_session,
     refusal,
     refuse,
+    same_caller,
 )
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.login.login import ZitadelLogin, ZitadelLoginStartOptions
@@ -59,6 +61,27 @@ class _Context(ZitadelGuardContext):
     # What the earlier guards of one ZitadelAllGuards passed. Only All creates it, so a
     # principal that a middleware put into a context never replaces a guard.
     passed: dict[int, ZitadelProceed] | None = None
+    # The instance whose guard found the principal. Only its guards may reuse it.
+    owner: object | None = None
+
+
+def own_guard(guard: ZitadelGuard, permissions: ZitadelPermissions) -> None:
+    """Makes a guard one of the instance with these permissions, so that it shares its caller."""
+    setattr(guard, "_owned_by", permissions)  # noqa: B010
+
+
+def _on_caller(
+    principal: ZitadelPrincipal | None, result: ZitadelGuardResult
+) -> ZitadelGuardResult:
+    """A guard that found another caller than the chain returns refuses the chain."""
+    if (
+        principal is not None
+        and result.kind == "proceed"
+        and result.principal is not None
+        and not same_caller(principal, result.principal)
+    ):
+        return refuse(403, "permission_missing")
+    return result
 
 
 def _authenticating(guard: ZitadelGuard) -> ZitadelGuard:
@@ -72,18 +95,20 @@ def _current(
 ) -> ZitadelGuardResult:
     # Inside ZitadelAllGuards a guard that already passed does not run again,
     # because a proof works once.
+    chained = None
     if isinstance(context, _Context) and context.passed is not None:
+        chained = context.principal
         found = context.passed.get(id(first))
         if found is not None:
             return found
         principal, session = context.principal, context.session
-        if principal is not None:
+        if principal is not None and context.owner is instance_of(first):
             # A login guard only reads the session, which an earlier one did.
             if isinstance(first, ZitadelLoginGuard):
                 return ZitadelProceed(principal, session)
             if isinstance(first, ZitadelRejectGuard) and first.repeats(session):
                 return first.again(request, principal, session)
-    return first.decide(request, context)
+    return _on_caller(chained, first.decide(request, context))
 
 
 def _page_load(request: Request) -> bool:
@@ -479,6 +504,9 @@ class ZitadelActorGuard:
 
 
 class ZitadelAllGuards:
+    """Every guard must proceed, in order, and all of them for one caller. A guard that
+    finds another caller than an earlier one refuses with 403."""
+
     def __init__(self, *guards: ZitadelGuard) -> None:
         if not guards:
             raise config_invalid("guards")
@@ -493,6 +521,7 @@ class ZitadelAllGuards:
         # Only what the guards of this All found, never what a middleware put there.
         principal: ZitadelPrincipal | None = None
         session: ZitadelUserSession | None = None
+        owner: object | None = found.owner if isinstance(found, _Context) else None
         headers = Headers()
         for guard in self._guards:
             source = found or context
@@ -500,10 +529,14 @@ class ZitadelAllGuards:
                 source.principal if source else None,
                 source.session if source else None,
                 found.passed if isinstance(found, _Context) else None,
+                owner,
             )
-            result = guard.decide(request, inner)
+            chained = found.principal if isinstance(found, _Context) else None
+            result = _on_caller(chained, guard.decide(request, inner))
             if result.kind != "proceed":
                 return result
+            if principal is None and result.principal is not None:
+                owner = result.owner or instance_of(guard)
             principal = principal or result.principal
             session = session or result.session
             seen = dict(found.passed or {}) if isinstance(found, _Context) else {}
@@ -511,10 +544,10 @@ class ZitadelAllGuards:
                 # Without headers, which are added once.
                 seen[id(_authenticating(guard))] = ZitadelProceed(result.principal, result.session)
             if principal is not None:
-                found = _Context(principal, session, seen)
+                found = _Context(principal, session, seen, owner)
             for name, value in result.headers or ():
                 headers.add(name, value)
-        return ZitadelProceed(principal, session, headers)
+        return ZitadelProceed(principal, session, headers, owner=owner)
 
 
 class ZitadelGuards:

@@ -12,6 +12,7 @@ import { ZitadelRejectGuard } from "../../src/guard/guards.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { ZitadelSessions } from "../../src/session/session.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
+import { diagnostics } from "../../src/telemetry/channel.ts";
 
 const url = "https://app.example.com/";
 const fixed = (result: object): ZitadelGuard => ({
@@ -169,5 +170,22 @@ describe("ASessionIsOpenedOnceForEachInstance", () => {
       await openSession(sessions, request);
     }
     expect(loads).toEqual([1, 1]);
+  });
+});
+
+describe("Refusals in the log", () => {
+  it("writes one line with the code and no token", async () => {
+    const lines: unknown[] = [];
+    const channel = diagnostics()?.channel("zitadel:auth");
+    const listen = (line: unknown) => lines.push(line);
+    channel?.subscribe(listen);
+    try {
+      await serve(fixed(refuse(403, "permission_missing")), {
+        authorization: "Bearer secret-token",
+      });
+    } finally {
+      channel?.unsubscribe(listen);
+    }
+    expect(lines).toEqual([{ level: "info", code: "permission_missing" }]);
   });
 });

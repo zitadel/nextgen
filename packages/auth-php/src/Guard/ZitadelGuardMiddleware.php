@@ -9,7 +9,9 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Internal\AfterLogin;
+use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Internal\SecureCookies;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Login\ZitadelRedirect;
@@ -31,7 +33,17 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $result = SecureCookies::of($this->decide($request), $request);
+        $decided = $this->decide($request);
+        // Middleware that runs after each other is one chain, so it approves one caller.
+        $earlier = $request->getAttribute(Caller::FIRST);
+        if (
+            $decided instanceof ZitadelProceed && $decided->principal !== null
+            && $earlier instanceof ZitadelPrincipal
+            && !Caller::same($earlier, $decided->principal)
+        ) {
+            $decided = new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, headers: $decided->headers, cookies: $decided->cookies);
+        }
+        $result = SecureCookies::of($decided, $request);
         if ($result instanceof ZitadelRedirect) {
             return $result->toResponse($this->http->responseFactory);
         }
@@ -39,6 +51,9 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
             return $result->toResponse($this->http->responseFactory, $this->http->streamFactory);
         }
         if ($result->principal !== null) {
+            if (!$earlier instanceof ZitadelPrincipal) {
+                $request = $request->withAttribute(Caller::FIRST, $result->principal);
+            }
             // A caller of a token is not the user of a session cookie.
             $request = $request->withAttribute(ZitadelPrincipal::class, $result->principal)
                 ->withoutAttribute(ZitadelUserSession::class);

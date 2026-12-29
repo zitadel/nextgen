@@ -195,6 +195,9 @@ pub enum ZitadelAuthError {
         server_error: Option<String>,
         /// The `error_description`. Never logged.
         server_description: Option<String>,
+        /// The page where the user gives consent, and the reason of the server, from a
+        /// `consent_required` answer.
+        consent: Option<Box<(String, Option<String>)>>,
     },
     /// The server did not answer.
     #[non_exhaustive]
@@ -368,6 +371,7 @@ impl ZitadelAuthError {
         Self::ServerRefused {
             server_error,
             server_description: description,
+            consent: None,
         }
     }
 

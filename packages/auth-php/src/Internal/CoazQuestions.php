@@ -19,6 +19,9 @@ use Zitadel\Auth\Policy\ZitadelPolicy;
  */
 final readonly class CoazQuestions
 {
+    /** The largest whole number that a 64-bit floating point number holds without a gap. */
+    private const int EXACT = 9_007_199_254_740_991;
+
     private const array MEMBERS = ['subject', 'action', 'resource', 'context'];
     /** A text of a mapping: a literal, `$$`, or a selection on `token` or `params`. */
     private const string EXPRESSION = '/^(\$\$.*|\$(token|params)(\.\??[A-Za-z_][A-Za-z0-9_]*)+|[^$].*|)$/sD';
@@ -185,40 +188,19 @@ final readonly class CoazQuestions
     }
 
     /**
-     * A text of a question. A number is written as JavaScript writes it, so that every library
-     * asks about the same ID: 1.0 and 1e3 are `1` and `1000`.
+     * A text of a question. A number is one only when it is a whole number that every reader takes
+     * for the same one, so 1.0 and 1e3 are `1` and `1000`, and 1.5 is no ID.
      */
     private static function text(mixed $value): string
     {
         if (is_string($value)) {
             return $value;
         }
-        if (is_int($value)) {
-            return (string) $value;
-        }
-        if (!is_float($value) || !is_finite($value)) {
+        if ((!is_int($value) && !is_float($value)) || $value < -self::EXACT || $value > self::EXACT) {
             return '';
         }
-        if ($value === 0.0) {
-            return '0';
-        }
-        if (preg_match('/^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/', (string) json_encode(abs($value)), $parts) !== 1) {
-            return '';
-        }
-        $all = $parts[1] . ($parts[2] ?? '');
-        $digits = ltrim($all, '0');
-        // The place of the decimal point, counted from the first digit that is not zero.
-        $point = strlen($parts[1]) + (int) ($parts[3] ?? 0) - (strlen($all) - strlen($digits));
-        $digits = rtrim($digits, '0');
-        $count = strlen($digits);
-        $text = match (true) {
-            $count <= $point && $point <= 21 => $digits . str_repeat('0', $point - $count),
-            $point > 0 && $point <= 21 => substr($digits, 0, $point) . '.' . substr($digits, $point),
-            $point > -6 && $point <= 0 => '0.' . str_repeat('0', -$point) . $digits,
-            default => substr($digits, 0, 1) . ($count === 1 ? '' : '.' . substr($digits, 1)) . sprintf('e%+d', $point - 1),
-        };
 
-        return ($value < 0 ? '-' : '') . $text;
+        return floor($value) === (float) $value ? (string) (int) $value : '';
     }
 
     /**

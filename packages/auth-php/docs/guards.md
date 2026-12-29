@@ -42,6 +42,8 @@ A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a brows
 
 A guard that needs a principal runs after `login()` or `reject()`. `can()` needs the `decider` option. Without it, `$auth->guards->can()` throws `ZitadelConfigInvalidException`.
 
+Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. A request with a token of one caller and a session of another is refused, inside `ZitadelAllGuards` and across stacked guards and middleware. The session middleware is held to the same rule: it refuses a session of another caller than an earlier step approved.
+
 A guard refuses an option that it would not use with `ZitadelConfigInvalidException`, and `field` names the option: `signIn` of `login()` outside the hosted mode, a `team` on a scope check, `address` or `proofs` of `reject()` without the other or without an expectation, and `expectation`, `proofs` or service `callers` without a token verifier.
 
 ## An API of a web application

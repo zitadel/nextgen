@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import Any
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode, urljoin, urlsplit
 
 from zitadel_auth.config.config import ZitadelAuthConfig, check_config, is_hosted
 from zitadel_auth.credential.sealer import ZitadelSealer
@@ -14,7 +14,7 @@ from zitadel_auth.dialect.dialect import ZitadelPrincipal, ZitadelV4Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.grant.grant import ZitadelTokenClient, ZitadelTokenRenewer
 from zitadel_auth.guard.guard import ZitadelGuard
-from zitadel_auth.guard.guards import ZitadelGuardParts, ZitadelGuards
+from zitadel_auth.guard.guards import ZitadelGuardParts, ZitadelGuards, own_guard
 from zitadel_auth.internal.text import host_of, is_secure_url
 from zitadel_auth.jose.keyset import ZitadelKeySet
 from zitadel_auth.login.login import ZitadelLogin, ZitadelLoginParts
@@ -84,6 +84,7 @@ class ZitadelAuth:
         leeway = 60 if self.config.leeway_seconds is None else self.config.leeway_seconds
         self._leeway = leeway
         self._check_metadata(options.server_metadata)
+        self._check_consent_origins(options.consent_origins)
         check_receivers(options.logout_receivers or {})
         parts = create_parts(self.config, options)
         self.services, self.dialect, self.credential = (
@@ -245,7 +246,7 @@ class ZitadelAuth:
         ).handle
 
     def middleware(self) -> ZitadelSessionMiddleware:
-        return ZitadelSessionMiddleware(self.sessions, self.dialect)
+        return ZitadelSessionMiddleware(self.sessions, self.dialect, instance=self.permissions)
 
     def client_address(self, request: Request) -> str | None:
         found = self.options.client_address
@@ -255,7 +256,9 @@ class ZitadelAuth:
         issuer = options.setdefault("issuer", self.config.issuer)
         if "verifier" not in options:
             options["verifier"] = self._verifier_for(issuer)
-        return ZitadelProtectedResource(address, **options)
+        resource = ZitadelProtectedResource(address, **options)
+        own_guard(resource.guard(), self.permissions)
+        return resource
 
     def can(
         self,
@@ -377,6 +380,19 @@ class ZitadelAuth:
             or (metadata.keys_url is None and self.options.signing_keys is None)
         ):
             raise config_invalid("serverMetadata")
+
+    def _check_consent_origins(self, origins: Sequence[str]) -> None:
+        for one in origins:
+            parts = urlsplit(str(one))
+            if (
+                parts.scheme != "https"
+                or not parts.hostname
+                or "@" in parts.netloc
+                or parts.path not in ("", "/")
+                or parts.query
+                or parts.fragment
+            ):
+                raise config_invalid("consentOrigins")
 
     def _hosted_source(self) -> ZitadelHostedSession | None:
         config, services = self.config, self.services

@@ -52,12 +52,21 @@ public class EndpointTest
         "boss": {
           "team": "acme",
           "roles": [
+            "admin",
             "owner"
           ],
           "scopes": [
             "todos:delete"
           ],
           "mfa": true
+        },
+        "lead": {
+          "team": "acme",
+          "roles": [
+            "owner"
+          ],
+          "scopes": [],
+          "mfa": false
         }
       },
       "malformedRules": [
@@ -183,6 +192,20 @@ public class EndpointTest
           "name": "role",
           "caller": "boss",
           "status": 200,
+          "body": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "admin",
+              "arguments": {}
+            }
+          }
+        },
+        {
+          "name": "one of two roles",
+          "caller": "lead",
+          "status": 403,
           "body": {
             "jsonrpc": "2.0",
             "id": 1,
@@ -1730,6 +1753,17 @@ public class EndpointTest
             // A nextgen token without a team claim has roles that belong to no team.
             var gate = new McpGate(Hard(), o => o with { Verifier = new Verifier("""{"sub":"u","sid":"s","roles":["admin"]}""") });
             Assert.Equal(403, (await gate.CallAsync("admin", User)).Status);
+        }
+
+        [Theory]
+        [InlineData("""{"urn:zitadel:iam:org:project:roles":{"admin":{"t":"x"}},"urn:zitadel:iam:user:resourceowner:id":"t"}""", 403)]
+        [InlineData("""{"urn:zitadel:iam:org:project:roles":{"admin":{"t":"x"},"editor":{"u":"x"}},"urn:zitadel:iam:user:resourceowner:id":"t"}""", 403)]
+        [InlineData("""{"urn:zitadel:iam:org:project:roles":{"admin":{"t":"x"},"editor":{"t":"x"}},"urn:zitadel:iam:user:resourceowner:id":"t"}""", 200)]
+        public async Task NeedsEveryListedRoleInTheActiveTeam(string claims, int status)
+        {
+            var server = new FakeMcpServer();
+            server.Tools.Add(("do", Rule(new() { Roles = ["admin", "editor"] })));
+            Assert.Equal(status, (await new McpGate(server).CallAsync("do", Claims(claims))).Status);
         }
     }
 

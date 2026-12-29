@@ -225,6 +225,7 @@ public struct ZitadelHostedProxy: Sendable {
                 ZitadelHttpRequest(
                     method: request.method, url: server + escaped + query, headers: sent, body: request.body,
                     timeout: hosted.timeout))
+            if probes && response.body.count > maxBody { return ZitadelHttpResponse(status: 502) }
             return await answer(request, url, found, response, headers, probed: probes && !(theirs ?? "").isEmpty)
         } catch {
             return jsonAnswer(

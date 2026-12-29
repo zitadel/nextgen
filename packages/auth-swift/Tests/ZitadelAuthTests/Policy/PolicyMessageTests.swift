@@ -39,7 +39,10 @@ private func ParseAgreesWithTheServer(_ text: String) {
         #expect(throws: (any Error).self) { try zitadelParseStrict(bad) }
     }
 
-    @Test(arguments: ["9007199254740993", "9007199254740993.0", "1.00000000000000001", "1e-400", "1.5e-9223372036854775808"])
+    @Test(arguments: [
+        "9007199254740993", "9007199254740993.0", "1.00000000000000001", "1e-400", "1.5e-9223372036854775808",
+        "1.0000000000000001", "0.1000000000000000000001", "1.5000000000000001e0",
+    ])
     func refusesANumberThatLosesDigits(_ number: String) {
         #expect(throws: (any Error).self) {
             try zitadelParseStrict(#"{"params":{"arguments":{"n":\#(number)}}}"#)
@@ -48,6 +51,16 @@ private func ParseAgreesWithTheServer(_ text: String) {
 
     @Test func keepsExactNumbers() throws {
         _ = try zitadelParseStrict(#"{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"#)
+    }
+
+    @Test func refusesANumberThatLosesDigitsOutsideTheArguments() {
+        #expect(throws: (any Error).self) { try zitadelParseStrict(#"{"params":{"_meta":{"id":9007199254740993}}}"#) }
+    }
+
+    @Test func refusesATaskIdThatIsANumber() {
+        #expect(throws: (any Error).self) {
+            try zitadelParseStrict(#"{"method":"tasks/get","params":{"taskId":1}}"#)
+        }
     }
 
     @Test func refusesAStringThatNeverEnds() {

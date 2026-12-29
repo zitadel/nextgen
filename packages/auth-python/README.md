@@ -67,7 +67,7 @@ Logout is a `POST`.
 
 `auth.resource(address)` accepts access tokens whose audience is the address, serves the
 protected resource metadata (`.document`) and is a guard (`.guard()`). It takes `audiences`,
-`scopes`, `roles`, `callers` and `proofs`. With ZITADEL v4, set `audiences` to the project ID (the list replaces the resource address)
+`scopes`, `roles` (all of them, in the active team), `callers` and `proofs`. With ZITADEL v4, set `audiences` to the project ID (the list replaces the resource address)
 and give the API a client secret, because the access tokens are opaque.
 
 ## MCP servers
@@ -97,7 +97,8 @@ app = mcp_asgi_app(gate)
 The gate keeps the event streams of a `GET` and of `subscriptions/listen` open and reads
 every other answer whole, so stateless JSON responses are the simplest setup.
 `auth_info(ctx)` gives a tool its caller, and `tool_context` with `gate.ask_url` asks the
-user a question on a page of the application.
+user a question on a page of the application. `gate.ask_consent` offers the consent page of a
+`consent_required` error the same way; see [the MCP guide](docs/mcp.md#consent).
 
 ## MCP client
 

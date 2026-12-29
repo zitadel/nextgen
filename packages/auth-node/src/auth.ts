@@ -23,7 +23,7 @@ import type {
 import { moveKeys, ZitadelKeySet } from "./jose/keyset.ts";
 import { ZitadelTokenClient, ZitadelTokenRenewer } from "./grant/grant.ts";
 import type { ZitadelGuard } from "./guard/guard.ts";
-import { ZitadelGuards } from "./guard/guards.ts";
+import { ownGuard, type ZitadelGuardParts, ZitadelGuards } from "./guard/guards.ts";
 import { ZitadelHostedProxy } from "./proxy/proxy.ts";
 import { ZitadelLogin, type ZitadelLoginParts } from "./login/login.ts";
 import { loginPageUrl, ZitadelAttemptCookie } from "./login/redirect.ts";
@@ -71,6 +71,7 @@ import {
   ZitadelHostedSession,
   ZitadelStoredSession,
 } from "./session/sources.ts";
+import { publishLog } from "./telemetry/channel.ts";
 import { ZitadelTokens, type ZitadelTokenSource } from "./token/token.ts";
 
 /**
@@ -82,18 +83,7 @@ import { ZitadelTokens, type ZitadelTokenSource } from "./token/token.ts";
  * ```
  */
 export function warn(error: unknown): void {
-  const runtime = globalThis as {
-    process?: {
-      getBuiltinModule?: (name: string) => {
-        channel(name: string): { publish(value: unknown): void };
-      };
-    };
-  };
-  const code = ZitadelAuthError.is(error) ? error.code : "unknown";
-  runtime.process
-    ?.getBuiltinModule?.("node:diagnostics_channel")
-    ?.channel("zitadel:auth")
-    .publish({ level: "warn", code });
+  publishLog("warn", ZitadelAuthError.is(error) ? error.code : "unknown");
 }
 
 // The sender of proofs: the given one, or one for the DPoP key.
@@ -146,6 +136,7 @@ export class ZitadelAuth {
         readonly logout: ZitadelLogout;
       }
     | undefined;
+  readonly #guardParts: ZitadelGuardParts;
   readonly #guards: ZitadelGuards;
 
   constructor(config: ZitadelAuthConfig, options: ZitadelAuthOptions = {}) {
@@ -267,7 +258,7 @@ export class ZitadelAuth {
     } else if (sealer !== undefined) {
       this.#web = this.#buildWeb(sealer, metadata, renewer as ZitadelTokenRenewer);
     }
-    this.#guards = new ZitadelGuards({
+    this.#guardParts = {
       sessions: this.#web?.sessions,
       dialect: this.dialect,
       login: this.#web?.login,
@@ -280,7 +271,8 @@ export class ZitadelAuth {
         loginPath: this.config.loginPath,
         signIn: this.config.signIn,
       }),
-    });
+    };
+    this.#guards = new ZitadelGuards(this.#guardParts);
   }
 
   get issuer(): string {
@@ -415,11 +407,13 @@ export class ZitadelAuth {
     options: ZitadelProtectedResourceOptions = {},
   ): ZitadelProtectedResource {
     const issuer = options.issuer ?? this.config.issuer;
-    return new ZitadelProtectedResource(address, {
+    const resource = new ZitadelProtectedResource(address, {
       ...options,
       issuer,
       verifier: options.verifier ?? this.#verifierFor(issuer),
     });
+    ownGuard(resource.guard(), this.#guardParts);
+    return resource;
   }
 
   /**
@@ -632,7 +626,8 @@ export class ZitadelAuth {
     readonly logout: ZitadelLogout;
   } {
     if (this.#web === undefined) {
-      throw new ZitadelAuthError("config_invalid", { field: "redirectUrl" });
+      const field = this.config.clientId === undefined ? "clientId" : "redirectUrl";
+      throw new ZitadelAuthError("config_invalid", { field });
     }
     return this.#web;
   }

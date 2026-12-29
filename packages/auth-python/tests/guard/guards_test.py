@@ -5,8 +5,9 @@ from typing import Any
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from helpers import answer, get
+from helpers import answer, cookie_header, get
 
+from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.authorize.authorize import ZitadelAssurance
 from zitadel_auth.config.config import ZitadelSignInOptions
 from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
@@ -24,6 +25,7 @@ from zitadel_auth.guard.guards import (
 )
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.jose.jose import ZitadelPemSigner
+from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.permission.permission import (
     ZitadelAction,
     ZitadelAnswer,
@@ -36,9 +38,11 @@ from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
 from zitadel_auth.proof.replay import ZitadelReplayGuard
+from zitadel_auth.resource.resource import ZitadelProtectedResource
 from zitadel_auth.session.session import ZitadelSessions, ZitadelUserSession
 from zitadel_auth.session.sources import ZitadelCookieSession, ZitadelHostedSession
-from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelFixedClock
+from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelFixedClock, fake_user
+from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 _API = "https://orders.example.com"
 _HOSTED = "__Host-zitadel_session_abc=tok"
@@ -505,3 +509,96 @@ def test_GuardOptionsThatTheGuardDoesNotUseAreRefused() -> None:
         with pytest.raises(ZitadelAuthError) as raised:
             make()
         assert (raised.value.code, raised.value.setting) == ("config_invalid", field)
+
+
+class _Found:
+    def __init__(self, parts: ZitadelGuardParts, principal: Any) -> None:
+        self._parts = parts
+        self._principal = principal
+
+    def decide(self, request: Request, context: Any = None) -> Any:
+        return ZitadelProceed(self._principal)
+
+
+def test_AGuardOfAnotherInstanceDoesNotReuseTheCaller() -> None:
+    principal = ZitadelV4Dialect().principal(ZitadelFakeUser("ada", roles=("admin",)).claims())
+    first, second = _parts(), _parts()
+    admin = ZitadelRole("admin")
+    same = ZitadelAllGuards(_Found(first, principal), ZitadelGuards(first).role(admin))
+    other = ZitadelAllGuards(_Found(first, principal), ZitadelGuards(second).role(admin))
+    assert _serve(same, get("/")).status == 299
+    assert _serve(other, get("/")).status != 299
+
+
+_ADMIN = ZitadelRole("admin")
+
+
+def _mixed(
+    stored: ZitadelFakeUser | None = None, **claims: Any
+) -> tuple[ZitadelAuth, ZitadelProtectedResource, str, str]:
+    """An application with the cookie of one caller and the token of another."""
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    user = stored or ZitadelFakeUser("ada", team="acme", roles=(_ADMIN,))
+    session = fake_user(issuer.clock, user_id=user.name, team="acme", claims=user.claims())
+    cookie = cookie_header(auth.sessions.save(session))
+    token = issuer.token({"sub": "bob", "aud": [_API], "amr": ["pwd"], **claims})
+    return auth, auth.resource(_API), cookie, f"Bearer {token}"
+
+
+def _both(cookie: str, authorization: str) -> Request:
+    headers = Headers({"cookie": cookie, "authorization": authorization})
+    return Request("https://app.example.com/orders", "GET", headers)
+
+
+def _named(guard: Any, request: Request) -> Response:
+    def page(found: Request, context: Any) -> Response:
+        return Response(200, Headers(), context.principal.id.encode())
+
+    return wrap(guard, page)(request)
+
+
+def test_RefusesATokenWithoutTheRoleNextToTheSessionOfAnAdmin() -> None:
+    auth, resource, cookie, authorization = _mixed()
+    chain = ZitadelAllGuards(resource.guard(), auth.guards.role(_ADMIN))
+    assert _named(chain, _both(cookie, authorization)).status == 403
+
+
+def test_RefusesStepUpOnTheTokenCallerNextToAStrongerSession() -> None:
+    strong = ZitadelFakeUser("ada", team="acme", mfa=True)
+    auth, resource, cookie, authorization = _mixed(strong)
+    chain = ZitadelAllGuards(resource.guard(), auth.guards.step_up(ZitadelAssurance(mfa=True)))
+    assert _named(chain, _both(cookie, authorization)).status == 401
+
+
+def test_RefusesAnActorTokenNextToTheSessionOfACallerWithoutAnActor() -> None:
+    auth, resource, cookie, authorization = _mixed(act={"sub": "eve"})
+    chain = ZitadelAllGuards(resource.guard(), auth.guards.actor())
+    assert _named(chain, _both(cookie, authorization)).status == 403
+
+
+def test_ChecksTheTokenCallerNextToAWeakerSession() -> None:
+    auth, resource, cookie, authorization = _mixed(amr=["mfa"])
+    chain = ZitadelAllGuards(resource.guard(), auth.guards.step_up(ZitadelAssurance(mfa=True)))
+    answer_ = _named(chain, _both(cookie, authorization))
+    assert (answer_.status, answer_.body) == (200, b"bob")
+
+
+def test_RefusesAResourceGuardThatFindsAnotherCallerThanTheSession() -> None:
+    auth, resource, cookie, authorization = _mixed()
+    chain = ZitadelAllGuards(auth.guards.login(), resource.guard())
+    assert _named(chain, _both(cookie, authorization)).status == 403
+
+
+def test_DoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() -> None:
+    _, resource, _, authorization = _mixed()
+    other, _, cookie, _ = _mixed()
+    chain = ZitadelAllGuards(resource.guard(), other.guards.role(_ADMIN))
+    assert _named(chain, _both(cookie, authorization)).status == 403
+
+
+def test_RefusesStackedGuardsThatFindDifferentCallers() -> None:
+    auth, resource, cookie, authorization = _mixed()
+    inner = wrap(auth.guards.role(_ADMIN), lambda r, c: Response(200))
+    outer = wrap(resource.guard(), lambda r, c: inner(r))
+    assert outer(_both(cookie, authorization)).status == 403

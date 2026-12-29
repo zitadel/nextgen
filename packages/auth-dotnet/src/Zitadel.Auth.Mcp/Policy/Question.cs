@@ -78,6 +78,46 @@ internal sealed class UrlQuestions(ZitadelAuth auth, string resourceUrl)
         });
     }
 
+    public ZitadelUrlQuestionState AskConsent(ZitadelToolContext context, ZitadelAuthException error, IReadOnlyList<string> consentOrigins)
+    {
+        var link = ConsentLink(error.ConsentUrl, consentOrigins);
+        if (link is null || !context.OpensLinks)
+        {
+            var text = link is null
+                ? "This app needs the user's consent, and no consent page can be offered. Give consent, then try again."
+                : "This app needs the user's consent. This client cannot open links, so give consent in a browser, then try again.";
+            return new(false, new JsonObject
+            {
+                ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
+                ["isError"] = true,
+            });
+        }
+        var message = string.IsNullOrWhiteSpace(error.ConsentCause) ? "Give consent to this app, then try again." : error.ConsentCause;
+        var elicitation = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        return new(false, new JsonObject
+        {
+            ["resultType"] = "input_required",
+            ["inputRequests"] = new JsonObject
+            {
+                ["url"] = new JsonObject
+                {
+                    ["method"] = "elicitation/create",
+                    ["params"] = new JsonObject { ["mode"] = "url", ["message"] = message, ["url"] = link.AbsoluteUri, ["elicitationId"] = elicitation },
+                },
+            },
+            ["requestState"] = elicitation,
+        });
+    }
+
+    private Uri? ConsentLink(Uri? link, IReadOnlyList<string> consentOrigins)
+    {
+        if (link is null || link.Scheme != Uri.UriSchemeHttps || link.UserInfo.Length > 0) return null;
+        var allowed = new[] { auth.Config.Issuer }.Concat(consentOrigins)
+            .Where(o => Uri.TryCreate(o, UriKind.Absolute, out var origin) && origin.Scheme == Uri.UriSchemeHttps)
+            .Select(o => new Uri(o).GetLeftPart(UriPartial.Authority));
+        return allowed.Contains(link.GetLeftPart(UriPartial.Authority), StringComparer.OrdinalIgnoreCase) ? link : null;
+    }
+
     public async Task<ZitadelUrlAnswer> AnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         static ZitadelAuthException Invalid() => new(ZitadelErrorCode.CallbackInvalid);

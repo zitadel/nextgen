@@ -75,6 +75,11 @@ public final class ZitadelAuth: Sendable {
 
     public init(_ config: ZitadelAuthConfig, options: ZitadelAuthOptions = ZitadelAuthOptions()) throws {
         try config.check()
+        for origin in options.consentOrigins {
+            guard let link = ZitadelURL(origin), link.scheme == "https", link.userInfo == nil, link.path == "/",
+                link.query == nil, link.fragment == nil
+            else { throw ZitadelAuthError.config("consentOrigins") }
+        }
         if config.clientSecret != nil, options.credential != nil {
             throw ZitadelAuthError.config("clientSecret, credential")
         }
@@ -296,7 +301,7 @@ public final class ZitadelAuth: Sendable {
     }
 
     public func middleware() throws -> ZitadelSessionMiddleware {
-        ZitadelSessionMiddleware(try sessions, dialect: dialect)
+        ZitadelSessionMiddleware(try sessions, dialect: dialect, owner: guards.parts.owner)
     }
 
     public func clientAddress(_ request: ZitadelHttpRequest) -> String? {
@@ -310,7 +315,7 @@ public final class ZitadelAuth: Sendable {
     ) throws -> ZitadelProtectedResource {
         try ZitadelProtectedResource(
             address, issuer: issuer ?? config.issuer, verifier: verifier ?? namedVerifier(issuer ?? config.issuer),
-            options: resource)
+            options: resource, owner: guards.parts.owner)
     }
 
     /// Whether the caller has a role or a scope, or may do an action. `decide` gives the

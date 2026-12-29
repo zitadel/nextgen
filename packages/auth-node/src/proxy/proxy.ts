@@ -236,10 +236,10 @@ export class ZitadelProxyHeaders {
 }
 
 async function limited(
-  request: Request,
+  stream: ReadableStream<Uint8Array>,
   signal: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  const reader = (request.body as ReadableStream<Uint8Array>).getReader();
+  const reader = stream.getReader();
   const late = new Promise<never>((_done, fail) => {
     signal.addEventListener("abort", () => fail(signal.reason), { once: true });
   });
@@ -378,7 +378,7 @@ export class ZitadelHostedProxy {
     const timeout = AbortSignal.timeout(this.#hosted.timeoutMs);
     if (request.body !== null) {
       try {
-        body = await limited(request, timeout);
+        body = await limited(request.body, timeout);
       } catch {
         return new Response(null, { status: timeout.aborted ? 408 : 400 });
       }
@@ -396,7 +396,8 @@ export class ZitadelHostedProxy {
         signal: AbortSignal.any([request.signal, timeout]),
         ...(body !== undefined && { body }),
       });
-      return await this.#answer(request, found, response, headers, probes && Boolean(theirs));
+      const probed = probes && Boolean(theirs);
+      return await this.#answer(request, found, response, headers, probed, timeout);
     } catch {
       return new Response(JSON.stringify({ title: "ZITADEL is not reachable", status: 502 }), {
         status: 502,
@@ -414,6 +415,7 @@ export class ZitadelHostedProxy {
     response: Response,
     headers: ZitadelProxyHeaders,
     probed: boolean,
+    deadline: AbortSignal,
   ): Promise<Response> {
     const signedIn = response.headers
       .getSetCookie()
@@ -438,8 +440,13 @@ export class ZitadelHostedProxy {
           add(this.#hosted.cookie(request, shared, "", 0));
         }
       } else if (probed && response.status === 200 && !signedIn) {
-        const text = await response.text();
-        body = text;
+        const data =
+          response.body === null ? new Uint8Array() : await limited(response.body, deadline);
+        if (data === undefined) {
+          throw new ZitadelAuthError("server_unavailable", {});
+        }
+        const text = new TextDecoder().decode(data);
+        body = data;
         const copied = await this.#hosted.copy(request, token, response.status, text);
         if (copied !== undefined) {
           add(copied);

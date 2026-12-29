@@ -116,7 +116,8 @@ func TestGate(t *testing.T) {
 	t.Parallel()
 	w := serve(t)
 	ada := w.issuer.Token(testkit.NewFakeUser("ada", testkit.WithTeam("acme")), identifier.ZitadelResourceURL(w.api))
-	boss := w.issuer.Token(testkit.NewFakeUser("boss", testkit.WithTeam("acme"), testkit.WithRole("owner"), testkit.WithMFA(), testkit.WithScope("todos:delete")), identifier.ZitadelResourceURL(w.api))
+	boss := w.issuer.Token(testkit.NewFakeUser("boss", testkit.WithTeam("acme"), testkit.WithRole("admin"), testkit.WithRole("owner"), testkit.WithMFA(), testkit.WithScope("todos:delete")), identifier.ZitadelResourceURL(w.api))
+	lead := w.issuer.Token(testkit.NewFakeUser("lead", testkit.WithTeam("acme"), testkit.WithRole("owner")), identifier.ZitadelResourceURL(w.api))
 	for name, c := range map[string]struct {
 		token, body string
 		status      int
@@ -129,6 +130,7 @@ func TestGate(t *testing.T) {
 		"bad token":              {ada + "x", call("open", ""), 401, "invalid_token"},
 		"no role":                {ada, call("admin", ""), 403, ""},
 		"role":                   {boss, call("admin", ""), 200, "caller=boss"},
+		"one of two roles":       {lead, call("admin", ""), 403, ""},
 		"no scope":               {ada, call("scoped", ""), 403, "insufficient_scope"},
 		"scope":                  {boss, call("scoped", ""), 200, "caller=boss"},
 		"weak login":             {ada, call("strong", ""), 401, "insufficient_user_authentication"},
@@ -388,12 +390,21 @@ func TestMCPVectors(t *testing.T) {
 			"boss": {
 				Team: "acme",
 				Roles: []string{
+					"admin",
 					"owner",
 				},
 				Scopes: []string{
 					"todos:delete",
 				},
 				MFA: true,
+			},
+			"lead": {
+				Team: "acme",
+				Roles: []string{
+					"owner",
+				},
+				Scopes: []string{},
+				MFA:    false,
 			},
 		},
 		MalformedRules: []any{
@@ -550,6 +561,12 @@ func TestMCPVectors(t *testing.T) {
 			Name:   "role",
 			Caller: "boss",
 			Status: 200,
+			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"admin","arguments":{}}}`),
+		},
+		{
+			Name:   "one of two roles",
+			Caller: "lead",
+			Status: 403,
 			Body:   json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"admin","arguments":{}}}`),
 		},
 		{

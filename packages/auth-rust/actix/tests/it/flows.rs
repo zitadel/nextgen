@@ -6,6 +6,7 @@ use actix_web::{App, test, web};
 use serde_json::json;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
+use zitadel_auth::dialect::ZitadelDialect as _;
 use zitadel_auth::port::ZitadelHttpClient as _;
 use zitadel_auth::session::ZitadelMemoryStore;
 use zitadel_auth::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
@@ -331,4 +332,33 @@ async fn a_forwarded_host_is_not_believed_without_trust() {
     let answer = test::call_service(&app, request).await;
 
     assert_eq!(cookies(&answer), "__Host-zitadel_session_abc=tok");
+}
+
+#[actix_web::test]
+async fn refuses_a_session_of_another_user_behind_a_resource_guard() {
+    let (auth, issuer, _) = auth(false);
+    let app = app!(auth);
+    let cookie = log_in!(app, issuer);
+    let bob = zitadel_auth::guard::from_fn(|_| async {
+        let claims = json!({"sub": "bob", "sid": "s"});
+        let claims = claims.as_object().cloned().unwrap_or_default();
+        let mut proceed = zitadel_auth::guard::ZitadelProceed::default();
+        proceed.principal = zitadel_auth::dialect::ZitadelV4Dialect
+            .principal(&claims.into())
+            .ok();
+        zitadel_auth::guard::ZitadelGuardResult::Proceed(proceed)
+    });
+    let guarded = test::init_service(
+        App::new().service(
+            web::resource("/me")
+                .wrap(ZitadelSessionMiddleware::new(auth.clone()))
+                .wrap(ZitadelRequire::new(bob))
+                .to(me),
+        ),
+    )
+    .await;
+
+    let response = get_me!(guarded, cookie);
+
+    assert_eq!(response.status().as_u16(), 403);
 }

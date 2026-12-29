@@ -5,10 +5,12 @@ package middleware
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/bridge"
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/internal/routes"
 	"go.zitadel.com/auth/proxy"
@@ -20,6 +22,16 @@ import (
 type ZitadelSessionMiddleware struct {
 	sessions *session.ZitadelSessions
 	dialect  dialect.ZitadelDialect
+	// owner is the instance whose approved caller this middleware keeps.
+	owner any
+}
+
+func init() {
+	bridge.OwnMiddleware = func(found, owner any) {
+		if m, ok := found.(*ZitadelSessionMiddleware); ok {
+			m.owner = owner
+		}
+	}
 }
 
 // NewSessionMiddleware needs the sessions and the dialect.
@@ -48,6 +60,11 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 		if hosted {
 			r = r.WithContext(requestctx.WithChecked(r.Context(), m.sessions, err))
 		}
+		approval, approved := requestctx.Approved(r.Context(), r)
+		kept := approved && m.owner != nil && slices.Contains(approval.Owners, m.owner)
+		if approved && !kept {
+			r = r.WithContext(requestctx.WithPrincipal(requestctx.WithSession(r.Context(), nil), nil))
+		}
 		if found {
 			// In the minute after expiry another server can still be renewing.
 			_, tokenErr := s.AccessToken()
@@ -56,9 +73,21 @@ func (m *ZitadelSessionMiddleware) Handler(next http.Handler) http.Handler {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
+			p, principalErr := s.Principal(m.dialect)
+			named := principalErr == nil && tokenErr == nil
+			earlier, has := approval.Principal.(dialect.ZitadelPrincipal)
+			if has && ((named && !requestctx.SameCaller(earlier, p)) || (!named && earlier.ID() != s.UserID)) {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
 			ctx := requestctx.WithSession(r.Context(), s)
-			if p, err := s.Principal(m.dialect); err == nil && tokenErr == nil {
+			if named {
 				ctx = requestctx.WithPrincipal(ctx, p)
+				if !has {
+					ctx = requestctx.WithApproved(ctx, requestctx.Approval{
+						Principal: p, Owners: []any{m.owner}, Request: requestctx.Credentials(r),
+					})
+				}
 			}
 			r = r.WithContext(ctx)
 		}

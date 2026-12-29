@@ -88,12 +88,12 @@ final readonly class ZitadelSessionListener implements EventSubscriberInterface
                 return;
             }
             // A public page renders without a verdict, and the login page guard answers 503.
-            $request->attributes->set(ZitadelSessions::CHECKED, $e);
+            $request->attributes->set(ZitadelSessions::CHECKED, [$auth->sessions, $e]);
 
             return;
         }
         if ($auth->hosted) {
-            $request->attributes->set(ZitadelSessions::CHECKED, true);
+            $request->attributes->set(ZitadelSessions::CHECKED, [$auth->sessions, true]);
         }
         $request->attributes->set(self::COOKIES, $cookies);
         if ($session === null) {

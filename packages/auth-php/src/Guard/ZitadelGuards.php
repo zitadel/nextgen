@@ -162,6 +162,6 @@ final readonly class ZitadelGuards
     /** Without web login no request has a session, so there is no login to check first. */
     private function afterLogin(ZitadelGuardInterface $guard): ZitadelGuardInterface
     {
-        return $this->sessions === null ? $guard : new AfterLogin($this->login(), $guard);
+        return $this->sessions === null ? $guard : new AfterLogin($this->login(), $guard, $this->sessions);
     }
 }

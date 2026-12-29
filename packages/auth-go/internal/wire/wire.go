@@ -71,12 +71,21 @@ func Refused(r Response) *failure.ZitadelAuthError {
 	var answer struct {
 		Error       string `json:"error"`
 		Description string `json:"error_description"`
+		ConsentURL  string `json:"consent_url"`
+		Cause       string `json:"cause"`
 	}
 	if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType == "application/json" {
 		_ = json.Unmarshal(r.Body, &answer)
 	}
-	return failure.New(failure.CodeServerRefused, failure.Server(answer.Error, answer.Description),
+	refused := failure.New(failure.CodeServerRefused, failure.Server(answer.Error, answer.Description),
 		failure.Cause(fmt.Errorf("status %d", r.Status)))
+	if answer.Error == "consent_required" {
+		if u, err := url.Parse(answer.ConsentURL); err == nil && answer.ConsentURL != "" {
+			refused.ConsentURL = u
+		}
+		refused.ConsentCause = answer.Cause
+	}
+	return refused
 }
 
 // JSON decodes a successful answer into v, or returns server_refused.

@@ -1,6 +1,6 @@
 import Foundation
 import Vapor
-import ZitadelAuth
+@_spi(ZitadelAdapters) import ZitadelAuth
 
 private func zitadelRequest(_ request: Request, bodyLimit: Int) async throws -> ZitadelHttpRequest {
     let host = request.headers.first(name: .host) ?? "localhost"
@@ -56,6 +56,10 @@ public struct ZitadelVaporMiddleware: AsyncMiddleware {
     }
 }
 
+private struct ApprovedCaller: StorageKey {
+    typealias Value = ZitadelApproval
+}
+
 /// Protects a route with a guard of ZITADEL.
 public struct ZitadelVaporGuard: AsyncMiddleware {
     private let guardian: any ZitadelGuardInterface
@@ -71,8 +75,12 @@ public struct ZitadelVaporGuard: AsyncMiddleware {
         -> Response
     {
         let found = try await zitadelRequest(request, bodyLimit: 1024 * 1024)
-        let response = try await guardian.wrap(found) { _, caller in
-            try await collected(handler(caller), request)
+        let earlier = request.storage[ApprovedCaller.self] ?? ZitadelApproved.caller
+        let response = try await ZitadelApproved.$caller.withValue(earlier) {
+            try await guardian.wrap(found) { _, caller in
+                request.storage[ApprovedCaller.self] = ZitadelApproved.caller
+                return try await collected(handler(caller), request)
+            }
         }
         return vaporResponse(response)
     }

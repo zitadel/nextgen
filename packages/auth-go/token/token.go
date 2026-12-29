@@ -121,6 +121,13 @@ type ZitadelServiceTokenSource struct {
 	mu      sync.Mutex
 	current credential.ZitadelAccessToken
 	until   time.Time
+	flight  *flight
+}
+
+type flight struct {
+	done  chan struct{}
+	token credential.ZitadelAccessToken
+	err   error
 }
 
 // Resource is the API of the tokens, or empty.
@@ -136,20 +143,59 @@ type cached struct {
 	Expires time.Time
 }
 
-// Token returns a cached token, or asks for a new one.
+// Token returns a cached token, or waits for the request that asks for a new
+// one. A caller that stops waiting gets its context error, and the request goes on.
 func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.ZitadelAccessToken, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	parts := s.tokens.parts
-	if !s.current.IsZero() && parts.Services.Clock().Before(s.until) && !s.tokens.isRevoked(s.current.Reveal()) {
-		return s.current, nil
+	if err := ctx.Err(); err != nil {
+		return credential.ZitadelAccessToken{}, err
 	}
+	s.mu.Lock()
+	if token, ok := s.fresh(); ok {
+		s.mu.Unlock()
+		return token, nil
+	}
+	f := s.flight
+	if f == nil {
+		f = &flight{done: make(chan struct{})}
+		s.flight = f
+		go s.run(context.WithoutCancel(ctx), f)
+	}
+	s.mu.Unlock()
+	select {
+	case <-f.done:
+		return f.token, f.err
+	case <-ctx.Done():
+		return credential.ZitadelAccessToken{}, ctx.Err()
+	}
+}
+
+func (s *ZitadelServiceTokenSource) fresh() (credential.ZitadelAccessToken, bool) {
+	if !s.current.IsZero() && s.tokens.parts.Services.Clock().Before(s.until) && !s.tokens.isRevoked(s.current.Reveal()) {
+		return s.current, true
+	}
+	return credential.ZitadelAccessToken{}, false
+}
+
+func (s *ZitadelServiceTokenSource) run(ctx context.Context, f *flight) {
+	token, until, err := s.fetch(ctx)
+	s.mu.Lock()
+	if err == nil {
+		s.current, s.until = token, until
+	}
+	s.flight = nil
+	s.mu.Unlock()
+	f.token, f.err = token, err
+	close(f.done)
+}
+
+func (s *ZitadelServiceTokenSource) fetch(ctx context.Context) (credential.ZitadelAccessToken, time.Time, error) {
+	parts := s.tokens.parts
 	shared := s.key != "" && !parts.Sealer.IsZero()
 	key := s.key
 	if signed, ok := s.grant.(*assertion); ok && shared {
 		server, err := signed.tokens.parts.Tokens.Metadata(ctx)
 		if err != nil {
-			return credential.ZitadelAccessToken{}, err
+			return credential.ZitadelAccessToken{}, time.Time{}, err
 		}
 		sum := sha256.Sum256([]byte(s.key + "\x00" + string(server.Issuer)))
 		key = "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])
@@ -157,7 +203,7 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 	if _, ok := s.grant.(*assertion); !ok && shared {
 		server, err := parts.Tokens.Metadata(ctx)
 		if err != nil {
-			return credential.ZitadelAccessToken{}, err
+			return credential.ZitadelAccessToken{}, time.Time{}, err
 		}
 		sum := sha256.Sum256([]byte(string(server.Issuer) + "\n" + s.material))
 		key = "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])
@@ -169,8 +215,7 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 			if raw, err := parts.Sealer.Open(purpose, string(value)); err == nil && json.Unmarshal(raw, &c) == nil {
 				found, _ := credential.NewAccessToken(c.Token)
 				if !found.IsZero() && !s.tokens.isRevoked(c.Token) && parts.Services.Clock().Add(early).Before(c.Expires) {
-					s.current, s.until = found, c.Expires.Add(-early)
-					return found, nil
+					return found, c.Expires.Add(-early), nil
 				}
 			}
 		}
@@ -178,13 +223,12 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 	asked := parts.Services.Clock()
 	set, err := s.client.Send(ctx, s.grant)
 	if err != nil {
-		return credential.ZitadelAccessToken{}, err
+		return credential.ZitadelAccessToken{}, time.Time{}, err
 	}
 	expires := set.ExpiresAt
 	if expires.IsZero() {
 		expires = asked.Add(unnamedLife)
 	}
-	s.current, s.until = set.AccessToken, expires.Add(-early)
 	if ttl := set.ExpiresAt.Sub(parts.Services.Clock()); shared && ttl > early {
 		if raw, err := json.Marshal(cached{set.AccessToken.Reveal(), set.ExpiresAt}); err == nil {
 			if sealed, err := parts.Sealer.Seal(purpose, raw); err == nil {
@@ -197,7 +241,7 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 			}
 		}
 	}
-	return set.AccessToken, nil
+	return set.AccessToken, expires.Add(-early), nil
 }
 
 func (t *ZitadelTokens) source(client *grant.ZitadelTokenClient, g grant.ZitadelGrant, identity string, o options) *ZitadelServiceTokenSource {

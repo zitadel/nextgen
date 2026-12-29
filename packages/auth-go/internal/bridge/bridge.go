@@ -48,6 +48,17 @@ type Auth struct {
 var (
 	// Hosted is set by package session for a *ZitadelHostedSession.
 	Hosted func(hosted any) HostedSession
+	// OwnMiddleware is set by package middleware and gives a
+	// *middleware.ZitadelSessionMiddleware its instance.
+	OwnMiddleware func(middleware, owner any)
+	// GuardsOwner is set by package guard for a *guard.ZitadelGuards.
+	GuardsOwner func(guards any) any
+	// OwnResource is set by package resource and gives a
+	// *resource.ZitadelProtectedResource its instance.
+	OwnResource func(resource, owner any)
+	// ResourceOwner is set by package resource and reads the instance from the
+	// guard of a resource.
+	ResourceOwner func(guard any) any
 	// Internals is set by the root package for a *ZitadelAuth.
 	Internals func(auth any) Auth
 )

@@ -41,3 +41,21 @@ def test_ParseAgreesWithTheServer() -> None:
     ):
         with pytest.raises(ValueError):
             parse_strict(bad)
+
+
+@pytest.mark.parametrize(
+    "number", ["1.0000000000000001", "0.1000000000000000000001", "1.5000000000000001e0"]
+)
+def test_RefusesAFractionThatLosesDigits(number: str) -> None:
+    with pytest.raises(ValueError, match="loses digits"):
+        parse_strict(f'{{"params":{{"arguments":{{"n":{number}}}}}}}')
+
+
+def test_RefusesANumberThatLosesDigitsOutsideTheArguments() -> None:
+    with pytest.raises(ValueError, match="loses digits"):
+        parse_strict('{"params":{"_meta":{"id":9007199254740993}}}')
+
+
+def test_RefusesATaskIDThatIsANumber() -> None:
+    with pytest.raises(ValueError, match="taskId"):
+        parse_strict('{"method":"tasks/get","params":{"taskId":1}}')

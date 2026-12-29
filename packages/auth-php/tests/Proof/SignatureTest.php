@@ -386,7 +386,7 @@ final class SignatureTest extends TestCase
     }
 
     /** An ECDSA signature has a second valid form, so the replay key is the signed data. */
-    public function testASecondFormOfTheSignatureIsStillAReplay(): void
+    public function testRefusesAUsedRequestThatHasTheSecondFormOfItsSignature(): void
     {
         $clock = new ZitadelFixedClock();
         $signer = self::signer();
@@ -452,7 +452,7 @@ final class SignatureTest extends TestCase
     }
 
     #[DataProvider('bindings')]
-    public function testABoundTokenNeedsTheKeyOfTheSignature(string $binding, bool $accepted): void
+    public function testAcceptsABoundTokenOnlyFromTheKeyThatItIsBoundTo(string $binding, bool $accepted): void
     {
         $clock = new ZitadelFixedClock();
         $signer = self::signer();

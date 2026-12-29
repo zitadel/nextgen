@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
@@ -21,6 +22,8 @@ from zitadel_auth.session.session import (
 from zitadel_auth.session.sources import with_cookies
 from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe
 
+_log = logging.getLogger("zitadel_auth")
+
 
 @dataclass
 class ZitadelProceed:
@@ -28,6 +31,7 @@ class ZitadelProceed:
     session: ZitadelUserSession | None = None
     headers: Headers | None = None
     kind: str = "proceed"
+    owner: object | None = None
 
 
 @dataclass
@@ -54,6 +58,7 @@ ZitadelGuardResult = Any
 class ZitadelGuardContext:
     principal: ZitadelPrincipal | None = None
     session: ZitadelUserSession | None = None
+    instance: object | None = field(default=None, repr=False, kw_only=True)
 
 
 class ZitadelGuard(Protocol):
@@ -157,14 +162,91 @@ def _guard_name(guard: ZitadelGuard) -> str:
     return name or re.sub(r"^Zitadel|Guards?$", "", type(guard).__name__).lower()
 
 
+def _described(principal: ZitadelPrincipal) -> tuple[Any, ...]:
+    """Every field that a check of a caller reads."""
+    held = tuple(role.value for role in principal.roles() if principal.holds(role))
+    return (
+        principal.kind,
+        principal.id,
+        principal.team,
+        principal.client_id,
+        principal.acr,
+        principal.amr,
+        principal.auth_time,
+        principal.actor,
+        principal.claims,
+        principal.scopes,
+        held,
+    )
+
+
+def same_caller(one: ZitadelPrincipal, other: ZitadelPrincipal) -> bool:
+    """Whether every check of one caller gives the same answer for the other."""
+    return one is other or _described(one) == _described(other)
+
+
+_CALLER = "_zitadel_caller"
+
+SESSION_USER = "_zitadel_session_user"
+
+
+_INSTANCE = "_zitadel_caller_instance"
+
+
+def keep_caller(
+    request: Request, principal: ZitadelPrincipal | None, instance: object | None = None
+) -> None:
+    """Sets the caller that an earlier guard of this request approved, and its instance."""
+    if principal is not None:
+        request.__dict__[_CALLER] = principal
+        if instance is not None:
+            request.__dict__.setdefault(_INSTANCE, instance)
+
+
+def kept_caller(request: Request, instance: object | None = None) -> ZitadelPrincipal | None:
+    """The caller that an earlier guard of this request approved. A guard of another instance than
+    ``instance`` approves no caller of it."""
+    found = request.__dict__.get(_INSTANCE)
+    if instance is not None and found is not None and found is not instance:
+        return None
+    return request.__dict__.get(_CALLER)
+
+
+def instance_of(guard: object) -> object | None:
+    """The instance that a guard belongs to, by the permissions that its parts hold."""
+    inner = getattr(guard, "_inner", None)
+    if inner is not None:
+        return instance_of(inner)
+    parts = getattr(guard, "_parts", None)
+    return getattr(guard, "_owned_by", None) if parts is None else parts.permissions
+
+
+def _chained(
+    request: Request, result: ZitadelGuardResult, instance: object | None
+) -> ZitadelGuardResult:
+    """Guards that run after each other are one chain, so they approve one caller."""
+    if result.kind != "proceed" or result.principal is None:
+        return result
+    earlier = kept_caller(request)
+    user = request.__dict__.get(SESSION_USER)
+    if earlier is not None and not same_caller(earlier, result.principal):
+        return refuse(403, "permission_missing")
+    if user is not None and user != result.principal.id:
+        return refuse(403, "permission_missing")
+    keep_caller(request, result.principal, result.owner or instance)
+    return result
+
+
 def decide(guard: ZitadelGuard, request: Request) -> ZitadelGuardResult:
     """The decision of a guard, with its telemetry."""
     with observe(ZitadelAttributes.SPAN_GUARD_DECIDE) as attributes:
-        result = guard.decide(request)
+        result = _chained(request, guard.decide(request), instance_of(guard))
         attributes[ZitadelAttributes.GUARD_NAME] = _guard_name(guard)
         attributes[ZitadelAttributes.GUARD_RESULT] = result.kind
         if result.kind == "refuse":
             attributes[ZitadelAttributes.ERROR_CODE] = result.code
+            # Only the code and the status: a cause can hold a token or a secret.
+            _log.info("zitadel_auth: refused %s (%s)", result.code, result.status)
         return result
 
 

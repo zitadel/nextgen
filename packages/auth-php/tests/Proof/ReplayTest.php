@@ -47,7 +47,7 @@ final class ReplayTest extends TestCase
         }];
     }
 
-    public function testReplayGuardRefusesANewValueOfAnOwnerAtTheLimit(): void
+    public function testRefusesANewValueOfAnOwnerAtTheLimit(): void
     {
         $guard = new ZitadelReplayGuard(new ZitadelMemoryCache());
         $quota = new ZitadelQuota('alice', 1);
@@ -62,7 +62,7 @@ final class ReplayTest extends TestCase
         self::assertFalse($guard->first('jti', 'a', 60, $quota));
     }
 
-    public function testReplayGuardFailsClosedOnAnAnswerThatItDoesNotKnow(): void
+    public function testFailsClosedOnAnAnswerThatItDoesNotKnow(): void
     {
         $cache = self::createStub(ZitadelCacheInterface::class);
         $cache->method('addWithinLimit')->willReturnCallback(static fn(): mixed => true);

@@ -22,6 +22,13 @@ public interface IZitadelCredential
     ValueTask<ZitadelTokenRequest> AuthenticateAsync(ZitadelTokenRequest request, CancellationToken cancellationToken = default);
 }
 
+/// <summary>The credential of an API without a client ID. Any call that must name the client is refused.</summary>
+internal sealed class ZitadelNoClientCredential : IZitadelCredential
+{
+    public ValueTask<ZitadelTokenRequest> AuthenticateAsync(ZitadelTokenRequest request, CancellationToken cancellationToken = default) =>
+        throw ZitadelAuthException.Config("clientId");
+}
+
 public sealed class ZitadelPublicCredential(ZitadelClientId clientId) : IZitadelCredential
 {
     public ValueTask<ZitadelTokenRequest> AuthenticateAsync(ZitadelTokenRequest request, CancellationToken cancellationToken = default) =>

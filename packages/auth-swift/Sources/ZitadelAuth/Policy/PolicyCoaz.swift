@@ -106,8 +106,8 @@ public func zitadelFillCoaz(
     func text(_ expression: String) throws -> String {
         switch try evaluator.evaluate(expression, token: token, params: params) {
         case .string(let value) where !value.isEmpty: return value
-        case .number(let value):
-            return value == value.rounded() && abs(value) < 1e15 ? String(Int(value)) : String(value)
+        case .number(let value) where value == value.rounded() && abs(value) <= 9_007_199_254_740_991:
+            return String(Int(value))
         default: throw invalidMapping()
         }
     }

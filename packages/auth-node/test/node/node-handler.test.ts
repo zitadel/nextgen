@@ -5,6 +5,8 @@ import express from "express";
 
 import { ZitadelAuth } from "../../src/auth.ts";
 import type { ZitadelGuard } from "../../src/guard/guard.ts";
+import { ZitadelSecret } from "../../src/credential/credential.ts";
+import { ZitadelAllGuards } from "../../src/guard/guards.ts";
 import { ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
 import {
   nodeClientAddress,
@@ -146,6 +148,22 @@ describe.each([
     app.post("/api", toNodeMiddleware(api.guard()), framework.json(), (req, res) => {
       res.json({ user: nodeContext(req)?.principal?.id, body: req.body });
     });
+    app.get(
+      "/chain",
+      toNodeMiddleware(api.guard()),
+      toNodeMiddleware(auth.guards.login()),
+      (_req, res) => {
+        res.send("ran");
+      },
+    );
+    app.get(
+      "/kept",
+      toNodeMiddleware(api.guard()),
+      toNodeMiddleware(auth.middleware()),
+      (req, res) => {
+        res.send(nodeContext(req)?.principal?.id);
+      },
+    );
     const reads: ZitadelGuard = {
       async decide(request) {
         await request.clone().text();
@@ -202,6 +220,39 @@ describe.each([
     await expect((await app.get("/me", session)).text()).resolves.toBe("user-1");
   });
 
+  it("does not take the caller of another instance", async () => {
+    using app = await start();
+    const secrets = [ZitadelSecret.from("another-secret-".repeat(3))];
+    const other = new ZitadelAuth(app.issuer.config({ secrets }), {
+      fetch: app.issuer.fetch,
+      clock: app.issuer.clock,
+    });
+    const login = app.auth.guards.login();
+    const server = framework();
+    for (const [path, guard] of [
+      ["/one", login],
+      ["/all", new ZitadelAllGuards(login, login)],
+    ] as const) {
+      server.get(
+        path,
+        toNodeMiddleware(guard),
+        toNodeMiddleware(other.middleware()),
+        (req, res) => {
+          res.send(`${nodeContext(req)?.principal?.id},${nodeContext(req)?.session?.userId}`);
+        },
+      );
+    }
+    const listening = server.listen(0, "127.0.0.1");
+    await new Promise((resolve) => listening.once("listening", resolve));
+    const origin = `http://127.0.0.1:${(listening.address() as AddressInfo).port}`;
+    const headers = { cookie: await app.cookie() };
+    for (const path of ["/one", "/all"]) {
+      const response = await fetch(`${origin}${path}`, { headers });
+      await expect(response.text()).resolves.toBe("undefined,undefined");
+    }
+    listening.close();
+  });
+
   it("logs out on POST", async () => {
     using app = await start();
     const out = await app.get("/auth/logout", await app.cookie(), { method: "POST" });
@@ -246,6 +297,18 @@ describe.each([
       await expect(answer.text()).resolves.toBe("hello");
     },
   );
+
+  it.each([
+    ["refuses stacked guards that find different callers", "/chain", 403, ""],
+    ["refuses the session middleware behind a guard with a different caller", "/kept", 403, ""],
+  ])("%s", async (_name, path, status, body) => {
+    using app = await start();
+    const token = await app.issuer.token({ sub: "bob", aud: [app.issuer.clientId] });
+    const answer = await app.get(path, await app.cookie(), {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect([answer.status, await answer.text()]).toEqual([status, body]);
+  });
 
   it("passes a failure to the error handler", async () => {
     using app = await start();

@@ -261,7 +261,42 @@ private func ResourceVectorAudiences(_ one: Vector) async throws {
     #expect(next.tokens.accessToken.reveal() == (v4 ? access : "fake-access-token"))
 }
 
+/// Holds the token request until the test releases it, and says when it arrives.
+private struct HeldTokenRequest: ZitadelHttpClient {
+    let issuer: ZitadelFakeIssuer
+    let arrived: AsyncStream<Void>.Continuation
+    let released: AsyncStream<Void>
+
+    func send(_ request: ZitadelHttpRequest) async throws -> ZitadelHttpResponse {
+        guard ZitadelURL(request.url)?.path == "/token" else { return try await issuer.send(request) }
+        arrived.yield(())
+        for await _ in released { break }
+        return try await issuer.send(request)
+    }
+}
+
 @Suite private struct ServiceTokensAreCachedUntilTheyExpire {
+    @Test func aCancelledCallerStopsItsWaitAndNotTheFetch() async throws {
+        let setup = try Setup()
+        setup.answers("service-token")
+        let (arrived, arrivedSignal) = AsyncStream<Void>.makeStream()
+        let (released, releaseSignal) = AsyncStream<Void>.makeStream()
+        let http = HeldTokenRequest(issuer: setup.issuer, arrived: arrivedSignal, released: released)
+        let auth = try ZitadelAuth(
+            setup.issuer.config(),
+            options: ZitadelAuthOptions(services: ZitadelServices(http: http, clock: setup.issuer.clock)))
+        let source = auth.tokens.service(scopes: [try ZitadelScope("a")])
+        let first = Task { try await source.token() }
+        var started = arrived.makeAsyncIterator()
+        _ = await started.next()
+        let second = Task { try await source.token() }
+        second.cancel()
+        releaseSignal.yield(())
+        await #expect(throws: CancellationError.self) { try await second.value }
+        #expect(try await first.value.reveal() == "service-token")
+        #expect(setup.tokenCalls.count == 1)
+    }
+
     @Test func fetchesOnceAndAgainShortlyBeforeExpiry() async throws {
         let setup = try Setup()
         let source = setup.auth.tokens.service(scopes: [try ZitadelScope("a")])

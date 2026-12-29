@@ -23,7 +23,6 @@ import java.io.IOException;
  * body read first; multipart parts of such a request are not available afterwards.
  */
 public final class ZitadelGuardFilter implements Filter {
-    private static final String PRINCIPAL = "com.zitadel.auth.principal";
     // An HTTP signature covers the body; one byte more than the library takes is refused.
     private static final int SIGNED_BODY = 1024 * 1024;
     private final ZitadelGuard guard;
@@ -50,12 +49,12 @@ public final class ZitadelGuardFilter implements Filter {
         ZitadelGuardContext context = request.getAttribute(ZitadelServletFilter.CONTEXT) instanceof ZitadelGuardContext
                 shared ? shared : new ZitadelGuardContext();
         request.setAttribute(ZitadelServletFilter.CONTEXT, context);
-        ZitadelGuardResult result = guard.decide(found, context);
+        ZitadelGuardResult result = context.approve(guard, guard.decide(found, context));
         add(response, context.cookies(found));
         if (result instanceof ZitadelProceed proceed) {
             proceed.headers().forEach(response::setHeader);
             if (proceed.principal() != null) {
-                request.setAttribute(PRINCIPAL, proceed.principal());
+                ZitadelServletFilter.signIn(request, proceed.principal(), proceed.session());
             }
             chain.doFilter(signed ? new ReplayedRequest(request, found.body()) : request, response);
         } else if (result instanceof ZitadelRedirect redirect) {

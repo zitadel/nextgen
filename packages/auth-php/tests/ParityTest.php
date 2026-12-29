@@ -438,7 +438,7 @@ final class ParityTest extends TestCase
         self::assertSame($found, self::PUBLIC_NAMES, json_encode($found, JSON_THROW_ON_ERROR));
     }
 
-    public function testTheErrorCodesAreTheSharedOnes(): void
+    public function testHasTheSameErrorCodes(): void
     {
         $codes = array_column(ZitadelErrorCode::cases(), 'value');
         sort($codes);
@@ -446,7 +446,7 @@ final class ParityTest extends TestCase
         self::assertSame(self::ERROR_CODES, $codes);
     }
 
-    public function testTheSettingsAreTheSharedOnes(): void
+    public function testHasTheSameSettings(): void
     {
         $settings = array_map(
             static fn(\ReflectionProperty $p): string => strtolower($p->name),

@@ -38,7 +38,7 @@ def require(guard: ZitadelGuard) -> Callable[[Callable[..., Any]], Callable[...,
             request.get_data(cache=True)
             found = request_from_environ({**request.environ, "wsgi.input": None})
             found.__dict__["body"] = request.get_data()
-            checked = check(guard, found)
+            checked = check(guard, found, g.get("zitadel"))
             if checked.response is not None:
                 return to_flask(checked.response)
             g.zitadel = checked.context

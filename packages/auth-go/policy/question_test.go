@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,5 +125,66 @@ func TestAskURL(t *testing.T) {
 		if _, err := endpoint.AskURL(ctx, toolCall(t, "ada", `{}`), policy.ZitadelURLQuestion{Path: path, Message: "m"}); err == nil {
 			t.Error(path)
 		}
+	}
+}
+
+func TestAskConsent(t *testing.T) {
+	t.Parallel()
+	a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return nil },
+		policy.WithResourceURL("https://mcp.example.com/mcp"), policy.WithConsentOrigins("https://consent.example.com"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := policy.Serve(a, func(*http.Request) *mcp.Server { return nil },
+		policy.WithResourceURL("https://mcp.example.com/mcp"), policy.WithConsentOrigins("https://consent.example.com/path")); err == nil {
+		t.Fatal("a consent origin with a path is accepted")
+	}
+	urlMode := mcp.Meta{mcp.MetaKeyClientCapabilities: map[string]any{"elicitation": map[string]any{"url": map[string]any{}}}}
+	consent := func(link string) *failure.ZitadelAuthError {
+		e := failure.New(failure.CodeServerRefused)
+		e.ConsentURL, _ = url.Parse(link)
+		return e
+	}
+	call := func(meta mcp.Meta) *mcp.CallToolRequest {
+		req := toolCall(t, "ada", `{"a":1}`)
+		req.Params.Meta = meta
+		return req
+	}
+	ctx := context.Background()
+	state, err := endpoint.AskConsent(ctx, call(urlMode), consent("https://consent.example.com/consent?id=1"))
+	if err != nil || state.Answered {
+		t.Fatal(err)
+	}
+	elicit, ok := state.Result().InputRequests["url"].(*mcp.ElicitParams)
+	if !ok || elicit.Mode != "url" || elicit.URL != "https://consent.example.com/consent?id=1" {
+		t.Fatal("the consent link is not offered in URL mode", state.Result())
+	}
+	for name, link := range map[string]string{
+		"another origin":    "https://evil.example.com/consent",
+		"plain http":        "http://consent.example.com/consent",
+		"user and password": "https://user:secret@consent.example.com/consent",
+	} {
+		if _, err := endpoint.AskConsent(ctx, call(urlMode), consent(link)); !errors.Is(err, failure.CodeServerRefused) {
+			t.Error(name, err)
+		}
+	}
+	text, err := endpoint.AskConsent(ctx, call(nil), consent("https://consent.example.com/consent"))
+	if err != nil || !text.Result().IsError {
+		t.Fatal("a client without URL mode gets an error text", err)
+	}
+	if got := text.Result().Content[0].(*mcp.TextContent).Text; strings.Contains(got, "consent.example.com") {
+		t.Error("the text holds the link", got)
+	}
+	plain := failure.New(failure.CodeServerRefused)
+	if _, err := endpoint.AskConsent(ctx, call(urlMode), plain); !errors.Is(err, plain) {
+		t.Fatal("an error without a consent link is not returned", err)
+	}
+	anonymous := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "connect", Meta: urlMode}}
+	if _, err := endpoint.AskConsent(ctx, anonymous, consent("https://consent.example.com/consent")); !errors.Is(err, failure.CodeLoginRequired) {
+		t.Fatal("a call without a caller", err)
 	}
 }

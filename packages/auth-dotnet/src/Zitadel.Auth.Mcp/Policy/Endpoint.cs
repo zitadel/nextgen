@@ -27,6 +27,7 @@ public sealed record ZitadelMcpEndpointOptions
     public IReadOnlyList<string>? Hosts { get; init; }
     public IReadOnlyList<string>? Origins { get; init; }
     public bool AnonymousListing { get; init; } = true;
+    public IReadOnlyList<string>? ConsentOrigins { get; init; }
     public bool VisibleToEveryone { get; init; }
     public bool RulesPerRequest { get; init; }
     public IReadOnlyList<string>? MfaAcrValues { get; init; }
@@ -59,6 +60,9 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     }
 
     private readonly ZitadelAuth _auth;
+
+    /// <summary>The instance whose guards share the caller of this endpoint.</summary>
+    internal object? GuardOwner => GuardChain.OwnerOf(_auth.Guards.Login());
     private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _handler;
     private readonly ZitadelMcpEndpointOptions _options;
     private readonly Uri _resource;
@@ -159,6 +163,9 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
 
     public Task<ZitadelUrlQuestionState> AskUrlAsync(ZitadelToolContext context, ZitadelUrlQuestion question, CancellationToken cancellationToken = default) =>
         _questions.AskAsync(context, question, cancellationToken);
+
+    public Task<ZitadelUrlQuestionState> AskConsentAsync(ZitadelToolContext context, ZitadelAuthException error) =>
+        Task.FromResult(_questions.AskConsent(context, error, _options.ConsentOrigins ?? []));
 
     public Task<ZitadelUrlAnswer> UrlAnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken = default) =>
         _questions.AnswerAsync(request, cancellationToken);
@@ -718,7 +725,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         _callers.Contains(principal.Kind) && (access.Callers ?? _callers).Contains(principal.Kind);
 
     private static bool HasRole(ZitadelPolicy access, ZitadelPrincipal principal) =>
-        access.Roles is not { Count: > 0 } roles || roles.Any(r => principal.Holds(ZitadelRole.From(r)));
+        access.Roles is not { Count: > 0 } roles || roles.All(r => principal.Holds(ZitadelRole.From(r)));
 
     private HttpResponseMessage? Apply(ZitadelPolicy access, ZitadelPrincipal? principal, JsonObject arguments, string list, string scheme)
     {

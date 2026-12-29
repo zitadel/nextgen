@@ -10,9 +10,12 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Failure\ZitadelTryAgainException;
+use Zitadel\Auth\Guard\ZitadelRefuse;
+use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
 use Zitadel\Auth\Session\ZitadelCookie;
@@ -36,6 +39,10 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $hosted = $this->sessions->hosted();
+        // A caller that a guard passed stays, so the handler gets the one that was checked.
+        $first = $request->getAttribute(Caller::FIRST);
+        $first = $first instanceof ZitadelPrincipal ? $first : null;
+        $approved = $first !== null && !Caller::elsewhere($first, $this->sessions) ? $first : null;
         $request = $request
             ->withoutAttribute(ZitadelUserSession::class)
             ->withoutAttribute(ZitadelPrincipal::class)
@@ -64,15 +71,28 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
         } catch (ZitadelTemporaryException) {
             $usable = false;
         }
+        $principal = null;
+        try {
+            if ($usable) {
+                $principal = $session?->principal($this->dialect);
+            }
+        } catch (ZitadelTokenInvalidException) {
+            // A guard refuses a session without a readable caller.
+        }
+        if ($first !== null && $session !== null
+            && ($principal !== null ? !Caller::same($first, $principal) : $first->id->value !== $session->userId->value)
+        ) {
+            $refused = new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing);
+
+            return ZitadelCookie::apply($cookies, $refused->toResponse($this->http->responseFactory, $this->http->streamFactory));
+        }
         if ($session !== null) {
             $request = $request->withAttribute(ZitadelUserSession::class, $session);
-            try {
-                if ($usable) {
-                    $request = $request->withAttribute(ZitadelPrincipal::class, $session->principal($this->dialect));
-                }
-            } catch (ZitadelTokenInvalidException) {
-                // A guard refuses a session without a readable caller.
-            }
+        }
+        $principal = $approved ?? $principal;
+        if ($principal !== null) {
+            $request = $request->withAttribute(ZitadelPrincipal::class, $principal)
+                ->withAttribute(Caller::FIRST, $first ?? $principal);
         }
         $response = $handler->handle($request);
         return ZitadelCookie::apply(ZitadelCookie::unset($cookies, $response), $response);

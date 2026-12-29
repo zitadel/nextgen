@@ -224,6 +224,36 @@ func TestARoleNeedsAnActiveTeam(t *testing.T) {
 	}
 }
 
+func TestRolesNeedEveryRole(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	both := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("reader"), testkit.WithRole("admin"))
+	one := testkit.NewFakeUser("bob", testkit.WithTeam("acme"), testkit.WithRole("admin"))
+	roles := []resource.ZitadelResourceOption{resource.WithRoles("reader", "admin")}
+	if w := a.call(t, "/", []string{"Bearer " + a.issuer.Token(both, api)}, roles...); w.Code != 200 {
+		t.Error(w.Code)
+	}
+	if w := a.call(t, "/", []string{"Bearer " + a.issuer.Token(one, api)}, roles...); w.Code != 403 {
+		t.Error(w.Code)
+	}
+}
+
+type brokenVerifier struct{}
+
+func (brokenVerifier) Verify(context.Context, credential.ZitadelAccessToken, dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
+	return dialect.ZitadelPrincipal{}, failure.New(failure.CodeConfigInvalid, failure.Field("issuer"))
+}
+
+func TestAConfigErrorIsNotAClientError(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	a.parts.Local = brokenVerifier{}
+	token := a.issuer.Token(testkit.NewFakeUser("ada"), api)
+	if w := a.call(t, "/", []string{"Bearer " + token}); w.Code != http.StatusInternalServerError {
+		t.Error(w.Code)
+	}
+}
+
 func TestEveryChallengeNamesTheScopes(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)

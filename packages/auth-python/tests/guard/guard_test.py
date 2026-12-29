@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import pytest
@@ -210,6 +211,19 @@ class _Fixed:
 
 def _serve(guard: Any, request: Request) -> Response:
     return wrap(guard, lambda r, c: Response(299))(request)
+
+
+def test_ARefusalLogsOneLineWithTheReasonAndNoSecret(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="zitadel_auth")
+    secret = "opaque-secret-value"
+    request = Request(
+        "https://app.example.com/api", "GET", Headers([("authorization", f"Bearer {secret}")])
+    )
+    response = _serve(_Fixed(refuse(401, "token_invalid")), request)
+    lines = [r.getMessage() for r in caplog.records if r.name == "zitadel_auth"]
+    assert response.status == 401
+    assert lines == ["zitadel_auth: refused token_invalid (401)"]
+    assert all(secret not in r.getMessage() for r in caplog.records)
 
 
 class _Failing:

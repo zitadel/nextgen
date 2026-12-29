@@ -31,7 +31,7 @@ final class ClientTest extends TestCase
     }
 
     #[DataProvider('origins')]
-    public function testClientSendsTheTokenToOneOriginOnly(string $url, ?string $header, bool $signed = false): void
+    public function testNeverSendsTheTokenToAnotherOrigin(string $url, ?string $header, bool $signed = false): void
     {
         if ($header === null) {
             $this->expectException(ZitadelConfigInvalidException::class);

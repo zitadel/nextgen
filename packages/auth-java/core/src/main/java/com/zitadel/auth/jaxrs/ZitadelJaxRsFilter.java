@@ -5,6 +5,7 @@ import com.zitadel.auth.guard.ZitadelGuardContext;
 import com.zitadel.auth.middleware.ZitadelRouteHandler;
 import com.zitadel.auth.middleware.ZitadelSessionMiddleware;
 import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.port.ZitadelHttpResponse;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ContainerResponseContext;
@@ -48,8 +49,16 @@ public class ZitadelJaxRsFilter implements ContainerRequestFilter, ContainerResp
             context.abortWith(ZitadelJaxRs.response(opened.response()));
             return;
         }
-        ZitadelGuardContext guards = opened.context();
-        context.setProperty(CONTEXT, guards);
+        ZitadelGuardContext earlier = context.getProperty(CONTEXT) instanceof ZitadelGuardContext shared
+                && shared.approved() ? shared : null;
+        if (earlier != null && !earlier.claim(opened.principal(), opened.session())) {
+            context.abortWith(ZitadelJaxRs.response(ZitadelSessionMiddleware.withSessionCookies(
+                    ZitadelHttpResponse.of(403), opened.cookies())));
+            return;
+        }
+        if (earlier == null) {
+            context.setProperty(CONTEXT, opened.context());
+        }
         ZitadelJaxRs.signIn(context, opened.principal(), opened.session());
         ZitadelJaxRs.keep(context, opened.cookies(), java.util.Map.of());
     }

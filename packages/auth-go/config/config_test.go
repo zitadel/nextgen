@@ -47,7 +47,7 @@ func TestFromEnv(t *testing.T) {
 func TestFromEnvNamesTheVariable(t *testing.T) {
 	t.Parallel()
 	for name, value := range map[string]string{
-		"ZITADEL_ISSUER": "", "ZITADEL_CLIENT_ID": "", "ZITADEL_CLIENT_SECRET": "",
+		"ZITADEL_ISSUER": "", "ZITADEL_CLIENT_SECRET": "",
 		"ZITADEL_SESSION_IDLE": "x", "ZITADEL_SESSION_MAX": "0", "ZITADEL_SECRET": "a,,b",
 	} {
 		m := full()
@@ -94,7 +94,6 @@ func TestWithDefaults(t *testing.T) {
 	}
 	for want, change := range map[string]func(*config.ZitadelAuthConfig){
 		"issuer":          func(c *config.ZitadelAuthConfig) { c.Issuer = "http://id.example.com" },
-		"clientId":        func(c *config.ZitadelAuthConfig) { c.ClientID = "" },
 		"leeway":          func(c *config.ZitadelAuthConfig) { c.Leeway = -time.Second },
 		"defaultReturnTo": func(c *config.ZitadelAuthConfig) { c.DefaultReturnTo = "//evil.example" },
 	} {
@@ -149,6 +148,20 @@ func TestHostedSettingsFromEnv(t *testing.T) {
 		if _, err := config.FromEnv(env(m)); field(err) != name {
 			t.Error(name, err)
 		}
+	}
+}
+
+func TestAnAPINeedsNoClientID(t *testing.T) {
+	t.Parallel()
+	c, err := config.ZitadelAuthConfig{Issuer: "https://id.example.com"}.WithDefaults()
+	if err != nil || c.Hosted() || c.ClientID != "" {
+		t.Fatal(c, err)
+	}
+	m := full()
+	delete(m, "ZITADEL_CLIENT_ID")
+	c, err = config.FromEnv(env(m))
+	if err != nil || c.ClientID != "" {
+		t.Fatal(c, err)
 	}
 }
 

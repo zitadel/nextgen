@@ -25,7 +25,9 @@ use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Internal\Binding;
+use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
+use Zitadel\Auth\Session\ZitadelSessions;
 
 /**
  * One API: its address is the audience of its tokens, and it guards its routes.
@@ -36,7 +38,7 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
 
     /**
      * @param list<ZitadelScope> $scopes every one of them is needed
-     * @param list<ZitadelRole> $roles one of them is needed, when the list is not empty
+     * @param list<ZitadelRole> $roles all of them are needed, in the active team, when the list is not empty
      * @param non-empty-list<ZitadelPrincipalKind> $callers who may call
      * @param ZitadelTokenVerifierInterface|null $opaque checks a token that is not a JWT
      * @param list<ZitadelAudience> $audiences accepted audiences, instead of the address
@@ -54,6 +56,7 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
         private array $audiences = [],
         private ?string $tokenType = null,
         private array $proofs = [],
+        private ?ZitadelSessions $owner = null,
     ) {
         $uri = new \Uri\Rfc3986\Uri($url->value);
         if ($uri->getRawQuery() !== null) {
@@ -128,9 +131,11 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
             return $this->refuse($scheme, 403, ZitadelErrorCode::PermissionMissing, 'insufficient_scope', headers: $headers);
         }
         $team = $principal->team;
-        if ($this->roles !== [] && ($team === null || !array_any($this->roles, static fn(ZitadelRole $r): bool => $principal->hasRole($r, $team)))) {
+        if ($this->roles !== [] && ($team === null || !array_all($this->roles, static fn(ZitadelRole $r): bool => $principal->hasRole($r, $team)))) {
             return $this->refuse($scheme, 403, ZitadelErrorCode::PermissionMissing, headers: $headers);
         }
+
+        Caller::own($principal, $this->owner);
 
         return new ZitadelProceed($principal, headers: $headers);
     }

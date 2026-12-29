@@ -72,7 +72,7 @@ final class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
         ZitadelJwt jwt = parts.jwt() != null ? parts.jwt()
                 : new ZitadelJwt(null, parts.services().clock(), parts.config().leeway());
         ZitadelClaims claims = jwt.verify(token, parts.keys().get(), ZitadelJwtExpectation
-                .of(metadata.issuer(), parts.config().clientId().value()));
+                .of(metadata.issuer(), parts.config().requireClientId().value()));
         checkType(token);
         Map<String, Object> values = claims.values();
         String sub = values.get("sub") instanceof String s ? s : null;

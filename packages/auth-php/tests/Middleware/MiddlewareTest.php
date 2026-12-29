@@ -10,13 +10,22 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Config\ZitadelAuthConfig;
+use Zitadel\Auth\Config\ZitadelLifetime;
+use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Guard\ZitadelAllGuards;
+use Zitadel\Auth\Guard\ZitadelGuardInterface;
+use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Middleware\ZitadelRouteHandler;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\HostedFixture;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 final class MiddlewareTest extends AuthTestCase
 {
@@ -69,6 +78,116 @@ final class MiddlewareTest extends AuthTestCase
             self::assertSame(200, $response->getStatusCode());
             self::assertSame(['__Host-zitadel-session=; Max-Age=0'], $response->getHeader('Set-Cookie'));
         }];
+    }
+
+    public function testASessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne(): void
+    {
+        $auth = $this->auth();
+        $cookies = $this->logIn($auth)->cookies;
+        $config = new ZitadelAuthConfig(
+            $this->issuer->issuer,
+            new ZitadelClientId(self::CLIENT),
+            new ZitadelSecret('client-secret'),
+            'https://app.example.com/auth/callback',
+            [new ZitadelSecret(str_repeat('o', 32))],
+            new ZitadelLifetime(new \DateInterval('PT1H'), new \DateInterval('PT8H')),
+        );
+        $other = new ZitadelAuth($config, $this->http(), $this->cache, new ZitadelAuthOptions(clock: $this->clock));
+        $handler = new readonly class ($other->sessionMiddleware(), self::echoing()) implements RequestHandlerInterface {
+            public function __construct(private MiddlewareInterface $session, private RequestHandlerInterface $seen) {}
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return $this->session->process($request, $this->seen);
+            }
+        };
+
+        $login = $auth->guards->login();
+
+        foreach ([$login, new ZitadelAllGuards($login, $login)] as $guard) {
+            $response = $auth->guards->middleware($guard)->process($this->request($cookies), $handler);
+
+            self::assertSame('', (string) $response->getBody());
+        }
+    }
+
+    public function testRefusesASessionOfAnotherUserBehindTheGuardsOfTwoInstances(): void
+    {
+        [$auth, $other, $request] = $this->twoInstances();
+        $session = self::chain($auth->sessionMiddleware(), self::echoing());
+        $second = self::chain($other->guards->middleware($this->api($other)), $session);
+
+        self::assertSame(403, $auth->guards->middleware($this->api($auth))->process($request, $second)->getStatusCode());
+    }
+
+    public function testRefusesASessionOfAnotherUserBehindAResourceGuard(): void
+    {
+        [$auth, , $request] = $this->twoInstances();
+        $session = self::chain($auth->sessionMiddleware(), self::echoing());
+
+        self::assertSame(403, $auth->guards->middleware($this->api($auth))->process($request, $session)->getStatusCode());
+    }
+
+    public function testDoesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards(): void
+    {
+        [$auth, $other, $request] = $this->twoInstances();
+        $all = new ZitadelAllGuards($other->guards->signedOut('/home'), $auth->guards->login());
+        $session = self::chain($other->sessionMiddleware(), self::echoing());
+
+        $response = $auth->guards->middleware($all)->process($request->withoutHeader('Authorization'), $session);
+
+        self::assertSame('', (string) $response->getBody());
+    }
+
+    public function testRefusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance(): void
+    {
+        [$auth, $other, $request] = $this->twoInstances();
+        $resource = self::chain($other->guards->middleware($this->api($other)), self::echoing());
+        $session = self::chain($other->sessionMiddleware(), $resource);
+
+        self::assertSame(403, $auth->guards->middleware($auth->guards->login())->process($request, $session)->getStatusCode());
+    }
+
+    private function api(ZitadelAuth $auth): ZitadelGuardInterface
+    {
+        return $auth->resource(new ZitadelResourceUrl('https://orders.example.com'))->guard();
+    }
+
+    /** @return array{ZitadelAuth, ZitadelAuth, ServerRequestInterface} */
+    private function twoInstances(): array
+    {
+        $auth = $this->auth();
+        $cookies = $this->logIn($auth)->cookies;
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->issuer->sign(['aud' => 'https://orders.example.com', 'sub' => 'bob', 'auth_time' => $now], $now);
+
+        return [$auth, $this->otherInstance(), $this->request($cookies)->withHeader('Authorization', 'Bearer ' . $token)];
+    }
+
+    private static function chain(MiddlewareInterface $middleware, RequestHandlerInterface $next): RequestHandlerInterface
+    {
+        return new readonly class ($middleware, $next) implements RequestHandlerInterface {
+            public function __construct(private MiddlewareInterface $middleware, private RequestHandlerInterface $next) {}
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return $this->middleware->process($request, $this->next);
+            }
+        };
+    }
+
+    private function otherInstance(): ZitadelAuth
+    {
+        $config = new ZitadelAuthConfig(
+            $this->issuer->issuer,
+            new ZitadelClientId(self::CLIENT),
+            new ZitadelSecret('client-secret'),
+            'https://app.example.com/auth/callback',
+            [new ZitadelSecret(str_repeat('o', 32))],
+            new ZitadelLifetime(new \DateInterval('PT1H'), new \DateInterval('PT8H')),
+        );
+
+        return new ZitadelAuth($config, $this->http(), $this->cache, new ZitadelAuthOptions(clock: $this->clock));
     }
 
     /** A handler that writes who is logged in. */

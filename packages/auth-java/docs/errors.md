@@ -29,7 +29,7 @@ try {
 | `proof_limit_reached` | One user and client sent too many proofs. The answer is 429. It is temporary |
 | `proof_repeated` | A proof came twice |
 | `renewal_refused` | The server did not renew the session |
-| `server_refused` | The server refused a request. `serverError()` has its OAuth error |
+| `server_refused` | The server refused a request. `serverError()` has its OAuth error. A `consent_required` refusal keeps `consentUrl()` and `consentCause()` |
 | `server_unavailable` | The server does not answer. It is temporary |
 | `session_too_large` | The session does not fit into cookies |
 | `store_unavailable` | A store or cache fails |

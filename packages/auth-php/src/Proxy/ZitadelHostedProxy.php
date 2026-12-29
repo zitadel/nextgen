@@ -6,6 +6,7 @@ namespace Zitadel\Auth\Proxy;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\StreamInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
@@ -155,12 +156,25 @@ final readonly class ZitadelHostedProxy implements RequestHandlerInterface
                 $cookie = $this->hosted->cookie($request, $shared, '', 0);
             }
         } elseif ($probes && $response->getStatusCode() === 200 && !$signedIn) {
-            $body = (string) $response->getBody();
+            $body = self::probe($response->getBody());
+            if ($body === null) {
+                return new ZitadelProblem(null, 'ZITADEL is not reachable', 502)->toResponse($this->http->responseFactory, $this->http->streamFactory);
+            }
             $response = $response->withBody($this->http->streamFactory->createStream($body));
             $cookie = $this->hosted->copy($request, $token, $response->getStatusCode(), $body);
         }
 
         return $cookie === null ? $response : ZitadelCookie::apply([$cookie], $response);
+    }
+
+    private static function probe(StreamInterface $stream): ?string
+    {
+        $body = '';
+        while (!$stream->eof() && strlen($body) <= self::MAX_BYTES) {
+            $body .= $stream->read(8192);
+        }
+
+        return strlen($body) > self::MAX_BYTES ? null : $body;
     }
 
     private function origin(ServerRequestInterface $request): \Uri\Rfc3986\Uri

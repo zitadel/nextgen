@@ -477,6 +477,17 @@ async fn a_probed_shared_session_is_copied() {
 }
 
 #[tokio::test]
+async fn a_probe_answer_that_is_too_large_is_not_kept() {
+    let world = replying(|_| answer(200, &[], &"x".repeat((1 << 20) + 1)));
+    let shared = format!("{SHARED}=tok");
+
+    let response = world.call(Method::GET, PROBE, &[("cookie", &shared)]).await;
+
+    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+    assert!(!response.headers().contains_key("set-cookie"));
+}
+
+#[tokio::test]
 async fn signing_in_or_out_retires_the_shared_session() {
     let cases = [
         (Method::POST, EXCHANGE, "abc", true, false),

@@ -393,14 +393,12 @@ public class ConfigTest
 
     [Theory]
     [InlineData("ZITADEL_ISSUER", null)]
-    [InlineData("ZITADEL_CLIENT_ID", null)]
     [InlineData("ZITADEL_REDIRECT_URL", null)]
     [InlineData("ZITADEL_SECRET", null)]
     [InlineData("ZITADEL_SESSION_IDLE", null)]
     [InlineData("ZITADEL_SESSION_MAX", null)]
     [InlineData("ZITADEL_CLIENT_SECRET", "")]
     [InlineData("ZITADEL_ISSUER", "")]
-    [InlineData("ZITADEL_CLIENT_ID", "")]
     [InlineData("ZITADEL_SESSION_IDLE", "x")]
     [InlineData("ZITADEL_SESSION_MAX", "0")]
     [InlineData("ZITADEL_SECRET", "a,,b")]
@@ -416,7 +414,7 @@ public class ConfigTest
         Assert.Null(config.RedirectUrl);
         Assert.Equal(TimeSpan.Zero, (plain with { Leeway = TimeSpan.Zero }).Check().Leeway);
         Support.Field("issuer", () => (plain with { Issuer = "http://id.example.com" }).Check());
-        Support.Field("clientId", () => (plain with { ClientId = "" }).Check());
+        Assert.Equal("", (plain with { ClientId = "" }).Check().ClientId);
         Support.Field("defaultReturnTo", () => (plain with { DefaultReturnTo = "//evil.example" }).Check());
         Support.Field("leewaySeconds", () => (plain with { Leeway = TimeSpan.FromSeconds(-1) }).Check());
         Support.Field("leewaySeconds", () => (plain with { Leeway = TimeSpan.FromSeconds(301) }).Check());

@@ -126,6 +126,26 @@ private func serviceError(_ setup: Setup, _ status: Int, _ body: String) async t
         #expect(try await serviceError(try await Setup(), status, body) == code)
     }
 
+    @Test func keepsTheConsentLinkAndCauseAndSucceedsAfterConsent() async throws {
+        let setup = try await Setup()
+        setup.issuer.answer("/token") {
+            .json(
+                [
+                    "error": "consent_required", "consent_url": "https://issuer.example.com/ui/consent?id=1",
+                    "cause": "scope",
+                ], status: 400)
+        }
+        let error = await #expect(throws: ZitadelAuthError.self) {
+            try await setup.client.request(ZitadelServiceGrant())
+        }
+        #expect(error?.consentURL == "https://issuer.example.com/ui/consent?id=1")
+        #expect(error?.consentCause == "scope")
+        setup.issuer.answer("/token") {
+            .json(["access_token": "at", "token_type": "Bearer", "expires_in": ZitadelJSON(60)])
+        }
+        #expect(try await setup.client.request(ZitadelServiceGrant()).accessToken.reveal() == "at")
+    }
+
     @Test(arguments: ["{\"access_token\":\"at\",\"token_type\":\"DPoP\"}", "{\"token_type\":\"Bearer\"}"])
     func refusesTheTokens(_ body: String) async throws {
         #expect(try await serviceError(try await Setup(), 200, body) == "token_invalid")

@@ -55,6 +55,8 @@ final readonly class ZitadelAuthOptions
      *                                          DPoP proofs, and the tokens are bound to it. It cannot be set together with `proofSender`
      * @param (\Closure(ServerRequestInterface): ?string)|null $clientAddress the address that the
      *                                       hosted proxy sends on for a request; `REMOTE_ADDR` when null
+     * @param list<string> $consentOrigins origins, such as `https://consent.example.com`, besides the
+     *                                     login server's, whose consent links an MCP server may offer
      */
     public function __construct(
         public ?ZitadelUserSessionSourceInterface $sessionSource = null,
@@ -78,5 +80,6 @@ final readonly class ZitadelAuthOptions
         public array $signingKeys = [],
         public ?ZitadelSignerInterface $dpop = null,
         public ?\Closure $clientAddress = null,
+        public array $consentOrigins = [],
     ) {}
 }

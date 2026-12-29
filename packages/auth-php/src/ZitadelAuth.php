@@ -31,6 +31,7 @@ use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Internal\NoClientCredential;
 use Zitadel\Auth\Internal\RefuseAll;
 use Zitadel\Auth\Jose\ZitadelKeySet;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
@@ -114,12 +115,17 @@ final class ZitadelAuth
             throw new ZitadelConfigInvalidException('clientSecret', 'cannot be set together with a credential');
         }
         // The hosted mode has no client. Its project stands in where the token endpoint wants a name.
-        $client = $config->clientId ?? new ZitadelClientId($config->projectId->value ?? '');
-        $credential = $options->credential instanceof ZitadelSignedCredential
-            ? $options->credential->bound($client, $config->issuer, $options->clock)
-            : $options->credential ?? ($config->clientSecret === null
-            ? new ZitadelPublicCredential($client)
-            : new ZitadelSecretCredential($client, $config->clientSecret));
+        // A configuration without a client can verify tokens; a call that needs the client refuses.
+        $client = $config->clientId ?? ($config->projectId === null ? null : new ZitadelClientId($config->projectId->value));
+        if ($client === null) {
+            $credential = $options->credential ?? new NoClientCredential();
+        } else {
+            $credential = $options->credential instanceof ZitadelSignedCredential
+                ? $options->credential->bound($client, $config->issuer, $options->clock)
+                : $options->credential ?? ($config->clientSecret === null
+                ? new ZitadelPublicCredential($client)
+                : new ZitadelSecretCredential($client, $config->clientSecret));
+        }
         $this->credential = $credential;
         if ($options->dpop !== null && $options->proofSender !== null) {
             throw new ZitadelConfigInvalidException('proofSender', 'cannot be set together with dpop');
@@ -133,7 +139,8 @@ final class ZitadelAuth
         $this->verifiers = new ZitadelVerifiers($keys, $this->tokenClient, $options->dialect, $cache, $options->clock, $algorithms, $config->leewaySeconds());
 
         // A tool without web login still logs in through the loopback login, as a public client.
-        $publicTokens = new ZitadelTokenClient($this->services, $this->discovery, new ZitadelPublicCredential($client), $hosts, $dpop);
+        $publicCredential = $client === null ? new NoClientCredential() : new ZitadelPublicCredential($client);
+        $publicTokens = new ZitadelTokenClient($this->services, $this->discovery, $publicCredential, $hosts, $dpop);
         $redirectUrl = $config->redirectUrl;
         $source = $options->sessionSource;
         if ($source === null && $config->hosted()) {
@@ -206,16 +213,17 @@ final class ZitadelAuth
             $options->mfaAcrValues,
             $publicTokens,
         );
+        $webClient = $client ?? throw new ZitadelConfigInvalidException('clientId', 'is required for web login');
         $index = $source instanceof ZitadelStoredSession ? $source->store : $source;
         $this->backChannel = $index instanceof ZitadelSessionIndexInterface
-            ? new ZitadelBackChannelReceiver($this->services, $keys, $index, $config->issuer, $client, $algorithms, $config->leewaySeconds())
+            ? new ZitadelBackChannelReceiver($this->services, $keys, $index, $config->issuer, $webClient, $algorithms, $config->leewaySeconds())
             : null;
         $this->webLogout = new ZitadelLogout(
             $this->services,
             $this->tokenClient,
             $source,
             $sealer,
-            $client,
+            $webClient,
             $redirectUrl->withPath(ZitadelRouteHandler::base($this->callbackPath()) . 'logout/callback')->withQuery(null)->toRawString(),
             $config->defaultReturnTo,
             $secure,
@@ -461,6 +469,7 @@ final class ZitadelAuth
             $audiences,
             $tokenType,
             $proofs,
+            $this->webSessions,
         );
     }
 

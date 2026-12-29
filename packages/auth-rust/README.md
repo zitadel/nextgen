@@ -122,7 +122,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-`login` sends a `GET` or `HEAD` request without a session to the login page and answers other requests with 401. `reject` answers 401 or 403 without a login page. `step_up` asks for a stronger or newer login (RFC 9470). You can implement `ZitadelGuard` for your own rule. See [guards](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/guards.md). Actix Web uses `ZitadelRequire`, see [its README](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md).
+`login` sends a `GET` or `HEAD` request without a session to the login page and answers other requests with 401. `reject` answers 401 or 403 without a login page. `step_up` asks for a stronger or newer login (RFC 9470). These guards are for browsers that hold a session. An access token alone is no session, so on an API a request with a valid token is sent to the login page; protect an API with the resource guard in [Protect an API](#protect-an-api) instead. You can implement `ZitadelGuard` for your own rule. See [guards](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/guards.md). Actix Web uses `ZitadelRequire`, see [its README](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md).
 
 ## Protect an API
 
@@ -391,7 +391,7 @@ Other builders have their own options.
 | `auth.resource(address)` | `audiences`, `issuer`, `token_type`, `scopes`, `roles`, `callers` (default users), `verifier`, `proof`, `problem_details` |
 | `ZitadelLoginStartOptions` | `return_to`, `scopes`, `resource`, `resources`, `project`, `team`, `login_hint`, `idp_hint`, `ui_locales`, `prompt`, `assurance` |
 | `ZitadelLogoutStartOptions` | `return_to`, `revoke_tokens` |
-| `ZitadelMcpEndpoint::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `visible_to_everyone` (default off), `coaz`, `expression_evaluator`, `tools`, `allowed_origins` |
+| `ZitadelMcpEndpoint::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `visible_to_everyone` (default off), `coaz`, `expression_evaluator`, `tools`, `allowed_origins`, `consent_origins` |
 | `ZitadelMcpServer::new` | `prompts`, `resource_rules`, `resource_mappings` |
 | `ZitadelMcpClient` | `app_client_servers` (the MCP server origins that get the client of the application; default none), `registration`, `store`, `redirect_url`, `scopes`, `allowed_issuers`, `server_scopes` (the scopes that an MCP server can ask for; by default every scope but the reserved `urn:zitadel:`, `team:` and `idp:` ones), `max_step_ups` (default 2) |
 | `ZitadelAuthZenDecider::builder` | `endpoint`, `token_source`, `max_evaluations` (default 20), `id_encoding`, `timeout` |

@@ -7,7 +7,7 @@ An MCP server (Model Context Protocol, a tool server for AI agents) must know wh
 ## What you need
 
 - A ZITADEL issuer and an application for your MCP server.
-- The variables `ZITADEL_ISSUER`, `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET`.
+- The variable `ZITADEL_ISSUER`. `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET` are needed only for the calls that log in or use the client, such as a token for another server. A server that only checks tokens needs no client ID.
 - The public address of the MCP endpoint. It must use HTTPS, except on `localhost`.
 - The packages `@zitadel/auth` and `@modelcontextprotocol/server`.
 
@@ -54,12 +54,16 @@ Put `create(...)` in the `_meta` of a tool, prompt or resource. A rule has `publ
 
 - A tool without a rule needs a valid token.
 - `scopes` need all of the listed scopes. A missing scope gives 403 with `error="insufficient_scope"`, so the client can ask for it.
-- `roles` need at least one of them. A role counts only in the active team of the caller, so a caller without a team has no role.
+- `roles` need all of them. A role counts only in the active team of the caller, so a caller without a team has no role.
 - `login` asks for a strong or recent login, for example `{ mfa: true }`. A weaker login gives 401.
 - `callers` defaults to users only. Set it to let services call.
 - `public` needs no token, and it stands alone.
 
 The endpoint option `scopes` lists scopes that every call with a token needs.
+
+## Ask the user for consent
+
+When a call fails with `consent_required`, the error carries `consentUrl` and `consentCause`. Return `endpoint.askConsent(ctx, error)` from the tool. A client with URL mode gets the link as an elicitation; a client without it gets a text without a link. The link must be `https` on the origin of the login server or on an origin listed in `consentOrigins` of the endpoint. The library never fetches it. Retrying the call after consent works. The consent page of the login server must check that the signed-in user is the one who made the call.
 
 ## Control who sees each tool
 
@@ -101,6 +105,8 @@ export const endpoint = new ZitadelMcpEndpoint(auth, handler, {
 ```
 
 The subject is always the caller. The `authzen` option builds the decider with the default settings. OpenFGA needs `idEncoding: "openfga"`, so build a `ZitadelAuthZenDecider` yourself and pass it as `decider`. Give `decider` or `authzen`, never both, and an empty address is refused. A refusal is HTTP 200 with a JSON-RPC error with the code -32001, not 403. A decision point that does not answer refuses the call with -32603. A tool with `coaz(...)` on an endpoint without a `decider` or `authzen` option gives 500, so it never runs unchecked.
+
+An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
 
 The endpoint only checks what the mapping names. If the mapping names a list, the tool must still make sure that the to-do is in that list. See [the to-do example](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/mcp/README.md).
 

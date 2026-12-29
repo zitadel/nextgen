@@ -25,7 +25,8 @@ use http::{HeaderMap, HeaderValue, StatusCode};
 use std::future::Future;
 use std::sync::Arc;
 
-/// Every guard must let the request proceed. They run in order.
+/// Every guard must let the request proceed, and all of them for one caller. They run in order,
+/// and a guard that finds another caller than an earlier one refuses with 403.
 pub struct ZitadelAllGuards {
     guards: Vec<Arc<dyn ZitadelGuard>>,
 }
@@ -41,34 +42,58 @@ impl ZitadelAllGuards {
     }
 }
 
-/// The caller that an earlier guard of [`ZitadelAllGuards`] has found. Only that guard sets
-/// it: a principal that a middleware put into the request never replaces a guard.
+/// The identity of the auth instance of a guard: its dialect is made once for each instance.
+#[doc(hidden)]
+pub fn owner_of(dialect: &dyn ZitadelDialect) -> usize {
+    std::ptr::from_ref(dialect).cast::<()>() as usize
+}
+
+/// The caller that an earlier guard of [`ZitadelAllGuards`] has found, and the instance of
+/// that guard. Only that guard sets it: a principal that a middleware put into the request never
+/// replaces a guard.
 #[derive(Clone)]
 struct CheckedCaller {
+    owner: Option<usize>,
     principal: ZitadelPrincipal,
     session: Option<ZitadelUserSession>,
 }
 
 #[async_trait]
 impl ZitadelGuard for ZitadelAllGuards {
+    fn owner(&self) -> Option<usize> {
+        self.guards.iter().find_map(ZitadelGuard::owner)
+    }
+
     async fn decide(&self, mut request: ZitadelGuardRequest) -> ZitadelGuardResult {
         let mut proceed = ZitadelProceed::default();
+        // The instance of the guard that found the caller of `proceed`.
+        let mut found_by = None;
         for guard in &self.guards {
             match guard.decide(request.copy()).await {
                 ZitadelGuardResult::Proceed(next) => {
-                    // Later guards see the caller that an earlier one found.
-                    if let Some(principal) = next.principal {
-                        let first = proceed.principal.get_or_insert(principal);
-                        request.parts.extensions.insert(first.clone());
+                    if let Some(first) = &proceed.principal
+                        && let Some(refuse) = next.another_caller(first)
+                    {
+                        return refused(refuse, proceed.cookies);
+                    }
+                    // A caller from a token is no session, so it removes an earlier cookie session.
+                    if next.principal.is_some()
+                        && next.session.is_none()
+                        && proceed.session.is_some()
+                    {
+                        proceed.session = None;
+                        request.parts.extensions.remove::<ZitadelUserSession>();
+                    }
+                    if proceed.principal.is_none() && next.principal.is_some() {
+                        proceed.principal = next.principal;
+                        proceed.session = next.session;
+                        found_by = guard.owner();
                     }
                     proceed.cookies.extend(next.cookies);
                     crate::proof::binding::append(&mut proceed.headers, next.headers);
-                    if let Some(session) = next.session {
-                        let first = proceed.session.get_or_insert(session);
-                        request.parts.extensions.insert(first.clone());
-                    }
                     if let Some(principal) = proceed.principal.clone() {
                         request.parts.extensions.insert(CheckedCaller {
+                            owner: found_by,
                             principal,
                             session: proceed.session.clone(),
                         });
@@ -255,6 +280,10 @@ fn clearing(result: ZitadelGuardResult, cleared: Vec<HeaderValue>) -> ZitadelGua
 
 #[async_trait]
 impl ZitadelGuard for ZitadelLoginGuard {
+    fn owner(&self) -> Option<usize> {
+        Some(owner_of(self.dialect.as_ref()))
+    }
+
     fn telemetry_name(&self) -> Option<&'static str> {
         Some("login")
     }
@@ -409,7 +438,11 @@ async fn current(
     dialect: &dyn ZitadelDialect,
 ) -> ZitadelGuardResult {
     let extensions = &request.parts.extensions;
-    if let Some(checked) = extensions.get::<CheckedCaller>() {
+    let own = Some(owner_of(dialect));
+    if let Some(checked) = extensions
+        .get::<CheckedCaller>()
+        .filter(|checked| checked.owner.is_none() || checked.owner == own)
+    {
         return ZitadelGuardResult::Proceed(ZitadelProceed {
             principal: Some(checked.principal.clone()),
             session: checked.session.clone(),
@@ -554,6 +587,10 @@ impl ZitadelPermissionGuard {
 
 #[async_trait]
 impl ZitadelGuard for ZitadelPermissionGuard {
+    fn owner(&self) -> Option<usize> {
+        Some(owner_of(self.dialect.as_ref()))
+    }
+
     fn telemetry_name(&self) -> Option<&'static str> {
         Some("role")
     }
@@ -602,6 +639,10 @@ impl ZitadelAssuranceGuard {
 
 #[async_trait]
 impl ZitadelGuard for ZitadelAssuranceGuard {
+    fn owner(&self) -> Option<usize> {
+        Some(owner_of(self.dialect.as_ref()))
+    }
+
     fn telemetry_name(&self) -> Option<&'static str> {
         Some("step_up")
     }
@@ -691,6 +732,10 @@ impl ZitadelActorGuard {
 
 #[async_trait]
 impl ZitadelGuard for ZitadelActorGuard {
+    fn owner(&self) -> Option<usize> {
+        Some(owner_of(self.dialect.as_ref()))
+    }
+
     fn telemetry_name(&self) -> Option<&'static str> {
         Some("actor")
     }
@@ -867,6 +912,10 @@ impl ZitadelRejectGuard {
 
 #[async_trait]
 impl ZitadelGuard for ZitadelRejectGuard {
+    fn owner(&self) -> Option<usize> {
+        Some(owner_of(self.dialect.as_ref()))
+    }
+
     fn telemetry_name(&self) -> Option<&'static str> {
         Some("reject")
     }

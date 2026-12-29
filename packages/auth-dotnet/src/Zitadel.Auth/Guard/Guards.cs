@@ -1,3 +1,6 @@
+using System.Text.Json;
+
+
 namespace Zitadel.Auth;
 
 /// <summary>What the guards share.</summary>
@@ -23,16 +26,42 @@ internal static class GuardChain
     public static IZitadelGuard Authenticating(IZitadelGuard guard) => guard is IWrappingGuard w ? Authenticating(w.First) : guard;
 
     /// <summary>The result of the inner guard, without asking again what a combination already asked.</summary>
-    public static Task<ZitadelGuardResult> CurrentAsync(IZitadelGuard first, HttpRequestMessage request, ZitadelGuardContext? context, CancellationToken cancellationToken)
+    public static async Task<ZitadelGuardResult> CurrentAsync(IZitadelGuard first, HttpRequestMessage request, ZitadelGuardContext? context, CancellationToken cancellationToken) =>
+        OnCaller(context?.Checked?.Principal, await FindAsync(first, request, context, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>A guard that found another caller than the chain returns refuses the chain.</summary>
+    public static ZitadelGuardResult OnCaller(ZitadelPrincipal? principal, ZitadelGuardResult result) =>
+        principal is not null && result is ZitadelProceed { Principal: { } found } && !SameCaller(principal, found)
+            ? ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing)
+            : result;
+
+    /// <summary>Whether every check of one caller gives the same answer for the other.</summary>
+    private static bool SameCaller(ZitadelPrincipal one, ZitadelPrincipal other) =>
+        ReferenceEquals(one, other)
+        || (one.Kind == other.Kind && one.Id == other.Id && one.Team == other.Team && one.ClientId == other.ClientId
+            && one.Acr == other.Acr && one.AuthTime == other.AuthTime && one.Actor == other.Actor
+            && one.Amr.SequenceEqual(other.Amr) && one.Scopes.SequenceEqual(other.Scopes)
+            && SameClaims(one.Claims.Json, other.Claims.Json)
+            && (one.Team is not { } team || one.Roles(team).SequenceEqual(other.Roles(team))));
+
+    private static bool SameClaims(JsonElement one, JsonElement other) =>
+        one.ValueKind == JsonValueKind.Undefined || other.ValueKind == JsonValueKind.Undefined
+            ? one.ValueKind == other.ValueKind
+            : JsonElement.DeepEquals(one, other);
+
+    private static Task<ZitadelGuardResult> FindAsync(IZitadelGuard first, HttpRequestMessage request, ZitadelGuardContext? context, CancellationToken cancellationToken)
     {
-        if (context?.Checked is { } done)
+        if (context?.Checked is { } checkedChain && checkedChain.Passed.TryGetValue(first, out var passed))
+            return Task.FromResult<ZitadelGuardResult>(passed);
+        if (context?.Checked is { Owner: not null } done && done.Owner == OwnerOf(first))
         {
-            if (done.Passed.TryGetValue(first, out var passed)) return Task.FromResult<ZitadelGuardResult>(passed);
             if (first is ZitadelLoginGuard) return Task.FromResult<ZitadelGuardResult>(new ZitadelProceed(done.Principal, done.Session));
             if (first is ZitadelRejectGuard reject && reject.Repeats(done.Session)) return reject.AgainAsync(request, done.Principal, done.Session, cancellationToken);
         }
         return first.DecideAsync(request, context, cancellationToken);
     }
+
+    public static object? OwnerOf(IZitadelGuard guard) => Authenticating(guard) is IOwnedGuard owned ? owned.Owner : null;
 
     public static bool IsPageLoad(HttpRequestMessage request) => request.Method.Method is "GET" or "HEAD";
     public static bool SamePath(string one, string other) => one.TrimEnd('/') == other.TrimEnd('/');
@@ -40,7 +69,7 @@ internal static class GuardChain
 }
 
 /// <summary>Lets signed in users pass and sends everyone else to the login.</summary>
-public sealed class ZitadelLoginGuard : IZitadelGuard
+public sealed class ZitadelLoginGuard : IZitadelGuard, IOwnedGuard
 {
     private readonly GuardParts _parts;
     internal ZitadelLoginGuard(GuardParts parts, ZitadelSignInOptions? signIn = null)
@@ -50,6 +79,7 @@ public sealed class ZitadelLoginGuard : IZitadelGuard
         _parts = signIn is null ? parts : parts with { SignIn = signIn };
     }
     public string Name => "login";
+    object? IOwnedGuard.Owner => _parts.Permissions;
 
     public async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default)
     {
@@ -99,7 +129,7 @@ public sealed class ZitadelLoginGuard : IZitadelGuard
 }
 
 /// <summary>Sends signed in users away from a page for signed out users.</summary>
-public sealed class ZitadelSignedOutGuard : IZitadelGuard
+public sealed class ZitadelSignedOutGuard : IZitadelGuard, IOwnedGuard
 {
     private readonly GuardParts _parts;
     private readonly string _redirectTo;
@@ -113,6 +143,7 @@ public sealed class ZitadelSignedOutGuard : IZitadelGuard
     }
 
     public string Name => "signedout";
+    object? IOwnedGuard.Owner => _parts.Permissions;
 
     public async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default)
     {
@@ -148,7 +179,7 @@ public sealed record ZitadelRejectOptions
 }
 
 /// <summary>Refuses a request without a caller, without a redirect.</summary>
-public sealed class ZitadelRejectGuard : IZitadelGuard
+public sealed class ZitadelRejectGuard : IZitadelGuard, IOwnedGuard
 {
     private readonly GuardParts _parts;
     private readonly ZitadelRejectOptions _options;
@@ -169,6 +200,7 @@ public sealed class ZitadelRejectGuard : IZitadelGuard
     }
 
     public string Name => "reject";
+    object? IOwnedGuard.Owner => _parts.Permissions;
 
     public async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default)
     {
@@ -387,17 +419,18 @@ public sealed class ZitadelAllGuards : IZitadelGuard, IWrappingGuard
                 Session = done is null ? context?.Session : done.Session,
                 Checked = done,
             };
-            var result = await guard.DecideAsync(request, inner, cancellationToken).ConfigureAwait(false);
+            var result = GuardChain.OnCaller(principal ?? done?.Principal,
+                await guard.DecideAsync(request, inner, cancellationToken).ConfigureAwait(false));
             if (result is not ZitadelProceed proceed) return result;
             principal ??= proceed.Principal;
             session ??= proceed.Session;
             var passed = new Dictionary<IZitadelGuard, ZitadelProceed>(done?.Passed ?? new Dictionary<IZitadelGuard, ZitadelProceed>());
             if (proceed.Principal is not null) passed[GuardChain.Authenticating(guard)] = new(proceed.Principal, proceed.Session);
-            if (principal is not null) done = new(principal, session, passed);
+            if (principal is not null) done = new(principal, session, passed, done?.Owner ?? proceed.Owner ?? GuardChain.OwnerOf(guard));
             foreach (var (name, value) in proceed.Headers ?? new Dictionary<string, string>())
                 headers[name] = headers.TryGetValue(name, out var old) ? $"{old}, {value}" : value;
         }
-        return new ZitadelProceed(principal, session, headers);
+        return new ZitadelProceed(principal, session, headers) { Owner = done?.Owner };
     }
 }
 

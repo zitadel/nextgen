@@ -55,13 +55,17 @@ The caller needs all scopes of the policy. Without one of them, the answer is 40
 
 A policy can also ask for more:
 
-- `Roles` needs one of the roles in the active team.
+- `Roles` needs all of the roles in the active team.
 - `Team` needs an active team. With `Argument`, that argument of the call must name the team.
 - `Login` needs two factors, a recent login or an `acr` value. A login that is too weak gets 401 with `error="insufficient_user_authentication"`.
 - `Callers` limits the entry to users or to services.
 - `Public` needs no token. No other field can be set with it.
 
 A wrong role, team or kind of caller gets 403.
+
+## Ask the user for consent
+
+When a call fails with `consent_required`, the error carries `ConsentURL` and `ConsentCause`. Return the result of `endpoint.AskConsent(ctx, req, err)` from the tool, with the error of the call. A client with URL mode gets the link as an elicitation; a client without it gets a text without a link. The link must be `https` on the origin of the login server or on an origin listed in `policy.WithConsentOrigins` of the endpoint. The library never fetches it. Retrying the call after consent works. The consent page of the login server must check that the signed-in user is the one who made the call.
 
 ## Control who sees each tool
 
@@ -96,6 +100,8 @@ mux.Handle("/mcp", endpoint)
 The subject of the question is the `sub` claim of the token. A value that starts with `$` is an expression over `token` and `params`. The built-in evaluator knows a subset of CEL. `policy.WithExpressionEvaluator` takes a full library.
 
 A denied call is a JSON-RPC error with code -32001 and HTTP status 200. If the engine gives no answer, the call is refused with code -32603.
+
+An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
 
 The mapping only says what the endpoint asks. The tool must still check that the objects it changes belong to the object in the question. In the example, `delete_todo` looks for the to-do in the named list only.
 

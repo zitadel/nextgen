@@ -126,6 +126,9 @@ func (l *ZitadelLogout) Start(r *http.Request, o ZitadelLogoutStartOptions) (red
 	if hosted, ok := l.parts.Sessions.(*session.ZitadelHostedSession); ok {
 		return login.ZitadelRedirect{Location: local, Cookies: bridge.Hosted(hosted).SignOut(r)}, nil
 	}
+	if l.parts.ClientID == "" {
+		return redirect, failure.New(failure.CodeConfigInvalid, failure.Field("clientId"))
+	}
 	// ZITADEL sends the browser back to it, with the state of this logout.
 	if l.parts.ReturnURL == "" {
 		return redirect, fail.ConfigInvalid("redirectUrl")

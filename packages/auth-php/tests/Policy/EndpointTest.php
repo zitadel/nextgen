@@ -670,12 +670,21 @@ final class EndpointTest extends McpTestCase
             'boss' => [
                 'team' => 'acme',
                 'roles' => [
+                    'admin',
                     'owner',
                 ],
                 'scopes' => [
                     'todos:delete',
                 ],
                 'mfa' => true,
+            ],
+            'lead' => [
+                'team' => 'acme',
+                'roles' => [
+                    'owner',
+                ],
+                'scopes' => [],
+                'mfa' => false,
             ],
         ],
         'malformedRules' => [
@@ -801,6 +810,20 @@ final class EndpointTest extends McpTestCase
                 'name' => 'role',
                 'caller' => 'boss',
                 'status' => 200,
+                'body' => [
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'method' => 'tools/call',
+                    'params' => [
+                        'name' => 'admin',
+                        'arguments' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'one of the two roles',
+                'caller' => 'lead',
+                'status' => 403,
                 'body' => [
                     'jsonrpc' => '2.0',
                     'id' => 1,
@@ -1456,6 +1479,24 @@ final class EndpointTest extends McpTestCase
         $token = $this->bearer(['urn:zitadel:iam:org:project:roles' => ['admin' => ['o' => 'o']]]);
 
         self::assertSame(403, $this->send($this->guard(), $token, 'tools/call', ['name' => 'roled'])->getStatusCode());
+    }
+
+    public function testEveryRoleOfARuleIsNeededInTheTeam(): void
+    {
+        $registry = new Registry();
+        $registry->registerTool($this->tool('pair', new ZitadelPolicy(roles: ['admin', 'reader'])), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+        $claims = static function (string ...$roles): array {
+            $granted = [];
+            foreach ($roles as $role) {
+                $granted[$role] = ['acme' => 'acme'];
+            }
+
+            return ['urn:zitadel:iam:user:resourceowner:id' => 'acme', 'urn:zitadel:iam:org:project:roles' => $granted];
+        };
+
+        self::assertNotSame(403, $this->send($endpoint, $this->bearer($claims('admin', 'reader')), 'tools/call', ['name' => 'pair'])->getStatusCode());
+        self::assertSame(403, $this->send($endpoint, $this->bearer($claims('admin')), 'tools/call', ['name' => 'pair'])->getStatusCode());
     }
 
     #[DataProvider('aResourceAddressMustBeInNormalFormCases')]

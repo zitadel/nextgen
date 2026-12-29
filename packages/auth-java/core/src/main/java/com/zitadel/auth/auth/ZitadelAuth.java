@@ -102,6 +102,7 @@ public final class ZitadelAuth {
         ZitadelProofSender proof = proofSender();
         ZitadelTokenClient client = new ZitadelTokenClient(this::metadata, parts.credential(), services,
                 config.clientId() != null ? config.clientId()
+                        : config.projectId() == null ? null
                         : com.zitadel.auth.identifier.ZitadelClientId.of(config.projectId().value()));
         this.tokenClient = proof instanceof ZitadelDPoPSender dpop ? client.withDpop(dpop) : client;
         ZitadelSealer sealer = config.secrets() == null ? null : new ZitadelSealer(config.secrets());
@@ -341,7 +342,7 @@ public final class ZitadelAuth {
     }
 
     public ZitadelProtectedResource resource(ZitadelResourceUrl address, ZitadelProtectedResource.Options values) {
-        return new ZitadelProtectedResource(address, config.issuer(), tokenVerifier, values);
+        return new ZitadelProtectedResource(address, config.issuer(), tokenVerifier, values, permissions);
     }
 
     /** Whether the caller has a role or a scope, or may do an action. {@link #decide} gives the whole answer. */

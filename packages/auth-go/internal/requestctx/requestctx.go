@@ -2,7 +2,11 @@
 // a request. It imports nothing of the library.
 package requestctx
 
-import "context"
+import (
+	"context"
+	"net/http"
+	"strings"
+)
 
 type key int
 
@@ -10,6 +14,7 @@ const (
 	sessionKey key = iota
 	principalKey
 	checkedKey
+	approvedKey
 )
 
 type checked struct {
@@ -48,6 +53,43 @@ func WithPrincipal(ctx context.Context, p any) context.Context {
 // Principal returns the principal of the context.
 func Principal(ctx context.Context) any { return ctx.Value(principalKey) }
 
+// Approval is the caller that guards approved for one request.
+type Approval struct {
+	Principal any
+	// Owners are the instances of the guards that approved the caller.
+	Owners []any
+	// Request is the credentials of the request, or empty for any request.
+	Request string
+}
+
+// Credentials gives the parts of a request that name its caller.
+func Credentials(r *http.Request) string {
+	var out strings.Builder
+	out.WriteString(r.Method)
+	for _, name := range []string{"Authorization", "Cookie", "Signature"} {
+		out.WriteString("\n" + strings.Join(r.Header.Values(name), "\n"))
+	}
+	return out.String()
+}
+
+// WithApproved notes what guards approved.
+func WithApproved(ctx context.Context, a Approval) context.Context {
+	return context.WithValue(ctx, approvedKey, a)
+}
+
+// Approved returns what guards approved for the request.
+func Approved(ctx context.Context, r *http.Request) (Approval, bool) {
+	a, ok := ctx.Value(approvedKey).(Approval)
+	if !ok || (a.Request != "" && a.Request != Credentials(r)) {
+		return Approval{}, false
+	}
+	return a, true
+}
+
 // WithTeam takes a dialect.ZitadelPrincipal and gives it with another active
 // team. The dialect package sets it.
 var WithTeam func(principal any, team string) any
+
+// SameCaller takes two dialect.ZitadelPrincipal values and reports whether every
+// check of one gives the same answer for the other. The dialect package sets it.
+var SameCaller func(one, other any) bool

@@ -52,7 +52,7 @@ Each entry without a policy needs a token. A tool reads the caller with `caller(
 def delete(id: str) -> str: ...
 ```
 
-The caller needs all scopes of the policy, else 403 `insufficient_scope`. A policy can also ask for more: `roles` (one of them in the active team), `team` (an active team, or the team that an argument names), `login` (two factors, a recent login or an `acr`; a weak login gets 401 `insufficient_user_authentication`), `callers`, and `public` (no token, no other field).
+The caller needs all scopes of the policy, else 403 `insufficient_scope`. A policy can also ask for more: `roles` (all of them in the active team), `team` (an active team, or the team that an argument names), `login` (two factors, a recent login or an `acr`; a weak login gets 401 `insufficient_user_authentication`), `callers`, and `public` (no token, no other field).
 
 ## Control who sees each tool
 
@@ -71,6 +71,8 @@ A list comes as one page without `nextCursor`, because a cursor of the MCP SDK n
 ## Fine-grained authorization
 
 A policy cannot say "the owner of this list". For that, the gate asks a policy engine with the AuthZEN API. A COAZ mapping in the `_meta` of an entry says which question a call asks.
+
+An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
 
 ```python
 @server.tool(meta=coaz("can_delete_todo", "list", arg("listId")))
@@ -152,6 +154,12 @@ A request from a web page of another origin gets 403:
 ```sh
 curl -i -X POST http://localhost:3002/mcp -H 'Origin: https://evil.example.com' -d '{}'
 ```
+
+## Consent
+
+When a call to another API fails with `consent_required`, the error holds `consent_url` and `consent_cause`. `gate.ask_consent(tool_context(ctx, name, args), error)` offers the consent page as MCP URL mode elicitation. The link must be https, and on the login server or on an origin listed in the `consent_origins` option. The library never fetches it. A client that does not open links gets an error without the link. After the user gives consent, the same call works again.
+
+The consent page of your login must check that the user who opens it is the user of the call.
 
 ## Production checklist
 

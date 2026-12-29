@@ -57,6 +57,21 @@ impl ZitadelPrincipal {
         &self.id
     }
 
+    /// Whether every check of this caller gives the same answer for the other one.
+    pub(crate) fn same_caller(&self, other: &Self) -> bool {
+        self.kind == other.kind
+            && self.id == other.id
+            && self.team == other.team
+            && self.scopes == other.scopes
+            && self.client_id == other.client_id
+            && self.acr == other.acr
+            && self.amr == other.amr
+            && self.auth_time == other.auth_time
+            && self.actor == other.actor
+            && self.claims == other.claims
+            && self.roles == other.roles
+    }
+
     /// The roles, of one team or of all teams.
     pub fn roles(&self, team: Option<&ZitadelTeamId>) -> Vec<ZitadelRole> {
         self.roles

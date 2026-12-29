@@ -35,6 +35,7 @@ import {
   openSession,
   refusal,
   refuse,
+  sameCaller,
   type ZitadelGuard,
   type ZitadelGuardResult,
   type ZitadelProceed,
@@ -45,6 +46,10 @@ import {
 interface Checked {
   readonly principal: ZitadelPrincipal;
   readonly session: ZitadelUserSession | undefined;
+  /**
+   * The instance whose guard found the caller. Only its guards reuse the caller.
+   */
+  readonly owner: object | undefined;
   /**
    * The guards that authenticated and passed, each with what it found.
    */
@@ -64,6 +69,47 @@ function authenticating(guard: ZitadelGuard): ZitadelGuard {
   return inner === undefined ? guard : authenticating(inner);
 }
 
+// The guards of each instance share its parts, so the parts name the instance.
+const owners = new WeakMap<ZitadelGuard, ZitadelGuardParts>();
+
+function ownerOf(guard: ZitadelGuard): ZitadelGuardParts | undefined {
+  return owners.get(authenticating(guard));
+}
+
+/**
+ * Makes a guard one of the instance with these parts, so that it shares its caller.
+ *
+ * @internal
+ */
+export function ownGuard(guard: ZitadelGuard, parts: ZitadelGuardParts): void {
+  owners.set(guard, parts);
+}
+
+// The instance whose guard found a caller, where the guard alone does not say it.
+const finders = new WeakMap<ZitadelPrincipal, ZitadelGuardParts>();
+
+/** @internal */
+export function finderOf(
+  guard: ZitadelGuard,
+  principal: ZitadelPrincipal,
+): ZitadelGuardParts | undefined {
+  return finders.get(principal) ?? ownerOf(guard);
+}
+
+// A guard that found another caller than the chain returns refuses the chain.
+async function onCaller(
+  principal: ZitadelPrincipal | undefined,
+  decision: Promise<ZitadelGuardResult>,
+): Promise<ZitadelGuardResult> {
+  const result = await decision;
+  const other =
+    principal !== undefined &&
+    result.kind === "proceed" &&
+    result.principal !== undefined &&
+    !sameCaller(principal, result.principal);
+  return other ? refuse(403, "permission_missing") : result;
+}
+
 // The decision of the inner guard. Inside ZitadelAllGuards a guard that already
 // passed does not run again, because a proof works once.
 function current(
@@ -78,15 +124,16 @@ function current(
       return Promise.resolve(passed);
     }
     const { principal, session } = checked;
-    // A login guard only reads the session, which an earlier one did.
-    if (first instanceof ZitadelLoginGuard) {
+    const sameInstance = checked.owner !== undefined && checked.owner === ownerOf(first);
+    // A login guard only reads the session, which an earlier guard of the same instance did.
+    if (sameInstance && first instanceof ZitadelLoginGuard) {
       return Promise.resolve({ kind: "proceed", principal, session });
     }
-    if (first instanceof ZitadelRejectGuard && first.repeats(session)) {
+    if (sameInstance && first instanceof ZitadelRejectGuard && first.repeats(session)) {
       return first.again(request, principal, session);
     }
   }
-  return first.decide(request, context);
+  return onCaller(checked?.principal, first.decide(request, context));
 }
 
 // Only a page load can go to the login page and come back.
@@ -160,6 +207,7 @@ export class ZitadelLoginGuard implements ZitadelGuard {
     parts: ZitadelGuardParts,
     options: { readonly signIn?: ZitadelSignInOptions | undefined } = {},
   ) {
+    owners.set(this, parts);
     // Only the login page of the hosted mode reads the sign-in options.
     only(options, parts.loginPath === undefined ? [] : ["signIn"]);
     this.#parts = options.signIn === undefined ? parts : { ...parts, signIn: options.signIn };
@@ -335,6 +383,7 @@ export class ZitadelRejectGuard implements ZitadelGuard {
   readonly #options: ZitadelRejectOptions;
 
   constructor(parts: ZitadelGuardParts, options: ZitadelRejectOptions = {}) {
+    owners.set(this, parts);
     only(options, rejectOptions);
     this.#parts = parts;
     this.#options = options;
@@ -683,7 +732,8 @@ export class ZitadelActorGuard implements ZitadelGuard {
 }
 
 /**
- * Every guard must proceed, in order.
+ * Every guard must proceed, in order, and all of them for one caller. A guard
+ * that finds another caller than an earlier one refuses with 403.
  *
  * @example
  * ```ts
@@ -709,6 +759,7 @@ export class ZitadelAllGuards implements ZitadelGuard {
     // Only what the guards of this All found, never what a middleware put there.
     let principal: ZitadelPrincipal | undefined;
     let session: ZitadelUserSession | undefined;
+    let owner = checked?.owner;
     const headers = new Headers();
     for (const guard of this.#guards) {
       const inner = {
@@ -719,9 +770,12 @@ export class ZitadelAllGuards implements ZitadelGuard {
       if (checked !== undefined) {
         checks.set(inner, checked);
       }
-      const result = await guard.decide(request, inner);
+      const result = await onCaller(checked?.principal, guard.decide(request, inner));
       if (result.kind !== "proceed") {
         return result;
+      }
+      if (principal === undefined && result.principal !== undefined) {
+        owner ??= finderOf(guard, result.principal);
       }
       principal ??= result.principal;
       session ??= result.session;
@@ -735,9 +789,12 @@ export class ZitadelAllGuards implements ZitadelGuard {
         });
       }
       if (principal !== undefined) {
-        checked = { principal, session, passed };
+        checked = { principal, session, passed, owner };
       }
       result.headers?.forEach((value, name) => void headers.append(name, value));
+    }
+    if (principal !== undefined && owner !== undefined) {
+      finders.set(principal, owner as ZitadelGuardParts);
     }
     return { kind: "proceed", principal, session, headers };
   }

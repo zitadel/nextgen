@@ -62,18 +62,16 @@ fn decimal(text: &str) -> (String, i64) {
     (significant.to_owned(), exponent.saturating_add(shift))
 }
 
-/// True when a number with a fraction or an exponent is read as another whole number.
+/// True when a number with a fraction or an exponent is read as another number.
 fn loses_fraction(text: &str) -> bool {
-    text.parse::<f64>().is_ok_and(|value| {
-        !value.is_finite()
-            || (value.fract() == 0.0 && decimal(text) != decimal(&format!("{value:e}")))
-    })
+    text.parse::<f64>()
+        .is_ok_and(|value| !value.is_finite() || decimal(text) != decimal(&format!("{value:e}")))
 }
 
-/// True when a number in the arguments has digits that a reader of numbers loses. It reads
+/// True when a number in `params` has digits that a reader of numbers loses. It reads
 /// the text, which is valid JSON, because a decoded number no longer says how it was written.
 fn loses_digits(data: &[u8]) -> bool {
-    // For each open object or list, whether its current member is `arguments`.
+    // For each open object or list, whether its current member is `params`.
     let mut open: Vec<bool> = Vec::new();
     let mut at = 0;
     while let Some(&byte) = data.get(at) {
@@ -95,7 +93,7 @@ fn loses_digits(data: &[u8]) -> bool {
                     && let Some(current) = open.last_mut()
                 {
                     let key = data.get(at..end).map(serde_json::from_slice::<String>);
-                    *current = matches!(key, Some(Ok(key)) if key == "arguments");
+                    *current = matches!(key, Some(Ok(key)) if key == "params");
                 }
             }
             b'-' | b'0'..=b'9' => {
@@ -256,6 +254,7 @@ pub(super) fn parse(data: &[u8]) -> Option<Message> {
     {
         return None;
     }
+    text(&params, "taskId")?;
     let mut name = text(&params, "name")?;
     let mut uri = text(&params, "uri")?;
     let mut ref_type = String::new();

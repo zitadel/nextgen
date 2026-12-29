@@ -176,6 +176,92 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
     }
 }
 
+@Suite private struct ARequestHasOneCaller {
+    private let url = "https://app.example.com/orders"
+
+    private struct Instances {
+        let setup: Setup
+        let other: ZitadelAuth
+        let resource: ZitadelProtectedResource
+        let bearer: String
+
+        init() async throws {
+            setup = try await Setup()
+            var config = try setup.issuer.config()
+            config.secrets = [try ZitadelSecret("another-secret-another-secret-another")]
+            other = try ZitadelAuth(
+                config,
+                options: ZitadelAuthOptions(services: setup.issuer.services))
+            resource = try setup.auth.resource(
+                ZitadelResourceUrl("https://app.example.com"),
+                options: ZitadelProtectedResourceOptions(audiences: [try ZitadelAudience(setup.issuer.clientId)]))
+            bearer = try await setup.issuer.token(
+                ZitadelJSONObject([("sub", .string("bob")), ("aud", .string(setup.issuer.clientId))]))
+        }
+    }
+
+    private func request(_ cookie: String, _ bearer: String) -> ZitadelHttpRequest {
+        ZitadelHttpRequest(url: url, headers: ["cookie": cookie, "authorization": "Bearer \(bearer)"])
+    }
+
+    private func seen(_ context: ZitadelGuardContext) -> ZitadelHttpResponse {
+        let text = "\(context.principal?.id.value ?? "none"),\(context.session?.userId.value ?? "none")"
+        return ZitadelHttpResponse(status: 200, body: Data(text.utf8))
+    }
+
+    @Test func refusesASessionOfAnotherUserBehindTheGuardsOfTwoInstances() async throws {
+        let found = try await Instances()
+        let second = try found.other.resource(
+            ZitadelResourceUrl("https://app.example.com"),
+            options: ZitadelProtectedResourceOptions(audiences: [try ZitadelAudience(found.setup.issuer.clientId)]))
+        let middleware = try found.setup.auth.middleware()
+        let response = try await found.resource.wrap(request(found.setup.cookie, found.bearer)) {
+            outer, _ in
+            try await second.wrap(outer) { inner, _ in
+                try await middleware.handle(inner) { _, context in seen(context) }
+            }
+        }
+        #expect(response.status == 403)
+    }
+
+    @Test func refusesASessionOfAnotherUserBehindAResourceGuard() async throws {
+        let found = try await Instances()
+        let middleware = ZitadelSessionMiddleware(try found.setup.auth.sessions)
+        let response = try await found.resource.wrap(request(found.setup.cookie, found.bearer)) {
+            outer, _ in
+            try await middleware.handle(outer) { _, context in seen(context) }
+        }
+        #expect(response.status == 403)
+    }
+
+    @Test func doesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards() async throws {
+        let found = try await Instances()
+        let all = try ZitadelAllGuards([
+            try found.other.guards.signedOut(redirectTo: "/home"), try found.setup.auth.guards.login(),
+        ])
+        let middleware = try found.other.middleware()
+        let response = try await all.wrap(
+            ZitadelHttpRequest(url: url, headers: ["cookie": found.setup.cookie])
+        ) { outer, _ in
+            try await middleware.handle(outer) { _, context in seen(context) }
+        }
+        #expect(response.text == "none,none")
+    }
+
+    @Test func refusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance() async throws {
+        let found = try await Instances()
+        let middleware = try found.other.middleware()
+        let resource = found.resource
+        let response = try await found.setup.auth.guards.login().wrap(request(found.setup.cookie, found.bearer)) {
+            outer, _ in
+            try await middleware.handle(outer) { inner, _ in
+                try await resource.wrap(inner) { _, context in seen(context) }
+            }
+        }
+        #expect(response.status == 403)
+    }
+}
+
 private final class Calls: @unchecked Sendable {
     private let lock = NSLock()
     private var found: [String] = []

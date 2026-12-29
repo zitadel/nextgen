@@ -8,7 +8,7 @@ Every error is a `ZitadelAuthException` with a `Code`, `Temporary` and `HttpStat
 | `callback_invalid` | 400 | no | The login answer does not match a login attempt: unknown or used state, an attempt older than 10 minutes, or no code |
 | `config_invalid` | 500 | no | A setting or a part is wrong or missing, or a question about an object has no decider. field names the value |
 | `credential_failed` | 503 | yes | A signer or a key service of the application failed, so the library cannot prove the identity of the application |
-| `issuer_mismatch` | 400 | no | The metadata or the login answer names another issuer (RFC 9207) |
+| `issuer_mismatch` | 400 | no | The login answer names another issuer (RFC 9207) |
 | `issuer_not_allowed` | 500 | no | An MCP server names a login server that the application does not accept |
 | `login_refused` | 403 | no | ZITADEL refused the login, such as with access_denied or invalid_scope, or the login hook refused it |
 | `login_required` | 401 | no | There is no session, or it ended. loginUrl starts a new login |
