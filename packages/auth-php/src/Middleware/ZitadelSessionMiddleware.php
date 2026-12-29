@@ -17,7 +17,7 @@ use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\Caller;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelSessions;
@@ -32,7 +32,7 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private ZitadelSessions $sessions,
-        private ZitadelHttp $http,
+        private ZitadelHttpClient $http,
         private ZitadelDialectInterface $dialect,
     ) {}
 

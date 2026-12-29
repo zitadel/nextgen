@@ -20,7 +20,7 @@ use Zitadel\Auth\Authzen\ZitadelIdEncoding;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelPdoCache;
 use Zitadel\Auth\ZitadelAuth;
 
@@ -137,7 +137,7 @@ $database->exec('CREATE INDEX IF NOT EXISTS zitadel_cache_owner ON zitadel_cache
 
 $auth = new ZitadelAuth(
     ZitadelAuthConfig::fromEnv($env),
-    ZitadelHttp::from($client, $factory),
+    ZitadelHttpClient::from($client, $factory),
     new ZitadelPdoCache($database),
 );
 

@@ -25,7 +25,7 @@ use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelRoleDecider;
 use Zitadel\Auth\Permission\ZitadelScopeDecider;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\Session\ZitadelSessions;
 
@@ -42,7 +42,7 @@ final readonly class ZitadelGuards
         private ?ZitadelDeciderInterface $decider = null,
         private array $mfaAcrValues = ['mfa'],
         private ?ZitadelTokenVerifierInterface $verifier = null,
-        private ?ZitadelHttp $http = null,
+        private ?ZitadelHttpClient $http = null,
         private int $leeway = 60,
         private ?ZitadelLogin $webLogin = null,
         private ?string $loginPath = null,

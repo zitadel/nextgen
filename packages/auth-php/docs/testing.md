@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Zitadel\Auth\Guard\ZitadelProceed;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\ZitadelAuth;
@@ -25,7 +25,7 @@ final class OrdersTest extends TestCase
         $issuer = ZitadelFakeIssuer::create();
         $auth = new ZitadelAuth(
             $issuer->config(),
-            ZitadelHttp::from($issuer->httpClient(), $factory),
+            ZitadelHttpClient::from($issuer->httpClient(), $factory),
             new ZitadelMemoryCache(),
         );
         $api = $auth->resource(new ZitadelResourceUrl('https://api.example.com'));
@@ -46,7 +46,7 @@ final class OrdersTest extends TestCase
         $issuer = ZitadelFakeIssuer::create();
         $auth = new ZitadelAuth(
             $issuer->config(),
-            ZitadelHttp::from($issuer->httpClient(), $factory),
+            ZitadelHttpClient::from($issuer->httpClient(), $factory),
             new ZitadelMemoryCache(),
         );
         $api = $auth->resource(new ZitadelResourceUrl('https://api.example.com'));

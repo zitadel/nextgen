@@ -4,7 +4,7 @@ namespace Zitadel.Auth;
 public sealed class ZitadelAuth
 {
     private readonly ZitadelDiscovery _discovery;
-    private readonly Permissions _permissions;
+    private readonly ZitadelPermissions _permissions;
     private readonly ZitadelGuards _guards;
     private ZitadelKeySet? _keySet;
     private readonly Held _keys = new();
@@ -34,7 +34,7 @@ public sealed class ZitadelAuth
             resource => Config.RedirectUrl is null || Config.IsHosted ? null
                 : new Uri(Query.Append(new Uri(new Uri(Config.RedirectUrl), "login").AbsoluteUri, [new("resource", resource.Value)])),
             projects => Dialect.Scopes(null, null, projects));
-        TokenVerifier = Options.TokenVerifier ?? new TokenFormVerifier(
+        TokenVerifier = Options.TokenVerifier ?? new ZitadelTokenFormVerifier(
             new ZitadelLocalVerifier(KeysAsync, Dialect, Services.Clock, Config.Leeway, Options.Algorithms),
             new ZitadelRemoteVerifier(TokenClient, Dialect));
         IReadOnlyList<IZitadelDecider> deciders = [new ZitadelRoleDecider(), new ZitadelScopeDecider()];
@@ -44,7 +44,7 @@ public sealed class ZitadelAuth
         if (hosted is not null) BuildHosted(hosted);
         else if (sealer is not null) BuildWeb(sealer, renewer!);
 
-        var guardParts = new GuardParts(_sessions, Dialect, _login, TokenVerifier, _permissions, Services.Clock,
+        var guardParts = new ZitadelGuardParts(_sessions, Dialect, _login, TokenVerifier, _permissions, Services.Clock,
             Config.Leeway!.Value, Options.MfaAcrValues ?? Config.MfaAcrValues ?? ["mfa"]);
         _guards = new(hosted is null ? guardParts : guardParts with { LoginPath = Config.LoginPath, SignIn = Config.SignIn });
     }
@@ -235,7 +235,7 @@ public sealed class ZitadelAuth
         Warn = Options.Warn,
     };
 
-    private LoginParts LoginParts() => new()
+    private ZitadelLoginParts LoginParts() => new()
     {
         Config = Options.MfaAcrValues is { } mfa ? Config with { MfaAcrValues = mfa } : Config,
         Services = Services,

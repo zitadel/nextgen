@@ -19,7 +19,7 @@ use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Session\ZitadelMemoryStore;
 use Zitadel\Auth\Session\ZitadelStoredSession;
@@ -58,7 +58,7 @@ final class SpecFixture
         public readonly ZitadelAuth $auth,
         public readonly string $server,
         public readonly ZitadelFixedClock $clock,
-        public readonly ZitadelHttp $http,
+        public readonly ZitadelHttpClient $http,
         public readonly ZitadelScriptedTransport $transport,
         public readonly SpecRouter $router,
         public readonly SpecLogger $logger,
@@ -81,7 +81,7 @@ final class SpecFixture
         $router = new SpecRouter();
         $transport = new ZitadelScriptedTransport($router);
         $factory = new Psr17Factory();
-        $http = ZitadelHttp::from($transport, $factory);
+        $http = ZitadelHttpClient::from($transport, $factory);
         $logger = new SpecLogger();
         $cache = new ZitadelMemoryCache(clock: $clock);
         $lifetime = new ZitadelLifetime(new \DateInterval('PT1H'), new \DateInterval('PT2H'));
@@ -338,7 +338,7 @@ final class SpecFixture
     private function handler(): RequestHandlerInterface
     {
         return new readonly class ($this->http) implements RequestHandlerInterface {
-            public function __construct(private ZitadelHttp $http) {}
+            public function __construct(private ZitadelHttpClient $http) {}
 
             #[\Override]
             public function handle(ServerRequestInterface $request): ResponseInterface

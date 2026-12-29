@@ -66,7 +66,7 @@ public sealed class ZitadelScopeDecider : IZitadelDecider
 }
 
 /// <summary>Sends each question to the decider for its kind. Without an answer the decision is no.</summary>
-internal sealed class Permissions(IReadOnlyList<IZitadelDecider>? deciders = null) : IZitadelDecider
+internal sealed class ZitadelPermissions(IReadOnlyList<IZitadelDecider>? deciders = null) : IZitadelDecider
 {
     private readonly IReadOnlyList<IZitadelDecider> _deciders = deciders ?? [new ZitadelRoleDecider(), new ZitadelScopeDecider()];
 

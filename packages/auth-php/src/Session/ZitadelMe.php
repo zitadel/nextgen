@@ -11,7 +11,7 @@ use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\Transport;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 
 /**
  * Reads the own data of the signed-in user of the hosted mode. Each method is one call to ZITADEL
@@ -25,7 +25,7 @@ use Zitadel\Auth\Port\ZitadelHttp;
 final readonly class ZitadelMe
 {
     public function __construct(
-        private ZitadelHttp $http,
+        private ZitadelHttpClient $http,
         private ZitadelIssuer $server,
         private ZitadelProjectId $projectId,
         private ZitadelAccessToken $token,

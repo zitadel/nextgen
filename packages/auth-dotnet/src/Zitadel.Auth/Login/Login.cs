@@ -8,7 +8,7 @@ public interface IZitadelLoginHook
     Task<ZitadelUserSession> AfterLoginAsync(ZitadelUserSession session, CancellationToken cancellationToken = default);
 }
 
-internal sealed record LoginParts
+internal sealed record ZitadelLoginParts
 {
     public required ZitadelAuthConfig Config { get; init; }
     public required ZitadelServices Services { get; init; }
@@ -27,9 +27,9 @@ internal sealed record LoginParts
 public sealed class ZitadelLogin
 {
     private static readonly string[] Reserved = ["state", "nonce", "code_challenge", "code_challenge_method", "client_id", "redirect_uri", "response_type", "scope", "request"];
-    private readonly LoginParts _parts;
+    private readonly ZitadelLoginParts _parts;
 
-    internal ZitadelLogin(LoginParts parts) => _parts = parts;
+    internal ZitadelLogin(ZitadelLoginParts parts) => _parts = parts;
 
     public async Task<ZitadelRedirect> StartAsync(ZitadelLoginStartOptions? start = null, HttpRequestMessage? request = null, CancellationToken cancellationToken = default)
     {

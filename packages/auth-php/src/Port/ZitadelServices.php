@@ -14,7 +14,7 @@ use Random\CryptoSafeEngine;
 final readonly class ZitadelServices
 {
     public function __construct(
-        public ZitadelHttp $http,
+        public ZitadelHttpClient $http,
         public ClockInterface $clock,
         public CryptoSafeEngine $random,
         public ZitadelCacheInterface $cache,

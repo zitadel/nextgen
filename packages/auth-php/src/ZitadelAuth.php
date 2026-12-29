@@ -50,7 +50,7 @@ use Zitadel\Auth\Permission\ZitadelQuestion;
 use Zitadel\Auth\Permission\ZitadelRoleDecider;
 use Zitadel\Auth\Permission\ZitadelScopeDecider;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelServices;
 use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
@@ -104,7 +104,7 @@ final class ZitadelAuth
 
     public function __construct(
         public readonly ZitadelAuthConfig $config,
-        private readonly ZitadelHttp $http,
+        private readonly ZitadelHttpClient $http,
         private readonly ZitadelCacheInterface $cache,
         public readonly ZitadelAuthOptions $options = new ZitadelAuthOptions(),
     ) {

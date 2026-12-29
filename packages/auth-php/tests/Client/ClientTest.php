@@ -25,7 +25,7 @@ use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Internal\Transport;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\McpTestCase;
 use Zitadel\Auth\ZitadelAuth;
@@ -268,7 +268,7 @@ final class ClientTest extends McpTestCase
         $hosts = [(string) parse_url($server, PHP_URL_HOST), (string) parse_url($issuer, PHP_URL_HOST)];
         $auth = new ZitadelAuth(
             $this->config(),
-            ZitadelHttp::from($transport, $this->factory),
+            ZitadelHttpClient::from($transport, $this->factory),
             $this->cache,
             new ZitadelAuthOptions(clock: $this->clock, allowedPrivateHosts: $hosts),
         );
@@ -404,7 +404,7 @@ final class ClientTest extends McpTestCase
         });
         $auth = new ZitadelAuth(
             $this->config(),
-            ZitadelHttp::from($this->transport, $this->factory),
+            ZitadelHttpClient::from($this->transport, $this->factory),
             $this->cache,
             // The test names do not resolve, so they count as private hosts that are allowed.
             new ZitadelAuthOptions(clock: $this->clock, allowedPrivateHosts: ['mcp.test', 'login.test']),
@@ -593,7 +593,7 @@ final class ClientTest extends McpTestCase
         $config = new ZitadelAuthConfig(new ZitadelIssuer('https://login.test'), new ZitadelClientId('c'));
         $auth = new ZitadelAuth(
             $config,
-            ZitadelHttp::from($this->transport, $this->factory),
+            ZitadelHttpClient::from($this->transport, $this->factory),
             $this->cache,
             new ZitadelAuthOptions(clock: $this->clock, allowedPrivateHosts: ['mcp.test', 'login.test']),
         );
@@ -618,7 +618,7 @@ final class ClientTest extends McpTestCase
     {
         $this->client();
         $config = $this->config();
-        $auth = new ZitadelAuth($config, ZitadelHttp::from($this->transport, $this->factory), $this->cache, new ZitadelAuthOptions(clock: $this->clock, allowedPrivateHosts: ['mcp.test', 'login.test']));
+        $auth = new ZitadelAuth($config, ZitadelHttpClient::from($this->transport, $this->factory), $this->cache, new ZitadelAuthOptions(clock: $this->clock, allowedPrivateHosts: ['mcp.test', 'login.test']));
         $client = new ZitadelMcpClient($auth, allowedIssuers: []);
         $this->throws(ZitadelIssuerNotAllowedException::class, static fn() => $client->connect(new ZitadelResourceUrl(self::SERVER), 'owner'));
     }

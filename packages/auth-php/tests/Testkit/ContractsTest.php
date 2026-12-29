@@ -72,7 +72,7 @@ use Zitadel\Auth\Permission\ZitadelQuestion;
 use Zitadel\Auth\Permission\ZitadelRoleDecider;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelFileLocker;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelLockerInterface;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Proof\ZitadelHttpSignatureChecker;
@@ -360,7 +360,7 @@ final class ContractsTest extends TestCase
                 $store = new ZitadelStoredSession(new ZitadelMemoryStore(), new ZitadelSealer($secrets), $lifetime, new ZitadelFixedClock());
                 $options = new ZitadelAuthOptions(sessionSource: $store);
 
-                return new ZitadelAuth($config, ZitadelHttp::from($issuer->httpClient(), new Psr17Factory()), new ZitadelMemoryCache(), $options)->logout->backChannel();
+                return new ZitadelAuth($config, ZitadelHttpClient::from($issuer->httpClient(), new Psr17Factory()), new ZitadelMemoryCache(), $options)->logout->backChannel();
             }
 
             #[\Override]
@@ -371,7 +371,7 @@ final class ContractsTest extends TestCase
         });
 
         $issuer = ZitadelFakeIssuer::create();
-        $auth = new ZitadelAuth($issuer->config(), ZitadelHttp::from($issuer->httpClient(), new Psr17Factory()), new ZitadelMemoryCache());
+        $auth = new ZitadelAuth($issuer->config(), ZitadelHttpClient::from($issuer->httpClient(), new Psr17Factory()), new ZitadelMemoryCache());
         $api = $auth->resource(new ZitadelResourceUrl('https://api.example.com'));
         $case = new class ('contract') extends ZitadelTokenVerifierContract {
             public ZitadelTokenVerifierInterface $part;

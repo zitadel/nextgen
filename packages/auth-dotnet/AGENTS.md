@@ -16,7 +16,7 @@ Run them from this directory.
 - `src/Zitadel.Auth` has no NuGet dependency. Only `src/Zitadel.Auth.Mcp` uses the MCP SDK.
 - `src/Zitadel.Auth.AspNetCore` does not reference it; the ASP.NET Core MCP adapter is its own package.
 - Cryptography is what .NET has. Anything else is plugged in through `IZitadelAlgorithm` and `IZitadelSigner`.
-- Public names start with `Zitadel`; `ParityTest` lists them.
+- Public names start with `Zitadel`.
 - Secrets and tokens never appear in messages, logs or dumps.
 - Cookie, record and sealed value formats are shared with the other libraries. Change them together.
 

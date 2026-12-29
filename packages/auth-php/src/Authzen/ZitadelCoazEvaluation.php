@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Zitadel\Auth\Policy;
+namespace Zitadel\Auth\Authzen;
 
 /**
  * The question of one tool, prompt or resource.

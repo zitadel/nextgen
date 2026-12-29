@@ -28,7 +28,7 @@ use Zitadel\Auth\Laravel\ZitadelServiceProvider;
 use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelQuestion;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Proof\ZitadelDPoPChecker;
 use Zitadel\Auth\Proof\ZitadelDPoPSender;
@@ -219,7 +219,7 @@ final class ZitadelRequireTest extends TestCase
         $url = 'http://localhost/api';
         $issuer = new ZitadelFakeIssuer(new HttpFactory(), new HttpFactory());
         $factory = new HttpFactory();
-        $auth = new ZitadelAuth($issuer->config(), ZitadelHttp::from($issuer, $factory), new ZitadelMemoryCache());
+        $auth = new ZitadelAuth($issuer->config(), ZitadelHttpClient::from($issuer, $factory), new ZitadelMemoryCache());
         $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('k', 32))]);
         $clock = new ZitadelFixedClock(time());
         app()->instance(ZitadelAuth::class, $auth);
