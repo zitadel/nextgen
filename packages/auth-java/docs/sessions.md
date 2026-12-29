@@ -11,7 +11,7 @@ var source = new ZitadelStoredSession(store, new ZitadelSealer(secrets), lifetim
 ZitadelAuthOptions.builder().sessionSource(source).build();
 ```
 
-`store` implements `ZitadelUserSessionStore` (and `ZitadelSessionIndex` for logout by user). `ZitadelMemoryStore` is for one process. Check yours with `ZitadelUserSessionStoreContract`.
+`store` implements `ZitadelUserSessionStore` (and `ZitadelSessionIndex` for logout by user). `ZitadelMemoryStore` is for one process. Check yours with `ZitadelUserSessionStoreContract`. The memory store keeps at most 100 records per user and 100000 in total, removes expired records on create, and refuses creates over the total limit.
 
 ## Use the session of the web components
 
