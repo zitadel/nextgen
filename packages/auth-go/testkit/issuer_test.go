@@ -147,10 +147,10 @@ func TestAnswersWith(t *testing.T) {
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	for redirect, status := range map[string]int{
-		issuer.Config().RedirectURL:           302, "https://app.example.com/auth/callback": 302,
+		issuer.Config().RedirectURL: 302, "https://app.example.com/auth/callback": 302,
 		"http://localhost:3000/auth/callback": 302,
 		"http://evil.example.com/":            400, "//evil.example.com": 400, "javascript:alert(1)": 400,
-		"https://a@app.example.com/":          400, "https://app.example.com/#x": 400, "/relative": 400,
+		"https://a@app.example.com/": 400, "https://app.example.com/#x": 400, "/relative": 400,
 	} {
 		res, err := client.Get(issuer.URL + "/authorize?" + url.Values{
 			"client_id": {string(issuer.Config().ClientID)}, "redirect_uri": {redirect},

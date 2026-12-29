@@ -35,7 +35,6 @@ func serve(g guard.ZitadelGuard, r *http.Request) *httptest.ResponseRecorder {
 
 func get() *http.Request { return httptest.NewRequest(http.MethodGet, "/", nil) }
 
-
 type codeCase struct {
 	Code  failure.ZitadelErrorCode
 	Guard struct {
@@ -557,4 +556,3 @@ func TestCookiesOnAppLocalhostAreNotSecure(t *testing.T) {
 		t.Error("the cookie of the caller was changed")
 	}
 }
-

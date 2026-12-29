@@ -228,7 +228,9 @@ func TestServesTheHostsOfItsAddress(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			factory := func(*http.Request) *mcp.Server { return mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil) }
+			factory := func(*http.Request) *mcp.Server {
+				return mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil)
+			}
 			endpoint, err := policy.Serve(a, factory,
 				policy.WithResourceURL(identifier.ZitadelResourceURL(c.address)),
 				policy.WithStreamableHTTPOptions(&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
@@ -1391,7 +1393,7 @@ func TestASessionBelongsToOneClientOfItsUser(t *testing.T) {
 	token := func(client, id string) string {
 		now := float64(time.Now().Unix())
 		return w.issuer.Sign("at+jwt", jose.ZitadelClaims{
-			"iss":       w.issuer.URL, "aud": []any{w.api}, "sub": "ada", "client_id": client, "jti": id,
+			"iss": w.issuer.URL, "aud": []any{w.api}, "sub": "ada", "client_id": client, "jti": id,
 			"auth_time": now, "iat": now, "exp": now + 600,
 		})
 	}
