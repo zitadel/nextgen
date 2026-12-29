@@ -411,6 +411,11 @@ mod an_empty_body_has_a_digest {
     }
 
     #[tokio::test]
+    async fn a_body_added_to_a_signed_empty_body() {
+        refused("DELETE", "", None, |r| r.body = Bytes::from_static(b"x")).await;
+    }
+
+    #[tokio::test]
     async fn multipart() {
         let kind = Some("multipart/form-data; boundary=x");
         refused("POST", "--x--", kind, |_| {}).await;
@@ -425,6 +430,34 @@ mod an_empty_body_has_a_digest {
     #[tokio::test]
     async fn a_signature_of_a_get_for_a_post() {
         refused("GET", "", None, |r| r.parts.method = http::Method::POST).await;
+    }
+}
+
+#[tokio::test]
+async fn a_created_value_that_is_not_plain_digits_is_refused() {
+    let pair = pair(ec_signer());
+    let mut request = served(&pair.sender).await;
+    let input = request.parts.headers["signature-input"]
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let created = input.split("created=").nth(1).unwrap();
+    let digits: String = created.chars().take_while(char::is_ascii_digit).collect();
+    let number: u64 = digits.parse().unwrap();
+    for value in [
+        format!("{digits}.0"),
+        format!("{digits}e0"),
+        format!("+{digits}"),
+        format!("0x{number:x}"),
+        format!("\"{digits}\""),
+    ] {
+        let changed = input.replace(&format!("created={digits}"), &format!("created={value}"));
+        request.set("signature-input", &changed);
+        assert_eq!(
+            request.check(&pair.checker).await,
+            Some("proof_invalid"),
+            "{value}"
+        );
     }
 }
 

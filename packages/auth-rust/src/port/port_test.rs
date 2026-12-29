@@ -74,6 +74,23 @@ mod memory_cache_refuses_when_full {
     }
 }
 
+mod memory_cache_keeps_its_markers {
+    use super::*;
+
+    #[tokio::test]
+    async fn refuses_a_value_rather_than_evicting_a_marker() {
+        let (cache, _) = cache();
+        let cache = cache.max_entries(1);
+        cache.add_if_absent("a", MINUTE).await.unwrap();
+        let full = cache
+            .put("b", Bytes::from("v"), MINUTE)
+            .await
+            .unwrap_err();
+        assert_eq!(full.code(), ZitadelErrorCode::StoreUnavailable);
+        assert!(!cache.add_if_absent("a", MINUTE).await.unwrap());
+    }
+}
+
 mod memory_cache_limits_an_owner {
     use super::*;
 
@@ -181,6 +198,18 @@ async fn memory_locker_runs_one_at_a_time() {
     assert_eq!(count.load(Ordering::SeqCst), 50);
 }
 
+mod memory_locker_releases_on_failure {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn the_lock_is_released_when_its_holder_is_dropped() {
+        let locker = ZitadelMemoryLocker::new(ZitadelTokioRuntime, ZitadelSystemClock);
+        let lease = locker.lock("k", MINUTE, SECOND).await.unwrap();
+        drop(lease);
+        assert!(locker.lock("k", MINUTE, SECOND).await.is_ok());
+    }
+}
+
 mod memory_locker_waiter_gives_up {
     use super::*;
 
@@ -191,6 +220,17 @@ mod memory_locker_waiter_gives_up {
         assert!(lease.is_held());
         let other = locker.lock("k", MINUTE, SECOND).await;
         assert!(matches!(other, Err(ZitadelAuthError::TryAgain)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_waiter_that_gives_up_keeps_the_lock_of_the_holder() {
+        let locker = ZitadelMemoryLocker::new(ZitadelTokioRuntime, ZitadelSystemClock);
+        let lease = locker.lock("k", MINUTE, SECOND).await.unwrap();
+        let first = locker.lock("k", MINUTE, SECOND).await;
+        assert!(matches!(first, Err(ZitadelAuthError::TryAgain)));
+        assert!(lease.is_held());
+        let second = locker.lock("k", MINUTE, SECOND).await;
+        assert!(matches!(second, Err(ZitadelAuthError::TryAgain)));
     }
 
     #[tokio::test(start_paused = true)]
@@ -288,6 +328,19 @@ mod with_defaults {
     #[tokio::test]
     async fn timeout() {
         assert_eq!(built().services().timeout, DEFAULT_TIMEOUT);
+    }
+
+    #[tokio::test]
+    async fn a_passed_timeout_is_kept() {
+        let config = ZitadelAuthConfig::new(
+            "https://id.example.com".parse().unwrap(),
+            "app".parse().unwrap(),
+        );
+        let builder = ZitadelAuth::builder(config).timeout(Duration::from_secs(7));
+        #[cfg(not(feature = "reqwest"))]
+        let builder = builder.http_client(crate::testkit::ZitadelScriptedTransport::default());
+        let auth = builder.build().unwrap();
+        assert_eq!(auth.services().timeout, Duration::from_secs(7));
     }
 
     #[tokio::test]

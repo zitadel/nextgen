@@ -158,6 +158,17 @@ mod coaz {
     }
 
     #[tokio::test]
+    async fn a_malformed_mapping_is_refused_with_500() {
+        let broken = json!({"evaluation": {"action": {"name": "a"}}});
+        let todos = Todos::with_tools(&json!({"broken": broken}));
+        let engine = Engine::default();
+        let world = world(todos, false, |b| b.decider(engine.clone()));
+        let ada = world.token("ada").await;
+        let (status, text) = world.send(Some(&ada), call("broken", &json!({}))).await;
+        assert_eq!(status, 500, "{text}");
+    }
+
+    #[tokio::test]
     async fn a_ping_is_not_asked() {
         let it = Asked::new().await;
         let (_, text, asked) = it.ask(rpc("ping", &json!({})), false, false).await;

@@ -23,6 +23,7 @@ struct Server {
     got: Arc<Mutex<Vec<(Method, String, HeaderMap)>>>,
     reply: Reply,
     delay: Duration,
+    fails: bool,
 }
 
 #[async_trait]
@@ -31,6 +32,9 @@ impl ZitadelHttpClient for Server {
         let address = request.uri().to_string();
         let seen = (request.method().clone(), address, request.headers().clone());
         self.got.lock().unwrap().push(seen);
+        if self.fails {
+            return Err(crate::failure::ZitadelAuthError::unavailable());
+        }
         tokio::time::sleep(self.delay).await;
         Ok((self.reply)(&request))
     }
@@ -50,6 +54,7 @@ struct Setup {
     timeout: Duration,
     delay: Duration,
     reply: Reply,
+    fails: bool,
 }
 
 fn answer(status: u16, headers: &[(&str, &str)], body: &str) -> http::Response<Bytes> {
@@ -70,6 +75,7 @@ impl Default for Setup {
             timeout: Duration::from_secs(5),
             delay: Duration::ZERO,
             reply: Arc::new(|_| answer(200, &[], "")),
+            fails: false,
         }
     }
 }
@@ -79,6 +85,7 @@ fn build(setup: Setup) -> World {
         got: Arc::default(),
         reply: setup.reply,
         delay: setup.delay,
+        fails: setup.fails,
     };
     let mut hosted = ZitadelHostedSession::new(
         "abc".parse().unwrap(),
@@ -238,6 +245,59 @@ async fn the_metadata_outside_the_reserved_path_is_asked() {
         world.got()[0].1,
         "https://zitadel.test/.well-known/oauth-authorization-server/oauth/abc"
     );
+}
+
+#[tokio::test]
+async fn an_unreachable_zitadel_is_answered_with_502() {
+    let world = build(Setup {
+        fails: true,
+        ..Setup::default()
+    });
+    let response = world.call(Method::GET, PROBE, &[]).await;
+    assert_eq!(response.status(), 502);
+}
+
+#[tokio::test]
+async fn answers_outside_the_reserved_paths_with_404() {
+    for path in [
+        "/other",
+        "/__nextgen",
+        "/__nextgen/api%2fv1/x",
+        "/__nextgen/api/v1/%zz",
+    ] {
+        let response = pinned().call(Method::GET, path, &[]).await;
+        assert_eq!(response.status(), 404, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn the_caller_cannot_name_the_user() {
+    let world = pinned();
+    world
+        .call(Method::GET, PROBE, &[("x-zitadel-user", "admin")])
+        .await;
+    assert!(world.sent().get("x-zitadel-user").is_none());
+}
+
+#[test]
+fn a_redirect_of_the_headers_alone_is_moved() {
+    let headers = ZitadelProxyHeaders {
+        app_cookie: "__Host-app".to_owned(),
+        shared_cookie: String::new(),
+        app: "https://a.example".parse().unwrap(),
+        login_path: "/login".to_owned(),
+        peer: None,
+        trusted: false,
+    };
+    let mut moved = HeaderMap::new();
+    moved.insert(
+        http::header::LOCATION,
+        "https://evil.example/ui/login?a=1".parse().unwrap(),
+    );
+    headers
+        .response(&mut moved, "/__nextgen/api/v1/x")
+        .unwrap();
+    assert_eq!(moved[http::header::LOCATION], "/ui/login?a=1");
 }
 
 #[tokio::test]

@@ -191,6 +191,24 @@ mod ask_url {
     }
 
     #[tokio::test]
+    async fn a_changed_link_is_refused() {
+        let it = Asking::new();
+        let address = it.link("{}").await;
+        let changed = it.endpoint.url_answer(&page(&format!("{address}x"), "ada")).await;
+        assert!(matches!(changed, Err(ZitadelAuthError::CallbackInvalid)));
+    }
+
+    #[tokio::test]
+    async fn a_blank_message_or_a_ttl_above_the_limit_is_refused() {
+        let it = Asking::new();
+        let blank = ZitadelUrlQuestion::new("/connect/google", "");
+        assert!(it.endpoint.ask_url(&call("{}"), blank).await.is_err());
+        let mut long = question();
+        long.ttl = Duration::from_secs(3601);
+        assert!(it.endpoint.ask_url(&call("{}"), long).await.is_err());
+    }
+
+    #[tokio::test]
     async fn an_old_question_is_refused() {
         let it = Asking::new();
         let address = it.link("{}").await;

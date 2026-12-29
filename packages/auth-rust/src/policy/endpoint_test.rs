@@ -603,7 +603,7 @@ mod gate {
         Garbage,
     }
 
-    async fn check(caller: Caller, body: String, status: u16, says: &str) {
+    fn gate_world() -> World {
         let entry = |value: Value| ruled(&value);
         let mut todos = Todos::with_tools(&json!({
             "open": entry(json!({"public": true})),
@@ -615,24 +615,72 @@ mod gate {
             "broken": entry(json!({"public": "yes"})),
         }));
         todos.arguments = vec!["team_id"];
-        let world = world(todos, false, |b| b);
+        world(todos, false, |b| b)
+    }
+
+    async fn gate_token(world: &World, caller: Caller) -> Option<String> {
         let user = |name: &str| ZitadelFakeUser::new(name).team("acme");
         let boss = user("boss")
             .role("owner", "acme")
             .role("admin", "acme")
             .mfa()
             .scope("todos:delete");
-        let token = match caller {
+        match caller {
             Caller::Nobody => None,
             Caller::Ada => Some(world.token_of(&user("ada")).await),
             Caller::Boss => Some(world.token_of(&boss).await),
             Caller::Owner => Some(world.token_of(&user("owner").role("owner", "acme")).await),
             Caller::Forged => Some(format!("{}x", world.token_of(&user("ada")).await)),
             Caller::Garbage => Some("bad".to_owned()),
-        };
+        }
+    }
+
+    async fn check(caller: Caller, body: String, status: u16, says: &str) {
+        let world = gate_world();
+        let token = gate_token(&world, caller).await;
         let (got, text) = world.send(token.as_deref(), body).await;
         assert_eq!(got, status, "{text}");
         assert!(text.contains(says), "{text}");
+    }
+
+    #[tokio::test]
+    async fn an_empty_authorization_header_is_no_token() {
+        let world = gate_world();
+        let (status, head, text) = world
+            .request(
+                "POST",
+                "/mcp",
+                None,
+                &[("authorization", "")],
+                bare_call("plain").into(),
+            )
+            .await;
+        assert_eq!(status, 401, "{text}");
+        let challenge = head["www-authenticate"].to_str().unwrap();
+        assert!(challenge.contains("resource_metadata"), "{challenge}");
+        assert!(!challenge.contains("invalid_token"), "{challenge}");
+    }
+
+    #[tokio::test]
+    async fn a_refusal_has_an_empty_body() {
+        let world = gate_world();
+        for (caller, name, status) in [
+            (Caller::Nobody, "plain", 401),
+            (Caller::Ada, "scoped", 403),
+        ] {
+            let token = gate_token(&world, caller).await;
+            let (got, _, text) = world
+                .request(
+                    "POST",
+                    "/mcp",
+                    token.as_deref(),
+                    &[],
+                    bare_call(name).into(),
+                )
+                .await;
+            assert_eq!(got, status, "{name}");
+            assert_eq!(text, "", "{name}");
+        }
     }
 
     fn bare_call(name: &str) -> String {
@@ -872,6 +920,23 @@ mod discovery_documents_and_hosts {
     }
 
     #[tokio::test]
+    async fn the_resource_metadata_names_the_scopes_of_the_rules() {
+        let world = world();
+        let path = "/.well-known/oauth-protected-resource/mcp";
+        let (status, _, text) = world.request("GET", path, None, &[], Vec::new()).await;
+        assert_eq!(status, 200, "{text}");
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["scopes_supported"], json!(["todos:do"]));
+    }
+
+    #[tokio::test]
+    async fn a_get_without_a_token_finds_no_stream() {
+        let world = world();
+        let (status, _, text) = world.request("GET", "/mcp", None, &[], Vec::new()).await;
+        assert_eq!(status, 405, "{text}");
+    }
+
+    #[tokio::test]
     async fn an_unknown_host() {
         let world = world();
         let host = [("host", "evil.example.com")];
@@ -918,6 +983,11 @@ mod configuration {
     fn a_plain_resource_address() {
         let address = "http://mcp.example.com/mcp".parse::<ZitadelResourceUrl>();
         assert!(address.is_err());
+    }
+
+    #[test]
+    fn a_metadata_url_of_another_origin() {
+        refused(|b| b.metadata_url("https://other.example/x".parse().unwrap()));
     }
 
     #[test]
@@ -1858,6 +1928,23 @@ mod another_site_is_refused {
     }
 }
 
+mod the_nonce_of_a_delete_is_readable {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_page_can_read_the_nonce_of_a_delete() {
+        let world = serve(&json!({}));
+        let headers = [("origin", "https://mcp.test")];
+        let (_, head, _) = world
+            .request("DELETE", "/mcp", None, &headers, Vec::new())
+            .await;
+        assert_eq!(
+            head["access-control-expose-headers"],
+            "Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce"
+        );
+    }
+}
+
 mod the_challenge_names_the_scopes {
     use super::*;
 
@@ -2749,6 +2836,13 @@ async fn a_gate_without_bearer_tokens() {
 }
 
 #[tokio::test]
+async fn a_bound_token_without_a_checker_is_refused() {
+    let endpoint = proving(None, |b| b).await;
+    let (status, text) = endpoint.call("Bearer", &endpoint.bound, "plain").await;
+    assert_eq!(status, 401, "{text}");
+}
+
+#[tokio::test]
 async fn a_dpop_rule_needs_a_checker() {
     let endpoint = proving(None, |b| b).await;
     let bearer = endpoint.bearer().await;
@@ -2758,6 +2852,34 @@ async fn a_dpop_rule_needs_a_checker() {
     let (status, _, text) = endpoint.send("Bearer", &bearer, list(), None).await;
     assert_eq!(status, 200, "{text}");
     assert!(text.contains(r#""name":"proof""#), "{text}");
+}
+
+mod audiences_of_the_resource {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_portless_address_takes_the_audience_of_its_default_port() {
+        let world = world(Todos::default(), false, |b| {
+            b.resource_url("https://mcp.test:443/mcp".parse().unwrap())
+        });
+        let token = world.token("ada").await;
+        let (status, _, text) = world
+            .request("POST", "/mcp", Some(&token), &[], list().into())
+            .await;
+        assert_eq!(status, 200, "{text}");
+    }
+
+    #[tokio::test]
+    async fn an_empty_audience_list_keeps_the_address() {
+        let world = world(Todos::default(), false, |b| {
+            b.audiences(Vec::<ZitadelAudience>::new())
+        });
+        let token = world.token("ada").await;
+        let (status, _, text) = world
+            .request("POST", "/mcp", Some(&token), &[], list().into())
+            .await;
+        assert_eq!(status, 200, "{text}");
+    }
 }
 
 mod decision_options {

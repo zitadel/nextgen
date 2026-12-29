@@ -259,6 +259,27 @@ impl Service<http::Request<ZitadelBody>> for Who {
     }
 }
 
+/// Answers with the ID of the user of the session.
+#[derive(Clone)]
+struct Holding;
+
+impl Service<http::Request<ZitadelBody>> for Holding {
+    type Response = Response;
+    type Error = Infallible;
+    type Future = std::future::Ready<std::result::Result<Response, Infallible>>;
+    fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<std::result::Result<(), Infallible>> {
+        Poll::Ready(Ok(()))
+    }
+    fn call(&mut self, request: http::Request<ZitadelBody>) -> Self::Future {
+        let user = request
+            .extensions()
+            .get::<crate::session::ZitadelUserSession>()
+            .map_or_else(String::new, |s| s.user_id.to_string());
+        let body = ZitadelBody::from(Bytes::from(user));
+        std::future::ready(Ok(http::Response::new(body)))
+    }
+}
+
 struct Nothing;
 
 #[async_trait::async_trait]
@@ -440,6 +461,18 @@ mod session_middleware {
     }
 
     #[tokio::test]
+    async fn hands_the_session_to_the_handler() {
+        use http_body_util::BodyExt as _;
+        let mut app = App::new(false);
+        app.log_in().await;
+        let mut service = app.auth.session_middleware().unwrap().layer(Holding);
+        let request = app.request(Method::GET, "https://app.test/", String::new());
+        let response = service.call(request).await.unwrap();
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(body, "ada");
+    }
+
+    #[tokio::test]
     async fn no_caller_without_a_session() {
         reaches_the_handler(false, "").await;
     }
@@ -576,6 +609,35 @@ mod route_configuration {
     #[test]
     fn two_receivers_of_one_path() {
         assert_eq!(build_error(&["/a", "/a/"]), Some("config_invalid"));
+    }
+
+    #[tokio::test]
+    async fn a_bad_callback_is_refused_with_400() {
+        let mut app = App::new(false);
+        let response = app
+            .route(Method::GET, "/auth/callback?state=x", String::new())
+            .await;
+        assert_eq!(response.status(), 400);
+    }
+
+    #[tokio::test]
+    async fn a_refused_login_is_answered_with_403() {
+        let mut app = App::new(false);
+        let start = app.route(Method::GET, "/auth/login", String::new()).await;
+        let location = start.headers()[http::header::LOCATION].to_str().unwrap();
+        let state = url::Url::parse(location)
+            .unwrap()
+            .query_pairs()
+            .find_map(|(k, v)| (k == "state").then(|| v.into_owned()))
+            .unwrap();
+        let refused = app
+            .route(
+                Method::GET,
+                &format!("/auth/callback?error=access_denied&state={state}"),
+                String::new(),
+            )
+            .await;
+        assert_eq!(refused.status(), 403);
     }
 
     #[tokio::test]
@@ -861,6 +923,35 @@ async fn a_copied_session_is_not_cached() {
 }
 
 #[tokio::test]
+async fn sets_the_cookie_once_guarded_or_not() {
+    for guarded in [false, true] {
+        let zitadel = Zitadel::live();
+
+        let response = through(&zitadel, SHARED, "/", guarded).await;
+
+        let cookies = response.headers().get_all(http::header::SET_COOKIE);
+        assert_eq!(cookies.iter().count(), 1, "{guarded}");
+        assert_eq!(response.headers()["cache-control"], "private, no-store", "{guarded}");
+    }
+}
+
+#[test]
+fn adds_each_cookie() {
+    let cookies = vec![
+        http::HeaderValue::from_static("a=1"),
+        http::HeaderValue::from_static("b=2"),
+    ];
+    let response = with_cookies(ZitadelRefuse::from(ZitadelAuthError::TryAgain), cookies);
+    let values: Vec<_> = response
+        .headers()
+        .get_all(http::header::SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap())
+        .collect();
+    assert_eq!(values, ["a=1", "b=2"]);
+}
+
+#[tokio::test]
 async fn the_proxied_calls_are_not_probed() {
     for target in [
         "/__nextgen/api/v1/x",
@@ -948,6 +1039,24 @@ async fn ignores_a_session_of_another_user_behind_the_guards_of_two_instances() 
     let service = api(&app.auth).into_layer().layer(second);
 
     assert_eq!(status_of(&app, service).await, 200);
+}
+
+#[tokio::test]
+async fn a_login_guard_does_not_use_the_cookie_next_to_a_valid_token() {
+    let mut app = App::new(false);
+    app.log_in().await;
+    let login = app.auth.guards().login().unwrap();
+    let mut service = login
+        .into_layer()
+        .layer(app.auth.session_middleware().unwrap().layer(Who));
+    let mut request = app.request(Method::GET, "https://app.test/orders", String::new());
+    let token = bearer(&app).await.parse().unwrap();
+    request
+        .headers_mut()
+        .insert(http::header::AUTHORIZATION, token);
+    let response = service.call(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::FOUND);
 }
 
 #[tokio::test]

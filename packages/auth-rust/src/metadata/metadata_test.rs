@@ -119,6 +119,30 @@ mod parse_refusals {
     async fn no_document() {
         assert_eq!(code(json!("nope")).await, "server_refused");
     }
+
+    #[tokio::test]
+    async fn a_document_without_a_token_endpoint() {
+        let found = read(ISSUER, &json!({"issuer": ISSUER})).await.unwrap();
+        assert_eq!(
+            found.token_endpoint().unwrap_err().code().as_str(),
+            "server_refused"
+        );
+    }
+
+    #[tokio::test]
+    async fn takes_http_only_on_loopback() {
+        for (host, accepted) in [
+            ("localhost", true),
+            ("127.0.0.1", true),
+            ("[::1]", true),
+            ("127.0.0.2", false),
+            ("app.localhost", false),
+        ] {
+            let body = json!({"issuer": ISSUER, "token_endpoint": format!("http://{host}/token")});
+            let result = read(ISSUER, &body).await;
+            assert_eq!(result.is_ok(), accepted, "{host}");
+        }
+    }
 }
 
 #[test]
@@ -126,6 +150,31 @@ fn document_round_trip() {
     let written = r#"{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys","dpop_signing_alg_values_supported":["ES256"]}"#;
     let document: ZitadelServerMetadata = serde_json::from_str(written).unwrap();
     assert_eq!(serde_json::to_string(&document).unwrap(), written);
+}
+
+#[tokio::test]
+async fn reads_its_cached_document_as_the_one_of_the_server() {
+    let document = json!({
+        "issuer": ISSUER,
+        "token_endpoint": "https://id.example.com/token",
+        "jwks_uri": "https://id.example.com/keys",
+    });
+    let transport = ZitadelScriptedTransport::default();
+    transport.answer(200, &document);
+    let services = services(transport.clone(), ZitadelFixedClock::at(1000));
+    let cache = services.cache.clone();
+    let found = ZitadelDiscovery::new(ISSUER.parse().unwrap(), services)
+        .metadata()
+        .await
+        .unwrap();
+    let stored = cache
+        .get(&format!("zitadel:metadata:{ISSUER}"))
+        .await
+        .unwrap()
+        .unwrap();
+    let entry: Cached = serde_json::from_slice(&stored).unwrap();
+    assert_eq!(serde_json::to_value(&entry.document).unwrap(), document);
+    assert_eq!(serde_json::to_value(&*found).unwrap(), document);
 }
 
 #[tokio::test]
@@ -167,6 +216,31 @@ mod a_server_that_is_down_is_not_a_refusal {
     #[tokio::test]
     async fn down_at_the_second_address() {
         assert_eq!(code(404, 503).await, "server_unavailable");
+    }
+
+    #[tokio::test]
+    async fn maps_the_status_to_its_code() {
+        for (status, expected) in [(500, "server_unavailable"), (404, "server_refused")] {
+            let transport = ZitadelScriptedTransport::default();
+            transport.answer(status, &json!({}));
+            transport.answer(status, &json!({}));
+            let error = discovery(ISSUER, &transport, &ZitadelFixedClock::at(1000))
+                .metadata()
+                .await
+                .unwrap_err();
+            assert_eq!(error.code().as_str(), expected, "{status}");
+        }
+    }
+
+    #[tokio::test]
+    async fn maps_a_network_failure() {
+        let transport = ZitadelScriptedTransport::default();
+        transport.fail();
+        let error = discovery(ISSUER, &transport, &ZitadelFixedClock::at(1000))
+            .metadata()
+            .await
+            .unwrap_err();
+        assert_eq!(error.code().as_str(), "server_unavailable");
     }
 }
 
@@ -263,6 +337,7 @@ mod old_copy {
             (200, json!({"issuer": "x"}), "issuer_mismatch"),
             (200, json!("nope"), "server_refused"),
             (403, json!({}), "server_refused"),
+            (404, json!({}), "server_refused"),
         ] {
             let (discovery, transport, _) = expired().await;
             transport.answer(status, &body);
