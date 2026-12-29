@@ -2,7 +2,7 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test private func OpenSharedVectors() async throws {
+@Test private func OpensTheValueSealedForPurpose() async throws {
     let sealer = try ZitadelSealer([try ZitadelSecret("0123456789abcdef0123456789abcdef")])
     let cases: [ZitadelJSON] = [
         [
@@ -21,17 +21,22 @@ private func secrets(_ letter: String) throws -> ZitadelSecret {
     try ZitadelSecret(String(repeating: letter, count: 32))
 }
 
-@Test private func SealerNeedsLongSecrets() throws {
+@Test private func RefusesTheSecrets() throws {
     for list in [[], [try ZitadelSecret("short")]] as [[ZitadelSecret]] {
         let error = #expect(throws: ZitadelAuthError.self) { _ = try ZitadelSealer(list) }
         #expect(error?.field == "secrets")
     }
 }
 
-@Test private func SealerRotationAndPurpose() throws {
+@Test private func OpensWhatItSealedAlsoAfterANewFirstSecret() throws {
     let sealer = try ZitadelSealer([secrets("a")])
     let value = try sealer.seal("session", "text")
     #expect(try ZitadelSealer([secrets("b"), secrets("a")]).open("session", value) == "text")
+}
+
+@Test private func RefusesAChangeAnotherPurposeAnotherSecretAndJunk() throws {
+    let sealer = try ZitadelSealer([secrets("a")])
+    let value = try sealer.seal("session", "text")
     let changed = String(value.dropLast(2)) + (value.hasSuffix("AA") ? "BB" : "AA")
     #expect(sealer.open("session", changed) == nil)
     #expect(sealer.open("attempt", value) == nil)
