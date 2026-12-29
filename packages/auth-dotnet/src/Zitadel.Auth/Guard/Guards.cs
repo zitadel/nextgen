@@ -4,12 +4,12 @@ using System.Text.Json;
 namespace Zitadel.Auth;
 
 /// <summary>What the guards share.</summary>
-internal sealed record GuardParts(
+internal sealed record ZitadelGuardParts(
     ZitadelSessions? Sessions,
     IZitadelDialect Dialect,
     ZitadelLogin? Login,
     IZitadelTokenVerifier Verifier,
-    Permissions Permissions,
+    ZitadelPermissions Permissions,
     IZitadelClock Clock,
     TimeSpan Leeway,
     IReadOnlyList<string> MfaAcrValues,
@@ -71,8 +71,8 @@ internal static class GuardChain
 /// <summary>Lets signed in users pass and sends everyone else to the login.</summary>
 public sealed class ZitadelLoginGuard : IZitadelGuard, IOwnedGuard
 {
-    private readonly GuardParts _parts;
-    internal ZitadelLoginGuard(GuardParts parts, ZitadelSignInOptions? signIn = null)
+    private readonly ZitadelGuardParts _parts;
+    internal ZitadelLoginGuard(ZitadelGuardParts parts, ZitadelSignInOptions? signIn = null)
     {
         // Only the login page of the hosted mode reads the sign-in options.
         if (signIn is not null && parts.LoginPath is null) throw ZitadelAuthException.Config("signIn");
@@ -132,10 +132,10 @@ public sealed class ZitadelLoginGuard : IZitadelGuard, IOwnedGuard
 /// <summary>Sends signed in users away from a page for signed out users.</summary>
 public sealed class ZitadelSignedOutGuard : IZitadelGuard, IOwnedGuard
 {
-    private readonly GuardParts _parts;
+    private readonly ZitadelGuardParts _parts;
     private readonly string _redirectTo;
 
-    internal ZitadelSignedOutGuard(GuardParts parts, string redirectTo = "/")
+    internal ZitadelSignedOutGuard(ZitadelGuardParts parts, string redirectTo = "/")
     {
         if (ZitadelAuthConfig.LocalPath(redirectTo) is null) throw ZitadelAuthException.Config("redirectTo");
         if (parts.Sessions is null) throw ZitadelAuthException.Config("sessionSource");
@@ -182,11 +182,11 @@ public sealed record ZitadelRejectOptions
 /// <summary>Refuses a request without a caller, without a redirect.</summary>
 public sealed class ZitadelRejectGuard : IZitadelGuard, IOwnedGuard
 {
-    private readonly GuardParts _parts;
+    private readonly ZitadelGuardParts _parts;
     private readonly ZitadelRejectOptions _options;
     private readonly IReadOnlyList<ZitadelPrincipalKind> _callers;
 
-    internal ZitadelRejectGuard(GuardParts parts, ZitadelRejectOptions? options = null)
+    internal ZitadelRejectGuard(ZitadelGuardParts parts, ZitadelRejectOptions? options = null)
     {
         _parts = parts;
         _options = options ?? new();
@@ -295,7 +295,7 @@ public sealed class ZitadelPermissionGuard : IZitadelGuard, IWrappingGuard
     private readonly ZitadelObjectRef? _object;
     private readonly ZitadelTeamId? _team;
 
-    internal ZitadelPermissionGuard(IZitadelGuard first, Permissions permissions, ZitadelSubject subject, ZitadelObjectRef? @object = null, ZitadelTeamId? team = null)
+    internal ZitadelPermissionGuard(IZitadelGuard first, ZitadelPermissions permissions, ZitadelSubject subject, ZitadelObjectRef? @object = null, ZitadelTeamId? team = null)
     {
         if (!permissions.CanAnswer(subject.Kind)) throw ZitadelAuthException.Config("decider");
         if (@object is not null && subject.Kind != "action") throw ZitadelAuthException.Config("object");
@@ -332,10 +332,10 @@ public sealed class ZitadelPermissionGuard : IZitadelGuard, IWrappingGuard
 /// <summary>Step up: the login must be strong or fresh enough.</summary>
 public sealed class ZitadelAssuranceGuard : IZitadelGuard, IWrappingGuard
 {
-    private readonly GuardParts _parts;
+    private readonly ZitadelGuardParts _parts;
     private readonly ZitadelAssurance _assurance;
 
-    internal ZitadelAssuranceGuard(IZitadelGuard first, GuardParts parts, ZitadelAssurance assurance)
+    internal ZitadelAssuranceGuard(IZitadelGuard first, ZitadelGuardParts parts, ZitadelAssurance assurance)
     {
         assurance.Check();
         First = first;
@@ -438,8 +438,8 @@ public sealed class ZitadelAllGuards : IZitadelGuard, IWrappingGuard
 /// <summary>Builds the guards of an application.</summary>
 public sealed class ZitadelGuards
 {
-    private readonly GuardParts _parts;
-    internal ZitadelGuards(GuardParts parts) => _parts = parts;
+    private readonly ZitadelGuardParts _parts;
+    internal ZitadelGuards(ZitadelGuardParts parts) => _parts = parts;
 
     public IZitadelGuard Login(ZitadelSignInOptions? signIn = null) => new ZitadelLoginGuard(_parts, signIn);
     public IZitadelGuard SignedOut(string redirectTo = "/") => new ZitadelSignedOutGuard(_parts, redirectTo);
