@@ -26,7 +26,6 @@ public actor ZitadelRequestState {
     }
 
     public func open(_ sessions: ZitadelSessions, _ request: ZitadelHttpRequest) async throws -> ZitadelOpenedSession {
-        // A request with a token is decided by the token alone, so no cookie is read or renewed.
         if carriesToken(request) { return ZitadelOpenedSession(session: nil) }
         if let found = opened[sessions.identity] { return found }
         if let failed = undecided[sessions.identity] { throw failed }
