@@ -1,9 +1,11 @@
 import threading
+from typing import Any
 
 import pytest
 from helpers import answer, code_of
 
 from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.internal.text import is_secure_url
 from zitadel_auth.metadata.metadata import ZitadelDiscovery, parse_server_metadata
 from zitadel_auth.port.port import create_services
 from zitadel_auth.port.transport import Request, Response
@@ -132,6 +134,31 @@ def test_AServerThatIsDownIsNotARefusal() -> None:
     assert code_of(lambda: discovery.discover(_ISSUER)) == "server_refused"
 
 
+@pytest.mark.parametrize(
+    ("host", "accepted"),
+    [
+        ("localhost", True),
+        ("127.0.0.1", True),
+        ("[::1]", True),
+        ("127.0.0.2", False),
+        ("app.localhost", False),
+    ],
+)
+def test_IsSecureUrlTakesHttpOnlyOnLoopback(host: str, accepted: bool) -> None:
+    assert is_secure_url(f"http://{host}/") is accepted
+
+
+@pytest.mark.parametrize(
+    ("document", "code"),
+    [
+        ({"issuer": _ISSUER, "token_endpoint": "http://evil.example"}, "server_refused"),
+        ("nope", "server_refused"),
+    ],
+)
+def test_ParseRefusesADocumentWithTheCode(document: Any, code: str) -> None:
+    assert code_of(lambda: parse_server_metadata(document, _ISSUER)) == code
+
+
 def test_ParseRefusals() -> None:
     for document in (None, [], {"issuer": "https://other"}, {"issuer": _ISSUER}):
         assert code_of(lambda d=document: parse_server_metadata(d, _ISSUER)) is not None
@@ -146,6 +173,21 @@ def test_DocumentRoundTrip() -> None:
 
 
 _OLD = "https://a.example"
+
+
+def test_DiscoverReadsTheCachedDocumentAsTheServerOne() -> None:
+    services = create_services(transport=lambda request, timeout: answer(_DOCUMENT))
+    first = ZitadelDiscovery(services).discover(_ISSUER)
+    down = create_services(transport=lambda request, timeout: Response(500), cache=services.cache)
+    assert ZitadelDiscovery(down).discover(_ISSUER) == first
+
+
+def test_DiscoverMapsANetworkFailureToServerUnavailable() -> None:
+    def transport(request: Request, timeout: float) -> Response:
+        raise OSError("offline")
+
+    discovery = ZitadelDiscovery(create_services(transport=transport))
+    assert code_of(lambda: discovery.discover(_ISSUER)) == "server_unavailable"
 
 
 class _Server:
