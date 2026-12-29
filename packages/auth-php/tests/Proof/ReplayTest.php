@@ -21,42 +21,42 @@ use Zitadel\Auth\Telemetry\ZitadelAttributes;
 
 final class ReplayTest extends TestCase
 {
-    #[DataProvider('replayGuardCases')]
-    public function testReplayGuard(\Closure $case): void
+    public function testAcceptsAValueOnceForEachKind(): void
     {
-        $case($this);
+        $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
+        self::assertTrue($guard->first('jti', 'a', 60));
+        self::assertFalse($guard->first('jti', 'a', 60));
+        self::assertTrue($guard->first('other', 'a', 60));
     }
 
-    /** @return iterable<string, array{\Closure}> */
-    public static function replayGuardCases(): iterable
+    public function testTheFirstUse(): void
     {
-        yield 'accepts a value once for each kind' => [static function (): void {
-            $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
-            self::assertTrue($guard->first('jti', 'a', 60));
-            self::assertFalse($guard->first('jti', 'a', 60));
-            self::assertTrue($guard->first('other', 'a', 60));
-        }];
-        yield 'the first use' => [static function (): void {
-            $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
-            self::assertTrue($guard->first('jti', 'a', 60));
-        }];
-        yield 'a second use' => [static function (): void {
-            $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
-            $guard->first('jti', 'a', 60);
-            self::assertFalse($guard->first('jti', 'a', 60));
-        }];
-        yield 'another kind is another value' => [static function (): void {
-            $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
-            $guard->first('jti', 'a', 60);
-            self::assertTrue($guard->first('other', 'a', 60));
-        }];
-        yield 'fails closed when the cache is full' => [static function (self $t): void {
-            $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
-            $guard->first('jti', 'a', 60);
-            $guard->first('other', 'a', 60);
-            $t->expectException(ZitadelStoreUnavailableException::class);
-            $guard->first('jti', 'b', 60);
-        }];
+        $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
+        self::assertTrue($guard->first('jti', 'a', 60));
+    }
+
+    public function testASecondUse(): void
+    {
+        $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
+        $guard->first('jti', 'a', 60);
+        self::assertFalse($guard->first('jti', 'a', 60));
+    }
+
+    public function testAnotherKindIsAnotherValue(): void
+    {
+        $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
+        $guard->first('jti', 'a', 60);
+        self::assertTrue($guard->first('other', 'a', 60));
+    }
+
+    public function testFailsClosedWhenTheCacheIsFull(): void
+    {
+        $guard = new ZitadelReplayGuard(new ZitadelMemoryCache(2));
+        $guard->first('jti', 'a', 60);
+        $guard->first('other', 'a', 60);
+        $this->expectException(ZitadelStoreUnavailableException::class);
+
+        $guard->first('jti', 'b', 60);
     }
 
     public function testRefusesANewValueOfAnOwnerAtTheLimit(): void
