@@ -179,7 +179,7 @@ mod reject_configuration {
     }
 
     #[tokio::test]
-    async fn challenges_for_a_bearer_token() {
+    async fn challenges_a_caller_without_a_verifier() {
         let response = serve(reject()).await;
         assert_eq!(response.status(), 401);
         assert_eq!(response.headers()["www-authenticate"], "Bearer");
