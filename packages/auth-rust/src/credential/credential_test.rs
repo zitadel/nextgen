@@ -116,6 +116,24 @@ mod signed_credential {
     }
 
     #[tokio::test]
+    async fn aud_is_the_issuer_of_the_request() {
+        let signer = ec_signer();
+        let key = signer.public_key().clone();
+        let credential =
+            ZitadelSignedCredential::new(signer).clock(Arc::new(ZitadelFixedClock::at(1000)));
+        let mut tenant = request();
+        tenant.issuer = "https://id.example.com/tenant".parse().unwrap();
+        tenant.endpoint = Url::parse("https://id.example.com/oauth/token").unwrap();
+        let done = authenticate(credential, tenant).await;
+        let jwt = ZitadelJwt::parse(field(&done, "client_assertion")[0]).unwrap();
+        let claims = jwt
+            .verify(&key, &crate::jose::ZitadelStandardAlgorithms::all())
+            .unwrap();
+        assert_eq!(claims.string("aud"), Some("https://id.example.com/tenant"));
+        assert_eq!(claims.string("sub"), Some("app"));
+    }
+
+    #[tokio::test]
     async fn lives_a_minute() {
         let (claims, _, _) = signed().await;
         assert_eq!(claims.number("exp"), Some(1060));

@@ -79,6 +79,11 @@ mod from_env_names_the_variable {
     use super::*;
 
     #[test]
+    fn a_missing_issuer() {
+        assert_eq!(field(read(&without("ZITADEL_ISSUER"))), "ZITADEL_ISSUER");
+    }
+
+    #[test]
     fn an_empty_issuer() {
         assert_eq!(field(read(&with("ZITADEL_ISSUER", ""))), "ZITADEL_ISSUER");
     }
@@ -215,6 +220,56 @@ mod validate_web_login {
     }
 
     #[test]
+    fn refuses_an_idle_time_of_zero() {
+        let web = ZitadelWebLogin::new(
+            "https://a.test/cb",
+            secrets(),
+            ZitadelLifetime::idle(Duration::ZERO),
+        );
+        assert_eq!(field(web), "lifetime.idle");
+    }
+
+    #[test]
+    fn refuses_an_http_redirect_address() {
+        let web = ZitadelWebLogin::new(
+            "http://app.example/cb",
+            secrets(),
+            ZitadelLifetime::idle(Duration::from_secs(1)),
+        );
+        assert_eq!(field(web), "redirect_url");
+    }
+
+    #[test]
+    fn refuses_a_redirect_address_with_a_fragment() {
+        let web = ZitadelWebLogin::new(
+            "https://app.example/cb#part",
+            secrets(),
+            ZitadelLifetime::idle(Duration::from_secs(1)),
+        );
+        assert_eq!(field(web), "redirect_url");
+    }
+
+    #[test]
+    fn refuses_a_redirect_address_ending_in_a_hash() {
+        let web = ZitadelWebLogin::new(
+            "https://app.example/cb#",
+            secrets(),
+            ZitadelLifetime::idle(Duration::from_secs(1)),
+        );
+        assert_eq!(field(web), "redirect_url");
+    }
+
+    #[test]
+    fn refuses_a_short_secret() {
+        let web = ZitadelWebLogin::new(
+            "https://a.test/cb",
+            [ZitadelSecret::new("short")],
+            ZitadelLifetime::idle(Duration::from_secs(1)),
+        );
+        assert_eq!(field(web), "secrets");
+    }
+
+    #[test]
     fn refuses_a_life_shorter_than_the_idle_time() {
         let backwards = ZitadelLifetime::idle(Duration::from_secs(2)).max(Duration::from_secs(1));
         let web = ZitadelWebLogin::new("https://a.test/cb", secrets(), backwards);
@@ -333,6 +388,13 @@ fn hosted_defaults() {
     assert_eq!(field(odd.check_hosted()), "flow_purpose");
     let away = hosted().default_return_to("//evil.test");
     assert_eq!(field(away.check_hosted()), "default_return_to");
+}
+
+#[test]
+fn hosted_needs_no_web_secret_with_a_redirect_address() {
+    let config =
+        hosted().redirect_url(Url::parse("https://app.example.com/auth/callback").unwrap());
+    config.check_hosted().unwrap();
 }
 
 #[test]

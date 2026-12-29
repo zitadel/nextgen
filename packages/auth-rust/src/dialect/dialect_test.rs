@@ -282,6 +282,13 @@ mod an_introspected_machine_is_not_a_user {
         let claims = json!({"sub": "1", "client_id": "ada", "username": "ada", "sid": "s"});
         assert_eq!(kind(claims), ZitadelPrincipalKind::User);
     }
+
+    #[test]
+    fn a_subject_with_a_session() {
+        let claims = json!({"sub": "job", "client_id": "job", "sid": "s",
+            "amr": ["pwd"], "auth_time": 1_700_000_000});
+        assert_eq!(kind(claims), ZitadelPrincipalKind::Service);
+    }
 }
 
 #[test]

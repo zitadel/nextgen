@@ -369,6 +369,40 @@ mod configuration {
     }
 
     #[tokio::test]
+    async fn makes_no_call_when_it_is_built() {
+        let clock = ZitadelFixedClock::at(1_000_000);
+        let issuer = ZitadelFakeIssuer::new(clock.clone());
+        let _auth = ZitadelAuth::builder(web_config())
+            .http_client(issuer.clone())
+            .clock(clock)
+            .build()
+            .unwrap();
+        assert_eq!(issuer.calls(), Vec::<String>::new());
+    }
+
+    #[tokio::test]
+    async fn reads_metadata_and_keys_when_asked() {
+        let clock = ZitadelFixedClock::at(1_000_000);
+        let issuer = ZitadelFakeIssuer::new(clock.clone());
+        let auth = ZitadelAuth::builder(web_config())
+            .http_client(issuer.clone())
+            .clock(clock)
+            .build()
+            .unwrap();
+        auth.ready().await.unwrap();
+        assert_eq!(
+            issuer.calls(),
+            ["/.well-known/openid-configuration", "/keys"]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_api_has_no_logout() {
+        let auth = ZitadelAuth::builder(api_config()).build().unwrap();
+        assert_eq!(code(auth.logout()), INVALID);
+    }
+
+    #[tokio::test]
     async fn an_api_refuses_by_default() {
         let auth = ZitadelAuth::builder(api_config()).build().unwrap();
         let layer = auth.default_guard().unwrap().into_layer();
@@ -704,4 +738,31 @@ async fn a_changed_keys_address_is_followed() {
     clock.advance(std::time::Duration::from_secs(31));
     assert_eq!(verify(rotated().await).await, None);
     assert_eq!(verify(current().await).await, Some("token_invalid"));
+}
+
+mod the_shared_routes {
+    use super::*;
+
+    #[tokio::test]
+    async fn answer_with_their_status() {
+        let cases = [
+            (Method::GET, "/auth/login", StatusCode::FOUND),
+            (Method::GET, "/auth/callback", StatusCode::BAD_REQUEST),
+            (Method::POST, "/auth/logout", StatusCode::SEE_OTHER),
+            (
+                Method::GET,
+                "/auth/logout/callback",
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                Method::POST,
+                "/auth/backchannel-logout",
+                StatusCode::BAD_REQUEST,
+            ),
+        ];
+        for (method, path, status) in cases {
+            let response = app(|b| b).call(method.clone(), path, &[]).await;
+            assert_eq!(response.status(), status, "{method} {path}");
+        }
+    }
 }

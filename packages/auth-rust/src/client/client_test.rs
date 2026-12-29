@@ -19,6 +19,8 @@ struct Network {
     ended: Arc<std::sync::atomic::AtomicBool>,
     /// The scopes of the discovery document.
     scopes: Arc<Mutex<Vec<String>>>,
+    /// The address that the MCP server publishes, when it is not `SERVER`.
+    published: Arc<Mutex<Option<String>>>,
 }
 
 #[async_trait]
@@ -40,7 +42,8 @@ impl ZitadelHttpClient for Network {
             }
             Some("mcp.test") if request.uri().path().starts_with(PROTECTED_PREFIX) => answer(
                 200,
-                json!({"resource": SERVER, "authorization_servers": [ZitadelFakeIssuer::ISSUER],
+                json!({"resource": self.published.lock().unwrap().clone().unwrap_or_else(|| SERVER.to_owned()),
+                    "authorization_servers": [ZitadelFakeIssuer::ISSUER],
                     "scopes_supported": *self.scopes.lock().unwrap()})
                 .to_string(),
             ),
@@ -65,6 +68,7 @@ fn setup(private: &[&str]) -> (Network, ZitadelAuth, ZitadelFixedClock) {
         issuer,
         ended: Arc::default(),
         scopes: Arc::default(),
+        published: Arc::default(),
     };
     let variables = [
         ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
@@ -287,6 +291,270 @@ mod connect_refuses_private_and_plain_addresses {
     }
 }
 
+mod the_login_request {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn client(auth: &ZitadelAuth) -> ZitadelMcpClient<Server> {
+        ZitadelMcpClient::with_client(auth, Server::default())
+            .app_client_servers(["https://mcp.test"])
+            .unwrap()
+            .redirect_url(CALLBACK.parse().unwrap())
+    }
+
+    #[tokio::test]
+    async fn asks_for_pkce_the_resource_and_the_scopes() {
+        let (network, auth, _) = setup(&["mcp.test", "issuer.test"]);
+        *network.scopes.lock().unwrap() = vec!["a".to_owned()];
+        let error = client(&auth).connect(SERVER, "u").await.err().unwrap();
+        let ZitadelAuthError::LoginRequired {
+            login_url: Some(login),
+            ..
+        } = error
+        else {
+            panic!("{error:?}");
+        };
+        let login = Url::parse(&login.to_string()).unwrap();
+        let query: HashMap<String, String> = login.query_pairs().into_owned().collect();
+        assert_eq!(query["resource"], SERVER);
+        assert_eq!(query["code_challenge_method"], "S256");
+        assert_eq!(query["scope"], "a");
+        assert_eq!(query["client_id"], "client");
+    }
+
+    #[tokio::test]
+    async fn refuses_an_answer_of_another_issuer() {
+        let (_, auth, _) = setup(&["mcp.test", "issuer.test"]);
+        let error = client(&auth).connect(SERVER, "u").await.err().unwrap();
+        let ZitadelAuthError::LoginRequired {
+            login_url: Some(login),
+            ..
+        } = error
+        else {
+            panic!("{error:?}");
+        };
+        let login = Url::parse(&login.to_string()).unwrap();
+        let state = login
+            .query_pairs()
+            .find(|(name, _)| name == "state")
+            .unwrap()
+            .1
+            .into_owned();
+        let uri = format!("{CALLBACK}?code=c&iss=https%3A%2F%2Fevil.example&state={state}");
+        let callback = http::Request::get(uri).body(()).unwrap().into_parts().0;
+        let error = client(&auth).finish(&callback, "u").await.err().unwrap();
+        assert!(
+            matches!(error, ZitadelAuthError::IssuerMismatch),
+            "{error:?}"
+        );
+    }
+}
+
+mod the_published_address {
+    use super::*;
+
+    async fn refused_when_published(published: &str) -> ZitadelAuthError {
+        let (network, auth, _) = setup(&["mcp.test", "issuer.test"]);
+        *network.published.lock().unwrap() = Some(published.to_owned());
+        let client = ZitadelMcpClient::with_client(&auth, Server::default())
+            .app_client_servers(["https://mcp.test"])
+            .unwrap()
+            .redirect_url(CALLBACK.parse().unwrap());
+        client.connect(SERVER, "u").await.err().unwrap()
+    }
+
+    #[tokio::test]
+    async fn refuses_another_port() {
+        let error = refused_when_published("https://mcp.test:8443/mcp").await;
+        assert!(
+            matches!(error, ZitadelAuthError::ServerRefused { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn refuses_a_non_address() {
+        let error = refused_when_published("not an address").await;
+        assert!(
+            matches!(error, ZitadelAuthError::ServerRefused { .. }),
+            "{error:?}"
+        );
+    }
+}
+
+mod a_job_cannot_log_in {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_missing_scope_is_permission_missing() {
+        let (_, auth, _) = setup(&["mcp.test", "issuer.test"]);
+        let server = Server::default();
+        *server.mood.lock().unwrap() = Mood::MissingScope;
+        let client = ZitadelMcpClient::with_client(&auth, server)
+            .app_client_servers(["https://mcp.test"])
+            .unwrap()
+            .redirect_url(CALLBACK.parse().unwrap());
+        let transport = client
+            .connect_service(&SERVER.parse().unwrap())
+            .await
+            .unwrap();
+        let message = serde_json::from_value(
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "x"}}),
+        )
+        .unwrap();
+        let answer = transport
+            .post_message(SERVER.into(), message, None, None, Headers::new())
+            .await;
+        let Err(StreamableHttpError::Client(ZitadelMcpClientError::Auth(error))) = answer else {
+            panic!("the call was not refused");
+        };
+        assert_eq!(error.code().as_str(), "permission_missing");
+    }
+}
+
+mod guard_before_connect {
+    use super::*;
+    use crate::testkit::ZitadelScriptedTransport;
+
+    fn guard(transport: &ZitadelScriptedTransport) -> Guard {
+        Guard {
+            inner: Arc::new(transport.clone()),
+            allowed: Arc::from(Vec::<String>::new()),
+            resolve: true,
+        }
+    }
+
+    #[tokio::test]
+    async fn gives_the_pinned_address_of_a_public_literal() {
+        let transport = ZitadelScriptedTransport::default();
+        let url = Url::parse("https://93.184.216.34/x").unwrap();
+        let pinned = guard(&transport).check(&url).await.unwrap();
+        assert_eq!(pinned, Some("93.184.216.34".parse().unwrap()));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_name_that_answers_privately_and_sends_nothing() {
+        let transport = ZitadelScriptedTransport::default();
+        let request = http::Request::get("https://localhost/token")
+            .body(Bytes::new())
+            .unwrap();
+        let error = guard(&transport).send(request).await.unwrap_err();
+        assert!(
+            matches!(error, ZitadelAuthError::ServerRefused { .. }),
+            "{error:?}"
+        );
+        assert_eq!(transport.requests(), Vec::new());
+    }
+}
+
+#[cfg(feature = "reqwest")]
+mod loopback_answers {
+    use super::*;
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    /// Answers each connection with the raw reply to its method, path and body.
+    async fn loopback(reply: fn(&str, &str, &[u8]) -> String) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut raw = Vec::new();
+                let mut chunk = [0_u8; 1024];
+                let head = loop {
+                    if let Some(at) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                        break at + 4;
+                    }
+                    let read = socket.read(&mut chunk).await.unwrap_or(0);
+                    if read == 0 {
+                        break raw.len();
+                    }
+                    raw.extend_from_slice(&chunk[..read]);
+                };
+                let text = String::from_utf8_lossy(&raw[..head]).into_owned();
+                let length: usize = text
+                    .lines()
+                    .find_map(|line| {
+                        let (name, value) = line.split_once(':')?;
+                        name.eq_ignore_ascii_case("content-length")
+                            .then(|| value.trim().parse().ok())?
+                    })
+                    .unwrap_or(0);
+                while raw.len() < head + length {
+                    let read = socket.read(&mut chunk).await.unwrap_or(0);
+                    if read == 0 {
+                        break;
+                    }
+                    raw.extend_from_slice(&chunk[..read]);
+                }
+                let mut line = text.lines().next().unwrap_or_default().split(' ');
+                let method = line.next().unwrap_or_default().to_owned();
+                let path = line.next().unwrap_or_default().to_owned();
+                let body = &raw[head..(head + length).min(raw.len())];
+                let answer = reply(&method, &path, body);
+                let _ = socket.write_all(answer.as_bytes()).await;
+            }
+        });
+        address
+    }
+
+    fn guarded(address: &str) -> (Guard, String) {
+        let allowed: Arc<[String]> = Arc::from(vec!["127.0.0.1".to_owned()]);
+        let inner = crate::port::ZitadelReqwestClient::from_client(
+            guarded_reqwest(Arc::clone(&allowed)).unwrap(),
+        );
+        let guard = Guard {
+            inner: Arc::new(inner),
+            allowed,
+            resolve: false,
+        };
+        (guard, format!("{address}/x"))
+    }
+
+    #[tokio::test]
+    async fn sends_the_body_and_gives_the_answer() {
+        let address = loopback(|method, _, body| {
+            let text = format!("{method} {}", String::from_utf8_lossy(body));
+            format!(
+                "HTTP/1.1 200 OK\r\nset-cookie: a=1\r\nset-cookie: b=2\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{text}",
+                text.len()
+            )
+        })
+        .await;
+        let (guard, url) = guarded(&address);
+        let request = http::Request::post(url)
+            .body(Bytes::from_static(b"hello"))
+            .unwrap();
+        let answer = guard.send(request).await.unwrap();
+        let cookies: Vec<&str> = answer
+            .headers()
+            .get_all(http::header::SET_COOKIE)
+            .iter()
+            .map(|value| value.to_str().unwrap())
+            .collect();
+        assert_eq!(cookies, ["a=1", "b=2"]);
+        assert_eq!(answer.body().as_ref(), b"POST hello");
+    }
+
+    #[tokio::test]
+    async fn gives_no_body_where_there_is_none_and_follows_no_redirect() {
+        let address = loopback(|_, path, _| match path {
+            "/empty" => "HTTP/1.1 204 No Content\r\nconnection: close\r\n\r\n".to_owned(),
+            "/moved" => "HTTP/1.1 302 Found\r\nlocation: /x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_owned(),
+            _ => "HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok".to_owned(),
+        })
+        .await;
+        let (guard, _) = guarded(&address);
+        let empty = http::Request::get(format!("{address}/empty"))
+            .body(Bytes::new())
+            .unwrap();
+        assert!(guard.send(empty).await.unwrap().body().is_empty());
+        let moved = http::Request::get(format!("{address}/moved"))
+            .body(Bytes::new())
+            .unwrap();
+        assert_eq!(guard.send(moved).await.unwrap().status(), 302);
+    }
+}
+
 mod only_public_addresses_are_dialed {
     use super::*;
 
@@ -296,6 +564,7 @@ mod only_public_addresses_are_dialed {
                 issuer: ZitadelFakeIssuer::new(ZitadelFixedClock::at(0)),
                 ended: Arc::default(),
                 scopes: Arc::default(),
+                published: Arc::default(),
             }),
             allowed: vec!["mcp.test".to_owned()].into(),
             resolve: false,

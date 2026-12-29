@@ -166,6 +166,18 @@ mod reject_configuration {
         refuses_the_callers(Vec::new());
     }
 
+    #[test]
+    fn an_expectation_without_audiences() {
+        let refused = crate::dialect::ZitadelExpectation::new(
+            "https://i.example".parse().unwrap(),
+            Vec::new(),
+        );
+        assert_eq!(
+            refused.err().map(|e| e.code()),
+            Some(ZitadelErrorCode::ConfigInvalid)
+        );
+    }
+
     #[tokio::test]
     async fn challenges_for_a_bearer_token() {
         let response = serve(reject()).await;
@@ -248,6 +260,29 @@ async fn cookies_are_secure_except_on_the_own_machine() {
     }
 }
 
+#[tokio::test]
+async fn cookies_with_the_attribute_get_it_once() {
+    let marked = from_fn(|_| async {
+        ZitadelGuardResult::Proceed(ZitadelProceed {
+            cookies: vec![HeaderValue::from_static("a=1; Path=/; Secure")],
+            ..ZitadelProceed::default()
+        })
+    });
+    let request = http::Request::get("/")
+        .header(http::header::HOST, "app.example.com")
+        .body(ZitadelBody::empty())
+        .unwrap();
+    let mut service = marked.into_layer().layer(Passed);
+    let response = service.call(request).await.unwrap();
+    let cookies: Vec<&str> = response
+        .headers()
+        .get_all(http::header::SET_COOKIE)
+        .iter()
+        .map(|value| value.to_str().unwrap())
+        .collect();
+    assert_eq!(cookies, ["a=1; Path=/; Secure"]);
+}
+
 #[derive(Clone, Default)]
 struct Lines(Arc<std::sync::Mutex<Vec<String>>>);
 
@@ -292,5 +327,22 @@ mod refusal_log {
         assert_eq!(written.len(), 1, "{written:?}");
         assert!(written[0].contains("permission_missing"), "{written:?}");
         assert!(written[0].contains("403"), "{written:?}");
+    }
+
+    #[tokio::test]
+    async fn a_refusal_writes_no_token() {
+        let lines = Lines::default();
+        let _second = tracing::Dispatch::new(Lines::default());
+        let subscriber = tracing::subscriber::set_default(lines.clone());
+        let request = http::Request::get("/")
+            .header(http::header::AUTHORIZATION, "Bearer secret-token")
+            .body(ZitadelBody::empty())
+            .unwrap();
+        let mut service = reject().into_layer().layer(Passed);
+        service.call(request).await.unwrap();
+        drop(subscriber);
+        let written = lines.0.lock().unwrap().clone();
+        assert_eq!(written.len(), 1, "{written:?}");
+        assert!(!written[0].contains("secret-token"), "{written:?}");
     }
 }

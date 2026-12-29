@@ -47,6 +47,55 @@ mod client_document {
     }
 
     #[test]
+    fn refuses_a_post_with_405() {
+        let document = ZitadelClientDocument::new(
+            Url::parse("https://a.example.com/oauth/client.json").unwrap(),
+            info(),
+        )
+        .unwrap();
+        assert_eq!(document.response(&http::Method::POST).status(), 405);
+    }
+
+    #[test]
+    fn lists_the_public_key_of_the_signer() {
+        let signer = crate::testkit::ec_signer();
+        let alg = json!(signer.public_key().algorithm());
+        let services = crate::testkit::services(
+            crate::testkit::ZitadelScriptedTransport::default(),
+            crate::testkit::ZitadelFixedClock::at(0),
+        );
+        let document = ZitadelClientDocument::new(
+            Url::parse("https://a.example.com/oauth/client.json").unwrap(),
+            info(),
+        )
+        .unwrap()
+        .signer(signer, services);
+        assert_eq!(
+            document.document["token_endpoint_auth_method"],
+            "private_key_jwt"
+        );
+        let key = &document.document["jwks"]["keys"][0];
+        assert_eq!(key["use"], "sig");
+        assert_eq!(key["alg"], alg);
+    }
+
+    #[tokio::test]
+    async fn does_not_apply_without_document_support() {
+        let issuer: ZitadelIssuer = "https://login.example.com".parse().unwrap();
+        let server = ZitadelServerMetadata::new(
+            &issuer,
+            Url::parse("https://login.example.com/token").unwrap(),
+            Url::parse("https://login.example.com/keys").unwrap(),
+        );
+        let document = ZitadelClientDocument::new(
+            Url::parse("https://a.example.com/oauth/client.json").unwrap(),
+            info(),
+        )
+        .unwrap();
+        assert!(document.client(&server).await.unwrap().is_none());
+    }
+
+    #[test]
     fn the_document_is_served_with_its_address_as_client_id() {
         let address = "https://a.example.com/oauth/client.json";
         let document = ZitadelClientDocument::new(Url::parse(address).unwrap(), info())

@@ -155,6 +155,32 @@ mod pkce_step {
     }
 
     #[tokio::test]
+    async fn sends_the_s256_challenge_of_the_verifier() {
+        let step = ZitadelPkceStep::new("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+        let prepared = step.prepare(request()).await.unwrap();
+        assert_eq!(
+            prepared.get("code_challenge"),
+            Some("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        );
+    }
+
+    #[tokio::test]
+    async fn never_sends_the_verifier() {
+        let step = ZitadelPkceStep::new("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+        let prepared = step.prepare(request()).await.unwrap();
+        let sent: String = prepared
+            .parameters
+            .iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect::<Vec<_>>()
+            .join("&");
+        assert!(
+            !sent.contains("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+            "{sent}"
+        );
+    }
+
+    #[tokio::test]
     async fn refuses_an_answer_without_a_verifier() {
         let result = ZitadelPkceStep::new("").accept(answer(&[])).await;
         assert!(matches!(result, Err(ZitadelAuthError::CallbackInvalid)));
@@ -270,11 +296,38 @@ mod assurance_met {
     }
 
     #[test]
+    fn by_a_named_acr() {
+        let named = ZitadelAssurance::new().acr(["gold"]);
+        let login: ZitadelClaims = serde_json::from_value(json!({"acr": "gold"})).unwrap();
+        assert!(named.check(&login, &["mfa".to_owned()], NOW).is_ok());
+    }
+
+    #[test]
+    fn not_without_any_claim() {
+        let named = ZitadelAssurance::new().acr(["gold"]);
+        let login: ZitadelClaims = serde_json::from_value(json!({})).unwrap();
+        assert!(named.check(&login, &["mfa".to_owned()], NOW).is_err());
+    }
+
+    #[test]
     fn not_by_another_named_acr() {
         let named = ZitadelAssurance::new().acr(["x"]);
         let other: ZitadelClaims = serde_json::from_value(json!({"acr": "y"})).unwrap();
         assert!(named.check(&other, &["mfa".to_owned()], NOW).is_err());
     }
+}
+
+#[test]
+fn assurance_reads_back_every_member() {
+    let assurance = ZitadelAssurance::new()
+        .mfa()
+        .max_age(Duration::from_secs(300))
+        .acr(["a"]);
+    let raw = serde_json::to_string(&assurance).unwrap();
+    let back: ZitadelAssurance = serde_json::from_str(&raw).unwrap();
+    assert!(back.mfa);
+    assert_eq!(back.max_age_seconds, Some(300));
+    assert_eq!(back.acr, ["a"]);
 }
 
 #[test]
