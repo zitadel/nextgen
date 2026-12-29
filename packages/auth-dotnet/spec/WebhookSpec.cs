@@ -18,20 +18,32 @@ public class WebhookSpec
     }
 
     [Fact]
-    public async Task ASignedCallOfTheServerIsAccepted()
-    {
-        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(App.Seal));
-        Assert.Equal(Body, Encoding.UTF8.GetString(await verifier.VerifyAsync(Call(DateTimeOffset.UtcNow))));
-    }
-
-    [Fact]
-    public async Task ACallThatIsUnsignedOldChangedOrRepeatedIsRefused()
+    public async Task AcceptsASignedCallOnce()
     {
         var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(App.Seal), replay: new ZitadelReplayGuard(new ZitadelMemoryCache()));
         var now = DateTimeOffset.UtcNow;
-        foreach (var bad in new[] { Call(null), Call(now.AddHours(-1)), Call(now, Body + " ") })
-            await Assert.ThrowsAsync<ZitadelAuthException>(() => verifier.VerifyAsync(bad));
-        await verifier.VerifyAsync(Call(now));
+        Assert.Equal(Body, Encoding.UTF8.GetString(await verifier.VerifyAsync(Call(now))));
         await Assert.ThrowsAsync<ZitadelAuthException>(() => verifier.VerifyAsync(Call(now)));
+    }
+
+    [Fact]
+    public async Task RefusesABodyThatWasChanged()
+    {
+        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(App.Seal));
+        await Assert.ThrowsAsync<ZitadelAuthException>(() => verifier.VerifyAsync(Call(DateTimeOffset.UtcNow, Body + " ")));
+    }
+
+    [Fact]
+    public async Task RefusesAnOldCall()
+    {
+        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(App.Seal));
+        await Assert.ThrowsAsync<ZitadelAuthException>(() => verifier.VerifyAsync(Call(DateTimeOffset.UtcNow.AddHours(-1))));
+    }
+
+    [Fact]
+    public async Task RefusesACallWithoutASignature()
+    {
+        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.From(App.Seal));
+        await Assert.ThrowsAsync<ZitadelAuthException>(() => verifier.VerifyAsync(Call(null)));
     }
 }
