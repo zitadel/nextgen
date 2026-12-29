@@ -83,34 +83,93 @@ class WebhookTest {
     }
 
     @Test
-    void verify() {
+    void returnsTheSignedBody() {
         var verifier = verifier(new ZitadelWebhookVerifier.Options(null, 20, null, replay(), null));
         assertEquals("{\"a\":1}", new String(verifier.verify(call("signing", "{\"a\":1}", 1000))));
+    }
+
+    @Test
+    void refusesACall() {
+        var verifier = verifier(new ZitadelWebhookVerifier.Options(null, 20, null, replay(), null));
         var missing = ZitadelHttpRequest.of("POST", "https://app.example.com/hook").withBody("{}");
-        for (var request : List.of(call("signing", "{\"a\":1}", 1000), call("other", "{}", 1000),
-                call("signing", "{}", -2600), call("signing", "{\"a\":2}", 1000).withBody("{\"a\":3}"), missing,
-                call("signing", "{\"a\":\"" + "x".repeat(30) + "\"}", 1000), call("signing", "nonsense", 1000))) {
+        for (var request : List.of(call("other", "{}", 1000), call("signing", "{}", -2600),
+                call("signing", "{}", 1301), call("signing", "{\"a\":2}", 1000).withBody("{\"a\":3}"), missing,
+                call("signing", "{\"a\":\"" + "x".repeat(30) + "\"}", 1000), call("signing", "nonsense", 1000),
+                call("signing", "a.b.c.d.e", 1000))) {
             refused(verifier, request);
         }
+    }
+
+    @Test
+    void refusesANullSecret() {
         assertThrows(ZitadelAuthException.class, () -> new ZitadelWebhookVerifier(null, clock));
     }
 
     @Test
-    void aRepeatedCallIsRefusedWithoutAConfiguredGuard() {
+    void passesWhenOneOfManySignaturesMatches() {
+        var verifier = verifier(new ZitadelWebhookVerifier.Options(null, null, null, replay(), null));
+        assertEquals("{}", new String(verifier.verify(call("signing", "{}", 1000))));
+    }
+
+    @Test
+    void isRefusedWhenNoneOfManySignaturesMatches() {
+        var verifier = verifier(new ZitadelWebhookVerifier.Options(null, null, null, replay(), null));
+        refused(verifier, call("other", "{}", 1000));
+    }
+
+    @Test
+    void refusesABodyThatIsNotEncrypted() {
+        var verifier = verifier(new ZitadelWebhookVerifier.Options(null, null, token -> "", null, id -> List.of()));
+        refused(verifier, call("signing", "{\"a\":1}", 1000));
+    }
+
+    @Test
+    void refusesARepeatedCallAndOneWithoutASignature() {
+        var verifier = verifier(new ZitadelWebhookVerifier.Options(null, null, null, replay(), null));
+        verifier.verify(call("signing", "1", 1000));
+        refused(verifier, call("signing", "1", 1000));
+        refused(verifier, ZitadelHttpRequest.of("POST", "https://app.example.com/hook").withBody("a"));
+    }
+
+    @Test
+    void isRefused() {
+        var key = "k".repeat(32);
+        var verifier = new ZitadelWebhookVerifier(ZitadelSecret.of(key), new ZitadelFixedClock(1000));
+        refused(verifier, call(key, "plain", 1000));
+    }
+
+    @Test
+    void refusesAWrongOption() {
+        assertEquals("tolerance", assertThrows(ZitadelAuthException.class,
+                () -> new ZitadelWebhookVerifier(KEY, clock, new ZitadelWebhookVerifier.Options(0L, null, null, null,
+                        null))).field());
+        assertEquals("bodyLimit", assertThrows(ZitadelAuthException.class,
+                () -> new ZitadelWebhookVerifier(KEY, clock, new ZitadelWebhookVerifier.Options(null, 0, null, null,
+                        null))).field());
+        assertEquals("decrypter", assertThrows(ZitadelAuthException.class,
+                () -> new ZitadelWebhookVerifier(KEY, clock, new ZitadelWebhookVerifier.Options(null, null,
+                        token -> "", null, null))).field());
+        assertEquals("decrypter", assertThrows(ZitadelAuthException.class,
+                () -> new ZitadelWebhookVerifier(KEY, clock, new ZitadelWebhookVerifier.Options(null, null, null,
+                        null, id -> List.of()))).field());
+    }
+
+    @Test
+    void refusesARepeatedCallWithoutAConfiguredGuard() {
         var verifier = verifier(ZitadelWebhookVerifier.Options.defaults());
         verifier.verify(call("signing", "{}", 1000));
         refused(verifier, call("signing", "{}", 1000));
     }
 
     @Test
-    void aRepeatedCallIsAcceptedWhenTheGuardIsOff() {
+    void acceptsARepeatedCallWhenTheGuardIsOff() {
         var verifier = verifier(new ZitadelWebhookVerifier.Options(null, null, null, null, null, false));
         verifier.verify(call("signing", "{}", 1000));
         assertEquals("{}", new String(verifier.verify(call("signing", "{}", 1000))));
     }
 
     @Test
-    void aChangedHeaderIsStillAReplay() {
+    void isRefusedWhenTheHeaderHasOneMoreSignature() {
         var verifier = verifier(new ZitadelWebhookVerifier.Options(null, null, null, replay(), null));
         verifier.verify(call("signing", "{}", 1000));
         var again = call("signing", "{}", 1000);
@@ -122,7 +181,7 @@ class WebhookTest {
     }
 
     @Test
-    void encryptedBody() {
+    void opensAnEncryptedBodyOnlyWithAGoodSignatureInside() {
         var signer = TestKeys.signer();
         var inner = new ZitadelJwt().sign(Map.of("user", "ada"), signer);
         record Case(String inner, String body, boolean ok) {
@@ -163,7 +222,7 @@ class WebhookTest {
     }
 
     @Test
-    void aReplayAtTheLastMomentIsRefused() {
+    void isRefusedAtTheLastMomentOfItsWindow() {
         var verifier = verifier(new ZitadelWebhookVerifier.Options(60L, null, null, replay(), null));
         verifier.verify(call("signing", "{}", 1060));
         clock.advance(java.time.Duration.ofMinutes(2));
