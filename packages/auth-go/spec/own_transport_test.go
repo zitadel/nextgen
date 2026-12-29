@@ -18,7 +18,7 @@ func (c counting) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-func TestEveryCallUsesTheTransportOfTheApplication(t *testing.T) {
+func TestCarriesEveryCallToTheServer(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
 	a := newApp(t, "zitadel", auth.WithHTTPClient(&http.Client{Transport: counting{&calls}}))
