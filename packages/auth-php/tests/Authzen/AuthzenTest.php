@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Zitadel\Auth\Tests\AuthZen;
+namespace Zitadel\Auth\Tests\Authzen;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
-use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
-use Zitadel\Auth\AuthZen\ZitadelEntity;
-use Zitadel\Auth\AuthZen\ZitadelEvaluation;
-use Zitadel\Auth\AuthZen\ZitadelIdEncoding;
+use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Authzen\ZitadelEntity;
+use Zitadel\Auth\Authzen\ZitadelEvaluation;
+use Zitadel\Auth\Authzen\ZitadelIdEncoding;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;

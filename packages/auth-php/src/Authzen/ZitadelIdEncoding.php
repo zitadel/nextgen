@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Zitadel\Auth\AuthZen;
+namespace Zitadel\Auth\Authzen;
 
 /**
  * How types and IDs are written. ZITADEL takes them as they are; an OpenFGA server does not.

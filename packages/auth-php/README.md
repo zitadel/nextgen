@@ -221,7 +221,7 @@ The login can run in the Zitadel web components on your own page, with no OIDC c
 Roles and scopes come from the token. Other questions go to a decider, and every failure means no. See [docs/permission.md](docs/permission.md).
 
 ```php
-use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Permission\ZitadelAction;

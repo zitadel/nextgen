@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Internal;
 
 use PHPUnit\Framework\TestCase;
-use Zitadel\Auth\AuthZen\ZitadelCelSubset;
+use Zitadel\Auth\Authzen\ZitadelCelSubset;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
@@ -168,7 +168,7 @@ final class CoazQuestionsTest extends TestCase
     /**
      * @param array<array-key, mixed> $meta
      * @param array<array-key, mixed> $params
-     * @return list<\Zitadel\Auth\AuthZen\ZitadelEvaluation>|null
+     * @return list<\Zitadel\Auth\Authzen\ZitadelEvaluation>|null
      */
     private function build(array $meta, string $method, array $params): ?array
     {
