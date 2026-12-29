@@ -3,14 +3,14 @@ import Testing
 import ZitadelAuth
 
 private struct Counting: ZitadelCache {
-    let reads = Locked(0)
+    let writes = Locked(0)
     let cache: ZitadelMemoryCache
 
     func get(_ key: String) async throws -> String? {
-        reads.change { $0 += 1 }
-        return await cache.get(key)
+        await cache.get(key)
     }
     func put(_ key: String, _ value: String, lifeSeconds: Int) async throws {
+        writes.change { $0 += 1 }
         try await cache.put(key, value, lifeSeconds: lifeSeconds)
     }
     func addIfAbsent(_ key: String, lifeSeconds: Int) async throws -> Bool {
@@ -23,17 +23,44 @@ private struct Counting: ZitadelCache {
     }
 }
 
+private struct Recording: ZitadelLoginHook {
+    let seen: Locked<[String]>
+
+    func afterLogin(_ session: ZitadelUserSession) async throws -> ZitadelUserSession {
+        seen.change { $0.append(session.userId.value) }
+        return session
+    }
+}
+
+private struct Refusing: ZitadelLoginHook {
+    func afterLogin(_ session: ZitadelUserSession) async throws -> ZitadelUserSession {
+        throw ZitadelAuthError(.loginRefused)
+    }
+}
+
 private final class Closed: ZitadelGuardInterface {
     func decide(_ request: ZitadelHttpRequest, context: ZitadelGuardContext) async -> ZitadelGuardResult {
         .refuse(ZitadelRefuse(status: 418, code: .permissionMissing))
     }
 }
 
-@Test private func TheCacheOfTheApplicationIsUsed() async throws {
+@Test("uses the cache and the login hook of the application")
+private func UsesTheCacheAndTheLoginHookOfTheApplication() async throws {
     let cache = Counting(cache: try ZitadelMemoryCache())
-    let app = try await App.start(options: ZitadelAuthOptions(services: ZitadelServices(cache: cache)))
-    try await app.auth.ready()
-    #expect(cache.reads.value > 0)
+    let hook = Recording(seen: Locked([]))
+    let options = ZitadelAuthOptions(services: ZitadelServices(cache: cache), loginHooks: [hook])
+    let app = try await App.start(options: options)
+    try app.protect()
+    _ = try await app.get("/orders")
+    #expect(hook.seen.value.contains("ada"))
+    #expect(cache.writes.value > 0)
+}
+
+@Test("ends a login that the hook refuses") private func EndsALoginThatTheHookRefuses() async throws {
+    let app = try await App.start(options: ZitadelAuthOptions(loginHooks: [Refusing()]))
+    try app.protect()
+    #expect(try await app.get("/orders").status == 403)
+    #expect(!app.jar.header.contains("session"))
 }
 
 @Test private func AGuardOfTheApplicationWorksLikeABuiltInOne() async throws {

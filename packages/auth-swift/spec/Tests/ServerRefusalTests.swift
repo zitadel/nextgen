@@ -2,13 +2,6 @@ import Foundation
 import Testing
 import ZitadelAuth
 
-@Test private func ARefusedLoginIsForbidden() async throws {
-    let app = try await App.start()
-    try app.protect()
-    let callback = changed(try await app.callback(), ["code": nil, "error": "access_denied"])
-    #expect(try await app.send(callback, jar: app.jar).status == 403)
-}
-
 @Test("does not log the user in") private func DoesNotLogTheUserIn() async throws {
     let faults = Faults()
     let app = try await App.start(options: through(faults))

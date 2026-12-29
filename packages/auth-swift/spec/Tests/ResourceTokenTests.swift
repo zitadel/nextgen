@@ -31,20 +31,19 @@ private func billed(_ issuer: String, _ resource: String) async throws -> (Fault
     return (faults, try await app.get("/start").text)
 }
 
-@Test private func ALoginGetsATokenForAnotherAPIOnce() async throws {
+@Test("is added to the session") private func IsAddedToTheSession() async throws {
     let (faults, body) = try await billed("plain", billing)
     #expect(body == "token")
     #expect(faults.state.value.renewals == 1)
 }
 
-@Test private func ATokenForAnAPIThatTheLoginDidNotAskForIsRefused() async throws {
+@Test("is refused for an API that the login did not ask for") private func IsRefusedForAnAPIThatTheLoginDidNotAskFor() async throws {
     let (faults, body) = try await billed("plain", "https://payroll.example.com")
     #expect(body == "config_invalid")
     #expect(faults.state.value.renewals == 0)
 }
 
-@Test private func ATokenWithAnotherAudienceIsRefused() async throws {
-    // This issuer of the mock server names only the orders API in "aud".
+@Test("is refused when the new token does not name the API") private func IsRefusedWhenTheNewTokenDoesNotNameTheAPI() async throws {
     #expect(try await billed("zitadel", billing).1 == "token_invalid")
 }
 

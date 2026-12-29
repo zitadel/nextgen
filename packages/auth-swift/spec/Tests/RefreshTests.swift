@@ -25,7 +25,7 @@ private func expiringOn(_ clock: ZitadelFixedClock) async throws -> (App, Faults
     return (app, faults)
 }
 
-@Test private func ARefusedRenewalOfAnExpiredTokenAsksToTryAgain() async throws {
+@Test("asks to try again in the minute after a refused token expired") private func AsksToTryAgainInTheMinuteAfterARefusedTokenExpired() async throws {
     let clock = ZitadelFixedClock(Date())
     let (app, faults) = try await expiringOn(clock)
     faults.state.change { $0.refuse = true }
@@ -33,7 +33,7 @@ private func expiringOn(_ clock: ZitadelFixedClock) async throws -> (App, Faults
     #expect(try await again(app) == 503)
 }
 
-@Test private func ARefusedRenewalEndsACookieSessionAMinuteAfterItsTokenExpired() async throws {
+@Test("ends a cookie session that cannot be renewed a minute after its token expired") private func EndsACookieSessionThatCannotBeRenewedAMinuteAfterItsTokenExpired() async throws {
     let clock = ZitadelFixedClock(Date())
     let (app, faults) = try await expiringOn(clock)
     faults.state.change { $0.refuse = true }
@@ -41,7 +41,7 @@ private func expiringOn(_ clock: ZitadelFixedClock) async throws -> (App, Faults
     #expect(try await again(app) == 302)
 }
 
-@Test private func RequestsAtTheSameTimeRenewOnce() async throws {
+@Test("renews once for parallel requests") private func RenewsOnceForParallelRequests() async throws {
     let (app, faults) = try await expiring()
     faults.state.change { $0.renewals = 0 }
     let statuses = try await withThrowingTaskGroup(of: Int.self) { group in
@@ -52,16 +52,41 @@ private func expiringOn(_ clock: ZitadelFixedClock) async throws -> (App, Faults
     #expect(faults.state.value.renewals == 1)
 }
 
-@Test private func ARefusedRenewalKeepsACookieSessionWhileItsTokenLasts() async throws {
+@Test("keeps a cookie session while its refused token still lasts") private func KeepsACookieSessionWhileItsRefusedTokenStillLasts() async throws {
     let (app, faults) = try await expiring()
     faults.state.change { $0.refuse = true }
     #expect(try await again(app) == 200)
 }
 
-@Test private func AServerOutageKeepsTheSession() async throws {
+@Test("keeps the session when the server cannot be reached") private func KeepsTheSessionWhenTheServerCannotBeReached() async throws {
     let (app, faults) = try await expiring()
     faults.state.change { $0.down = true }
     #expect(try await again(app) == 200)
     faults.state.change { $0.down = false }
     #expect(try await app.get("/orders").text == "ada")
+}
+
+@Test("renews a token that is due") private func RenewsATokenThatIsDue() async throws {
+    let (app, _) = try await expiring()
+    let before = app.jar.header
+    #expect(try await app.send("/orders", jar: app.jar).status == 200)
+    #expect(app.jar.header != before)
+}
+
+@Test("keeps a token that is not due") private func KeepsATokenThatIsNotDue() async throws {
+    let app = try await App.start()
+    try app.protect()
+    _ = try await app.get("/orders")
+    let before = app.jar.header
+    #expect(try await app.send("/orders", jar: app.jar).status == 200)
+    #expect(app.jar.header == before)
+}
+
+@Test("answers 503 during an outage after the token expired") private func Answers503DuringAnOutageAfterTheTokenExpired() async throws {
+    let clock = ZitadelFixedClock(Date())
+    let (app, faults) = try await expiringOn(clock)
+    clock.advance(21)
+    faults.state.change { $0.down = true }
+    #expect(try await app.send("/orders", jar: app.jar).status == 503)
+    #expect(app.jar.header.contains("session"))
 }

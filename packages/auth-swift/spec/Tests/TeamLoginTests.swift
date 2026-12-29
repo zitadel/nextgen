@@ -12,6 +12,17 @@ private func scope(_ options: ZitadelLoginStartOptions) async throws -> String {
     #expect(try await scope(options).contains("urn:zitadel:iam:org:id:acme"))
 }
 
-@Test private func ALoginWithoutATeamAsksForNone() async throws {
+@Test("asks for no team when none is named") private func AsksForNoTeamWhenNoneIsNamed() async throws {
     #expect(try await !scope(ZitadelLoginStartOptions()).contains("urn:zitadel:iam:org:id:"))
+}
+
+@Test("gives a session of that team") private func GivesASessionOfThatTeam() async throws {
+    let app = try await App.start()
+    try app.protect()
+    #expect(try await app.get("/auth/login?team=acme&return_to=/orders").text == "ada")
+}
+
+@Test("is refused when the server answers for another team") private func IsRefusedWhenTheServerAnswersForAnotherTeam() async throws {
+    let app = try await App.start()
+    #expect(try await app.get("/auth/login?team=other").status >= 400)
 }

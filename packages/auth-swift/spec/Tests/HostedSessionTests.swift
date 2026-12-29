@@ -18,7 +18,7 @@ private func load(_ project: String) async throws -> ZitadelUserSession? {
         ZitadelHttpRequest(url: "http://127.0.0.1/", headers: ["cookie": "zitadel_session_p1=token"]))
 }
 
-@Test private func ASessionThatTheServerHoldsIsRead() async throws {
+@Test("asks the server who the user is") private func AsksTheServerWhoTheUserIs() async throws {
     #expect(try await load("p1")?.userId.value == "ada")
 }
 

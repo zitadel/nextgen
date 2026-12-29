@@ -73,6 +73,10 @@ func mock() async throws -> String { try await mockServer.value }
 struct Faults: ZitadelHttpClient {
     struct State {
         var renewals = 0
+        var discoveries = 0
+        var revocations = 0
+        var tokenRequests = 0
+        var refuseRevoke = false
         var refuse = false
         var down = false
         var code = "invalid_grant"
@@ -82,8 +86,20 @@ struct Faults: ZitadelHttpClient {
     init(code: String = "invalid_grant") { state = Locked(State(code: code)) }
 
     func send(_ request: ZitadelHttpRequest) async throws -> ZitadelHttpResponse {
+        if request.address?.path.hasSuffix("/.well-known/openid-configuration") == true {
+            state.change { $0.discoveries += 1 }
+        }
         if state.value.down { throw URLError(.cannotConnectToHost) }
+        if request.address?.path.hasSuffix("/revoke") == true {
+            state.change { $0.revocations += 1 }
+            if state.value.refuseRevoke {
+                return ZitadelHttpResponse(
+                    status: 400, headers: ["content-type": "application/json"],
+                    body: Data(#"{"error":"unsupported_token_type"}"#.utf8))
+            }
+        }
         if request.method == "POST", request.address?.path.hasSuffix("/token") == true {
+            state.change { $0.tokenRequests += 1 }
             if String(decoding: request.body, as: UTF8.self).contains("grant_type=refresh_token") {
                 state.change { $0.renewals += 1 }
             }

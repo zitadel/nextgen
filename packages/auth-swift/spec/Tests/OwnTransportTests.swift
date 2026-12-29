@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import ZitadelAuth
 
-@Test("carries every call to the server") private func EveryCallUsesTheTransportOfTheApplication() async throws {
+@Test("carries every call to the server") private func CarriesEveryCallToTheServer() async throws {
     let calls = Locked<[String]>([])
     let counting = ZitadelClosureHttpClient { request in
         calls.change { $0.append(request.url) }

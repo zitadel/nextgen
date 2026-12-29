@@ -8,17 +8,30 @@ private func asked(_ app: App) throws -> ZitadelProtectedResource {
         verifier: ZitadelRemoteVerifier(app.auth.tokenClient, services: app.auth.services))
 }
 
+@Test("refuses a token the server does not know") private func RefusesATokenTheServerDoesNotKnow() async throws {
+    let app = try await App.start()
+    let resource = try asked(app)
+    #expect(await refused(resource, "not-a-token") == .tokenInvalid)
+}
+
+@Test("accepts a token that the server calls active") private func AcceptsATokenThatTheServerCallsActive() async throws {
+    let app = try await App.start()
+    let resource = try app.auth.resource(
+        ZitadelResourceUrl(api),
+        options: ZitadelProtectedResourceOptions(callers: [.user, .service]),
+        verifier: ZitadelRemoteVerifier(app.auth.tokenClient, services: app.auth.services))
+    let token = try await app.auth.tokens.service(resource: ZitadelResourceUrl(api)).token().reveal()
+    #expect(await refused(resource, token) == nil)
+}
+
 @Test private func AnAPIAsksTheServerAboutAToken() async throws {
     let app = try await App.start()
     let resource = try asked(app)
     let token = try await app.auth.tokens.service(resource: ZitadelResourceUrl(api)).token().reveal()
-    // The mock answers introspection without the claims of the login, so its user
-    // counts as a service there.
     #expect(await refused(resource, token) == .permissionMissing)
-    #expect(await refused(resource, "not-a-token") == .tokenInvalid)
 }
 
-@Test private func AnAPICannotAskAServerThatIsDown() async throws {
+@Test("answers 503 when the server cannot be asked") private func Answers503WhenTheServerCannotBeAsked() async throws {
     let faults = Faults()
     let app = try await App.start(options: through(faults))
     let resource = try asked(app)
@@ -27,7 +40,7 @@ private func asked(_ app: App) throws -> ZitadelProtectedResource {
     #expect(await refused(resource, token) == .serverUnavailable)
 }
 
-@Test private func AnActiveTokenForAnotherAPIIsRefused() async throws {
+@Test("refuses an active token for another API") private func RefusesAnActiveTokenForAnotherAPI() async throws {
     let app = try await App.start()
     let resource = try asked(app)
     let other = try await app.auth.tokens.service(resource: ZitadelResourceUrl("https://other.example.com"))

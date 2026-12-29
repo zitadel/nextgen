@@ -3,7 +3,7 @@ import Testing
 import ZitadelAuth
 import ZitadelAuthTestKit
 
-@Test("writes the renewed tokens back to the cookie") private func ARenewedSessionIsSavedInTheCookie() async throws {
+@Test("writes the renewed tokens back to the cookie") private func WritesTheRenewedTokensBackToTheCookie() async throws {
     let app = try await App.start("short")
     try app.protect()
     _ = try await app.get("/orders")

@@ -16,7 +16,7 @@ private func agent(privateHosts: [String]) async throws -> App {
             services: ZitadelServices(http: ZitadelPinnedHttpClient()), allowedPrivateHosts: privateHosts))
 }
 
-@Test private func AnAgentLogsInBeforeItCallsAnMCPServer() async throws {
+@Test("logs in and reaches a protected server") private func LogsInAndReachesAProtectedServer() async throws {
     let app = try await agent(privateHosts: ["127.0.0.1"])
     let server = try serve(app)
     let mcp = try client(app, server)
@@ -31,7 +31,7 @@ private func agent(privateHosts: [String]) async throws -> App {
     #expect(try await call(server, http) == "none")
 }
 
-@Test private func AnAgentDoesNotCallALoginServerOnAPrivateAddress() async throws {
+@Test("refuses a server with a private address") private func RefusesAServerWithAPrivateAddress() async throws {
     let app = try await agent(privateHosts: [])
     let server = try serve(app)
     let mcp = try client(app, server)
@@ -39,4 +39,13 @@ private func agent(privateHosts: [String]) async throws -> App {
         _ = try await mcp.connect(server, owner: owner)
     }
     #expect(error?.loginURL == nil)
+}
+
+@Test("refuses one that is not allowed") private func RefusesOneThatIsNotAllowed() async throws {
+    let app = try await agent(privateHosts: ["127.0.0.1"])
+    let server = try serve(app)
+    let origin = String(server.value.dropLast("/mcp".count))
+    let issuers = [try ZitadelIssuer("https://other.example.com")]
+    let mcp = try ZitadelMcpClient(app.auth, ZitadelMcpClientOptions(allowedIssuers: issuers, appClientServers: [origin]))
+    #expect(await errorCode { _ = try await mcp.connect(server, owner: owner) } == .issuerNotAllowed)
 }
