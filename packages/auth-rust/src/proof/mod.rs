@@ -1,7 +1,6 @@
 //! Proofs that bind a token or a request to its sender, such as an HTTP signature.
 
-pub(crate) mod binding;
-mod dpop;
+pub(crate) mod dpop;
 mod replay;
 mod signature;
 

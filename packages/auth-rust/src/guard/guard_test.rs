@@ -2,7 +2,7 @@ use super::*;
 use crate::dialect::{ZitadelPrincipalKind, ZitadelV5Dialect};
 use crate::failure::Result;
 use crate::guard::{ZitadelRejectGuard, from_fn};
-use crate::proof::binding::{self, Scheme};
+use crate::proof::dpop::{self, Scheme};
 use http_body_util::BodyExt as _;
 use tower_layer::Layer;
 use tower_service::Service;
@@ -85,7 +85,7 @@ fn read(values: &[&str], uri: &str) -> Result<Option<String>> {
             .headers_mut()
             .append(http::header::AUTHORIZATION, value.parse().unwrap());
     }
-    match binding::token(&request.into_parts().0) {
+    match dpop::token(&request.into_parts().0) {
         Ok(Some((Scheme::Bearer, token))) => Ok(Some(token.reveal().to_owned())),
         Ok(_) => Ok(None),
         Err(unreadable) => Err(unreadable.error),
