@@ -3,8 +3,8 @@ package com.zitadel.auth.mcp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.zitadel.auth.auth.ZitadelAuth;
-import com.zitadel.auth.auth.ZitadelAuthOptions;
+import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.client.ZitadelMcpClient;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.dialect.ZitadelPrincipalKind;

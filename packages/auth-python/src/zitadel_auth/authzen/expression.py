@@ -26,7 +26,7 @@ _PATH = re.compile(r"\$(token|params)((?:\.\??[A-Za-z_][A-Za-z0-9_]*)+)")
 _KEYWORDS: dict[str, Any] = {"true": True, "false": False, "null": None}
 
 
-class _CelSubset:
+class ZitadelCelSubset:
     def evaluate(self, expression: str, input: Mapping[str, Any]) -> ZitadelExpressionResult:
         if not expression.startswith("$"):
             return ZitadelExpressionResult(True, expression)
@@ -55,4 +55,4 @@ class _CelSubset:
         return ZitadelExpressionResult(True, value)
 
 
-cel_subset: ZitadelExpressionEvaluator = _CelSubset()
+cel_subset: ZitadelExpressionEvaluator = ZitadelCelSubset()

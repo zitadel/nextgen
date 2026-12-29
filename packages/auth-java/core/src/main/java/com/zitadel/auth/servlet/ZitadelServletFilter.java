@@ -1,6 +1,6 @@
 package com.zitadel.auth.servlet;
 
-import com.zitadel.auth.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.guard.ZitadelGuard;
 import com.zitadel.auth.guard.ZitadelGuardContext;

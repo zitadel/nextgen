@@ -128,7 +128,7 @@ curl -i http://localhost:3002/.well-known/oauth-protected-resource/mcp
 Get a test token for alice, open a session and keep its ID. The status is 200:
 
 ```sh
-TOKEN=$(cd examples/demo && python3 -c 'import todo; print(todo.scripted_login("alice"))')
+TOKEN=$(cd examples/mcp/demo && python3 -c 'import todo; print(todo.scripted_login("alice"))')
 SESSION=$(curl -s -D - -o /dev/null -X POST http://localhost:3002/mcp \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \

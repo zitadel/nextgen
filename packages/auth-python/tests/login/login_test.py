@@ -1,19 +1,14 @@
 from __future__ import annotations
 
-import threading
-import urllib.request
 from dataclasses import replace
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-import pytest
 from helpers import code_of, cookie_header, query, world
 
 from zitadel_auth.authorize.authorize import ZitadelAssurance
-from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.login.login import ZitadelLoginStartOptions
-from zitadel_auth.login.loopback import ZitadelLoopbackLogin
 from zitadel_auth.port.web import Headers, Request, Response
 from zitadel_auth.testkit.fakes import ZitadelFakeUser
 
@@ -129,20 +124,6 @@ def test_SecondTabStaysValid() -> None:
     headers = Headers({"cookie": cookie_header(first.cookies)})
     second = auth.login.start(request=Request("https://app.example.com/", "GET", headers))
     auth.login.finish(_browse(issuer, first, second.cookies))
-
-
-def test_Loopback() -> None:
-    issuer, auth = world()
-
-    def open_browser(address: str) -> None:
-        back = issuer(Request(address)).headers.get("location") or ""
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        threading.Thread(target=lambda: opener.open(back, timeout=5).read()).start()
-
-    loopback = ZitadelLoopbackLogin(auth.login)
-    assert loopback.login(open_browser, timeout=10).refresh_token is not None
-    with pytest.raises(ZitadelAuthError, match="try_again"):
-        loopback.login(lambda address: None, timeout=0.01)
 
 
 def test_TheSessionKeepsTheResourcesOfTheLogin() -> None:

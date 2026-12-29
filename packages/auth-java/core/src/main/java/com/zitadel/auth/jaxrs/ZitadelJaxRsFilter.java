@@ -1,6 +1,6 @@
 package com.zitadel.auth.jaxrs;
 
-import com.zitadel.auth.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.guard.ZitadelGuardContext;
 import com.zitadel.auth.middleware.ZitadelRouteHandler;
 import com.zitadel.auth.middleware.ZitadelSessionMiddleware;

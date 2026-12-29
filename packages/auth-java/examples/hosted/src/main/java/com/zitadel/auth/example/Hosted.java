@@ -1,6 +1,6 @@
 package com.zitadel.auth.example;
 
-import com.zitadel.auth.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.servlet.ZitadelServletFilter;
 import jakarta.servlet.Filter;

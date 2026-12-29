@@ -1,4 +1,4 @@
-.PHONY: docs lint build test
+.PHONY: docs lint build test spec
 
 MODULES := . gin examples spec gin/spec
 
@@ -28,3 +28,6 @@ build:
 
 test:
 	for module in $(MODULES); do (cd $$module && go test -count=1 -timeout 5m ./...) || exit 1; done
+
+spec:
+	for module in spec gin/spec; do (cd $$module && go test -count=1 -timeout 10m ./...) || exit 1; done

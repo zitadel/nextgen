@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;

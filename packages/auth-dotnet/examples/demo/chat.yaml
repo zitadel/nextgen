@@ -28,7 +28,7 @@ services:
     environment:
       OPENFGA_API: http://localhost:8081
     user: root
-    volumes: ["./:/demo:ro", "store:/store"]
+    volumes: ["../mcp/demo:/demo:ro", "store:/store"]
     depends_on:
       openfga:
         condition: service_healthy
@@ -43,7 +43,7 @@ services:
       ZITADEL_ISSUER: http://localhost:8080/zitadel
       ZITADEL_CLIENT_ID: todo-server
       ZITADEL_CLIENT_SECRET: demo-secret
-    volumes: ["../../auth-go:/src/auth-go:ro", "store:/store:ro", "gocache:/go"]
+    volumes: ["../../../auth-go:/src/auth-go:ro", "store:/store:ro", "gocache:/go"]
     depends_on:
       seed:
         condition: service_completed_successfully

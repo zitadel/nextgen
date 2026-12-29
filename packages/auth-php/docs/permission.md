@@ -46,7 +46,7 @@ function refunds(ZitadelAuth $auth, ZitadelPrincipal $principal): array
 `ZitadelAuthZenDecider` uses the OpenID AuthZEN Authorization API 1.0 with a service token. It finds the endpoint through the issuer, or takes `endpoint`. It never caches an answer, and every failure means no. For an OpenFGA server, pass `idEncoding: ZitadelIdEncoding::OpenFga`.
 
 ```php
-use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 

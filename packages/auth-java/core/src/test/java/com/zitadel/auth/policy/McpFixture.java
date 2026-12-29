@@ -1,7 +1,7 @@
 package com.zitadel.auth.policy;
 
-import com.zitadel.auth.auth.ZitadelAuth;
-import com.zitadel.auth.auth.ZitadelAuthOptions;
+import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.authzen.ZitadelCoazEvaluator;
 import com.zitadel.auth.authzen.ZitadelEvaluation;
 import com.zitadel.auth.config.ZitadelAuthConfig;

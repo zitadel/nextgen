@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Symfony\Mcp;
 
 use Mcp\Server\Capability\RegistryInterface;
-use Zitadel\Auth\AuthZen\ZitadelCelSubset;
-use Zitadel\Auth\AuthZen\ZitadelCoazEvaluatorInterface;
-use Zitadel\Auth\AuthZen\ZitadelExpressionEvaluatorInterface;
+use Zitadel\Auth\Authzen\ZitadelCelSubset;
+use Zitadel\Auth\Authzen\ZitadelCoazEvaluatorInterface;
+use Zitadel\Auth\Authzen\ZitadelExpressionEvaluatorInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Identifier\ZitadelAudience;

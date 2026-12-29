@@ -23,7 +23,7 @@ public sealed class MockServer : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        var config = Path.Combine(AppContext.BaseDirectory, "mock-oauth2.json");
+        var config = Path.Combine(AppContext.BaseDirectory, "navikt", "config.json");
         _container = new ContainerBuilder(Image)
             .WithPortBinding(8080, true)
             .WithEnvironment("JSON_CONFIG_PATH", "/config.json")
