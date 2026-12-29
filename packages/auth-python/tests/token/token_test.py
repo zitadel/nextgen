@@ -14,6 +14,7 @@ from zitadel_auth.dialect.dialect import ZitadelV4Dialect, ZitadelV5Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.jose.jose import ZitadelSigner
+from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.transport import Headers, Response
@@ -483,11 +484,23 @@ def test_caches_one_token_per_key() -> None:
 
     issuer.answers["/token"] = next_answer
     cache = ZitadelMemoryCache(clock=issuer.clock)
+    metadata = ZitadelServerMetadata(
+        issuer=issuer.issuer,
+        token_endpoint=f"{issuer.issuer}/token",
+        keys_url=f"{issuer.issuer}/keys",
+        dpop_signing_alg_values_supported=("ES256",),
+    )
 
     def token(signer: ZitadelSigner | None) -> str:
         auth = ZitadelAuth(
             issuer.config(),
-            ZitadelAuthOptions(transport=issuer, clock=issuer.clock, cache=cache, dpop=signer),
+            ZitadelAuthOptions(
+                transport=issuer,
+                clock=issuer.clock,
+                cache=cache,
+                dpop=signer,
+                server_metadata=metadata,
+            ),
         )
         return auth.tokens.service().token().reveal()
 
