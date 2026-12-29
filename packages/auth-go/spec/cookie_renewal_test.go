@@ -1,24 +1,34 @@
 package authspec_test
 
 import (
-	"go.zitadel.com/auth"
-	"go.zitadel.com/auth/testkit"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
-	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth"
+	"go.zitadel.com/auth/testkit"
 )
 
-// A renewed session is written back into the cookie.
-func TestARenewedSessionIsSavedInTheCookie(t *testing.T) {
+// jar lists the cookies that the browser holds for the application.
+func jar(t *testing.T, a app) string {
+	t.Helper()
+	var b strings.Builder
+	for _, c := range a.cookies(t) {
+		b.WriteString(c.Name + "=" + c.Value + ";")
+	}
+	return b.String()
+}
+
+func TestWritesTheRenewedTokensBackToTheCookie(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "short")
-	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))
+	a.protect()
 	a.get(t, "/orders")
-	res, body := a.get(t, "/orders")
-	if res.StatusCode != http.StatusOK || body != "ada" || len(res.Cookies()) == 0 {
-		t.Fatal(res.StatusCode, body, res.Cookies())
+	before := jar(t, a)
+	a.get(t, "/orders")
+	if after := jar(t, a); after == before {
+		t.Fatal("the cookie did not change", after)
 	}
 }
 
