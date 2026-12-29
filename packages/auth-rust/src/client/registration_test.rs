@@ -99,7 +99,7 @@ mod client_document {
     }
 
     #[test]
-    fn serves_itself_with_a_lifetime() {
+    fn the_document_is_served_with_its_address_as_client_id() {
         let address = "https://a.example.com/oauth/client.json";
         let document = ZitadelClientDocument::new(Url::parse(address).unwrap(), info())
             .unwrap()
