@@ -274,6 +274,17 @@ final class FakesTest extends TestCase
         }];
     }
 
+    public function testAServiceTokenNamesItsAudienceAndClient(): void
+    {
+        $user = ZitadelFakeIssuer::create()->user('ada')->asService()->withScope(new ZitadelScope('s'));
+
+        $claims = ZitadelJwt::parse($user->token('a')->reveal())->claims;
+
+        self::assertSame('a', $claims->string('aud'));
+        self::assertSame('ada', $claims->string('client_id'));
+        self::assertSame('s', $claims->string('scope'));
+    }
+
     #[DataProvider('fakeUserRequestCases')]
     public function testFakeUserRequest(\Closure $case): void
     {
