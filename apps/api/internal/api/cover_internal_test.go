@@ -136,7 +136,7 @@ func TestPlatformProjectUsersArePlatformAdminsOnly(t *testing.T) {
 		t.Parallel()
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
-		err := f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer")
+		err := f.handler.requireUserCover(ctx(t, platformAdmin), domain.PlatformProjectID, "user_customer")
 		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalPlatformAdminsOnly)
 		assert.Contains(t, err.Error(), "platform.root_user_id", "the refusal says where a deployment names one")
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
@@ -146,7 +146,7 @@ func TestPlatformProjectUsersArePlatformAdminsOnly(t *testing.T) {
 		t.Parallel()
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
-		require.NoError(t, f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, platformAdmin.PrincipalID))
+		require.NoError(t, f.handler.requireUserCover(ctx(t, platformAdmin), domain.PlatformProjectID, platformAdmin.PrincipalID))
 		assert.Empty(t, f.stmts.operators)
 	})
 }
@@ -199,7 +199,7 @@ func TestLifecycleOwnerIsAnOperatorsOnThePlatformProject(t *testing.T) {
 		f := newGateFixture(t, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
 		err := f.handler.requireLifecycleOwner(t.Context(), domain.PlatformProjectID)
-		require.ErrorIs(t, err, userAccess.denied())
+		require.ErrorIs(t, err, domain.ErrPermissionDenied())
 	})
 
 	t.Run("another project's team is its project's to manage", func(t *testing.T) {
@@ -227,8 +227,8 @@ func TestCoverCheckCountsOnlyThePlatformProject(t *testing.T) {
 			f := newGateFixture(t, true)
 			f.handler.platformProjectID = platformProjectID
 			ctx := WithScopeContext(t.Context(), admin)
-			require.NoError(t, f.handler.requireUserCover(ctx, userAccess, "proj_home", "user_granted_elsewhere"))
-			require.NoError(t, f.handler.requireTeamCover(ctx, teamAccess, "proj_home", "team_granted_elsewhere"))
+			require.NoError(t, f.handler.requireUserCover(ctx, "proj_home", "user_granted_elsewhere"))
+			require.NoError(t, f.handler.requireTeamCover(ctx, "proj_home", "team_granted_elsewhere"))
 			require.NoError(t, f.handler.requireTeamDeactivation(ctx, "proj_home", "team_granted_elsewhere"))
 			assert.Empty(t, f.stmts.operators)
 		})
@@ -292,14 +292,14 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 	t.Run("a caller who holds less than a grant of the team is refused", func(t *testing.T) {
 		t.Parallel()
 		f := fixture(t, viewer, false, editorGrant)
-		assertCoverRefused(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTargetHoldsMore)
+		assertCoverRefused(t, f.handler.requireTeamCover(ctx(t), contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTargetHoldsMore)
 		assertCoverRefused(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTargetHoldsMore)
 	})
 
 	t.Run("a caller who holds as much is let through", func(t *testing.T) {
 		t.Parallel()
 		f := fixture(t, editor, false, editorGrant)
-		require.NoError(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID))
+		require.NoError(t, f.handler.requireTeamCover(ctx(t), contractTarget, teamID))
 		require.NoError(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID))
 	})
 
@@ -316,23 +316,23 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 	t.Run("a team that holds a project is its admins' to change", func(t *testing.T) {
 		t.Parallel()
 		f := teamFixture(t, viewer, false, false, owningGrant)
-		assertCoverRefused(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTeamAdminsOnly)
+		assertCoverRefused(t, f.handler.requireTeamCover(ctx(t), contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTeamAdminsOnly)
 		_, err := f.handler.requireTeamMembershipChange(ctx(t), teamID)
 		assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalTeamAdminsOnly)
 
 		f = teamFixture(t, viewer, true, false, owningGrant)
 		// A plain member holds nothing on the projects the team holds (ADR 099 §2).
-		assertCoverRefused(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTeamAdminsOnly)
+		assertCoverRefused(t, f.handler.requireTeamCover(ctx(t), contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTeamAdminsOnly)
 
 		f = teamFixture(t, viewer, false, true, owningGrant)
-		require.NoError(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID),
+		require.NoError(t, f.handler.requireTeamCover(ctx(t), contractTarget, teamID),
 			"holding the project confers nothing a team admin must cover")
 	})
 
 	t.Run("an active member holds what the team confers, unasked", func(t *testing.T) {
 		t.Parallel()
 		f := fixture(t, "", true, editorGrant)
-		require.NoError(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID))
+		require.NoError(t, f.handler.requireTeamCover(ctx(t), contractTarget, teamID))
 		assert.Empty(t, f.stmts.operators, "nor is the operator question asked")
 	})
 
@@ -390,7 +390,7 @@ func TestCoverWalkIsChunkedAndStopsEarly(t *testing.T) {
 			return results, nil
 		}).AnyTimes()
 
-	err := f.handler.requireUserCover(WithScopeContext(t.Context(), caller), userAccess, contractTarget, "user_target")
+	err := f.handler.requireUserCover(WithScopeContext(t.Context(), caller), contractTarget, "user_target")
 	assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalTargetHoldsMore)
 	for _, ids := range asked {
 		assert.LessOrEqual(t, len(ids), coverChunk, "%v", ids)
@@ -409,7 +409,7 @@ func TestCoverBoundSaysHowToNameAnOperator(t *testing.T) {
 		held.hold(fmt.Sprintf("proj_%03d", i), viewer)
 	}
 	f := newGateFixture(t, true)
-	err := f.handler.requireCovers(t.Context(), nil, nil, ScopeContext{}, teamAccess, held)
+	err := f.handler.requireCovers(t.Context(), nil, nil, ScopeContext{}, held)
 	assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalPlatformAdminsOnly)
 	var de domain.Error
 	require.True(t, errors.As(err, &de))

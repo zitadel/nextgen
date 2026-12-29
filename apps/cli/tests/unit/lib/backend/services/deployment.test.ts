@@ -667,7 +667,7 @@ describe("DeploymentService.deployToPrimary", () => {
       reads.count += 1;
       return reads.count === 1
         ? { deployments: [] }
-        : refusal(403, "dep.permission_denied", "the token may not list deployments");
+        : refusal(403, "auth.permission_denied", "the token may not list deployments");
     });
     answering(server, "createDeployment", refusal(409, "dep.conflict"));
 
@@ -681,7 +681,7 @@ describe("DeploymentService.deployToPrimary", () => {
 
   it("raises any failure that is neither of those outcomes", async ({ server, client }) => {
     answeringPages(server, "listDeployments", { deployments: [] });
-    answering(server, "createDeployment", refusal(403, "dep.permission_denied"));
+    answering(server, "createDeployment", refusal(403, "auth.permission_denied"));
 
     expect(
       await rejectionOf(() =>

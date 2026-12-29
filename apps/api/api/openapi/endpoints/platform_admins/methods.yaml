@@ -11,7 +11,7 @@ get:
     The root account comes first, with `root: true`; `grantor` says whether
     configuration or the API made each one.
 
-    Only a platform admin lists them (`403 platform.permission_denied`,
+    Only a platform admin lists them (`403 auth.permission_denied`,
     reason `platform_admins_only`). A token issued on an identity assertion
     never holds `platform.read`.
   tags:

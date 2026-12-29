@@ -49,10 +49,6 @@ func ErrReleaseProjectNotFound() Error {
 	return newError(PrefixRelease.ErrorCodePrefix("project_not_found"), "release: project not found", nil, nil)
 }
 
-func ErrReleasePermissionDenied() Error {
-	return newError(PrefixRelease.ErrorCodePrefix("permission_denied"), "release: requires an operator-grade token bound to the project (project.write or a release.* scope)", nil, nil)
-}
-
 // ErrReleaseRevisionNotFound reports a pinned revision that the project does
 // not hold. The detail names the pointer, since a release pins many and the
 // caller cannot tell which one failed from the code alone.

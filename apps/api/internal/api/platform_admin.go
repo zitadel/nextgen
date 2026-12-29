@@ -20,7 +20,6 @@ import (
 var platformAdminAccess = resourceAccess{
 	readMiss:  domain.ErrRequestNotFound,
 	writeMiss: domain.ErrRequestNotFound,
-	denied:    domain.ErrPlatformPermissionDenied,
 }
 
 func (h *Handler) platformAdmins() (*service.PlatformAdminService, error) {
@@ -36,7 +35,7 @@ func (h *Handler) ListPlatformAdmins(ctx context.Context) (api.ListPlatformAdmin
 	if err != nil {
 		return nil, err
 	}
-	if err := h.requirePlatformAdmin(ctx, platformAdminAccess, "only a platform admin lists the platform admins"); err != nil {
+	if err := h.requirePlatformAdmin(ctx, "only a platform admin lists the platform admins"); err != nil {
 		return nil, err
 	}
 	list, err := admins.List(ctx)
@@ -90,7 +89,7 @@ func (h *Handler) DeletePlatformAdmin(ctx context.Context, params api.DeletePlat
 // requirePlatformAdminOwnSession is requirePlatformAdmin, from the person's
 // own console session signed in within the last 15 minutes.
 func (h *Handler) requirePlatformAdminOwnSession(ctx context.Context, message string) error {
-	if err := h.requirePlatformAdmin(ctx, platformAdminAccess, message); err != nil {
+	if err := h.requirePlatformAdmin(ctx, message); err != nil {
 		return err
 	}
 	return h.requireOwnRecentSession(ctx)
@@ -180,8 +179,6 @@ func platformErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrPlatformAdminInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrPlatformPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrPlatformAdminUserNotFound().Code, domain.ErrPlatformAdminNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrPlatformAdminUserNotActive().Code, domain.ErrPlatformAdminFromConfiguration().Code:

@@ -23,7 +23,7 @@ const ACME = aConfig({ connections: { "acme.json": anOidcConnection() } });
  * @param server - The test's MSW server.
  */
 function forbiddingVariables(server: SetupServer): void {
-  answering(server, "listVariables", refusal(403, "var.permission_denied"));
+  answering(server, "listVariables", refusal(403, "auth.permission_denied"));
 }
 
 describe("validateConnections", () => {

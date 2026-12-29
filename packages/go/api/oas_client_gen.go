@@ -116,7 +116,7 @@ type Invoker interface {
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `branding.write`, `connection.write`,
 	// `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create endpoints do.
-	// A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a token with
+	// A missing scope answers `403` with `auth.permission_denied`, naming the kind. Request a token with
 	// that scope. An empty kind needs no scope.
 	//
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
@@ -158,7 +158,7 @@ type Invoker interface {
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `branding.write`, `connection.write`,
 	// `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create endpoints do.
-	// A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a token with
+	// A missing scope answers `403` with `auth.permission_denied`, naming the kind. Request a token with
 	// that scope. An empty kind needs no scope.
 	//
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
@@ -241,7 +241,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -285,7 +285,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -846,7 +846,7 @@ type Invoker interface {
 	// A team groups users inside a project and can represent a customer. Two teams may have the same name.
 	// The new team has no members yet, with one exception: on the platform project, the person who creates
 	// a team becomes its first member and its admin, and needs no role on the platform for it. Without one
-	// they are refused with `403 team.permission_denied`, reason `team_limit`, once they are the admin of
+	// they are refused with `403 auth.permission_denied`, reason `team_limit`, once they are the admin of
 	// 50 teams of the platform project.
 	//
 	// A sign-up sends `only_if_none`, so that a person who already has a team gets no second one: that is
@@ -896,13 +896,13 @@ type Invoker interface {
 	// another user already holds is refused with `409`; send a different value.
 	//
 	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
-	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
+	// `createTeamMembership` applies, answering `403 auth.permission_denied` when the caller does not pass
 	// it.
 	//
 	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
 	// the rule above applies. In the deployment's platform project only a platform admin creates a user a
-	// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+	// team owns, the other callers answering `403 auth.permission_denied` with `details.details.reason`
 	// `platform_admins_only`.
 	//
 	// The platform's own `createUser`: the same operation for the platform project, whose users are the
@@ -924,7 +924,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -945,7 +945,7 @@ type Invoker interface {
 	//
 	// A person signed in to the platform, with their session or a token issued for them, names the team
 	// that owns the project in `team_id`. They must be an admin of that team; any other team is refused
-	// with `403 team.permission_denied`. A token needs the `project.write` scope.
+	// with `403 auth.permission_denied`. A token needs the `project.write` scope.
 	//
 	// Without a credential, the project has no owning team until someone claims it; see
 	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
@@ -1123,7 +1123,7 @@ type Invoker interface {
 	// A team groups users inside a project and can represent a customer. Two teams may have the same name.
 	// The new team has no members yet, with one exception: on the platform project, the person who creates
 	// a team becomes its first member and its admin, and needs no role on the platform for it. Without one
-	// they are refused with `403 team.permission_denied`, reason `team_limit`, once they are the admin of
+	// they are refused with `403 auth.permission_denied`, reason `team_limit`, once they are the admin of
 	// 50 teams of the platform project.
 	//
 	// A sign-up sends `only_if_none`, so that a person who already has a team gets no second one: that is
@@ -1167,13 +1167,13 @@ type Invoker interface {
 	// another user already holds is refused with `409`; send a different value.
 	//
 	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
-	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
+	// `createTeamMembership` applies, answering `403 auth.permission_denied` when the caller does not pass
 	// it.
 	//
 	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
 	// the rule above applies. In the deployment's platform project only a platform admin creates a user a
-	// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+	// team owns, the other callers answering `403 auth.permission_denied` with `details.details.reason`
 	// `platform_admins_only`.
 	//
 	// POST /projects/{project_id}/users
@@ -1192,7 +1192,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -1217,12 +1217,12 @@ type Invoker interface {
 	// whose deactivation would deactivate the last active admin of a team that holds a project is refused
 	// with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 	// On the deployment's platform project, a team that owns the lifecycle of an active account is
-	// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+	// deactivated only by a platform admin (`403 auth.permission_denied`, reason `platform_admins_only`).
 	// A team is also deactivated by its own admins, and the roles held on it end with it.
 	//
 	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 	// deployment's platform project, the caller must hold, on every project the team holds a role
-	// assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
+	// assignment on, at least the role it gives, or the call answers `403 auth.permission_denied` with
 	// `details.details.reason` `target_holds_more`.
 	//
 	// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
@@ -1248,12 +1248,12 @@ type Invoker interface {
 	// whose deactivation would deactivate the last active admin of a team that holds a project is refused
 	// with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 	// On the deployment's platform project, a team that owns the lifecycle of an active account is
-	// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+	// deactivated only by a platform admin (`403 auth.permission_denied`, reason `platform_admins_only`).
 	// A team is also deactivated by its own admins, and the roles held on it end with it.
 	//
 	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 	// deployment's platform project, the caller must hold, on every project the team holds a role
-	// assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
+	// assignment on, at least the role it gives, or the call answers `403 auth.permission_denied` with
 	// `details.details.reason` `target_holds_more`.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
@@ -1434,7 +1434,7 @@ type Invoker interface {
 	// Removing a member ends the role assignments made to the team for them, so it is held to the rule of
 	// `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
 	// must hold, on every project the team holds a role assignment on, at least the role it gives
-	// (`403 team.permission_denied`, reason `target_holds_more`).
+	// (`403 auth.permission_denied`, reason `target_holds_more`).
 	//
 	// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
 	// are the people who sign in to the console and manage projects.
@@ -1474,7 +1474,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -1506,7 +1506,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -1564,7 +1564,7 @@ type Invoker interface {
 	// Removing a member ends the role assignments made to the team for them, so it is held to the rule of
 	// `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
 	// must hold, on every project the team holds a role assignment on, at least the role it gives
-	// (`403 team.permission_denied`, reason `target_holds_more`).
+	// (`403 auth.permission_denied`, reason `target_holds_more`).
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -1584,7 +1584,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -1613,7 +1613,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -2453,7 +2453,7 @@ type Invoker interface {
 	//
 	// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
 	// principal's home project (the platform project when the server has one), for project secrets and for
-	// console sessions alike. A caller without it gets `403` `user.permission_denied`.
+	// console sessions alike. A caller without it gets `403` `auth.permission_denied`.
 	//
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 	// requests follow that scheme's CSRF rules.
@@ -2826,8 +2826,8 @@ type Invoker interface {
 	// platform, and so on every team and project ([ADR 098] §3, [ADR 099] §1). The root account comes
 	// first, with `root: true`; `grantor` says whether configuration or the API made each one.
 	//
-	// Only a platform admin lists them (`403 platform.permission_denied`, reason `platform_admins_only`).
-	// A token issued on an identity assertion never holds `platform.read`.
+	// Only a platform admin lists them (`403 auth.permission_denied`, reason `platform_admins_only`). A
+	// token issued on an identity assertion never holds `platform.read`.
 	//
 	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
 	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
@@ -3615,7 +3615,7 @@ type Invoker interface {
 	// With a project secret, embedding `teams` with `expand`, or filtering by `team_id`, also needs
 	// `team_membership.read`. Embedding `lifecycle_owner_team` needs `team.read`. A console session
 	// carries no scopes: it may do both when it may read the whole project, and gets
-	// `403 user.permission_denied` otherwise.
+	// `403 auth.permission_denied` otherwise.
 	//
 	// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -3644,7 +3644,7 @@ type Invoker interface {
 	//
 	// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 	// the principal's home project (the platform project when the server has one), for project secrets and
-	// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
+	// for console sessions alike. A caller without it gets `403` `auth.permission_denied`.
 	//
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 	// requests follow that scheme's CSRF rules.
@@ -3679,7 +3679,7 @@ type Invoker interface {
 	// With a project secret, embedding `teams` with `expand`, or filtering by `team_id`, also needs
 	// `team_membership.read`. Embedding `lifecycle_owner_team` needs `team.read`. A console session
 	// carries no scopes: it may do both when it may read the whole project, and gets
-	// `403 user.permission_denied` otherwise.
+	// `403 auth.permission_denied` otherwise.
 	//
 	// POST /projects/{project_id}/users/query
 	QueryUsers(ctx context.Context, request *QueryUsersRequest, params QueryUsersParams) (QueryUsersRes, error)
@@ -3969,7 +3969,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 	// of the user's project; for a user of the deployment's platform project the caller must also hold, on
 	// every other project, at least each role the user holds there, and be a platform admin when the user
-	// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+	// is one, or answers `403 auth.permission_denied` with `details.details.reason` `target_holds_more`.
 	// On the reserved platform project only a platform admin may call it for another user (reason
 	// `platform_admins_only`).
 	//
@@ -4043,7 +4043,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 	// of the user's project; for a user of the deployment's platform project the caller must also hold, on
 	// every other project, at least each role the user holds there, and be a platform admin when the user
-	// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+	// is one, or answers `403 auth.permission_denied` with `details.details.reason` `target_holds_more`.
 	// On the reserved platform project only a platform admin may call it for another user (reason
 	// `platform_admins_only`).
 	//
@@ -4246,7 +4246,7 @@ type Invoker interface {
 	// they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 	//
 	// The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
-	// is changed by its admins and platform admins only (`403 team.permission_denied`, reason
+	// is changed by its admins and platform admins only (`403 auth.permission_denied`, reason
 	// `team_admins_only`).
 	//
 	// The request is idempotent: setting the role a member holds answers `200` with it and changes
@@ -4302,7 +4302,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -4380,7 +4380,7 @@ type Invoker interface {
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
 	// holds there, and be a platform admin when the user is one; a caller who does not answers
-	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 	// the user holds. On the reserved platform project another user is a customer account, so only a
 	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -4538,7 +4538,7 @@ type Invoker interface {
 	// editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 	// project, the caller must also hold, on every other project, at least each role the user holds there,
 	// and be a platform admin when the user is one. A caller who does not answers
-	// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
+	// `403 auth.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
 	// more. On the reserved platform project only a platform admin changes another user's identifier
 	// (reason `platform_admins_only`). A dry run answers the same.
 	//
@@ -4594,7 +4594,7 @@ type Invoker interface {
 	// editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 	// project, the caller must also hold, on every other project, at least each role the user holds there,
 	// and be a platform admin when the user is one. A caller who does not answers
-	// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
+	// `403 auth.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
 	// more. On the reserved platform project only a platform admin changes another user's identifier
 	// (reason `platform_admins_only`). A dry run answers the same.
 	//
@@ -5259,7 +5259,7 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `branding.write`, `connection.write`,
 // `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create endpoints do.
-// A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a token with
+// A missing scope answers `403` with `auth.permission_denied`, naming the kind. Request a token with
 // that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
@@ -5420,7 +5420,7 @@ func (c *Client) sendBuildPlatformRelease(ctx context.Context, request *BuildRel
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `branding.write`, `connection.write`,
 // `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create endpoints do.
-// A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a token with
+// A missing scope answers `403` with `auth.permission_denied`, naming the kind. Request a token with
 // that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
@@ -6102,7 +6102,7 @@ func (c *Client) sendCompleteMyPlatformPasskeyRegistration(ctx context.Context, 
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -6437,7 +6437,7 @@ func (c *Client) sendCompleteProjectClaim(ctx context.Context, request *Complete
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -9529,7 +9529,7 @@ func (c *Client) sendCreatePlatformSignUp(ctx context.Context, request *CreateSi
 // A team groups users inside a project and can represent a customer. Two teams may have the same name.
 // The new team has no members yet, with one exception: on the platform project, the person who creates
 // a team becomes its first member and its admin, and needs no role on the platform for it. Without one
-// they are refused with `403 team.permission_denied`, reason `team_limit`, once they are the admin of
+// they are refused with `403 auth.permission_denied`, reason `team_limit`, once they are the admin of
 // 50 teams of the platform project.
 //
 // A sign-up sends `only_if_none`, so that a person who already has a team gets no second one: that is
@@ -9863,13 +9863,13 @@ func (c *Client) sendCreatePlatformTeamMembership(ctx context.Context, request *
 // another user already holds is refused with `409`; send a different value.
 //
 // With `team_id`, the new user joins that team, which confers its roles: the team rule of
-// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
+// `createTeamMembership` applies, answering `403 auth.permission_denied` when the caller does not pass
 // it.
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
 // the rule above applies. In the deployment's platform project only a platform admin creates a user a
-// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+// team owns, the other callers answering `403 auth.permission_denied` with `details.details.reason`
 // `platform_admins_only`.
 //
 // The platform's own `createUser`: the same operation for the platform project, whose users are the
@@ -10066,7 +10066,7 @@ func (c *Client) sendCreatePlatformUser(ctx context.Context, request *CreateUser
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -10228,7 +10228,7 @@ func (c *Client) sendCreatePlatformUserPasskeyRegistration(ctx context.Context, 
 //
 // A person signed in to the platform, with their session or a token issued for them, names the team
 // that owns the project in `team_id`. They must be an admin of that team; any other team is refused
-// with `403 team.permission_denied`. A token needs the `project.write` scope.
+// with `403 auth.permission_denied`. A token needs the `project.write` scope.
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
@@ -11423,7 +11423,7 @@ func (c *Client) sendCreateSignUp(ctx context.Context, request *CreateSignUpRequ
 // A team groups users inside a project and can represent a customer. Two teams may have the same name.
 // The new team has no members yet, with one exception: on the platform project, the person who creates
 // a team becomes its first member and its admin, and needs no role on the platform for it. Without one
-// they are refused with `403 team.permission_denied`, reason `team_limit`, once they are the admin of
+// they are refused with `403 auth.permission_denied`, reason `team_limit`, once they are the admin of
 // 50 teams of the platform project.
 //
 // A sign-up sends `only_if_none`, so that a person who already has a team gets no second one: that is
@@ -11795,13 +11795,13 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 // another user already holds is refused with `409`; send a different value.
 //
 // With `team_id`, the new user joins that team, which confers its roles: the team rule of
-// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
+// `createTeamMembership` applies, answering `403 auth.permission_denied` when the caller does not pass
 // it.
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
 // the rule above applies. In the deployment's platform project only a platform admin creates a user a
-// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+// team owns, the other callers answering `403 auth.permission_denied` with `details.details.reason`
 // `platform_admins_only`.
 //
 // POST /projects/{project_id}/users
@@ -12017,7 +12017,7 @@ func (c *Client) sendCreateUser(ctx context.Context, request *CreateUserRequest,
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -12205,12 +12205,12 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 // whose deactivation would deactivate the last active admin of a team that holds a project is refused
 // with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 // On the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+// deactivated only by a platform admin (`403 auth.permission_denied`, reason `platform_admins_only`).
 // A team is also deactivated by its own admins, and the roles held on it end with it.
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
-// assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
+// assignment on, at least the role it gives, or the call answers `403 auth.permission_denied` with
 // `details.details.reason` `target_holds_more`.
 //
 // The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
@@ -12364,12 +12364,12 @@ func (c *Client) sendDeactivatePlatformTeam(ctx context.Context, params Deactiva
 // whose deactivation would deactivate the last active admin of a team that holds a project is refused
 // with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 // On the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+// deactivated only by a platform admin (`403 auth.permission_denied`, reason `platform_admins_only`).
 // A team is also deactivated by its own admins, and the roles held on it end with it.
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
-// assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
+// assignment on, at least the role it gives, or the call answers `403 auth.permission_denied` with
 // `details.details.reason` `target_holds_more`.
 //
 // DELETE /projects/{project_id}/teams/{team_id}
@@ -13432,7 +13432,7 @@ func (c *Client) sendDeletePlatformAdmin(ctx context.Context, params DeletePlatf
 // Removing a member ends the role assignments made to the team for them, so it is held to the rule of
 // `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
 // must hold, on every project the team holds a role assignment on, at least the role it gives
-// (`403 team.permission_denied`, reason `target_holds_more`).
+// (`403 auth.permission_denied`, reason `target_holds_more`).
 //
 // The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
 // are the people who sign in to the console and manage projects.
@@ -13797,7 +13797,7 @@ func (c *Client) sendDeletePlatformTeamRole(ctx context.Context, params DeletePl
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -13969,7 +13969,7 @@ func (c *Client) sendDeletePlatformUser(ctx context.Context, params DeletePlatfo
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -14497,7 +14497,7 @@ func (c *Client) sendDeleteRoleAssignment(ctx context.Context, params DeleteRole
 // Removing a member ends the role assignments made to the team for them, so it is held to the rule of
 // `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
 // must hold, on every project the team holds a role assignment on, at least the role it gives
-// (`403 team.permission_denied`, reason `target_holds_more`).
+// (`403 auth.permission_denied`, reason `target_holds_more`).
 //
 // DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
 //
@@ -14701,7 +14701,7 @@ func (c *Client) sendDeleteTeamMembership(ctx context.Context, params DeleteTeam
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -14892,7 +14892,7 @@ func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (r
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -23635,7 +23635,7 @@ func (c *Client) sendGetRelease(ctx context.Context, params GetReleaseParams) (r
 //
 // `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
 // principal's home project (the platform project when the server has one), for project secrets and for
-// console sessions alike. A caller without it gets `403` `user.permission_denied`.
+// console sessions alike. A caller without it gets `403` `auth.permission_denied`.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
@@ -28884,8 +28884,8 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 // platform, and so on every team and project ([ADR 098] §3, [ADR 099] §1). The root account comes
 // first, with `root: true`; `grantor` says whether configuration or the API made each one.
 //
-// Only a platform admin lists them (`403 platform.permission_denied`, reason `platform_admins_only`).
-// A token issued on an identity assertion never holds `platform.read`.
+// Only a platform admin lists them (`403 auth.permission_denied`, reason `platform_admins_only`). A
+// token issued on an identity assertion never holds `platform.read`.
 //
 // GET /platform/admins
 //
@@ -37295,7 +37295,7 @@ func (c *Client) sendQueryPlatformTeams(ctx context.Context, request *QueryTeams
 // With a project secret, embedding `teams` with `expand`, or filtering by `team_id`, also needs
 // `team_membership.read`. Embedding `lifecycle_owner_team` needs `team.read`. A console session
 // carries no scopes: it may do both when it may read the whole project, and gets
-// `403 user.permission_denied` otherwise.
+// `403 auth.permission_denied` otherwise.
 //
 // The platform's own `queryUsers`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -37574,7 +37574,7 @@ func (c *Client) sendQueryProjects(ctx context.Context, request *QueryProjectsRe
 //
 // `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 // the principal's home project (the platform project when the server has one), for project secrets and
-// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
+// for console sessions alike. A caller without it gets `403` `auth.permission_denied`.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
@@ -38056,7 +38056,7 @@ func (c *Client) sendQueryTeams(ctx context.Context, request *QueryTeamsRequest,
 // With a project secret, embedding `teams` with `expand`, or filtering by `team_id`, also needs
 // `team_membership.read`. Embedding `lifecycle_owner_team` needs `team.read`. A console session
 // carries no scopes: it may do both when it may read the whole project, and gets
-// `403 user.permission_denied` otherwise.
+// `403 auth.permission_denied` otherwise.
 //
 // POST /projects/{project_id}/users/query
 func (c *Client) QueryUsers(ctx context.Context, request *QueryUsersRequest, params QueryUsersParams) (QueryUsersRes, error) {
@@ -40607,7 +40607,7 @@ func (c *Client) sendRevokePlatformSession(ctx context.Context, params RevokePla
 // Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 // of the user's project; for a user of the deployment's platform project the caller must also hold, on
 // every other project, at least each role the user holds there, and be a platform admin when the user
-// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+// is one, or answers `403 auth.permission_denied` with `details.details.reason` `target_holds_more`.
 // On the reserved platform project only a platform admin may call it for another user (reason
 // `platform_admins_only`).
 //
@@ -41135,7 +41135,7 @@ func (c *Client) sendRevokeSession(ctx context.Context, params RevokeSessionPara
 // Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 // of the user's project; for a user of the deployment's platform project the caller must also hold, on
 // every other project, at least each role the user holds there, and be a platform admin when the user
-// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+// is one, or answers `403 auth.permission_denied` with `details.details.reason` `target_holds_more`.
 // On the reserved platform project only a platform admin may call it for another user (reason
 // `platform_admins_only`).
 //
@@ -42284,7 +42284,7 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 // they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 //
 // The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
-// is changed by its admins and platform admins only (`403 team.permission_denied`, reason
+// is changed by its admins and platform admins only (`403 auth.permission_denied`, reason
 // `team_admins_only`).
 //
 // The request is idempotent: setting the role a member holds answers `200` with it and changes
@@ -42515,7 +42515,7 @@ func (c *Client) sendSetPlatformTeamRole(ctx context.Context, request *SetTeamRo
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -42894,7 +42894,7 @@ func (c *Client) sendSetPlatformVariables(ctx context.Context, request UpdateVar
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
 // holds there, and be a platform admin when the user is one; a caller who does not answers
-// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+// `403 auth.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
 // the user holds. On the reserved platform project another user is a customer account, so only a
 // platform admin may call it there (reason `platform_admins_only`). A user of any other project is
 // that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
@@ -44266,7 +44266,7 @@ func (c *Client) sendUpdatePlatformTeam(ctx context.Context, request *UpdateTeam
 // editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 // project, the caller must also hold, on every other project, at least each role the user holds there,
 // and be a platform admin when the user is one. A caller who does not answers
-// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
+// `403 auth.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
 // more. On the reserved platform project only a platform admin changes another user's identifier
 // (reason `platform_admins_only`). A dry run answers the same.
 //
@@ -44800,7 +44800,7 @@ func (c *Client) sendUpdateTeam(ctx context.Context, request *UpdateTeamRequest,
 // editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 // project, the caller must also hold, on every other project, at least each role the user holds there,
 // and be a platform admin when the user is one. A caller who does not answers
-// `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
+// `403 auth.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
 // more. On the reserved platform project only a platform admin changes another user's identifier
 // (reason `platform_admins_only`). A dry run answers the same.
 //

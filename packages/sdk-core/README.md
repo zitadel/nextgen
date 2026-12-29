@@ -97,7 +97,7 @@ you stop asking. People who signed up before are not asked again.
 passwords a new one can't repeat.
 
 A refused call rejects with an error whose `code` says why, such as
-`dep.permission_denied`, and leaves what is live as it was. When someone else
+`auth.permission_denied`, and leaves what is live as it was. When someone else
 changes the project at the same time, `update` starts over on top of their
 change, so both stay, and for the same field the later one does. After three
 tries it gives up with `dep.conflict`.

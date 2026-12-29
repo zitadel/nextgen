@@ -30,7 +30,7 @@ export type ClaimOutcome =
   | { kind: "already_claimed"; message: string; teamId?: string; dashboardUrl?: string }
   /** 410 — the challenge aged out; only `claim/init` (the CLI) can mint a new one. */
   | { kind: "expired"; message: string }
-  /** 403 `team.permission_denied`: they stopped being an admin of the team meanwhile. */
+  /** 403 `auth.permission_denied`: they stopped being an admin of the team meanwhile. */
   | { kind: "team_refused"; message: string }
   /** 400/404 — the challenge id is malformed or unknown. */
   | { kind: "invalid_challenge"; message: string }

@@ -270,8 +270,6 @@ func variableErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrVariableNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrVariablePermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrInvalidVariableName().Code,
 		domain.ErrInvalidVariableValue().Code,
 		domain.ErrNoVariableOwnerProjectID().Code,

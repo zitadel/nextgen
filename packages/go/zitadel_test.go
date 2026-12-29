@@ -80,11 +80,11 @@ func TestOnSignup(t *testing.T) {
 	})
 
 	t.Run("returns any other refusal", func(t *testing.T) {
-		client, _ := serve(t, `[]`, 403, `{"code":"team.permission_denied","message":"no"}`)
+		client, _ := serve(t, `[]`, 403, `{"code":"auth.permission_denied","message":"no"}`)
 		err := welcome(t.Context(), client)
 		refused, ok := errors.AsType[*zitadel.Error](err)
 		require.True(t, ok, "%v", err)
-		assert.Equal(t, "team.permission_denied", refused.Code)
+		assert.Equal(t, "auth.permission_denied", refused.Code)
 	})
 
 	t.Run("asks for the first team once, however many the code creates", func(t *testing.T) {

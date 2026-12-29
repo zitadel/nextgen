@@ -46,7 +46,7 @@ post:
             $ref: ../../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
       description: |
-        `team.permission_denied` means the developer is not an admin of the
+        `auth.permission_denied` means the developer is not an admin of the
         team, or the team is not active.
 
         `auth.csrf_invalid` is the other code: the request came from another
@@ -60,12 +60,12 @@ post:
             # schemas differ only by a `const` code, so without it ogen cannot
             # infer one and silently skips the whole operation.
             oneOf:
-              - $ref: ../../../../../components/schemas/errors/team-permission_denied.yaml
+              - $ref: ../../../../../components/schemas/errors/auth-permission_denied.yaml
               - $ref: ../../../../../components/schemas/errors/auth-csrf_invalid.yaml
             discriminator:
               propertyName: code
               mapping:
-                team.permission_denied: ../../../../../components/schemas/errors/team-permission_denied.yaml
+                auth.permission_denied: ../../../../../components/schemas/errors/auth-permission_denied.yaml
                 auth.csrf_invalid: ../../../../../components/schemas/errors/auth-csrf_invalid.yaml
     '404':
       $ref: errors/completeProjectClaim-not-found.yaml

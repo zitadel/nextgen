@@ -146,7 +146,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 
 		status, answer := bearerCall(t, token, http.MethodPost, "/projects", bodyFor(teamID))
 		require.Equal(t, http.StatusForbidden, status, answer)
-		assert.Equal(t, "team.permission_denied", errorCode([]byte(answer)))
+		assert.Equal(t, "auth.permission_denied", errorCode([]byte(answer)))
 	})
 
 	t.Run("without a credential nobody names a team", func(t *testing.T) {
@@ -154,7 +154,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		_, teamID := personWithTeam(t)
 		status, answer := anonymousCreateProject(t, "", bodyFor(teamID))
 		require.Equal(t, http.StatusForbidden, status, answer)
-		assert.Equal(t, "team.permission_denied", errorCode([]byte(answer)))
+		assert.Equal(t, "auth.permission_denied", errorCode([]byte(answer)))
 	})
 
 	t.Run("no credential: unowned until claimed", func(t *testing.T) {

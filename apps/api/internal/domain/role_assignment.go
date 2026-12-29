@@ -21,10 +21,6 @@ func ErrRoleAssignmentPrincipalNotFound() Error {
 	return newError(PrefixRoleAssignment.ErrorCodePrefix("principal_not_found"), "the principal could not be resolved", nil, nil)
 }
 
-func ErrRoleAssignmentPermissionDenied() Error {
-	return newError(PrefixRoleAssignment.ErrorCodePrefix("permission_denied"), "insufficient permissions to manage role assignments", nil, nil)
-}
-
 // ErrRoleAssignmentProjectUnclaimed refuses a role assignment to a principal from
 // another project while the assigning project has no owning team (ADR 054 §4 amendment).
 func ErrRoleAssignmentProjectUnclaimed() Error {

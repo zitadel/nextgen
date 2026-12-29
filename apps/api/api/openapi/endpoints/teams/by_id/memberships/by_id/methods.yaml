@@ -25,7 +25,7 @@ delete:
     ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
     for a team of the deployment's platform project, the caller must hold, on
     every project the team holds a role assignment on, at least the role it
-    gives (`403 team.permission_denied`, reason `target_holds_more`).
+    gives (`403 auth.permission_denied`, reason `target_holds_more`).
   tags:
     - Teams
   parameters:

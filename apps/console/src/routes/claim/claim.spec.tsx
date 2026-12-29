@@ -343,7 +343,7 @@ describe("claim page", () => {
     fetchSession.mockResolvedValue(makeTestSession());
     stubComplete(() =>
       HttpResponse.json(
-        { code: "team.permission_denied", message: "Only an admin of the team can do this." },
+        { code: "auth.permission_denied", message: "Only an admin of the team can do this." },
         { status: 403 },
       ),
     );

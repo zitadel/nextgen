@@ -27,3 +27,9 @@ func ErrAuthProjectMismatch() Error {
 func ErrAuthScopeInsufficient() Error {
 	return newError("auth.scope_insufficient", "The token was not issued with a scope this operation needs.", nil, nil)
 }
+
+// ErrPermissionDenied refuses a caller whose role does not allow what they
+// asked: the same answer for every resource and whichever way they came in.
+func ErrPermissionDenied() Error {
+	return newError("auth.permission_denied", "You don't have permission to do this.", nil, nil)
+}

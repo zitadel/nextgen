@@ -324,8 +324,6 @@ func brandingErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrBrandingInvalid(nil, nil).Code, domain.ErrBrandingMissingProjectID().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrBrandingPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	default:
 		return internalErrorResponse(err)
 	}

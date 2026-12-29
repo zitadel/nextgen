@@ -999,11 +999,11 @@ func (s AddProjectOriginForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case OriginPermissionDeniedAddProjectOriginForbidden:
+	case AuthPermissionDeniedAddProjectOriginForbidden:
 		e.FieldStart("code")
-		e.Str("origin.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.OriginPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -1050,8 +1050,8 @@ func (s *AddProjectOriginForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientAddProjectOriginForbidden
 					found = true
-				case "origin.permission_denied":
-					s.Type = OriginPermissionDeniedAddProjectOriginForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedAddProjectOriginForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -1079,8 +1079,8 @@ func (s *AddProjectOriginForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case OriginPermissionDeniedAddProjectOriginForbidden:
-		if err := s.OriginPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedAddProjectOriginForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -2884,194 +2884,6 @@ func (s AppOrigin) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AppOrigin) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *AppPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AppPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("app.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfAppPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes AppPermissionDenied from json.
-func (s *AppPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AppPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AppPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAppPermissionDenied) {
-					name = jsonFieldsNameOfAppPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AppPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AppPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s AppPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s AppPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes AppPermissionDeniedDetails from json.
-func (s *AppPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AppPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AppPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s AppPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AppPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -15554,6 +15366,194 @@ func (s *AuthMethods) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *AuthPermissionDenied) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AuthPermissionDenied) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("auth.permission_denied")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfAuthPermissionDenied = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes AuthPermissionDenied from json.
+func (s *AuthPermissionDenied) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthPermissionDenied to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AuthPermissionDenied")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAuthPermissionDenied) {
+					name = jsonFieldsNameOfAuthPermissionDenied[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AuthPermissionDenied) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthPermissionDenied) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s AuthPermissionDeniedDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s AuthPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes AuthPermissionDeniedDetails from json.
+func (s *AuthPermissionDeniedDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthPermissionDeniedDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AuthPermissionDeniedDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AuthProjectMismatch) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -24168,6 +24168,708 @@ func (s *AuthzDelegationRevokedPayloadReason) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *AuthzDeniedEvent) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AuthzDeniedEvent) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("project_id")
+		s.ProjectID.Encode(e)
+	}
+	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("event_type")
+		e.Str("authz.denied")
+	}
+	{
+		e.FieldStart("category")
+		s.Category.Encode(e)
+	}
+	{
+		e.FieldStart("occurred_at")
+		json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		e.FieldStart("created_at")
+		json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		if s.ActorID.Set {
+			e.FieldStart("actor_id")
+			s.ActorID.Encode(e)
+		}
+	}
+	{
+		if s.ActorType.Set {
+			e.FieldStart("actor_type")
+			s.ActorType.Encode(e)
+		}
+	}
+	{
+		if s.EntityType.Set {
+			e.FieldStart("entity_type")
+			s.EntityType.Encode(e)
+		}
+	}
+	{
+		if s.EntityID.Set {
+			e.FieldStart("entity_id")
+			s.EntityID.Encode(e)
+		}
+	}
+	{
+		if s.UserID.Set {
+			e.FieldStart("user_id")
+			s.UserID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("client_id")
+		e.Str(s.ClientID)
+	}
+	{
+		if s.TokenID.Set {
+			e.FieldStart("token_id")
+			s.TokenID.Encode(e)
+		}
+	}
+	{
+		if s.DelegationType.Set {
+			e.FieldStart("delegation_type")
+			s.DelegationType.Encode(e)
+		}
+	}
+	{
+		if s.DelegationID.Set {
+			e.FieldStart("delegation_id")
+			s.DelegationID.Encode(e)
+		}
+	}
+	{
+		if s.Grantor.Set {
+			e.FieldStart("grantor")
+			s.Grantor.Encode(e)
+		}
+	}
+	{
+		if s.Fingerprint.Set {
+			e.FieldStart("fingerprint")
+			s.Fingerprint.Encode(e)
+		}
+	}
+	{
+		if s.RequestID.Set {
+			e.FieldStart("request_id")
+			s.RequestID.Encode(e)
+		}
+	}
+	{
+		if s.SessionID.Set {
+			e.FieldStart("session_id")
+			s.SessionID.Encode(e)
+		}
+	}
+	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
+		if s.Metadata.Set {
+			e.FieldStart("metadata")
+			s.Metadata.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("payload")
+		s.Payload.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfAuthzDeniedEvent = [23]string{
+	0:  "id",
+	1:  "project_id",
+	2:  "team_id",
+	3:  "event_type",
+	4:  "category",
+	5:  "occurred_at",
+	6:  "created_at",
+	7:  "actor_id",
+	8:  "actor_type",
+	9:  "entity_type",
+	10: "entity_id",
+	11: "user_id",
+	12: "client_id",
+	13: "token_id",
+	14: "delegation_type",
+	15: "delegation_id",
+	16: "grantor",
+	17: "fingerprint",
+	18: "request_id",
+	19: "session_id",
+	20: "correlation_id",
+	21: "metadata",
+	22: "payload",
+}
+
+// Decode decodes AuthzDeniedEvent from json.
+func (s *AuthzDeniedEvent) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthzDeniedEvent to nil")
+	}
+	var requiredBitSet [3]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "project_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ProjectID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"project_id\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
+			}
+		case "event_type":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.EventType = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"event_type\"")
+			}
+		case "category":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Category.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"category\"")
+			}
+		case "occurred_at":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.OccurredAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"occurred_at\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.CreatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"created_at\"")
+			}
+		case "actor_id":
+			if err := func() error {
+				s.ActorID.Reset()
+				if err := s.ActorID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_id\"")
+			}
+		case "actor_type":
+			if err := func() error {
+				s.ActorType.Reset()
+				if err := s.ActorType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_type\"")
+			}
+		case "entity_type":
+			if err := func() error {
+				s.EntityType.Reset()
+				if err := s.EntityType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_type\"")
+			}
+		case "entity_id":
+			if err := func() error {
+				s.EntityID.Reset()
+				if err := s.EntityID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_id\"")
+			}
+		case "user_id":
+			if err := func() error {
+				s.UserID.Reset()
+				if err := s.UserID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"user_id\"")
+			}
+		case "client_id":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_id\"")
+			}
+		case "token_id":
+			if err := func() error {
+				s.TokenID.Reset()
+				if err := s.TokenID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"token_id\"")
+			}
+		case "delegation_type":
+			if err := func() error {
+				s.DelegationType.Reset()
+				if err := s.DelegationType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_type\"")
+			}
+		case "delegation_id":
+			if err := func() error {
+				s.DelegationID.Reset()
+				if err := s.DelegationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_id\"")
+			}
+		case "grantor":
+			if err := func() error {
+				s.Grantor.Reset()
+				if err := s.Grantor.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"grantor\"")
+			}
+		case "fingerprint":
+			if err := func() error {
+				s.Fingerprint.Reset()
+				if err := s.Fingerprint.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fingerprint\"")
+			}
+		case "request_id":
+			if err := func() error {
+				s.RequestID.Reset()
+				if err := s.RequestID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"request_id\"")
+			}
+		case "session_id":
+			if err := func() error {
+				s.SessionID.Reset()
+				if err := s.SessionID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"session_id\"")
+			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
+		case "metadata":
+			if err := func() error {
+				s.Metadata.Reset()
+				if err := s.Metadata.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"metadata\"")
+			}
+		case "payload":
+			requiredBitSet[2] |= 1 << 6
+			if err := func() error {
+				if err := s.Payload.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payload\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AuthzDeniedEvent")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [3]uint8{
+		0b01111011,
+		0b00010000,
+		0b01000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAuthzDeniedEvent) {
+					name = jsonFieldsNameOfAuthzDeniedEvent[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AuthzDeniedEvent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthzDeniedEvent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthzDeniedEventActorType as json.
+func (s AuthzDeniedEventActorType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthzDeniedEventActorType from json.
+func (s *AuthzDeniedEventActorType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthzDeniedEventActorType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthzDeniedEventActorType(v) {
+	case AuthzDeniedEventActorTypeHuman:
+		*s = AuthzDeniedEventActorTypeHuman
+	case AuthzDeniedEventActorTypeService:
+		*s = AuthzDeniedEventActorTypeService
+	case AuthzDeniedEventActorTypeSystem:
+		*s = AuthzDeniedEventActorTypeSystem
+	case AuthzDeniedEventActorTypeAgent:
+		*s = AuthzDeniedEventActorTypeAgent
+	default:
+		*s = AuthzDeniedEventActorType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthzDeniedEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthzDeniedEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthzDeniedEventCategory as json.
+func (s AuthzDeniedEventCategory) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthzDeniedEventCategory from json.
+func (s *AuthzDeniedEventCategory) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthzDeniedEventCategory to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthzDeniedEventCategory(v) {
+	case AuthzDeniedEventCategoryRequest:
+		*s = AuthzDeniedEventCategoryRequest
+	case AuthzDeniedEventCategoryAuth:
+		*s = AuthzDeniedEventCategoryAuth
+	case AuthzDeniedEventCategorySession:
+		*s = AuthzDeniedEventCategorySession
+	case AuthzDeniedEventCategoryAdmin:
+		*s = AuthzDeniedEventCategoryAdmin
+	case AuthzDeniedEventCategoryEntity:
+		*s = AuthzDeniedEventCategoryEntity
+	case AuthzDeniedEventCategorySignal:
+		*s = AuthzDeniedEventCategorySignal
+	case AuthzDeniedEventCategoryPolicy:
+		*s = AuthzDeniedEventCategoryPolicy
+	case AuthzDeniedEventCategoryAuthz:
+		*s = AuthzDeniedEventCategoryAuthz
+	default:
+		*s = AuthzDeniedEventCategory(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthzDeniedEventCategory) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthzDeniedEventCategory) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthzDeniedEventDelegationType as json.
+func (s AuthzDeniedEventDelegationType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthzDeniedEventDelegationType from json.
+func (s *AuthzDeniedEventDelegationType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthzDeniedEventDelegationType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthzDeniedEventDelegationType(v) {
+	case AuthzDeniedEventDelegationTypeDirect:
+		*s = AuthzDeniedEventDelegationTypeDirect
+	case AuthzDeniedEventDelegationTypeDelegated:
+		*s = AuthzDeniedEventDelegationTypeDelegated
+	case AuthzDeniedEventDelegationTypePatShared:
+		*s = AuthzDeniedEventDelegationTypePatShared
+	case AuthzDeniedEventDelegationTypeExchanged:
+		*s = AuthzDeniedEventDelegationTypeExchanged
+	default:
+		*s = AuthzDeniedEventDelegationType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthzDeniedEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthzDeniedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AuthzDeniedPayload) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AuthzDeniedPayload) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("operation_id")
+		e.Str(s.OperationID)
+	}
+}
+
+var jsonFieldsNameOfAuthzDeniedPayload = [1]string{
+	0: "operation_id",
+}
+
+// Decode decodes AuthzDeniedPayload from json.
+func (s *AuthzDeniedPayload) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthzDeniedPayload to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "operation_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.OperationID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"operation_id\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AuthzDeniedPayload")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAuthzDeniedPayload) {
+					name = jsonFieldsNameOfAuthzDeniedPayload[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AuthzDeniedPayload) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthzDeniedPayload) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes BadRequestResponse as json.
 func (s BadRequestResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -27174,194 +27876,6 @@ func (s *BrndNotFoundDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode implements json.Marshaler.
-func (s *BrndPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *BrndPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("brnd.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfBrndPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes BrndPermissionDenied from json.
-func (s *BrndPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode BrndPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode BrndPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfBrndPermissionDenied) {
-					name = jsonFieldsNameOfBrndPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *BrndPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *BrndPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s BrndPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s BrndPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes BrndPermissionDeniedDetails from json.
-func (s *BrndPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode BrndPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode BrndPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s BrndPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *BrndPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes BuildPlatformReleaseCreated as json.
 func (s *BuildPlatformReleaseCreated) Encode(e *jx.Encoder) {
 	unwrapped := (*Release)(s)
@@ -27979,11 +28493,11 @@ func (s BuildReleaseForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelPermissionDeniedBuildReleaseForbidden:
+	case AuthPermissionDeniedBuildReleaseForbidden:
 		e.FieldStart("code")
-		e.Str("rel.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.RelPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -28027,8 +28541,8 @@ func (s *BuildReleaseForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientBuildReleaseForbidden
 					found = true
-				case "rel.permission_denied":
-					s.Type = RelPermissionDeniedBuildReleaseForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedBuildReleaseForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -28052,8 +28566,8 @@ func (s *BuildReleaseForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case RelPermissionDeniedBuildReleaseForbidden:
-		if err := s.RelPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedBuildReleaseForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -28825,11 +29339,11 @@ func (s CancelInvitationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case InvPermissionDeniedCancelInvitationForbidden:
+	case AuthPermissionDeniedCancelInvitationForbidden:
 		e.FieldStart("code")
-		e.Str("inv.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.InvPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -28876,8 +29390,8 @@ func (s *CancelInvitationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCancelInvitationForbidden
 					found = true
-				case "inv.permission_denied":
-					s.Type = InvPermissionDeniedCancelInvitationForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCancelInvitationForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -28905,8 +29419,8 @@ func (s *CancelInvitationForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case InvPermissionDeniedCancelInvitationForbidden:
-		if err := s.InvPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCancelInvitationForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -33679,11 +34193,11 @@ func (s CompleteProjectClaimForbidden) Encode(e *jx.Encoder) {
 
 func (s CompleteProjectClaimForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case TeamPermissionDeniedCompleteProjectClaimForbidden:
+	case AuthPermissionDeniedCompleteProjectClaimForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -33737,8 +34251,8 @@ func (s *CompleteProjectClaimForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedCompleteProjectClaimForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCompleteProjectClaimForbidden
 					found = true
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCompleteProjectClaimForbidden
@@ -33757,8 +34271,8 @@ func (s *CompleteProjectClaimForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case TeamPermissionDeniedCompleteProjectClaimForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCompleteProjectClaimForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case AuthCsrfInvalidCompleteProjectClaimForbidden:
@@ -34472,11 +34986,11 @@ func (s CompleteUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthSignInRequiredCompleteUserPasskeyRegistrationForbidden:
+	case AuthPermissionDeniedCompleteUserPasskeyRegistrationForbidden:
 		e.FieldStart("code")
-		e.Str("auth.sign_in_required")
+		e.Str("auth.permission_denied")
 		{
-			s := s.AuthSignInRequired
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -34488,11 +35002,11 @@ func (s CompleteUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden:
+	case AuthSignInRequiredCompleteUserPasskeyRegistrationForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.sign_in_required")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthSignInRequired
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -34549,11 +35063,11 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden
 					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCompleteUserPasskeyRegistrationForbidden
+					found = true
 				case "auth.sign_in_required":
 					s.Type = AuthSignInRequiredCompleteUserPasskeyRegistrationForbidden
-					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden
 					found = true
 				case "user.root_protected":
 					s.Type = UserRootProtectedCompleteUserPasskeyRegistrationForbidden
@@ -34576,12 +35090,12 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
-	case AuthSignInRequiredCompleteUserPasskeyRegistrationForbidden:
-		if err := s.AuthSignInRequired.Decode(d); err != nil {
+	case AuthPermissionDeniedCompleteUserPasskeyRegistrationForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthSignInRequiredCompleteUserPasskeyRegistrationForbidden:
+		if err := s.AuthSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	case UserRootProtectedCompleteUserPasskeyRegistrationForbidden:
@@ -36076,194 +36590,6 @@ func (s ConnNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ConnNotFoundDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *ConnPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *ConnPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("conn.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfConnPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes ConnPermissionDenied from json.
-func (s *ConnPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ConnPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ConnPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfConnPermissionDenied) {
-					name = jsonFieldsNameOfConnPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ConnPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ConnPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s ConnPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s ConnPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes ConnPermissionDeniedDetails from json.
-func (s *ConnPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ConnPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ConnPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ConnPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ConnPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -43716,11 +44042,11 @@ func (s CreateDeploymentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DepPermissionDeniedCreateDeploymentForbidden:
+	case AuthPermissionDeniedCreateDeploymentForbidden:
 		e.FieldStart("code")
-		e.Str("dep.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DepPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -43783,8 +44109,8 @@ func (s *CreateDeploymentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateDeploymentForbidden
 					found = true
-				case "dep.permission_denied":
-					s.Type = DepPermissionDeniedCreateDeploymentForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateDeploymentForbidden
 					found = true
 				case "proj.origin_not_allowed":
 					s.Type = ProjOriginNotAllowedCreateDeploymentForbidden
@@ -43815,8 +44141,8 @@ func (s *CreateDeploymentForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DepPermissionDeniedCreateDeploymentForbidden:
-		if err := s.DepPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateDeploymentForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case ProjOriginNotAllowedCreateDeploymentForbidden:
@@ -44681,11 +45007,11 @@ func (s CreateInvitationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case InvPermissionDeniedCreateInvitationForbidden:
+	case AuthPermissionDeniedCreateInvitationForbidden:
 		e.FieldStart("code")
-		e.Str("inv.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.InvPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -44732,8 +45058,8 @@ func (s *CreateInvitationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateInvitationForbidden
 					found = true
-				case "inv.permission_denied":
-					s.Type = InvPermissionDeniedCreateInvitationForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateInvitationForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -44761,8 +45087,8 @@ func (s *CreateInvitationForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case InvPermissionDeniedCreateInvitationForbidden:
-		if err := s.InvPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateInvitationForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -48579,11 +48905,11 @@ func (s CreatePlatformAdminForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case PlatformPermissionDeniedCreatePlatformAdminForbidden:
+	case AuthPermissionDeniedCreatePlatformAdminForbidden:
 		e.FieldStart("code")
-		e.Str("platform.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.PlatformPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -48640,8 +48966,8 @@ func (s *CreatePlatformAdminForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCreatePlatformAdminForbidden
 					found = true
-				case "platform.permission_denied":
-					s.Type = PlatformPermissionDeniedCreatePlatformAdminForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreatePlatformAdminForbidden
 					found = true
 				case "auth.sign_in_required":
 					s.Type = AuthSignInRequiredCreatePlatformAdminForbidden
@@ -48664,8 +48990,8 @@ func (s *CreatePlatformAdminForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
 			return err
 		}
-	case PlatformPermissionDeniedCreatePlatformAdminForbidden:
-		if err := s.PlatformPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreatePlatformAdminForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case AuthSignInRequiredCreatePlatformAdminForbidden:
@@ -49505,11 +49831,11 @@ func (s CreateProjectClaimForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjPermissionDeniedCreateProjectClaimForbidden:
+	case AuthPermissionDeniedCreateProjectClaimForbidden:
 		e.FieldStart("code")
-		e.Str("proj.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ProjPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -49550,8 +49876,8 @@ func (s *CreateProjectClaimForbidden) Decode(d *jx.Decoder) error {
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchCreateProjectClaimForbidden
 					found = true
-				case "proj.permission_denied":
-					s.Type = ProjPermissionDeniedCreateProjectClaimForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateProjectClaimForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -49571,8 +49897,8 @@ func (s *CreateProjectClaimForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
-	case ProjPermissionDeniedCreateProjectClaimForbidden:
-		if err := s.ProjPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateProjectClaimForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -49726,11 +50052,11 @@ func (s CreateProjectForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedCreateProjectForbidden:
+	case AuthPermissionDeniedCreateProjectForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -49774,8 +50100,8 @@ func (s *CreateProjectForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateProjectForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedCreateProjectForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateProjectForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -49799,8 +50125,8 @@ func (s *CreateProjectForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedCreateProjectForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateProjectForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -50787,11 +51113,11 @@ func (s CreateReleaseForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelPermissionDeniedCreateReleaseForbidden:
+	case AuthPermissionDeniedCreateReleaseForbidden:
 		e.FieldStart("code")
-		e.Str("rel.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.RelPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -50838,8 +51164,8 @@ func (s *CreateReleaseForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateReleaseForbidden
 					found = true
-				case "rel.permission_denied":
-					s.Type = RelPermissionDeniedCreateReleaseForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateReleaseForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -50867,8 +51193,8 @@ func (s *CreateReleaseForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case RelPermissionDeniedCreateReleaseForbidden:
-		if err := s.RelPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateReleaseForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -51596,11 +51922,11 @@ func (s CreateRoleAssignmentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden:
+	case AuthPermissionDeniedCreateRoleAssignmentForbidden:
 		e.FieldStart("code")
-		e.Str("role_assignment.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.RoleAssignmentPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -51663,8 +51989,8 @@ func (s *CreateRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateRoleAssignmentForbidden
 					found = true
-				case "role_assignment.permission_denied":
-					s.Type = RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateRoleAssignmentForbidden
 					found = true
 				case "role_assignment.project_unclaimed":
 					s.Type = RoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden
@@ -51695,8 +52021,8 @@ func (s *CreateRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden:
-		if err := s.RoleAssignmentPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateRoleAssignmentForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case RoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden:
@@ -56543,11 +56869,11 @@ func (s CreateTeamForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedCreateTeamForbidden:
+	case AuthPermissionDeniedCreateTeamForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -56594,8 +56920,8 @@ func (s *CreateTeamForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateTeamForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedCreateTeamForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateTeamForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -56623,8 +56949,8 @@ func (s *CreateTeamForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedCreateTeamForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateTeamForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -56908,11 +57234,11 @@ func (s CreateTeamMembershipForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedCreateTeamMembershipForbidden:
+	case AuthPermissionDeniedCreateTeamMembershipForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -56959,8 +57285,8 @@ func (s *CreateTeamMembershipForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateTeamMembershipForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedCreateTeamMembershipForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateTeamMembershipForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -56988,8 +57314,8 @@ func (s *CreateTeamMembershipForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedCreateTeamMembershipForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateTeamMembershipForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -57731,11 +58057,11 @@ func (s CreateUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedCreateUserForbidden:
+	case AuthPermissionDeniedCreateUserForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -57782,8 +58108,8 @@ func (s *CreateUserForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateUserForbidden
 					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedCreateUserForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateUserForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -57811,8 +58137,8 @@ func (s *CreateUserForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedCreateUserForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateUserForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -58247,11 +58573,11 @@ func (s CreateUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthSignInRequiredCreateUserPasskeyRegistrationForbidden:
+	case AuthPermissionDeniedCreateUserPasskeyRegistrationForbidden:
 		e.FieldStart("code")
-		e.Str("auth.sign_in_required")
+		e.Str("auth.permission_denied")
 		{
-			s := s.AuthSignInRequired
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -58263,11 +58589,11 @@ func (s CreateUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedCreateUserPasskeyRegistrationForbidden:
+	case AuthSignInRequiredCreateUserPasskeyRegistrationForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.sign_in_required")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthSignInRequired
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -58324,11 +58650,11 @@ func (s *CreateUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchCreateUserPasskeyRegistrationForbidden
 					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedCreateUserPasskeyRegistrationForbidden
+					found = true
 				case "auth.sign_in_required":
 					s.Type = AuthSignInRequiredCreateUserPasskeyRegistrationForbidden
-					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedCreateUserPasskeyRegistrationForbidden
 					found = true
 				case "user.root_protected":
 					s.Type = UserRootProtectedCreateUserPasskeyRegistrationForbidden
@@ -58351,12 +58677,12 @@ func (s *CreateUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
-	case AuthSignInRequiredCreateUserPasskeyRegistrationForbidden:
-		if err := s.AuthSignInRequired.Decode(d); err != nil {
+	case AuthPermissionDeniedCreateUserPasskeyRegistrationForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedCreateUserPasskeyRegistrationForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthSignInRequiredCreateUserPasskeyRegistrationForbidden:
+		if err := s.AuthSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	case UserRootProtectedCreateUserPasskeyRegistrationForbidden:
@@ -59053,11 +59379,11 @@ func (s DeactivateTeamForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedDeactivateTeamForbidden:
+	case AuthPermissionDeniedDeactivateTeamForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -59101,8 +59427,8 @@ func (s *DeactivateTeamForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeactivateTeamForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedDeactivateTeamForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedDeactivateTeamForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -59126,8 +59452,8 @@ func (s *DeactivateTeamForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedDeactivateTeamForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedDeactivateTeamForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -60945,11 +61271,11 @@ func (s DeletePlatformAdminForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case PlatformPermissionDeniedDeletePlatformAdminForbidden:
+	case AuthPermissionDeniedDeletePlatformAdminForbidden:
 		e.FieldStart("code")
-		e.Str("platform.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.PlatformPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -61006,8 +61332,8 @@ func (s *DeletePlatformAdminForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidDeletePlatformAdminForbidden
 					found = true
-				case "platform.permission_denied":
-					s.Type = PlatformPermissionDeniedDeletePlatformAdminForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedDeletePlatformAdminForbidden
 					found = true
 				case "auth.sign_in_required":
 					s.Type = AuthSignInRequiredDeletePlatformAdminForbidden
@@ -61030,8 +61356,8 @@ func (s *DeletePlatformAdminForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
 			return err
 		}
-	case PlatformPermissionDeniedDeletePlatformAdminForbidden:
-		if err := s.PlatformPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedDeletePlatformAdminForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case AuthSignInRequiredDeletePlatformAdminForbidden:
@@ -61440,11 +61766,11 @@ func (s DeletePlatformTeamRoleForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedDeletePlatformTeamRoleForbidden:
+	case AuthPermissionDeniedDeletePlatformTeamRoleForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -61488,8 +61814,8 @@ func (s *DeletePlatformTeamRoleForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeletePlatformTeamRoleForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedDeletePlatformTeamRoleForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedDeletePlatformTeamRoleForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -61513,8 +61839,8 @@ func (s *DeletePlatformTeamRoleForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedDeletePlatformTeamRoleForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedDeletePlatformTeamRoleForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -61821,11 +62147,11 @@ func (s DeleteRoleAssignmentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden:
+	case AuthPermissionDeniedDeleteRoleAssignmentForbidden:
 		e.FieldStart("code")
-		e.Str("role_assignment.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.RoleAssignmentPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -61872,8 +62198,8 @@ func (s *DeleteRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeleteRoleAssignmentForbidden
 					found = true
-				case "role_assignment.permission_denied":
-					s.Type = RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedDeleteRoleAssignmentForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -61901,8 +62227,8 @@ func (s *DeleteRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden:
-		if err := s.RoleAssignmentPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedDeleteRoleAssignmentForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -62300,11 +62626,11 @@ func (s DeleteTeamMembershipForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedDeleteTeamMembershipForbidden:
+	case AuthPermissionDeniedDeleteTeamMembershipForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -62351,8 +62677,8 @@ func (s *DeleteTeamMembershipForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeleteTeamMembershipForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedDeleteTeamMembershipForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedDeleteTeamMembershipForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -62380,8 +62706,8 @@ func (s *DeleteTeamMembershipForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedDeleteTeamMembershipForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedDeleteTeamMembershipForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -62802,11 +63128,11 @@ func (s DeleteUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthSignInRequiredDeleteUserForbidden:
+	case AuthPermissionDeniedDeleteUserForbidden:
 		e.FieldStart("code")
-		e.Str("auth.sign_in_required")
+		e.Str("auth.permission_denied")
 		{
-			s := s.AuthSignInRequired
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -62818,11 +63144,11 @@ func (s DeleteUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedDeleteUserForbidden:
+	case AuthSignInRequiredDeleteUserForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.sign_in_required")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthSignInRequired
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -62885,11 +63211,11 @@ func (s *DeleteUserForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeleteUserForbidden
 					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedDeleteUserForbidden
+					found = true
 				case "auth.sign_in_required":
 					s.Type = AuthSignInRequiredDeleteUserForbidden
-					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedDeleteUserForbidden
 					found = true
 				case "user.root_protected":
 					s.Type = UserRootProtectedDeleteUserForbidden
@@ -62920,12 +63246,12 @@ func (s *DeleteUserForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case AuthSignInRequiredDeleteUserForbidden:
-		if err := s.AuthSignInRequired.Decode(d); err != nil {
+	case AuthPermissionDeniedDeleteUserForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedDeleteUserForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthSignInRequiredDeleteUserForbidden:
+		if err := s.AuthSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	case UserRootProtectedDeleteUserForbidden:
@@ -63236,11 +63562,11 @@ func (s DeleteUserPasskeyForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthSignInRequiredDeleteUserPasskeyForbidden:
+	case AuthPermissionDeniedDeleteUserPasskeyForbidden:
 		e.FieldStart("code")
-		e.Str("auth.sign_in_required")
+		e.Str("auth.permission_denied")
 		{
-			s := s.AuthSignInRequired
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -63252,11 +63578,11 @@ func (s DeleteUserPasskeyForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedDeleteUserPasskeyForbidden:
+	case AuthSignInRequiredDeleteUserPasskeyForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.sign_in_required")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthSignInRequired
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -63319,11 +63645,11 @@ func (s *DeleteUserPasskeyForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeleteUserPasskeyForbidden
 					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedDeleteUserPasskeyForbidden
+					found = true
 				case "auth.sign_in_required":
 					s.Type = AuthSignInRequiredDeleteUserPasskeyForbidden
-					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedDeleteUserPasskeyForbidden
 					found = true
 				case "user.root_protected":
 					s.Type = UserRootProtectedDeleteUserPasskeyForbidden
@@ -63354,12 +63680,12 @@ func (s *DeleteUserPasskeyForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case AuthSignInRequiredDeleteUserPasskeyForbidden:
-		if err := s.AuthSignInRequired.Decode(d); err != nil {
+	case AuthPermissionDeniedDeleteUserPasskeyForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedDeleteUserPasskeyForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthSignInRequiredDeleteUserPasskeyForbidden:
+		if err := s.AuthSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	case UserRootProtectedDeleteUserPasskeyForbidden:
@@ -63654,11 +63980,11 @@ func (s DeleteVariableForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case VarPermissionDeniedDeleteVariableForbidden:
+	case AuthPermissionDeniedDeleteVariableForbidden:
 		e.FieldStart("code")
-		e.Str("var.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.VarPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -63702,8 +64028,8 @@ func (s *DeleteVariableForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeleteVariableForbidden
 					found = true
-				case "var.permission_denied":
-					s.Type = VarPermissionDeniedDeleteVariableForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedDeleteVariableForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -63727,8 +64053,8 @@ func (s *DeleteVariableForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case VarPermissionDeniedDeleteVariableForbidden:
-		if err := s.VarPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedDeleteVariableForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -64213,194 +64539,6 @@ func (s DepNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *DepNotFoundDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *DepPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *DepPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("dep.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfDepPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes DepPermissionDenied from json.
-func (s *DepPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DepPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode DepPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfDepPermissionDenied) {
-					name = jsonFieldsNameOfDepPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *DepPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DepPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s DepPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s DepPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes DepPermissionDeniedDetails from json.
-func (s *DepPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DepPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode DepPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s DepPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DepPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -67377,194 +67515,6 @@ func (s *DlgNotFoundDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *DlgPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *DlgPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("dlg.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfDlgPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes DlgPermissionDenied from json.
-func (s *DlgPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DlgPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode DlgPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfDlgPermissionDenied) {
-					name = jsonFieldsNameOfDlgPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *DlgPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DlgPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s DlgPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s DlgPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes DlgPermissionDeniedDetails from json.
-func (s *DlgPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode DlgPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode DlgPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s DlgPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DlgPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *EmptyEventPayload) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -68945,11 +68895,11 @@ func (s EvaluatePolicyForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case PolPermissionDeniedEvaluatePolicyForbidden:
+	case AuthPermissionDeniedEvaluatePolicyForbidden:
 		e.FieldStart("code")
-		e.Str("pol.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.PolPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -68996,8 +68946,8 @@ func (s *EvaluatePolicyForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientEvaluatePolicyForbidden
 					found = true
-				case "pol.permission_denied":
-					s.Type = PolPermissionDeniedEvaluatePolicyForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedEvaluatePolicyForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -69025,8 +68975,8 @@ func (s *EvaluatePolicyForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case PolPermissionDeniedEvaluatePolicyForbidden:
-		if err := s.PolPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedEvaluatePolicyForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -72233,6 +72183,130 @@ func (s Event) encodeFields(e *jx.Encoder) {
 		e.Str("authz.delegation.revoked")
 		{
 			s := s.AuthzDelegationRevokedEvent
+			{
+				e.FieldStart("id")
+				e.Str(s.ID)
+			}
+			{
+				e.FieldStart("project_id")
+				s.ProjectID.Encode(e)
+			}
+			{
+				if s.TeamID.Set {
+					e.FieldStart("team_id")
+					s.TeamID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("category")
+				s.Category.Encode(e)
+			}
+			{
+				e.FieldStart("occurred_at")
+				json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				e.FieldStart("created_at")
+				json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				if s.ActorID.Set {
+					e.FieldStart("actor_id")
+					s.ActorID.Encode(e)
+				}
+			}
+			{
+				if s.ActorType.Set {
+					e.FieldStart("actor_type")
+					s.ActorType.Encode(e)
+				}
+			}
+			{
+				if s.EntityType.Set {
+					e.FieldStart("entity_type")
+					s.EntityType.Encode(e)
+				}
+			}
+			{
+				if s.EntityID.Set {
+					e.FieldStart("entity_id")
+					s.EntityID.Encode(e)
+				}
+			}
+			{
+				if s.UserID.Set {
+					e.FieldStart("user_id")
+					s.UserID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("client_id")
+				e.Str(s.ClientID)
+			}
+			{
+				if s.TokenID.Set {
+					e.FieldStart("token_id")
+					s.TokenID.Encode(e)
+				}
+			}
+			{
+				if s.DelegationType.Set {
+					e.FieldStart("delegation_type")
+					s.DelegationType.Encode(e)
+				}
+			}
+			{
+				if s.DelegationID.Set {
+					e.FieldStart("delegation_id")
+					s.DelegationID.Encode(e)
+				}
+			}
+			{
+				if s.Grantor.Set {
+					e.FieldStart("grantor")
+					s.Grantor.Encode(e)
+				}
+			}
+			{
+				if s.Fingerprint.Set {
+					e.FieldStart("fingerprint")
+					s.Fingerprint.Encode(e)
+				}
+			}
+			{
+				if s.RequestID.Set {
+					e.FieldStart("request_id")
+					s.RequestID.Encode(e)
+				}
+			}
+			{
+				if s.SessionID.Set {
+					e.FieldStart("session_id")
+					s.SessionID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
+				if s.Metadata.Set {
+					e.FieldStart("metadata")
+					s.Metadata.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("payload")
+				s.Payload.Encode(e)
+			}
+		}
+	case AuthzDeniedEventEvent:
+		e.FieldStart("event_type")
+		e.Str("authz.denied")
+		{
+			s := s.AuthzDeniedEvent
 			{
 				e.FieldStart("id")
 				e.Str(s.ID)
@@ -78647,6 +78721,9 @@ func (s *Event) Decode(d *jx.Decoder) error {
 				case "authz.delegation.revoked":
 					s.Type = AuthzDelegationRevokedEventEvent
 					found = true
+				case "authz.denied":
+					s.Type = AuthzDeniedEventEvent
+					found = true
 				case "branding.created":
 					s.Type = BrandingCreatedEventEvent
 					found = true
@@ -78901,6 +78978,10 @@ func (s *Event) Decode(d *jx.Decoder) error {
 		}
 	case AuthzDelegationRevokedEventEvent:
 		if err := s.AuthzDelegationRevokedEvent.Decode(d); err != nil {
+			return err
+		}
+	case AuthzDeniedEventEvent:
+		if err := s.AuthzDeniedEvent.Decode(d); err != nil {
 			return err
 		}
 	case BrandingCreatedEventEvent:
@@ -80195,194 +80276,6 @@ func (s EvtNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *EvtNotFoundDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *EvtPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *EvtPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("evt.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfEvtPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes EvtPermissionDenied from json.
-func (s *EvtPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode EvtPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode EvtPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfEvtPermissionDenied) {
-					name = jsonFieldsNameOfEvtPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *EvtPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *EvtPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s EvtPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s EvtPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes EvtPermissionDeniedDetails from json.
-func (s *EvtPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode EvtPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode EvtPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s EvtPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *EvtPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -85501,22 +85394,6 @@ func (s GetApplicationForbidden) Encode(e *jx.Encoder) {
 
 func (s GetApplicationForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AppPermissionDeniedGetApplicationForbidden:
-		e.FieldStart("code")
-		e.Str("app.permission_denied")
-		{
-			s := s.AppPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthProjectMismatchGetApplicationForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -85538,6 +85415,22 @@ func (s GetApplicationForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.scope_insufficient")
 		{
 			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthPermissionDeniedGetApplicationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.permission_denied")
+		{
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -85575,14 +85468,14 @@ func (s *GetApplicationForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "app.permission_denied":
-					s.Type = AppPermissionDeniedGetApplicationForbidden
-					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchGetApplicationForbidden
 					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetApplicationForbidden
+					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetApplicationForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -85598,16 +85491,16 @@ func (s *GetApplicationForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AppPermissionDeniedGetApplicationForbidden:
-		if err := s.AppPermissionDenied.Decode(d); err != nil {
-			return err
-		}
 	case AuthProjectMismatchGetApplicationForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientGetApplicationForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case AuthPermissionDeniedGetApplicationForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -85729,22 +85622,6 @@ func (s GetApplicationRevisionForbidden) Encode(e *jx.Encoder) {
 
 func (s GetApplicationRevisionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AppPermissionDeniedGetApplicationRevisionForbidden:
-		e.FieldStart("code")
-		e.Str("app.permission_denied")
-		{
-			s := s.AppPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthProjectMismatchGetApplicationRevisionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -85766,6 +85643,22 @@ func (s GetApplicationRevisionForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.scope_insufficient")
 		{
 			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthPermissionDeniedGetApplicationRevisionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.permission_denied")
+		{
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -85803,14 +85696,14 @@ func (s *GetApplicationRevisionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "app.permission_denied":
-					s.Type = AppPermissionDeniedGetApplicationRevisionForbidden
-					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchGetApplicationRevisionForbidden
 					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetApplicationRevisionForbidden
+					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetApplicationRevisionForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -85826,16 +85719,16 @@ func (s *GetApplicationRevisionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AppPermissionDeniedGetApplicationRevisionForbidden:
-		if err := s.AppPermissionDenied.Decode(d); err != nil {
-			return err
-		}
 	case AuthProjectMismatchGetApplicationRevisionForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientGetApplicationRevisionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case AuthPermissionDeniedGetApplicationRevisionForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -86194,11 +86087,11 @@ func (s GetBrandingForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case BrndPermissionDeniedGetBrandingForbidden:
+	case AuthPermissionDeniedGetBrandingForbidden:
 		e.FieldStart("code")
-		e.Str("brnd.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.BrndPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -86242,8 +86135,8 @@ func (s *GetBrandingForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetBrandingForbidden
 					found = true
-				case "brnd.permission_denied":
-					s.Type = BrndPermissionDeniedGetBrandingForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetBrandingForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -86267,8 +86160,8 @@ func (s *GetBrandingForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case BrndPermissionDeniedGetBrandingForbidden:
-		if err := s.BrndPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetBrandingForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -86422,11 +86315,11 @@ func (s GetConnectionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ConnPermissionDeniedGetConnectionForbidden:
+	case AuthPermissionDeniedGetConnectionForbidden:
 		e.FieldStart("code")
-		e.Str("conn.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ConnPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -86470,8 +86363,8 @@ func (s *GetConnectionForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetConnectionForbidden
 					found = true
-				case "conn.permission_denied":
-					s.Type = ConnPermissionDeniedGetConnectionForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetConnectionForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -86495,8 +86388,8 @@ func (s *GetConnectionForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ConnPermissionDeniedGetConnectionForbidden:
-		if err := s.ConnPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetConnectionForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -86650,11 +86543,11 @@ func (s GetConnectionRevisionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ConnPermissionDeniedGetConnectionRevisionForbidden:
+	case AuthPermissionDeniedGetConnectionRevisionForbidden:
 		e.FieldStart("code")
-		e.Str("conn.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ConnPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -86698,8 +86591,8 @@ func (s *GetConnectionRevisionForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetConnectionRevisionForbidden
 					found = true
-				case "conn.permission_denied":
-					s.Type = ConnPermissionDeniedGetConnectionRevisionForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetConnectionRevisionForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -86723,8 +86616,8 @@ func (s *GetConnectionRevisionForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ConnPermissionDeniedGetConnectionRevisionForbidden:
-		if err := s.ConnPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetConnectionRevisionForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -86878,11 +86771,11 @@ func (s GetDelegationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DlgPermissionDeniedGetDelegationForbidden:
+	case AuthPermissionDeniedGetDelegationForbidden:
 		e.FieldStart("code")
-		e.Str("dlg.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DlgPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -86926,8 +86819,8 @@ func (s *GetDelegationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetDelegationForbidden
 					found = true
-				case "dlg.permission_denied":
-					s.Type = DlgPermissionDeniedGetDelegationForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetDelegationForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -86951,8 +86844,8 @@ func (s *GetDelegationForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DlgPermissionDeniedGetDelegationForbidden:
-		if err := s.DlgPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetDelegationForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -87106,11 +86999,11 @@ func (s GetDeploymentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DepPermissionDeniedGetDeploymentForbidden:
+	case AuthPermissionDeniedGetDeploymentForbidden:
 		e.FieldStart("code")
-		e.Str("dep.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DepPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -87154,8 +87047,8 @@ func (s *GetDeploymentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetDeploymentForbidden
 					found = true
-				case "dep.permission_denied":
-					s.Type = DepPermissionDeniedGetDeploymentForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetDeploymentForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -87179,8 +87072,8 @@ func (s *GetDeploymentForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DepPermissionDeniedGetDeploymentForbidden:
-		if err := s.DepPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetDeploymentForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -87448,11 +87341,11 @@ func (s GetEventForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EvtPermissionDeniedGetEventForbidden:
+	case AuthPermissionDeniedGetEventForbidden:
 		e.FieldStart("code")
-		e.Str("evt.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.EvtPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -87496,8 +87389,8 @@ func (s *GetEventForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetEventForbidden
 					found = true
-				case "evt.permission_denied":
-					s.Type = EvtPermissionDeniedGetEventForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetEventForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -87521,8 +87414,8 @@ func (s *GetEventForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case EvtPermissionDeniedGetEventForbidden:
-		if err := s.EvtPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetEventForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -87676,11 +87569,11 @@ func (s GetInvitationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case InvPermissionDeniedGetInvitationForbidden:
+	case AuthPermissionDeniedGetInvitationForbidden:
 		e.FieldStart("code")
-		e.Str("inv.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.InvPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -87724,8 +87617,8 @@ func (s *GetInvitationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetInvitationForbidden
 					found = true
-				case "inv.permission_denied":
-					s.Type = InvPermissionDeniedGetInvitationForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetInvitationForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -87749,8 +87642,8 @@ func (s *GetInvitationForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case InvPermissionDeniedGetInvitationForbidden:
-		if err := s.InvPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetInvitationForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -88429,11 +88322,11 @@ func (s GetOAuthSettingsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case OauthsetPermissionDeniedGetOAuthSettingsForbidden:
+	case AuthPermissionDeniedGetOAuthSettingsForbidden:
 		e.FieldStart("code")
-		e.Str("oauthset.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.OauthsetPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -88477,8 +88370,8 @@ func (s *GetOAuthSettingsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetOAuthSettingsForbidden
 					found = true
-				case "oauthset.permission_denied":
-					s.Type = OauthsetPermissionDeniedGetOAuthSettingsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetOAuthSettingsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -88502,8 +88395,8 @@ func (s *GetOAuthSettingsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case OauthsetPermissionDeniedGetOAuthSettingsForbidden:
-		if err := s.OauthsetPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetOAuthSettingsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -88641,11 +88534,11 @@ func (s GetPlatformTeamRoleForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedGetPlatformTeamRoleForbidden:
+	case AuthPermissionDeniedGetPlatformTeamRoleForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -88686,8 +88579,8 @@ func (s *GetPlatformTeamRoleForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetPlatformTeamRoleForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedGetPlatformTeamRoleForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetPlatformTeamRoleForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -88707,8 +88600,8 @@ func (s *GetPlatformTeamRoleForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedGetPlatformTeamRoleForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetPlatformTeamRoleForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -88908,11 +88801,11 @@ func (s GetPolicyForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case PolPermissionDeniedGetPolicyForbidden:
+	case AuthPermissionDeniedGetPolicyForbidden:
 		e.FieldStart("code")
-		e.Str("pol.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.PolPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -88956,8 +88849,8 @@ func (s *GetPolicyForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetPolicyForbidden
 					found = true
-				case "pol.permission_denied":
-					s.Type = PolPermissionDeniedGetPolicyForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetPolicyForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -88981,8 +88874,8 @@ func (s *GetPolicyForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case PolPermissionDeniedGetPolicyForbidden:
-		if err := s.PolPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetPolicyForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -89136,11 +89029,11 @@ func (s GetPolicyRevisionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case PolPermissionDeniedGetPolicyRevisionForbidden:
+	case AuthPermissionDeniedGetPolicyRevisionForbidden:
 		e.FieldStart("code")
-		e.Str("pol.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.PolPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -89184,8 +89077,8 @@ func (s *GetPolicyRevisionForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetPolicyRevisionForbidden
 					found = true
-				case "pol.permission_denied":
-					s.Type = PolPermissionDeniedGetPolicyRevisionForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetPolicyRevisionForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -89209,8 +89102,8 @@ func (s *GetPolicyRevisionForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case PolPermissionDeniedGetPolicyRevisionForbidden:
-		if err := s.PolPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetPolicyRevisionForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -89332,11 +89225,11 @@ func (s GetProjectClaimStatusForbidden) Encode(e *jx.Encoder) {
 
 func (s GetProjectClaimStatusForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case ProjPermissionDeniedGetProjectClaimStatusForbidden:
+	case AuthPermissionDeniedGetProjectClaimStatusForbidden:
 		e.FieldStart("code")
-		e.Str("proj.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ProjPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -89390,8 +89283,8 @@ func (s *GetProjectClaimStatusForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "proj.permission_denied":
-					s.Type = ProjPermissionDeniedGetProjectClaimStatusForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetProjectClaimStatusForbidden
 					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchGetProjectClaimStatusForbidden
@@ -89410,8 +89303,8 @@ func (s *GetProjectClaimStatusForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case ProjPermissionDeniedGetProjectClaimStatusForbidden:
-		if err := s.ProjPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetProjectClaimStatusForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case AuthProjectMismatchGetProjectClaimStatusForbidden:
@@ -89797,11 +89690,11 @@ func (s GetProjectForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjPermissionDeniedGetProjectForbidden:
+	case AuthPermissionDeniedGetProjectForbidden:
 		e.FieldStart("code")
-		e.Str("proj.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ProjPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -89845,8 +89738,8 @@ func (s *GetProjectForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetProjectForbidden
 					found = true
-				case "proj.permission_denied":
-					s.Type = ProjPermissionDeniedGetProjectForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetProjectForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -89870,8 +89763,8 @@ func (s *GetProjectForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ProjPermissionDeniedGetProjectForbidden:
-		if err := s.ProjPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetProjectForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -90025,11 +89918,11 @@ func (s GetReleaseForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelPermissionDeniedGetReleaseForbidden:
+	case AuthPermissionDeniedGetReleaseForbidden:
 		e.FieldStart("code")
-		e.Str("rel.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.RelPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -90073,8 +89966,8 @@ func (s *GetReleaseForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetReleaseForbidden
 					found = true
-				case "rel.permission_denied":
-					s.Type = RelPermissionDeniedGetReleaseForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetReleaseForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -90098,8 +89991,8 @@ func (s *GetReleaseForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case RelPermissionDeniedGetReleaseForbidden:
-		if err := s.RelPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetReleaseForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -90253,27 +90146,11 @@ func (s GetRoleAssignmentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden:
+	case AuthPermissionDeniedGetRoleAssignmentForbidden:
 		e.FieldStart("code")
-		e.Str("role_assignment.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.RoleAssignmentPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPermissionDeniedGetRoleAssignmentForbidden:
-		e.FieldStart("code")
-		e.Str("user.permission_denied")
-		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -90317,11 +90194,8 @@ func (s *GetRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetRoleAssignmentForbidden
 					found = true
-				case "role_assignment.permission_denied":
-					s.Type = RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden
-					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedGetRoleAssignmentForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetRoleAssignmentForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -90345,12 +90219,8 @@ func (s *GetRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden:
-		if err := s.RoleAssignmentPermissionDenied.Decode(d); err != nil {
-			return err
-		}
-	case UserPermissionDeniedGetRoleAssignmentForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetRoleAssignmentForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -90504,11 +90374,11 @@ func (s GetSchemaForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case SchPermissionDeniedGetSchemaForbidden:
+	case AuthPermissionDeniedGetSchemaForbidden:
 		e.FieldStart("code")
-		e.Str("sch.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.SchPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -90552,8 +90422,8 @@ func (s *GetSchemaForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetSchemaForbidden
 					found = true
-				case "sch.permission_denied":
-					s.Type = SchPermissionDeniedGetSchemaForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetSchemaForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -90577,8 +90447,8 @@ func (s *GetSchemaForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case SchPermissionDeniedGetSchemaForbidden:
-		if err := s.SchPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetSchemaForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -90732,11 +90602,11 @@ func (s GetSessionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case SessPermissionDeniedGetSessionForbidden:
+	case AuthPermissionDeniedGetSessionForbidden:
 		e.FieldStart("code")
-		e.Str("sess.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.SessPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -90780,8 +90650,8 @@ func (s *GetSessionForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetSessionForbidden
 					found = true
-				case "sess.permission_denied":
-					s.Type = SessPermissionDeniedGetSessionForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetSessionForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -90805,8 +90675,8 @@ func (s *GetSessionForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case SessPermissionDeniedGetSessionForbidden:
-		if err := s.SessPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetSessionForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -90960,11 +90830,11 @@ func (s GetTeamForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedGetTeamForbidden:
+	case AuthPermissionDeniedGetTeamForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -91008,8 +90878,8 @@ func (s *GetTeamForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetTeamForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedGetTeamForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetTeamForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -91033,8 +90903,8 @@ func (s *GetTeamForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedGetTeamForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetTeamForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -91188,11 +91058,11 @@ func (s GetUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedGetUserForbidden:
+	case AuthPermissionDeniedGetUserForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -91236,8 +91106,8 @@ func (s *GetUserForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetUserForbidden
 					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedGetUserForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetUserForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -91261,8 +91131,8 @@ func (s *GetUserForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedGetUserForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetUserForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -91416,11 +91286,11 @@ func (s GetUserPasswordStateForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedGetUserPasswordStateForbidden:
+	case AuthPermissionDeniedGetUserPasswordStateForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -91464,8 +91334,8 @@ func (s *GetUserPasswordStateForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetUserPasswordStateForbidden
 					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedGetUserPasswordStateForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetUserPasswordStateForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -91489,8 +91359,8 @@ func (s *GetUserPasswordStateForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedGetUserPasswordStateForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetUserPasswordStateForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -91667,11 +91537,11 @@ func (s GetVariableForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case VarPermissionDeniedGetVariableForbidden:
+	case AuthPermissionDeniedGetVariableForbidden:
 		e.FieldStart("code")
-		e.Str("var.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.VarPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -91715,8 +91585,8 @@ func (s *GetVariableForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetVariableForbidden
 					found = true
-				case "var.permission_denied":
-					s.Type = VarPermissionDeniedGetVariableForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedGetVariableForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -91740,8 +91610,8 @@ func (s *GetVariableForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case VarPermissionDeniedGetVariableForbidden:
-		if err := s.VarPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedGetVariableForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -93597,194 +93467,6 @@ func (s InvPendingLimitDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InvPendingLimitDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *InvPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *InvPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("inv.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfInvPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes InvPermissionDenied from json.
-func (s *InvPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode InvPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode InvPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfInvPermissionDenied) {
-					name = jsonFieldsNameOfInvPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *InvPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *InvPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s InvPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s InvPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes InvPermissionDeniedDetails from json.
-func (s *InvPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode InvPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode InvPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s InvPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *InvPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -101353,11 +101035,11 @@ func (s ListBrandingForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case BrndPermissionDeniedListBrandingForbidden:
+	case AuthPermissionDeniedListBrandingForbidden:
 		e.FieldStart("code")
-		e.Str("brnd.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.BrndPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -101401,8 +101083,8 @@ func (s *ListBrandingForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListBrandingForbidden
 					found = true
-				case "brnd.permission_denied":
-					s.Type = BrndPermissionDeniedListBrandingForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListBrandingForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -101426,8 +101108,8 @@ func (s *ListBrandingForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case BrndPermissionDeniedListBrandingForbidden:
-		if err := s.BrndPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListBrandingForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -101704,11 +101386,11 @@ func (s ListConnectionRevisionsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ConnPermissionDeniedListConnectionRevisionsForbidden:
+	case AuthPermissionDeniedListConnectionRevisionsForbidden:
 		e.FieldStart("code")
-		e.Str("conn.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ConnPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -101752,8 +101434,8 @@ func (s *ListConnectionRevisionsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListConnectionRevisionsForbidden
 					found = true
-				case "conn.permission_denied":
-					s.Type = ConnPermissionDeniedListConnectionRevisionsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListConnectionRevisionsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -101777,8 +101459,8 @@ func (s *ListConnectionRevisionsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ConnPermissionDeniedListConnectionRevisionsForbidden:
-		if err := s.ConnPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListConnectionRevisionsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -102055,27 +101737,11 @@ func (s ListDeploymentVariablesForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DepPermissionDeniedListDeploymentVariablesForbidden:
+	case AuthPermissionDeniedListDeploymentVariablesForbidden:
 		e.FieldStart("code")
-		e.Str("dep.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DepPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case VarPermissionDeniedListDeploymentVariablesForbidden:
-		e.FieldStart("code")
-		e.Str("var.permission_denied")
-		{
-			s := s.VarPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -102119,11 +101785,8 @@ func (s *ListDeploymentVariablesForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListDeploymentVariablesForbidden
 					found = true
-				case "dep.permission_denied":
-					s.Type = DepPermissionDeniedListDeploymentVariablesForbidden
-					found = true
-				case "var.permission_denied":
-					s.Type = VarPermissionDeniedListDeploymentVariablesForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListDeploymentVariablesForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -102147,12 +101810,8 @@ func (s *ListDeploymentVariablesForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DepPermissionDeniedListDeploymentVariablesForbidden:
-		if err := s.DepPermissionDenied.Decode(d); err != nil {
-			return err
-		}
-	case VarPermissionDeniedListDeploymentVariablesForbidden:
-		if err := s.VarPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListDeploymentVariablesForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -102329,11 +101988,11 @@ func (s ListDeploymentsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DepPermissionDeniedListDeploymentsForbidden:
+	case AuthPermissionDeniedListDeploymentsForbidden:
 		e.FieldStart("code")
-		e.Str("dep.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DepPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -102377,8 +102036,8 @@ func (s *ListDeploymentsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListDeploymentsForbidden
 					found = true
-				case "dep.permission_denied":
-					s.Type = DepPermissionDeniedListDeploymentsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListDeploymentsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -102402,8 +102061,8 @@ func (s *ListDeploymentsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DepPermissionDeniedListDeploymentsForbidden:
-		if err := s.DepPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListDeploymentsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -102794,11 +102453,11 @@ func (s ListEventsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EvtPermissionDeniedListEventsForbidden:
+	case AuthPermissionDeniedListEventsForbidden:
 		e.FieldStart("code")
-		e.Str("evt.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.EvtPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -102842,8 +102501,8 @@ func (s *ListEventsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListEventsForbidden
 					found = true
-				case "evt.permission_denied":
-					s.Type = EvtPermissionDeniedListEventsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListEventsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -102867,8 +102526,8 @@ func (s *ListEventsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case EvtPermissionDeniedListEventsForbidden:
-		if err := s.EvtPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListEventsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -103145,11 +102804,11 @@ func (s ListInvitationsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case InvPermissionDeniedListInvitationsForbidden:
+	case AuthPermissionDeniedListInvitationsForbidden:
 		e.FieldStart("code")
-		e.Str("inv.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.InvPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -103193,8 +102852,8 @@ func (s *ListInvitationsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListInvitationsForbidden
 					found = true
-				case "inv.permission_denied":
-					s.Type = InvPermissionDeniedListInvitationsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListInvitationsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -103218,8 +102877,8 @@ func (s *ListInvitationsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case InvPermissionDeniedListInvitationsForbidden:
-		if err := s.InvPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListInvitationsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -105286,11 +104945,11 @@ func (s ListPlatformAdminsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case PlatformPermissionDeniedListPlatformAdminsForbidden:
+	case AuthPermissionDeniedListPlatformAdminsForbidden:
 		e.FieldStart("code")
-		e.Str("platform.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.PlatformPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -105331,8 +104990,8 @@ func (s *ListPlatformAdminsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListPlatformAdminsForbidden
 					found = true
-				case "platform.permission_denied":
-					s.Type = PlatformPermissionDeniedListPlatformAdminsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListPlatformAdminsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -105352,8 +105011,8 @@ func (s *ListPlatformAdminsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case PlatformPermissionDeniedListPlatformAdminsForbidden:
-		if err := s.PlatformPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListPlatformAdminsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -105613,11 +105272,11 @@ func (s ListPoliciesForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case PolPermissionDeniedListPoliciesForbidden:
+	case AuthPermissionDeniedListPoliciesForbidden:
 		e.FieldStart("code")
-		e.Str("pol.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.PolPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -105661,8 +105320,8 @@ func (s *ListPoliciesForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListPoliciesForbidden
 					found = true
-				case "pol.permission_denied":
-					s.Type = PolPermissionDeniedListPoliciesForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListPoliciesForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -105686,8 +105345,8 @@ func (s *ListPoliciesForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case PolPermissionDeniedListPoliciesForbidden:
-		if err := s.PolPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListPoliciesForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -105964,11 +105623,11 @@ func (s ListPolicyRevisionsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case PolPermissionDeniedListPolicyRevisionsForbidden:
+	case AuthPermissionDeniedListPolicyRevisionsForbidden:
 		e.FieldStart("code")
-		e.Str("pol.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.PolPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -106012,8 +105671,8 @@ func (s *ListPolicyRevisionsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListPolicyRevisionsForbidden
 					found = true
-				case "pol.permission_denied":
-					s.Type = PolPermissionDeniedListPolicyRevisionsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListPolicyRevisionsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -106037,8 +105696,8 @@ func (s *ListPolicyRevisionsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case PolPermissionDeniedListPolicyRevisionsForbidden:
-		if err := s.PolPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListPolicyRevisionsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -106552,11 +106211,11 @@ func (s ListProjectMembersForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjPermissionDeniedListProjectMembersForbidden:
+	case AuthPermissionDeniedListProjectMembersForbidden:
 		e.FieldStart("code")
-		e.Str("proj.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ProjPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -106600,8 +106259,8 @@ func (s *ListProjectMembersForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListProjectMembersForbidden
 					found = true
-				case "proj.permission_denied":
-					s.Type = ProjPermissionDeniedListProjectMembersForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListProjectMembersForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -106625,8 +106284,8 @@ func (s *ListProjectMembersForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ProjPermissionDeniedListProjectMembersForbidden:
-		if err := s.ProjPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListProjectMembersForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -106903,11 +106562,11 @@ func (s ListProjectPreviewsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DepPermissionDeniedListProjectPreviewsForbidden:
+	case AuthPermissionDeniedListProjectPreviewsForbidden:
 		e.FieldStart("code")
-		e.Str("dep.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DepPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -106951,8 +106610,8 @@ func (s *ListProjectPreviewsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListProjectPreviewsForbidden
 					found = true
-				case "dep.permission_denied":
-					s.Type = DepPermissionDeniedListProjectPreviewsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListProjectPreviewsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -106976,8 +106635,8 @@ func (s *ListProjectPreviewsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DepPermissionDeniedListProjectPreviewsForbidden:
-		if err := s.DepPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListProjectPreviewsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -107131,11 +106790,11 @@ func (s ListReleasesForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelPermissionDeniedListReleasesForbidden:
+	case AuthPermissionDeniedListReleasesForbidden:
 		e.FieldStart("code")
-		e.Str("rel.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.RelPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -107179,8 +106838,8 @@ func (s *ListReleasesForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListReleasesForbidden
 					found = true
-				case "rel.permission_denied":
-					s.Type = RelPermissionDeniedListReleasesForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListReleasesForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -107204,8 +106863,8 @@ func (s *ListReleasesForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case RelPermissionDeniedListReleasesForbidden:
-		if err := s.RelPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListReleasesForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -107482,11 +107141,11 @@ func (s ListSchemasForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case SchPermissionDeniedListSchemasForbidden:
+	case AuthPermissionDeniedListSchemasForbidden:
 		e.FieldStart("code")
-		e.Str("sch.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.SchPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -107530,8 +107189,8 @@ func (s *ListSchemasForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListSchemasForbidden
 					found = true
-				case "sch.permission_denied":
-					s.Type = SchPermissionDeniedListSchemasForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListSchemasForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -107555,8 +107214,8 @@ func (s *ListSchemasForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case SchPermissionDeniedListSchemasForbidden:
-		if err := s.SchPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListSchemasForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -107833,11 +107492,11 @@ func (s ListUserIdentityLinksForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedListUserIdentityLinksForbidden:
+	case AuthPermissionDeniedListUserIdentityLinksForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -107881,8 +107540,8 @@ func (s *ListUserIdentityLinksForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListUserIdentityLinksForbidden
 					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedListUserIdentityLinksForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListUserIdentityLinksForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -107906,8 +107565,8 @@ func (s *ListUserIdentityLinksForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedListUserIdentityLinksForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListUserIdentityLinksForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -108207,11 +107866,11 @@ func (s ListUserPasskeysForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedListUserPasskeysForbidden:
+	case AuthPermissionDeniedListUserPasskeysForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -108255,8 +107914,8 @@ func (s *ListUserPasskeysForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListUserPasskeysForbidden
 					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedListUserPasskeysForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListUserPasskeysForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -108280,8 +107939,8 @@ func (s *ListUserPasskeysForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedListUserPasskeysForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListUserPasskeysForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -108558,11 +108217,11 @@ func (s ListUserTeamsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedListUserTeamsForbidden:
+	case AuthPermissionDeniedListUserTeamsForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -108606,8 +108265,8 @@ func (s *ListUserTeamsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListUserTeamsForbidden
 					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedListUserTeamsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListUserTeamsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -108631,8 +108290,8 @@ func (s *ListUserTeamsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedListUserTeamsForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListUserTeamsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -108909,11 +108568,11 @@ func (s ListVariablesForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case VarPermissionDeniedListVariablesForbidden:
+	case AuthPermissionDeniedListVariablesForbidden:
 		e.FieldStart("code")
-		e.Str("var.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.VarPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -108957,8 +108616,8 @@ func (s *ListVariablesForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListVariablesForbidden
 					found = true
-				case "var.permission_denied":
-					s.Type = VarPermissionDeniedListVariablesForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedListVariablesForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -108982,8 +108641,8 @@ func (s *ListVariablesForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case VarPermissionDeniedListVariablesForbidden:
-		if err := s.VarPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedListVariablesForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -110845,194 +110504,6 @@ func (s *OauthsetNotFoundDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode implements json.Marshaler.
-func (s *OauthsetPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *OauthsetPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("oauthset.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfOauthsetPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes OauthsetPermissionDenied from json.
-func (s *OauthsetPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode OauthsetPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode OauthsetPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfOauthsetPermissionDenied) {
-					name = jsonFieldsNameOfOauthsetPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *OauthsetPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OauthsetPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s OauthsetPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s OauthsetPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes OauthsetPermissionDeniedDetails from json.
-func (s *OauthsetPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode OauthsetPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode OauthsetPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OauthsetPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OauthsetPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes AppClientIDTakenDetails as json.
 func (o OptAppClientIDTakenDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -111354,47 +110825,6 @@ func (s OptAppOrigin) MarshalJSON() ([]byte, error) {
 func (s *OptAppOrigin) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptAppOrigin{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes AppPermissionDeniedDetails as json.
-func (o OptAppPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes AppPermissionDeniedDetails from json.
-func (o *OptAppPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptAppPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(AppPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptAppPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptAppPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptAppPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -112534,6 +111964,47 @@ func (s *OptAuthMethod) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes AuthPermissionDeniedDetails as json.
+func (o OptAuthPermissionDeniedDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes AuthPermissionDeniedDetails from json.
+func (o *OptAuthPermissionDeniedDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAuthPermissionDeniedDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(AuthPermissionDeniedDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAuthPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
+	if !s.Set {
+		return []byte("null"), nil
+	}
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAuthPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*s = OptAuthPermissionDeniedDetails{}
+		return nil
+	}
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes AuthProjectMismatchDetails as json.
 func (o OptAuthProjectMismatchDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -113258,6 +112729,46 @@ func (s *OptAuthzDelegationRevokedEventDelegationType) UnmarshalJSON(data []byte
 	return s.Decode(d)
 }
 
+// Encode encodes AuthzDeniedEventDelegationType as json.
+func (o OptAuthzDeniedEventDelegationType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes AuthzDeniedEventDelegationType from json.
+func (o *OptAuthzDeniedEventDelegationType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAuthzDeniedEventDelegationType to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAuthzDeniedEventDelegationType) MarshalJSON() ([]byte, error) {
+	if !s.Set {
+		return []byte("null"), nil
+	}
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAuthzDeniedEventDelegationType) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*s = OptAuthzDeniedEventDelegationType{}
+		return nil
+	}
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes bool as json.
 func (o OptBool) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -113903,47 +113414,6 @@ func (s *OptBrndNotFoundDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes BrndPermissionDeniedDetails as json.
-func (o OptBrndPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes BrndPermissionDeniedDetails from json.
-func (o *OptBrndPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptBrndPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(BrndPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptBrndPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptBrndPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptBrndPermissionDeniedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes BuildReleaseBadRequestDetails as json.
 func (o OptBuildReleaseBadRequestDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -114465,47 +113935,6 @@ func (s OptConnNotFoundDetails) MarshalJSON() ([]byte, error) {
 func (s *OptConnNotFoundDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptConnNotFoundDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ConnPermissionDeniedDetails as json.
-func (o OptConnPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes ConnPermissionDeniedDetails from json.
-func (o *OptConnPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptConnPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(ConnPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptConnPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptConnPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptConnPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -115404,47 +114833,6 @@ func (s *OptDepNotFoundDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes DepPermissionDeniedDetails as json.
-func (o OptDepPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes DepPermissionDeniedDetails from json.
-func (o *OptDepPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptDepPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(DepPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptDepPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptDepPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptDepPermissionDeniedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes DepVariablesMissingDetails as json.
 func (o OptDepVariablesMissingDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -115682,47 +115070,6 @@ func (s OptDlgNotFoundDetails) MarshalJSON() ([]byte, error) {
 func (s *OptDlgNotFoundDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptDlgNotFoundDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes DlgPermissionDeniedDetails as json.
-func (o OptDlgPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes DlgPermissionDeniedDetails from json.
-func (o *OptDlgPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptDlgPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(DlgPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptDlgPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptDlgPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptDlgPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -116334,47 +115681,6 @@ func (s OptEvtNotFoundDetails) MarshalJSON() ([]byte, error) {
 func (s *OptEvtNotFoundDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptEvtNotFoundDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes EvtPermissionDeniedDetails as json.
-func (o OptEvtPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes EvtPermissionDeniedDetails from json.
-func (o *OptEvtPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptEvtPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(EvtPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptEvtPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptEvtPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptEvtPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -117108,47 +116414,6 @@ func (s OptInvPendingLimitDetails) MarshalJSON() ([]byte, error) {
 func (s *OptInvPendingLimitDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptInvPendingLimitDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes InvPermissionDeniedDetails as json.
-func (o OptInvPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes InvPermissionDeniedDetails from json.
-func (o *OptInvPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptInvPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(InvPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptInvPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptInvPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptInvPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -118871,6 +118136,58 @@ func (s OptNilAuthzDelegationRevokedEventActorType) MarshalJSON() ([]byte, error
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilAuthzDelegationRevokedEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthzDeniedEventActorType as json.
+func (o OptNilAuthzDeniedEventActorType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes AuthzDeniedEventActorType from json.
+func (o *OptNilAuthzDeniedEventActorType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilAuthzDeniedEventActorType to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v AuthzDeniedEventActorType
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilAuthzDeniedEventActorType) MarshalJSON() ([]byte, error) {
+	if !s.Set {
+		return []byte("null"), nil
+	}
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilAuthzDeniedEventActorType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -122786,47 +122103,6 @@ func (s *OptOauthsetNotFoundDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes OauthsetPermissionDeniedDetails as json.
-func (o OptOauthsetPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes OauthsetPermissionDeniedDetails from json.
-func (o *OptOauthsetPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptOauthsetPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(OauthsetPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptOauthsetPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptOauthsetPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptOauthsetPermissionDeniedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes OriginAddedEventDelegationType as json.
 func (o OptOriginAddedEventDelegationType) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -122984,47 +122260,6 @@ func (s OptOriginNotFoundDetails) MarshalJSON() ([]byte, error) {
 func (s *OptOriginNotFoundDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptOriginNotFoundDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes OriginPermissionDeniedDetails as json.
-func (o OptOriginPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes OriginPermissionDeniedDetails from json.
-func (o *OptOriginPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptOriginPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(OriginPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptOriginPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptOriginPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptOriginPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -123599,47 +122834,6 @@ func (s *OptPlatformAdminUserNotFoundDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes PlatformPermissionDeniedDetails as json.
-func (o OptPlatformPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes PlatformPermissionDeniedDetails from json.
-func (o *OptPlatformPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptPlatformPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(PlatformPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptPlatformPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptPlatformPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptPlatformPermissionDeniedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes PolInvalidDetails as json.
 func (o OptPolInvalidDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -123716,47 +122910,6 @@ func (s OptPolNotFoundDetails) MarshalJSON() ([]byte, error) {
 func (s *OptPolNotFoundDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptPolNotFoundDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes PolPermissionDeniedDetails as json.
-func (o OptPolPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes PolPermissionDeniedDetails from json.
-func (o *OptPolPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptPolPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(PolPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptPolPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptPolPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptPolPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -124494,47 +123647,6 @@ func (s *OptProjPasswordHashInvalidDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes ProjPermissionDeniedDetails as json.
-func (o OptProjPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes ProjPermissionDeniedDetails from json.
-func (o *OptProjPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptProjPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(ProjPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptProjPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptProjPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptProjPermissionDeniedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes ProjPreviewNotLiveDetails as json.
 func (o OptProjPreviewNotLiveDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -125255,47 +124367,6 @@ func (s OptRelNotFoundDetails) MarshalJSON() ([]byte, error) {
 func (s *OptRelNotFoundDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptRelNotFoundDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes RelPermissionDeniedDetails as json.
-func (o OptRelPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes RelPermissionDeniedDetails from json.
-func (o *OptRelPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptRelPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(RelPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptRelPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptRelPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptRelPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -126073,47 +125144,6 @@ func (s *OptRoleAssignmentNotFoundDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes RoleAssignmentPermissionDeniedDetails as json.
-func (o OptRoleAssignmentPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes RoleAssignmentPermissionDeniedDetails from json.
-func (o *OptRoleAssignmentPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptRoleAssignmentPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(RoleAssignmentPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptRoleAssignmentPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptRoleAssignmentPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptRoleAssignmentPermissionDeniedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes RoleAssignmentPrincipalNotFoundDetails as json.
 func (o OptRoleAssignmentPrincipalNotFoundDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -126684,47 +125714,6 @@ func (s *OptSchNotFoundDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes SchPermissionDeniedDetails as json.
-func (o OptSchPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes SchPermissionDeniedDetails from json.
-func (o *OptSchPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptSchPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(SchPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptSchPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptSchPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptSchPermissionDeniedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes SchRevisionConflictDetails as json.
 func (o OptSchRevisionConflictDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -126964,47 +125953,6 @@ func (s OptSessNotFoundDetails) MarshalJSON() ([]byte, error) {
 func (s *OptSessNotFoundDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptSessNotFoundDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes SessPermissionDeniedDetails as json.
-func (o OptSessPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes SessPermissionDeniedDetails from json.
-func (o *OptSessPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptSessPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(SessPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptSessPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptSessPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptSessPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -128956,47 +127904,6 @@ func (s *OptTeamOwnsProjectDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes TeamPermissionDeniedDetails as json.
-func (o OptTeamPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes TeamPermissionDeniedDetails from json.
-func (o *OptTeamPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptTeamPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(TeamPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptTeamPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptTeamPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptTeamPermissionDeniedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes TeamProjectNotFoundDetails as json.
 func (o OptTeamProjectNotFoundDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -130625,47 +129532,6 @@ func (s *OptUserPasswordTooLongDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes UserPermissionDeniedDetails as json.
-func (o OptUserPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes UserPermissionDeniedDetails from json.
-func (o *OptUserPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptUserPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(UserPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptUserPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptUserPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptUserPermissionDeniedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes UserPropertyProperties as json.
 func (o OptUserPropertyProperties) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -131232,47 +130098,6 @@ func (s OptVarNotFoundDetails) MarshalJSON() ([]byte, error) {
 func (s *OptVarNotFoundDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptVarNotFoundDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes VarPermissionDeniedDetails as json.
-func (o OptVarPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes VarPermissionDeniedDetails from json.
-func (o *OptVarPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptVarPermissionDeniedDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(VarPermissionDeniedDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptVarPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptVarPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptVarPermissionDeniedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -132957,194 +131782,6 @@ func (s OriginPayloadKind) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OriginPayloadKind) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *OriginPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *OriginPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("origin.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfOriginPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes OriginPermissionDenied from json.
-func (s *OriginPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode OriginPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode OriginPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfOriginPermissionDenied) {
-					name = jsonFieldsNameOfOriginPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *OriginPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OriginPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s OriginPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s OriginPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes OriginPermissionDeniedDetails from json.
-func (s *OriginPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode OriginPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode OriginPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OriginPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OriginPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -138167,194 +136804,6 @@ func (s *PlatformAdminUserNotFoundDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *PlatformPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *PlatformPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("platform.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfPlatformPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes PlatformPermissionDenied from json.
-func (s *PlatformPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PlatformPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PlatformPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfPlatformPermissionDenied) {
-					name = jsonFieldsNameOfPlatformPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *PlatformPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PlatformPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s PlatformPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s PlatformPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes PlatformPermissionDeniedDetails from json.
-func (s *PlatformPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PlatformPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PlatformPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PlatformPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PlatformPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *PolInvalid) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -138726,194 +137175,6 @@ func (s PolNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PolNotFoundDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *PolPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *PolPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("pol.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfPolPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes PolPermissionDenied from json.
-func (s *PolPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PolPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PolPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfPolPermissionDenied) {
-					name = jsonFieldsNameOfPolPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *PolPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PolPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s PolPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s PolPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes PolPermissionDeniedDetails from json.
-func (s *PolPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PolPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PolPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PolPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PolPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -144902,194 +143163,6 @@ func (s *ProjPasswordHashInvalidDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *ProjPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *ProjPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("proj.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfProjPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes ProjPermissionDenied from json.
-func (s *ProjPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ProjPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ProjPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfProjPermissionDenied) {
-					name = jsonFieldsNameOfProjPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ProjPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ProjPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s ProjPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s ProjPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes ProjPermissionDeniedDetails from json.
-func (s *ProjPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ProjPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ProjPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ProjPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ProjPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *ProjPreviewNotLive) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -148922,22 +146995,6 @@ func (s PublishApplicationForbidden) Encode(e *jx.Encoder) {
 
 func (s PublishApplicationForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AppPermissionDeniedPublishApplicationForbidden:
-		e.FieldStart("code")
-		e.Str("app.permission_denied")
-		{
-			s := s.AppPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthProjectMismatchPublishApplicationForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -148959,6 +147016,22 @@ func (s PublishApplicationForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.scope_insufficient")
 		{
 			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthPermissionDeniedPublishApplicationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.permission_denied")
+		{
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -148996,14 +147069,14 @@ func (s *PublishApplicationForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "app.permission_denied":
-					s.Type = AppPermissionDeniedPublishApplicationForbidden
-					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchPublishApplicationForbidden
 					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishApplicationForbidden
+					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedPublishApplicationForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -149019,16 +147092,16 @@ func (s *PublishApplicationForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AppPermissionDeniedPublishApplicationForbidden:
-		if err := s.AppPermissionDenied.Decode(d); err != nil {
-			return err
-		}
 	case AuthProjectMismatchPublishApplicationForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientPublishApplicationForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case AuthPermissionDeniedPublishApplicationForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -149471,11 +147544,11 @@ func (s PublishBrandingForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case BrndPermissionDeniedPublishBrandingForbidden:
+	case AuthPermissionDeniedPublishBrandingForbidden:
 		e.FieldStart("code")
-		e.Str("brnd.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.BrndPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -149519,8 +147592,8 @@ func (s *PublishBrandingForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishBrandingForbidden
 					found = true
-				case "brnd.permission_denied":
-					s.Type = BrndPermissionDeniedPublishBrandingForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedPublishBrandingForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -149544,8 +147617,8 @@ func (s *PublishBrandingForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case BrndPermissionDeniedPublishBrandingForbidden:
-		if err := s.BrndPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedPublishBrandingForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -149851,11 +147924,11 @@ func (s PublishConnectionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ConnPermissionDeniedPublishConnectionForbidden:
+	case AuthPermissionDeniedPublishConnectionForbidden:
 		e.FieldStart("code")
-		e.Str("conn.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ConnPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -149899,8 +147972,8 @@ func (s *PublishConnectionForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishConnectionForbidden
 					found = true
-				case "conn.permission_denied":
-					s.Type = ConnPermissionDeniedPublishConnectionForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedPublishConnectionForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -149924,8 +147997,8 @@ func (s *PublishConnectionForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ConnPermissionDeniedPublishConnectionForbidden:
-		if err := s.ConnPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedPublishConnectionForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -150760,11 +148833,11 @@ func (s PublishPolicyForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case PolPermissionDeniedPublishPolicyForbidden:
+	case AuthPermissionDeniedPublishPolicyForbidden:
 		e.FieldStart("code")
-		e.Str("pol.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.PolPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -150811,8 +148884,8 @@ func (s *PublishPolicyForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishPolicyForbidden
 					found = true
-				case "pol.permission_denied":
-					s.Type = PolPermissionDeniedPublishPolicyForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedPublishPolicyForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -150840,8 +148913,8 @@ func (s *PublishPolicyForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case PolPermissionDeniedPublishPolicyForbidden:
-		if err := s.PolPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedPublishPolicyForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -151530,11 +149603,11 @@ func (s PublishSchemaForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case SchPermissionDeniedPublishSchemaForbidden:
+	case AuthPermissionDeniedPublishSchemaForbidden:
 		e.FieldStart("code")
-		e.Str("sch.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.SchPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -151581,8 +149654,8 @@ func (s *PublishSchemaForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishSchemaForbidden
 					found = true
-				case "sch.permission_denied":
-					s.Type = SchPermissionDeniedPublishSchemaForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedPublishSchemaForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -151610,8 +149683,8 @@ func (s *PublishSchemaForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case SchPermissionDeniedPublishSchemaForbidden:
-		if err := s.SchPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedPublishSchemaForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -151886,22 +149959,6 @@ func (s QueryApplicationsForbidden) Encode(e *jx.Encoder) {
 
 func (s QueryApplicationsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AppPermissionDeniedQueryApplicationsForbidden:
-		e.FieldStart("code")
-		e.Str("app.permission_denied")
-		{
-			s := s.AppPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthCsrfInvalidQueryApplicationsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.csrf_invalid")
@@ -151950,6 +150007,22 @@ func (s QueryApplicationsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthPermissionDeniedQueryApplicationsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.permission_denied")
+		{
+			s := s.AuthPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -151976,9 +150049,6 @@ func (s *QueryApplicationsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "app.permission_denied":
-					s.Type = AppPermissionDeniedQueryApplicationsForbidden
-					found = true
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidQueryApplicationsForbidden
 					found = true
@@ -151987,6 +150057,9 @@ func (s *QueryApplicationsForbidden) Decode(d *jx.Decoder) error {
 					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryApplicationsForbidden
+					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedQueryApplicationsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -152002,10 +150075,6 @@ func (s *QueryApplicationsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AppPermissionDeniedQueryApplicationsForbidden:
-		if err := s.AppPermissionDenied.Decode(d); err != nil {
-			return err
-		}
 	case AuthCsrfInvalidQueryApplicationsForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
 			return err
@@ -152016,6 +150085,10 @@ func (s *QueryApplicationsForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthScopeInsufficientQueryApplicationsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case AuthPermissionDeniedQueryApplicationsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -152669,11 +150742,11 @@ func (s QueryConnectionsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ConnPermissionDeniedQueryConnectionsForbidden:
+	case AuthPermissionDeniedQueryConnectionsForbidden:
 		e.FieldStart("code")
-		e.Str("conn.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ConnPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -152720,8 +150793,8 @@ func (s *QueryConnectionsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryConnectionsForbidden
 					found = true
-				case "conn.permission_denied":
-					s.Type = ConnPermissionDeniedQueryConnectionsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedQueryConnectionsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -152749,8 +150822,8 @@ func (s *QueryConnectionsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ConnPermissionDeniedQueryConnectionsForbidden:
-		if err := s.ConnPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedQueryConnectionsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -153388,11 +151461,11 @@ func (s QueryDelegationsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DlgPermissionDeniedQueryDelegationsForbidden:
+	case AuthPermissionDeniedQueryDelegationsForbidden:
 		e.FieldStart("code")
-		e.Str("dlg.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DlgPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -153436,8 +151509,8 @@ func (s *QueryDelegationsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryDelegationsForbidden
 					found = true
-				case "dlg.permission_denied":
-					s.Type = DlgPermissionDeniedQueryDelegationsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedQueryDelegationsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -153461,8 +151534,8 @@ func (s *QueryDelegationsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DlgPermissionDeniedQueryDelegationsForbidden:
-		if err := s.DlgPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedQueryDelegationsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -154182,11 +152255,11 @@ func (s QueryProjectsForbidden) Encode(e *jx.Encoder) {
 
 func (s QueryProjectsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case ProjPermissionDeniedQueryProjectsForbidden:
+	case AuthPermissionDeniedQueryProjectsForbidden:
 		e.FieldStart("code")
-		e.Str("proj.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ProjPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -154224,8 +152297,8 @@ func (s *QueryProjectsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "proj.permission_denied":
-					s.Type = ProjPermissionDeniedQueryProjectsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedQueryProjectsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -154241,8 +152314,8 @@ func (s *QueryProjectsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case ProjPermissionDeniedQueryProjectsForbidden:
-		if err := s.ProjPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedQueryProjectsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -155010,27 +153083,11 @@ func (s QueryRoleAssignmentsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden:
+	case AuthPermissionDeniedQueryRoleAssignmentsForbidden:
 		e.FieldStart("code")
-		e.Str("role_assignment.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.RoleAssignmentPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPermissionDeniedQueryRoleAssignmentsForbidden:
-		e.FieldStart("code")
-		e.Str("user.permission_denied")
-		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -155077,11 +153134,8 @@ func (s *QueryRoleAssignmentsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryRoleAssignmentsForbidden
 					found = true
-				case "role_assignment.permission_denied":
-					s.Type = RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden
-					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedQueryRoleAssignmentsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedQueryRoleAssignmentsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -155109,12 +153163,8 @@ func (s *QueryRoleAssignmentsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden:
-		if err := s.RoleAssignmentPermissionDenied.Decode(d); err != nil {
-			return err
-		}
-	case UserPermissionDeniedQueryRoleAssignmentsForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedQueryRoleAssignmentsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -155894,11 +153944,11 @@ func (s QuerySessionsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case SessPermissionDeniedQuerySessionsForbidden:
+	case AuthPermissionDeniedQuerySessionsForbidden:
 		e.FieldStart("code")
-		e.Str("sess.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.SessPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -155942,8 +153992,8 @@ func (s *QuerySessionsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQuerySessionsForbidden
 					found = true
-				case "sess.permission_denied":
-					s.Type = SessPermissionDeniedQuerySessionsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedQuerySessionsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -155967,8 +154017,8 @@ func (s *QuerySessionsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case SessPermissionDeniedQuerySessionsForbidden:
-		if err := s.SessPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedQuerySessionsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -156622,11 +154672,11 @@ func (s QueryTeamsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedQueryTeamsForbidden:
+	case AuthPermissionDeniedQueryTeamsForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -156673,8 +154723,8 @@ func (s *QueryTeamsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryTeamsForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedQueryTeamsForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedQueryTeamsForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -156702,8 +154752,8 @@ func (s *QueryTeamsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedQueryTeamsForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedQueryTeamsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -157380,11 +155430,11 @@ func (s QueryUsersForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedQueryUsersForbidden:
+	case AuthPermissionDeniedQueryUsersForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -157431,8 +155481,8 @@ func (s *QueryUsersForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryUsersForbidden
 					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedQueryUsersForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedQueryUsersForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -157460,8 +155510,8 @@ func (s *QueryUsersForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedQueryUsersForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedQueryUsersForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -159267,194 +157317,6 @@ func (s RelNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *RelNotFoundDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *RelPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *RelPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("rel.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfRelPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes RelPermissionDenied from json.
-func (s *RelPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode RelPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode RelPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfRelPermissionDenied) {
-					name = jsonFieldsNameOfRelPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *RelPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *RelPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s RelPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s RelPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes RelPermissionDeniedDetails from json.
-func (s *RelPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode RelPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode RelPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s RelPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *RelPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -163281,11 +161143,11 @@ func (s RemoveProjectOriginForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case OriginPermissionDeniedRemoveProjectOriginForbidden:
+	case AuthPermissionDeniedRemoveProjectOriginForbidden:
 		e.FieldStart("code")
-		e.Str("origin.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.OriginPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -163332,8 +161194,8 @@ func (s *RemoveProjectOriginForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRemoveProjectOriginForbidden
 					found = true
-				case "origin.permission_denied":
-					s.Type = OriginPermissionDeniedRemoveProjectOriginForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedRemoveProjectOriginForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -163361,8 +161223,8 @@ func (s *RemoveProjectOriginForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case OriginPermissionDeniedRemoveProjectOriginForbidden:
-		if err := s.OriginPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedRemoveProjectOriginForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -163726,11 +161588,11 @@ func (s RemoveProjectPreviewForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DepPermissionDeniedRemoveProjectPreviewForbidden:
+	case AuthPermissionDeniedRemoveProjectPreviewForbidden:
 		e.FieldStart("code")
-		e.Str("dep.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DepPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -163774,8 +161636,8 @@ func (s *RemoveProjectPreviewForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRemoveProjectPreviewForbidden
 					found = true
-				case "dep.permission_denied":
-					s.Type = DepPermissionDeniedRemoveProjectPreviewForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedRemoveProjectPreviewForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -163799,8 +161661,8 @@ func (s *RemoveProjectPreviewForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DepPermissionDeniedRemoveProjectPreviewForbidden:
-		if err := s.DepPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedRemoveProjectPreviewForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -165564,11 +163426,11 @@ func (s RevokeDelegationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DlgPermissionDeniedRevokeDelegationForbidden:
+	case AuthPermissionDeniedRevokeDelegationForbidden:
 		e.FieldStart("code")
-		e.Str("dlg.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DlgPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -165612,8 +163474,8 @@ func (s *RevokeDelegationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRevokeDelegationForbidden
 					found = true
-				case "dlg.permission_denied":
-					s.Type = DlgPermissionDeniedRevokeDelegationForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedRevokeDelegationForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -165637,8 +163499,8 @@ func (s *RevokeDelegationForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DlgPermissionDeniedRevokeDelegationForbidden:
-		if err := s.DlgPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedRevokeDelegationForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -167418,11 +165280,11 @@ func (s RevokeReleaseForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelPermissionDeniedRevokeReleaseForbidden:
+	case AuthPermissionDeniedRevokeReleaseForbidden:
 		e.FieldStart("code")
-		e.Str("rel.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.RelPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -167469,8 +165331,8 @@ func (s *RevokeReleaseForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRevokeReleaseForbidden
 					found = true
-				case "rel.permission_denied":
-					s.Type = RelPermissionDeniedRevokeReleaseForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedRevokeReleaseForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -167498,8 +165360,8 @@ func (s *RevokeReleaseForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case RelPermissionDeniedRevokeReleaseForbidden:
-		if err := s.RelPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedRevokeReleaseForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -167806,11 +165668,11 @@ func (s RevokeSessionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case SessPermissionDeniedRevokeSessionForbidden:
+	case AuthPermissionDeniedRevokeSessionForbidden:
 		e.FieldStart("code")
-		e.Str("sess.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.SessPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -167857,8 +165719,8 @@ func (s *RevokeSessionForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRevokeSessionForbidden
 					found = true
-				case "sess.permission_denied":
-					s.Type = SessPermissionDeniedRevokeSessionForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedRevokeSessionForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -167886,8 +165748,8 @@ func (s *RevokeSessionForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case SessPermissionDeniedRevokeSessionForbidden:
-		if err := s.SessPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedRevokeSessionForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -168162,11 +166024,11 @@ func (s RevokeUserConsentsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case AuthSignInRequiredRevokeUserConsentsForbidden:
+	case AuthPermissionDeniedRevokeUserConsentsForbidden:
 		e.FieldStart("code")
-		e.Str("auth.sign_in_required")
+		e.Str("auth.permission_denied")
 		{
-			s := s.AuthSignInRequired
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -168178,11 +166040,11 @@ func (s RevokeUserConsentsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedRevokeUserConsentsForbidden:
+	case AuthSignInRequiredRevokeUserConsentsForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.sign_in_required")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthSignInRequired
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -168239,11 +166101,11 @@ func (s *RevokeUserConsentsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchRevokeUserConsentsForbidden
 					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedRevokeUserConsentsForbidden
+					found = true
 				case "auth.sign_in_required":
 					s.Type = AuthSignInRequiredRevokeUserConsentsForbidden
-					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedRevokeUserConsentsForbidden
 					found = true
 				case "user.root_protected":
 					s.Type = UserRootProtectedRevokeUserConsentsForbidden
@@ -168266,12 +166128,12 @@ func (s *RevokeUserConsentsForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
-	case AuthSignInRequiredRevokeUserConsentsForbidden:
-		if err := s.AuthSignInRequired.Decode(d); err != nil {
+	case AuthPermissionDeniedRevokeUserConsentsForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedRevokeUserConsentsForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthSignInRequiredRevokeUserConsentsForbidden:
+		if err := s.AuthSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	case UserRootProtectedRevokeUserConsentsForbidden:
@@ -170629,194 +168491,6 @@ func (s *RoleAssignmentPayload) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *RoleAssignmentPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *RoleAssignmentPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("role_assignment.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfRoleAssignmentPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes RoleAssignmentPermissionDenied from json.
-func (s *RoleAssignmentPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode RoleAssignmentPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode RoleAssignmentPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfRoleAssignmentPermissionDenied) {
-					name = jsonFieldsNameOfRoleAssignmentPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *RoleAssignmentPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *RoleAssignmentPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s RoleAssignmentPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s RoleAssignmentPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes RoleAssignmentPermissionDeniedDetails from json.
-func (s *RoleAssignmentPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode RoleAssignmentPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode RoleAssignmentPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s RoleAssignmentPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *RoleAssignmentPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *RoleAssignmentPrincipalNotFound) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -171937,11 +169611,11 @@ func (s RollbackDeploymentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case DepPermissionDeniedRollbackDeploymentForbidden:
+	case AuthPermissionDeniedRollbackDeploymentForbidden:
 		e.FieldStart("code")
-		e.Str("dep.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.DepPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -171988,8 +169662,8 @@ func (s *RollbackDeploymentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRollbackDeploymentForbidden
 					found = true
-				case "dep.permission_denied":
-					s.Type = DepPermissionDeniedRollbackDeploymentForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedRollbackDeploymentForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -172017,8 +169691,8 @@ func (s *RollbackDeploymentForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case DepPermissionDeniedRollbackDeploymentForbidden:
-		if err := s.DepPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedRollbackDeploymentForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -172745,22 +170419,6 @@ func (s RotateApplicationClientSecretForbidden) Encode(e *jx.Encoder) {
 
 func (s RotateApplicationClientSecretForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case AppPermissionDeniedRotateApplicationClientSecretForbidden:
-		e.FieldStart("code")
-		e.Str("app.permission_denied")
-		{
-			s := s.AppPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case AuthProjectMismatchRotateApplicationClientSecretForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -172782,6 +170440,22 @@ func (s RotateApplicationClientSecretForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.scope_insufficient")
 		{
 			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthPermissionDeniedRotateApplicationClientSecretForbidden:
+		e.FieldStart("code")
+		e.Str("auth.permission_denied")
+		{
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -172819,14 +170493,14 @@ func (s *RotateApplicationClientSecretForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "app.permission_denied":
-					s.Type = AppPermissionDeniedRotateApplicationClientSecretForbidden
-					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchRotateApplicationClientSecretForbidden
 					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRotateApplicationClientSecretForbidden
+					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedRotateApplicationClientSecretForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -172842,16 +170516,16 @@ func (s *RotateApplicationClientSecretForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case AppPermissionDeniedRotateApplicationClientSecretForbidden:
-		if err := s.AppPermissionDenied.Decode(d); err != nil {
-			return err
-		}
 	case AuthProjectMismatchRotateApplicationClientSecretForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientRotateApplicationClientSecretForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case AuthPermissionDeniedRotateApplicationClientSecretForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -174880,194 +172554,6 @@ func (s *SchNotFoundDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *SchPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *SchPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("sch.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfSchPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes SchPermissionDenied from json.
-func (s *SchPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode SchPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode SchPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfSchPermissionDenied) {
-					name = jsonFieldsNameOfSchPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *SchPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *SchPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s SchPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s SchPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes SchPermissionDeniedDetails from json.
-func (s *SchPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode SchPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode SchPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s SchPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *SchPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *SchRevisionConflict) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -176470,11 +173956,11 @@ func (s SearchForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjPermissionDeniedSearchForbidden:
+	case AuthPermissionDeniedSearchForbidden:
 		e.FieldStart("code")
-		e.Str("proj.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ProjPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -176534,8 +174020,8 @@ func (s *SearchForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientSearchForbidden
 					found = true
-				case "proj.permission_denied":
-					s.Type = ProjPermissionDeniedSearchForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedSearchForbidden
 					found = true
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchSearchForbidden
@@ -176562,8 +174048,8 @@ func (s *SearchForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ProjPermissionDeniedSearchForbidden:
-		if err := s.ProjPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedSearchForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case SessProjectMismatchSearchForbidden:
@@ -178387,194 +175873,6 @@ func (s SessNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *SessNotFoundDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *SessPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *SessPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("sess.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfSessPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes SessPermissionDenied from json.
-func (s *SessPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode SessPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode SessPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfSessPermissionDenied) {
-					name = jsonFieldsNameOfSessPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *SessPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *SessPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s SessPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s SessPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes SessPermissionDeniedDetails from json.
-func (s *SessPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode SessPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode SessPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s SessPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *SessPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -182235,11 +179533,11 @@ func (s SetPlatformTeamRoleForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedSetPlatformTeamRoleForbidden:
+	case AuthPermissionDeniedSetPlatformTeamRoleForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -182283,8 +179581,8 @@ func (s *SetPlatformTeamRoleForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientSetPlatformTeamRoleForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedSetPlatformTeamRoleForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedSetPlatformTeamRoleForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -182308,8 +179606,8 @@ func (s *SetPlatformTeamRoleForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedSetPlatformTeamRoleForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedSetPlatformTeamRoleForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -182985,6 +180283,22 @@ func (s SetUserPasswordForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthPermissionDeniedSetUserPasswordForbidden:
+		e.FieldStart("code")
+		e.Str("auth.permission_denied")
+		{
+			s := s.AuthPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjOriginNotAllowedSetUserPasswordForbidden:
 		e.FieldStart("code")
 		e.Str("proj.origin_not_allowed")
@@ -183022,22 +180336,6 @@ func (s SetUserPasswordForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("auth.sign_in_required")
 		{
 			s := s.AuthSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserPermissionDeniedSetUserPasswordForbidden:
-		e.FieldStart("code")
-		e.Str("user.permission_denied")
-		{
-			s := s.UserPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -183100,6 +180398,9 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientSetUserPasswordForbidden
 					found = true
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedSetUserPasswordForbidden
+					found = true
 				case "proj.origin_not_allowed":
 					s.Type = ProjOriginNotAllowedSetUserPasswordForbidden
 					found = true
@@ -183108,9 +180409,6 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 					found = true
 				case "auth.sign_in_required":
 					s.Type = AuthSignInRequiredSetUserPasswordForbidden
-					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedSetUserPasswordForbidden
 					found = true
 				case "user.root_protected":
 					s.Type = UserRootProtectedSetUserPasswordForbidden
@@ -183141,6 +180439,10 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
+	case AuthPermissionDeniedSetUserPasswordForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
+			return err
+		}
 	case ProjOriginNotAllowedSetUserPasswordForbidden:
 		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
 			return err
@@ -183151,10 +180453,6 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthSignInRequiredSetUserPasswordForbidden:
 		if err := s.AuthSignInRequired.Decode(d); err != nil {
-			return err
-		}
-	case UserPermissionDeniedSetUserPasswordForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case UserRootProtectedSetUserPasswordForbidden:
@@ -183660,11 +180958,11 @@ func (s SetVariablesForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case VarPermissionDeniedSetVariablesForbidden:
+	case AuthPermissionDeniedSetVariablesForbidden:
 		e.FieldStart("code")
-		e.Str("var.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.VarPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -183708,8 +181006,8 @@ func (s *SetVariablesForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientSetVariablesForbidden
 					found = true
-				case "var.permission_denied":
-					s.Type = VarPermissionDeniedSetVariablesForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedSetVariablesForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -183733,8 +181031,8 @@ func (s *SetVariablesForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case VarPermissionDeniedSetVariablesForbidden:
-		if err := s.VarPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedSetVariablesForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -193578,194 +190876,6 @@ func (s *TeamPayload) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *TeamPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *TeamPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("team.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfTeamPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes TeamPermissionDenied from json.
-func (s *TeamPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode TeamPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode TeamPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfTeamPermissionDenied) {
-					name = jsonFieldsNameOfTeamPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *TeamPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *TeamPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s TeamPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s TeamPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes TeamPermissionDeniedDetails from json.
-func (s *TeamPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode TeamPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode TeamPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s TeamPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *TeamPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *TeamProjectNotFound) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -198440,11 +195550,11 @@ func (s UpdateProjectForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjPermissionDeniedUpdateProjectForbidden:
+	case AuthPermissionDeniedUpdateProjectForbidden:
 		e.FieldStart("code")
-		e.Str("proj.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.ProjPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -198491,8 +195601,8 @@ func (s *UpdateProjectForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientUpdateProjectForbidden
 					found = true
-				case "proj.permission_denied":
-					s.Type = ProjPermissionDeniedUpdateProjectForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedUpdateProjectForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -198520,8 +195630,8 @@ func (s *UpdateProjectForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case ProjPermissionDeniedUpdateProjectForbidden:
-		if err := s.ProjPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedUpdateProjectForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -198828,11 +195938,11 @@ func (s UpdateTeamForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TeamPermissionDeniedUpdateTeamForbidden:
+	case AuthPermissionDeniedUpdateTeamForbidden:
 		e.FieldStart("code")
-		e.Str("team.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.TeamPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -198879,8 +195989,8 @@ func (s *UpdateTeamForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientUpdateTeamForbidden
 					found = true
-				case "team.permission_denied":
-					s.Type = TeamPermissionDeniedUpdateTeamForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedUpdateTeamForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -198908,8 +196018,8 @@ func (s *UpdateTeamForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case TeamPermissionDeniedUpdateTeamForbidden:
-		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedUpdateTeamForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -199416,11 +196526,11 @@ func (s UpdateUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserPermissionDeniedUpdateUserForbidden:
+	case AuthPermissionDeniedUpdateUserForbidden:
 		e.FieldStart("code")
-		e.Str("user.permission_denied")
+		e.Str("auth.permission_denied")
 		{
-			s := s.UserPermissionDenied
+			s := s.AuthPermissionDenied
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -199483,8 +196593,8 @@ func (s *UpdateUserForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientUpdateUserForbidden
 					found = true
-				case "user.permission_denied":
-					s.Type = UserPermissionDeniedUpdateUserForbidden
+				case "auth.permission_denied":
+					s.Type = AuthPermissionDeniedUpdateUserForbidden
 					found = true
 				case "user.root_protected":
 					s.Type = UserRootProtectedUpdateUserForbidden
@@ -199515,8 +196625,8 @@ func (s *UpdateUserForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
-	case UserPermissionDeniedUpdateUserForbidden:
-		if err := s.UserPermissionDenied.Decode(d); err != nil {
+	case AuthPermissionDeniedUpdateUserForbidden:
+		if err := s.AuthPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	case UserRootProtectedUpdateUserForbidden:
@@ -206524,194 +203634,6 @@ func (s *UserPasswordTooLongDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *UserPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *UserPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("user.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfUserPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes UserPermissionDenied from json.
-func (s *UserPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UserPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode UserPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfUserPermissionDenied) {
-					name = jsonFieldsNameOfUserPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *UserPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UserPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s UserPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s UserPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes UserPermissionDeniedDetails from json.
-func (s *UserPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UserPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode UserPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UserPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UserPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *UserProperty) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -210259,194 +207181,6 @@ func (s VarNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *VarNotFoundDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *VarPermissionDenied) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *VarPermissionDenied) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("var.permission_denied")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfVarPermissionDenied = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes VarPermissionDenied from json.
-func (s *VarPermissionDenied) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode VarPermissionDenied to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode VarPermissionDenied")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfVarPermissionDenied) {
-					name = jsonFieldsNameOfVarPermissionDenied[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *VarPermissionDenied) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *VarPermissionDenied) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s VarPermissionDeniedDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s VarPermissionDeniedDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes VarPermissionDeniedDetails from json.
-func (s *VarPermissionDeniedDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode VarPermissionDeniedDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode VarPermissionDeniedDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s VarPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *VarPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

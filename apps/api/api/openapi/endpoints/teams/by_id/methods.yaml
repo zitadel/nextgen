@@ -70,7 +70,7 @@ delete:
     a project is refused with `409 proj.last_owner`, which names those
     projects: make another member that team's admin first. On the deployment's
     platform project, a team that owns the lifecycle of an active account is
-    deactivated only by a platform admin (`403 team.permission_denied`, reason
+    deactivated only by a platform admin (`403 auth.permission_denied`, reason
     `platform_admins_only`). A team is also deactivated by its own
     admins, and the roles held on it end with it.
 
@@ -78,7 +78,7 @@ delete:
     ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
     for a team of the deployment's platform project, the caller must hold, on
     every project the team holds a role assignment on, at least the role it gives, or
-    the call answers `403 team.permission_denied` with
+    the call answers `403 auth.permission_denied` with
     `details.details.reason` `target_holds_more`.
   tags:
     - Teams

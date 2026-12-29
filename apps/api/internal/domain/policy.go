@@ -56,10 +56,6 @@ func ErrPolicyInvalid(details any, parent error) Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("invalid"), "policy: invalid", details, parent)
 }
 
-func ErrPolicyPermissionDenied() Error {
-	return newError(PrefixPolicy.ErrorCodePrefix("permission_denied"), "policy: the caller's project role does not allow this operation", nil, nil)
-}
-
 // ErrPolicyRevisionConflict reports that another revision of the same policy
 // was published at the same instant, or that a concurrent first publish of
 // the policy won. Retrying publishes on top of it.

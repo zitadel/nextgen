@@ -234,11 +234,11 @@ func TestRequireExpandScope(t *testing.T) {
 		scope string
 		code  string
 	}{
-		{"membership", requireMembershipRead, "team_membership.read", domain.ErrUserPermissionDenied().Code},
-		{"team.read users expand", requireTeamRead, "team.read", domain.ErrUserPermissionDenied().Code},
+		{"membership", requireMembershipRead, "team_membership.read", domain.ErrPermissionDenied().Code},
+		{"team.read users expand", requireTeamRead, "team.read", domain.ErrPermissionDenied().Code},
 		{"team.read grant principal", func(ctx context.Context) error {
-			return requireExpandScope(ctx, "team.read", domain.ErrTeamPermissionDenied, "expanding a grant principal requires team.read")
-		}, "team.read", domain.ErrTeamPermissionDenied().Code},
+			return requireExpandScope(ctx, "team.read", "expanding a grant principal requires team.read")
+		}, "team.read", domain.ErrPermissionDenied().Code},
 	}
 
 	for _, g := range gates {
@@ -283,7 +283,7 @@ func TestRequireExpandScope(t *testing.T) {
 		}
 	})
 	t.Run("team read does not grant user read", func(t *testing.T) {
-		err := requireExpandScope(withScopes("team.read"), "user.read", domain.ErrUserPermissionDenied, "expanding a grant principal requires user.read")
+		err := requireExpandScope(withScopes("team.read"), "user.read", "expanding a grant principal requires user.read")
 		if err == nil {
 			t.Fatal("expected error")
 		}
@@ -291,12 +291,12 @@ func TestRequireExpandScope(t *testing.T) {
 		if !errors.As(err, &de) {
 			t.Fatalf("error is not a domain.Error: %v", err)
 		}
-		if de.Code != domain.ErrUserPermissionDenied().Code {
-			t.Fatalf("code %q, want %q", de.Code, domain.ErrUserPermissionDenied().Code)
+		if de.Code != domain.ErrPermissionDenied().Code {
+			t.Fatalf("code %q, want %q", de.Code, domain.ErrPermissionDenied().Code)
 		}
 	})
 	t.Run("user read does not grant team read", func(t *testing.T) {
-		err := requireExpandScope(withScopes("user.read"), "team.read", domain.ErrTeamPermissionDenied, "expanding a grant principal requires team.read")
+		err := requireExpandScope(withScopes("user.read"), "team.read", "expanding a grant principal requires team.read")
 		if err == nil {
 			t.Fatal("expected error")
 		}
@@ -304,8 +304,8 @@ func TestRequireExpandScope(t *testing.T) {
 		if !errors.As(err, &de) {
 			t.Fatalf("error is not a domain.Error: %v", err)
 		}
-		if de.Code != domain.ErrTeamPermissionDenied().Code {
-			t.Fatalf("code %q, want %q", de.Code, domain.ErrTeamPermissionDenied().Code)
+		if de.Code != domain.ErrPermissionDenied().Code {
+			t.Fatalf("code %q, want %q", de.Code, domain.ErrPermissionDenied().Code)
 		}
 	})
 	// The shared ceiling stays scope-only: a session that mints no scopes is
@@ -334,12 +334,12 @@ func TestMapAuthzDecision(t *testing.T) {
 	if err := mapAuthzDecision(resolver.DecisionAllow, res, opRead); err != nil {
 		t.Fatalf("Allow: %v", err)
 	}
-	assertDomainCode(t, mapAuthzDecision(resolver.DecisionForbidden, res, opRead), domain.ErrUserPermissionDenied().Code)
+	assertDomainCode(t, mapAuthzDecision(resolver.DecisionForbidden, res, opRead), domain.ErrPermissionDenied().Code)
 	assertDomainCode(t, mapAuthzDecision(resolver.DecisionNotFound, res, opRead), domain.ErrUserNotFound().Code)
 	assertDomainCode(t, mapAuthzDecision(resolver.DecisionNotFound, res, opWrite), domain.ErrUserInvalid().Code)
 
 	assertDomainCode(t, mapAuthzDecisionAfterRSI(resolver.DecisionNotFound, res), domain.ErrUserNotFound().Code)
-	assertDomainCode(t, mapAuthzDecisionAfterRSI(resolver.DecisionForbidden, res), domain.ErrUserPermissionDenied().Code)
+	assertDomainCode(t, mapAuthzDecisionAfterRSI(resolver.DecisionForbidden, res), domain.ErrPermissionDenied().Code)
 }
 
 func TestRequireProjectAccess(t *testing.T) {
@@ -366,47 +366,47 @@ func TestRequireProjectAccess(t *testing.T) {
 		{
 			name: "schema", res: schemaAccess,
 			readMiss: domain.ErrJSONSchemaNotFound().Code, writeMiss: domain.ErrJSONSchemaInvalid().Code,
-			denied: domain.ErrJSONSchemaPermissionDenied().Code,
+			denied: domain.ErrPermissionDenied().Code,
 		},
 		{
 			name: "user", res: userAccess,
 			readMiss: domain.ErrUserNotFound().Code, writeMiss: domain.ErrUserInvalid().Code,
-			denied: domain.ErrUserPermissionDenied().Code,
+			denied: domain.ErrPermissionDenied().Code,
 		},
 		{
 			name: "team", res: teamAccess,
 			readMiss: domain.ErrTeamNotFound().Code, writeMiss: domain.ErrTeamProjectNotFound().Code,
-			denied: domain.ErrTeamPermissionDenied().Code,
+			denied: domain.ErrPermissionDenied().Code,
 		},
 		{
 			name: "project", res: projectAccess,
 			readMiss: domain.ErrProjectNotFound().Code, writeMiss: domain.ErrProjectNotFound().Code,
-			denied: domain.ErrProjectPermissionDenied().Code,
+			denied: domain.ErrPermissionDenied().Code,
 		},
 		{
 			name: "branding", res: brandingAccess,
 			readMiss: domain.ErrBrandingNotFound().Code, writeMiss: domain.ErrBrandingInvalid(nil, nil).Code,
-			denied: domain.ErrBrandingPermissionDenied().Code,
+			denied: domain.ErrPermissionDenied().Code,
 		},
 		{
 			name: "session", res: sessionAccess,
 			readMiss: domain.ErrSessionNotFound().Code, writeMiss: domain.ErrSessionNotFound().Code,
-			denied: domain.ErrSessionPermissionDenied().Code,
+			denied: domain.ErrPermissionDenied().Code,
 		},
 		{
 			name: "events", res: eventsAccess,
 			readMiss: domain.ErrEventNotFound().Code, writeMiss: domain.ErrEventNotFound().Code,
-			denied: domain.ErrEventPermissionDenied().Code,
+			denied: domain.ErrPermissionDenied().Code,
 		},
 		{
 			name: "role assignments", res: roleAssignmentAccess,
 			readMiss: domain.ErrRoleAssignmentNotFound().Code, writeMiss: domain.ErrRoleAssignmentNotFound().Code,
-			denied: domain.ErrRoleAssignmentPermissionDenied().Code,
+			denied: domain.ErrPermissionDenied().Code,
 		},
 		{
 			name: "invitations", res: invitationAccess,
 			readMiss: domain.ErrInvitationNotFound().Code, writeMiss: domain.ErrInvitationNotFound().Code,
-			denied: domain.ErrInvitationPermissionDenied().Code,
+			denied: domain.ErrPermissionDenied().Code,
 		},
 	}
 
@@ -446,7 +446,7 @@ func TestRequireProjectAccess(t *testing.T) {
 		foothold := true
 		narrow := stubAuthzStmts{allowCheck: &deny, foothold: &foothold}
 		err := requireProjectAccess(operator, narrow, "proj_a", userAccess, opWrite)
-		assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 	})
 
 	t.Run("foreign-home write-ceiling with foothold is 403", func(t *testing.T) {
@@ -460,7 +460,7 @@ func TestRequireProjectAccess(t *testing.T) {
 			PrincipalID:   "user_alice",
 		})
 		err := requireProjectAccess(foreignHome, narrow, "proj_customer", userAccess, opWrite)
-		assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 	})
 }
 
@@ -494,14 +494,7 @@ func TestRequireProjectAccess_UserPrincipalCrossProject(t *testing.T) {
 		foothold := true
 		stmts := stubAuthzStmts{allowCheck: &deny, foothold: &foothold}
 		err := requireProjectAccess(human, stmts, "proj_customer", roleAssignmentAccess, opDelete)
-		assertDomainCode(t, err, domain.ErrRoleAssignmentPermissionDenied().Code)
-		var de domain.Error
-		if !errors.As(err, &de) {
-			t.Fatalf("error is not a domain.Error: %v", err)
-		}
-		if de.Message != "insufficient permissions to manage role assignments" {
-			t.Fatalf("role assignment denial copy = %q, want credential-neutral message", de.Message)
-		}
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 	})
 
 	t.Run("missing home project fails closed", func(t *testing.T) {
@@ -672,7 +665,7 @@ func TestRequireProjectListAccess(t *testing.T) {
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
 	_, _, err = requireProjectListAccess(preview, stmts, "proj_a", userAccess, domain.ResourceKindUser)
-	assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
+	assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 
 	_, _, err = requireProjectListAccess(context.Background(), stmts, "proj_a", userAccess, domain.ResourceKindUser)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
@@ -783,7 +776,7 @@ func TestListUserTeamsGateShape(t *testing.T) {
 	if err := requireProjectAccess(both, stmts, "proj_a", userAccess, opRead); err != nil {
 		t.Fatalf("user read: %v", err)
 	}
-	assertDomainCode(t, requireProjectAccess(preview, stmts, "proj_a", userAccess, opRead), domain.ErrUserPermissionDenied().Code)
+	assertDomainCode(t, requireProjectAccess(preview, stmts, "proj_a", userAccess, opRead), domain.ErrPermissionDenied().Code)
 	assertDomainCode(t, requireProjectAccess(both, stmts, "proj_b", userAccess, opRead), domain.ErrUserNotFound().Code)
 }
 
@@ -806,18 +799,18 @@ func TestRequireTeamDelete(t *testing.T) {
 		if errors.Is(err, errResourceGone) || errors.Is(err, domain.ErrInternal(nil)) {
 			return err
 		}
-		return domain.ErrTeamPermissionDenied().WithParent(err)
+		return domain.ErrPermissionDenied().WithParent(err)
 	}
 
 	if err := wrap(requireProjectAccess(operator, stmts, "proj_a", teamAccess, opDelete)); err != nil {
 		t.Fatalf("own-project delete should pass: %v", err)
 	}
 	assertDomainCode(t, wrap(requireProjectAccess(operator, stmts, "proj_b", teamAccess, opDelete)),
-		domain.ErrTeamPermissionDenied().Code)
+		domain.ErrPermissionDenied().Code)
 	assertDomainCode(t, wrap(requireProjectAccess(preview, stmts, "proj_a", teamAccess, opDelete)),
-		domain.ErrTeamPermissionDenied().Code)
+		domain.ErrPermissionDenied().Code)
 	assertDomainCode(t, wrap(requireProjectAccess(context.Background(), stmts, "proj_a", teamAccess, opDelete)),
-		domain.ErrTeamPermissionDenied().Code)
+		domain.ErrPermissionDenied().Code)
 
 	internal := domain.ErrInternal(errors.New("db down")).WithMessage("authz permission check failed")
 	if got := wrap(internal); !errors.Is(got, domain.ErrInternal(nil)) {
@@ -872,10 +865,10 @@ func TestRequireResourceAccess(t *testing.T) {
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
 	_, err = requireResourceAccess(preview, stmts, "", "usr_a", userAccess, opRead)
-	assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
+	assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 
 	_, err = requireResourceAccess(preview, stmts, "", "usr_a", userAccess, opDelete)
-	assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
+	assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 }
 
 // The index holds a built-in schema under the base its row is stored at, so

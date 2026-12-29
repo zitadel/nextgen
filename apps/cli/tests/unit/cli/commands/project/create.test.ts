@@ -946,7 +946,7 @@ describe("project create", () => {
 
     it("says when the person is no admin of the team --team names", async ({ dir, server }) => {
       aServerCreatingOwnedProjects(server, {
-        refusal: { status: 403, code: "team.permission_denied" },
+        refusal: { status: 403, code: "auth.permission_denied" },
       });
 
       const { envelope } = await createOn(SERVER, dir, ["--team", "team_b"], AS_PERSON);

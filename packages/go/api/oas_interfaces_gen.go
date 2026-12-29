@@ -105,6 +105,10 @@ type AuthzDelegationRevokedRes interface {
 	authzDelegationRevokedRes()
 }
 
+type AuthzDeniedRes interface {
+	authzDeniedRes()
+}
+
 type BrandingCreatedRes interface {
 	brandingCreatedRes()
 }

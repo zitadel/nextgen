@@ -12,7 +12,7 @@ post:
     A person signed in to the platform, with their session or a token issued
     for them, names the team that owns the project in `team_id`. They must be
     an admin of that team; any other team is refused with `403
-    team.permission_denied`. A token needs the `project.write` scope.
+    auth.permission_denied`. A token needs the `project.write` scope.
 
     Without a credential, the project has no owning team until someone claims
     it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A

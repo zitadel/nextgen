@@ -202,6 +202,7 @@ export const EVENT_TYPES = [
   "auth.token.revoked",
   "authz.delegation.created",
   "authz.delegation.revoked",
+  "authz.denied",
   "branding.created",
   "claim.challenge_created",
   "claim.completed",
@@ -265,11 +266,12 @@ void EVERY_EVENT_TYPE;
 /**
  * The types that record something failing: a sign-in check or a single
  * sign-on step that did not pass, an authorization code that was refused, a
- * user that could not be created, an operation a policy refused. Each is one
+ * user that could not be created, an operation a policy or the
+ * caller's role refused. Each is one
  * range of the type index, so the preset fills its pages.
  */
 export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter(
-  (type) => /\.failed$/.test(type) || type === "policy.evaluate.denied",
+  (type) => /\.failed$/.test(type) || type === "policy.evaluate.denied" || type === "authz.denied",
 );
 
 /** Whether an event records a failure: a failure type, or a request the server answered with 5xx. */

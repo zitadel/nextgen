@@ -86,6 +86,7 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeAuthFactorPasskeyEnrolled:          "internal/service",
 	domain.EventTypeAuthFactorPasskeyEnrollmentRefused: "internal/service",
 	domain.EventTypeRequestAPI:                         "internal/audit",
+	domain.EventTypeAuthzDenied:                        "internal/audit",
 }
 
 func TestCatalogPathBTypesHaveProducers(t *testing.T) {

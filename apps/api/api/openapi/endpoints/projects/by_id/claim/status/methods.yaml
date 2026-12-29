@@ -44,19 +44,19 @@ get:
     '403':
       description: |
         Forbidden, for one of two reasons told apart by `code`.
-        `proj.permission_denied` means the presented project secret did not
+        `auth.permission_denied` means the presented project secret did not
         initiate this challenge. `auth.project_mismatch` means the secret
         belongs to another project than the path names.
       content:
         application/json:
           schema:
             oneOf:
-              - $ref: ../../../../../components/schemas/errors/proj-permission_denied.yaml
+              - $ref: ../../../../../components/schemas/errors/auth-permission_denied.yaml
               - $ref: ../../../../../components/schemas/errors/auth-project_mismatch.yaml
             discriminator:
               propertyName: code
               mapping:
-                proj.permission_denied: ../../../../../components/schemas/errors/proj-permission_denied.yaml
+                auth.permission_denied: ../../../../../components/schemas/errors/auth-permission_denied.yaml
                 auth.project_mismatch: ../../../../../components/schemas/errors/auth-project_mismatch.yaml
     '404':
       $ref: errors/getProjectClaimStatus-not-found.yaml

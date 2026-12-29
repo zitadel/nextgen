@@ -87,7 +87,7 @@ func (h *Handler) RevokeUserConsents(ctx context.Context, params api.RevokeUserC
 	if err != nil {
 		return nil, err
 	}
-	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
+	if err := h.requireUserCover(ctx, projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
 	if err := h.consentService.RevokeAllOfUser(ctx, service.RevokeAllUserConsentsInput{

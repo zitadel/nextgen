@@ -62,10 +62,6 @@ func ErrJSONSchemaRevisionConflict() Error {
 	return newError(PrefixJSONSchema.ErrorCodePrefix("revision_conflict"), "another revision of the same object type was created at the same instant", nil, nil)
 }
 
-func ErrJSONSchemaPermissionDenied() Error {
-	return newError(PrefixJSONSchema.ErrorCodePrefix("permission_denied"), "the schema management API requires the project secret", nil, nil)
-}
-
 // The fetch_* errors report why ingesting a caller-supplied schema URL (or a
 // $ref it follows) was refused. The caller chose the URL, so each failure
 // mode gets its own code and the failing URL rides along as details.

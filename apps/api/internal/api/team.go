@@ -23,14 +23,14 @@ func (h *Handler) CreateTeam(ctx context.Context, req *api.CreateTeamRequest, pa
 		// A person needs no role on the platform for it. Without a foothold
 		// in the platform project yet, the refusal reads as the project's
 		// miss; the platform project exists either way.
-		refused := errors.Is(err, teamAccess.denied()) || errors.Is(err, domain.ErrTeamProjectNotFound())
+		refused := errors.Is(err, domain.ErrPermissionDenied()) || errors.Is(err, domain.ErrTeamProjectNotFound())
 		if !isPerson || !refused {
 			return nil, err
 		}
 		input.TeamLimit = domain.PlatformTeamsPerPerson
 	}
 	if input.OnlyIfNone = req.OnlyIfNone.Or(false); input.OnlyIfNone && !isPerson {
-		return nil, domain.ErrTeamPermissionDenied().WithMessage("only_if_none is for a person signed in to the platform: nobody else has a first team.")
+		return nil, domain.ErrPermissionDenied().WithMessage("only_if_none is for a person signed in to the platform: nobody else has a first team.")
 	}
 	team, err := h.teamService.Create(ctx, input)
 	if err != nil {
@@ -209,8 +209,6 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrTeamRoleNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrTeamPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrTeamNotFirst().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrTeamUserNotActive().Code, domain.ErrTeamLastAdmin().Code:

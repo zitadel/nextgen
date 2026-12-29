@@ -56,7 +56,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		_, token := member(t, project.ID, harness.SeedProjectViewer, "variable.write")
 		status, answer := bearerCall(t, token, http.MethodPatch, "/projects/"+project.ID+"/variables", `{"`+variable()+`":"no"}`)
 		require.Equal(t, http.StatusForbidden, status, answer)
-		assert.Equal(t, "var.permission_denied", errorCode([]byte(answer)))
+		assert.Equal(t, "auth.permission_denied", errorCode([]byte(answer)))
 	})
 
 	t.Run("an admin's token lists the project's sessions and an editor's does not", func(t *testing.T) {

@@ -596,7 +596,7 @@ func TestDeleteTeam(t *testing.T) {
 		require.NoError(t, err)
 
 		require.IsType(t, &api.DeactivateTeamForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.permission_denied"), api.ErrorCode(resp.(*api.DeactivateTeamForbidden).Type))
+		assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(resp.(*api.DeactivateTeamForbidden).Type))
 	})
 
 	// The cascade itself is proven per dialect by the storage suite; this only

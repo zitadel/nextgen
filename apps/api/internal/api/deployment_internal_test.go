@@ -27,7 +27,6 @@ func TestDeploymentErrorResponseStatuses(t *testing.T) {
 		{domain.ErrDeploymentInvalid().WithMessage("bad"), http.StatusBadRequest},
 		{domain.ErrDeploymentVariablesMissing(domain.DeploymentOriginKindPrimary, []string{"GONE"}), http.StatusBadRequest},
 		{domain.ErrDeploymentVariablesNotSecret(domain.DeploymentOriginKindPrimary, []string{"PLAIN"}), http.StatusBadRequest},
-		{domain.ErrDeploymentPermissionDenied(), http.StatusForbidden},
 	}
 	for _, tc := range cases {
 		t.Run(tc.err.Code, func(t *testing.T) {
@@ -170,7 +169,7 @@ func TestDeploymentAccessRow(t *testing.T) {
 	})
 	assertDomainCode(t,
 		requireProjectAccess(member, stubAuthzStmts{allowCheck: new(false), foothold: new(true)}, "proj_a", deploymentAccess, opRead),
-		domain.ErrDeploymentPermissionDenied().Code)
+		domain.ErrPermissionDenied().Code)
 }
 
 // A partial grant must not reach the preview list. The list cannot apply the
@@ -199,7 +198,7 @@ func TestListPreviewsRefusesAPartialGrant(t *testing.T) {
 	})
 
 	_, err := h.ListProjectPreviews(member, api.ListProjectPreviewsParams{ProjectID: "proj_a"})
-	assertDomainCode(t, err, domain.ErrDeploymentPermissionDenied().Code)
+	assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 }
 
 // targets is exactly "primary" or a list of preview URLs, so an empty list or a

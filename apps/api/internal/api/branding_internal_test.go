@@ -102,9 +102,9 @@ func TestBrandingAccessRow(t *testing.T) {
 	assertDomainCode(t, requireProjectAccess(operator, stmts, "proj_b", brandingAccess, opRead),
 		domain.ErrBrandingNotFound().Code)
 	assertDomainCode(t, requireProjectAccess(preview, stmts, "proj_a", brandingAccess, opWrite),
-		domain.ErrBrandingPermissionDenied().Code)
+		domain.ErrPermissionDenied().Code)
 	assertDomainCode(t, requireProjectAccess(preview, stmts, "proj_a", brandingAccess, opRead),
-		domain.ErrBrandingPermissionDenied().Code)
+		domain.ErrPermissionDenied().Code)
 }
 
 // `default:` in the schema is materialised by ogen inside Decode, so a default

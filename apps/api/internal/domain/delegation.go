@@ -46,12 +46,6 @@ func ErrDelegationNotFound() Error {
 	return newError(PrefixDelegation.ErrorCodePrefix("not_found"), "delegation: not found", nil, nil)
 }
 
-// ErrDelegationPermissionDenied is a caller that may not read or revoke the
-// project's delegations.
-func ErrDelegationPermissionDenied() Error {
-	return newError(PrefixDelegation.ErrorCodePrefix("permission_denied"), "delegation: permission denied", nil, nil)
-}
-
 // ErrDelegationInvalid is a query of delegations the server cannot answer.
 func ErrDelegationInvalid() Error {
 	return newError(PrefixDelegation.ErrorCodePrefix("invalid"), "delegation: invalid request", nil, nil)

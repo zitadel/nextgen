@@ -690,7 +690,7 @@ export function createSelfHandlers(): SelfHandlers {
           ? undefined
           : HttpResponse.json(
               {
-                code: "sess.permission_denied",
+                code: "auth.permission_denied",
                 message: "session: requires a session scope bound to the project",
               },
               { status: 403, headers: PRIVATE },

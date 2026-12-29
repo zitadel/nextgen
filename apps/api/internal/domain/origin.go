@@ -52,10 +52,6 @@ func ErrOriginKindConflict() Error {
 	return newError(PrefixOrigin.ErrorCodePrefix("kind_conflict"), "origin: the pattern is already stored with a different kind", nil, nil)
 }
 
-func ErrOriginPermissionDenied() Error {
-	return newError(PrefixOrigin.ErrorCodePrefix("permission_denied"), "origin: permission denied", nil, nil)
-}
-
 func ErrOriginNotFound() Error {
 	return newError(PrefixOrigin.ErrorCodePrefix("not_found"), "origin: not found", nil, nil)
 }

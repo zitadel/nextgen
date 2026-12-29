@@ -425,7 +425,7 @@ describe("project members", () => {
     server.use(
       http.delete(`${ROLE_ASSIGNMENTS_URL}/:id`, () =>
         HttpResponse.json(
-          { code: "role_assignment.permission_denied", message: "not allowed" },
+          { code: "auth.permission_denied", message: "not allowed" },
           { status: 403 },
         ),
       ),
@@ -453,7 +453,7 @@ describe("project members", () => {
       http.delete(`${ROLE_ASSIGNMENTS_URL}/:id`, ({ params }) =>
         params.id === "asgn_2"
           ? HttpResponse.json(
-              { code: "role_assignment.permission_denied", message: "not allowed" },
+              { code: "auth.permission_denied", message: "not allowed" },
               { status: 403 },
             )
           : new HttpResponse(null, { status: 204 }),

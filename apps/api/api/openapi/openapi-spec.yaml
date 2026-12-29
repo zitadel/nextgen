@@ -575,6 +575,8 @@ webhooks:
     $ref: endpoints/events/webhooks/authz-delegation-created.yaml
   authz.delegation.revoked:
     $ref: endpoints/events/webhooks/authz-delegation-revoked.yaml
+  authz.denied:
+    $ref: endpoints/events/webhooks/authz-denied.yaml
   sign_up.challenge.issued:
     $ref: endpoints/events/webhooks/sign_up-challenge-issued.yaml
   sign_up.challenge.consumed:

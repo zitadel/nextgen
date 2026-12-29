@@ -548,8 +548,7 @@ func sessionErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrSessionTokenInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusUnauthorized, err)
-	case domain.ErrSessionPermissionDenied().Code,
-		domain.ErrSessionProjectMismatch().Code:
+	case domain.ErrSessionProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrSessionInvalidTTL().Code:
 		apiErr := &api.ErrorDetailsStatusCode{

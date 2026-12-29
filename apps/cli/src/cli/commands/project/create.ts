@@ -570,7 +570,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     if (
       !(error instanceof UnauthorizedError) &&
       code !== "auth.scope_insufficient" &&
-      (code !== "team.permission_denied" || team === undefined)
+      (code !== "auth.permission_denied" || team === undefined)
     ) {
       return error;
     }
@@ -582,7 +582,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     if (error instanceof UnauthorizedError) {
       return refusalError(OWNER_TOKEN_REJECTED_REFUSAL, { server, credential }, { retry });
     }
-    if (code === "team.permission_denied") {
+    if (code === "auth.permission_denied") {
       return refusalError(TEAM_DENIED_REFUSAL, { server, team: team ?? "" }, { retry });
     }
     return owner.via === "ZITADEL_TOKEN"

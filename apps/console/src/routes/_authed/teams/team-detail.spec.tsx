@@ -58,7 +58,7 @@ function stubUsers(answer: (body: Record<string, unknown>) => Response) {
   return bodies;
 }
 
-const denied = () => HttpResponse.json({ code: "user.permission_denied" }, { status: 403 });
+const denied = () => HttpResponse.json({ code: "auth.permission_denied" }, { status: 403 });
 
 async function renderDetail(path = USERS_PATH) {
   const router = createAppRouter({

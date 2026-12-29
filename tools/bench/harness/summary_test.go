@@ -87,7 +87,7 @@ func TestSummarizeReadsErrorBreakdownAndSkipsThresholdObjects(t *testing.T) {
 		"nextgen_errors{op:get_user,status_class:5xx}":            map[string]any{"count": 0, "rate": 0},
 		"nextgen_errors{op:get_user,code:user.not_found}":         map[string]any{"count": 2, "rate": 1},
 		"nextgen_errors{op:get_user,code:transport}":              map[string]any{"count": 1, "rate": 0.5},
-		"nextgen_errors{op:get_user,code:user.permission_denied}": map[string]any{"count": 0, "rate": 0},
+		"nextgen_errors{op:get_user,code:auth.permission_denied}": map[string]any{"count": 0, "rate": 0},
 	}})
 	if err := os.WriteFile(filepath.Join(dir, "x.json"), b, 0o644); err != nil {
 		t.Fatal(err)

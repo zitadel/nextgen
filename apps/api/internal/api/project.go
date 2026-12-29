@@ -26,7 +26,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 	if person, ok := projectCreator(ctx); ok {
 		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, string(req.TeamID.Or("")), person)
 	} else if req.TeamID.IsSet() {
-		return nil, domain.ErrTeamPermissionDenied().WithMessage("Sign in as an admin of the team to give it a project.")
+		return nil, domain.ErrPermissionDenied().WithMessage("Sign in as an admin of the team to give it a project.")
 	} else {
 		project, err = h.projectService.Create(ctx, req.Name, origins, seedDefaults)
 	}
@@ -420,8 +420,7 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrProjectNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrProjectPermissionDenied().Code,
-		domain.ErrProjectOriginNotAllowed(nil).Code,
+	case domain.ErrProjectOriginNotAllowed(nil).Code,
 		domain.ErrProjectPreviewNotLive(nil).Code,
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
@@ -446,8 +445,6 @@ func originErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrOriginNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrOriginPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrOriginInvalid().Code, domain.ErrOriginPrimaryNotExact().Code,
 		domain.ErrOriginUnbounded().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)

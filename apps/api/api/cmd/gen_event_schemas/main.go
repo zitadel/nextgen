@@ -51,6 +51,7 @@ var payloadByEventType = map[string]string{
 
 	"authz.delegation.created": "authz-delegation-created-payload.yaml",
 	"authz.delegation.revoked": "authz-delegation-revoked-payload.yaml",
+	"authz.denied":             "authz-denied-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
 	"auth.token.revoked": "auth-token-revoked-payload.yaml",
@@ -190,6 +191,8 @@ var webhookByEventType = map[string]webhookDoc{
 		"user. The payload names the client, the issuer, the connection and what the token is for."},
 	"authz.delegation.revoked": {description: "A delegation ended before it expired, with the token issued under it. " +
 		"The payload says why."},
+	"authz.denied": {description: "A caller asked for something their role in the project does not allow, and was refused. " +
+		"The payload names the operation, the envelope the caller and the resource."},
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +

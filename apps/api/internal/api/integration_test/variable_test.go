@@ -440,7 +440,7 @@ func TestVariables(t *testing.T) {
 			status, code, _, ok := errorResponseParts(t, res)
 			require.True(t, ok, "unexpected response shape: %s", helpers.MustMarshal(t, res))
 			assert.Equal(t, http.StatusForbidden, status)
-			assert.Equal(t, domain.ErrVariablePermissionDenied().Code, code)
+			assert.Equal(t, domain.ErrPermissionDenied().Code, code)
 		}
 
 		list, err := previewClient.ListVariables(t.Context(), api.ListVariablesParams{ProjectID: projectID, Kind: preview})

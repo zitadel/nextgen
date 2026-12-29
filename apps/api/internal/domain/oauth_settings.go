@@ -20,10 +20,6 @@ func ErrOAuthSettingsMissingProjectID() Error {
 	return newError(PrefixOAuthSettings.ErrorCodePrefix("missing_project_id"), "oauth settings: missing project id", nil, nil)
 }
 
-func ErrOAuthSettingsPermissionDenied() Error {
-	return newError(PrefixOAuthSettings.ErrorCodePrefix("permission_denied"), "oauth settings: requires an operator-grade token bound to the project (project.write or an oauth_settings.* scope)", nil, nil)
-}
-
 // OAuthSettings is one immutable revision of a project's OAuth settings:
 // whether the project's authorization server answers. A release is the only
 // writer; revisions are never updated or deleted, and the deployed release's

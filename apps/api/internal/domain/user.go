@@ -60,10 +60,6 @@ func ErrUserConflict() Error {
 	return newError(PrefixUser.ErrorCodePrefix("conflict"), "the user was modified concurrently, retry the request", nil, nil)
 }
 
-func ErrUserPermissionDenied() Error {
-	return newError(PrefixUser.ErrorCodePrefix("permission_denied"), "the user management API requires the project secret", nil, nil)
-}
-
 // UserSchemaUnknownDetails names the schema a create referenced that the
 // project does not have.
 type UserSchemaUnknownDetails struct {

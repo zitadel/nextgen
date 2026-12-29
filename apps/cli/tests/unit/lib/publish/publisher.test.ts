@@ -130,7 +130,7 @@ function listing(...slugs: readonly string[]) {
 /**
  * A connection listing the token may not read.
  */
-const REFUSED_LISTING = refusal(403, "conn.permission_denied");
+const REFUSED_LISTING = refusal(403, "auth.permission_denied");
 
 /**
  * A connection listing that fails with something that is not a server answer:

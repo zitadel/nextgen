@@ -54,7 +54,7 @@ func (h *Handler) GetRoleAssignment(ctx context.Context, params api.GetRoleAssig
 		}
 	}
 	// A literal, not the method value: gen_openapi_errors follows a func
-	// literal argument, so the operation lists user.permission_denied.
+	// literal argument, so the operation lists auth.permission_denied.
 	roleAssignment, err := h.roleAssignmentService.Get(ctx, string(params.ProjectID), params.RoleAssignmentID, includePrincipal, func(ctx context.Context, home string) error {
 		return h.requirePrincipalRead(ctx, home)
 	})
@@ -108,7 +108,7 @@ func (h *Handler) requirePrincipalRead(ctx context.Context, homeProjectID string
 	if domain.IsServerFault(err) {
 		return err
 	}
-	return domain.ErrUserPermissionDenied().WithParent(err).
+	return domain.ErrPermissionDenied().WithParent(err).
 		WithMessage("expanding a role assignment principal requires read access to its home project")
 }
 
@@ -261,7 +261,7 @@ func roleAssignmentErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrRoleAssignmentAlreadyExists().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrRoleAssignmentPermissionDenied().Code, domain.ErrRoleAssignmentProjectUnclaimed().Code:
+	case domain.ErrRoleAssignmentProjectUnclaimed().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	default:
 		return internalErrorResponse(err)

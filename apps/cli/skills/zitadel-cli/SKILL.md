@@ -378,7 +378,7 @@ connected to it always reads the ones that match the server.
   `user create` and `user update` refuse an attribute that fails its schema's `format` (`email`, `uri`, `uuid`, `date`, `date-time` and the other standard names). `user update` validates the whole merged user, so a stored value that fails must be corrected in the same request.
   Setting a user's password, changing the attribute a sign-in identifies them by
   (the schema's `x-identifier`, such as `email`) and `user delete` are refused
-  with `user.permission_denied` and `details.details.reason`
+  with `auth.permission_denied` and `details.details.reason`
   `target_holds_more` when the user belongs to the deployment's platform
   project and holds a role on another project that the project secret does
   not administer; a user of any other project is its own project's. Retrying with the same secret will not

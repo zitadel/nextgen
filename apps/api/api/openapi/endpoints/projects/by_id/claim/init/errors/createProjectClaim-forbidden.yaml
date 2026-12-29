@@ -5,14 +5,14 @@ content:
     schema:
       oneOf:
         - $ref: '../../../../../../components/schemas/errors/auth-project_mismatch.yaml'
-        - $ref: '../../../../../../components/schemas/errors/proj-permission_denied.yaml'
+        - $ref: '../../../../../../components/schemas/errors/auth-permission_denied.yaml'
       discriminator:
         propertyName: code
         mapping:
           auth.project_mismatch: '../../../../../../components/schemas/errors/auth-project_mismatch.yaml'
-          proj.permission_denied: '../../../../../../components/schemas/errors/proj-permission_denied.yaml'
+          auth.permission_denied: '../../../../../../components/schemas/errors/auth-permission_denied.yaml'
     examples:
       auth.project_mismatch:
         $ref: '../../../../../../components/examples/errors/auth-project_mismatch.yaml'
-      proj.permission_denied:
-        $ref: '../../../../../../components/examples/errors/proj-permission_denied.yaml'
+      auth.permission_denied:
+        $ref: '../../../../../../components/examples/errors/auth-permission_denied.yaml'

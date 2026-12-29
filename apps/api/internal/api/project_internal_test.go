@@ -79,7 +79,6 @@ func TestProjectErrorResponse(t *testing.T) {
 		want int
 	}{
 		{"not_found", domain.ErrProjectNotFound(), http.StatusNotFound},
-		{"permission_denied", domain.ErrProjectPermissionDenied(), http.StatusForbidden},
 		{"name_invalid", domain.ErrProjectNameInvalid(), http.StatusBadRequest},
 		{"missing_id", domain.ErrProjectMissingID(), http.StatusBadRequest},
 		{"already_claimed", domain.ErrProjectAlreadyClaimed(), http.StatusConflict},

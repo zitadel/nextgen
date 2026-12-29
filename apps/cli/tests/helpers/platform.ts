@@ -711,7 +711,7 @@ export function usePlatformMock(): PlatformMock {
     refusesVariableReads() {
       const refuse = () => {
         return HttpResponse.json(
-          { code: "proj.permission_denied", message: "the credential may not read variables" },
+          { code: "auth.permission_denied", message: "the credential may not read variables" },
           { status: 403 },
         );
       };

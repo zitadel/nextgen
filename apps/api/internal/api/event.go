@@ -259,8 +259,6 @@ func eventErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrEventInvalid(nil, nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrEventPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	default:
 		return internalErrorResponse(err)
 	}

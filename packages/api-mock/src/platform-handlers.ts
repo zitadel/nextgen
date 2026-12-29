@@ -3503,7 +3503,7 @@ export function setupPlatformHandlers() {
       if (challenge.initiatingSecret !== token) {
         return HttpResponse.json(
           errorBody(
-            "proj.permission_denied",
+            "auth.permission_denied",
             "the presented project secret did not initiate this challenge",
           ),
           { status: 403 },

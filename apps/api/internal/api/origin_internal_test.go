@@ -16,7 +16,6 @@ func TestOriginErrorResponseStatuses(t *testing.T) {
 		status int
 	}{
 		{domain.ErrOriginNotFound(), http.StatusNotFound},
-		{domain.ErrOriginPermissionDenied(), http.StatusForbidden},
 		{domain.ErrOriginInvalid(), http.StatusBadRequest},
 		{domain.ErrOriginPrimaryNotExact(), http.StatusBadRequest},
 		{domain.ErrOriginUnbounded(), http.StatusBadRequest},

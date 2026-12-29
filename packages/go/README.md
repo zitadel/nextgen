@@ -95,7 +95,7 @@ who signed up before are not asked again.
 last passwords a new one can't repeat. In an update, 0 leaves a rule as it is.
 
 A refused call returns a `*zitadel.Error`, whose `Code` says why, such as
-`dep.permission_denied`, and leaves what is live as it was. When someone else
+`auth.permission_denied`, and leaves what is live as it was. When someone else
 changes the project at the same time, `Update` starts over on top of their
 change, so both stay, and for the same field the later one does. After three
 tries it gives up with `dep.conflict`.

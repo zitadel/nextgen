@@ -890,7 +890,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const res = await claimStatus(project.id, challenge_id, other.projectSecret);
     expect(res.status).toBe(403);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(body.code).toBe("proj.permission_denied");
+    expect(body.code).toBe("auth.permission_denied");
   });
 
   test("full flow: init → complete with session cookie → status completed", async () => {
@@ -5699,7 +5699,7 @@ describe("api-mock self-scoped user endpoints", () => {
     expect(after.sessions).toHaveLength(1);
   });
 
-  test("DELETE sessions/{id} refuses a bearer next to the session cookie with 403 sess.permission_denied", async () => {
+  test("DELETE sessions/{id} refuses a bearer next to the session cookie with 403 auth.permission_denied", async () => {
     signIn();
     const session = currentSession();
     const res = await fetch(`${API}/projects/${PROJECT}/sessions/${session?.session_id}`, {
@@ -5708,7 +5708,7 @@ describe("api-mock self-scoped user endpoints", () => {
     });
     expect({ status: res.status, code: ((await res.json()) as { code: string }).code }).toEqual({
       status: 403,
-      code: "sess.permission_denied",
+      code: "auth.permission_denied",
     });
   });
 

@@ -43,7 +43,7 @@ type ProjectService interface {
 	// transaction, so no project of theirs is ever unowned. The returned
 	// project's OwningTeamID names that team.
 	// Returns domain.ErrProjectTeamRequired without a team, or
-	// domain.ErrTeamPermissionDenied for one that is not theirs to give a
+	// domain.ErrPermissionDenied for one that is not theirs to give a
 	// project to, and creates nothing.
 	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, teamID, userID string) (*domain.Project, error)
 

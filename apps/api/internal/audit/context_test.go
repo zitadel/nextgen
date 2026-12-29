@@ -1,7 +1,10 @@
 package audit
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -259,11 +262,30 @@ func TestWithActorContextKeepsTheMark(t *testing.T) {
 	require.NotNil(t, AuthorizationFromContext(restamped))
 }
 
-// What invoked a request is request context, which only its
-// request.api event records (ADR 048 §2): a domain event of the same request
-// leaves its metadata to what the domain wrote.
-func TestFromContext_LeavesTheInvokerToTheRequestEvent(t *testing.T) {
-	ctx := middleware.WithInvokedBy(t.Context(), middleware.InvokedByMCP)
-	ev := FromContext(ctx, domain.EventTypeUserCreated, domain.EventCategoryEntity)
-	assert.Equal(t, json.RawMessage("{}"), ev.Metadata)
+// Every event of a request says what it came in through, so an admin who reads
+// the project's log, not the caller's request.api events, sees it too.
+func TestFromContext_SaysWhatTheRequestCameInThrough(t *testing.T) {
+	fromUserAgent := func(header string) context.Context {
+		var ctx context.Context
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.Header.Set("User-Agent", header)
+		middleware.WithUserAgentMiddleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { ctx = r.Context() })).
+			ServeHTTP(httptest.NewRecorder(), req)
+		return ctx
+	}
+	for name, tt := range map[string]struct {
+		ctx  context.Context
+		want string
+	}{
+		"a tool call":                     {middleware.WithInvokedBy(fromUserAgent("zitadel-cli/1.0.0"), middleware.InvokedByMCP), `{"invoked_by":"mcp"}`},
+		"the CLI":                         {fromUserAgent("zitadel-cli/1.0.0 node/22"), `{"invoked_by":"cli"}`},
+		"Console":                         {WithActorContext(t.Context(), ActorContext{InvokedBy: middleware.InvokedByConsole}), `{"invoked_by":"console"}`},
+		"any other client of the API":     {fromUserAgent("curl/8"), `{}`},
+		"no request, such as a cleaner's": {t.Context(), `{}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ev := FromContext(tt.ctx, domain.EventTypeUserCreated, domain.EventCategoryEntity)
+			assert.JSONEq(t, tt.want, string(ev.Metadata))
+		})
+	}
 }

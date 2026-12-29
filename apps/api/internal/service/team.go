@@ -66,7 +66,7 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 			if err := tx.Statements().LockUserForTeamCreate(ctx, model.ProjectID, input.FirstAdmin); err != nil {
 				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 					// The person was deleted while signed in.
-					return domain.ErrTeamPermissionDenied()
+					return domain.ErrPermissionDenied()
 				}
 				return domain.ErrInternal(err).WithMessage("failed to hold the person's teams")
 			}
@@ -174,7 +174,7 @@ func requireUnderTeamLimit(ctx context.Context, stmts AllStatements, projectID, 
 		}
 	}
 	if administered >= limit {
-		return domain.ErrTeamPermissionDenied().
+		return domain.ErrPermissionDenied().
 			WithMessage("you are the admin of as many teams as a person creates teams up to: deactivate or leave one first").
 			WithDetails(domain.AuthzRefusalDetails{Reason: domain.AuthzRefusalTeamLimit})
 	}

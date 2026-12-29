@@ -214,6 +214,51 @@ func TestRequestEventMiddleware_RecordsACallThroughTheMCPEndpoint(t *testing.T) 
 	assert.JSONEq(t, `{"invoked_by":"mcp"}`, string(ins.events[0].Metadata))
 }
 
+// A refused request is logged in the project it was for, where its admins read
+// it, unless the caller was never told that the project exists.
+func TestRequestEventMiddleware_LogsARefusalInTheProjectItWasFor(t *testing.T) {
+	refuse := func(checked bool) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := middleware.WithOperationIDContext(r.Context(), "updateProject")
+			actor := "user_bob"
+			ctx = WithActorContext(ctx, ActorContext{ProjectID: "proj_home", ActorID: &actor, InvokedBy: middleware.InvokedByConsole})
+			if checked {
+				MarkChecked(ctx, domain.NewProjectResourceScope("proj_customer"))
+			}
+			MarkDenied(ctx)
+			w.WriteHeader(http.StatusForbidden)
+		})
+	}
+	for name, checked := range map[string]bool{"a viewer": true, "a stranger": false} {
+		t.Run(name, func(t *testing.T) {
+			ins, buf := startPathA(t)
+			req := httptest.NewRequest(http.MethodPatch, "/projects/proj_customer", nil)
+			req = req.WithContext(middleware.WithOperationIDContext(req.Context(), ""))
+			WithRequestEventMiddleware(buf, refuse(checked)).ServeHTTP(httptest.NewRecorder(), req)
+
+			want := 1
+			if checked {
+				want = 2
+			}
+			require.Eventually(t, func() bool { return int(buf.Flushed()) >= want }, 2*time.Second, 10*time.Millisecond)
+			ins.mu.Lock()
+			defer ins.mu.Unlock()
+			require.Len(t, ins.events, want)
+			assert.Equal(t, "proj_home", ins.events[want-1].ProjectID, "the request's own event stays the caller's")
+			if !checked {
+				return
+			}
+			denied := ins.events[0]
+			assert.Equal(t, domain.EventTypeAuthzDenied, denied.EventType)
+			assert.Equal(t, "proj_customer", denied.ProjectID)
+			assert.Equal(t, "user_bob", *denied.ActorID)
+			assert.Equal(t, "proj_customer", *denied.EntityID)
+			assert.JSONEq(t, `{"operation_id":"updateProject"}`, string(denied.Payload))
+			assert.JSONEq(t, `{"invoked_by":"console"}`, string(denied.Metadata), "no address and no user agent of the caller")
+		})
+	}
+}
+
 // The MCP client behind a tool call is recorded with the mark, each field
 // the client chose cut to its bound.
 func TestRequestEventMiddleware_RecordsTheMCPClient(t *testing.T) {

@@ -754,7 +754,7 @@ func TestRoleAssignmentQuery(t *testing.T) {
 		resp, err := denied.QueryRoleAssignments(t.Context(), &api.QueryRoleAssignmentsRequest{}, params)
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryRoleAssignmentsForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("role_assignment.permission_denied"), api.ErrorCode(resp.(*api.QueryRoleAssignmentsForbidden).Type))
+		assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(resp.(*api.QueryRoleAssignmentsForbidden).Type))
 	})
 }
 
@@ -914,14 +914,14 @@ func TestRoleAssignmentQueryExpand(t *testing.T) {
 		resp, err := denied.QueryRoleAssignments(t.Context(), &api.QueryRoleAssignmentsRequest{Expand: expandPrincipal}, params)
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryRoleAssignmentsForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("role_assignment.permission_denied"), api.ErrorCode(resp.(*api.QueryRoleAssignmentsForbidden).Type))
+		assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(resp.(*api.QueryRoleAssignmentsForbidden).Type))
 	})
 
 	t.Run("project secret expand is 403", func(t *testing.T) {
 		resp, err := client.QueryRoleAssignments(t.Context(), &api.QueryRoleAssignmentsRequest{Expand: expandPrincipal}, params)
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryRoleAssignmentsForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(resp.(*api.QueryRoleAssignmentsForbidden).Type))
+		assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(resp.(*api.QueryRoleAssignmentsForbidden).Type))
 
 		getResp, err := client.GetRoleAssignment(t.Context(), api.GetRoleAssignmentParams{
 			RoleAssignmentID: userRoleAssignment.ID,
@@ -930,7 +930,7 @@ func TestRoleAssignmentQueryExpand(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetRoleAssignmentForbidden{}, getResp, helpers.MustMarshal(t, getResp))
-		assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(getResp.(*api.GetRoleAssignmentForbidden).Type))
+		assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(getResp.(*api.GetRoleAssignmentForbidden).Type))
 	})
 
 	t.Run("GET expand inlines extras", func(t *testing.T) {
@@ -1059,7 +1059,7 @@ func TestRoleAssignmentSessionCaller(t *testing.T) {
 	}, queryParams)
 	require.NoError(t, err)
 	require.IsType(t, &api.QueryRoleAssignmentsForbidden{}, expandResp, helpers.MustMarshal(t, expandResp))
-	assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(expandResp.(*api.QueryRoleAssignmentsForbidden).Type))
+	assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(expandResp.(*api.QueryRoleAssignmentsForbidden).Type))
 
 	delResp, err := client.DeleteRoleAssignment(t.Context(), api.DeleteRoleAssignmentParams{
 		RoleAssignmentID: created.ID,
@@ -1085,7 +1085,7 @@ func TestRoleAssignmentSessionCaller(t *testing.T) {
 		require.NoError(t, err)
 		forbidden, ok := resp.(*api.CreateRoleAssignmentForbidden)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrRoleAssignmentPermissionDenied().Code), api.ErrorCode(forbidden.Type))
+		assert.Equal(t, api.ErrorCode(domain.ErrPermissionDenied().Code), api.ErrorCode(forbidden.Type))
 
 		// Reading role assignments stays open to an editor.
 		queryResp, err := editor.QueryRoleAssignments(t.Context(), &api.QueryRoleAssignmentsRequest{}, api.QueryRoleAssignmentsParams{ProjectID: api.ProjectID(project.ID)})
@@ -1253,14 +1253,14 @@ func TestRoleAssignmentAnonymousProjectCannotReadPlatformUser(t *testing.T) {
 		require.NoError(t, err)
 		forbidden, ok := getResp.(*api.GetRoleAssignmentForbidden)
 		if assert.True(t, ok, helpers.MustMarshal(t, getResp)) {
-			assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(forbidden.Type))
+			assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(forbidden.Type))
 		}
 
 		queryResp, err := attacker.QueryRoleAssignments(t.Context(), &api.QueryRoleAssignmentsRequest{Expand: expandPrincipal}, queryParams)
 		require.NoError(t, err)
 		queryForbidden, ok := queryResp.(*api.QueryRoleAssignmentsForbidden)
 		if assert.True(t, ok, helpers.MustMarshal(t, queryResp)) {
-			assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(queryForbidden.Type))
+			assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(queryForbidden.Type))
 		}
 	})
 
@@ -1301,7 +1301,7 @@ func TestRoleAssignmentAnonymousProjectCannotReadPlatformUser(t *testing.T) {
 		require.NoError(t, err)
 		forbidden, ok := getResp.(*api.GetRoleAssignmentForbidden)
 		if assert.True(t, ok, helpers.MustMarshal(t, getResp)) {
-			assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(forbidden.Type))
+			assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(forbidden.Type))
 		}
 
 		listed := roleAssignmentsForUser(t, operator, project.ID, targetID)

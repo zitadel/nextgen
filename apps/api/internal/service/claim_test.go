@@ -312,7 +312,7 @@ func TestClaimService_Status(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 			},
-			wantErr: domain.ErrProjectPermissionDenied(),
+			wantErr: domain.ErrPermissionDenied(),
 		},
 		{
 			name:       "secret mismatch wins over expiry",
@@ -320,7 +320,7 @@ func TestClaimService_Status(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, past), nil)
 			},
-			wantErr: domain.ErrProjectPermissionDenied(),
+			wantErr: domain.ErrPermissionDenied(),
 		},
 		{
 			name:       "pending",
@@ -560,7 +560,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamRoleAssignment(claimPlatformProjID, teamID, "usr_1", domain.ProjectRoleViewer)}, nil)
 			},
-			wantErr: domain.ErrTeamPermissionDenied(),
+			wantErr: domain.ErrPermissionDenied(),
 		},
 		{
 			name: "a deactivated team is refused",
@@ -571,7 +571,7 @@ func TestClaimService_Complete(t *testing.T) {
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
 			},
-			wantErr: domain.ErrTeamPermissionDenied(),
+			wantErr: domain.ErrPermissionDenied(),
 		},
 		{
 			name: "lost the same-challenge race",

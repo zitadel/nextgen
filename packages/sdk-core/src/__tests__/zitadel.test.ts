@@ -87,7 +87,7 @@ describe("onSignup", () => {
   });
 
   mockIt("rejects with any other refusal", async ({ server }) => {
-    const { handlers } = serve([], { status: 403, code: "team.permission_denied" });
+    const { handlers } = serve([], { status: 403, code: "auth.permission_denied" });
     server.use(...handlers);
 
     await expect(welcome(zitadel)).rejects.toBeInstanceOf(TeamPermissionDeniedError);

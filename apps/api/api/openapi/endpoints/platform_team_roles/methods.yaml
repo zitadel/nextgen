@@ -66,7 +66,7 @@ put:
 
     The caller needs the `admin` role on the team, or is a platform admin. A
     team that holds a project is changed by its admins and platform admins
-    only (`403 team.permission_denied`, reason `team_admins_only`).
+    only (`403 auth.permission_denied`, reason `team_admins_only`).
 
     The request is idempotent: setting the role a member holds answers `200`
     with it and changes nothing. A change revokes the old role assignment and

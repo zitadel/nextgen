@@ -427,6 +427,15 @@ func TestErrorResponseUnavailableIs503(t *testing.T) {
 	require.Equal(t, api.ErrorCode("unavailable"), got.Response.Code)
 }
 
+func TestErrorResponsePermissionDeniedIs403(t *testing.T) {
+	t.Parallel()
+
+	got := errorResponse(domain.ErrPermissionDenied())
+
+	require.Equal(t, http.StatusForbidden, got.StatusCode)
+	require.Equal(t, api.ErrorCode("auth.permission_denied"), got.Response.Code)
+}
+
 func TestErrorResponseInternalStays500(t *testing.T) {
 	t.Parallel()
 

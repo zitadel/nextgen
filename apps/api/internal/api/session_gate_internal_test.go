@@ -73,14 +73,14 @@ func TestSessionGates(t *testing.T) {
 	t.Run("a viewer or editor of the project is refused", func(t *testing.T) {
 		for _, op := range []func(*testing.T, *gateFixture, ScopeContext) error{getSession, revokeSession} {
 			f := fixture(t, false, false)
-			assertDomainCode(t, op(t, f, user("user_viewer")), domain.ErrSessionPermissionDenied().Code)
+			assertDomainCode(t, op(t, f, user("user_viewer")), domain.ErrPermissionDenied().Code)
 		}
 	})
 
 	t.Run("listing the project's sessions asks admin", func(t *testing.T) {
 		f := fixture(t, true, false)
 		_, err := f.handler.QuerySessions(WithScopeContext(t.Context(), user("user_alice")), &api.QuerySessionsRequest{}, api.QuerySessionsParams{ProjectID: api.ProjectID(project)})
-		assertDomainCode(t, err, domain.ErrSessionPermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 		checks := f.stmts.recordedChecks()
 		require.Len(t, checks, 1)
 		assert.Equal(t, domain.ProjectRoleAdmin, checks[0].Relation, "a user's own session does not open the project's list")

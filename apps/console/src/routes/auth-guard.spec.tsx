@@ -119,7 +119,7 @@ describe("sign-up", () => {
       };
     server.use(
       http.get("*/api/v1/platform", () =>
-        HttpResponse.json({ code: "proj.permission_denied", message: "no" }, { status: 403 }),
+        HttpResponse.json({ code: "auth.permission_denied", message: "no" }, { status: 403 }),
       ),
       http.get("*/api/v1/platform/users/me/teams", () => HttpResponse.json({ teams })),
       http.get("*/api/v1/platform/users/me", () =>

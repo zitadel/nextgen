@@ -151,7 +151,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 
 	// A foothold short of project-wide read (Forbidden: a team- or
 	// resource-scoped grant) still lists, through the partial filter, but does
-	// not expand or filter on team_id: 403 user.permission_denied.
+	// not expand or filter on team_id: 403 auth.permission_denied.
 	t.Run("expand and membership filter are refused on a partial foothold", func(t *testing.T) {
 		tests := []struct {
 			name string
@@ -168,7 +168,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 				users := &stubQueryUsersService{}
 				h := queryUsersHandler(t, false, true, users)
 				_, err := h.QueryUsers(userCtx, tt.req, api.QueryUsersParams{ProjectID: "proj_home"})
-				assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
+				assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 				if len(users.listProjectIDs) != 0 {
 					t.Fatalf("ListUsers must not run on a refused expansion, got %v", users.listProjectIDs)
 				}

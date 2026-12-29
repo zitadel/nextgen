@@ -455,7 +455,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		}), api.UpdateUserParams{ProjectID: api.ProjectID(viewed.ID), UserID: api.UserID(targetID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateUserForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(resp.(*api.UpdateUserForbidden).Type))
+		assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(resp.(*api.UpdateUserForbidden).Type))
 	})
 
 	t.Run("cannot update another project's team", func(t *testing.T) {
@@ -926,7 +926,7 @@ func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 			resp, err := session.QueryUsers(t.Context(), req, params)
 			require.NoError(t, err)
 			require.IsType(t, &api.QueryUsersForbidden{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(resp.(*api.QueryUsersForbidden).Type))
+			assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(resp.(*api.QueryUsersForbidden).Type))
 		})
 	}
 	// A user's RSI row names no team, so the user is outside a team-scoped
@@ -998,7 +998,7 @@ func TestConsoleSessionSchemaInUseNeedsProjectRead(t *testing.T) {
 		status, code, _, ok := errorResponseParts(t, resp)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assert.Equal(t, http.StatusForbidden, status)
-		assert.Equal(t, domain.ErrJSONSchemaPermissionDenied().Code, code)
+		assert.Equal(t, domain.ErrPermissionDenied().Code, code)
 	})
 }
 
@@ -1040,13 +1040,13 @@ func TestConsoleSessionByIDTeamFilterNeedsProjectRead(t *testing.T) {
 	require.NoError(t, err)
 	require.IsType(t, &api.GetUserForbidden{}, byTeam, helpers.MustMarshal(t, byTeam))
 	refused := byTeam.(*api.GetUserForbidden)
-	assert.True(t, refused.IsUserPermissionDenied(), helpers.MustMarshal(t, byTeam))
+	assert.True(t, refused.IsAuthPermissionDenied(), helpers.MustMarshal(t, byTeam))
 
 	// The roster reads the same memberships by its own route.
 	roster, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{ProjectID: api.ProjectID(customer.ID), UserID: api.UserID(memberID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListUserTeamsForbidden{}, roster, helpers.MustMarshal(t, roster))
-	assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(roster.(*api.ListUserTeamsForbidden).Type))
+	assert.Equal(t, api.ErrorCode("auth.permission_denied"), api.ErrorCode(roster.(*api.ListUserTeamsForbidden).Type))
 }
 
 // TestConsoleSessionProjectViewerReadsMemberships is the allowed side of the
@@ -1437,7 +1437,7 @@ func TestTeamCreatorRenamesTheirTeam(t *testing.T) {
 	}{
 		"cannot rename another user's team": {http.MethodPatch, "/projects/" + platform.ID + "/teams/" + otherTeamID, `{"name":"Not mine"}`, http.StatusNotFound, "team.team_not_found"},
 		"cannot read another platform user": {http.MethodGet, "/projects/" + platform.ID + "/users/" + otherUserID, "", http.StatusNotFound, "user.not_found"},
-		"cannot read the platform project":  {http.MethodGet, "/projects/" + platform.ID, "", http.StatusForbidden, "proj.permission_denied"},
+		"cannot read the platform project":  {http.MethodGet, "/projects/" + platform.ID, "", http.StatusForbidden, "auth.permission_denied"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			status, body := consoleCall(t, cookie, tc.method, tc.path, tc.body)

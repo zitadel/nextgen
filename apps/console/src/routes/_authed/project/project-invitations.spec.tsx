@@ -311,7 +311,7 @@ describe("project invitations", () => {
   });
 
   it.each([
-    [403, "inv.permission_denied", "insufficient permissions to manage invitations"],
+    [403, "auth.permission_denied", "insufficient permissions to manage invitations"],
     // A narrower role assignment: the server answers as if there were nothing to list.
     [404, "inv.not_found", "This invitation is no longer available."],
   ])(

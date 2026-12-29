@@ -35,6 +35,11 @@ func (p RequestAPIPayload) Indexed() (operationID *string, statusClass *HTTPStat
 	return operationID, &class
 }
 
+// AuthzDeniedPayload is authz.denied: the operation the caller may not use.
+type AuthzDeniedPayload struct {
+	OperationID string `json:"operation_id"`
+}
+
 // ProjectPayload is shared by project.created (full snapshot) and
 // project.updated (delta: only changed fields set).
 type ProjectPayload struct {

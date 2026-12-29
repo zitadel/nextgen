@@ -475,7 +475,7 @@ func TestIdpAccess(t *testing.T) {
 
 		denied := viewer.put(t, helpers.OIDCConnection("another"))
 		require.IsType(t, &api.PublishConnectionForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishConnectionForbidden).Type))
+		assert.Equal(t, api.ErrorCode(domain.ErrPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishConnectionForbidden).Type))
 	})
 
 	t.Run("unauthenticated calls are rejected", func(t *testing.T) {

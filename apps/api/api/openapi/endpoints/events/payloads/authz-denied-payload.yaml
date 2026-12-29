@@ -1,0 +1,12 @@
+title: AuthzDeniedPayload
+type: object
+description: |
+  Payload for `authz.denied` events: the operation that was refused. The
+  envelope's actor is the caller, and its entity the resource the operation
+  named, or the project.
+required:
+  - operation_id
+properties:
+  operation_id:
+    type: string
+    description: The `operationId` of the refused operation, such as `updateProject`.

@@ -433,6 +433,11 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 		}
 		if s.platformProjectID != "" && token.ProjectID == s.platformProjectID {
 			scope.PlatformProjectID = s.platformProjectID
+			// The platform project's sessions are Console's.
+			if actor, ok := audit.ActorFromContext(ctx); ok {
+				actor.InvokedBy = middleware.InvokedByConsole
+				ctx = audit.WithActorContext(ctx, actor)
+			}
 		}
 		ctx = WithScopeContext(ctx, scope)
 	}

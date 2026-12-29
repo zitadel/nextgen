@@ -88,7 +88,7 @@ describe("TeamService.get", () => {
     server,
     client,
   }) => {
-    answering(server, "getTeam", refusal(403, "team.permission_denied"));
+    answering(server, "getTeam", refusal(403, "auth.permission_denied"));
 
     const error = await rejectionOf(() => {
       return new TeamService(client, "proj_1").get("team_1");

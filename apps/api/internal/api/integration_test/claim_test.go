@@ -343,7 +343,7 @@ func TestCompleteClaimForATeamThatIsNotTheirs(t *testing.T) {
 			require.NoError(t, err)
 			forbidden, ok := resp.(*api.CompleteProjectClaimForbidden)
 			require.True(t, ok, helpers.MustMarshal(t, resp))
-			assert.True(t, forbidden.IsTeamPermissionDenied(), helpers.MustMarshal(t, resp))
+			assert.True(t, forbidden.IsAuthPermissionDenied(), helpers.MustMarshal(t, resp))
 		})
 	}
 	assert.Empty(t, owningTeam(t, project.ID), "a refused claim attaches nothing")
@@ -377,7 +377,7 @@ func TestClaimStatusBearerMismatch(t *testing.T) {
 	require.NoError(t, err)
 	forbidden, ok := statusResp.(*api.GetProjectClaimStatusForbidden)
 	require.True(t, ok, helpers.MustMarshal(t, statusResp))
-	assert.Equal(t, api.ProjPermissionDeniedGetProjectClaimStatusForbidden, forbidden.Type, "the secret of the same project that did not start the claim")
+	assert.Equal(t, api.AuthPermissionDeniedGetProjectClaimStatusForbidden, forbidden.Type, "the secret of the same project that did not start the claim")
 }
 
 // TestCompleteClaimConcurrent races two completes of the same challenge:

@@ -188,7 +188,7 @@ describe("SessionCsrf.fetch refusal", () => {
 
   it("leaves other 403 answers and safe methods alone", async () => {
     answering(API, [
-      () => HttpResponse.json({ code: "team.permission_denied" }, { status: 403 }),
+      () => HttpResponse.json({ code: "auth.permission_denied" }, { status: 403 }),
       refused,
     ]);
     const { csrf, counted } = sessionCsrf("tok", "fresh");

@@ -29,7 +29,7 @@ delete:
     user's project; for a user of the deployment's platform project the
     caller must also hold, on every other project, at least each role the
     user holds there, and be a platform admin when the user is one, or
-    answers `403 user.permission_denied` with `details.details.reason`
+    answers `403 auth.permission_denied` with `details.details.reason`
     `target_holds_more`. On the reserved platform project only a platform admin
     may call it for another user (reason `platform_admins_only`).
   tags:

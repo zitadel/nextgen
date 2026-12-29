@@ -31,7 +31,7 @@ describe("validateApplications", () => {
   });
 
   it("reads no variables without an application", async ({ server }) => {
-    answering(server, "listVariables", refusal(403, "var.permission_denied"));
+    answering(server, "listVariables", refusal(403, "auth.permission_denied"));
     const config = aConfig({ schemas: { "human-user.json": aUserSchema() } });
     const context = aStepContext({ config });
 
@@ -86,7 +86,7 @@ describe("validateApplications", () => {
   });
 
   it("refuses a deploy whose token may not read the variables", async ({ server }) => {
-    answering(server, "listVariables", refusal(403, "var.permission_denied"));
+    answering(server, "listVariables", refusal(403, "auth.permission_denied"));
     const context = aStepContext({ config: SHOP });
 
     const error = await rejectionOf(() => {
@@ -114,7 +114,7 @@ describe("validateApplications", () => {
     it("leaves the check to the deploy when its token may not read the variables", async ({
       server,
     }) => {
-      answering(server, "listVariables", refusal(403, "var.permission_denied"));
+      answering(server, "listVariables", refusal(403, "auth.permission_denied"));
       const context = aStepContext({ config: SHOP, mode: "preview" });
 
       const error = await rejectionOf(() => {

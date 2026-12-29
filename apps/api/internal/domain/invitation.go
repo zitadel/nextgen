@@ -27,10 +27,6 @@ func ErrInvitationNotFound() Error {
 	return newError(PrefixInvitation.ErrorCodePrefix("not_found"), "invitation not found", nil, nil)
 }
 
-func ErrInvitationPermissionDenied() Error {
-	return newError(PrefixInvitation.ErrorCodePrefix("permission_denied"), "insufficient permissions to manage invitations", nil, nil)
-}
-
 // ErrInvitationProjectUnclaimed refuses invitations on a project that has no
 // owning team yet (ADR 086 §10 / ADR 054 §4 amendment).
 func ErrInvitationProjectUnclaimed() Error {

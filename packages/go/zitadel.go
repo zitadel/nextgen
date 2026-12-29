@@ -66,7 +66,7 @@ const CodeTeamNotFirst = "team.not_first"
 
 // Error is a refusal by the server.
 type Error struct {
-	// Code says which refusal it is, such as "team.permission_denied".
+	// Code says which refusal it is, such as "auth.permission_denied".
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }

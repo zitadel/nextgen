@@ -519,7 +519,7 @@ describe("variable resolve", () => {
               ),
             ),
             body: {
-              code: "proj.permission_denied",
+              code: "auth.permission_denied",
               message: "the credential may not read variables",
             },
           },

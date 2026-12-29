@@ -33,7 +33,7 @@ func TestEventsAccessRow(t *testing.T) {
 	assertDomainCode(t, requireProjectAccess(operator, stmts, "proj_b", eventsAccess, opRead),
 		domain.ErrEventNotFound().Code)
 	assertDomainCode(t, requireProjectAccess(preview, stmts, "proj_a", eventsAccess, opRead),
-		domain.ErrEventPermissionDenied().Code)
+		domain.ErrPermissionDenied().Code)
 }
 
 // The request's IP and user agent go to whoever administers the project (ADR

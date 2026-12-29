@@ -73,5 +73,5 @@ var getUserCodes = []string{
 	"req.invalid",
 	"unavailable",
 	"user.not_found",
-	"user.permission_denied",
+	"auth.permission_denied",
 }

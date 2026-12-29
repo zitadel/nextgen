@@ -52,10 +52,6 @@ func ErrProjectNotFound() Error {
 	return newError(PrefixProject.ErrorCodePrefix("not_found"), "project not found", nil, nil)
 }
 
-func ErrProjectPermissionDenied() Error {
-	return newError(PrefixProject.ErrorCodePrefix("permission_denied"), "the project management API requires the project secret", nil, nil)
-}
-
 func ErrProjectAlreadyClaimed() Error {
 	return newError(PrefixProject.ErrorCodePrefix("already_claimed"), "the project is already claimed by a team", nil, nil)
 }

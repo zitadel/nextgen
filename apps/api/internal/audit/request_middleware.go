@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -113,15 +114,18 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		if err != nil {
 			return
 		}
-		ev := FromContext(WithActorContext(r.Context(), *ac), domain.EventTypeRequestAPI, domain.EventCategoryRequest)
+		actorCtx := WithActorContext(r.Context(), *ac)
+		if denied, err := deniedEvent(actorCtx, operationID); err == nil {
+			buf.EnqueueSince(ctx, denied, start)
+		}
+		ev := FromContext(actorCtx, domain.EventTypeRequestAPI, domain.EventCategoryRequest)
 		ev.ProjectID = ac.ProjectID
 		ev.Payload = payload
 		ev.OperationID, ev.StatusClass = request.Indexed()
-		invokedBy := middleware.InvokedByFromContext(r.Context())
 		mcp := mcpFromRequest(r)
 		target := boundHeader(targetProjectFromContext(r.Context()), maxEventTargetProjectBytes)
-		if c := clientFromRequest(r); c != nil || ac.Visitor != nil || traceID != "" || invokedBy != "" || mcp != nil || target != "" {
-			if meta, err := withObserved(ev.Metadata, c, ac.Visitor, traceID, invokedBy, mcp, target); err == nil {
+		if c := clientFromRequest(r); c != nil || ac.Visitor != nil || traceID != "" || mcp != nil || target != "" {
+			if meta, err := withObserved(ev.Metadata, c, ac.Visitor, traceID, mcp, target); err == nil {
 				ev.Metadata = meta
 			}
 		}
@@ -132,6 +136,27 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 	})
 }
 
+// deniedEvent is the authz.denied event of a refused request, in the project
+// it was for, or nil for any other request.
+func deniedEvent(ctx context.Context, operationID string) (*domain.Event, error) {
+	mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark)
+	if !ok || !mark.denied.Load() {
+		return nil, nil
+	}
+	resource := mark.checked.Load()
+	if resource == nil {
+		return nil, nil
+	}
+	return buildEvent(ctx, EmitSpec{
+		Type:       domain.EventTypeAuthzDenied,
+		Category:   domain.EventCategoryAuthz,
+		ProjectID:  resource.ProjectID,
+		EntityType: resource.ResourceKind.String(),
+		EntityID:   resource.ResourceID,
+		Payload:    domain.AuthzDeniedPayload{OperationID: operationID},
+	})
+}
+
 // isAPIMount reports a ServeMux pattern the API is mounted at: the prefix,
 // bare and as a subtree, and the root alias.
 func isAPIMount(pattern string) bool {
@@ -139,10 +164,10 @@ func isAPIMount(pattern string) bool {
 }
 
 // withObserved merges what the middleware observed of the request, its
-// requestor context, the visitor its caller named, its trace, what invoked it
-// and the project it acted on, into the metadata FromContext wrote, so every
-// metadata field has one writer.
-func withObserved(raw json.RawMessage, client, visitor *domain.EventClientMetadata, traceID, invokedBy string, mcp *domain.EventMCPMetadata, targetProjectID string) (json.RawMessage, error) {
+// requestor context, the visitor its caller named, its trace and the
+// project it acted on, into the metadata FromContext wrote, so every metadata
+// field has one writer.
+func withObserved(raw json.RawMessage, client, visitor *domain.EventClientMetadata, traceID string, mcp *domain.EventMCPMetadata, targetProjectID string) (json.RawMessage, error) {
 	var meta domain.EventMetadata
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		return nil, err
@@ -150,7 +175,6 @@ func withObserved(raw json.RawMessage, client, visitor *domain.EventClientMetada
 	meta.Client = client
 	meta.Visitor = visitor
 	meta.TraceID = traceID
-	meta.InvokedBy = invokedBy
 	meta.MCP = mcp
 	meta.TargetProjectID = targetProjectID
 	return events.MarshalPayload(meta)

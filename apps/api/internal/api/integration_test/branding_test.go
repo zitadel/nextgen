@@ -127,7 +127,7 @@ func TestBranding(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.PublishBrandingForbidden{}, createResp, "preview create: %s", helpers.MustMarshal(t, createResp))
 		createErr := createResp.(*api.PublishBrandingForbidden)
-		assert.True(t, createErr.IsBrndPermissionDenied(), helpers.MustMarshal(t, createResp))
+		assert.True(t, createErr.IsAuthPermissionDenied(), helpers.MustMarshal(t, createResp))
 
 		listResp, err := preview.ListBranding(t.Context(), api.ListBrandingParams{
 			ProjectID: api.ProjectID(project.ID),

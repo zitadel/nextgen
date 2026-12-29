@@ -110,7 +110,7 @@ func requireOwningTeam(ctx context.Context, stmts interface {
 	if err != nil {
 		return err
 	}
-	refused := domain.ErrTeamPermissionDenied().WithMessage("Only an admin of the team gives it a project.")
+	refused := domain.ErrPermissionDenied().WithMessage("Only an admin of the team gives it a project.")
 	now := time.Now()
 	if !slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
 		return a.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, now)
@@ -213,7 +213,7 @@ func (s *claimService) Status(ctx context.Context, projectID, challengeID string
 	// Constant-time comparison as defense in depth; both sides are SHA-256
 	// hex digests, so equal length is the normal case.
 	if !challenge.InitiatingSecretHash.Equal(secretHash) {
-		return nil, domain.ErrProjectPermissionDenied()
+		return nil, domain.ErrPermissionDenied()
 	}
 	audit.JoinCorrelation(ctx, challenge.CorrelationID)
 	// The grant, not the polled challenge, is the claim source of truth
