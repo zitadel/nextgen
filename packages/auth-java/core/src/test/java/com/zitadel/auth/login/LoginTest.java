@@ -227,4 +227,43 @@ class LoginTest {
                 .orElseThrow();
         assertEquals(List.of(pay.value(), calendar.value()), Params.parse(exchange.text()).all("resource"));
     }
+
+    @Test
+    void takesTheUserAndTheTeamOfTheLogin() {
+        var f = new AuthFixture();
+        var redirect = f.auth.login().start(null, ZitadelLoginStartOptions.none());
+        var params = Params.parse(java.net.URI.create(redirect.location()).getRawQuery());
+        var claims = new java.util.LinkedHashMap<String, Object>(
+                com.zitadel.auth.testkit.ZitadelFakeUser.named("ada").inTeam("acme").claims());
+        claims.put("aud", "app");
+        claims.put("nonce", params.get("nonce"));
+        f.issuer.answer("/token", 200, com.zitadel.auth.internal.Json.write(Map.of("access_token", "opaque",
+                "token_type", "Bearer", "refresh_token", "r", "expires_in", 60, "id_token", f.issuer.sign(claims))));
+        var request = com.zitadel.auth.port.ZitadelHttpRequest.get(CALLBACK + "?code=c&state=" + params.get("state"))
+                .withHeader("cookie", AuthFixture.cookieOf(redirect.cookies()));
+        var session = f.auth.login().finish(request).session();
+        assertEquals("ada", session.userId().value());
+        assertEquals("acme", session.team().value());
+        assertEquals("session-of-ada", session.serverSessionId().value());
+        assertNull(session.claims().text("nonce"));
+        assertNotNull(session.tokens().refreshToken());
+    }
+
+    @Test
+    void areTheScopesOfASessionWhoseAnswerNamesNone() {
+        var f = new AuthFixture();
+        var begun = f.begin(ZitadelLoginStartOptions.builder().scopes(List.of(ZitadelScope.of("orders"))).build());
+        var session = f.auth.login().finish(begun.answer()).session();
+        assertEquals(begun.params().get("scope"),
+                session.tokens().scopes().stream().map(ZitadelScope::value).collect(java.util.stream.Collectors.joining(" ")));
+    }
+
+    @Test
+    void givesLoginRefusedWhenTheBrowserCannotBeOpened() {
+        var f = new AuthFixture();
+        var loopback = new ZitadelLoopbackLogin(f.auth.login());
+        assertEquals(ZitadelErrorCode.LOGIN_REFUSED, code(() -> loopback.login(address -> {
+            throw new IllegalStateException("no browser");
+        }, ZitadelLoginStartOptions.none(), java.time.Duration.ofSeconds(10))));
+    }
 }
