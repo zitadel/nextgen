@@ -10,7 +10,7 @@ A `ZitadelUserSession` is the login of one person. It never changes: each change
 | `ZitadelStoredSession` | The sealed session ID | Yes, when the store implements `ZitadelSessionIndexInterface` |
 | `ZitadelHostedSession` | The session token of ZITADEL | No, see [hosted mode](web-components.md) |
 
-`ZitadelStoredSession` takes your store. `ZitadelMemoryStore` is for tests.
+`ZitadelStoredSession` takes your store. `ZitadelMemoryStore` is for tests. It keeps at most 100 records per user and 100000 in total, removes expired records on create, and refuses a create over the total limit with `ZitadelStoreUnavailableException`.
 
 ```php
 use Zitadel\Auth\Config\ZitadelLifetime;
