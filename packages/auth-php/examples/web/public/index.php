@@ -12,7 +12,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Identifier\ZitadelRole;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelPdoCache;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\ZitadelAuth;
@@ -30,7 +30,7 @@ $database->exec('CREATE INDEX IF NOT EXISTS zitadel_cache_expires_at ON zitadel_
 
 $auth = new ZitadelAuth(
     ZitadelAuthConfig::fromEnv(getenv()),
-    ZitadelHttp::from($client, $factory),
+    ZitadelHttpClient::from($client, $factory),
     new ZitadelPdoCache($database),
 );
 

@@ -18,7 +18,7 @@ use Zitadel\Auth\Login\ZitadelLoginStartOptions;
 use Zitadel\Auth\Logout\ZitadelLogout;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Logout\ZitadelLogoutStartOptions;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelSessions;
@@ -39,7 +39,7 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
     public function __construct(
         private ZitadelLogin $login,
         private ZitadelLogout $logout,
-        private ZitadelHttp $http,
+        private ZitadelHttpClient $http,
         private string $callbackPath = '/auth/callback',
         private array $receivers = [],
         private ?RequestHandlerInterface $proxy = null,

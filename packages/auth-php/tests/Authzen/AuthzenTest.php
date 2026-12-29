@@ -20,7 +20,7 @@ use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelQuestion;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\DpopKeys;
@@ -248,7 +248,7 @@ final class AuthzenTest extends AuthTestCase
         };
         $auth = new \Zitadel\Auth\ZitadelAuth(
             $this->config(),
-            \Zitadel\Auth\Port\ZitadelHttp::from($client, $this->factory),
+            \Zitadel\Auth\Port\ZitadelHttpClient::from($client, $this->factory),
             $this->cache,
             new \Zitadel\Auth\ZitadelAuthOptions(clock: $this->clock),
         );
@@ -329,7 +329,7 @@ final class AuthzenTest extends AuthTestCase
             : DpopServer::json(['decision' => true]));
         $auth = new ZitadelAuth(
             $this->config(),
-            ZitadelHttp::from($server, $this->factory),
+            ZitadelHttpClient::from($server, $this->factory),
             $this->cache,
             new ZitadelAuthOptions(clock: $this->clock, serverMetadata: DpopServer::metadata($this->issuer->issuer), dpop: DpopKeys::es256()),
         );

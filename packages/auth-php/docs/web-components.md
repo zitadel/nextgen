@@ -23,10 +23,10 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\ZitadelAuth;
 
-function hosted(ZitadelHttp $http, ZitadelCacheInterface $cache): ZitadelAuth
+function hosted(ZitadelHttpClient $http, ZitadelCacheInterface $cache): ZitadelAuth
 {
     return new ZitadelAuth(ZitadelAuthConfig::fromEnv(getenv()), $http, $cache);
 }

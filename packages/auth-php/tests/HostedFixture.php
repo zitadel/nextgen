@@ -15,7 +15,7 @@ use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Session\ZitadelHostedSession;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\ZitadelAuth;
@@ -75,9 +75,9 @@ trait HostedFixture
         return new Response($status, ['Content-Type' => 'application/json'], is_string($body) ? $body : json_encode((object) $body, JSON_THROW_ON_ERROR));
     }
 
-    private function transportHttp(): ZitadelHttp
+    private function transportHttp(): ZitadelHttpClient
     {
-        return ZitadelHttp::from($this->server(), $this->factory);
+        return ZitadelHttpClient::from($this->server(), $this->factory);
     }
 
     private function hostedConfig(string $loginPath = '/login', ?ZitadelSignInOptions $signIn = null, bool $trust = false): ZitadelAuthConfig

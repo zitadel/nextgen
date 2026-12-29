@@ -39,7 +39,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\ZitadelAuth;
 
 function setup(ZitadelCacheInterface $cache): ZitadelAuth
@@ -48,7 +48,7 @@ function setup(ZitadelCacheInterface $cache): ZitadelAuth
 
     return new ZitadelAuth(
         ZitadelAuthConfig::fromEnv(getenv()),
-        ZitadelHttp::from($client, new Psr17Factory()),
+        ZitadelHttpClient::from($client, new Psr17Factory()),
         $cache,
     );
 }
@@ -304,7 +304,7 @@ Details: [errors](docs/errors.md).
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Identifier\ZitadelRole;
-use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\ZitadelAuth;
@@ -313,7 +313,7 @@ function fakeAuth(ZitadelFakeIssuer $issuer): ZitadelAuth
 {
     return new ZitadelAuth(
         $issuer->config(),
-        ZitadelHttp::from($issuer->httpClient(), new Psr17Factory()),
+        ZitadelHttpClient::from($issuer->httpClient(), new Psr17Factory()),
         new ZitadelMemoryCache(),
     );
 }
