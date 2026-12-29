@@ -610,7 +610,11 @@ mod node_parity {
             .await
             .unwrap();
         let state = state_of(&redirect);
-        for changed in [state[1..].to_owned(), format!("{state}x"), state.to_uppercase()] {
+        for changed in [
+            state[1..].to_owned(),
+            format!("{state}x"),
+            state.to_uppercase(),
+        ] {
             let back = request(
                 &format!("/auth/logout/callback?state={changed}"),
                 &redirect.cookies,
