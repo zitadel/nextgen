@@ -120,6 +120,7 @@ func TestAsksSeveralQuestionsInOneCall(t *testing.T) {
 
 func TestEncodesIDsForOpenFGA(t *testing.T) {
 	t.Parallel()
+	t.Run("white space", openFGASpace)
 	p := newPDP(t)
 	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: p.url, IDEncoding: authzen.IDEncodingOpenFGA})
 	subject := authzen.ZitadelEvaluation{Subject: authzen.ZitadelEntity{Type: "identity", ID: "u:1"}, Action: "read", Resource: authzen.ZitadelEntity{Type: "doc", ID: "1"}}
@@ -363,6 +364,10 @@ func discovers(t *testing.T, path string) {
 	if configHits.Load() != 1 {
 		t.Fatal("the document was read", configHits.Load(), "times")
 	}
+	two, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a"), question("b")})
+	if err != nil || !two[0].Allowed || !two[1].Allowed || engine.paths[len(engine.paths)-1] != "/access/v1/evaluation" {
+		t.Fatal(two, err, engine.paths)
+	}
 }
 
 func TestRefusesTheMetadata(t *testing.T) {
@@ -379,7 +384,7 @@ func TestRefusesTheMetadata(t *testing.T) {
 		},
 	} {
 		d := discoveryWith(t, document)
-		if _, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a")}); err == nil {
+		if _, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a")}); !errors.Is(err, failure.CodeConfigInvalid) {
 			t.Error(name, err)
 		}
 	}
