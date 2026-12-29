@@ -126,25 +126,6 @@ func TestStoredSession(t *testing.T) {
 	}
 }
 
-func TestMemoryStoreRemovesExpiredRecordsOnCreate(t *testing.T) {
-	t.Parallel()
-	store := session.NewMemoryStore()
-	expired := session.ZitadelUserSessionRecord{ID: "old", UserID: "ada", ExpiresAt: time.Now().Add(-time.Hour)}
-	if err := store.Create(t.Context(), expired); err != nil {
-		t.Fatal(err)
-	}
-	live := session.ZitadelUserSessionRecord{ID: "new", UserID: "bob", ExpiresAt: time.Now().Add(time.Hour)}
-	if err := store.Create(t.Context(), live); err != nil {
-		t.Fatal(err)
-	}
-	if _, found, _ := store.Read(t.Context(), "old"); found {
-		t.Fatal("expired record kept")
-	}
-	if _, found, _ := store.Read(t.Context(), "new"); !found {
-		t.Fatal("live record removed")
-	}
-}
-
 func TestMemoryStoreDropsOldestRecordOfFullUser(t *testing.T) {
 	t.Parallel()
 	store := session.NewMemoryStore()
@@ -168,7 +149,7 @@ func TestMemoryStoreDropsOldestRecordOfFullUser(t *testing.T) {
 	}
 }
 
-func TestMemoryStoreRefusesCreateOverTotalLimit(t *testing.T) {
+func TestMemoryStoreDropsOldestRecordAtTotalLimit(t *testing.T) {
 	t.Parallel()
 	store := session.NewMemoryStore()
 	expires := time.Now().Add(time.Hour)
@@ -182,14 +163,17 @@ func TestMemoryStoreRefusesCreateOverTotalLimit(t *testing.T) {
 			t.Fatal(i, err)
 		}
 	}
-	err := store.Create(t.Context(), session.ZitadelUserSessionRecord{ID: "extra", UserID: "extra", ExpiresAt: expires})
-	if !errors.Is(err, failure.CodeStoreUnavailable) {
+	if err := store.Create(t.Context(), session.ZitadelUserSessionRecord{ID: "extra", UserID: "extra", ExpiresAt: expires}); err != nil {
 		t.Fatal(err)
 	}
-	for i := range 100000 {
-		if _, found, _ := store.Read(t.Context(), identifier.ZitadelSessionID("s"+strconv.Itoa(i))); !found {
-			t.Fatal("live record removed", i)
-		}
+	if _, found, _ := store.Read(t.Context(), "s0"); found {
+		t.Fatal("oldest record kept")
+	}
+	if _, found, _ := store.Read(t.Context(), "s99999"); !found {
+		t.Fatal("newest record removed")
+	}
+	if _, found, _ := store.Read(t.Context(), "extra"); !found {
+		t.Fatal("new record refused")
 	}
 }
 

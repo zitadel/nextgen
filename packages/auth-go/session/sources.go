@@ -1,7 +1,7 @@
 package session
 
 import (
-	"container/heap"
+	"container/list"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -310,15 +310,12 @@ func (s *ZitadelStoredSession) End(ctx context.Context, session ZitadelUserSessi
 	return []*http.Cookie{s.names.cookie(s.names.name, "", -1)}, nil
 }
 
-// ZitadelMemoryStore is a store and index for tests and development. It keeps at
-// most 100 records per user and 100000 in total, removes expired records on
-// create, and refuses creates over the total limit.
+// ZitadelMemoryStore is a store and index for tests and development. The memory store keeps at most 100 records per user and 100000 in total; when a limit is reached, the oldest record is dropped.
 type ZitadelMemoryStore struct {
 	mu      sync.Mutex
 	records map[identifier.ZitadelSessionID]memoryRecord
-	users   map[identifier.ZitadelUserID]map[identifier.ZitadelSessionID]uint64
-	expiry  memoryExpiries
-	seq     uint64
+	users   map[identifier.ZitadelUserID]*list.List
+	order   list.List
 }
 
 const (
@@ -326,66 +323,36 @@ const (
 	memoryTotal   = 100000
 )
 
-var errMemoryFull = errors.New("the memory session store is full")
-
-// memoryRecord is a record with the order in which it was created.
+// memoryRecord is a record with its places in the order of creation and in the
+// records of its user.
 type memoryRecord struct {
 	record ZitadelUserSessionRecord
-	seq    uint64
-}
-
-// memoryExpiry is an entry of the expiry queue. It is stale when the record of
-// its ID has another sequence or expiry.
-type memoryExpiry struct {
-	id      identifier.ZitadelSessionID
-	seq     uint64
-	expires time.Time
-}
-
-// memoryExpiries is a min-heap of expiries, the earliest first.
-type memoryExpiries []memoryExpiry
-
-func (e memoryExpiries) Len() int { return len(e) }
-
-func (e memoryExpiries) Less(i, j int) bool { return e[i].expires.Before(e[j].expires) }
-
-func (e memoryExpiries) Swap(i, j int) { e[i], e[j] = e[j], e[i] }
-
-func (e *memoryExpiries) Push(x any) {
-	*e = append(*e, x.(memoryExpiry))
-}
-
-func (e *memoryExpiries) Pop() any {
-	old := *e
-	last := old[len(old)-1]
-	*e = old[:len(old)-1]
-	return last
+	order  *list.Element
+	user   *list.Element
 }
 
 // NewMemoryStore builds an empty store.
 func NewMemoryStore() *ZitadelMemoryStore {
 	return &ZitadelMemoryStore{
 		records: map[identifier.ZitadelSessionID]memoryRecord{},
-		users:   map[identifier.ZitadelUserID]map[identifier.ZitadelSessionID]uint64{},
+		users:   map[identifier.ZitadelUserID]*list.List{},
 	}
 }
 
-// Create adds a record. It first removes a record with the same ID, then the
-// expired records. A create over the total limit fails with a store error. A
-// user who holds the limit of records loses the oldest one.
+// Create adds a record. It first removes a record with the same ID. A user who
+// holds the limit of records loses the oldest one, and so does the store when
+// it holds the total limit. Create never refuses a record.
 func (m *ZitadelMemoryStore) Create(_ context.Context, r ZitadelUserSessionRecord) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.remove(r.ID)
-	m.expire(time.Now())
-	if len(m.records) >= memoryTotal {
-		return fail.StoreUnavailable(errMemoryFull)
+	if l := m.users[r.UserID]; l != nil && l.Len() >= memoryPerUser {
+		m.remove(l.Front().Value.(identifier.ZitadelSessionID))
 	}
-	if len(m.users[r.UserID]) >= memoryPerUser {
-		m.remove(m.oldest(r.UserID))
+	if m.order.Len() >= memoryTotal {
+		m.remove(m.order.Front().Value.(identifier.ZitadelSessionID))
 	}
-	m.seq++
-	m.add(r, m.seq)
+	m.records[r.ID] = memoryRecord{record: r, order: m.order.PushBack(r.ID), user: m.link(r.UserID, r.ID)}
 	return nil
 }
 
@@ -402,16 +369,16 @@ func (m *ZitadelMemoryStore) Read(_ context.Context, id identifier.ZitadelSessio
 func (m *ZitadelMemoryStore) UpdateIfPresent(_ context.Context, r ZitadelUserSessionRecord) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	old, ok := m.records[r.ID]
+	entry, ok := m.records[r.ID]
 	if !ok {
 		return false, nil
 	}
-	if old.record.UserID == r.UserID && old.record.ExpiresAt.Equal(r.ExpiresAt) {
-		m.records[r.ID] = memoryRecord{record: r, seq: old.seq}
-		return true, nil
+	if entry.record.UserID != r.UserID {
+		m.unlink(entry.record.UserID, entry.user)
+		entry.user = m.link(r.UserID, r.ID)
 	}
-	m.remove(r.ID)
-	m.add(r, old.seq)
+	entry.record = r
+	m.records[r.ID] = entry
 	return true, nil
 }
 
@@ -423,47 +390,29 @@ func (m *ZitadelMemoryStore) Delete(_ context.Context, id identifier.ZitadelSess
 	return nil
 }
 
-func (m *ZitadelMemoryStore) add(r ZitadelUserSessionRecord, seq uint64) {
-	m.records[r.ID] = memoryRecord{record: r, seq: seq}
-	if m.users[r.UserID] == nil {
-		m.users[r.UserID] = map[identifier.ZitadelSessionID]uint64{}
-	}
-	m.users[r.UserID][r.ID] = seq
-	heap.Push(&m.expiry, memoryExpiry{id: r.ID, seq: seq, expires: r.ExpiresAt})
-}
-
 func (m *ZitadelMemoryStore) remove(id identifier.ZitadelSessionID) {
 	entry, ok := m.records[id]
 	if !ok {
 		return
 	}
 	delete(m.records, id)
-	ids := m.users[entry.record.UserID]
-	delete(ids, id)
-	if len(ids) == 0 {
-		delete(m.users, entry.record.UserID)
-	}
+	m.order.Remove(entry.order)
+	m.unlink(entry.record.UserID, entry.user)
 }
 
-func (m *ZitadelMemoryStore) expire(now time.Time) {
-	for len(m.expiry) > 0 && !now.Before(m.expiry[0].expires) {
-		e := heap.Pop(&m.expiry).(memoryExpiry)
-		entry, ok := m.records[e.id]
-		if ok && entry.seq == e.seq && entry.record.ExpiresAt.Equal(e.expires) {
-			m.remove(e.id)
-		}
+func (m *ZitadelMemoryStore) link(user identifier.ZitadelUserID, id identifier.ZitadelSessionID) *list.Element {
+	if m.users[user] == nil {
+		m.users[user] = list.New()
 	}
+	return m.users[user].PushBack(id)
 }
 
-func (m *ZitadelMemoryStore) oldest(user identifier.ZitadelUserID) identifier.ZitadelSessionID {
-	var first identifier.ZitadelSessionID
-	var firstSeq uint64
-	for id, seq := range m.users[user] {
-		if first == "" || seq < firstSeq {
-			first, firstSeq = id, seq
-		}
+func (m *ZitadelMemoryStore) unlink(user identifier.ZitadelUserID, e *list.Element) {
+	l := m.users[user]
+	l.Remove(e)
+	if l.Len() == 0 {
+		delete(m.users, user)
 	}
-	return first
 }
 
 func (m *ZitadelMemoryStore) deleteIf(match func(ZitadelUserSessionRecord) bool) {

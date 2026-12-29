@@ -21,4 +21,4 @@ a, err := auth.New(cfg, auth.WithSessionSource(source))
 
 A hosted session is for the login that Zitadel hosts under `/__nextgen`. The settings of the [hosted login](web-components.md) build it.
 
-The memory store is for development. It keeps at most 100 records per user and 100000 in total, removes expired records on create, and refuses creates over the total limit. Implement `session.ZitadelUserSessionStore` for a database.
+The memory store is for development. The memory store keeps at most 100 records per user and 100000 in total; when a limit is reached, the oldest record is dropped. Implement `session.ZitadelUserSessionStore` for a database.
