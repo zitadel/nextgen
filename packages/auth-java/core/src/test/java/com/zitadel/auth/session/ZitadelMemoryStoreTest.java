@@ -2,8 +2,6 @@ package com.zitadel.auth.session;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.failure.ZitadelAuthException;
-import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelSessionId;
 import com.zitadel.auth.identifier.ZitadelUserId;
 import java.time.Duration;
@@ -12,19 +10,10 @@ import org.junit.jupiter.api.Test;
 
 class ZitadelMemoryStoreTest {
     private static final Instant LIVE = Instant.now().plus(Duration.ofDays(1));
-    private static final Instant EXPIRED = Instant.now().minus(Duration.ofMinutes(1));
     private final ZitadelMemoryStore store = new ZitadelMemoryStore();
 
     private static ZitadelUserSessionRecord record(String id, String user, Instant expiresAt) {
         return new ZitadelUserSessionRecord(ZitadelSessionId.of(id), ZitadelUserId.of(user), null, "data", expiresAt);
-    }
-
-    @Test
-    void createRemovesAnExpiredRecord() {
-        store.create(record("old", "alice", EXPIRED));
-        store.create(record("new", "bob", LIVE));
-        assertNull(store.read(ZitadelSessionId.of("old")));
-        assertNotNull(store.read(ZitadelSessionId.of("new")));
     }
 
     @Test
@@ -40,16 +29,13 @@ class ZitadelMemoryStoreTest {
     }
 
     @Test
-    void createIsRefusedAtTheTotalLimitAndKeepsEveryLiveRecord() {
+    void createAtTheTotalLimitDropsTheOldestRecordOfTheStore() {
         for (int i = 0; i < 100_000; i++) {
             store.create(record("s" + i, "user" + i, LIVE));
         }
-        var error = assertThrows(ZitadelAuthException.class,
-                () -> store.create(record("extra", "someone", LIVE)));
-        assertEquals(ZitadelErrorCode.STORE_UNAVAILABLE, error.code());
-        assertNull(store.read(ZitadelSessionId.of("extra")));
-        for (int i = 0; i < 100_000; i++) {
-            assertNotNull(store.read(ZitadelSessionId.of("s" + i)), "s" + i + " stays");
-        }
+        store.create(record("extra", "someone", LIVE));
+        assertNull(store.read(ZitadelSessionId.of("s0")));
+        assertNotNull(store.read(ZitadelSessionId.of("s99999")));
+        assertNotNull(store.read(ZitadelSessionId.of("extra")));
     }
 }

@@ -1,27 +1,20 @@
 package com.zitadel.auth.session;
 
-import com.zitadel.auth.failure.ZitadelAuthException;
-import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelServerSessionId;
 import com.zitadel.auth.identifier.ZitadelSessionId;
 import com.zitadel.auth.identifier.ZitadelUserId;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.TreeSet;
 
 /**
- * Sessions in memory, for one process. A create removes the expired sessions first, drops the oldest session of
- * the user when the user holds 100, and is refused with {@code store_unavailable} when the store holds 100000.
+ * Sessions in memory, for one process. The memory store keeps at most 100 records per user and 100000 in total; when a
+ * limit is reached, the oldest record is dropped.
  */
 public final class ZitadelMemoryStore implements ZitadelUserSessionStore, ZitadelSessionIndex {
     private static final int MAX_PER_USER = 100;
     private static final int MAX_TOTAL = 100_000;
-    private static final Comparator<Held> BY_EXPIRY = Comparator.comparing((Held held) -> held.record().expiresAt())
-            .thenComparingLong(Held::sequence);
 
     /** A record with the order in which it was created. */
     private record Held(ZitadelUserSessionRecord record, long sequence) {
@@ -29,15 +22,11 @@ public final class ZitadelMemoryStore implements ZitadelUserSessionStore, Zitade
 
     private final Map<ZitadelSessionId, Held> records = new HashMap<>();
     private final Map<ZitadelUserId, TreeMap<Long, Held>> byUser = new HashMap<>();
-    private final TreeSet<Held> byExpiry = new TreeSet<>(BY_EXPIRY);
+    private final TreeMap<Long, Held> byOrder = new TreeMap<>();
     private long sequence;
 
     @Override
     public synchronized void create(ZitadelUserSessionRecord record) {
-        sweep();
-        if (records.size() >= MAX_TOTAL) {
-            throw new ZitadelAuthException(ZitadelErrorCode.STORE_UNAVAILABLE);
-        }
         Held replaced = records.get(record.id());
         if (replaced != null) {
             drop(replaced);
@@ -45,6 +34,9 @@ public final class ZitadelMemoryStore implements ZitadelUserSessionStore, Zitade
         ZitadelUserId user = record.userId();
         while (count(user) >= MAX_PER_USER) {
             drop(byUser.get(user).firstEntry().getValue());
+        }
+        while (records.size() >= MAX_TOTAL) {
+            drop(byOrder.firstEntry().getValue());
         }
         put(new Held(record, ++sequence));
     }
@@ -92,14 +84,14 @@ public final class ZitadelMemoryStore implements ZitadelUserSessionStore, Zitade
 
     private void put(Held held) {
         records.put(held.record().id(), held);
-        byExpiry.add(held);
+        byOrder.put(held.sequence(), held);
         byUser.computeIfAbsent(held.record().userId(), user -> new TreeMap<>()).put(held.sequence(), held);
     }
 
     private void drop(Held held) {
         ZitadelUserId user = held.record().userId();
         records.remove(held.record().id());
-        byExpiry.remove(held);
+        byOrder.remove(held.sequence());
         TreeMap<Long, Held> owned = byUser.get(user);
         owned.remove(held.sequence());
         if (owned.isEmpty()) {
@@ -110,12 +102,5 @@ public final class ZitadelMemoryStore implements ZitadelUserSessionStore, Zitade
     private int count(ZitadelUserId user) {
         TreeMap<Long, Held> owned = byUser.get(user);
         return owned == null ? 0 : owned.size();
-    }
-
-    private void sweep() {
-        Instant now = Instant.now();
-        while (!byExpiry.isEmpty() && !byExpiry.first().record().expiresAt().isAfter(now)) {
-            drop(byExpiry.first());
-        }
     }
 }
