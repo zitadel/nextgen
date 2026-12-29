@@ -4,6 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+import pytest
 from mcp_server import ADMIN, Recording, Server, World, call, guarded, names, rpc
 
 from zitadel_auth.policy.policy import coaz, create
@@ -435,3 +436,118 @@ def test_SharedPolicyVisibilityVectors() -> None:
         for answer in _GATE["policy"]["anonymousCalls"]:
             assert world.send("", call(answer["name"])).status == answer["status"]
         assert not policy.seen
+
+
+def test_ABrokenRuleLeavesTheEntryOutOfItsList() -> None:
+    world = World(
+        Server({"plain": None, "open": create(public=True), "broken": {"com.zitadel/access": None}})
+    )
+    assert names(world.send(world.token("low"), rpc("tools/list"))) == ["open", "plain"]
+
+
+def _resource_meta(everyone: bool | None) -> dict[str, Any]:
+    return create(roles=["admin"], visible_to_everyone=everyone)
+
+
+@pytest.mark.parametrize(
+    ("gate", "own", "template", "expected"),
+    [
+        (False, True, True, ["note://one"]),
+        (False, True, False, []),
+        (False, True, None, []),
+        (False, None, True, []),
+        (False, None, None, []),
+        (True, None, False, []),
+        (True, False, None, []),
+        (True, None, None, ["note://one"]),
+    ],
+)
+def test_AResourceIsListedOnlyWhenItsRulesShowIt(
+    gate: bool, own: bool | None, template: bool | None, expected: list[str]
+) -> None:
+    server = Server(
+        resources={"note://one": _resource_meta(own)},
+        templates={"note://{id}": _resource_meta(template)},
+    )
+    world = World(server, visible_to_everyone=gate)
+    assert names(world.send("", rpc("resources/list"))) == expected
+
+
+@pytest.mark.parametrize(
+    ("method", "params"),
+    [
+        ("tools/call", {"name": "shown"}),
+        ("prompts/get", {"name": "shown"}),
+        ("resources/read", {"uri": "note://shown"}),
+    ],
+)
+def test_AVisibleEntryStillNeedsItsRuleToRun(method: str, params: dict[str, Any]) -> None:
+    server = Server({"shown": ADMIN}, {"note://shown": ADMIN}, prompts={"shown": ADMIN})
+    world = World(server, visible_to_everyone=True)
+    assert world.send("", rpc(method, params)).status == 401
+    assert world.send(world.token(), rpc(method, params)).status == 403
+
+
+def test_ANotificationPassesOnAStreamThatStaysOpen() -> None:
+    world = guarded(stateful=True)
+    token = world.token()
+    session = world.send(token, rpc("tools/list")).headers.get("mcp-session-id")
+    stream = world.send(token, b"", {"mcp-session-id": str(session)}, method="GET")
+    assert stream.stream is not None
+    world.server.streams[-1].put(
+        b'event: message\ndata: {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n\n'
+    )
+    assert b"list_changed" in next(iter(stream.stream))
+
+
+def _answer(kind: str, message: dict[str, Any]) -> bytes:
+    text = json.dumps(message)
+    return f"data: {text}\n\n".encode() if kind == "text/event-stream" else text.encode()
+
+
+@pytest.mark.parametrize("kind", ["application/json", "text/event-stream"])
+def test_AnotherMethodAnsweredWithAListIsFiltered(kind: str) -> None:
+    message = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+            "tools": [{"name": "plain"}, {"name": "secret", "_meta": ADMIN}],
+            "nextCursor": "secret",
+        },
+    }
+    server = Server({"plain": None, "secret": ADMIN}, canned={1: (kind, _answer(kind, message))})
+    world = World(server)
+    text = world.send(world.token("low"), rpc("ping")).body.decode()
+    assert "plain" in text and "secret" not in text
+
+
+@pytest.mark.parametrize(
+    ("kind", "text"),
+    [
+        ("application/json", "secret"),
+        ("application/json", '{"jsonrpc":"2.0","id":77,"result":{"x":"secret"}}'),
+        ("application/json", '{"jsonrpc":"2.0","id":77,"result":{"tools":"secret"}}'),
+        ("text/plain", "secret"),
+    ],
+)
+def test_AnAnswerThatIsNoListIsRefused(kind: str, text: str) -> None:
+    world = World(Server({"plain": None}, canned={77: (kind, text.encode())}))
+    answer = world.send(world.token("low"), {**rpc("tools/list"), "id": 77})
+    body = answer.body.decode()
+    assert "secret" not in body and "-32603" in body
+
+
+def test_AnotherMethodAnsweredWithAPagedListIsReadToTheEnd() -> None:
+    message = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {"tools": [{"name": "t0"}], "nextCursor": "1"},
+    }
+    canned = {1: ("application/json", json.dumps(message).encode())}
+    world = World(Server({"t0": None, "t1": None}, page=1, canned=canned))
+    assert names(world.send(world.token("low"), rpc("ping"))) == ["t0", "t1"]
+
+
+def test_AClientCursorIsNotPassedToTheServer() -> None:
+    listed = names(_paged().send("", rpc("tools/list", {"cursor": "1"})))
+    assert {"a_open", "c_open"} <= set(listed)
