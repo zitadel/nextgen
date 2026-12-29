@@ -278,7 +278,7 @@ func TestSendsNeitherTheTokenNorAProofThere(t *testing.T) {
 		_, _ = io.WriteString(w, r.Header.Get("Authorization")+r.Header.Get("DPoP"))
 	}))
 	defer other.Close()
-	source := resourced{proven: proven{static: "at", sender: dpopSender(t)}, resource: "https://api.example.com"}
+	source := resourced{static: "at", sender: dpopSender(t), resource: "https://api.example.com"}
 	res, err := token.Client(source).Get(other.URL)
 	if err != nil {
 		t.Fatal(err)

@@ -346,11 +346,9 @@ func TestRenewsAStoredSessionOnceForParallelRequestsAndSavesIt(t *testing.T) {
 	w.now = w.now.Add(10 * time.Minute)
 	var wg sync.WaitGroup
 	for range 2 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			_, _, _, _ = sessions.Fresh(request(cookies))
-		}()
+		})
 	}
 	wg.Wait()
 	mu.Lock()

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/proxy"
 	"go.zitadel.com/auth/session"
 )
@@ -53,7 +54,7 @@ func newWorld(t *testing.T, s setup) *world {
 	if project == "" {
 		project = "abc"
 	}
-	hosted, err := session.NewHosted(project, secret, server.Client(), time.Now)
+	hosted, err := session.NewHosted(identifier.ZitadelProjectID(project), secret, server.Client(), time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

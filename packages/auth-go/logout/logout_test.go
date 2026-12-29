@@ -715,16 +715,14 @@ func TestBackChannelAcceptsOnlyOneOfTwoEqualMessagesAtTheSameMoment(t *testing.T
 	codes := make([]int, 2)
 	var wg sync.WaitGroup
 	for i := range codes {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			w := httptest.NewRecorder()
 			receiver.ServeHTTP(w, post(message))
 			codes[i] = w.Code
-		}()
+		})
 	}
 	wg.Wait()
-	if !(codes[0] == http.StatusOK && codes[1] == http.StatusBadRequest || codes[0] == http.StatusBadRequest && codes[1] == http.StatusOK) {
+	if (codes[0] != http.StatusOK || codes[1] != http.StatusBadRequest) && (codes[0] != http.StatusBadRequest || codes[1] != http.StatusOK) {
 		t.Fatal(codes)
 	}
 }

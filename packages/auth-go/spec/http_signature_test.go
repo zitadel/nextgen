@@ -40,10 +40,6 @@ func TestRefusesARequestThatWasSentBefore(t *testing.T) {
 func TestNeedsTheSignatureWhenTheAPIChecksIt(t *testing.T) {
 	t.Parallel()
 	key := signer(t)
-	sender, err := proof.NewHTTPSignatureSender(key)
-	if err != nil {
-		t.Fatal(err)
-	}
 	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, time.Now)
 	if err != nil {
 		t.Fatal(err)
