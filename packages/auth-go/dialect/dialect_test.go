@@ -75,6 +75,13 @@ func TestScopes(t *testing.T) {
 	}
 }
 
+func TestV5ScopeIsTheTeam(t *testing.T) {
+	t.Parallel()
+	if got := ids.Strings(dialect.NewV5().Scopes("t", "", nil)); !slices.Equal(got, []string{"team:t"}) {
+		t.Fatal(got)
+	}
+}
+
 func TestV5Principal(t *testing.T) {
 	t.Parallel()
 	p, err := dialect.NewV5().Principal(claims(t, `{"sub":"u","sid":"s","team_id":"t","roles":["admin"]}`), credential.ZitadelAccessToken{})
