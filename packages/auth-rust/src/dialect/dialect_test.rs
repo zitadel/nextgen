@@ -91,6 +91,32 @@ mod v4_principal {
         let raw = serde_json::to_string(&person()).unwrap();
         assert!(!raw.contains("\"claims\""), "{raw}");
     }
+
+    #[test]
+    fn reads_roles_with_their_organizations() {
+        let p = v4(json!({
+            "sub": "u", "auth_time": 10, "scope": "a b", "act": {"sub": "boss"},
+            "urn:zitadel:iam:user:resourceowner:id": "t1",
+            "urn:zitadel:iam:org:project:roles": {"admin": {"t2": "x"}},
+        }));
+        assert_eq!(p.kind, ZitadelPrincipalKind::User);
+        assert_eq!(p.team, Some(team("t1")));
+        assert_eq!(p.actor.as_ref().map(ZitadelUserId::as_str), Some("boss"));
+        assert!(p.has_role(&role("admin"), Some(&team("t2"))));
+        assert!(!p.has_role(&role("admin"), Some(&team("t1"))));
+        assert!(!p.has_role(&role("admin"), None));
+        assert!(p.has_scope(&"b".parse().unwrap()));
+    }
+
+    #[test]
+    fn reads_no_role_of_another_project_and_keeps_the_token_out_of_the_json() {
+        let mut p = v4(json!({
+            "sub": "u", "urn:zitadel:iam:org:project:999:roles": {"owner": {"t1": "x"}},
+        }));
+        p.token = Some(ZitadelAccessToken::new("secret-token"));
+        assert!(!p.has_role(&role("owner"), None));
+        assert!(!serde_json::to_string(&p).unwrap().contains("secret-token"));
+    }
 }
 
 mod service_is_never_taken_for_a_user {
@@ -112,6 +138,23 @@ mod service_is_never_taken_for_a_user {
     fn a_token_without_a_subject_is_refused() {
         let error = ZitadelV4Dialect.principal(&claims(json!({}))).unwrap_err();
         assert_eq!(error.code(), ZitadelErrorCode::TokenInvalid);
+    }
+
+    #[test]
+    fn knows_a_service_token_and_refuses_a_token_without_a_subject() {
+        assert_eq!(kind(json!({"sub": "s", "client_id": "s"})), ZitadelPrincipalKind::Service);
+        let error = ZitadelV4Dialect.principal(&claims(json!({}))).unwrap_err();
+        assert_eq!(error.code(), ZitadelErrorCode::TokenInvalid);
+    }
+
+    #[test]
+    fn takes_each_set_of_claims_for_a_service() {
+        for value in [
+            json!({"sub": "job", "client_id": "job", "auth_time": 1}),
+            json!({"sub": "123", "client_id": "job"}),
+        ] {
+            assert_eq!(kind(value), ZitadelPrincipalKind::Service);
+        }
     }
 }
 
@@ -144,7 +187,7 @@ mod scopes {
     }
 
     #[test]
-    fn v5_needs_none() {
+    fn adds_no_scope_on_v5_without_a_team() {
         assert_eq!(ZitadelV5Dialect.scopes(None, None, &[]).len(), 0);
     }
 
@@ -152,6 +195,14 @@ mod scopes {
     fn v5_names_the_team() {
         let got = ZitadelV5Dialect.scopes(Some(&team("t")), None, &[]);
         assert_eq!(got[0].as_str(), "team:t");
+    }
+
+    #[test]
+    fn builds_the_scopes_of_a_team_a_provider_and_a_project() {
+        let scopes = v4_scopes();
+        assert!(scopes.contains(&"urn:zitadel:iam:org:id:acme".to_owned()));
+        assert!(scopes.contains(&"urn:zitadel:iam:org:idp:id:entra".to_owned()));
+        assert!(scopes.contains(&"urn:zitadel:iam:org:project:id:7:aud".to_owned()));
     }
 }
 
@@ -171,6 +222,14 @@ mod v5_principal {
     #[test]
     fn is_a_user() {
         assert_eq!(person().kind, ZitadelPrincipalKind::User);
+    }
+
+    #[test]
+    fn uses_team_claims_and_scopes() {
+        let got = ZitadelV5Dialect.scopes(Some(&team("t")), None, &[]);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].as_str(), "team:t");
+        assert!(person().has_role(&role("admin"), Some(&team("t"))));
     }
 }
 
@@ -195,32 +254,32 @@ mod expectation {
     }
 
     #[test]
-    fn one_audience() {
+    fn matches_one_audience() {
         assert!(passes(json!({"iss": "https://i.test", "aud": "a"})));
     }
 
     #[test]
-    fn one_of_more_audiences() {
+    fn matches_one_of_more_audiences() {
         assert!(passes(json!({"iss": "https://i.test", "aud": ["x", "a"]})));
     }
 
     #[test]
-    fn another_audience() {
+    fn matches_another_audience() {
         assert!(!passes(json!({"iss": "https://i.test", "aud": "a/"})));
     }
 
     #[test]
-    fn another_issuer() {
+    fn matches_another_issuer() {
         assert!(!passes(json!({"iss": "https://i.test/", "aud": "a"})));
     }
 
     #[test]
-    fn no_audience() {
+    fn matches_no_audience() {
         assert!(!passes(json!({"iss": "https://i.test"})));
     }
 
     #[test]
-    fn needs_an_audience() {
+    fn needs_an_issuer_and_an_audience() {
         let none = ZitadelExpectation::new(issuer(), []).unwrap_err();
         assert_eq!(none.code(), ZitadelErrorCode::ConfigInvalid);
     }
@@ -230,31 +289,31 @@ mod a_signed_v4_token_is_a_user_only_with_the_application_in_its_audience {
     use super::*;
 
     #[test]
-    fn person() {
+    fn reads_person() {
         let claims = json!({"sub": "1", "client_id": "2", "aud": ["9", "2", "7"]});
         assert_eq!(kind(claims), ZitadelPrincipalKind::User);
     }
 
     #[test]
-    fn machine() {
+    fn reads_machine() {
         let claims = json!({"sub": "3", "client_id": "job", "aud": ["7"]});
         assert_eq!(kind(claims), ZitadelPrincipalKind::Service);
     }
 
     #[test]
-    fn no_audience() {
+    fn reads_no_audience() {
         let claims = json!({"sub": "1", "client_id": "2"});
         assert_eq!(kind(claims), ZitadelPrincipalKind::Service);
     }
 
     #[test]
-    fn own_name_is_the_subject() {
+    fn reads_own_name_is_the_subject() {
         let claims = json!({"sub": "job", "client_id": "job", "aud": ["job"]});
         assert_eq!(kind(claims), ZitadelPrincipalKind::Service);
     }
 
     #[test]
-    fn no_client_id_and_no_login() {
+    fn reads_no_client_id_and_no_login() {
         let claims = json!({"sub": "1", "aud": ["7"]});
         assert_eq!(kind(claims), ZitadelPrincipalKind::Service);
     }
@@ -264,27 +323,27 @@ mod an_introspected_machine_is_not_a_user {
     use super::*;
 
     #[test]
-    fn machine() {
+    fn reads_machine() {
         let claims = json!({"sub": "3", "client_id": "job", "username": "job",
             "amr": ["pwd"], "auth_time": 1_700_000_000});
         assert_eq!(kind(claims), ZitadelPrincipalKind::Service);
     }
 
     #[test]
-    fn person() {
+    fn reads_person() {
         let claims = json!({"sub": "1", "client_id": "2@shop", "username": "ada",
             "amr": ["pwd"], "auth_time": 1_700_000_000});
         assert_eq!(kind(claims), ZitadelPrincipalKind::User);
     }
 
     #[test]
-    fn session() {
+    fn reads_session() {
         let claims = json!({"sub": "1", "client_id": "ada", "username": "ada", "sid": "s"});
         assert_eq!(kind(claims), ZitadelPrincipalKind::User);
     }
 
     #[test]
-    fn a_subject_with_a_session() {
+    fn reads_a_subject_with_a_session() {
         let claims = json!({"sub": "job", "client_id": "job", "sid": "s",
             "amr": ["pwd"], "auth_time": 1_700_000_000});
         assert_eq!(kind(claims), ZitadelPrincipalKind::Service);
@@ -328,6 +387,35 @@ fn role_vectors() {
         }
         if roles.is_empty() {
             assert!(p.roles(p.team.as_ref()).is_empty(), "{name}");
+        }
+    }
+}
+
+#[test]
+fn every_case_has_no_other_role() {
+    for case in json_roles()
+        .pointer("/cases")
+        .expect("a section")
+        .as_array()
+        .expect("a list")
+        .clone()
+    {
+        let given = claims(case["claims"].clone());
+        let p = if case["dialect"] == "v5" {
+            ZitadelV5Dialect.principal(&given)
+        } else {
+            ZitadelV4Dialect.principal(&given)
+        }
+        .unwrap();
+        let roles = case["roles"].as_object().unwrap();
+        for teams in roles.values() {
+            for in_team in teams.as_array().unwrap() {
+                let in_team = team(in_team.as_str().unwrap());
+                for held in p.roles(Some(&in_team)) {
+                    let listed = roles[held.as_str()].as_array().unwrap();
+                    assert!(listed.iter().any(|t| t == in_team.as_str()));
+                }
+            }
         }
     }
 }
