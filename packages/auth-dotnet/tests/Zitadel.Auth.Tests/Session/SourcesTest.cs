@@ -542,7 +542,7 @@ public class SourcesTest
     }
 
     [Fact]
-    public async Task CookieVectors()
+    public async Task OpensTheSharedSessionCookie()
     {
         var file = CookieData;
         var payload = file["payloads"]!.AsArray().Single(p => p!["name"].Text() == "session")!;
@@ -556,7 +556,7 @@ public class SourcesTest
     }
 
     [Fact]
-    public async Task CookieVectorPayloadsAndChunks()
+    public async Task HoldsTheSharedClearFormAndChunks()
     {
         var file = CookieData;
         var sealer = new ZitadelSealer([ZitadelSecret.From(file["secret"].Text())]);
@@ -581,7 +581,7 @@ public class SourcesTest
     }
 
     [Fact]
-    public void ResourceVectorSession()
+    public void KeepsEachEntryOfAnotherLibrary()
     {
         var file = ResourcesData;
         var one = file["payloads"]!.AsArray().First(p => p!["purpose"].Text() == "session")!;
@@ -595,7 +595,7 @@ public class SourcesTest
         new(ZitadelProjectId.From(project), ZitadelSecret.From("x"), services);
 
     [Fact]
-    public async Task ProbeVectors()
+    public async Task JudgesEachProbe()
     {
         foreach (var (at, one) in HostedData["probe"]!.AsArray().Index())
         {
@@ -616,7 +616,7 @@ public class SourcesTest
     }
 
     [Fact]
-    public void CookieNameVectors()
+    public void NamesTheCookiesOfTheProject()
     {
         foreach (var (at, one) in HostedData["cookieNames"]!.AsArray().Index())
         {
@@ -643,7 +643,7 @@ public class SourcesTest
     private static int Count(IReadOnlyList<string> cookies, string pattern) => cookies.Count(c => System.Text.RegularExpressions.Regex.IsMatch(c, pattern));
 
     [Fact]
-    public async Task CookieChunksAndLimit()
+    public async Task SplitsALargeSessionAndClearsUnusedChunks()
     {
         var (clock, source) = CookieSource();
         var large = await source.SaveAsync(ZitadelFakes.User(clock) with { Claims = Big(6000) }, TestContext.Current.CancellationToken);
@@ -652,38 +652,62 @@ public class SourcesTest
         Assert.Equal(6000, loaded.Claims.String("big")!.Length);
         var small = await source.SaveAsync(loaded with { Claims = NoClaims }, TestContext.Current.CancellationToken);
         Assert.Equal(3, small.Count(c => c.Contains("Max-Age=0", StringComparison.Ordinal)));
+    }
 
+    [Fact]
+    public async Task ClearsThePartsOfAnEarlierLogin()
+    {
+        var (clock, source) = CookieSource();
         var login = await source.SaveAsync(ZitadelFakes.User(clock), TestContext.Current.CancellationToken);
         Assert.Equal(9, Count(login, @"session\.\d=;"));
         var again = (await source.LoadAsync(Sent(login), TestContext.Current.CancellationToken))!;
         Assert.Equal(10, (await source.EndAsync(again, TestContext.Current.CancellationToken)).Count);
+    }
+
+    [Fact]
+    public async Task RefusesASessionThatIsTooLarge()
+    {
+        var (clock, source) = CookieSource();
         await Support.CodeAsync("session_too_large", () => source.SaveAsync(ZitadelFakes.User(clock) with { Claims = Big(40_000) }));
     }
 
-    [Fact]
-    public async Task CookieEnds()
+    [Theory]
+    [InlineData(600)]
+    [InlineData(3600)]
+    public async Task EndsAfterSecondsWithoutUse(int seconds)
     {
-        foreach (var seconds in new[] { 600, 3600 })
-        {
-            var (clock, source) = CookieSource();
-            var cookies = await source.SaveAsync(ZitadelFakes.User(clock), TestContext.Current.CancellationToken);
-            clock.Advance(TimeSpan.FromSeconds(seconds));
-            Assert.Null(await source.LoadAsync(Sent(cookies), TestContext.Current.CancellationToken));
-        }
-        Assert.Null(await CookieSource().Source.LoadAsync(Cookie("__Host-zitadel-session=abc"), TestContext.Current.CancellationToken));
+        var (clock, source) = CookieSource();
+        var cookies = await source.SaveAsync(ZitadelFakes.User(clock), TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromSeconds(seconds));
+        Assert.Null(await source.LoadAsync(Sent(cookies), TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task CookieRoundTrip()
+    public async Task TreatsAChangedCookieAsNoSession() =>
+        Assert.Null(await CookieSource().Source.LoadAsync(Cookie("__Host-zitadel-session=abc"), TestContext.Current.CancellationToken));
+
+    [Fact]
+    public async Task KeepsTheSessionInOneProtectedCookie()
     {
         var (clock, source) = CookieSource();
         var cookies = await source.SaveAsync(ZitadelFakes.User(clock), TestContext.Current.CancellationToken);
         Assert.Matches("^__Host-zitadel-session=.*; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax; Secure$", cookies[0]);
         Assert.Equal("user-1", (await source.LoadAsync(Sent(cookies), TestContext.Current.CancellationToken))!.UserId.Value);
-        var (plainClock, plain) = CookieSource(false);
-        var cookie = (await plain.SaveAsync(ZitadelFakes.User(plainClock), TestContext.Current.CancellationToken))[0];
+    }
+
+    [Fact]
+    public async Task HasNoPrefixOverHttp()
+    {
+        var (clock, plain) = CookieSource(false);
+        var cookie = (await plain.SaveAsync(ZitadelFakes.User(clock), TestContext.Current.CancellationToken))[0];
         Assert.StartsWith("zitadel-session=", cookie, StringComparison.Ordinal);
         Assert.DoesNotContain("Secure", cookie, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RoundTripsTheSealedFormAndHidesTheTokensWhenPrinted()
+    {
+        var clock = new ZitadelFixedClock();
         var session = ZitadelFakes.User(clock) with { Team = ZitadelTeamId.From("t"), Amr = ["mfa"] };
         Assert.Equal(session.Encode(), ZitadelUserSession.Decode(session.Encode(), clock)!.Encode());
         Assert.DoesNotContain("fake-access-token", session.ToString(), StringComparison.Ordinal);
@@ -701,7 +725,7 @@ public class SourcesTest
     }
 
     [Fact]
-    public async Task StoredSession()
+    public async Task KeepsOnlyTheIdInTheCookieAndNeverRevivesADeletedSession()
     {
         var clock = new ZitadelFixedClock();
         var store = new ZitadelMemoryStore();
@@ -713,18 +737,36 @@ public class SourcesTest
         await store.DeleteByUserAsync(session.UserId, TestContext.Current.CancellationToken);
         Assert.Null(await source.LoadAsync(Sent(cookies), TestContext.Current.CancellationToken));
         await Support.CodeAsync("login_required", () => source.SaveAsync(session));
+    }
+
+    [Fact]
+    public async Task DeletesTheRecordAtTheEnd()
+    {
+        var clock = new ZitadelFixedClock();
+        var store = new ZitadelMemoryStore();
+        var source = new ZitadelStoredSession(Sealed, Short, store, clock);
         var other = ZitadelFakes.User(clock);
         await source.SaveAsync(other, TestContext.Current.CancellationToken);
         await source.EndAsync(other, TestContext.Current.CancellationToken);
         Assert.Null(await store.ReadAsync(other.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task MapsAFailingStore()
+    {
+        var clock = new ZitadelFixedClock();
         await Support.CodeAsync("store_unavailable", () => new ZitadelStoredSession(Sealed, Short, new DownStore(), clock).SaveAsync(ZitadelFakes.User(clock)));
     }
+
+    [Fact]
+    public void OffersTheIndexOfItsStore() =>
+        Assert.NotNull(new ZitadelStoredSession(Sealed, Short, new ZitadelMemoryStore(), new ZitadelFixedClock()).Index);
 
     private static ZitadelUserSessionRecord MemoryRecord(string user, DateTimeOffset expiresAt) => new(
         ZitadelSessionId.From(Guid.NewGuid().ToString()), ZitadelUserId.From(user), null, "sealed", expiresAt);
 
     [Fact]
-    public async Task MemoryStoreDropsTheOldestRecordOfAFullUser()
+    public async Task DropsTheOldestRecordOfAUserWhoHoldsOneHundred()
     {
         var store = new ZitadelMemoryStore();
         var expires = DateTimeOffset.UtcNow.AddHours(1);
@@ -738,7 +780,7 @@ public class SourcesTest
     }
 
     [Fact]
-    public async Task MemoryStoreDropsTheOldestRecordAtTheTotalLimit()
+    public async Task DropsTheOldestRecordOverallWhenTheStoreIsFull()
     {
         var store = new ZitadelMemoryStore();
         var expires = DateTimeOffset.UtcNow.AddHours(1);
@@ -776,7 +818,7 @@ public class SourcesTest
     private static Task<ZitadelOpenedSession> Open(ZitadelHostedSession source, string cookie) => new ZitadelSessions(source).OpenAsync(Cookie(cookie));
 
     [Fact]
-    public async Task AHostedSessionNamesItsUser()
+    public async Task ReadsTheIdentityOfTheUser()
     {
         var opened = await Open(Server().Source, $"{Own}=tok");
         Assert.Empty(opened.Cookies);
@@ -786,14 +828,14 @@ public class SourcesTest
     }
 
     [Fact]
-    public async Task AServerThatIsNotReachedDecidesNothing()
+    public async Task FailsWithoutACookieToSet()
     {
         var source = Hosted("abc", new ZitadelServices(new Stub(_ => throw new HttpRequestException("down")))).ForServer("https://zitadel.example.com", false);
         await Support.CodeAsync("server_unavailable", () => Open(source, $"{Own}=tok"));
     }
 
     [Fact]
-    public async Task ASessionOfAnotherProjectIsAskedOnce()
+    public async Task RemembersTheAnswerInEveryCopy()
     {
         var (source, calls) = Server(403, """{"code":"sess.project_mismatch"}""");
         var copy = source.ForServer("https://zitadel.example.com", false);
@@ -807,21 +849,26 @@ public class SourcesTest
     }
 
     [Fact]
-    public async Task ASharedSessionIsCopiedToTheCookieOfTheApplication()
+    public async Task KeepsTheCookieUntilTheSessionEnds()
     {
         var opened = await Open(Server().Source, $"{Shared}=tok");
         Assert.Equal("ada", opened.Session!.UserId.Value);
         Assert.Matches($"^{Own}=tok; Path=/; Max-Age=[1-9]\\d*; HttpOnly; SameSite=Lax; Secure$", Assert.Single(opened.Cookies));
+    }
+
+    [Fact]
+    public async Task IsACookieOfTheBrowserSessionWithoutAnEnd()
+    {
         var endless = Live.Replace("\"expires_at\":\"2100-01-01T00:00:00Z\",", "", StringComparison.Ordinal);
         Assert.Equal([$"{Own}=tok; Path=/; HttpOnly; SameSite=Lax; Secure"], (await Open(Server(200, endless).Source, $"{Shared}=tok")).Cookies);
     }
 
     [Fact]
-    public async Task OnlyARefusedSharedCookieIsCleared() =>
+    public async Task ClearsADeadCookieOfTheServer() =>
         Assert.Equal([$"{Shared}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"], (await Open(Server(401).Source, $"{Shared}=dead")).Cookies);
 
     [Fact]
-    public void TheCookieNameFollowsTheRequest()
+    public void NamesTheCookieForEachRequest()
     {
         foreach (var (url, header, trust, want) in new[]
         {
@@ -838,11 +885,16 @@ public class SourcesTest
     }
 
     [Fact]
-    public async Task SignOutEndsTheSessionWithItsCSRFToken()
+    public async Task EndsItAtZitadelAndClearsTheCookie()
     {
         var (source, calls) = Server();
         Assert.Equal([$"{Own}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"], await source.SignOutAsync(Cookie($"{Own}=tok"), TestContext.Current.CancellationToken));
         Assert.Contains("DELETE /api/v1/projects/abc/sessions/me", calls);
+    }
+
+    [Fact]
+    public async Task DoesTheSameForASessionThatItLoaded()
+    {
         var (other, sent) = Server();
         var session = (await other.LoadAsync(Cookie($"{Own}=tok"), TestContext.Current.CancellationToken))!;
         Assert.Contains($"{Own}=; Path=/; Max-Age=0", (await other.EndAsync(session, TestContext.Current.CancellationToken))[0], StringComparison.Ordinal);
@@ -851,7 +903,7 @@ public class SourcesTest
     }
 
     [Fact]
-    public async Task SignOutRetiresTheSharedSessionOfTheProject()
+    public async Task HandlesTheAnswerOfTheProject()
     {
         foreach (var (status, body, token, cleared) in new[]
         {
@@ -865,7 +917,7 @@ public class SourcesTest
     }
 
     [Fact]
-    public void AHostedSessionNeedsItsSettings()
+    public void NeedsItsSettings()
     {
         var (project, secret, services) = (ZitadelProjectId.From("abc"), ZitadelSecret.From("x"), new ZitadelServices());
         Support.Field("projectId", () => new ZitadelHostedSession(default, secret, services));
