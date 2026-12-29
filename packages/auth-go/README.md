@@ -434,6 +434,7 @@ Options of `policy.MCP` and `policy.Serve`:
 
 - `WithStreamableHTTPOptions(o *mcp.StreamableHTTPOptions)`
 - `WithResourceURL(address identifier.ZitadelResourceURL)`
+- `WithConsentOrigins(origins ...string)` (https origins besides the login server, whose consent pages `AskConsent` may link to)
 - `WithAudiences(audiences ...identifier.ZitadelAudience)`
 - `WithScopes(scopes ...identifier.ZitadelScope)`
 - `WithCallers(kinds ...dialect.ZitadelPrincipalKind)`

@@ -86,10 +86,17 @@ func TestRegisterAndRequire(t *testing.T) {
 	if w := get(behind, "/support"); w.Code != http.StatusFound {
 		t.Fatal("actor over role", w.Code, w.Body)
 	}
+	same := httptest.NewRequest(http.MethodPost, "/account", nil)
+	same.Header.Set("Sec-Fetch-Site", "same-origin")
+	sameWrite := httptest.NewRecorder()
+	ada.ServeHTTP(sameWrite, same)
+	if sameWrite.Code != http.StatusOK {
+		t.Fatal("same-site write", sameWrite.Code)
+	}
 	r := httptest.NewRequest(http.MethodPost, "/account", nil)
 	r.Header.Set("Sec-Fetch-Site", "cross-site")
 	w := httptest.NewRecorder()
-	behind.ServeHTTP(w, r)
+	ada.ServeHTTP(w, r)
 	if w.Code != http.StatusForbidden {
 		t.Fatal("cross-site write", w.Code)
 	}

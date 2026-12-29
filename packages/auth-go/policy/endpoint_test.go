@@ -171,7 +171,7 @@ func TestDiscoveryDocumentsAndHosts(t *testing.T) {
 	}
 	r, _ := http.NewRequest(http.MethodPost, w.api, strings.NewReader(`{}`))
 	r.Host = "evil.example.com"
-	res, err := http.DefaultClient.Do(r)
+	res, err := testClient.Do(r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestDiscoveryDocumentsAndHosts(t *testing.T) {
 	// Only the default port can be left out, so another port is another host.
 	r, _ = http.NewRequest(http.MethodPost, w.api, strings.NewReader(`{}`))
 	r.Host = "127.0.0.1:1"
-	other, err := http.DefaultClient.Do(r)
+	other, err := testClient.Do(r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +308,7 @@ func TestKeepsTheRulesWhenALaterRequestAsksForAnotherServer(t *testing.T) {
 		if open {
 			r.Header.Set("X-Open", "1")
 		}
-		res, err := http.DefaultClient.Do(r)
+		res, err := testClient.Do(r)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -343,12 +343,16 @@ func TestSubscriptionsAndCallersWithoutAToken(t *testing.T) {
 	}
 }
 
+var testTransport = &http.Transport{}
+
+var testClient = &http.Client{Transport: testTransport}
+
 type bearer string
 
 func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	r.Header.Set("Authorization", "Bearer "+string(b))
-	return http.DefaultTransport.RoundTrip(r)
+	return testTransport.RoundTrip(r)
 }
 
 func TestAnswersACallThroughAStatefulTransport(t *testing.T) {
@@ -1100,7 +1104,7 @@ func (w world) do(t *testing.T, method, token, body string, header map[string]st
 	for name, value := range header {
 		r.Header.Set(name, value)
 	}
-	res, err := http.DefaultClient.Do(r)
+	res, err := testClient.Do(r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2148,7 +2152,7 @@ func TestACallerWithoutATokenReadsAndEndsItsSession(t *testing.T) {
 				r.Header.Set("Authorization", "Bearer "+bearer)
 			}
 			// The answer of a stream stays open, so only its head is read.
-			answer, err := http.DefaultClient.Do(r)
+			answer, err := testClient.Do(r)
 			if err != nil {
 				t.Fatal(c.Opener, c.Caller, c.Method, err)
 			}
@@ -2183,7 +2187,7 @@ func TestAClaimedSessionClosesItsAnonymousStream(t *testing.T) {
 		if token != "" {
 			r.Header.Set("Authorization", "Bearer "+token)
 		}
-		answer, err := http.DefaultClient.Do(r)
+		answer, err := testClient.Do(r)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -2285,7 +2289,7 @@ func (g dpopEndpoint) call(t *testing.T, scheme, token, name string) (int, strin
 	}
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Accept", "application/json, text/event-stream")
-	res, err := http.DefaultClient.Do(r)
+	res, err := testClient.Do(r)
 	if err != nil {
 		t.Fatal(err)
 	}
