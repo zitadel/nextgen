@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.internal.Json;
+import com.zitadel.auth.policy.ZitadelCoazEvaluation;
+import com.zitadel.auth.policy.ZitadelCoazResource;
 import com.zitadel.auth.policy.ZitadelPolicy;
 import java.util.List;
 import java.util.Map;
@@ -54,13 +56,21 @@ class ExpressionTest {
         })
         void refuses(String expression) {
             var error = assertThrows(ZitadelAuthException.class, () -> cel.evaluate(expression, token, params));
-            assertTrue(error.getMessage().contains("expression"), error.getMessage());
+            assertEquals("config_invalid (expression)", error.getMessage());
         }
 
         @Test
         void buildsTheMetaKey() {
             assertTrue(ZitadelPolicy.coazOf("refund", "invoice", "$params.arguments.id")
                     .containsKey(ZitadelPolicy.COAZ_KEY));
+        }
+
+        @Test
+        void refusesTheMapping() {
+            var evaluation = new ZitadelCoazEvaluation("refund", new ZitadelCoazResource("invoice", "$a.b"), null);
+            var error = assertThrows(ZitadelAuthException.class,
+                    () -> ZitadelPolicy.builder().coaz(evaluation).meta());
+            assertEquals("config_invalid (coaz)", error.getMessage());
         }
 
         @Test
@@ -77,11 +87,17 @@ class ExpressionTest {
                             Json.text(c.get("expression")));
                 }
             }
-            for (var one : Json.list(file.get("refused"))) {
-                String refused = (String) one;
-                assertThrows(RuntimeException.class,
-                        () -> cel.evaluate("$" + refused, shared, file.get("params")), refused);
-            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "token.client_id", "size(token.sub)", "token.sub + 'a'", "other.x", "token", "params.arguments.invoiceId.more"
+        })
+        void refusesTheSharedExpression(String expression) {
+            var file = Json.object(COAZ);
+            var shared = Json.map(file.get("token"));
+            assertThrows(RuntimeException.class,
+                    () -> cel.evaluate("$" + expression, shared, file.get("params")));
         }
     }
 }
