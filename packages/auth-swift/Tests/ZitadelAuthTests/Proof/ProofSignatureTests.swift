@@ -246,11 +246,17 @@ private func signedWith(_ names: [String], _ headers: [String: String]) async th
 
     // The time is digits only: a fraction is refused before the signature is checked.
     @Test func refusesATimeThatIsNotDigits() async throws {
-        var sent = try await prove("GET", body: "")
-        let input = try #require(sent.headers["signature-input"])
-        let changed = input.replacingOccurrences(of: "created=\(Int(time))", with: "created=\(Int(time)).0")
-        sent.headers.set("signature-input", changed)
-        #expect(await code(try checker(), sent) == "proof_invalid")
+        let digits = Int(time)
+        let forms = [
+            "\(digits).0", "\(digits)e0", "+\(digits)", "0x" + String(digits, radix: 16), "\"\(digits)\"",
+        ]
+        for form in forms {
+            var sent = try await prove("GET", body: "")
+            let input = try #require(sent.headers["signature-input"])
+            let changed = input.replacingOccurrences(of: "created=\(digits)", with: "created=\(form)")
+            sent.headers.set("signature-input", changed)
+            #expect(await code(try checker(), sent) == "proof_invalid", "\(form)")
+        }
     }
 }
 

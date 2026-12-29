@@ -163,3 +163,30 @@ private func failure(_ one: ZitadelContractCase?) async -> String {
         zitadelUserSessionStoreContract { ZitadelMemoryStore() },
         zitadelSessionIndexContract { ZitadelMemoryStore() })
 }
+
+@Test private func TokenStoreContract() async throws {
+    try await passes(zitadelTokenStoreContract { ZitadelMemoryTokenStore() })
+}
+
+private struct ReusableTokenStore: ZitadelTokenStore {
+    let store = ZitadelMemoryTokenStore()
+    func get(_ key: String) async throws -> String? { try await store.get(key) }
+    func put(_ key: String, _ value: String, lifeSeconds: Int) async throws {
+        try await store.put(key, value, lifeSeconds: lifeSeconds)
+    }
+    func take(_ key: String) async throws -> String? { try await store.get(key) }
+}
+
+@Test private func aTokenStoreThatGivesAValueTwiceIsRefused() async {
+    #expect(await failure(zitadelTokenStoreContract { ReusableTokenStore() }.first) == "take gives a value twice")
+}
+
+@Test private func RegistrationContract() async throws {
+    let issuer = "https://issuer.example.com"
+    let server = try ZitadelServerMetadata.parse(
+        ["issuer": .string(issuer), "token_endpoint": .string("\(issuer)/token")], issuer: issuer)
+    try await passes(
+        zitadelRegistrationContract(
+            { try ZitadelFixedRegistration(issuer: ZitadelIssuer(issuer), clientId: ZitadelClientId("c")) },
+            server: server))
+}
