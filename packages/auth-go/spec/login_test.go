@@ -3,16 +3,17 @@ package authspec_test
 import (
 	"context"
 	"errors"
-	"go.zitadel.com/auth"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
+	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/login"
 )
 
-func TestAUserWithoutASessionLogsIn(t *testing.T) {
+func TestLogsAUserWithoutASessionIn(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	a.mux.Handle("/orders", guard.Middleware(a.auth.Guards().Login())(whoami))
@@ -22,7 +23,7 @@ func TestAUserWithoutASessionLogsIn(t *testing.T) {
 	}
 }
 
-func TestACommandLineToolLogsIn(t *testing.T) {
+func TestLogsACommandLineToolIn(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	set, err := login.NewLoopbackLogin(a.auth.Login()).Login(t.Context(), func(address string) error {
@@ -43,7 +44,56 @@ func TestACommandLineToolLogsIn(t *testing.T) {
 	}
 }
 
-func TestACallbackWorksOnceAndOnlyForTheBrowserThatStarted(t *testing.T) {
+func TestSendsTheBrowserToTheLoginServerWithPKCE(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	a.protect()
+	res := a.send(t, http.MethodGet, "/orders", nil)
+	location, err := url.Parse(res.Header.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := location.Query().Get("code_challenge_method"); got != "S256" {
+		t.Fatal(got)
+	}
+}
+
+func TestRefusesACallbackThatNoLoginOfTheBrowserStarted(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	if res := a.send(t, http.MethodGet, "/auth/callback?code=c&state=unknown", nil); res.StatusCode != http.StatusBadRequest {
+		t.Fatal(res.StatusCode)
+	}
+}
+
+func TestRefusesALoginThatTheLoginServerRefused(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	a.protect()
+	location, err := url.Parse(a.send(t, http.MethodGet, "/orders", nil).Header.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := a.send(t, http.MethodGet, "/auth/callback?error=access_denied&state="+location.Query().Get("state"), nil)
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatal(res.StatusCode)
+	}
+}
+
+func TestNeverReturnsToAnotherSite(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	res, _ := a.get(t, "/auth/login?return_to=https://evil.example.com/")
+	app, err := url.Parse(a.url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Request.URL.Host != app.Host {
+		t.Fatal(res.Request.URL)
+	}
+}
+
+func TestRefusesACallbackThatWasUsedBefore(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
 	a.protect()
@@ -58,6 +108,20 @@ func TestACallbackWorksOnceAndOnlyForTheBrowserThatStarted(t *testing.T) {
 	}
 	if res := a.send(t, http.MethodGet, path, cookies); res.StatusCode != http.StatusBadRequest {
 		t.Fatal("second", res.StatusCode)
+	}
+}
+
+func TestRefusesACookieThatWasChanged(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	a.protect()
+	a.get(t, "/orders")
+	cookies := a.cookies(t)
+	for _, c := range cookies {
+		c.Value = "x" + c.Value
+	}
+	if res := a.send(t, http.MethodGet, "/orders", cookies); res.StatusCode != http.StatusFound {
+		t.Fatal(res.StatusCode)
 	}
 }
 

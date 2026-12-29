@@ -46,20 +46,6 @@ func TestKeepsTheTokensOfAStoredSessionOnTheServer(t *testing.T) {
 	}
 }
 
-func TestAChangedCookieIsNotASession(t *testing.T) {
-	t.Parallel()
-	a := newApp(t, "zitadel")
-	a.protect()
-	a.get(t, "/orders")
-	cookies := a.cookies(t)
-	for _, c := range cookies {
-		c.Value = "x" + c.Value
-	}
-	if res := a.send(t, http.MethodGet, "/orders", cookies); res.StatusCode != http.StatusFound {
-		t.Fatal(res.StatusCode)
-	}
-}
-
 func TestEndsAfterTheIdleLimit(t *testing.T) {
 	t.Parallel()
 	clock := testkit.NewFixedClock(time.Now())
