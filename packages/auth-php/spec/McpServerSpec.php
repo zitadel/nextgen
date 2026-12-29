@@ -42,7 +42,7 @@ it('runs a tool for a caller with a token', function (): void {
     expect($response->getStatusCode())->toBe(200)->and((string) $response->getBody())->toContain('caller ada');
 });
 
-it('asks a caller without a token to log in and names the metadata', function (): void {
+it('refuses a call without a token and names its login server', function (): void {
     [$app, $server] = zitadelMcp();
 
     $response = zitadelTool($app, $server, 'echo', null);
@@ -50,6 +50,14 @@ it('asks a caller without a token to log in and names the metadata', function ()
     expect($response->getStatusCode())->toBe(401)->and($response->getHeaderLine('WWW-Authenticate'))
         ->toContain('resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp"');
 });
+
+it('answers an admin that calls %s with %i', function (string $tool, int $status): void {
+    [$app, $server] = zitadelMcp();
+
+    $response = zitadelTool($app, $server, $tool, $app->token());
+
+    expect($response->getStatusCode())->toBe($status);
+})->with([['echo', 200], ['admin', 403]]);
 
 it('refuses a token that is not one', function (): void {
     [$app, $server] = zitadelMcp();
