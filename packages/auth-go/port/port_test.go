@@ -16,7 +16,7 @@ import (
 	"go.zitadel.com/auth/telemetry"
 )
 
-func TestMemoryCacheExpires(t *testing.T) {
+func TestExpiresAnEntry(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(0, 0)
 	c := port.NewMemoryCache(func() time.Time { return now }, 0)
@@ -32,7 +32,7 @@ func TestMemoryCacheExpires(t *testing.T) {
 	}
 }
 
-func TestMemoryCacheAddIfAbsent(t *testing.T) {
+func TestAddsOnlyIfAbsent(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(0, 0)
 	c := port.NewMemoryCache(func() time.Time { return now }, 0)
@@ -45,6 +45,7 @@ func TestMemoryCacheAddIfAbsent(t *testing.T) {
 	}
 }
 
+
 func TestMemoryCacheRefusesWhenFull(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(0, 0)
@@ -53,13 +54,20 @@ func TestMemoryCacheRefusesWhenFull(t *testing.T) {
 	if added, err := c.AddIfAbsent(t.Context(), "b", time.Minute); added || !errors.Is(err, failure.CodeStoreUnavailable) {
 		t.Fatal(added, err)
 	}
+}
+
+func TestFreesExpiredEntriesBeforeItRefuses(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(0, 0)
+	c := port.NewMemoryCache(func() time.Time { return now }, 1)
+	_, _ = c.AddIfAbsent(t.Context(), "a", time.Minute)
 	now = now.Add(time.Hour)
 	if added, err := c.AddIfAbsent(t.Context(), "b", time.Minute); !added || err != nil {
 		t.Fatal(added, err)
 	}
 }
 
-func TestMemoryCacheNeverEvictsAMarker(t *testing.T) {
+func TestNeverEvictsAMarkerToMakeRoomForAValue(t *testing.T) {
 	t.Parallel()
 	c := port.NewMemoryCache(time.Now, 1)
 	if added, err := c.AddIfAbsent(t.Context(), "used", time.Minute); !added || err != nil {
@@ -73,52 +81,56 @@ func TestMemoryCacheNeverEvictsAMarker(t *testing.T) {
 	}
 }
 
-func TestMemoryCacheLimitsAnOwner(t *testing.T) {
-	t.Parallel()
-	quota := port.ZitadelQuota{Owner: "alice", Limit: 2}
-	add := func(t *testing.T, c *port.ZitadelMemoryCache, key string, life time.Duration, quota port.ZitadelQuota, want port.ZitadelAddOutcome) {
-		t.Helper()
-		if outcome, err := c.AddWithinLimit(t.Context(), key, life, quota); err != nil || outcome != want {
-			t.Fatal(key, outcome, err)
-		}
+
+func addWithinLimit(t *testing.T, c *port.ZitadelMemoryCache, key string, life time.Duration, quota port.ZitadelQuota, want port.ZitadelAddOutcome) {
+	t.Helper()
+	if outcome, err := c.AddWithinLimit(t.Context(), key, life, quota); err != nil || outcome != want {
+		t.Fatal(key, outcome, err)
 	}
-	t.Run("refuses a new key at the limit and still finds a used one", func(t *testing.T) {
-		t.Parallel()
-		c := port.NewMemoryCache(time.Now, 0)
-		add(t, c, "a", time.Minute, quota, port.OutcomeAdded)
-		add(t, c, "b", time.Minute, quota, port.OutcomeAdded)
-		add(t, c, "c", time.Minute, quota, port.OutcomeOverLimit)
-		add(t, c, "a", time.Minute, quota, port.OutcomePresent)
-	})
-	t.Run("does not limit another owner", func(t *testing.T) {
-		t.Parallel()
-		c := port.NewMemoryCache(time.Now, 0)
-		add(t, c, "a", time.Minute, port.ZitadelQuota{Owner: "alice", Limit: 1}, port.OutcomeAdded)
-		add(t, c, "b", time.Minute, port.ZitadelQuota{Owner: "bob", Limit: 1}, port.OutcomeAdded)
-	})
-	t.Run("frees room as keys expire", func(t *testing.T) {
-		t.Parallel()
-		now := time.Unix(0, 0)
-		c := port.NewMemoryCache(func() time.Time { return now }, 0)
-		add(t, c, "a", time.Second, quota, port.OutcomeAdded)
-		add(t, c, "b", 5*time.Second, quota, port.OutcomeAdded)
-		now = now.Add(time.Second)
-		add(t, c, "c", 10*time.Second, quota, port.OutcomeAdded)
-		add(t, c, "d", 10*time.Second, quota, port.OutcomeOverLimit)
-		now = now.Add(4 * time.Second)
-		add(t, c, "d", 10*time.Second, quota, port.OutcomeAdded)
-	})
-	t.Run("fails closed when the whole cache is full", func(t *testing.T) {
-		t.Parallel()
-		c := port.NewMemoryCache(time.Now, 1)
-		add(t, c, "a", time.Minute, quota, port.OutcomeAdded)
-		if _, err := c.AddWithinLimit(t.Context(), "b", time.Minute, quota); !errors.Is(err, failure.CodeStoreUnavailable) {
-			t.Fatal(err)
-		}
-	})
 }
 
-func TestMemoryLockerRunsOneAtATime(t *testing.T) {
+func TestRefusesANewKeyAtTheLimitAndStillFindsAUsedOne(t *testing.T) {
+	t.Parallel()
+	quota := port.ZitadelQuota{Owner: "alice", Limit: 2}
+	c := port.NewMemoryCache(time.Now, 0)
+	addWithinLimit(t, c, "a", time.Minute, quota, port.OutcomeAdded)
+	addWithinLimit(t, c, "b", time.Minute, quota, port.OutcomeAdded)
+	addWithinLimit(t, c, "c", time.Minute, quota, port.OutcomeOverLimit)
+	addWithinLimit(t, c, "a", time.Minute, quota, port.OutcomePresent)
+}
+
+func TestDoesNotLimitAnotherOwner(t *testing.T) {
+	t.Parallel()
+	c := port.NewMemoryCache(time.Now, 0)
+	addWithinLimit(t, c, "a", time.Minute, port.ZitadelQuota{Owner: "alice", Limit: 1}, port.OutcomeAdded)
+	addWithinLimit(t, c, "b", time.Minute, port.ZitadelQuota{Owner: "bob", Limit: 1}, port.OutcomeAdded)
+}
+
+func TestFreesRoomAsKeysExpire(t *testing.T) {
+	t.Parallel()
+	quota := port.ZitadelQuota{Owner: "alice", Limit: 2}
+	now := time.Unix(0, 0)
+	c := port.NewMemoryCache(func() time.Time { return now }, 0)
+	addWithinLimit(t, c, "a", time.Second, quota, port.OutcomeAdded)
+	addWithinLimit(t, c, "b", 5*time.Second, quota, port.OutcomeAdded)
+	now = now.Add(time.Second)
+	addWithinLimit(t, c, "c", 10*time.Second, quota, port.OutcomeAdded)
+	addWithinLimit(t, c, "d", 10*time.Second, quota, port.OutcomeOverLimit)
+	now = now.Add(4 * time.Second)
+	addWithinLimit(t, c, "d", 10*time.Second, quota, port.OutcomeAdded)
+}
+
+func TestFailsClosedWhenTheWholeCacheIsFull(t *testing.T) {
+	t.Parallel()
+	quota := port.ZitadelQuota{Owner: "alice", Limit: 2}
+	c := port.NewMemoryCache(time.Now, 1)
+	addWithinLimit(t, c, "a", time.Minute, quota, port.OutcomeAdded)
+	if _, err := c.AddWithinLimit(t.Context(), "b", time.Minute, quota); !errors.Is(err, failure.CodeStoreUnavailable) {
+		t.Fatal(err)
+	}
+}
+
+func TestRunsFiftyJobsOfOneKey(t *testing.T) {
 	t.Parallel()
 	l := port.NewMemoryLocker()
 	var wg sync.WaitGroup
@@ -137,7 +149,7 @@ func TestMemoryLockerRunsOneAtATime(t *testing.T) {
 	}
 }
 
-func TestMemoryLockerRunsJobsOfOneKeyInTurn(t *testing.T) {
+func TestRunsOneJobAtATimeForAKey(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := port.NewMemoryLocker()
 		var order []string
@@ -172,7 +184,7 @@ func TestMemoryLockerRunsJobsOfOneKeyInTurn(t *testing.T) {
 	})
 }
 
-func TestMemoryLockerReleasesWhenJobFails(t *testing.T) {
+func TestReleasesTheLockWhenAJobFails(t *testing.T) {
 	t.Parallel()
 	l := port.NewMemoryLocker()
 	boom := errors.New("boom")
@@ -184,7 +196,7 @@ func TestMemoryLockerReleasesWhenJobFails(t *testing.T) {
 	}
 }
 
-func TestMemoryLockerWaiterGivesUp(t *testing.T) {
+func TestGivesTryAgainWhenTheWaitRunsOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := port.NewMemoryLocker()
 		release := make(chan struct{})
@@ -202,7 +214,7 @@ func TestMemoryLockerWaiterGivesUp(t *testing.T) {
 	})
 }
 
-func TestMemoryLockerKeepsTheLockAfterAWaiterGivesUp(t *testing.T) {
+func TestKeepsTheLockAfterAWaiterGivesUp(t *testing.T) {
 	for _, how := range []string{"timeout", "cancel"} {
 		t.Run(how, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -257,7 +269,7 @@ func TestWithDefaults(t *testing.T) {
 	}
 }
 
-func TestWithDefaultsKeepsWhatWasPassed(t *testing.T) {
+func TestKeepsWhatWasPassed(t *testing.T) {
 	t.Parallel()
 	client := &http.Client{}
 	s := port.ZitadelServices{HTTPClient: client, Timeout: time.Millisecond}.WithDefaults()
@@ -266,18 +278,23 @@ func TestWithDefaultsKeepsWhatWasPassed(t *testing.T) {
 	}
 }
 
-func TestObserve(t *testing.T) {
+
+func TestRunsTheWorkUnchangedWhenNothingListens(t *testing.T) {
 	t.Parallel()
 	ctx, end := observe.Start(t.Context(), nil, "x")
 	end(nil)
 	if ctx != t.Context() {
 		t.Fatal("changed context")
 	}
+}
+
+func TestPublishesTheOperationToAListener(t *testing.T) {
+	t.Parallel()
 	var seen string
 	s := port.ZitadelServices{Observer: func(ctx context.Context, op string) (context.Context, port.ZitadelOperationEnd) {
 		return ctx, func(error, ...telemetry.ZitadelAttribute) { seen = op }
 	}}
-	_, end = observe.Start(t.Context(), s.Observer, "zitadel.login.start")
+	_, end := observe.Start(t.Context(), s.Observer, "zitadel.login.start")
 	end(nil)
 	if seen != "zitadel.login.start" {
 		t.Fatal(seen)

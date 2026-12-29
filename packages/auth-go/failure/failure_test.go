@@ -15,7 +15,7 @@ import (
 	"go.zitadel.com/auth/failure"
 )
 
-func TestErrorMatchesCodeAndCause(t *testing.T) {
+func TestIsRecognizedByCode(t *testing.T) {
 	t.Parallel()
 	err := fmt.Errorf("wrapped: %w", failure.New(failure.CodeServerUnavailable, failure.Cause(context.Canceled)))
 	if !errors.Is(err, failure.CodeServerUnavailable) || !errors.Is(err, context.Canceled) {
@@ -26,7 +26,7 @@ func TestErrorMatchesCodeAndCause(t *testing.T) {
 	}
 }
 
-func TestErrorMessageHidesServerDescription(t *testing.T) {
+func TestNeverPutsTheServerDescriptionIntoTheMessage(t *testing.T) {
 	t.Parallel()
 	err := failure.New(failure.CodeServerRefused, failure.Server("invalid_grant", "code abc123"))
 	if strings.Contains(err.Error(), "abc123") {
@@ -34,7 +34,7 @@ func TestErrorMessageHidesServerDescription(t *testing.T) {
 	}
 }
 
-func TestCodes(t *testing.T) {
+func TestGivesTheStatus(t *testing.T) {
 	t.Parallel()
 	for code, want := range map[failure.ZitadelErrorCode]struct {
 		status    int
@@ -47,6 +47,7 @@ func TestCodes(t *testing.T) {
 		failure.CodeServerRefused:     {502, false},
 		failure.CodeTryAgain:          {503, true},
 		failure.CodeStoreUnavailable:  {503, true},
+		failure.CodeProofLimitReached: {429, true},
 	} {
 		if code.HTTPStatus() != want.status || failure.New(code).Temporary != want.temporary {
 			t.Errorf("%s: %d %v", code, code.HTTPStatus(), code.Temporary())
@@ -54,7 +55,7 @@ func TestCodes(t *testing.T) {
 	}
 }
 
-func TestCodeOf(t *testing.T) {
+func TestReadsTheCodeOfAnErrorOfThisLibraryOnly(t *testing.T) {
 	t.Parallel()
 	if got := failure.CodeOf(failure.LoginRefused("blocked")); got != failure.CodeLoginRefused {
 		t.Fatalf("got %q", got)
@@ -64,19 +65,29 @@ func TestCodeOf(t *testing.T) {
 	}
 }
 
-func TestProblemWrite(t *testing.T) {
+
+func TestWritesAProblemResponse(t *testing.T) {
 	t.Parallel()
 	w := httptest.NewRecorder()
-	failure.ZitadelProblem{Title: "Closed", Status: http.StatusConflict, Extensions: map[string]any{"status": 200, "order": "1"}}.Write(w)
+	failure.ZitadelProblem{Title: "Closed", Status: http.StatusConflict}.Write(w)
 	if w.Code != 409 || w.Header().Get("Content-Type") != "application/problem+json" {
 		t.Fatal(w.Code, w.Header())
 	}
+	if got := w.Body.String(); got != `{"status":409,"title":"Closed"}` {
+		t.Fatal(got)
+	}
+}
+
+func TestWritesTheExtensionsWhichCannotReplaceAMember(t *testing.T) {
+	t.Parallel()
+	w := httptest.NewRecorder()
+	failure.ZitadelProblem{Title: "Closed", Status: http.StatusConflict, Extensions: map[string]any{"status": 200, "order": "1"}}.Write(w)
 	if got := w.Body.String(); got != `{"order":"1","status":409,"title":"Closed"}` {
 		t.Fatal(got)
 	}
 }
 
-func TestChallengeRoundTrip(t *testing.T) {
+func TestReadsEveryMemberThatItWrites(t *testing.T) {
 	t.Parallel()
 	age := 300
 	in := failure.ZitadelChallenge{Error: "insufficient_user_authentication", ErrorDescription: `say "hi"`, Scope: []string{"a", "b"}, ACRValues: []string{"mfa"}, MaxAgeSeconds: &age, ResourceMetadata: "https://x/.well-known/oauth-protected-resource"}
@@ -86,7 +97,7 @@ func TestChallengeRoundTrip(t *testing.T) {
 	}
 }
 
-func TestChallengeCannotInjectHeaderLines(t *testing.T) {
+func TestCannotAddAHeaderLineThroughTheRealm(t *testing.T) {
 	t.Parallel()
 	got := failure.ZitadelChallenge{Realm: "a\r\nX: y"}.String()
 	if strings.ContainsAny(got, "\r\n") {
@@ -94,14 +105,21 @@ func TestChallengeCannotInjectHeaderLines(t *testing.T) {
 	}
 }
 
-func TestParseChallengeWithoutBearer(t *testing.T) {
+
+func TestReadsOnlyABearerOrDPoPChallenge(t *testing.T) {
 	t.Parallel()
+	if got, ok := failure.ParseChallenge([]string{"DPoP max_age=60"}); !ok || got.MaxAgeSeconds == nil || *got.MaxAgeSeconds != 60 {
+		t.Fatal(got, ok)
+	}
+	if got, ok := failure.ParseChallenge([]string{"Basic x", "Bearer"}); !ok || got.String() != "Bearer" {
+		t.Fatal(got, ok)
+	}
 	if _, ok := failure.ParseChallenge([]string{`Basic realm="x"`}); ok {
 		t.Fatal("parsed")
 	}
 }
 
-func TestErrorVectors(t *testing.T) {
+func TestListsTheTwentyCodesOfTheContract(t *testing.T) {
 	t.Parallel()
 	type codeCase struct {
 		Code       failure.ZitadelErrorCode
@@ -228,7 +246,7 @@ func TestErrorVectors(t *testing.T) {
 	}
 }
 
-func TestChallengeVectors(t *testing.T) {
+func TestBuildsHeader(t *testing.T) {
 	t.Parallel()
 	type challenge struct {
 		Realm, Error, ErrorDescription, ResourceMetadata string
@@ -249,11 +267,6 @@ func TestChallengeVectors(t *testing.T) {
 	type built struct {
 		Challenge challenge
 		Header    *string
-	}
-	type read struct {
-		Headers   []string
-		Found     bool
-		Challenge challenge
 	}
 	for i, c := range []built{
 		{
@@ -294,6 +307,31 @@ func TestChallengeVectors(t *testing.T) {
 				t.Error(header, back)
 			}
 		})
+	}
+}
+
+func TestReadsHeaders(t *testing.T) {
+	t.Parallel()
+	type challenge struct {
+		Realm, Error, ErrorDescription, ResourceMetadata string
+		Scope, ACRValues                                 []string
+		MaxAgeSeconds                                    *int
+	}
+	same := func(a failure.ZitadelChallenge, b challenge) bool {
+		age := func(p *int) int {
+			if p == nil {
+				return -1
+			}
+			return *p
+		}
+		return a.Realm == b.Realm && a.Error == b.Error && a.ErrorDescription == b.ErrorDescription &&
+			a.ResourceMetadata == b.ResourceMetadata && slices.Equal(a.Scope, b.Scope) &&
+			slices.Equal(a.ACRValues, b.ACRValues) && age(a.MaxAgeSeconds) == age(b.MaxAgeSeconds)
+	}
+	type read struct {
+		Headers   []string
+		Found     bool
+		Challenge challenge
 	}
 	for i, c := range []read{
 		{
@@ -365,7 +403,7 @@ func TestADPoPChallengeNamesTheAlgorithms(t *testing.T) {
 	}
 }
 
-func TestErrorCarriesFieldAndCause(t *testing.T) {
+func TestCarriesTheCodeTheDetailsAndTheCause(t *testing.T) {
 	t.Parallel()
 	cause := errors.New("x")
 	err := failure.New(failure.CodeConfigInvalid, failure.Field("issuer"), failure.Cause(cause))
@@ -377,7 +415,7 @@ func TestErrorCarriesFieldAndCause(t *testing.T) {
 	}
 }
 
-func TestCodeConstantsAreTheContractCodes(t *testing.T) {
+func TestHasTheSameCodes(t *testing.T) {
 	t.Parallel()
 	for code, want := range map[failure.ZitadelErrorCode]string{
 		failure.CodeAssuranceRequired: "assurance_required",
@@ -408,7 +446,7 @@ func TestCodeConstantsAreTheContractCodes(t *testing.T) {
 	}
 }
 
-func TestChallengeReadsTheRealmItWrites(t *testing.T) {
+func TestReadsWhatItWrites(t *testing.T) {
 	t.Parallel()
 	in := failure.ZitadelChallenge{Error: "insufficient_scope", Scope: []string{"a"}, Realm: `x "y"`}
 	out, ok := failure.ParseChallenge([]string{in.String()})
@@ -417,7 +455,7 @@ func TestChallengeReadsTheRealmItWrites(t *testing.T) {
 	}
 }
 
-func TestChallengeCannotInjectHeaderLinesThroughTheError(t *testing.T) {
+func TestCannotAddAHeaderLine(t *testing.T) {
 	t.Parallel()
 	in := failure.ZitadelChallenge{Error: "a\r\nb"}
 	if got := in.String(); got != `Bearer error="ab"` {
@@ -425,7 +463,7 @@ func TestChallengeCannotInjectHeaderLinesThroughTheError(t *testing.T) {
 	}
 }
 
-func TestParseChallengeReadsLongHeadersQuickly(t *testing.T) {
+func TestReadsQuickly(t *testing.T) {
 	t.Parallel()
 	for name, header := range map[string]string{
 		"a run of dashes":              "Bearer " + strings.Repeat("-", 200_000),
@@ -444,7 +482,7 @@ func TestParseChallengeReadsLongHeadersQuickly(t *testing.T) {
 	}
 }
 
-func TestADPoPChallengeNamesTheAlgorithmsAfterTheMetadata(t *testing.T) {
+func TestWritesThemAfterTheAddressOfTheMetadataAndReadsThemBack(t *testing.T) {
 	t.Parallel()
 	c := failure.ZitadelChallenge{Scheme: "DPoP", ResourceMetadata: "https://a.example/m", Algs: []string{"ES256", "EdDSA"}}
 	want := `DPoP resource_metadata="https://a.example/m", algs="ES256 EdDSA"`
@@ -453,5 +491,14 @@ func TestADPoPChallengeNamesTheAlgorithmsAfterTheMetadata(t *testing.T) {
 	}
 	if got, ok := failure.ParseChallenge([]string{want}); !ok || !slices.Equal(got.Algs, c.Algs) {
 		t.Fatal(got)
+	}
+}
+
+func TestMarksAsTemporary(t *testing.T) {
+	t.Parallel()
+	for _, code := range []failure.ZitadelErrorCode{failure.CodeCredentialFailed, failure.CodeServerUnavailable, failure.CodeStoreUnavailable, failure.CodeTryAgain} {
+		if !failure.New(code).Temporary {
+			t.Error(code)
+		}
 	}
 }

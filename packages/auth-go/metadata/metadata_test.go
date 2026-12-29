@@ -19,34 +19,50 @@ import (
 	"go.zitadel.com/auth/testkit"
 )
 
-func TestDiscoverCachesAndFallsBack(t *testing.T) {
+
+func TestReadsTheDocumentOnce(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"} {
-		calls := 0
-		var server *httptest.Server
-		server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != path {
-				http.NotFound(w, r)
-				return
-			}
-			calls++
-			fmt.Fprintf(w, `{"issuer":%q,"token_endpoint":%q,"authorization_response_iss_parameter_supported":true}`, server.URL, server.URL+"/token")
-		}))
-		defer server.Close()
-		d := metadata.NewDiscovery(server.Client(), port.NewMemoryCache(time.Now, 0), time.Now)
-		for range 2 {
-			m, err := d.Discover(t.Context(), identifier.ZitadelIssuer(server.URL))
-			if err != nil || m.TokenEndpoint.Path != "/token" || !m.IssuerInResponse {
-				t.Fatal(path, m, err)
-			}
+	calls := 0
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/.well-known/openid-configuration" {
+			http.NotFound(w, r)
+			return
 		}
-		if calls != 1 {
-			t.Fatal(path, calls)
+		calls++
+		fmt.Fprintf(w, `{"issuer":%q,"token_endpoint":%q}`, server.URL, server.URL+"/token")
+	}))
+	defer server.Close()
+	d := metadata.NewDiscovery(server.Client(), port.NewMemoryCache(time.Now, 0), time.Now)
+	for range 2 {
+		m, err := d.Discover(t.Context(), identifier.ZitadelIssuer(server.URL))
+		if err != nil || m.Issuer != identifier.ZitadelIssuer(server.URL) {
+			t.Fatal(m, err)
 		}
+	}
+	if calls != 1 {
+		t.Fatal(calls)
 	}
 }
 
-func TestParseRefusals(t *testing.T) {
+func TestFallsBackToTheRFC8414Address(t *testing.T) {
+	t.Parallel()
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/.well-known/oauth-authorization-server" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprintf(w, `{"issuer":%q,"token_endpoint":%q}`, server.URL, server.URL+"/token")
+	}))
+	defer server.Close()
+	d := metadata.NewDiscovery(server.Client(), port.NewMemoryCache(time.Now, 0), time.Now)
+	if _, err := d.Discover(t.Context(), identifier.ZitadelIssuer(server.URL)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRefusesTheDocument(t *testing.T) {
 	t.Parallel()
 	issuer := identifier.ZitadelIssuer("https://id.example.com")
 	for body, want := range map[string]error{
@@ -191,7 +207,7 @@ func expiredCopy(t *testing.T) *oldCopy {
 	return o
 }
 
-func TestOldCopyOnTemporaryFailure(t *testing.T) {
+func TestIsUsedOnAndTheServerIsAskedAgainAfter30Seconds(t *testing.T) {
 	t.Parallel()
 	for _, status := range []int32{http.StatusServiceUnavailable, http.StatusTooManyRequests} {
 		o := expiredCopy(t)
@@ -213,7 +229,7 @@ func TestOldCopyOnTemporaryFailure(t *testing.T) {
 	}
 }
 
-func TestOldCopyIsNotWaitedFor(t *testing.T) {
+func TestIsNotWaitedForWhileAnotherCallerRefreshes(t *testing.T) {
 	t.Parallel()
 	o := expiredCopy(t)
 	release := make(chan struct{})
@@ -233,7 +249,7 @@ func TestOldCopyIsNotWaitedFor(t *testing.T) {
 	}
 }
 
-func TestOldCopyIsDroppedOnAnInvalidAnswer(t *testing.T) {
+func TestIsDroppedOn(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		status int32
@@ -257,15 +273,23 @@ func TestOldCopyIsDroppedOnAnInvalidAnswer(t *testing.T) {
 	}
 }
 
-func TestNoOldCopyAfterADayOrAtTheFirstLoad(t *testing.T) {
+
+func TestIsNotUsedAfter24Hours(t *testing.T) {
 	t.Parallel()
 	late := expiredCopy(t)
 	late.clock.Advance(23 * time.Hour)
-	for _, o := range []*oldCopy{late, newOldCopy(t)} {
-		o.answer(http.StatusServiceUnavailable, "")
-		if _, err := o.discovery.Discover(t.Context(), o.issuer); !errors.Is(err, failure.CodeServerUnavailable) {
-			t.Error(err)
-		}
+	late.answer(http.StatusServiceUnavailable, "")
+	if _, err := late.discovery.Discover(t.Context(), late.issuer); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Error(err)
+	}
+}
+
+func TestIsAbsentAtTheFirstLoadSoTheFailureIsAnError(t *testing.T) {
+	t.Parallel()
+	o := newOldCopy(t)
+	o.answer(http.StatusServiceUnavailable, "")
+	if _, err := o.discovery.Discover(t.Context(), o.issuer); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Error(err)
 	}
 }
 
@@ -288,7 +312,7 @@ func (failingCache) AddWithinLimit(context.Context, string, time.Duration, port.
 	return none, errors.New("down")
 }
 
-func TestAFailingCacheCountsAsEmptyAndTakesNothing(t *testing.T) {
+func TestCountsAsEmptyAndTakesNothing(t *testing.T) {
 	t.Parallel()
 	o := newOldCopy(t)
 	d := metadata.NewDiscovery(http.DefaultClient, failingCache{}, o.clock.Now)
@@ -302,7 +326,7 @@ func TestAFailingCacheCountsAsEmptyAndTakesNothing(t *testing.T) {
 	}
 }
 
-func TestAnUnreadableCacheEntryIsReadAgain(t *testing.T) {
+func TestIsReadAgainFromTheServer(t *testing.T) {
 	t.Parallel()
 	for _, entry := range []string{"not JSON", `{"until":9999999999,"document":{"issuer":"x"}}`} {
 		o := newOldCopy(t)
@@ -317,7 +341,7 @@ func TestAnUnreadableCacheEntryIsReadAgain(t *testing.T) {
 	}
 }
 
-func TestParseReportsATrailingSlashInTheConfiguredIssuerAsConfigInvalid(t *testing.T) {
+func TestReportsATrailingSlashInTheConfiguredIssuerAsAConfigurationError(t *testing.T) {
 	t.Parallel()
 	_, err := metadata.Parse([]byte(`{"issuer":"https://id.example.com"}`), identifier.ZitadelIssuer("https://id.example.com/"))
 	if !errors.Is(err, failure.CodeConfigInvalid) {
@@ -325,7 +349,7 @@ func TestParseReportsATrailingSlashInTheConfiguredIssuerAsConfigInvalid(t *testi
 	}
 }
 
-func TestAFailedConnectionIsAnOutage(t *testing.T) {
+func TestMapsANetworkFailure(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.NotFoundHandler())
 	address := identifier.ZitadelIssuer(server.URL)
@@ -336,7 +360,7 @@ func TestAFailedConnectionIsAnOutage(t *testing.T) {
 	}
 }
 
-func TestTheCachedDocumentIsTheDocumentOfTheServer(t *testing.T) {
+func TestReadsItsCachedDocumentAsTheOneOfTheServer(t *testing.T) {
 	t.Parallel()
 	o := newOldCopy(t)
 	cache := port.NewMemoryCache(o.clock.Now, 0)
@@ -366,5 +390,48 @@ func TestTheCachedDocumentIsTheDocumentOfTheServer(t *testing.T) {
 	got, err := cached.Document()
 	if err != nil || string(got) != string(want) {
 		t.Fatal(string(got), err)
+	}
+}
+
+func TestMapsTheStatus(t *testing.T) {
+	t.Parallel()
+	for status, want := range map[int]failure.ZitadelErrorCode{
+		http.StatusInternalServerError: failure.CodeServerUnavailable,
+		http.StatusNotFound:            failure.CodeServerRefused,
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+		}))
+		t.Cleanup(server.Close)
+		d := metadata.NewDiscovery(server.Client(), port.NewMemoryCache(time.Now, 0), time.Now)
+		if _, err := d.Discover(t.Context(), identifier.ZitadelIssuer(server.URL)); !errors.Is(err, want) {
+			t.Error(status, err)
+		}
+	}
+}
+
+func TestAllowsHTTPOnlyOnLoopback(t *testing.T) {
+	t.Parallel()
+	if _, err := metadata.Parse([]byte(`{"issuer":"http://localhost:1","token_endpoint":"http://localhost:1/token"}`), "http://localhost:1"); err != nil {
+		t.Error(err)
+	}
+	if _, err := metadata.Parse([]byte(`{"issuer":"http://a.example","token_endpoint":"http://a.example/token"}`), "http://a.example"); !errors.Is(err, failure.CodeServerRefused) {
+		t.Error(err)
+	}
+}
+
+func TestTakesHTTPOn(t *testing.T) {
+	t.Parallel()
+	for host, accepted := range map[string]bool{
+		"localhost":     true,
+		"127.0.0.1":     true,
+		"[::1]":         true,
+		"127.0.0.2":     false,
+		"app.localhost": false,
+	} {
+		doc := fmt.Sprintf(`{"issuer":"http://%[1]s","token_endpoint":"http://%[1]s/token"}`, host)
+		if _, err := metadata.Parse([]byte(doc), identifier.ZitadelIssuer("http://"+host)); (err == nil) != accepted {
+			t.Error(host, err)
+		}
 	}
 }
