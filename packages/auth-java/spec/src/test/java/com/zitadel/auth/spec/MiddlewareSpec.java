@@ -52,12 +52,12 @@ class MiddlewareSpec {
 
     @Test
     void guardsAnApiAndLeavesTheBodyToTheHandler() {
-        App a = app("zitadel");
+        App a = protect(app("zitadel"));
         a.on("/api", a.auth.resource(API).guard(), (request, context) -> ZitadelHttpResponse.of(200, request.text()));
         a.on("/signed", (request, context) -> ZitadelProceed.anonymous(),
                 (request, context) -> ZitadelHttpResponse.of(200, request.text()));
         assertEquals(401, a.send("POST", "/api", null, "hello").status());
-        var token = serviceToken(a.auth).reveal();
+        var token = a.get("/orders").header("x-token");
         assertEquals("hello", a.send("POST", "/api", null, "hello", "authorization", "Bearer " + token).body());
         assertEquals("hello", a.send("POST", "/signed", null, "hello").body());
     }
