@@ -176,3 +176,22 @@ mod metric_names {
         assert!(metrics::counter(SPAN_LOGIN_START).is_none());
     }
 }
+
+#[test]
+fn names_seven_different_metrics_of_the_library() {
+    let names = [
+        METRIC_DURATION,
+        METRIC_TOKEN_REQUESTS,
+        METRIC_SESSION_RENEWALS,
+        METRIC_GUARD_RESULTS,
+        METRIC_KEYS_FETCHES,
+        METRIC_CACHE_LOOKUPS,
+        METRIC_PROOFS_REPEATED,
+    ];
+    let unique: std::collections::HashSet<&str> = names.iter().copied().collect();
+
+    assert_eq!(unique.len(), 7);
+    for name in names {
+        assert!(name.starts_with("zitadel.auth."), "{name}");
+    }
+}
