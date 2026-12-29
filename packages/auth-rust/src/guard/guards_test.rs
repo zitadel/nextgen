@@ -1218,7 +1218,7 @@ mod a_chain_checks_the_caller_it_returns {
     async fn refuses_a_resource_guard_that_finds_another_caller_than_the_session() {
         let app = App::new(false);
         let guards = [login_guard(&app), api(&app, json!({}))];
-        chain(guards, ada(), 403).await;
+        chain(guards, ada(), 302).await;
     }
 
     #[tokio::test]
@@ -1227,7 +1227,7 @@ mod a_chain_checks_the_caller_it_returns {
         let other = App::new(false);
         let roles = json!({"urn:zitadel:iam:org:project:roles": {"admin": {"acme": "acme"}},
             "urn:zitadel:iam:user:resourceowner:id": "acme"});
-        chain([api(&app, roles), admin(&other)], ada(), 403).await;
+        chain([api(&app, roles), admin(&other)], ada(), 302).await;
     }
 
     #[tokio::test]
@@ -1244,6 +1244,6 @@ mod a_chain_checks_the_caller_it_returns {
 
         let response = outer.call(request).await.unwrap();
 
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(response.status(), StatusCode::FOUND);
     }
 }

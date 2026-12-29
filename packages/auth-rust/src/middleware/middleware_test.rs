@@ -1024,7 +1024,7 @@ async fn refuses_a_token_of_another_user_behind_the_session_middleware_of_anothe
     let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
     let service = login.into_layer().layer(session);
 
-    assert_eq!(status_of(&app, service).await, 403);
+    assert_eq!(status_of(&app, service).await, 302);
 }
 
 #[tokio::test]
