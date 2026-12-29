@@ -41,7 +41,7 @@ internal static class Lifetimes
 }
 
 /// <summary>Keeps the session sealed in the cookies of the browser.</summary>
-public sealed class ZitadelCookieSession(ZitadelSealer sealer, ZitadelLifetime lifetime, IZitadelClock? clock = null, bool secure = true) : IZitadelUserSessionSource
+public sealed class ZitadelCookieSession(ZitadelSealer sealer, ZitadelLifetime lifetime, IZitadelClock? clock = null, bool secure = true) : IZitadelUserSessionSource, IZitadelEndedSessionSource
 {
     private readonly IZitadelClock _clock = clock ?? SystemClock.Instance;
     private string Name => Cookies.Name(Cookies.SessionName, secure);
@@ -49,6 +49,19 @@ public sealed class ZitadelCookieSession(ZitadelSealer sealer, ZitadelLifetime l
     public Task<ZitadelUserSession?> LoadAsync(HttpRequestMessage request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var session = Read(request);
+        return Task.FromResult(session is null || Lifetimes.Ended(session, lifetime, _clock.Now()) ? null : session);
+    }
+
+    public Task<IReadOnlyList<string>> EndedAsync(HttpRequestMessage request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var session = Read(request);
+        return Task.FromResult<IReadOnlyList<string>>(session is not null && Lifetimes.Ended(session, lifetime, _clock.Now()) ? Clear() : []);
+    }
+
+    private ZitadelUserSession? Read(HttpRequestMessage request)
+    {
         var cookies = Cookies.Read(request);
         var value = cookies.GetValueOrDefault(Name) ?? "";
         var chunks = 0;
@@ -65,10 +78,10 @@ public sealed class ZitadelCookieSession(ZitadelSealer sealer, ZitadelLifetime l
         }
         var plain = value.Length == 0 ? null : sealer.Open("session", value);
         var session = plain is null ? null : ZitadelUserSession.Decode(plain, _clock);
-        if (session is null || Lifetimes.Ended(session, lifetime, _clock.Now())) return Task.FromResult<ZitadelUserSession?>(null);
+        if (session is null) return null;
         session.State.Chunks = chunks;
         session.State.Stored = true;
-        return Task.FromResult<ZitadelUserSession?>(session);
+        return session;
     }
 
     public Task<IReadOnlyList<string>> SaveAsync(ZitadelUserSession session, CancellationToken cancellationToken = default)
@@ -99,10 +112,21 @@ public sealed class ZitadelCookieSession(ZitadelSealer sealer, ZitadelLifetime l
     public Task<IReadOnlyList<string>> EndAsync(ZitadelUserSession session, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<string>>(Clear());
+    }
+
+    private List<string> Clear()
+    {
         var result = new List<string> { Cookies.Set(Name, "", 0, secure) };
         for (var index = 1; index <= Cookies.MaxChunks; index++) result.Add(Cookies.Set($"{Name}.{index}", "", 0, secure));
-        return Task.FromResult<IReadOnlyList<string>>(result);
+        return result;
     }
+}
+
+/// <summary>A source that clears the cookies of a session its idle or maximum lifetime has ended.</summary>
+internal interface IZitadelEndedSessionSource
+{
+    Task<IReadOnlyList<string>> EndedAsync(HttpRequestMessage request, CancellationToken cancellationToken = default);
 }
 
 public sealed record ZitadelUserSessionRecord(ZitadelSessionId Id, ZitadelUserId UserId, ZitadelServerSessionId? ServerSessionId,
@@ -223,7 +247,7 @@ public sealed class ZitadelMemoryStore : IZitadelIndexedStore
 
 /// <summary>Keeps the session in a store of the application; the cookie holds the sealed ID only.</summary>
 public sealed class ZitadelStoredSession(ZitadelSealer sealer, ZitadelLifetime lifetime, IZitadelUserSessionStore store,
-    IZitadelClock? clock = null, bool secure = true) : IZitadelUserSessionSource
+    IZitadelClock? clock = null, bool secure = true) : IZitadelUserSessionSource, IZitadelEndedSessionSource
 {
     private readonly IZitadelClock _clock = clock ?? SystemClock.Instance;
     private string Name => Cookies.Name(Cookies.SessionName, secure);
@@ -251,12 +275,27 @@ public sealed class ZitadelStoredSession(ZitadelSealer sealer, ZitadelLifetime l
 
     public async Task<ZitadelUserSession?> ReadAsync(ZitadelSessionId id, CancellationToken cancellationToken = default)
     {
+        var session = await Recorded(id, cancellationToken).ConfigureAwait(false);
+        if (session is null || Lifetimes.Ended(session, lifetime, _clock.Now())) return null;
+        session.State.Stored = true;
+        return session;
+    }
+
+    private async Task<ZitadelUserSession?> Recorded(ZitadelSessionId id, CancellationToken cancellationToken)
+    {
         var record = await Stored(() => store.ReadAsync(id, cancellationToken)).ConfigureAwait(false);
         var plain = record is null ? null : sealer.Open("session", record.Data);
         var session = plain is null ? null : ZitadelUserSession.Decode(plain, _clock);
-        if (session is null || session.Id != id || Lifetimes.Ended(session, lifetime, _clock.Now())) return null;
-        session.State.Stored = true;
-        return session;
+        return session is null || session.Id != id ? null : session;
+    }
+
+    public async Task<IReadOnlyList<string>> EndedAsync(HttpRequestMessage request, CancellationToken cancellationToken = default)
+    {
+        var value = Cookies.Read(request).GetValueOrDefault(Name);
+        var id = value is null ? null : sealer.Open("session-id", value);
+        if (string.IsNullOrEmpty(id)) return [];
+        var session = await Recorded(ZitadelSessionId.From(id), cancellationToken).ConfigureAwait(false);
+        return session is not null && Lifetimes.Ended(session, lifetime, _clock.Now()) ? await EndAsync(session, cancellationToken).ConfigureAwait(false) : [];
     }
 
     public async Task<IReadOnlyList<string>> SaveAsync(ZitadelUserSession session, CancellationToken cancellationToken = default)

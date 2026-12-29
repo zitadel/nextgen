@@ -49,6 +49,8 @@ public class CookieSessionSpec
         clock.Advance(TimeSpan.FromMinutes(8));
         Assert.Equal("ada", (await app.GetAsync("/orders")).Body);
         clock.Advance(TimeSpan.FromMinutes(5));
-        Assert.Equal(HttpStatusCode.Found, (await app.SendAsync(HttpMethod.Get, "/orders", app.Cookies())).StatusCode);
+        var ended = await app.SendAsync(HttpMethod.Get, "/orders", app.Cookies());
+        Assert.Equal(HttpStatusCode.Found, ended.StatusCode);
+        Assert.Contains(ended.Headers.GetValues("set-cookie"), c => c.StartsWith("zitadel-session=; Path=/; Max-Age=0", StringComparison.Ordinal));
     }
 }
