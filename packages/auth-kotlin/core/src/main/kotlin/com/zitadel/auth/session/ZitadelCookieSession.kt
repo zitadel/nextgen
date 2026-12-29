@@ -32,6 +32,22 @@ class ZitadelCookieSession(
      * order. A value that does not open with the seal key, or a session that has ended, gives null.
      */
     override fun load(request: ZitadelHttpRequest): ZitadelUserSession? {
+        val session = held(request) ?: return null
+        return if (ended(session, lifetime, clock.now())) null else session
+    }
+
+    /**
+     * The cookies that clear the session of the request and every chunk of it, when the request
+     * carries a session of this library that has ended. A value that does not open with the seal
+     * key, a session that is still valid, and a request without the cookie give no cookies, so no
+     * cookie that the library does not own is ever cleared.
+     */
+    internal fun expired(request: ZitadelHttpRequest): List<String> {
+        val session = held(request) ?: return emptyList()
+        return if (ended(session, lifetime, clock.now())) end(session) else emptyList()
+    }
+
+    private fun held(request: ZitadelHttpRequest): ZitadelUserSession? {
         val cookies = request.cookies()
         val name = ZitadelCookie.name(NAME, secure)
         val value = StringBuilder(cookies[name].orEmpty())
@@ -45,10 +61,7 @@ class ZitadelCookieSession(
             }
         }
         val plain = if (value.isEmpty()) null else sealer.open("session", value.toString())
-        val session = plain?.let { ZitadelUserSession.decode(it, clock) }
-        if (session == null || ended(session, lifetime, clock.now())) {
-            return null
-        }
+        val session = plain?.let { ZitadelUserSession.decode(it, clock) } ?: return null
         session.storage.chunks = chunks
         session.storage.stored = true
         return session
