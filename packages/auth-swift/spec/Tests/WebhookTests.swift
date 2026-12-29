@@ -18,18 +18,26 @@ private func hook(_ at: Date?, _ body: String = sent) -> ZitadelHttpRequest {
         method: "POST", url: "https://app.example.com/hook", headers: headers, body: Data(body.utf8))
 }
 
-@Test private func ASignedCallOfTheServerIsAccepted() async throws {
-    let verifier = try ZitadelWebhookVerifier(ZitadelSecret(key))
-    #expect(try await verifier.verify(hook(Date())) == Data(sent.utf8))
-}
-
-@Test private func ACallThatIsUnsignedOldChangedOrRepeatedIsRefused() async throws {
+@Test("accepts a signed call once") private func AcceptsASignedCallOnce() async throws {
     let verifier = try ZitadelWebhookVerifier(
         ZitadelSecret(key), replay: ZitadelReplayGuard(try ZitadelMemoryCache()))
     let now = Date()
-    for bad in [hook(nil), hook(now - 3600), hook(now, sent + " ")] {
-        #expect(await errorCode { _ = try await verifier.verify(bad) } != nil)
-    }
-    _ = try await verifier.verify(hook(now))
-    #expect(await errorCode { _ = try await verifier.verify(hook(now)) } != nil)
+    #expect(try await verifier.verify(hook(now)) == Data(sent.utf8))
+    #expect(await errorCode { _ = try await verifier.verify(hook(now)) } == .webhookInvalid)
+}
+
+@Test("refuses a body that was changed") private func RefusesABodyThatWasChanged() async throws {
+    let verifier = try ZitadelWebhookVerifier(ZitadelSecret(key))
+    #expect(await errorCode { _ = try await verifier.verify(hook(Date(), "[]")) } == .webhookInvalid)
+    #expect(await errorCode { _ = try await verifier.verify(hook(Date(), sent + " ")) } == .webhookInvalid)
+}
+
+@Test("refuses an old call") private func RefusesAnOldCall() async throws {
+    let verifier = try ZitadelWebhookVerifier(ZitadelSecret(key))
+    #expect(await errorCode { _ = try await verifier.verify(hook(Date().addingTimeInterval(-3600))) } == .webhookInvalid)
+}
+
+@Test("refuses a call without a signature") private func RefusesACallWithoutASignature() async throws {
+    let verifier = try ZitadelWebhookVerifier(ZitadelSecret(key))
+    #expect(await errorCode { _ = try await verifier.verify(hook(nil)) } == .webhookInvalid)
 }
