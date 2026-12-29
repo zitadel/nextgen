@@ -1,4 +1,4 @@
-import { ZitadelMemoryTokenStore, putOwned } from "../../src/client/store.ts";
+import { ZitadelMemoryTokenStore } from "../../src/client/store.ts";
 import { ZitadelFixedClock } from "../../src/testkit/index.ts";
 
 describe("MemoryTokenStore", () => {
@@ -15,16 +15,16 @@ describe("MemoryTokenStore", () => {
 
   async function filled(): Promise<ZitadelMemoryTokenStore> {
     const store = new ZitadelMemoryTokenStore();
-    putOwned(store, "bob", "other", "1", 60);
+    await store.put("other", "1", 60, { owner: "bob" });
     for (let i = 0; i < 100; i++) {
-      putOwned(store, "ada", `k${i}`, "1", 60);
+      await store.put(`k${i}`, "1", 60, { owner: "ada" });
     }
     return store;
   }
 
   it("drops the oldest record of a user at the limit of the user", async () => {
     const store = await filled();
-    putOwned(store, "ada", "k100", "1", 60);
+    await store.put("k100", "1", 60, { owner: "ada" });
     await expect(store.get("k0")).resolves.toBeUndefined();
     await expect(store.get("k1")).resolves.toBe("1");
     await expect(store.get("other")).resolves.toBe("1");
@@ -32,14 +32,14 @@ describe("MemoryTokenStore", () => {
 
   it("drops nothing when a record is written again", async () => {
     const store = await filled();
-    putOwned(store, "ada", "k99", "2", 60);
+    await store.put("k99", "2", 60, { owner: "ada" });
     await expect(store.get("k0")).resolves.toBe("1");
   });
 
   it("frees the place of a taken record", async () => {
     const store = await filled();
     await store.take("k50");
-    putOwned(store, "ada", "k100", "1", 60);
+    await store.put("k100", "1", 60, { owner: "ada" });
     await expect(store.get("k0")).resolves.toBe("1");
   });
 

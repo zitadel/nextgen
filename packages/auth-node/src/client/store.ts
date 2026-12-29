@@ -1,12 +1,24 @@
 import { type ZitadelCallOptions, type ZitadelClock, systemClock } from "../port/port.ts";
 
 /**
+ * The options of a write. The owner is the user that the record counts against, when it has one.
+ */
+export interface ZitadelTokenStoreOptions extends ZitadelCallOptions {
+  readonly owner?: string | undefined;
+}
+
+/**
  * What the MCP client keeps: registrations, login attempts and tokens.
  */
 export interface ZitadelTokenStore {
   get(key: string, options?: ZitadelCallOptions): Promise<string | undefined>;
 
-  put(key: string, value: string, lifeSeconds: number, options?: ZitadelCallOptions): Promise<void>;
+  put(
+    key: string,
+    value: string,
+    lifeSeconds: number,
+    options?: ZitadelTokenStoreOptions,
+  ): Promise<void>;
 
   /**
    * Reads and deletes in one atomic step.
@@ -16,24 +28,6 @@ export interface ZitadelTokenStore {
 
 const maxMemoryRecords = 100_000;
 const maxMemoryRecordsPerUser = 100;
-
-let insertOwned: (
-  store: ZitadelMemoryTokenStore,
-  owner: string,
-  key: string,
-  value: string,
-  lifeSeconds: number,
-) => void;
-
-export function putOwned(
-  store: ZitadelMemoryTokenStore,
-  owner: string,
-  key: string,
-  value: string,
-  lifeSeconds: number,
-): void {
-  insertOwned(store, owner, key, value, lifeSeconds);
-}
 
 /**
  * A token store in memory. Everything in it is lost on restart. It keeps at most 100 records per user and 100000 in total; when a limit is reached, the oldest record is dropped.
@@ -51,11 +45,6 @@ export class ZitadelMemoryTokenStore implements ZitadelTokenStore {
   readonly #byUser = new Map<string, Set<string>>();
   readonly #clock: ZitadelClock;
 
-  static {
-    insertOwned = (store, owner, key, value, lifeSeconds) =>
-      store.#insert(owner, key, value, lifeSeconds);
-  }
-
   constructor(options: { readonly clock?: ZitadelClock | undefined } = {}) {
     this.#clock = options.clock ?? systemClock;
   }
@@ -69,8 +58,13 @@ export class ZitadelMemoryTokenStore implements ZitadelTokenStore {
     return entry?.value;
   }
 
-  async put(key: string, value: string, lifeSeconds: number): Promise<void> {
-    this.#insert(undefined, key, value, lifeSeconds);
+  async put(
+    key: string,
+    value: string,
+    lifeSeconds: number,
+    options: ZitadelTokenStoreOptions = {},
+  ): Promise<void> {
+    this.#insert(options.owner, key, value, lifeSeconds);
   }
 
   async take(key: string): Promise<string | undefined> {

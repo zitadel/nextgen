@@ -319,6 +319,7 @@ describe("the node section of the shared names", () => {
         "ZitadelAuthZenConfig",
         "ZitadelAuthZenDecider",
         "ZitadelAuthZenSource",
+        "ZitadelCelSubset",
         "ZitadelCoazEvaluation",
         "ZitadelCoazEvaluator",
         "ZitadelCoazResource",
@@ -326,7 +327,6 @@ describe("the node section of the shared names", () => {
         "ZitadelEvaluation",
         "ZitadelExpressionEvaluator",
         "ZitadelIdEncoding",
-        "ZitadelCelSubset",
       ],
       client: [
         "ZitadelClientDocument",

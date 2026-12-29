@@ -36,14 +36,14 @@
         "ZitadelAuthZenConfig",
         "ZitadelAuthZenDecider",
         "ZitadelAuthZenSource",
+        "ZitadelCelSubset",
         "ZitadelCoazEvaluation",
         "ZitadelCoazEvaluator",
         "ZitadelCoazResource",
         "ZitadelEntity",
         "ZitadelEvaluation",
         "ZitadelExpressionEvaluator",
-        "ZitadelIdEncoding",
-        "ZitadelCelSubset"
+        "ZitadelIdEncoding"
       ]
     },
     "./client": {
