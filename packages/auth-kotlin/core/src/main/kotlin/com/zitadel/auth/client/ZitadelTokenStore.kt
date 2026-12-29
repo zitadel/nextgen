@@ -12,6 +12,15 @@ interface ZitadelTokenStore {
     fun put(key: String, value: String, lifeSeconds: Long)
 
     /**
+     * Keeps the value under the key for the given number of seconds, and counts it toward the
+     * limits of the owner. A store with per-owner limits drops the oldest value of the owner when a
+     * limit is reached. The default keeps the value without owner accounting.
+     */
+    fun putOwned(owner: String, key: String, value: String, lifeSeconds: Long) {
+        put(key, value, lifeSeconds)
+    }
+
+    /**
      * Removes the value under the key and returns it, or null when there is none. It is atomic: a
      * value is given out once.
      */

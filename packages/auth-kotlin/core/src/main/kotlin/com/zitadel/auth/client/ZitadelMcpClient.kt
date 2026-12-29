@@ -439,7 +439,8 @@ class ZitadelMcpClient(
                 .prepare(ZitadelAuthorizeRequest(Params(), null, null, null))
         request = ZitadelPkceStep(services.random).prepare(request)
         val state = request.state ?: throw ZitadelAuthException.config("state")
-        store.put(
+        store.putOwned(
+            owner,
             key("attempt", state),
             seal(
                 Stored(
@@ -723,7 +724,12 @@ class ZitadelMcpClient(
     }
 
     private fun put(grant: Stored) {
-        store.put(key("token", grant.owner, canonical(grant.server)), seal(grant), RECORD_SECONDS)
+        store.putOwned(
+            grant.owner,
+            key("token", grant.owner, canonical(grant.server)),
+            seal(grant),
+            RECORD_SECONDS,
+        )
     }
 
     private fun save(record: Stored, tokens: ZitadelTokenSet): Stored {
