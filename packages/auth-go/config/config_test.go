@@ -49,7 +49,6 @@ func TestNeedsOnlyTwoVariablesWithoutWebLogin(t *testing.T) {
 	}
 }
 
-
 func TestNamesTheWrongVariableSetTo(t *testing.T) {
 	t.Parallel()
 	for name, value := range map[string]string{
@@ -100,7 +99,6 @@ func TestFromEnvRefusesASignOrALeadingZeroInSeconds(t *testing.T) {
 		}
 	}
 }
-
 
 func TestFillsTheLeewayAndTheReturnAddress(t *testing.T) {
 	t.Parallel()
@@ -183,7 +181,6 @@ func hostedEnv() map[string]string {
 	}
 }
 
-
 func TestReadsTheThreeVariables(t *testing.T) {
 	t.Parallel()
 	c, err := config.FromEnv(env(hostedEnv()))
@@ -215,7 +212,6 @@ func TestStaysInTheOIDCModeWithAProjectID(t *testing.T) {
 		t.Fatal(c, err)
 	}
 }
-
 
 func TestFillsTheLoginPageAndTheTimeLimit(t *testing.T) {
 	t.Parallel()

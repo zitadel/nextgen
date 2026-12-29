@@ -508,9 +508,7 @@ def test_copies_the_session_and_passes_the_answer_on() -> None:
         ("DELETE", _PROBE, "abcd", False, False),
     ],
 )
-def test_handles(
-    method: str, path: str, project: str, cleared: bool, revoked: bool
-) -> None:
+def test_handles(method: str, path: str, project: str, cleared: bool, revoked: bool) -> None:
     def reply(request: Request) -> Response:
         if request.method == "POST":
             return Response(200, Headers({"set-cookie": f"{_SHARED}=new"}))

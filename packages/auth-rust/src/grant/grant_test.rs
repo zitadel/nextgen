@@ -533,7 +533,11 @@ mod parameters {
             ])
         );
         let form = assertion("u").parameters().await.unwrap();
-        let grant_type = &form.iter().find(|(name, _)| name == "grant_type").unwrap().1;
+        let grant_type = &form
+            .iter()
+            .find(|(name, _)| name == "grant_type")
+            .unwrap()
+            .1;
         assert_eq!(grant_type, "urn:ietf:params:oauth:grant-type:jwt-bearer");
         let signed = &form.iter().find(|(name, _)| name == "assertion").unwrap().1;
         assert!(signed.starts_with("ey"));

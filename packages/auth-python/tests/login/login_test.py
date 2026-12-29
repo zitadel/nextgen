@@ -66,7 +66,9 @@ def test_StartSendsTheScopesAndTheHints() -> None:
         ([], "openid offline_access"),
     ],
 )
-def test_are_the_scopes_of_a_session_whose_answer_names_none(scopes: list[str] | None, expected: str) -> None:
+def test_are_the_scopes_of_a_session_whose_answer_names_none(
+    scopes: list[str] | None, expected: str
+) -> None:
     config = {} if scopes is None else {"scopes": [ZitadelScope(s) for s in scopes]}
     _, auth = world(config)
     sent = query(auth.login.start().location)

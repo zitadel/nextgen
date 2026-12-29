@@ -1,12 +1,11 @@
 from collections.abc import Callable
-from dataclasses import FrozenInstanceError, fields, replace
+from dataclasses import FrozenInstanceError, replace
 from typing import Any
 
 import pytest
 
 import zitadel_auth.config as config_package
 from zitadel_auth.config.config import (
-    DEFAULT_LOGIN_PATH,
     ZitadelAuthConfig,
     ZitadelLifetime,
     ZitadelSignInOptions,
@@ -17,7 +16,6 @@ from zitadel_auth.config.config import (
 )
 from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.options import ZitadelAuthOptions
 
 _HOSTED = {
     "description": "Hosted mode. The project is abc and the login page is /login unless a case says "
@@ -264,7 +262,6 @@ _HOSTED = {
         "teams": "/api/v1/projects/abc/users/me/teams",
     },
 }
-
 
 
 def _sign_in(values: dict) -> ZitadelSignInOptions:

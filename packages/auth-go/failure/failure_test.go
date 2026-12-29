@@ -65,7 +65,6 @@ func TestReadsTheCodeOfAnErrorOfThisLibraryOnly(t *testing.T) {
 	}
 }
 
-
 func TestWritesAProblemResponse(t *testing.T) {
 	t.Parallel()
 	w := httptest.NewRecorder()
@@ -104,7 +103,6 @@ func TestCannotAddAHeaderLineThroughTheRealm(t *testing.T) {
 		t.Fatal(got)
 	}
 }
-
 
 func TestReadsOnlyABearerOrDPoPChallenge(t *testing.T) {
 	t.Parallel()

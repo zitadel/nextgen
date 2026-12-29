@@ -6,7 +6,7 @@ from mcp_server import Recording, Server, World, call, guarded, names, rpc
 
 from zitadel_auth.authzen.expression import ZitadelCelSubset
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.policy.coaz import COAZ_KEY, coaz_questions, fill_coaz
+from zitadel_auth.policy.coaz import COAZ_KEY, fill_coaz
 from zitadel_auth.policy.policy import arg, coaz, create
 
 _FILE = {

@@ -1,7 +1,7 @@
 import json
 import threading
-from types import SimpleNamespace
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
@@ -11,7 +11,6 @@ from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.client import client as client_module
 from zitadel_auth.client.client import ZitadelMcpClient, ZitadelMcpClientOptions
 from zitadel_auth.client.store import ZitadelMemoryTokenStore
-from zitadel_auth.config.config import ZitadelAuthConfig
 from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.identifier.identifier import ZitadelScope

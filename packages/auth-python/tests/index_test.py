@@ -7,13 +7,12 @@ from dataclasses import fields
 from pathlib import Path
 
 import pytest
+from helpers import APP, world
 
 from zitadel_auth.config.config import ZitadelAuthConfig
 from zitadel_auth.failure.failure import ZitadelErrorCode
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.transport import Headers, Request
-
-from helpers import APP, world
 
 PACKAGE = Path(__file__).resolve().parents[1]
 SOURCE = "\n".join(

@@ -70,7 +70,9 @@ mod error_matches_code_and_cause {
         let source = std::error::Error::source(&error).unwrap();
         assert_eq!(source.to_string(), "canceled");
         let config = ZitadelAuthError::config_invalid("issuer");
-        assert!(matches!(config, ZitadelAuthError::ConfigInvalid { ref field } if field == "issuer"));
+        assert!(
+            matches!(config, ZitadelAuthError::ConfigInvalid { ref field } if field == "issuer")
+        );
     }
 }
 

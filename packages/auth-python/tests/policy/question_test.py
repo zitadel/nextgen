@@ -127,9 +127,7 @@ def test_GivesTheTextWithoutALinkToAClientThatCannotOpenOne() -> None:
     ],
 )
 def test_RefusesTheLink(link: str) -> None:
-    questions, (context, error, _) = _consent(
-        link, consent_origins=["https://consent.example.com"]
-    )
+    questions, (context, error, _) = _consent(link, consent_origins=["https://consent.example.com"])
     with pytest.raises(ZitadelAuthError) as refused:
         questions.consent(context, error)
     assert "example.com" not in str(refused.value)

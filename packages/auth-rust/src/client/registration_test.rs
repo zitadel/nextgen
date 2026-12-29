@@ -95,7 +95,10 @@ mod client_document {
         assert!(document.client(&server).await.unwrap().is_none());
         server.client_id_metadata_document_supported = true;
         let client = document.client(&server).await.unwrap().unwrap();
-        assert_eq!(client.client_id.as_str(), "https://a.example.com/oauth/client.json");
+        assert_eq!(
+            client.client_id.as_str(),
+            "https://a.example.com/oauth/client.json"
+        );
     }
 
     #[test]

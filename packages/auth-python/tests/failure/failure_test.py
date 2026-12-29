@@ -2,6 +2,7 @@ import json
 import time
 
 import pytest
+from helpers import world
 
 from zitadel_auth.failure.failure import (
     ZitadelAuthError,
@@ -12,8 +13,6 @@ from zitadel_auth.failure.failure import (
 from zitadel_auth.guard.guard import ZitadelRefuse, refusal
 from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.port.transport import Headers, Request
-
-from helpers import world
 
 _ERRORS_DATA = {
     "codes": [

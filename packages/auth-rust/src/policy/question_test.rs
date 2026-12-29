@@ -170,7 +170,10 @@ mod ask_url {
         let link = url::Url::parse(&address).unwrap();
         assert_eq!(link.host_str(), Some("app.test"));
         assert_eq!(link.path(), "/connect/google");
-        assert!(link.query().is_some_and(|query| query.starts_with("question=")));
+        assert!(
+            link.query()
+                .is_some_and(|query| query.starts_with("question="))
+        );
         it.complete(&address).await;
         assert!(it.answered("{}").await);
         assert!(!it.answered("{}").await);

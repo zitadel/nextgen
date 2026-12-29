@@ -609,7 +609,6 @@ def test_RefusesStackedGuardsThatFindDifferentCallers() -> None:
     assert outer(_both(cookie, authorization)).status == 302
 
 
-
 def _bearer(token: str = "at") -> Request:
     return Request(f"{_API}/orders", "GET", Headers({"authorization": f"Bearer {token}"}))
 

@@ -372,7 +372,15 @@ def _signed_over(names: list[str], headers: dict[str, str]) -> tuple[Any, Reques
     _, signer, checker, request = _signed()
     for name, value in headers.items():
         request.headers.set(name, value)
-    covered = ["@method", "@authority", "@path", "@query", "authorization", "content-digest", *names]
+    covered = [
+        "@method",
+        "@authority",
+        "@path",
+        "@query",
+        "authorization",
+        "content-digest",
+        *names,
+    ]
     params = request.headers.get("signature-input").removeprefix("sig1=")
     params = "(" + " ".join(f'"{name}"' for name in covered) + ")" + params[params.index(")") + 1 :]
     signed = _base(request, covered, params) or b""

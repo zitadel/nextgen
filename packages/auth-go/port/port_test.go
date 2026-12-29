@@ -45,7 +45,6 @@ func TestAddsOnlyIfAbsent(t *testing.T) {
 	}
 }
 
-
 func TestMemoryCacheRefusesWhenFull(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(0, 0)
@@ -80,7 +79,6 @@ func TestNeverEvictsAMarkerToMakeRoomForAValue(t *testing.T) {
 		t.Fatal(added, err)
 	}
 }
-
 
 func addWithinLimit(t *testing.T, c *port.ZitadelMemoryCache, key string, life time.Duration, quota port.ZitadelQuota, want port.ZitadelAddOutcome) {
 	t.Helper()
@@ -277,7 +275,6 @@ func TestKeepsWhatWasPassed(t *testing.T) {
 		t.Fatal(s.HTTPClient, s.Timeout)
 	}
 }
-
 
 func TestRunsTheWorkUnchangedWhenNothingListens(t *testing.T) {
 	t.Parallel()

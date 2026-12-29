@@ -140,9 +140,9 @@ func TestOpensAnEncryptedBodyOnlyWithAGoodSignatureInside(t *testing.T) {
 		inner, body string
 		ok          bool
 	}{
-		"opened":        {inner, "a.b.c.d.e", true},
+		"opened":                {inner, "a.b.c.d.e", true},
 		"signed by another key": {foreign, "a.b.c.d.e", false},
-		"cannot open":   {inner, "x.y.z.w.v", false},
+		"cannot open":           {inner, "x.y.z.w.v", false},
 
 		"an inner token that expired":           {signed("k", map[string]any{"exp": 100}), "a.b.c.d.e", false},
 		"an inner token that is not yet valid":  {signed("k", map[string]any{"nbf": 5000}), "a.b.c.d.e", false},

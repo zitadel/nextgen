@@ -19,7 +19,6 @@ import (
 	"go.zitadel.com/auth/testkit"
 )
 
-
 func TestReadsTheDocumentOnce(t *testing.T) {
 	t.Parallel()
 	calls := 0
@@ -272,7 +271,6 @@ func TestIsDroppedOn(t *testing.T) {
 		}
 	}
 }
-
 
 func TestIsNotUsedAfter24Hours(t *testing.T) {
 	t.Parallel()
