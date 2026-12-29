@@ -91,6 +91,7 @@ func (a app) get(t *testing.T, path string) (*http.Response, string) {
 // and can make the token endpoint refuse, or the whole server unreachable.
 type faults struct {
 	renewals     atomic.Int32
+	discoveries  atomic.Int32
 	refuse, down atomic.Bool
 	// code is the OAuth error of a refusal, or else invalid_grant.
 	code string
@@ -99,6 +100,9 @@ type faults struct {
 func (f *faults) RoundTrip(r *http.Request) (*http.Response, error) {
 	if f.down.Load() {
 		return nil, errors.New("the server is down")
+	}
+	if strings.HasSuffix(r.URL.Path, "/.well-known/openid-configuration") {
+		f.discoveries.Add(1)
 	}
 	if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/token") {
 		body, err := io.ReadAll(r.Body)
