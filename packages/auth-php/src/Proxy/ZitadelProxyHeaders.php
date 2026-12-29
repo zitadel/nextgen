@@ -115,7 +115,7 @@ final readonly class ZitadelProxyHeaders
                     static fn(string $p): bool => preg_match('/^(path|domain|httponly|samesite|secure)(=|$)/i', $p) !== 1,
                 );
                 $secure = str_starts_with($this->appCookie, '__Host-') ? ['Secure'] : [];
-                $cookie = implode('; ', [$this->appCookie . '=' . $value, 'Path=/', ...$kept, 'HttpOnly', ...$secure, 'SameSite=Lax']);
+                $cookie = implode('; ', [$this->appCookie . '=' . $value, 'Path=/', ...$kept, 'HttpOnly', 'SameSite=Lax', ...$secure]);
             } elseif ($this->isSessionCookie($name)) {
                 continue;
             }

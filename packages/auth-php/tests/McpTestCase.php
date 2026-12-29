@@ -754,7 +754,7 @@ abstract class McpTestCase extends AuthTestCase
     {
         $now = $this->clock->now()->getTimestamp();
         $token = $this->issuer->sign([...['aud' => self::URL, 'sub' => 'u', 'auth_time' => $now, 'scope' => 'x'], ...$claims], $now);
-        $body = json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => $arguments]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $body = json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => $arguments]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
 
         return $this->message($body)->withHeader('Authorization', 'Bearer ' . $token);
     }

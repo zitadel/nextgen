@@ -344,13 +344,10 @@ final class SignatureTest extends TestCase
 
             self::assertRefused(self::checker($signer, $clock), $added, new ZitadelClaims([]), 'added body');
         }];
-        yield 'refuses a body over 1 MiB' => [static function (): void {
-            $clock = new ZitadelFixedClock();
-            $signer = self::signer();
-            $sender = new ZitadelHttpSignatureSender($signer, 'agent-order', $clock);
-            $signed = $sender->prove(new ServerRequest('POST', 'https://api.test/a', [], str_repeat('x', (1 << 20) + 1)), new ZitadelAccessToken('t'), 'n');
-
-            self::assertRefused(self::checker($signer, $clock), self::server($signed), new ZitadelClaims([]), 'large body');
+        yield 'refuses a body over 1 MiB' => [static function (self $t): void {
+            $sender = new ZitadelHttpSignatureSender(self::signer(), 'agent-order', new ZitadelFixedClock());
+            $t->expectException(ZitadelProofInvalidException::class);
+            $sender->prove(new ServerRequest('POST', 'https://api.test/a', [], str_repeat('x', (1 << 20) + 1)), new ZitadelAccessToken('t'), 'n');
         }];
         yield 'needs a key' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);

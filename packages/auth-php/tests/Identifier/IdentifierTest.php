@@ -55,12 +55,12 @@ final class IdentifierTest extends TestCase
         yield 'keeps the slash as an audience' => [ZitadelResourceUrl::class, 'audience', 'https://API.example.com/x/'];
         foreach (['resource' => ZitadelResourceUrl::class, 'issuer' => ZitadelIssuer::class] as $kind => $class) {
             foreach (self::ADDRESSES as $address) {
-                yield "keeps the text of $address" => [$class, 'text', $address];
+                yield "$kind keeps the text of $address" => [$class, 'text', $address];
                 yield "$kind keeps the URI $address" => [$class, 'uri', $address];
             }
             $bad = $class === ZitadelIssuer::class ? [...self::BAD_ADDRESSES, 'https://example.com/?a=1'] : self::BAD_ADDRESSES;
             foreach ($bad as $address) {
-                yield "refuses $address" => [$class, 'refused', $address];
+                yield "$kind refuses $address" => [$class, 'refused', $address];
             }
         }
     }

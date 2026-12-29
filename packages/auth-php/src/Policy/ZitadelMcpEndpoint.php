@@ -32,6 +32,7 @@ use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelAudience;
@@ -146,6 +147,12 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         if (Binding::schemeChecker($proofs) !== null && !Binding::allowsBearer($proofs) && $anonymousListing) {
             throw new ZitadelConfigInvalidException('anonymousListing', 'must be off when every token needs a proof');
         }
+        foreach ($auth->options->consentOrigins as $origin) {
+            $uri = \Uri\Rfc3986\Uri::parse($origin);
+            if ($uri === null || $uri->getScheme() !== 'https' || self::originOf($uri) !== $origin) {
+                throw new ZitadelConfigInvalidException('consentOrigins', 'must be https origins');
+            }
+        }
         $this->resource = $auth->resource($resourceUrl, $audiences, scopes: $scopes, callers: $callers, verifier: $verifier, proofs: $proofs);
         $this->anonymousSessions = new AnonymousSessions($auth->services, $resourceUrl->value);
         $this->rules = new McpRules($registry);
@@ -165,11 +172,39 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
+        return $this->withScopes($this->served($request, $handler));
+    }
+
+    /**
+     * Every 401 says which scopes a new login can ask for. A refusal that names the scopes of its
+     * entry keeps them.
+     */
+    private function withScopes(ResponseInterface $response): ResponseInterface
+    {
+        $challenge = $response->getHeaderLine('WWW-Authenticate');
+        if ($response->getStatusCode() !== 401 || $challenge === '' || str_contains($challenge, 'scope="')) {
+            return $response;
+        }
+        $configured = array_map(static fn(ZitadelScope $s): string => $s->value, $this->scopes);
+        try {
+            $scopes = array_values(array_unique([...$configured, ...$this->rules->scopes()]));
+        } catch (ZitadelConfigInvalidException) {
+            $scopes = $configured;
+        }
+        if ($scopes === []) {
+            return $response;
+        }
+
+        return $response->withHeader('WWW-Authenticate', str_replace('resource_metadata=', 'scope="' . implode(' ', $scopes) . '", resource_metadata=', $challenge));
+    }
+
+    private function served(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
         if (!$this->hostAllowed($request)) {
             return $this->status(421);
         }
         // A page of another origin must not use the server (MCP transports, DNS rebinding).
-        if ($request->hasHeader('Origin') && !in_array(self::normalizedOrigin($request->getHeaderLine('Origin')), $this->origins, true)) {
+        if ($request->hasHeader('Origin') && !in_array(self::requestedOrigin($request->getHeaderLine('Origin')), $this->origins, true)) {
             return $this->status(403);
         }
         $origin = $request->getHeaderLine('Origin');
@@ -306,9 +341,10 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             $metas = [$entry['meta'], ...$entry['others'] ?? []];
             $rules = [];
             $mappings = [];
+            $mappedNames = [];
             try {
                 foreach ($metas as $meta) {
-                    $rule = isset($meta[ZitadelPolicy::KEY]) ? ZitadelPolicy::fromMeta($meta[ZitadelPolicy::KEY]) : null;
+                    $rule = array_key_exists(ZitadelPolicy::KEY, $meta) ? ZitadelPolicy::fromMeta($meta[ZitadelPolicy::KEY]) : null;
                     // A resource has no arguments that could name a team.
                     if ($entry['kind'] === 'resource' && $rule?->team?->argument !== null) {
                         throw new ZitadelConfigInvalidException(ZitadelPolicy::KEY, 'names an argument on a resource');
@@ -318,6 +354,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
                             $this->questions->check($meta[ZitadelPolicy::COAZ_KEY]);
                         }
                         $mappings[] = $meta;
+                        $mappedNames = [...$mappedNames, ...self::mappedNames($meta[ZitadelPolicy::COAZ_KEY])];
                     }
                     if ($rule !== null) {
                         $this->provable($rule);
@@ -370,7 +407,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
                         }
                     }
                 }
-                if (self::misspelled($name, $data, $entry['names'] ?? [], $rule)) {
+                if (self::misspelled($name, $data, [...$entry['names'] ?? [], ...$mappedNames], $rule)) {
                     return $this->status(400);
                 }
             }
@@ -521,15 +558,14 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             // Somebody else learns nothing: the answer is the one for an unknown session.
             // A session that was claimed has an owner, and one that a token opened has an opener.
             $holder = $owner ?? $cache->get($known . ':opener');
-            if ($holder !== null && ($token === null || $holder !== hash('sha256', $token->getPrincipal()))) {
+            $asked = $token === null ? null : hash('sha256', $token->getPrincipal());
+            if ($holder === null ? !$open : $holder !== $asked) {
                 return $this->status(404);
             }
             if ($token === null) {
-                $anonymous = $open;
-                if ($open) {
-                    $cache->put($known . ':open', '1', self::SESSION_LIFE);
-                    $this->anonymousSessions->used($known);
-                }
+                $anonymous = true;
+                $cache->put($known . ':open', '1', self::SESSION_LIFE);
+                $this->anonymousSessions->used($known);
             } else {
                 $caller = hash('sha256', $token->getPrincipal());
                 if ($open && $cache->addIfAbsent($known . ':claim', self::SESSION_LIFE)) {
@@ -605,7 +641,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
     {
         $parameters = array_filter(
             array_map(trim(...), explode(',', $request->getHeaderLine('Access-Control-Request-Headers'))),
-            static fn(string $name): bool => stripos($name, 'Mcp-Param-') === 0,
+            static fn(string $name): bool => preg_match('/^mcp-param-[!#$%&\'*+.^_`|~0-9a-z-]+$/iD', $name) === 1,
         );
 
         return implode(', ', [self::ALLOWED_HEADERS, ...$parameters]);
@@ -810,6 +846,26 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
      * @param array<array-key, mixed> $params
      * @param list<string> $names
      */
+    /**
+     * The names of the arguments that the expressions of a mapping read. A caller may not spell
+     * them in another letter case, so they are known names like the ones of the tool.
+     *
+     * @return list<string>
+     */
+    private static function mappedNames(mixed $mapping): array
+    {
+        $paths = preg_match_all('/arguments((?:\??\.\??[A-Za-z_]\w*|\[\s*\\\\?["\'][^"\'\\\\]*\\\\?["\']\s*\])+)/', (string) json_encode($mapping, JSON_UNESCAPED_SLASHES), $matches);
+
+        return $paths === false || $paths === 0 ? [] : array_values(array_unique(array_merge(...array_map(
+            static fn(string $path): array => preg_match_all('/[A-Za-z_]\w*/', $path, $names) > 0 ? $names[0] : [],
+            $matches[1],
+        ))));
+    }
+
+    /**
+     * @param array<array-key, mixed> $params
+     * @param list<string> $names
+     */
     private static function misspelled(string $method, array $params, array $names, ?ZitadelPolicy $rule): bool
     {
         if ($method !== 'tools/call' && $method !== 'prompts/get') {
@@ -981,7 +1037,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
      */
     private function filtered(ResponseInterface $response, ?ZitadelPrincipal $principal, string $method, mixed $id): ResponseInterface
     {
-        if (!array_key_exists($method, self::LISTS)) {
+        if (!array_key_exists($method, self::LISTS) || $response->getStatusCode() >= 400) {
             return $response;
         }
         $body = (string) $response->getBody();
@@ -998,11 +1054,6 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
                 }
                 $message = json_decode($json);
                 if (!$message instanceof \stdClass) {
-                    // An error page holds no entries.
-                    if ($response->getStatusCode() >= 400) {
-                        continue;
-                    }
-
                     return $this->error($id, -32603, 'permission_missing');
                 }
                 $this->filter($message, $principal, $method);
@@ -1022,9 +1073,16 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
     private function filter(\stdClass $message, ?ZitadelPrincipal $principal, string $method): void
     {
         [$member, $key, $kind, $call] = self::LISTS[$method];
-        $result = $message->result ?? null;
+        if (!property_exists($message, 'result')) {
+            if (is_string($message->method ?? null) || property_exists($message, 'error')) {
+                return;
+            }
+
+            throw new ZitadelServerUnavailableException('the server answered no list');
+        }
+        $result = $message->result;
         if (!$result instanceof \stdClass) {
-            return;
+            throw new ZitadelServerUnavailableException('the server answered no list');
         }
         // The list is made for one caller.
         if (isset($result->cacheScope)) {
@@ -1032,7 +1090,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         }
         $entries = $result->{$member} ?? null;
         if (!is_array($entries)) {
-            return;
+            throw new ZitadelServerUnavailableException('the server answered no list');
         }
         $result->{$member} = array_values(array_filter(
             $entries,
@@ -1074,7 +1132,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             return false;
         }
         try {
-            $rule = isset($meta[ZitadelPolicy::KEY]) ? ZitadelPolicy::fromMeta($meta[ZitadelPolicy::KEY]) : null;
+            $rule = array_key_exists(ZitadelPolicy::KEY, $meta) ? ZitadelPolicy::fromMeta($meta[ZitadelPolicy::KEY]) : null;
             // Only the list: the call is decided by the rule alone.
             if ($rule->visibleToEveryone ?? $this->visibleToEveryone) {
                 return true;
@@ -1115,7 +1173,13 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
 
     private static function normalizedOrigin(string $origin): string
     {
-        return (string) preg_replace(['#^(https://.+):443$#', '#^(http://.+):80$#'], '$1', rtrim(strtolower($origin), '/'));
+        return self::requestedOrigin(rtrim($origin, '/'));
+    }
+
+    /** An origin as a browser sends it, without its default port. Its trailing slash counts. */
+    private static function requestedOrigin(string $origin): string
+    {
+        return (string) preg_replace(['#^(https://.+):443$#', '#^(http://.+):80$#'], '$1', strtolower($origin));
     }
 
     /** @return array<string, string> the scopes that a challenge for a login names */

@@ -24,7 +24,7 @@ final readonly class ZitadelCookie
     public function toHeader(): string
     {
         return sprintf(
-            '%s=%s; Path=/%s; HttpOnly%s; SameSite=Lax',
+            '%s=%s; Path=/%s; HttpOnly; SameSite=Lax%s',
             $this->name,
             $this->value,
             $this->maxAge === null ? '' : '; Max-Age=' . max(0, $this->maxAge),

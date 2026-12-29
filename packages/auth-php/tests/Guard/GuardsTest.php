@@ -476,7 +476,7 @@ final class GuardsTest extends AuthTestCase
         $scope = Configurator::create()->withTracerProvider($provider)->activate();
         try {
             $guards = $this->auth()->guards;
-            $request = $this->ada()->request($this->factory, 'GET', '/');
+            $request = $this->ada()->request($this->factory, 'GET', '/')->withoutHeader('Authorization');
             $guard = $guards->all($guards->login(), $guards->role(new ZitadelRole('owner')));
             $handler = self::createStub(RequestHandlerInterface::class);
             new ZitadelGuardMiddleware($guard, $this->http())->process($request, $handler);
@@ -517,7 +517,7 @@ final class GuardsTest extends AuthTestCase
         $guards = $this->auth(new ZitadelAuthOptions(clock: $this->clock, decider: $decider))->guards;
         $permission = $subject instanceof ZitadelScope ? $guards->scope($subject) : $guards->can($subject, $object);
         $ada = $this->ada()->withScope(new ZitadelScope('orders:read'))->inTeam(new ZitadelTeamId('acme'));
-        $result = $guards->all($guards->login(), $permission)->decide($ada->request($this->factory, 'GET', '/'));
+        $result = $guards->all($guards->login(), $permission)->decide($ada->request($this->factory, 'GET', '/')->withoutHeader('Authorization'));
 
         self::assertSame($status, $result instanceof ZitadelRefuse ? $result->status : 299);
         if ($result instanceof ZitadelRefuse && $subject instanceof ZitadelScope) {
@@ -535,7 +535,7 @@ final class GuardsTest extends AuthTestCase
         $guards = $this->auth()->guards;
         $ada = $this->ada()->withRole(new ZitadelRole('admin'));
         $result = $guards->all($guards->login(), $guards->role(new ZitadelRole('admin')))
-            ->decide($ada->request($this->factory, 'GET', '/'));
+            ->decide($ada->request($this->factory, 'GET', '/')->withoutHeader('Authorization'));
 
         self::assertInstanceOf(ZitadelRefuse::class, $result);
         self::assertSame(403, $result->status);
@@ -548,7 +548,8 @@ final class GuardsTest extends AuthTestCase
 
     private function asAdmin(string $method = 'GET'): ServerRequestInterface
     {
-        return $this->ada()->inTeam(new ZitadelTeamId('acme'))->withRole(new ZitadelRole('admin'))->request($this->factory, $method, '/admin');
+        return $this->ada()->inTeam(new ZitadelTeamId('acme'))->withRole(new ZitadelRole('admin'))->request($this->factory, $method, '/admin')
+            ->withoutHeader('Authorization');
     }
 
     /** A login with two factors, ten seconds ago. */
@@ -857,7 +858,7 @@ final class GuardsTest extends AuthTestCase
     {
         [$auth, $resource, $request] = $this->mixed();
 
-        self::assertSame(302, self::answers($auth->guards->all($auth->guards->login(), $resource), $request));
+        self::assertInstanceOf(ZitadelRedirect::class, $auth->guards->all($auth->guards->login(), $resource)->decide($request));
     }
 
     public function testDoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller(): void

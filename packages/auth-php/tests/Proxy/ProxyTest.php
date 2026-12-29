@@ -164,7 +164,7 @@ final class ProxyTest extends AuthTestCase
     {
         $response = $this->pass('GET', self::PROBE, [self::SHARED => 'live']);
 
-        self::assertSame([self::OWN . '=live; Path=/; HttpOnly; Secure; SameSite=Lax'], $response->getHeader('Set-Cookie'));
+        self::assertSame([self::OWN . '=live; Path=/; HttpOnly; SameSite=Lax; Secure'], $response->getHeader('Set-Cookie'));
         self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
         self::assertStringContainsString('"user_id":"ada"', (string) $response->getBody());
         self::assertSame([], $this->pass('GET', self::PROBE, [self::SHARED => 'other'])->getHeader('Set-Cookie'));
@@ -182,7 +182,7 @@ final class ProxyTest extends AuthTestCase
 
     public function testSigningInOrOutRetiresTheSharedSession(): void
     {
-        $cleared = self::SHARED . '=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax';
+        $cleared = self::SHARED . '=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure';
         $this->override = static fn(RequestInterface $r): ?ResponseInterface => str_ends_with($r->getUri()->getPath(), '/exchange')
             ? new Response(200, ['Set-Cookie' => self::ISSUED]) : null;
         $in = $this->pass('POST', self::EXCHANGE, [self::SHARED => 'live']);
@@ -201,11 +201,11 @@ final class ProxyTest extends AuthTestCase
         ]);
         $response = $this->pass('POST', self::EXCHANGE);
 
-        self::assertSame([self::OWN . '=new; Path=/; Max-Age=5; HttpOnly; Secure; SameSite=Lax'], $response->getHeader('Set-Cookie'));
+        self::assertSame([self::OWN . '=new; Path=/; Max-Age=5; HttpOnly; SameSite=Lax; Secure'], $response->getHeader('Set-Cookie'));
         self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
         $this->override = static fn(): ResponseInterface => new Response(200, ['Set-Cookie' => self::ISSUED . '; Domain=x.test; Partitioned']);
         self::assertSame(
-            [self::OWN . '=new; Path=/; Partitioned; HttpOnly; Secure; SameSite=Lax'],
+            [self::OWN . '=new; Path=/; Partitioned; HttpOnly; SameSite=Lax; Secure'],
             $this->pass('POST', self::EXCHANGE)->getHeader('Set-Cookie'),
         );
         // The path is matched as the server reads it, so an escaped letter changes nothing.
