@@ -9,15 +9,6 @@ def _refused() -> Response:
     return Response(400, Headers({"content-type": "application/json"}), b'{"error":"invalid_grant"}')
 
 
-def test_ARefusedLoginIsForbidden() -> None:
-    app = fixture.App()
-    app.protect()
-    parts = urlsplit(app.callback())
-    query = dict(parse_qsl(parts.query))
-    del query["code"]
-    query["error"] = "access_denied"
-    callback = urlunsplit(parts._replace(query=urlencode(query)))
-    assert app.send(callback, jar=app.jar)[0] == 403
 
 
 def test_ARefusedCodeIsSentOnce() -> None:

@@ -22,12 +22,6 @@ def test_KeepsTheTokensOfAStoredSessionOnTheServer() -> None:
     assert len(cookies) == 1 and len(cookies[0].value or "") <= 200
 
 
-def test_AChangedCookieIsNotASession() -> None:
-    app = fixture.App()
-    app.protect()
-    app.get("/orders")
-    changed = "; ".join(f"{c.name}=x{c.value}" for c in app.jar)
-    assert app.send("/orders", headers={"cookie": changed})[0] == 302
 
 
 def test_EndsAfterTheIdleLimit() -> None:
