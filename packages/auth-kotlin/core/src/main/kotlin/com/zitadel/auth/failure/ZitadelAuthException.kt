@@ -8,7 +8,7 @@ import java.net.URI
  * needs consent keeps its link in [consentUrl] for the caller to offer, and the link is never in
  * the message.
  */
-class ZitadelAuthException
+open class ZitadelAuthException
 private constructor(
     private val code: ZitadelErrorCode,
     private val field: String?,

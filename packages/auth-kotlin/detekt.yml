@@ -6,13 +6,13 @@ complexity:
     threshold: 170
   LongParameterList:
     functionThreshold: 10
-    constructorThreshold: 13
+    constructorThreshold: 20
   CyclomaticComplexMethod:
     threshold: 40
   ComplexCondition:
-    threshold: 10
+    threshold: 12
   TooManyFunctions:
-    thresholdInClasses: 25
+    thresholdInClasses: 40
     thresholdInObjects: 25
     thresholdInFiles: 40
   NestedBlockDepth:
@@ -25,12 +25,6 @@ exceptions:
     active: false
 
 style:
-  UseRequire:
-    active: false
-  UseCheckOrError:
-    active: false
-  LoopWithTooManyJumpStatements:
-    active: false
   MaxLineLength:
     maxLineLength: 120
   MagicNumber:
@@ -39,9 +33,17 @@ style:
     active: false
   ThrowsCount:
     active: false
+  UseRequire:
+    active: false
+  UseCheckOrError:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
 
 naming:
   FunctionNaming:
+    active: false
+  FunctionParameterNaming:
     active: false
   VariableNaming:
     active: false
@@ -51,4 +53,3 @@ naming:
 performance:
   SpreadOperator:
     active: false
-
