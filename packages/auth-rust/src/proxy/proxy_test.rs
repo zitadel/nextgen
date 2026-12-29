@@ -213,7 +213,7 @@ async fn proxy_path_vectors() {
 }
 
 #[tokio::test]
-async fn another_issuer_is_refused_like_the_server_refuses_it() {
+async fn answers_as_zitadel_does() {
     let response = pinned()
         .call(Method::GET, "/__nextgen/oauth/abcd/token", &[])
         .await;
@@ -231,7 +231,7 @@ async fn another_issuer_is_refused_like_the_server_refuses_it() {
 }
 
 #[tokio::test]
-async fn the_metadata_outside_the_reserved_path_is_asked() {
+async fn asks_for_the_metadata_of_the_project() {
     let world = pinned();
     world
         .call(
@@ -280,7 +280,7 @@ async fn the_caller_cannot_name_the_user() {
 }
 
 #[test]
-fn a_redirect_of_the_headers_alone_is_moved() {
+fn moves_a_redirect_of_the_headers_alone() {
     let headers = ZitadelProxyHeaders {
         app_cookie: "__Host-app".to_owned(),
         shared_cookie: String::new(),
@@ -299,7 +299,7 @@ fn a_redirect_of_the_headers_alone_is_moved() {
 }
 
 #[tokio::test]
-async fn the_server_is_told_how_it_was_reached() {
+async fn replaces_what_the_caller_says() {
     let world = build(Setup {
         login_path: Some("/sign-in?lang=de"),
         ..Setup::default()
@@ -320,7 +320,7 @@ async fn the_server_is_told_how_it_was_reached() {
 }
 
 #[tokio::test]
-async fn the_login_path_is_slash_login_by_default() {
+async fn tells_zitadel_login() {
     let world = pinned();
     world.call(Method::GET, PROBE, &[]).await;
 
@@ -351,7 +351,7 @@ async fn without_a_fixed_address_the_request_names_it() {
 }
 
 #[tokio::test]
-async fn forwarded_for_vectors() {
+async fn sends_the_chain_each_vector() {
     for case in json_hosted()
         .pointer("/forwardedFor")
         .expect("a section")
@@ -439,7 +439,7 @@ async fn other_calls_do_not_get_the_secret() {
 }
 
 #[tokio::test]
-async fn the_authorization_of_the_caller_passes() {
+async fn keeps_it_on_the_exchange_and_the_token_path() {
     for target in [EXCHANGE, "/__nextgen/oauth/abc/token"] {
         let world = pinned();
         let headers = [
@@ -455,7 +455,7 @@ async fn the_authorization_of_the_caller_passes() {
 }
 
 #[tokio::test]
-async fn only_the_own_session_cookie_goes_up() {
+async fn passes_no_cookie_or_header_that_must_not_reach_zitadel() {
     let world = pinned();
     let cookies = format!(
         "{OWN}=tok; {SHARED}=planted; __Host-zitadel-session=lib; zitadel_session_x=1; app=1; __Host-_zsso=s"
@@ -490,7 +490,7 @@ async fn the_shared_cookie_goes_up_with_the_session_probe_only() {
 }
 
 #[tokio::test]
-async fn the_cookie_of_the_server_becomes_the_one_of_the_application() {
+async fn renames_it_and_keeps_it_out_of_caches() {
     let world = replying(|_| {
         let cookies = [
             (
@@ -513,7 +513,7 @@ async fn the_cookie_of_the_server_becomes_the_one_of_the_application() {
 }
 
 #[tokio::test]
-async fn an_answer_without_a_cookie_keeps_its_cache_control() {
+async fn leaves_the_answer_cacheable() {
     let world = replying(|_| answer(200, &[("cache-control", "public, max-age=60")], ""));
 
     let response = world.call(Method::GET, "/__nextgen/api/v1/x", &[]).await;
@@ -522,7 +522,7 @@ async fn an_answer_without_a_cookie_keeps_its_cache_control() {
 }
 
 #[tokio::test]
-async fn a_probed_shared_session_is_copied() {
+async fn copies_the_session_and_passes_the_answer_on() {
     let world = replying(|_| answer(200, &[], ANSWER));
     let shared = format!("{SHARED}=tok");
 
@@ -535,7 +535,7 @@ async fn a_probed_shared_session_is_copied() {
 }
 
 #[tokio::test]
-async fn a_probe_answer_that_is_too_large_is_not_kept() {
+async fn answers_502_and_copies_nothing() {
     let world = replying(|_| answer(200, &[], &"x".repeat((1 << 20) + 1)));
     let shared = format!("{SHARED}=tok");
 
@@ -606,7 +606,7 @@ async fn a_redirect_stays_on_the_application() {
 }
 
 #[tokio::test]
-async fn a_slow_server_is_cut_off() {
+async fn answers_502_after_the_time_limit() {
     let world = build(Setup {
         timeout: Duration::from_millis(10),
         delay: Duration::from_secs(5),
