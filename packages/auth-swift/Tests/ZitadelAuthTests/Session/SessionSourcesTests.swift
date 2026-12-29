@@ -6,7 +6,7 @@ import ZitadelAuthTestKit
 
 private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
 
-@Test private func CookieVectorPayloadsAndChunks() async throws {
+@Test private func holdsTheSharedClearFormAndChunks() async throws {
     let files: [(secret: String, payloads: [ZitadelJSON])] = [
         (
             "0123456789abcdef0123456789abcdef",
@@ -113,7 +113,7 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
     }
 }
 
-@Test private func CookieVectors() async throws {
+@Test private func opensTheSharedSessionCookie() async throws {
     let payload: ZitadelJSON = [
         "now": 1700000000,
         "sealed":
@@ -132,7 +132,7 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
     #expect(try session.accessToken().reveal() == "access-1")
 }
 
-@Test private func ResourceVectorSession() async throws {
+@Test private func keepsEachEntryOfAnotherLibrary() async throws {
     let sealer = try ZitadelSealer([try ZitadelSecret("0123456789abcdef0123456789abcdef")])
     let one: ZitadelJSON = [
         "sealed":
@@ -151,7 +151,7 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
     #expect(canonical(again["resources"]) == canonical(one["json"]?["resources"]))
 }
 
-@Test private func CookieNameVectors() async throws {
+@Test private func namesTheCookiesOf() async throws {
     let entries: [ZitadelJSON] = [
         ["project": "abc", "secure": true, "name": "__Host-zitadel_session_abc", "shared": "__Host-zitadel_session"],
         ["project": "abc", "secure": false, "name": "zitadel_session_abc", "shared": "zitadel_session"],
@@ -170,7 +170,7 @@ private let lifetime = ZitadelLifetime(idleSeconds: 3600, maxSeconds: 86_400)
     }
 }
 
-@Test private func ProbeVectors() async throws {
+@Test private func judges() async throws {
     let probes: [ZitadelJSON] = [
         [
             "name": "live",
@@ -308,7 +308,7 @@ private struct DownStore: ZitadelUserSessionStore {
 }
 
 @Suite private struct CookieEnds {
-    @Test(arguments: [600.0, 3600.0]) func endsAfterTimeWithoutUse(_ seconds: Double) async throws {
+    @Test("ends after %s seconds without use", arguments: [600.0, 3600.0]) func endsAfterTimeWithoutUse(_ seconds: Double) async throws {
         let (clock, source) = cookieSource()
         let cookies = try await source.save(try user(clock))
         clock.advance(seconds)
@@ -405,7 +405,7 @@ private struct DownStore: ZitadelUserSessionStore {
         }
     }
 
-    @Test func dropsTheOldestRecordWhenTheTotalIsReached() async throws {
+    @Test func dropsTheOldestRecordOverallWhenTheStoreIsFull() async throws {
         let store = ZitadelMemoryStore()
         let far = Date(timeIntervalSince1970: 4_000_000_000)
         for index in 0..<100_000 {
@@ -464,7 +464,7 @@ private func open(_ source: ZitadelHostedSession, _ cookie: String) async throws
     try await ZitadelSessions(source: source).open(sending(cookie))
 }
 
-@Test private func AHostedSessionNamesItsUser() async throws {
+@Test private func readsTheIdentityOfTheUser() async throws {
     let opened = try await open(try hosted().source, "\(own)=tok")
     let session = try #require(opened.session)
     #expect(opened.cookies.isEmpty)
@@ -475,13 +475,13 @@ private func open(_ source: ZitadelHostedSession, _ cookie: String) async throws
     #expect(try session.accessToken().reveal() == "tok")
 }
 
-@Test private func AServerThatIsNotReachedDecidesNothing() async throws {
+@Test private func failsWithoutACookieToSet() async throws {
     struct Down: Error {}
     let source = try named("abc", ZitadelClosureHttpClient { _ in throw Down() })
     #expect(await refusal { _ = try await open(source, "\(own)=tok") } == .serverUnavailable)
 }
 
-@Test private func ASessionOfAnotherProjectIsAskedOnce() async throws {
+@Test private func remembersTheAnswerInEveryCopy() async throws {
     let (source, calls) = try hosted(403, #"{"code":"sess.project_mismatch"}"#)
     let copy = source.forServer("https://zitadel.example.com", insecure: false)
     for one in [source, copy, source] {
@@ -511,20 +511,20 @@ private func open(_ source: ZitadelHostedSession, _ cookie: String) async throws
     }
 }
 
-@Test private func OnlyARefusedSharedCookieIsCleared() async throws {
+@Test private func clearsADeadCookieOfTheServer() async throws {
     let opened = try await open(try hosted(401).source, "\(shared)=dead")
     #expect(opened.cookies == ["\(shared)=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"])
 }
 
 @Suite private struct TheCookieNameFollowsTheRequest {
-    @Test(arguments: [
-        ("http://localhost:3000/", "", false, "zitadel_session_abc"),
-        ("http://app.example.com/", "", false, own),
-        ("http://localhost:3000/", "https", false, "zitadel_session_abc"),
-        ("http://localhost:3000/", "https", true, own),
-        ("http://127.0.0.2:3000/", "", false, "zitadel_session_abc"),
+    @Test("names the cookie for %s", arguments: [
+        ("loopback http", "http://localhost:3000/", "", false, "zitadel_session_abc"),
+        ("a public host", "http://app.example.com/", "", false, own),
+        ("a header that is not trusted", "http://localhost:3000/", "https", false, "zitadel_session_abc"),
+        ("a trusted header", "http://localhost:3000/", "https", true, own),
+        ("another loopback address", "http://127.0.0.2:3000/", "", false, "zitadel_session_abc"),
     ])
-    func namesTheCookie(_ url: String, _ proto: String, _ trust: Bool, _ want: String) throws {
+    func namesTheCookie(_ name: String,_ url: String, _ proto: String, _ trust: Bool, _ want: String) throws {
         let source = try hosted(perRequestOrigin: true, trust: trust).source
         let headers = proto.isEmpty ? [] : [("x-forwarded-proto", proto)]
         #expect(source.cookies(sending("", url: url, headers: headers)).own == want)
@@ -551,12 +551,13 @@ private func open(_ source: ZitadelHostedSession, _ cookie: String) async throws
 
 private let jwt = "eyJhbGciOiJSUzI1NiJ9.e30.sig"
 
-@Test(arguments: [
-    (200, live, "other", 2), (401, "{}", "other", 2), (403, #"{"code":"sess.project_mismatch"}"#, "other", 1),
-    (500, "{}", "other", 1), (401, "{}", jwt, 1),
+@Test("handles %s", arguments: [
+    ("this project", 200, live, "other", 2), ("a dead one", 401, "{}", "other", 2),
+    ("another project", 403, #"{"code":"sess.project_mismatch"}"#, "other", 1),
+    ("no verdict", 500, "{}", "other", 1), ("a JWT", 401, "{}", jwt, 1),
 ])
-private func SignOutRetiresTheSharedSessionOfTheProject(
-    _ status: Int, _ body: String, _ token: String, _ cleared: Int
+private func handles(
+    _ name: String, _ status: Int, _ body: String, _ token: String, _ cleared: Int
 ) async throws {
     let source = try hosted(status, body).source
     let cookies = try await source.signOut(sending("\(own)=tok; \(shared)=\(token)"))

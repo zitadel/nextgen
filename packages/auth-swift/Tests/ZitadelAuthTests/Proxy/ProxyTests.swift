@@ -60,7 +60,7 @@ private struct World {
 }
 
 @Suite private struct ProxyPathVectors {
-    @Test(arguments: [
+    @Test("passes %s on", arguments: [
         Vector(id: "/__nextgen/api/v1/projects/abc/sessions/me", value: "/__nextgen/api/v1/projects/abc/sessions/me"),
         Vector(id: "/__nextgen/idp/google/callback", value: "/__nextgen/idp/google/callback"),
         Vector(id: "/__nextgen/oauth/abc", value: "/__nextgen/oauth/abc"),
@@ -84,7 +84,7 @@ private struct World {
         #expect(world.log.all.count == 1)
     }
 
-    @Test(arguments: [
+    @Test("answers %s with 404 and calls nothing", arguments: [
         Vector(id: "/__nextgen/oauth", value: "/__nextgen/oauth"),
         Vector(id: "/__nextgen/oauth/abcd", value: "/__nextgen/oauth/abcd"),
         Vector(id: "/__nextgen/oauth/abcd/token", value: "/__nextgen/oauth/abcd/token"),
@@ -118,13 +118,13 @@ private struct World {
         #expect(world.log.all.isEmpty)
     }
 
-    @Test(arguments: ["/other", "/__nextgen", "/__nextgen/api%2fv1/x", "/__nextgen/api/v1/%zz"])
+    @Test("answers %s with 404", arguments: ["/other", "/__nextgen", "/__nextgen/api%2fv1/x", "/__nextgen/api/v1/%zz"])
     func answers404(_ path: String) async throws {
         #expect(try await World().call("GET", path).status == 404)
     }
 }
 
-@Test private func AnotherIssuerIsRefusedLikeTheServerRefusesIt() async throws {
+@Test private func answersAsZitadelDoes() async throws {
     let response = try await World().call("GET", "/__nextgen/oauth/abcd/token")
     #expect(response.headers["cache-control"] == "no-store")
     let body = try ZitadelJSON.parse(response.body)
@@ -132,14 +132,14 @@ private struct World {
     #expect(body["error_description"]?.string == "no authorization server at this issuer")
 }
 
-@Test private func TheMetadataOutsideTheReservedPathIsAsked() async throws {
+@Test private func asksForTheMetadataOfTheProject() async throws {
     let world = try World()
     await world.call("GET", "/.well-known/oauth-authorization-server/__nextgen/oauth/abc")
     let asked = try #require(world.log.all.first?.address)
     #expect(asked.path == "/.well-known/oauth-authorization-server/oauth/abc")
 }
 
-@Test private func TheServerIsToldHowItWasReached() async throws {
+@Test private func replacesWhatTheCallerSays() async throws {
     let world = try World(loginPath: "/sign-in?lang=de")
     await world.call(
         "GET", probe,
@@ -153,20 +153,22 @@ private struct World {
     #expect(world.sent("x-forwarded-host") == "app.example.com" && world.sent("x-forwarded-proto") == "https")
 }
 
-@Test private func TheLoginPathIsSlashLoginByDefault() async throws {
+@Test private func tellsZitadelLogin() async throws {
     let world = try World()
     await world.call("GET", probe)
     #expect(world.sent("x-zitadel-login-path") == "/login")
 }
 
-@Test(arguments: [(false, "app.internal", "http"), (true, "app.example.com", "https")])
-private func WithoutAFixedAddressTheRequestNamesIt(_ trust: Bool, _ host: String, _ proto: String) async throws {
+@Test("reads headers that are %s", arguments: [
+    ("not trusted", false, "app.internal", "http"), ("trusted", true, "app.example.com", "https"),
+])
+private func readsHeadersThatAre(_ name: String, _ trust: Bool, _ host: String, _ proto: String) async throws {
     let world = try World(app: nil, trust: trust)
     await world.call("GET", probe, ["x-forwarded-host": "app.example.com", "x-forwarded-proto": "https"])
     #expect(world.sent("x-forwarded-host") == host && world.sent("x-forwarded-proto") == proto)
 }
 
-@Test(arguments: [
+@Test("sends the chain: $name", arguments: [
     Vector(
         id: "not trusted",
         value: [
@@ -192,7 +194,7 @@ private func WithoutAFixedAddressTheRequestNamesIt(_ trust: Bool, _ host: String
             "forwarded": "192.0.2.1",
         ]),
 ])
-private func ForwardedForVectors(_ one: Vector) async throws {
+private func sendsTheChain(_ one: Vector) async throws {
     let world = try World(trust: one["trust"]?.bool ?? false, peer: one["peer"]?.string)
     var headers = ZitadelHeaders()
     if let sent = one["sent"]?.string, !sent.isEmpty { headers.set("x-forwarded-for", sent) }
@@ -228,14 +230,14 @@ private func OtherCallsDoNotGetTheSecret(_ method: String, _ path: String, _ nam
     #expect(world.log.all.count == 1 && world.sent("authorization") == nil)
 }
 
-@Test(arguments: [exchange, "/__nextgen/oauth/abc/token"])
+@Test("keeps it on %s", arguments: [exchange, "/__nextgen/oauth/abc/token"])
 private func TheAuthorizationOfTheCallerPasses(_ path: String) async throws {
     let world = try World()
     await world.call("POST", path, ["authorization": "Bearer mine", "proxy-authorization": "Basic eA=="])
     #expect(world.sent("authorization") == "Bearer mine" && world.sent("proxy-authorization") == nil)
 }
 
-@Test private func OnlyTheOwnSessionCookieGoesUp() async throws {
+@Test private func passesNoCookieOrHeaderThatMustNotReachZitadel() async throws {
     let world = try World()
     await world.call(
         "POST", exchange,
@@ -248,7 +250,7 @@ private func TheAuthorizationOfTheCallerPasses(_ path: String) async throws {
     #expect(world.sent("cookie") == "__Host-_zsso=s; \(shared)=tok")
 }
 
-@Test(arguments: [
+@Test("handles %s", arguments: [
     (probe, "__Host-zitadel_session=console" as String?), ("/__nextgen/api/v1/projects/abc/users/me", nil),
 ])
 private func TheSharedCookieGoesUpWithTheSessionProbeOnly(_ path: String, _ want: String?) async throws {
@@ -257,7 +259,7 @@ private func TheSharedCookieGoesUpWithTheSessionProbeOnly(_ path: String, _ want
     #expect(world.sent("cookie") == want)
 }
 
-@Test private func TheCookieOfTheServerBecomesTheOneOfTheApplication() async throws {
+@Test private func renamesItAndKeepsItOutOfCaches() async throws {
     let world = try World { _ in
         ZitadelHttpResponse(
             status: 200,
@@ -271,7 +273,7 @@ private func TheSharedCookieGoesUpWithTheSessionProbeOnly(_ path: String, _ want
     #expect(response.headers["cache-control"] == "private, no-store")
 }
 
-@Test private func AnAnswerWithoutACookieKeepsItsCacheControl() async throws {
+@Test private func leavesTheAnswerCacheable() async throws {
     let world = try World { _ in
         ZitadelHttpResponse(status: 200, headers: ["cache-control": "public, max-age=60"], body: Data("x".utf8))
     }
@@ -279,14 +281,14 @@ private func TheSharedCookieGoesUpWithTheSessionProbeOnly(_ path: String, _ want
     #expect(response.headers["cache-control"] == "public, max-age=60")
 }
 
-@Test private func AProbeAnswerThatIsTooLargeIsNotKept() async throws {
+@Test private func answers502AndCopiesNothing() async throws {
     let world = try World { _ in ZitadelHttpResponse(status: 200, body: Data(count: (1 << 20) + 1)) }
     let response = await world.call("GET", probe, ["cookie": "\(shared)=tok"])
     #expect(response.status == 502)
     #expect(response.headers.values("set-cookie").isEmpty)
 }
 
-@Test private func AProbedSharedSessionIsCopied() async throws {
+@Test private func copiesTheSessionAndPassesTheAnswerOn() async throws {
     let world = try World { _ in ZitadelHttpResponse(status: 200, body: Data(session.utf8)) }
     let response = await world.call("GET", probe, ["cookie": "\(shared)=tok"])
     let cookie = try #require(response.headers.values("set-cookie").first)
@@ -295,11 +297,12 @@ private func TheSharedCookieGoesUpWithTheSessionProbeOnly(_ path: String, _ want
     #expect(response.text == session)
 }
 
-@Test(arguments: [
-    ("POST", exchange, "abc", true, false), ("DELETE", probe, "abc", true, true),
-    ("DELETE", probe, "abcd", false, false),
+@Test("handles %s", arguments: [
+    ("sign in", "POST", exchange, "abc", true, false), ("sign out", "DELETE", probe, "abc", true, true),
+    ("sign out of another project", "DELETE", probe, "abcd", false, false),
 ])
 private func SigningInOrOutRetiresTheSharedSession(
+    _ name: String,
     _ method: String, _ path: String, _ project: String, _ cleared: Bool, _ revoked: Bool
 ) async throws {
     let world = try World { request in
@@ -317,7 +320,7 @@ private func SigningInOrOutRetiresTheSharedSession(
 }
 
 @Suite private struct ARedirectStaysOnTheApplication {
-    @Test(arguments: [
+    @Test("moves the redirect %j", arguments: [
         ("https://evil.example.com//x?a=1", "/x?a=1" as String?),
         ("next?flow=1", "/__nextgen/idp/google/next?flow=1"), ("javascript:alert(1)", nil), ("", nil),
     ])

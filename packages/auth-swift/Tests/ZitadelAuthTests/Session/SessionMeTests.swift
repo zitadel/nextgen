@@ -78,7 +78,7 @@ private func read(_ me: ZitadelMe, _ name: String) async throws -> ZitadelJSON? 
         #expect(meReads.count == 10)
     }
 
-    @Test(arguments: meReads) func readsIt(_ one: Read) async throws {
+    @Test("reads %s", arguments: meReads) func readsOne(_ one: Read) async throws {
         let server = Server()
         let me = try await reads(server)
         let answer = try await read(me, one.name)
@@ -87,15 +87,15 @@ private func read(_ me: ZitadelMe, _ name: String) async throws -> ZitadelJSON? 
     }
 }
 
-@Test private func MeSendsTheQueryAndTheNamedProject() async throws {
+@Test private func namesTheOtherProjectInThePath() async throws {
     let server = Server()
     let me = try await reads(server)
     _ = try await me.sessions([("limit", "2"), ("project_id", "other")])
     #expect(server.calls.first?.contains("GET /api/v1/projects/other/users/me/sessions?limit=2 ") == true)
 }
 
-@Test(arguments: [(401, ZitadelErrorCode.serverRefused), (502, .serverUnavailable)])
-private func MeFailsWhenTheServerRefuses(_ status: Int, _ want: ZitadelErrorCode) async throws {
+@Test("maps %i to %s", arguments: [(401, ZitadelErrorCode.serverRefused), (502, .serverUnavailable)])
+private func mapsTo(_ status: Int, _ want: ZitadelErrorCode) async throws {
     let server = Server()
     let me = try await reads(server)
     server.status = status
@@ -107,6 +107,6 @@ private func MeFailsWhenTheServerRefuses(_ status: Int, _ want: ZitadelErrorCode
     }
 }
 
-@Test private func MeNeedsASession() throws {
+@Test private func hasNoReadsWithoutOne() throws {
     #expect(try source(Server()).me(nil) == nil)
 }

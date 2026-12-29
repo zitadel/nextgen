@@ -135,7 +135,7 @@ private func code(_ work: () throws -> Void) -> ZitadelErrorCode? {
     }
 }
 
-@Test private func RefusedRenewalEndsAStoredSession() async throws {
+@Test private func endsAStoredSessionAfterARefusal() async throws {
     let opened = try await openSessions(stored: true)
     refuse(opened.issuer)
     await #expect {
@@ -146,7 +146,7 @@ private func code(_ work: () throws -> Void) -> ZitadelErrorCode? {
 }
 
 @Suite private struct RefusedRenewalKeepsTheCookie {
-    @Test(arguments: [(20.0, ZitadelErrorCode.tryAgain), (90.0, .loginRequired), (120.0, .loginRequired)])
+    @Test("never deletes the cookie after a refusal, %s s later gives %s", arguments: [(20.0, ZitadelErrorCode.tryAgain), (90.0, .loginRequired), (120.0, .loginRequired)])
     func neverDeletesTheCookieAfterARefusal(_ seconds: Double, _ want: ZitadelErrorCode) async throws {
         let opened = try await openSessions()
         refuse(opened.issuer)
@@ -168,7 +168,7 @@ private func code(_ work: () throws -> Void) -> ZitadelErrorCode? {
     }
 }
 
-@Test private func SwitchTeam() async throws {
+@Test private func switchesOnlyToTheActiveTeamWithoutANewLogin() async throws {
     let sessions = try await openSessions().sessions
     let session = try zitadelFakeUserSession(team: "a")
     #expect(try sessions.switchTeam(session, to: try ZitadelTeamId("a")).id == session.id)
@@ -176,7 +176,7 @@ private func code(_ work: () throws -> Void) -> ZitadelErrorCode? {
     #expect(code { _ = try sessions.switchTeam(session, to: other) } == .loginRequired)
 }
 
-@Test private func TheGrantedScopesOfASessionAreThoseOfItsPrincipal() throws {
+@Test private func givesThePrincipalTheGrantedScopes() throws {
     var session = try zitadelFakeUserSession()
     session.tokens.scopes = [try ZitadelScope("orders:read")]
     let principal = try session.principal(ZitadelV4Dialect())

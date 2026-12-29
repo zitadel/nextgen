@@ -3,18 +3,20 @@ import Testing
 
 @testable import ZitadelAuth
 
-@Test(arguments: [
-    #"{"a":1,"a":2}"#,
-    #"{"method":"x","Method":"y"}"#,
-    #"{"params":{"NAME":"x"}}"#,
-    #"{"params":{"arguments":{"Name":"a","name":"b"}}}"#,
-    #"{"params":{"arguments":{"\u017fize":1}}}"#,
-    #"{"params":{"Arguments":{}}}"#,
-    String(repeating: "[", count: 65) + String(repeating: "]", count: 65),
-    "{",
-])
-private func ParseAgreesWithTheServer(_ text: String) {
-    #expect(throws: (any Error).self) { try zitadelParseStrict(text) }
+@Suite private struct ParseAgreesWithTheServer {
+    @Test("refuses %s", arguments: [
+        #"{"a":1,"a":2}"#,
+        #"{"method":"x","Method":"y"}"#,
+        #"{"params":{"NAME":"x"}}"#,
+        #"{"params":{"arguments":{"Name":"a","name":"b"}}}"#,
+        #"{"params":{"arguments":{"\u017fize":1}}}"#,
+        #"{"params":{"Arguments":{}}}"#,
+        String(repeating: "[", count: 65) + String(repeating: "]", count: 65),
+        "{",
+    ])
+    func refuses(_ text: String) {
+        #expect(throws: (any Error).self) { try zitadelParseStrict(text) }
+    }
 }
 
 @Suite private struct Parse {
@@ -24,7 +26,7 @@ private func ParseAgreesWithTheServer(_ text: String) {
         #expect(canonical(try zitadelParseStrict(body)) == canonical(try ZitadelJSON.parse(body)))
     }
 
-    @Test(arguments: [
+    @Test("refuses %j", arguments: [
         #"[{"method":"ping"}]"#,
         #"{"method":"ping","method":"tools/call"}"#,
         #"{"method":"ping","Method":"tools/call"}"#,
@@ -39,19 +41,22 @@ private func ParseAgreesWithTheServer(_ text: String) {
         #expect(throws: (any Error).self) { try zitadelParseStrict(bad) }
     }
 
-    @Test(arguments: [
+    @Test("refuses the argument number %s", arguments: [
         "9007199254740993", "9007199254740993.0", "1.00000000000000001", "1e-400", "1.5e-9223372036854775808",
-        "1.0000000000000001", "0.1000000000000000000001", "1.5000000000000001e0",
     ])
-    func refusesANumberThatLosesDigits(_ number: String) {
+    func refusesTheArgumentNumber(_ number: String) {
         #expect(throws: (any Error).self) {
             try zitadelParseStrict(#"{"params":{"arguments":{"n":\#(number)}}}"#)
         }
     }
 
-    @Test func keepsExactNumbers() throws {
-        let body = #"{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"#
-        #expect(canonical(try zitadelParseStrict(body)) == canonical(try ZitadelJSON.parse(body)))
+    @Test("refuses the fraction that loses digits %s", arguments: [
+        "1.0000000000000001", "0.1000000000000000000001", "1.5000000000000001e0",
+    ])
+    func refusesTheFractionThatLosesDigits(_ number: String) {
+        #expect(throws: (any Error).self) {
+            try zitadelParseStrict(#"{"params":{"arguments":{"n":\#(number)}}}"#)
+        }
     }
 
     @Test func refusesANumberThatLosesDigitsOutsideTheArguments() {
@@ -62,6 +67,11 @@ private func ParseAgreesWithTheServer(_ text: String) {
         #expect(throws: (any Error).self) {
             try zitadelParseStrict(#"{"method":"tasks/get","params":{"taskId":1}}"#)
         }
+    }
+
+    @Test func keepsExactArgumentNumbers() throws {
+        let body = #"{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"#
+        #expect(canonical(try zitadelParseStrict(body)) == canonical(try ZitadelJSON.parse(body)))
     }
 
     @Test func refusesAStringThatNeverEnds() {
