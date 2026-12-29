@@ -113,6 +113,17 @@ private func refusal(_ http: any ZitadelHttpClient, _ issuer: String = "https://
     }
 }
 
+private let documentRefusals: [(String, String)] = [
+    (#"{"issuer":"https://id.example.com/"}"#, "config_invalid"),
+    (#"{"issuer":"https://id.example.com","token_endpoint":"http://evil.example"}"#, "server_refused"),
+    (#""nope""#, "server_refused"),
+]
+
+private let hostHttpCases: [(String, Bool)] = [
+    ("http://localhost/", true), ("http://127.0.0.1/", true), ("http://[::1]/", true),
+    ("http://127.0.0.2/", false), ("http://app.localhost/", false),
+]
+
 @Suite private struct ParseRefusals {
     private func parse(_ text: String, _ issuer: String = issuerURL) throws -> ZitadelServerMetadata {
         try ZitadelServerMetadata.parse(try ZitadelJSON.parse(text), issuer: issuer)
@@ -138,20 +149,22 @@ private func refusal(_ http: any ZitadelHttpClient, _ issuer: String = "https://
         #expect(await errorCode { _ = try parse(text, "i") } == code)
     }
 
-    @Test(arguments: [
-        ("http://localhost:1", true), ("http://a.example", false), ("http://localhost/", true),
-        ("http://127.0.0.1/", true), ("http://[::1]/", true), ("http://127.0.0.2/", false),
-        ("http://app.localhost/", false),
-    ])
-    func allowsHttpOnlyOnLoopback(_ url: String, _ accepted: Bool) {
+    @Test func refusesAnotherIssuerAndAMissingTokenAddress() async throws {
+        #expect(await errorCode { _ = try parse(#"{"issuer":"x"}"#, "i") } == "issuer_mismatch")
+        #expect(await errorCode { _ = try parse(#"{"issuer":"i"}"#, "i") } == "server_refused")
+    }
+
+    @Test func allowsHttpOnlyOnLoopback() {
+        #expect(isSecureURL("http://localhost:1"))
+        #expect(!isSecureURL("http://a.example"))
+    }
+
+    @Test(arguments: hostHttpCases)
+    func takesHttpOnHost(_ url: String, _ accepted: Bool) {
         #expect(isSecureURL(url) == accepted)
     }
 
-    @Test(arguments: [
-        (#"{"issuer":"https://id.example.com/"}"#, "config_invalid"),
-        (#"{"issuer":"https://id.example.com","token_endpoint":"http://evil.example"}"#, "server_refused"),
-        (#""nope""#, "server_refused"),
-    ])
+    @Test(arguments: documentRefusals)
     func refusesTheDocument(_ text: String, _ code: String) async {
         #expect(await errorCode { _ = try parse(text) } == code)
     }
@@ -175,8 +188,10 @@ private func refusal(_ http: any ZitadelHttpClient, _ issuer: String = "https://
     }
 }
 
+private let outageStatuses: [(Int, String)] = [(500, "server_unavailable"), (404, "server_refused")]
+
 @Suite private struct AServerThatIsDownIsNotARefusal {
-    @Test(arguments: [(500, "server_unavailable"), (404, "server_refused")])
+    @Test(arguments: outageStatuses)
     func mapsTheStatus(_ code: Int, _ expected: String) async {
         #expect(await refusal(ZitadelClosureHttpClient { _ in status(code) }) == expected)
     }
@@ -237,7 +252,7 @@ private struct Found {
 
 @Suite private struct OldCopy {
     @Test(arguments: [503, 429, 0])
-    func isUsedAndTheServerAskedAgainAfterThirtySeconds(_ code: Int) async throws {
+    func isUsedOnAndTheServerIsAskedAgainAfter30Seconds(_ code: Int) async throws {
         let found = try await Found.expired()
         await found.server.answer {
             if code == 0 { throw Offline() }
@@ -269,12 +284,7 @@ private struct Found {
         #expect(await found.server.requests == 2)
     }
 
-    @Test(arguments: [
-        (200, #"{"issuer":"x"}"#, "issuer_mismatch"),
-        (200, #"{"issuer":"https://id.example.com"}"#, "server_refused"),
-        (200, "<html>", "server_unavailable"),
-        (404, "", "server_refused"),
-    ])
+    @Test(arguments: invalidAnswers)
     func isDroppedOnAnInvalidAnswer(_ answer: Int, _ body: String, _ expected: String) async throws {
         let found = try await Found.expired()
         await found.server.answer { ZitadelHttpResponse(status: answer, body: Data(body.utf8)) }
@@ -283,15 +293,26 @@ private struct Found {
         #expect(await found.code() == "server_unavailable")
     }
 
-    @Test func isNotUsedAfterADayOrFoundAtTheFirstLoad() async throws {
+    @Test func isNotUsedAfter24Hours() async throws {
         let late = try await Found.expired()
         late.clock.advance(86_400 - 3601)
-        for found in [late, Found()] {
-            await found.server.answer { status(503) }
-            #expect(await found.code() == "server_unavailable")
-        }
+        await late.server.answer { status(503) }
+        #expect(await late.code() == "server_unavailable")
+    }
+
+    @Test func isAbsentAtTheFirstLoadSoTheFailureIsAnError() async throws {
+        let found = Found()
+        await found.server.answer { status(503) }
+        #expect(await found.code() == "server_unavailable")
     }
 }
+
+private let invalidAnswers: [(Int, String, String)] = [
+    (200, #"{"issuer":"x"}"#, "issuer_mismatch"),
+    (200, #"{"issuer":"https://id.example.com"}"#, "server_refused"),
+    (200, "<html>", "server_unavailable"),
+    (404, "", "server_refused"),
+]
 
 private struct FailingCache: ZitadelCache {
     func get(_ key: String) async throws -> String? { throw Offline() }
@@ -302,7 +323,7 @@ private struct FailingCache: ZitadelCache {
     }
 }
 
-@Test private func aFailingCacheCountsAsEmptyAndTakesNothing() async throws {
+@Test private func countsAsEmptyAndTakesNothing() async throws {
     let server = Server()
     let http = ZitadelClosureHttpClient { _ in try await server.send() }
     let discovery = ZitadelDiscovery(ZitadelServices(http: http, cache: FailingCache()))
@@ -312,7 +333,7 @@ private struct FailingCache: ZitadelCache {
 }
 
 @Test(arguments: ["not JSON", #"{"until":9999999999,"document":{"issuer":"x"}}"#])
-private func anUnreadableCacheEntryIsReadAgain(_ entry: String) async throws {
+private func isReadAgainFromTheServer(_ entry: String) async throws {
     let server = Server()
     let clock = ZitadelFixedClock()
     let cache = try ZitadelMemoryCache(clock: clock)
