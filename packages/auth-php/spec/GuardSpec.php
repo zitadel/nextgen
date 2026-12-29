@@ -120,9 +120,11 @@ it('starts no login at an API guard', function (): void {
 
 it('refuses a service where only users may call', function (): void {
     $app = SpecFixture::start();
-    $app->protect('/api', $app->auth->resource(new ZitadelResourceUrl(SpecFixture::API)));
+    $app->visit('/orders');
+    $token = $app->session()->accessToken()->reveal();
+    $app->protect('/api', $app->auth->resource(new ZitadelResourceUrl(SpecFixture::API), callers: [ZitadelPrincipalKind::User], verifier: $app->auth->verifiers->remote()));
 
-    $response = $app->send('GET', '/api', ['Authorization' => 'Bearer ' . $app->token()]);
+    $response = $app->send('GET', '/api', ['Authorization' => 'Bearer ' . $token]);
 
     expect($response->getStatusCode())->toBe(403);
 });

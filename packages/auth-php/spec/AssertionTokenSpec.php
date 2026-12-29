@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use Nyholm\Psr7\Response;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
@@ -56,6 +60,19 @@ it('passes on the refusal of the server', function (): void {
     }
     $signer = new ZitadelKeyFileSigner(zitadelKeyFile(['type' => 'serviceaccount', 'userId' => 'robot', 'key' => $pem]));
 
-    expect(fn() => $app->auth->tokens->assertion($signer->subject(), $signer, [new ZitadelScope('openid')])->token())
-        ->toThrow(fn(\Throwable $exception) => expect($exception)->toBeInstanceOf(ZitadelServerRefusedException::class)->and($exception)->toHaveProperty('serverError', 'invalid_grant'));
+    $app->router->paths['/zitadel/token'] = new readonly class implements RequestHandlerInterface {
+        public function handle(ServerRequestInterface $request): ResponseInterface
+        {
+            return new Response(400, ['Content-Type' => 'application/json'], '{"error":"invalid_grant"}');
+        }
+    };
+
+    $error = null;
+    try {
+        $app->auth->tokens->assertion($signer->subject(), $signer, [new ZitadelScope('openid')])->token();
+    } catch (ZitadelServerRefusedException $exception) {
+        $error = $exception->serverError;
+    }
+
+    expect($error)->toBe('invalid_grant');
 });

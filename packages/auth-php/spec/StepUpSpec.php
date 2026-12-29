@@ -26,9 +26,10 @@ it('lets a login with two factors pass', function (): void {
 });
 
 it('lets a fresh enough login in', function (): void {
-    $app = zitadelStrongRoute('zitadel', new ZitadelAssurance(maxAge: new \DateInterval('PT10M')));
+    $app = SpecFixture::start('zitadel');
+    $app->protect('/transfer', $app->auth->guards->stepUp(new ZitadelAssurance(maxAge: new \DateInterval('PT10M'))));
 
-    $response = $app->get('/transfer');
+    $response = $app->visit('/transfer');
 
     expect($response->getStatusCode())->toBe(200);
 });
