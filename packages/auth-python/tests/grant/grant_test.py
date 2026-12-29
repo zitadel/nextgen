@@ -173,7 +173,9 @@ def test_SendsTheClientIDTheGrantAndTheScopes() -> None:
 
 def test_IgnoresAnUnusableLifetime() -> None:
     for lifetime in [10**400, "inf", 1e300, "nan"]:
-        client, _, _ = _client(lambda r, lifetime=lifetime: answer({**_TOKEN, "expires_in": lifetime}))
+        client, _, _ = _client(
+            lambda r, lifetime=lifetime: answer({**_TOKEN, "expires_in": lifetime})
+        )
         assert client.request(ZitadelServiceGrant()).expires_at is None
 
 
