@@ -12,7 +12,7 @@ public class HttpSignatureSpec
     private static HttpRequestMessage Posted() => new(HttpMethod.Post, "https://orders.example.com/x") { Content = new StringContent("{}") };
 
     [Fact]
-    public async Task ASignedRequestIsAcceptedOnce()
+    public async Task RefusesARequestThatWasSentBefore()
     {
         var key = ZitadelFakes.Signer();
         var checker = new ZitadelHttpSignatureChecker([key.PublicKey()], replay: new ZitadelReplayGuard(new ZitadelMemoryCache()));
@@ -23,7 +23,7 @@ public class HttpSignatureSpec
     }
 
     [Fact]
-    public async Task ARequestWithoutAValidSignatureIsRefused()
+    public async Task NeedsTheSignatureWhenTheApiChecksIt()
     {
         var key = ZitadelFakes.Signer();
         var checker = new ZitadelHttpSignatureChecker([key.PublicKey()]);
@@ -35,7 +35,7 @@ public class HttpSignatureSpec
     }
 
     [Fact]
-    public async Task ARequestWithAChangedBodyIsRefused()
+    public async Task RefusesARequestWhoseBodyWasChanged()
     {
         var key = ZitadelFakes.Signer();
         var checker = new ZitadelHttpSignatureChecker([key.PublicKey()]);
