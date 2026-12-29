@@ -115,7 +115,7 @@ final class ExpressionTest extends TestCase
 
     private const array PARAMS = ['arguments' => ['id' => '7', 'n' => 2.0]];
 
-    #[DataProvider('expressions')]
+    #[DataProvider('expressionsProvider')]
     public function testCelSubset(string $how, string $expression, mixed $want): void
     {
         if ($how === 'parts') {
@@ -139,16 +139,19 @@ final class ExpressionTest extends TestCase
     }
 
     /** @return iterable<string, array{string, string, mixed}> */
-    public static function expressions(): iterable
+    public static function expressionsProvider(): iterable
     {
-        foreach ([
-            'token.sub' => 'ada', 'params.arguments.id' => '7', 'params.arguments.n' => 2.0,
-            "'x'" => 'x', '"y"' => 'y', '12' => 12, '1.5' => 1.5, 'true' => true, 'false' => false,
-        ] as $expression => $value) {
-            yield 'reads ' . $expression => ['own', (string) $expression, ['present' => true, 'value' => $value]];
-        }
+        yield 'fills token.sub' => ['own', 'token.sub', ['present' => true, 'value' => 'ada']];
+        yield 'fills params.arguments.id' => ['own', 'params.arguments.id', ['present' => true, 'value' => '7']];
+        yield 'fills params.arguments.n' => ['own', 'params.arguments.n', ['present' => true, 'value' => 2.0]];
+        yield 'fills a single-quoted string' => ['own', "'x'", ['present' => true, 'value' => 'x']];
+        yield 'fills a double-quoted string' => ['own', '"y"', ['present' => true, 'value' => 'y']];
+        yield 'fills 12' => ['own', '12', ['present' => true, 'value' => 12]];
+        yield 'fills 1.5' => ['own', '1.5', ['present' => true, 'value' => 1.5]];
+        yield 'fills true' => ['own', 'true', ['present' => true, 'value' => true]];
+        yield 'fills false' => ['own', 'false', ['present' => true, 'value' => false]];
         yield 'reads an exponent' => ['own', '1e3', ['present' => true, 'value' => 1000.0]];
-        yield 'an absent optional claim' => ['own', 'token.?client_id', ['present' => false, 'value' => null]];
+        yield 'leaves a missing optional key out' => ['own', 'token.?client_id', ['present' => false, 'value' => null]];
         foreach (self::COAZ['expressions'] as $index => $case) {
             $expression = $case['expression'];
             yield 'vector ' . $expression . ' ' . $index => ['vector', $expression, ['present' => ($case['absent'] ?? false) !== true, 'value' => $case['value'] ?? null]];
