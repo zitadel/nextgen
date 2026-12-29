@@ -12,7 +12,7 @@ import ZitadelAuthTestKit
     #expect(answer.location?.contains("acr_values=mfa") == true)
 }
 
-@Test private func ALoginThatIsTooOldIsSentToTheLoginPage() async throws {
+@Test("sends a login that is too old to the login page") private func SendsALoginThatIsTooOldToTheLoginPage() async throws {
     let clock = ZitadelFixedClock(Date())
     let app = try await App.start(options: ZitadelAuthOptions(services: ZitadelServices(clock: clock)))
     _ = try await app.get("/auth/login")
@@ -22,7 +22,7 @@ import ZitadelAuthTestKit
     #expect(answer.location?.contains("max_age=60") == true)
 }
 
-@Test private func AnAPICallerIsAskedForAStrongerLogin() async throws {
+@Test("asks an API caller for a stronger login") private func AsksAnAPICallerForAStrongerLogin() async throws {
     let app = try await App.start()
     let resource = try app.auth.resource(ZitadelResourceUrl(api))
     try app.protect("/api", app.auth.guards.stepUp(ZitadelAssurance(mfa: true), first: resource.guard()))
@@ -31,7 +31,7 @@ import ZitadelAuthTestKit
     #expect(answer.headers["www-authenticate"]?.contains("insufficient_user_authentication") == true)
 }
 
-@Test private func ALoginThatIsWeakerThanAskedIsRefused() async throws {
+@Test("refuses a password login where two factors are asked") private func RefusesAPasswordLoginWhereTwoFactorsAreAsked() async throws {
     let app = try await App.start()
     let login = app.auth.login
     app.page(
@@ -42,4 +42,10 @@ import ZitadelAuthTestKit
             ).response
         })
     #expect(try await app.get("/start").status >= 400)
+}
+
+@Test("lets a fresh enough login in") private func LetsAFreshEnoughLoginIn() async throws {
+    let app = try await App.start()
+    try app.protect("/safe", app.auth.guards.stepUp(ZitadelAssurance(maxAgeSeconds: 600)))
+    #expect(try await app.get("/safe").status == 200)
 }
