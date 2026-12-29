@@ -1,5 +1,7 @@
 import base64
 
+import pytest
+
 from zitadel_auth.credential.credential import (
     ZitadelPublicCredential,
     ZitadelSecretCredential,
@@ -7,6 +9,7 @@ from zitadel_auth.credential.credential import (
     ZitadelTokenRequest,
 )
 from zitadel_auth.credential.token import ZitadelSecret
+from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.jose.jose import ZitadelJwt
 from zitadel_auth.testkit.issuer import fake_signer
 
@@ -37,3 +40,29 @@ def test_SignedCredential() -> None:
         out.value("client_assertion") or "", lambda kid: [signer.public_key()]
     )
     assert claims["iss"] == claims["sub"] == "app" and claims["jti"]
+
+
+def test_SignedCredentialUsesTheClientIDAndTheIssuerOfTheRequest() -> None:
+    signer = fake_signer()
+    request = ZitadelTokenRequest(
+        "https://issuer.example.com/oauth/token",
+        {},
+        {},
+        "https://issuer.example.com/tenant",
+        "app",
+    )
+    assertion = ZitadelSignedCredential(signer).authenticate(request).value("client_assertion")
+    claims = ZitadelJwt().verify(
+        assertion or "",
+        lambda kid: [signer.public_key()],
+        types=["client-authentication+jwt"],
+        audiences=["https://issuer.example.com/tenant"],
+    )
+    assert claims["sub"] == "app" and claims["iss"] == "app"
+
+
+def test_SignedCredentialIsRefusedWithoutAnyClientID() -> None:
+    request = ZitadelTokenRequest("https://a.example")
+    with pytest.raises(ZitadelAuthError) as raised:
+        ZitadelSignedCredential(fake_signer()).authenticate(request)
+    assert raised.value.code == "config_invalid" and raised.value.setting == "clientId"
