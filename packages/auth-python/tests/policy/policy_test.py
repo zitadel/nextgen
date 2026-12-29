@@ -134,7 +134,7 @@ _NAMES = {"visibleToEveryone": "visible_to_everyone"}
 
 
 @pytest.mark.parametrize("case", _FILE["cases"], ids=lambda c: c["name"])
-def test_PolicyVectors(case: dict) -> None:
+def test_Name(case: dict) -> None:
     def text(value: Any) -> str:
         return arg(value["arg"]) if isinstance(value, dict) else value
 
@@ -194,12 +194,12 @@ def test_ParseRule() -> None:
         "text",
     ],
 )
-def test_ParseRuleRefusesAMalformedRule(value: Any) -> None:
+def test_RefusesTheMalformedRule(value: Any) -> None:
     with pytest.raises(ZitadelAuthError):
         parse_policy(value)
 
 
-def test_RuleWritesTheTeamArgument() -> None:
+def test_WritesTheWireForm() -> None:
     assert create(roles=["admin"], team={"argument": "team_id"}) == {
         "com.zitadel/access": {"roles": ["admin"], "team": {"argument": "team_id"}}
     }
@@ -211,11 +211,18 @@ def test_RuleWritesTheVisibility() -> None:
         assert create(visible_to_everyone=everyone) == want
 
 
-def test_RuleWritesTheProof() -> None:
-    assert create(proof="dpop") == {"com.zitadel/access": {"proof": "dpop"}}
-    assert parse_policy(create(proof="dpop")["com.zitadel/access"]).proof == "dpop"
-    for bad in ("mtls", "", "DPoP", True):
-        with pytest.raises(ZitadelAuthError):
-            parse_policy({"proof": bad})
+def test_WritesAndReadsIt() -> None:
+    written = create(proof="dpop")
+    assert written == {"com.zitadel/access": {"proof": "dpop"}}
+    assert parse_policy(written["com.zitadel/access"]).proof == "dpop"
+
+
+@pytest.mark.parametrize("proof", ["mtls", "", "DPoP", True, None])
+def test_RefusesTheProof(proof: Any) -> None:
+    with pytest.raises(ZitadelAuthError):
+        parse_policy({"proof": proof})
+
+
+def test_RefusesAPublicRuleWithAProof() -> None:
     with pytest.raises(ZitadelAuthError):
         parse_policy({"public": True, "proof": "dpop"})
