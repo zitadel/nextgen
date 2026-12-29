@@ -96,7 +96,7 @@ public sealed class ZitadelRemoteVerifier(ZitadelTokenClient client, IZitadelDia
 }
 
 /// <summary>A JWT is verified locally, any other token by introspection.</summary>
-internal sealed class TokenFormVerifier(IZitadelTokenVerifier local, IZitadelTokenVerifier remote) : IZitadelTokenVerifier
+internal sealed class ZitadelTokenFormVerifier(IZitadelTokenVerifier local, IZitadelTokenVerifier remote) : IZitadelTokenVerifier
 {
     public Task<ZitadelPrincipal> VerifyAsync(ZitadelAccessToken token, ZitadelExpectation want, CancellationToken cancellationToken = default) =>
         (ZitadelJwt.LooksLike(token.Reveal()) ? local : remote).VerifyAsync(token, want, cancellationToken);
