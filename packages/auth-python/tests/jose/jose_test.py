@@ -5,8 +5,9 @@ import time
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
-from helpers import Clock, coordinates, encrypted, pem_of, signed
+from helpers import Clock, code_of, coordinates, encrypted, pem_of, signed
 
+import zitadel_auth.jose as jose_package
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.internal.text import b64url, from_b64url, to_json
 from zitadel_auth.jose.jose import (
@@ -712,6 +713,8 @@ def test_Claims() -> None:
     assert _refusal(token, key, audiences=["x"]) == "token_invalid"
     assert _refusal(token, key, types=["at+jwt"]) == "token_invalid"
     assert ZitadelJwt.peek(token)["iss"] == "i" and ZitadelJwt.looks_like(token)
+    assert not ZitadelJwt.looks_like("abc")
+    assert code_of(lambda: ZitadelJwt.peek("abc")) == "token_invalid"
 
 
 @pytest.mark.parametrize(
@@ -748,9 +751,19 @@ def test_KeyFileSigner() -> None:
         serialization.NoEncryption(),
     )
     content = json.dumps({"keyId": "7", "userId": "u", "key": pem.decode()})
-    assert ZitadelKeyFileSigner(content).public_key().key_id == "7"
-    with pytest.raises(ZitadelAuthError):
-        ZitadelKeyFileSigner("{}")
+    signer = ZitadelKeyFileSigner(content)
+    assert signer.public_key().key_id == "7"
+    assert signer.subject == "u"
+
+
+@pytest.mark.parametrize("content", ["{}", "no json", "null", '{"key":"k","keyId":"1"}'])
+def test_KeyFileSigner_refuses(content: str) -> None:
+    assert code_of(lambda: ZitadelKeyFileSigner(content)) == "config_invalid"
+
+
+def test_TheInternalPartsStayOutOfThePublicModule() -> None:
+    for name in ("b64url", "from_b64url"):
+        assert not hasattr(jose_package, name)
 
 
 def test_ThumbprintRFC7638Vector() -> None:
