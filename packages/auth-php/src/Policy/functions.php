@@ -6,9 +6,9 @@ namespace Zitadel\Auth\Policy;
 
 use Mcp\Server\Capability\RegistryInterface;
 use Mcp\Server\RequestContext;
-use Zitadel\Auth\AuthZen\ZitadelCelSubset;
-use Zitadel\Auth\AuthZen\ZitadelCoazEvaluatorInterface;
-use Zitadel\Auth\AuthZen\ZitadelExpressionEvaluatorInterface;
+use Zitadel\Auth\Authzen\ZitadelCelSubset;
+use Zitadel\Auth\Authzen\ZitadelCoazEvaluatorInterface;
+use Zitadel\Auth\Authzen\ZitadelExpressionEvaluatorInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;

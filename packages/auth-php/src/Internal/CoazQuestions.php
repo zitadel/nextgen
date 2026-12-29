@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Internal;
 
-use Zitadel\Auth\AuthZen\ZitadelEntity;
-use Zitadel\Auth\AuthZen\ZitadelEvaluation;
-use Zitadel\Auth\AuthZen\ZitadelExpressionEvaluatorInterface;
+use Zitadel\Auth\Authzen\ZitadelEntity;
+use Zitadel\Auth\Authzen\ZitadelEvaluation;
+use Zitadel\Auth\Authzen\ZitadelExpressionEvaluatorInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Policy\ZitadelPolicy;

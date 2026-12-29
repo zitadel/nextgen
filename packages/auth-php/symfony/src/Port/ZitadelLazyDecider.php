@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Symfony\Port;
 
-use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
-use Zitadel\Auth\AuthZen\ZitadelIdEncoding;
+use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Authzen\ZitadelIdEncoding;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\ZitadelAuth;
 

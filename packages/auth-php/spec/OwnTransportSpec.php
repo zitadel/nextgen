@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Psr\Http\Message\RequestInterface;
-use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Client\ZitadelMcpClient;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;

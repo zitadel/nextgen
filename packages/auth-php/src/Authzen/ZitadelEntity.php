@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Zitadel\Auth\AuthZen;
+namespace Zitadel\Auth\Authzen;
 
 /**
  * A subject or a resource.
