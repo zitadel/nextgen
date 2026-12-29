@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -612,5 +613,32 @@ func TestAMissingScopeIsNamedInTheChallenge(t *testing.T) {
 	w = a.call(t, "/", []string{"Bearer " + a.issuer.Token(testkit.NewFakeUser("ada", testkit.WithScope("orders:read")), api)}, scoped...)
 	if w.Code != http.StatusOK {
 		t.Fatal(w.Code)
+	}
+}
+
+func TestAResourceURLKeepsItsText(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	for _, value := range []string{"https://acme.zitadel.cloud", "https://acme.zitadel.cloud/", "http://localhost:8080", "http://127.0.0.1", "http://[::1]:1"} {
+		protected, err := resource.NewProtectedResource(a.parts, identifier.ZitadelResourceURL(value))
+		if err != nil {
+			t.Fatal(value, err)
+		}
+		w := httptest.NewRecorder()
+		protected.Document().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		var doc map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &doc); err != nil || doc["resource"] != value {
+			t.Error(value, err, doc["resource"])
+		}
+	}
+}
+
+func TestAResourceURLRefusesWhatIsNoResource(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	for _, bad := range []string{"", "acme.zitadel.cloud", "http://example.com", " https://a.example", "https://a.example#f", "https://@a.example"} {
+		if _, err := resource.NewProtectedResource(a.parts, identifier.ZitadelResourceURL(bad)); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error(bad, err)
+		}
 	}
 }
