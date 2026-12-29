@@ -1,3 +1,4 @@
+import threading
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import fixture
@@ -25,7 +26,7 @@ def test_ReportsALoginThatTheServerRefused() -> None:
         asked = parse_qs(urlsplit(address).query)
         back = asked["redirect_uri"][0]
         query = urlencode({"error": "access_denied", "state": asked["state"][0]})
-        app.send(f"{back}?{query}")
+        threading.Thread(target=lambda: app.send(f"{back}?{query}")).start()
 
     with pytest.raises(ZitadelAuthError) as raised:
         ZitadelLoopbackLogin(app.auth.login).login(open_browser, timeout=10)
