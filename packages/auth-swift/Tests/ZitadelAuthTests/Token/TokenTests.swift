@@ -109,9 +109,11 @@ private struct Setup {
     }
 }
 
+// ZITADEL v4 ignores the resource, so the audience names the project.
+private let newV4Tokens: [(String, String)] = [("287", "999"), ("287", api)]
+
 @Suite private struct AccessTokenForChecksTheAudienceOfANewToken {
-    // ZITADEL v4 ignores the resource, so the audience names the project.
-    @Test(arguments: [("287", "999"), ("287", api)])
+    @Test(arguments: newV4Tokens)
     func refusesANewV4Token(_ project: String, _ audience: String) async throws {
         let setup = try Setup()
         setup.answers(try await setup.token(.string(audience)))
@@ -132,7 +134,7 @@ private struct Setup {
     }
 }
 
-@Test private func AccessTokenForRefusesAResourceThatTheLoginDidNotAskFor() async throws {
+@Test private func RefusesAResourceThatTheLoginDidNotAskFor() async throws {
     let setup = try Setup()
     do {
         _ = try await setup.exchange(try setup.session([:]))
@@ -144,7 +146,7 @@ private struct Setup {
     #expect(setup.tokenCalls.isEmpty)
 }
 
-@Test private func anAssertionTokenBelongsToItsSigner() async throws {
+@Test private func AsksAgainForAnotherKeyUnderTheSameNames() async throws {
     let setup = try Setup()
     for signer in [zitadelFakeSigner(), zitadelFakeSigner()] {
         _ = try await setup.auth.tokens.assertion(subject: "robot", signer: signer).token()
@@ -152,7 +154,7 @@ private struct Setup {
     #expect(setup.tokenCalls.count == 2)
 }
 
-@Test private func AssertionAndRevoke() async throws {
+@Test private func AssertsAndRevokes() async throws {
     let setup = try Setup()
     let source = try setup.auth.tokens.assertion(subject: "robot", signer: zitadelFakeSigner())
     _ = try await source.token()
@@ -164,7 +166,7 @@ private struct Setup {
     #expect(setup.issuer.revoked == ["r"])
 }
 
-@Test private func OnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken() async throws {
+@Test private func DoesNotNameAProjectOnOtherServers() async throws {
     let setup = try Setup(v5: true)
     let access = try await setup.token([.string(api)])
     setup.answers(access)
@@ -276,7 +278,7 @@ private struct HeldTokenRequest: ZitadelHttpClient {
 }
 
 @Suite private struct ServiceTokensAreCachedUntilTheyExpire {
-    @Test func aCancelledCallerStopsItsWaitAndNotTheFetch() async throws {
+    @Test func rejectsTheCancelledWaitAndKeepsTheFetchForTheOtherCallers() async throws {
         let setup = try Setup()
         setup.answers("service-token")
         let (arrived, arrivedSignal) = AsyncStream<Void>.makeStream()
@@ -369,7 +371,7 @@ private actor Counter {
     }
 }
 
-@Test private func BoundTokensAreNotSharedBetweenKeys() async throws {
+@Test private func CachesOneTokenPerKey() async throws {
     let issuer = ZitadelFakeIssuer()
     let server = Counter()
     let http = ZitadelClosureHttpClient { _ in await server.next() }
@@ -392,7 +394,7 @@ private actor Counter {
     #expect([try await token(first), try await token()] == ["at-2", "at-1"])
 }
 
-@Test private func ServiceTokensOfTwoIssuersAreNotSharedInOneCache() async throws {
+@Test private func KeepsTheCachedTokenOfEachIssuerApart() async throws {
     let issuer = ZitadelFakeIssuer()
     let cache = try ZitadelMemoryCache(clock: issuer.clock)
     func fetches() -> Int { issuer.requests.filter { $0.url.path == "/token" }.count }
