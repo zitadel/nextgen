@@ -94,9 +94,10 @@ export interface ConfigFacts {
   /** Where its steps, connections and schema are defined, for a fix to name. */
   places: Places;
   /**
-   * The same configuration for the people of each other schema that lets them
-   * sign in. A stored flow signs in people of one schema, so for a flow there
-   * are none.
+   * The same configuration for the people of each other schema that says how
+   * they sign in, also where it turns every way off: a promise can be about
+   * them. A stored flow signs in people of one schema, so for a flow there are
+   * none.
    */
   others: ConfigFacts[];
   /** The `objectType` of every schema there is. */
@@ -364,7 +365,7 @@ export async function readConfigFacts(
   const others = schemaFiles
     .filter((schema) => kind !== "flow" && schema !== chosen)
     .map((schema) => under(schema))
-    .filter(({ userType, methods }) => userType && (methods.password || methods.passkey));
+    .filter(({ userType }) => userType);
   return under(chosen, others);
 }
 

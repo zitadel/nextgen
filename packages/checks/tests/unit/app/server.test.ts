@@ -78,6 +78,27 @@ describe("startApp", () => {
     await expect(answers(target.origin)).resolves.toBeUndefined();
   });
 
+  it.skipIf(process.platform === "win32")(
+    "stops what a command started, also what goes on after the command itself has gone",
+    async () => {
+      // It takes no notice of being told to stop, and holds the command's output open.
+      await writeFile(
+        join(dir, "app.mjs"),
+        `import { createServer } from "node:http";
+        process.on("SIGTERM", () => {});
+        createServer((_, response) => response.end("up")).listen(process.env.PORT);`,
+      );
+      const target = targetOn(await freePort());
+      const app = await startApp("node app.mjs & wait", dir, target);
+      expect(await answers(target.origin)).toBe("up");
+
+      await app.stop();
+
+      await expect(answers(target.origin)).resolves.toBeUndefined();
+    },
+    15_000,
+  );
+
   it("says what an app that does not come up printed about it", async () => {
     const command = `node -e 'console.log("starting"); console.error("Error: no database"); console.log("bye"); process.exit(3)'`;
     const target = targetOn(await freePort());

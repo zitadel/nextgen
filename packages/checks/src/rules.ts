@@ -217,8 +217,8 @@ export interface Removable {
   connections: readonly { slug: string }[];
   /** The `objectType` of the schema new people sign up under. */
   userType?: string;
-  /** The same of each other schema that people sign in with. */
-  others: readonly { userType?: string }[];
+  /** The same of each other schema, and whether it lets its people sign in. */
+  others: readonly { userType?: string; methods: { password: boolean; passkey: boolean } }[];
   /** The `objectType` of every schema there is. */
   schemas: ReadonlySet<string>;
 }
@@ -249,7 +249,9 @@ export function removals(before: Removable, after: Removable): Removal[] {
       });
     }
   }
-  for (const { userType } of [before, ...before.others]) {
+  // Nobody loses a way in with a schema that had turned every way off.
+  const others = before.others.filter(({ methods }) => methods.password || methods.passkey);
+  for (const { userType } of [before, ...others]) {
     if (userType !== undefined && !after.schemas.has(userType)) {
       found.push({
         id: `schema-off:${userType}`,
