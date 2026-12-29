@@ -45,12 +45,14 @@ public sealed class Faults() : DelegatingHandler(new SocketsHttpHandler { AllowA
 {
     public int Renewals;
     public int Calls;
+    public int Discoveries;
     public volatile bool Refuse, Down;
     public string Code = "invalid_grant";
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref Calls);
+        if (request.RequestUri!.AbsolutePath.EndsWith("/.well-known/openid-configuration", StringComparison.Ordinal)) Interlocked.Increment(ref Discoveries);
         if (Down) throw new HttpRequestException("the server is down");
         if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal))
         {
