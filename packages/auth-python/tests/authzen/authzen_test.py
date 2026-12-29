@@ -1,6 +1,7 @@
 import json
 from typing import Any
 
+import pytest
 from helpers import answer, code_of
 
 from zitadel_auth.auth import ZitadelAuth
@@ -13,6 +14,7 @@ from zitadel_auth.authzen.authzen import (
 )
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.dialect.dialect import ZitadelV4Dialect
+from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.permission.permission import (
     ZitadelAction,
@@ -136,3 +138,101 @@ def test_ABoundTokenGoesWithAProof() -> None:
     assert decider.evaluate([_q()])[0].allowed
     assert sent[0].headers.get("authorization") == "DPoP bound"
     assert sent[0].headers.get("dpop")
+
+
+def _asked(*objects: ZitadelObjectRef | None) -> list[ZitadelQuestion]:
+    ada = ZitadelV4Dialect().principal({"sub": "ada"}, None)
+    return [ZitadelQuestion(ada, ZitadelAction("read"), item) for item in objects]
+
+
+def test_AsksOneByOneWhereTheServerHasNoPluralAddress() -> None:
+    document = {
+        "policy_decision_point": _PDP,
+        "access_evaluation_endpoint": f"{_PDP}/one",
+        "access_evaluations_endpoint": f"{_PDP}/many",
+    }
+
+    def reply(request: Request) -> Response:
+        if ".well-known" in request.url:
+            return answer(document)
+        if request.url.endswith("/many"):
+            return Response(404)
+        return answer({"decision": True})
+
+    decider, sent = _setup(reply, endpoint=None)
+    assert [a.allowed for a in decider.evaluate([_q("1"), _q("2")])] == [True, True]
+    assert [request.url for request in sent] == [
+        f"{_PDP}/.well-known/authzen-configuration",
+        f"{_PDP}/many",
+        f"{_PDP}/one",
+        f"{_PDP}/one",
+    ]
+
+
+def test_ReadsAYesAndThenANoAsARefusalOfTheRest() -> None:
+    evaluations = [{"decision": True}, {"decision": False}]
+    decider, _ = _setup(lambda r: answer({"evaluations": evaluations}))
+    decided = decider.evaluate([_q("1"), _q("2"), _q("3")])
+    assert [a.allowed for a in decided] == [True, False, False]
+
+
+def test_LimitsTheNumberOfQuestions() -> None:
+    decider, _ = _setup(lambda r: answer({}), max_evaluations=1)
+    assert code_of(lambda: decider.evaluate([_q("1"), _q("2")])) == "config_invalid"
+
+
+def test_RequiresAnHTTPSEndpoint() -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        _setup(lambda r: answer({}), endpoint="http://pdp.example")
+    assert raised.value.setting == "endpoint"
+
+
+@pytest.mark.parametrize(
+    "address", ["http://localhost:x@evil.example.com", "https://a@pdp.example"]
+)
+def test_RefusesTheEndpointWithUserInformationOrPlainHTTP(address: str) -> None:
+    with pytest.raises(ZitadelAuthError) as raised:
+        _setup(lambda r: answer({}), endpoint=address)
+    assert raised.value.setting == "endpoint"
+
+
+@pytest.mark.parametrize("decisions", [[True, True, False], [True, True, True]])
+def test_RefusesTheLongerAnswer(decisions: list[bool]) -> None:
+    evaluations = [{"decision": one} for one in decisions]
+    decider, _ = _setup(lambda r: answer({"evaluations": evaluations}))
+    assert code_of(lambda: decider.evaluate([_q("1"), _q("2")])) == "server_unavailable"
+
+
+def test_RefusesAShortAnswerToADecision() -> None:
+    decider, _ = _setup(lambda r: answer({"evaluations": [{"decision": False}]}))
+    objects = (ZitadelObjectRef("list", "1"), ZitadelObjectRef("list", "2"))
+    assert code_of(lambda: decider.decide(_asked(*objects))) == "server_unavailable"
+
+
+def test_RefusesADecisionWithoutAnObject() -> None:
+    decider, _ = _setup(lambda r: answer({"decision": True}))
+    assert code_of(lambda: decider.decide(_asked(None))) == "config_invalid"
+
+
+def test_FailsWithoutADecisionPoint() -> None:
+    decider, _ = _setup(lambda r: answer({}), endpoint=None)
+    assert code_of(lambda: decider.evaluate([_q()])) == "config_invalid"
+
+
+def test_DiscoveryRefusesMetadataWithoutAnEvaluationEndpoint() -> None:
+    decider, sent = _setup(lambda r: answer({"policy_decision_point": _PDP}), endpoint=None)
+    assert code_of(lambda: decider.evaluate([_q()])) == "config_invalid"
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b'{"decision":true}{"decision":false}',
+        b'{"decision":true}' + b" " * (2 << 20) + b"x",
+    ],
+    ids=["more after the answer", "cut off"],
+)
+def test_RefusesAnAnswerThatIsNotOneDocument(body: bytes) -> None:
+    decider, _ = _setup(lambda r: Response(200, Headers(), body))
+    assert code_of(lambda: decider.evaluate([_q()])) == "server_unavailable"
