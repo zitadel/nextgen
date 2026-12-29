@@ -418,7 +418,6 @@ where
                         .as_ref()
                         .ok()
                         .and_then(|_| renewed.session.principal(auth.dialect().as_ref()).ok());
-                    // A request has one caller, whichever instance approved it.
                     let mut checked = ZitadelProceed::default();
                     checked.principal.clone_from(&found);
                     checked.session = Some(renewed.session.clone());

@@ -111,7 +111,6 @@ where
                         .as_ref()
                         .ok()
                         .and_then(|_| renewed.session.principal(dialect.as_ref()).ok());
-                    // A request has one caller, whichever instance approved it.
                     let checked = ZitadelProceed {
                         principal: found.clone(),
                         session: Some(renewed.session.clone()),

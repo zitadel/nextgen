@@ -915,29 +915,26 @@ fn another_instance(app: &App) -> ZitadelAuth {
         .unwrap()
 }
 
-fn approving(id: &str) -> Arc<dyn ZitadelGuard> {
-    use crate::dialect::ZitadelDialect as _;
-    let claims = json!({"sub": id, "sid": "s"});
-    let claims = claims.as_object().cloned().unwrap_or_default();
-    let principal = crate::dialect::ZitadelV4Dialect
-        .principal(&claims.into())
-        .unwrap();
-    Arc::new(crate::guard::from_fn(move |_| {
-        let principal = principal.clone();
-        async move {
-            crate::guard::ZitadelGuardResult::Proceed(crate::guard::ZitadelProceed {
-                principal: Some(principal),
-                ..Default::default()
-            })
-        }
-    }))
+const API: &str = "https://api.example.com";
+
+fn api(auth: &ZitadelAuth) -> Arc<dyn ZitadelGuard> {
+    Arc::new(auth.resource(API.parse().unwrap()).guard())
+}
+
+async fn bearer(app: &App) -> String {
+    let bob = ZitadelFakeUser::new("bob");
+    format!("Bearer {}", app.issuer.access_token(&bob, API, 300).await)
 }
 
 async fn status_of<S>(app: &App, mut service: S) -> u16
 where
     S: Service<http::Request<ZitadelBody>, Response = Response, Error = Infallible>,
 {
-    let request = app.request(Method::GET, "https://app.test/orders", String::new());
+    let mut request = app.request(Method::GET, "https://app.test/orders", String::new());
+    let token = bearer(app).await.parse().unwrap();
+    request
+        .headers_mut()
+        .insert(http::header::AUTHORIZATION, token);
     service.call(request).await.unwrap().status().as_u16()
 }
 
@@ -945,9 +942,10 @@ where
 async fn refuses_a_session_of_another_user_behind_the_guards_of_two_instances() {
     let mut app = App::new(false);
     app.log_in().await;
+    let other = another_instance(&app);
     let session = app.auth.session_middleware().unwrap().layer(Who);
-    let second = approving("bob").into_layer().layer(session);
-    let service = approving("bob").into_layer().layer(second);
+    let second = api(&other).into_layer().layer(session);
+    let service = api(&app.auth).into_layer().layer(second);
 
     assert_eq!(status_of(&app, service).await, 403);
 }
@@ -957,7 +955,7 @@ async fn refuses_a_session_of_another_user_behind_a_resource_guard() {
     let mut app = App::new(false);
     app.log_in().await;
     let session = app.auth.session_middleware().unwrap().layer(Who);
-    let service = approving("bob").into_layer().layer(session);
+    let service = api(&app.auth).into_layer().layer(session);
 
     assert_eq!(status_of(&app, service).await, 403);
 }
@@ -968,9 +966,7 @@ async fn does_not_expose_the_first_session_to_another_instance_behind_all_guards
     let mut app = App::new(false);
     app.log_in().await;
     let other = another_instance(&app);
-    let guest: Arc<dyn ZitadelGuard> = Arc::new(crate::guard::from_fn(|_| async {
-        crate::guard::ZitadelGuardResult::Proceed(crate::guard::ZitadelProceed::default())
-    }));
+    let guest: Arc<dyn ZitadelGuard> = Arc::new(other.guards().signed_out("/home").unwrap());
     let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
     let all: Arc<dyn ZitadelGuard> = Arc::new(ZitadelAllGuards::new([guest, login]).unwrap());
     let mut service = all
@@ -989,7 +985,7 @@ async fn refuses_a_token_of_another_user_behind_the_session_middleware_of_anothe
     let mut app = App::new(false);
     app.log_in().await;
     let other = another_instance(&app);
-    let resource = approving("bob").into_layer().layer(Who);
+    let resource = api(&other).into_layer().layer(Who);
     let session = other.session_middleware().unwrap().layer(resource);
     let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
     let service = login.into_layer().layer(session);

@@ -80,7 +80,6 @@ impl ZitadelProceed {
     /// the cookies of this decision.
     #[doc(hidden)]
     pub fn another_caller(&self, earlier: &ZitadelPrincipal) -> Option<ZitadelRefuse> {
-        // A session without a principal names its caller by the user.
         let same = match (&self.principal, &self.session) {
             (Some(principal), _) => earlier.same_caller(principal),
             (None, Some(session)) => earlier.id() == &session.user_id,
