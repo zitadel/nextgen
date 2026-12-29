@@ -226,6 +226,10 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         description:
           "The URL the app is served from, admitted as a primary origin; repeat it for several. The first is the issuer the env files name.",
       }),
+      "link-target": nonBlankString({
+        description:
+          "The URL of the login page that a link opens when the server creates the link outside a browser request: one of the --origin URLs followed by a path, like https://app.acme.com/login.",
+      }),
       "use-case": Flags.option({
         description: "Which fields the default user schema asks for: who signs in to the app.",
         options: SETUP_USE_CASES,
@@ -303,6 +307,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         origins: flags.origin.map((pattern) => {
           return { pattern, kind: "primary" };
         }),
+        ...(flags.linkTarget === undefined ? {} : { link_target: flags.linkTarget }),
         seed_defaults: false,
       },
       next: await this.realRun(),
@@ -342,6 +347,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         origins: flags.origin.map((pattern) => {
           return { pattern, kind: "primary" as const };
         }),
+        ...(flags.linkTarget === undefined ? {} : { link_target: flags.linkTarget }),
         seed_defaults: false,
       })
       .catch(async (error: unknown) => {
@@ -382,6 +388,12 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       ...(signupPolicy
         ? []
         : ["The server does not take a sign-up policy yet, so the default configuration has none"]),
+      // A server that does not know link_target drops it without an error.
+      ...(flags.linkTarget !== undefined && created.link_target === undefined
+        ? [
+            "The server does not take a link target when it creates a project, so the project has none",
+          ]
+        : []),
       ...(mcp.warning === undefined ? [] : [mcp.warning]),
       ...(ownership.warning === undefined ? [] : [ownership.warning]),
     ];

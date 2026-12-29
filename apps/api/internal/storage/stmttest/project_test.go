@@ -189,6 +189,62 @@ func TestProjectStatements_PasswordHashPolicy(t *testing.T) {
 	})
 }
 
+// Four column lists read the link target column, so the round trip
+// checks the value through each of them.
+func TestProjectStatements_LinkTarget(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		t.Run("round-trips a link target on every read and removes it again", func(t *testing.T) {
+			project := newTestProject(uniqueProjectID(t))
+			t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+			require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+
+			stored, err := d.stmts.GetProjectByID(t.Context(), project.ID)
+			require.NoError(t, err)
+			assert.Nil(t, stored.LinkTarget, "a new project has no link target set")
+
+			target := new(domain.LinkTarget("https://app.acme.com/sign-in"))
+			require.NoError(t, d.stmts.SetProjectLinkTarget(t.Context(), project.ID, target))
+
+			stored, err = d.stmts.GetProjectByID(t.Context(), project.ID)
+			require.NoError(t, err)
+			assert.Equal(t, target, stored.LinkTarget, "GetProjectByID")
+
+			withTeam, err := d.stmts.GetProject(t.Context(), project.ID, service.ProjectQueryOptions{OwningTeam: true})
+			require.NoError(t, err)
+			assert.Equal(t, target, withTeam.LinkTarget, "GetProject with the owning team")
+
+			runtime, _, _, err := d.stmts.GetPrimaryRuntime(t.Context(), project.ID)
+			require.NoError(t, err)
+			assert.Equal(t, target, runtime.LinkTarget, "GetPrimaryRuntime")
+
+			renamed := &domain.Project{ID: project.ID, Name: "project-" + rand.Text()}
+			require.NoError(t, d.stmts.UpdateProject(t.Context(), renamed))
+			assert.Equal(t, target, renamed.LinkTarget, "a rename reads the link target back with the row")
+
+			require.NoError(t, d.stmts.SetProjectLinkTarget(t.Context(), project.ID, nil))
+			removed, err := d.stmts.GetProjectByID(t.Context(), project.ID)
+			require.NoError(t, err)
+			assert.Nil(t, removed.LinkTarget)
+		})
+
+		t.Run("a create stores the link target of the project", func(t *testing.T) {
+			project := newTestProject(uniqueProjectID(t))
+			project.LinkTarget = new(domain.LinkTarget("https://app.acme.com/sign-in"))
+			t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+			require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+
+			stored, err := d.stmts.GetProjectByID(t.Context(), project.ID)
+			require.NoError(t, err)
+			assert.Equal(t, project.LinkTarget, stored.LinkTarget)
+		})
+
+		t.Run("not found returns NoRowFoundError", func(t *testing.T) {
+			err := d.stmts.SetProjectLinkTarget(t.Context(), uniqueProjectID(t), nil)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		})
+	})
+}
+
 func TestProjectStatements_Get(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		t.Run("returns project by ID", func(t *testing.T) {

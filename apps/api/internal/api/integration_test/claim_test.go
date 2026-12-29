@@ -80,7 +80,7 @@ func platformSessionCookie(t *testing.T, userID string) *http.Cookie {
 // so which project it is homed in does not change what these tests pin.
 func ownSessionUser(t *testing.T) (home *domain.Project, userID string, cookie *http.Cookie) {
 	t.Helper()
-	home, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	home, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	userID, _ = harness.CreateUserOwnedByTeam(t, home.ID)
 	return home, userID, sessionCookieIn(t, home, userID)
@@ -107,7 +107,7 @@ func sessionCookieIn(t *testing.T, project *domain.Project, userID string) *http
 func TestClaimHappyPath(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -218,7 +218,7 @@ func TestClaimHappyPath(t *testing.T) {
 func TestInitClaimAlreadyClaimed(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	// The claiming team lives in the platform project, like every real claim.
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -264,7 +264,7 @@ func TestInitClaimAlreadyClaimed(t *testing.T) {
 func TestClaimExpiredChallenge(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	secret := harness.ProjectSecret(t, project)
 
@@ -310,7 +310,7 @@ func TestClaimExpiredChallenge(t *testing.T) {
 func TestCompleteClaimNoPersonalTeam(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -355,7 +355,7 @@ func TestCompleteClaimNoPersonalTeam(t *testing.T) {
 func TestCompleteClaimPersonalTeamNotActive(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -409,7 +409,7 @@ func TestCompleteClaimPersonalTeamNotActive(t *testing.T) {
 func TestClaimStatusBearerMismatch(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	secretA := harness.ProjectSecret(t, project)
@@ -442,7 +442,7 @@ func TestClaimStatusBearerMismatch(t *testing.T) {
 func TestCompleteClaimConcurrent(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	initClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -500,7 +500,7 @@ func TestCompleteClaimConcurrent(t *testing.T) {
 func TestCompleteClaimCrossChallengeRace(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	initClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -556,7 +556,7 @@ func TestCompleteClaimCrossChallengeRace(t *testing.T) {
 func TestClaimAuthNegatives(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	serverURL := harness.APIBaseURL(t)
 
@@ -610,7 +610,7 @@ func TestClaimAuthNegatives(t *testing.T) {
 func TestGetClaimWindow(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	secret := harness.ProjectSecret(t, project)
 

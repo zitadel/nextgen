@@ -23,7 +23,7 @@ import (
 // user all the same, a rejected password included. Another user's sign-in is
 // not among them, and a session someone else revokes is.
 func TestListEventsByUser(t *testing.T) {
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: project.ID, Name: helpers.TeamName()})
 	require.NoError(t, err)

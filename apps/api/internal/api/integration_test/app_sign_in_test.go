@@ -508,7 +508,7 @@ type loginApp struct {
 func newLoginApp(t *testing.T, signUp api.UserCreateConfig, publish ...func(*testing.T, *domain.Project)) *loginApp {
 	t.Helper()
 	// Without the default content: each test deploys what it needs.
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
 	require.NoError(t, err)
 	app := &loginApp{project: project, origin: "https://shop.example.com"}
 	_, err = harness.EnsureProjectService(t).AddOrigin(t.Context(), project.ID, domain.Origin{Pattern: app.origin, Kind: domain.OriginKindPrimary})

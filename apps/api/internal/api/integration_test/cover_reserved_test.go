@@ -192,7 +192,7 @@ func TestPlatformProjectHasNoAdminsOfItsOwn(t *testing.T) {
 		assert.Equal(t, http.StatusOK, status, body)
 
 		empty := createLastOwnerTeam(t, platform.ID)
-		other, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		h.SeedOwningTeam(t, other.ID, empty.ID)
 		t.Cleanup(func() {
@@ -212,7 +212,7 @@ func TestPlatformProjectHasNoAdminsOfItsOwn(t *testing.T) {
 			_ = stmts.DeleteUserByID(context.Background(), platform.ID, memberID)
 		})
 		owning := createLastOwnerTeam(t, platform.ID, memberID)
-		owned, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		owned, err := h.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		h.SeedOwningTeam(t, owned.ID, owning.ID)
 		t.Cleanup(func() {

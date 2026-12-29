@@ -115,7 +115,7 @@ func uvProject(t *testing.T) (*domain.Project, *domain.Team) {
 	t.Helper()
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), []domain.Origin{
 		{Pattern: primaryOriginForTests, Kind: domain.OriginKindPrimary},
-	}, true)
+	}, true, nil)
 	require.NoError(t, err)
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
 		ProjectID: project.ID,

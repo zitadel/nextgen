@@ -2053,7 +2053,8 @@ type Invoker interface {
 	GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error)
 	// GetPlatform invokes getPlatform operation.
 	//
-	// Returns a project's current state: its name, origins, password hashing method and owning team.
+	// Returns a project's current state: its name, origins, password hashing method, link target and
+	// owning team.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 	// the project.
@@ -2376,7 +2377,8 @@ type Invoker interface {
 	GetPolicyRevision(ctx context.Context, params GetPolicyRevisionParams) (GetPolicyRevisionRes, error)
 	// GetProject invokes getProject operation.
 	//
-	// Returns a project's current state: its name, origins, password hashing method and owning team.
+	// Returns a project's current state: its name, origins, password hashing method, link target and
+	// owning team.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 	// the project.
@@ -3720,6 +3722,10 @@ type Invoker interface {
 	// history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 	// a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
 	//
+	// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+	// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+	// pattern.
+	//
 	// The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 	//
 	// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
@@ -3750,6 +3756,10 @@ type Invoker interface {
 	// Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
 	// history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 	// a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
+	//
+	// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+	// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+	// pattern.
 	//
 	// The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 	//
@@ -4503,11 +4513,16 @@ type Invoker interface {
 	UpdateMyUser(ctx context.Context, request *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
 	// UpdatePlatform invokes updatePlatform operation.
 	//
-	// Updates a project's name or password hashing method.
+	// Updates a project's name, password hashing method or link target.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the
 	// new method when its owner next signs in or sets a new password.
+	//
+	// Sending `link_target: null` removes the project's link target. A link target is rejected with
+	// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+	// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+	// project cannot have a link target, and a request that sets one is rejected with the same code.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.
@@ -4567,11 +4582,16 @@ type Invoker interface {
 	UpdatePlatformUser(ctx context.Context, request *PatchUserRequest, params UpdatePlatformUserParams) (UpdatePlatformUserRes, error)
 	// UpdateProject invokes updateProject operation.
 	//
-	// Updates a project's name or password hashing method.
+	// Updates a project's name, password hashing method or link target.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the
 	// new method when its owner next signs in or sets a new password.
+	//
+	// Sending `link_target: null` removes the project's link target. A link target is rejected with
+	// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+	// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+	// project cannot have a link target, and a request that sets one is rejected with the same code.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.
@@ -19295,7 +19315,8 @@ func (c *Client) sendGetOAuthSettings(ctx context.Context, params GetOAuthSettin
 
 // GetPlatform invokes getPlatform operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -22897,7 +22918,8 @@ func (c *Client) sendGetPolicyRevision(ctx context.Context, params GetPolicyRevi
 
 // GetProject invokes getProject operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -38315,6 +38337,10 @@ func (c *Client) sendRejectInvitation(ctx context.Context, request *InvitationTo
 // history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
 //
+// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+// pattern.
+//
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 //
 // The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
@@ -38586,6 +38612,10 @@ func (c *Client) sendRemovePlatformPreview(ctx context.Context, request *RemoveP
 // Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
 // history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
+//
+// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+// pattern.
 //
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 //
@@ -43882,11 +43912,16 @@ func (c *Client) sendUpdateMyUser(ctx context.Context, request *PatchMyUserReque
 
 // UpdatePlatform invokes updatePlatform operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target. A link target is rejected with
+// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+// project cannot have a link target, and a request that sets one is rejected with the same code.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
@@ -44381,11 +44416,16 @@ func (c *Client) sendUpdatePlatformUser(ctx context.Context, request *PatchUserR
 
 // UpdateProject invokes updateProject operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target. A link target is rejected with
+// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+// project cannot have a link target, and a request that sets one is rejected with the same code.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
