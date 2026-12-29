@@ -37135,6 +37135,14 @@
               }
             ]
           },
+          "residency": {
+            "description": "The cell the project's data is kept in, on a deployment with cells,\nwhether or not the cell takes new projects. Absent on a server without\ncells and for the platform project.\n",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/residency-id"
+              }
+            ]
+          },
           "link_target": {
             "description": "The URL of the login page that a link opens when the server creates\nthe link outside a browser request. Null when no link target was set.\nA project has no default link target.\n\nThe platform project has no link target.\n",
             "oneOf": [

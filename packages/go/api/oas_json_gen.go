@@ -169624,6 +169624,12 @@ func (s *ProjectResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Residency.Set {
+			e.FieldStart("residency")
+			s.Residency.Encode(e)
+		}
+	}
+	{
 		if s.LinkTarget.Set {
 			e.FieldStart("link_target")
 			s.LinkTarget.Encode(e)
@@ -169631,14 +169637,15 @@ func (s *ProjectResponse) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProjectResponse = [7]string{
+var jsonFieldsNameOfProjectResponse = [8]string{
 	0: "id",
 	1: "name",
 	2: "origins",
 	3: "created_at",
 	4: "updated_at",
 	5: "password_hash",
-	6: "link_target",
+	6: "residency",
+	7: "link_target",
 }
 
 // Decode decodes ProjectResponse from json.
@@ -169725,6 +169732,16 @@ func (s *ProjectResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
+			}
+		case "residency":
+			if err := func() error {
+				s.Residency.Reset()
+				if err := s.Residency.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"residency\"")
 			}
 		case "link_target":
 			if err := func() error {

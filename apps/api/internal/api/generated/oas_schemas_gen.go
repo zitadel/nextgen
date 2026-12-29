@@ -111111,6 +111111,9 @@ type ProjectResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	// The cell the project's data is kept in, on a deployment with cells, whether or not the cell takes
+	// new projects. Absent on a server without cells and for the platform project.
+	Residency OptResidencyID `json:"residency"`
 	// The URL of the login page that a link opens when the server creates the link outside a browser
 	// request. Null when no link target was set. A project has no default link target.
 	//
@@ -111148,6 +111151,11 @@ func (s *ProjectResponse) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetResidency returns the value of Residency.
+func (s *ProjectResponse) GetResidency() OptResidencyID {
+	return s.Residency
+}
+
 // GetLinkTarget returns the value of LinkTarget.
 func (s *ProjectResponse) GetLinkTarget() OptNilLinkTarget {
 	return s.LinkTarget
@@ -111181,6 +111189,11 @@ func (s *ProjectResponse) SetUpdatedAt(val time.Time) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *ProjectResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *ProjectResponse) SetResidency(val OptResidencyID) {
+	s.Residency = val
 }
 
 // SetLinkTarget sets the value of LinkTarget.

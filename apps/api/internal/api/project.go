@@ -132,7 +132,7 @@ func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (
 		}
 		return nil, err
 	}
-	return projectResponse(project), nil
+	return h.projectResponse(project), nil
 }
 
 func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectRequest, params api.UpdateProjectParams) (api.UpdateProjectRes, error) {
@@ -164,7 +164,7 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 	if err != nil {
 		return nil, err
 	}
-	return projectResponse(project), nil
+	return h.projectResponse(project), nil
 }
 
 // QueryProjects has no project parameter: results are restricted to the
@@ -183,7 +183,7 @@ func (h *Handler) QueryProjects(ctx context.Context, req *api.QueryProjectsReque
 
 	projects := make([]api.ProjectResponse, 0, len(listed.Projects))
 	for _, project := range listed.Projects {
-		projects = append(projects, *projectResponse(project))
+		projects = append(projects, *h.projectResponse(project))
 	}
 	resp := &api.QueryProjectsResponse{Projects: projects}
 	if listed.NextPageToken != "" {
@@ -438,9 +438,11 @@ func linkTargetResponse(project *domain.Project) api.OptNilLinkTarget {
 
 // projectResponse is the project body getProject, updateProject and every
 // item of queryProjects answer with: the project as its cell holds it, with
-// no team, which is the platform's (ADR 104 §2).
-func projectResponse(project *domain.Project) *api.ProjectResponse {
-	return &api.ProjectResponse{
+// no team, which is the platform's (ADR 104 §2). Its residency is the cell its
+// id names, and only a server of a deployment with cells answers one: without
+// cells the ids name one too, and it means nothing.
+func (h *Handler) projectResponse(project *domain.Project) *api.ProjectResponse {
+	resp := &api.ProjectResponse{
 		ID:           project.ID,
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
@@ -449,6 +451,10 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
+	if cellID, ok := domain.ProjectCell(project.ID); ok && h.placement.Self != "" {
+		resp.Residency = api.NewOptResidencyID(api.ResidencyID(cellID))
+	}
+	return resp
 }
 
 // myProjectResponse is a project as listMyProjects answers it: its entry in

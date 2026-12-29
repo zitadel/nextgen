@@ -216,6 +216,24 @@ func TestCreateProject_ATeamWithoutAPersonIsRefused(t *testing.T) {
 	}
 }
 
+// TestProjectResponseNamesTheResidencyOnlyWithCells: every server mints ids
+// that name a cell, and only one of a deployment with cells answers it as the
+// project's residency.
+func TestProjectResponseNamesTheResidencyOnlyWithCells(t *testing.T) {
+	for _, tt := range []struct{ name, self, id, want string }{
+		{name: "a cell", self: "us1", id: "proj_us1_01M9A4M28BGASK74HRPCH1KEW2", want: "us1"},
+		{name: "a server without cells", id: "proj_us1_01M9A4M28BGASK74HRPCH1KEW2"},
+		{name: "the platform project", self: "eu1", id: domain.PlatformProjectID},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := (&Handler{}).WithCellPlacement(CellPlacement{Self: tt.self})
+			got := h.projectResponse(&domain.Project{ID: tt.id}).Residency
+			assert.Equal(t, tt.want, string(got.Value))
+			assert.Equal(t, tt.want != "", got.Set)
+		})
+	}
+}
+
 func TestMyProjectResponseIsTheRegistryEntry(t *testing.T) {
 	now := time.Now()
 	entry := &domain.ProjectRegistryEntry{

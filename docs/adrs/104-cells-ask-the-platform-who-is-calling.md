@@ -465,7 +465,9 @@ These decisions replace the parts of §1 to §10 they contradict.
   or the client used one cell's own address. The MCP endpoint calls the API
   in its own process and cannot reach another cell, so `createProject` there
   answers that nothing was created and where the project belongs. A server
-  without cells takes no residency.
+  without cells takes no residency. A project read answers its residency, so
+  a client need not read it from the id: a server without cells mints ids
+  that name a cell too.
 - **Every server-to-server call runs from a cell to the platform.** With
   create on the cell, the platform calls no cell (§7's `/_cell/v1` is not
   built); only cells sign, and only the platform verifies.

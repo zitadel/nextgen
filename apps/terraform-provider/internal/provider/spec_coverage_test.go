@@ -57,7 +57,6 @@ var apiCoverage = map[string]operationCoverage{
 	},
 	"getProject":          {},
 	"getMyPlatformUser":   {},
-	"listResidencies":     {},
 	"addProjectOrigin":    {sends: []string{"pattern", "kind"}},
 	"removeProjectOrigin": {sends: []string{"pattern"}},
 	"setVariables":        {sends: []string{"?kind"}},

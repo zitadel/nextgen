@@ -35,6 +35,13 @@ properties:
     oneOf:
       - $ref: password-hash-policy.yaml
       - type: 'null'
+  residency:
+    description: |
+      The cell the project's data is kept in, on a deployment with cells,
+      whether or not the cell takes new projects. Absent on a server without
+      cells and for the platform project.
+    allOf:
+      - $ref: ../../components/schemas/residency-id.yaml
   link_target:
     description: |
       The URL of the login page that a link opens when the server creates

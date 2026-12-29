@@ -69,24 +69,32 @@ func TestProjectIsCreatedInItsResidency(t *testing.T) {
 	}
 }
 
-// TestImportedProjectHasTheResidencyOfItsServer imports a project: only a
-// deployment with cells, which lists them, keeps it in the cell its id names.
+// TestImportedProjectHasTheResidencyOfItsServer imports a project: its
+// residency is the one the server answers, whether or not a cell takes new
+// projects, which nothing asks. A plan that names the same one then keeps the
+// project.
 func TestImportedProjectHasTheResidencyOfItsServer(t *testing.T) {
-	for _, tt := range []struct{ name, id, residencies, want string }{
-		{name: "with cells", id: "proj_us1_01M9A4M28BGASK74HRPCH1KEW2", residencies: `{"id":"eu1","jurisdiction":"eu","platform":true},{"id":"us1","jurisdiction":"us","platform":false}`, want: "us1"},
-		{name: "in a cell that takes no new projects", id: "proj_us1_01M9A4M28BGASK74HRPCH1KEW2", residencies: `{"id":"eu1","jurisdiction":"eu","platform":true}`, want: "us1"},
-		{name: "in a cell called local", id: "proj_local_01M9A4M28BGASK74HRPCH1KEW2", residencies: `{"id":"local","jurisdiction":"eu","platform":true}`, want: "local"},
+	for _, tt := range []struct{ name, id, residency string }{
+		{name: "in a cell", id: "proj_us1_01M9A4M28BGASK74HRPCH1KEW2", residency: "us1"},
+		{name: "in a cell called local", id: "proj_local_01M9A4M28BGASK74HRPCH1KEW2", residency: "local"},
 		{name: "without cells, on a server with a cell ID", id: "proj_eu1_01M9A4M28BGASK74HRPCH1KEW2"},
 		{name: "from before cells", id: "proj_01M9A4M28BGASK74HRPCH1KEW2"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			project := `{"id":"` + tt.id + `","name":"Acme","origins":[],"created_at":"2026-12-22T08:00:00Z","updated_at":"2026-12-22T08:00:00Z"`
+			config := map[string]any{"name": "Acme", "seed_defaults": true}
+			if tt.residency != "" {
+				project += `,"residency":"` + tt.residency + `"`
+				config["residency"] = tt.residency
+			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				switch {
-				case strings.HasSuffix(r.URL.Path, "/platform/residencies"):
-					_, _ = w.Write([]byte(`{"residencies":[` + tt.residencies + `]}`))
 				case strings.HasSuffix(r.URL.Path, "/projects/"+tt.id):
-					_, _ = w.Write([]byte(`{"id":"` + tt.id + `","name":"Acme","origins":[],"created_at":"2026-12-22T08:00:00Z","updated_at":"2026-12-22T08:00:00Z"}`))
+					_, _ = w.Write([]byte(project + `}`))
+				case strings.HasSuffix(r.URL.Path, "/platform/residencies"):
+					// Every cell is draining.
+					_, _ = w.Write([]byte(`{"residencies":[]}`))
 				default:
 					w.WriteHeader(http.StatusForbidden)
 					_, _ = w.Write([]byte(`{"code":"auth.scope_insufficient","message":"the token lacks user.read"}`))
@@ -95,10 +103,18 @@ func TestImportedProjectHasTheResidencyOfItsServer(t *testing.T) {
 			t.Cleanup(server.Close)
 
 			provider := newProjectProvider(t, server.URL, "header.payload.signature")
-			got := provider.texts(t, provider.refresh(t, provider.importState(t, tt.id)))
-
-			if got["name"] != "Acme" || got["residency"] != tt.want {
-				t.Errorf("imported %v, want it in %q", got, tt.want)
+			imported := provider.refresh(t, provider.importState(t, tt.id))
+			if got := provider.texts(t, imported); got["name"] != "Acme" || got["residency"] != tt.residency {
+				t.Errorf("imported %v, want it in %q", got, tt.residency)
+			}
+			if replaced := provider.plan(t, imported, config).RequiresReplace; len(replaced) != 0 {
+				t.Errorf("a plan that matches the import replaces the project for %v", replaced)
+			}
+			if tt.residency != "" {
+				config["residency"] = "ap1"
+				if replaced := provider.plan(t, imported, config).RequiresReplace; len(replaced) != 1 {
+					t.Errorf("a plan for another cell replaces the project for %v, want its residency", replaced)
+				}
 			}
 		})
 	}
@@ -218,13 +234,7 @@ func (p projectProvider) apply(t *testing.T, prior *tfprotov6.DynamicValue, attr
 		prior = &none
 	}
 	config := objectOf(t, p.schema, attributes)
-	planned, err := p.server.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
-		TypeName: "zitadel_project", PriorState: prior, ProposedNewState: config, Config: config,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	failOnErrors(t, planned.Diagnostics)
+	planned := p.plan(t, prior, attributes)
 	applied, err := p.server.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
 		TypeName: "zitadel_project", PriorState: prior, PlannedState: planned.PlannedState, Config: config,
 	})
@@ -233,6 +243,20 @@ func (p projectProvider) apply(t *testing.T, prior *tfprotov6.DynamicValue, attr
 	}
 	failOnErrors(t, applied.Diagnostics)
 	return applied.NewState
+}
+
+// plan is Terraform's plan to make the project of prior one of attributes.
+func (p projectProvider) plan(t *testing.T, prior *tfprotov6.DynamicValue, attributes map[string]any) *tfprotov6.PlanResourceChangeResponse {
+	t.Helper()
+	config := objectOf(t, p.schema, attributes)
+	planned, err := p.server.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{
+		TypeName: "zitadel_project", PriorState: prior, ProposedNewState: config, Config: config,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failOnErrors(t, planned.Diagnostics)
+	return planned
 }
 
 // refresh reads the project of state again.

@@ -292,6 +292,7 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		// once the answer is 10 s old.
 		after := withCookie(t, us1Server, http.MethodGet, "/api/v1/projects/"+id, ada.cookie, "")
 		require.Equal(t, http.StatusOK, after.status, after.body)
+		assert.Equal(t, "us1", after.body["residency"])
 
 		// A claimed project's events are shown on its cell, which has no
 		// grants and reads the claim from its registry.
@@ -580,7 +581,9 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		assert.Equal(t, []string{*event.RequestID}, requestIDs)
 		queried = call(t, platformServer, http.MethodPost, "/api/v1/projects/query", builtin.body["project_secret"].(string), `{}`)
 		require.Equal(t, http.StatusOK, queried.status, queried.body)
-		assert.Len(t, queried.body["projects"], 1, queried.body)
+		projects, _ = queried.body["projects"].([]any)
+		require.Len(t, projects, 1, queried.body)
+		assert.Equal(t, "eu1", projects[0].(map[string]any)["residency"])
 	})
 
 	t.Run("a residency that takes no new projects is refused, naming the ones that do", func(t *testing.T) {
