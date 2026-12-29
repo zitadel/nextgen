@@ -2,7 +2,7 @@
 
 Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end. `make serve` starts only the servers, and `make check` runs the story without a browser.
 
-The to-do demo as an MCP server at http://localhost:3002/mcp, on the official MCP C# SDK. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](../demo/README.md) describes the users and the data.
+The to-do demo as an MCP server at http://localhost:3002/mcp, on the official MCP C# SDK. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](demo/README.md) describes the users and the data.
 
 | Tool | Who can call it |
 |---|---|
@@ -20,12 +20,12 @@ All of it is in `Program.cs`. `UseZitadelMcp` puts `ZitadelMcpEndpoint` in front
 You need Docker, Python 3 and the .NET SDK. Run these commands in this folder:
 
 ```sh
-docker compose -f ../demo/compose.yaml up -d --wait
-export AUTHZEN_ENDPOINT="$(docker compose -f ../demo/compose.yaml run --rm -T seed)"
+docker compose -f demo/compose.yaml up -d --wait
+export AUTHZEN_ENDPOINT="$(docker compose -f demo/compose.yaml run --rm -T seed)"
 export ZITADEL_ISSUER=http://localhost:8080/zitadel
 export ZITADEL_CLIENT_ID=todo-server
 export ZITADEL_CLIENT_SECRET=demo-secret
 dotnet run
 ```
 
-These values work only with the mock. In a second terminal, run `python3 ../demo/todo.py`. To stop, press Ctrl+C, then run `docker compose -f ../demo/compose.yaml down`.
+These values work only with the mock. In a second terminal, run `python3 demo/todo.py`. To stop, press Ctrl+C, then run `docker compose -f demo/compose.yaml down`.
