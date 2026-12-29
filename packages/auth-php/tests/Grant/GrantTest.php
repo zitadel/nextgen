@@ -103,12 +103,6 @@ final class GrantTest extends AuthTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function sendProvider(): iterable
     {
-        yield 'returns a token set with its expiry' => [static function (self $t): void {
-            $set = $t->sendServiceGrant();
-
-            self::assertSame('at', $set->accessToken->reveal());
-            self::assertCount(2, $set->scopes);
-        }];
         yield 'counts the expiry from now' => [static function (self $t): void {
             self::assertSame($t->clock->now()->getTimestamp() + 60, $t->sendServiceGrant()->expiresAt);
         }];
@@ -123,11 +117,6 @@ final class GrantTest extends AuthTestCase
             $t->sendServiceGrant();
 
             self::assertSame('Basic ' . base64_encode('app:client-secret'), array_last($t->issuer->requests)?->getHeaderLine('Authorization'));
-        }];
-        yield 'sends the client ID, the grant and the scopes' => [static function (self $t): void {
-            $t->sendServiceGrant();
-
-            self::assertSame(['grant_type' => 'client_credentials', 'scope' => 'a b'], $t->issuer->lastForm());
         }];
     }
 
@@ -331,10 +320,6 @@ final class GrantTest extends AuthTestCase
             self::assertSame('u', $claims->string('iss'));
             self::assertSame('u', $claims->string('sub'));
             self::assertSame($t->issuer->issuer->value, $claims->string('aud'));
-        }];
-        yield 'round trip the sealed form' => [static function (self $t): void {
-            $set = ['access_token' => 'a', 'expires_at' => 5, 'refresh_token' => 'r', 'id_token' => 'i', 'scopes' => ['s']];
-            self::assertSame($set, ZitadelTokenSet::fromArray($set)?->toArray());
         }];
         yield 'an empty token set is none' => [static function (self $t): void {
             self::assertNull(ZitadelTokenSet::fromArray([]));
@@ -589,5 +574,26 @@ final class GrantTest extends AuthTestCase
             ['issuer.example.com'],
             new ZitadelDPoPSender(DpopKeys::es256(), $this->clock),
         );
+    }
+
+    public function testReturnsATokenSetWithItsExpiry(): void
+    {
+        $set = $this->sendServiceGrant();
+
+        self::assertSame('at', $set->accessToken->reveal());
+        self::assertCount(2, $set->scopes);
+    }
+
+    public function testSendsTheClientIdTheGrantAndTheScopes(): void
+    {
+        $this->sendServiceGrant();
+
+        self::assertSame(['grant_type' => 'client_credentials', 'scope' => 'a b'], $this->issuer->lastForm());
+    }
+
+    public function testRoundTripTheSealedForm(): void
+    {
+        $set = ['access_token' => 'a', 'expires_at' => 5, 'refresh_token' => 'r', 'id_token' => 'i', 'scopes' => ['s']];
+        self::assertSame($set, ZitadelTokenSet::fromArray($set)?->toArray());
     }
 }
