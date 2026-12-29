@@ -643,13 +643,17 @@ func TestBackChannelEndsTheSessionsForEachTokenType(t *testing.T) {
 func TestBackChannelRefusesATokenThatIsNoLogoutToken(t *testing.T) {
 	t.Parallel()
 	for name, edit := range map[string]func(jose.ZitadelClaims){
-		"a nonce":                    func(c jose.ZitadelClaims) { c["nonce"] = "n" },
-		"no event":                   func(c jose.ZitadelClaims) { delete(c, "events") },
-		"an event that is no object": func(c jose.ZitadelClaims) { c["events"] = map[string]any{"http://schemas.openid.net/event/backchannel-logout": "yes"} },
-		"an event that is a list":    func(c jose.ZitadelClaims) { c["events"] = map[string]any{"http://schemas.openid.net/event/backchannel-logout": []any{}} },
-		"no jti":                     func(c jose.ZitadelClaims) { delete(c, "jti") },
-		"no subject or session":      func(c jose.ZitadelClaims) { delete(c, "sid") },
-		"another audience":           func(c jose.ZitadelClaims) { c["aud"] = []any{"x"} },
+		"a nonce":  func(c jose.ZitadelClaims) { c["nonce"] = "n" },
+		"no event": func(c jose.ZitadelClaims) { delete(c, "events") },
+		"an event that is no object": func(c jose.ZitadelClaims) {
+			c["events"] = map[string]any{"http://schemas.openid.net/event/backchannel-logout": "yes"}
+		},
+		"an event that is a list": func(c jose.ZitadelClaims) {
+			c["events"] = map[string]any{"http://schemas.openid.net/event/backchannel-logout": []any{}}
+		},
+		"no jti":                func(c jose.ZitadelClaims) { delete(c, "jti") },
+		"no subject or session": func(c jose.ZitadelClaims) { delete(c, "sid") },
+		"another audience":      func(c jose.ZitadelClaims) { c["aud"] = []any{"x"} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
