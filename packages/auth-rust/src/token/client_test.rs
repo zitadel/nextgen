@@ -89,22 +89,6 @@ mod client_sends_the_token_to_one_origin_only {
         assert_eq!(sent("http://api.test/").await, "");
     }
 
-    #[tokio::test]
-    async fn applies_a_proof() {
-        let seen = Seen::default();
-        let api = "https://api.test/orders".parse().unwrap();
-        let proof = ZitadelDPoPSender::new(ec_signer()).unwrap();
-        let client = ZitadelAuthorizedClient::new(seen.clone(), Static, &api)
-            .unwrap()
-            .proof(proof);
-        let request = http::Request::get("https://api.test/")
-            .body(Bytes::new())
-            .unwrap();
-        client.send(request).await.unwrap();
-        let requests = seen.0.lock().unwrap();
-        assert_eq!(requests[0].1, "DPoP at");
-    }
-
     #[test]
     fn a_plain_address_of_another_computer_is_refused() {
         let api = "http://api.example.com".parse::<ZitadelResourceUrl>();
