@@ -100,6 +100,8 @@ private enum Times: Sendable {
     }
 }
 
+private let audiences: [ZitadelJSON] = [ZitadelJSON.string("a"), ["b", "a"]]
+
 @Suite private struct Claims {
     @Test func acceptsAValidToken() async throws {
         let made = try await signed(
@@ -110,7 +112,7 @@ private enum Times: Sendable {
         #expect(claims["iss"]?.string == "i")
     }
 
-    @Test(arguments: [ZitadelJSON.string("a"), ["b", "a"]])
+    @Test(arguments: audiences)
     func readsAnAudienceThatIsTextOrAList(_ audience: ZitadelJSON) async throws {
         let made = try await signed([("aud", audience), ("sub", "x"), ("exp", ZitadelJSON(now() + 10))])
         let claims = try await jwt.verify(made.token, keys: { _ in made.keys }, expecting: .init(audiences: ["a"]))
@@ -324,7 +326,7 @@ private func JWEVectors(_ one: JweCase) async throws {
 }
 
 @Suite private struct KeyFileSigner {
-    @Test func readsAZitadelKeyFile() async throws {
+    @Test func readsAZitadelKeyFileWithAPkcs1Key() async throws {
         let file = ZitadelJSON.object(
             ZitadelJSONObject([("key", .string(try newPem("RS256"))), ("keyId", "7"), ("userId", "svc")]))
         let signer = try ZitadelKeyFileSigner(file.text())
@@ -381,6 +383,8 @@ private func JWEVectors(_ one: JweCase) async throws {
     }
 }
 
+private let standardAlgorithms = ZitadelStandardAlgorithms.all.map(\.name)
+
 @Suite private struct SignAndVerifyEveryAlgorithm {
     @Test func signsWithAPemKeyAndShowsOnlyThePublicKey() async throws {
         let signer = try ZitadelPemSigner(pem: try newPem("ES256"), algorithm: "ES256")
@@ -389,8 +393,8 @@ private func JWEVectors(_ one: JweCase) async throws {
         #expect(await code(token, [signer.publicKey()]) == nil)
     }
 
-    @Test(arguments: ZitadelStandardAlgorithms.all.map(\.name))
-    func signsAndVerifies(_ algorithm: String) async throws {
+    @Test(arguments: standardAlgorithms)
+    func signsAndVerifiesEveryAlgorithm(_ algorithm: String) async throws {
         let signer = try ZitadelPemSigner(pem: try newPem(algorithm), algorithm: algorithm)
         let token = try await jwt.sign(["sub": "ada", "exp": ZitadelJSON(now() + 10)], signer: signer)
         let claims = try await jwt.verify(token, keys: { _ in [signer.publicKey()] })
@@ -418,7 +422,7 @@ private func JWEVectors(_ one: JweCase) async throws {
     }
 }
 
-@Test private func ThumbprintRFC7638Vector() throws {
+@Test private func MatchesTheExampleOfRFC7638() throws {
     let n =
         "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw"
     let jwk = ZitadelJSONObject([("kty", "RSA"), ("n", .string(n)), ("e", "AQAB")])
@@ -444,7 +448,7 @@ private let thumbprintCases: [Vector] = [
 ]
 
 @Test(arguments: thumbprintCases)
-private func ThumbprintVectors(_ one: Vector) throws {
+private func GivesTheThumbprint(_ one: Vector) throws {
     let jwk = try #require(one["jwk"]?.object)
     let key = ZitadelPublicKey(jwk: jwk, algorithm: jwk["alg"]?.string ?? "")
     #expect(try ZitadelThumbprint.of(key) == one["thumbprint"]?.string)
@@ -533,7 +537,7 @@ private let refusedKeyCases: [Vector] = [
 ]
 
 @Test(arguments: refusedKeyCases)
-private func RefusedKeys(_ one: Vector) async throws {
+private func RefusesAKeyWithName(_ one: Vector) async throws {
     let at = ZitadelJwt(clock: clockAt(ZitadelJSON(1800000000)))
     let jwk = try #require(one["jwk"]?.object)
     let key = ZitadelPublicKey(jwk: jwk, algorithm: jwk["kty"]?.string == "RSA" ? "RS256" : "ES256")
@@ -588,7 +592,7 @@ private struct Anything: ZitadelAlgorithm {
         #expect(await code(made.token, made.keys, .init(audiences: ["K"])) == "token_invalid")
     }
 
-    @Test func refusesASec1EcKey() {
+    @Test func refusesASec1EcKeyForASignerAndADecrypter() {
         let der =
             Data([48, 49, 2, 1, 1, 4, 32]) + P256.Signing.PrivateKey().rawRepresentation
             + Data([160, 10, 6, 8, 42, 134, 72, 206, 61, 3, 1, 7])
