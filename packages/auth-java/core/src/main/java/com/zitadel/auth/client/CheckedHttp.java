@@ -4,7 +4,7 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.internal.Deadline;
 import com.zitadel.auth.internal.Urls;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import java.io.ByteArrayOutputStream;
@@ -34,7 +34,7 @@ import javax.net.ssl.SSLSocketFactory;
  * One HTTPS request to the address that was checked, so that a second DNS answer cannot move the
  * connection to a private network. It follows no redirect and uses no proxy.
  */
-final class CheckedHttp implements ZitadelHttp {
+final class CheckedHttp implements ZitadelHttpClient {
     private static ZitadelAuthException refused() {
         return new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
     }

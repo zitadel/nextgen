@@ -7,7 +7,7 @@ import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.permission.ZitadelAnswer;
 import com.zitadel.auth.permission.ZitadelDecider;
 import com.zitadel.auth.permission.ZitadelQuestion;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.token.ZitadelAuthorizedClient;
@@ -23,7 +23,7 @@ import java.util.function.Supplier;
 /** Asks an AuthZEN 1.0 policy decision point. It fails closed. */
 public final class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluator {
     /** Where the decision point is and how to reach it. {@code serviceTokenSource} may be null. */
-    public record Source(String issuer, ZitadelHttp http, Duration timeout,
+    public record Source(String issuer, ZitadelHttpClient http, Duration timeout,
             Supplier<ZitadelTokenSource> serviceTokenSource) {
     }
 
@@ -177,7 +177,7 @@ public final class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazE
                 : source.serviceTokenSource() == null ? null : source.serviceTokenSource().get();
         ZitadelHttpRequest request = ZitadelHttpRequest.of(body == null ? "GET" : "POST", url)
                 .withHeader("accept", "application/json");
-        ZitadelHttp http = source.http();
+        ZitadelHttpClient http = source.http();
         if (body != null) {
             request = request.withHeader("content-type", "application/json").withBody(Json.write(body));
             if (token != null && token.proof() != null) {
@@ -191,7 +191,7 @@ public final class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazE
         try {
             response = http.send(request, options.timeout() == null ? source.timeout() : options.timeout());
             if (response.status() == 200) {
-                if (response.body().length > ZitadelHttp.MAX_ANSWER) {
+                if (response.body().length > ZitadelHttpClient.MAX_ANSWER) {
                     throw new ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE);
                 }
                 value = Json.parse(response.text());

@@ -5,7 +5,7 @@
 ```java
 ZitadelTokenSource job = auth.tokens().service();                 // client credentials
 ZitadelAccessToken token = job.token();                           // cached until due
-ZitadelHttp api = new ZitadelAuthorizedClient(job, new ZitadelJdkHttp(), "https://orders.example.com");
+ZitadelHttpClient api = new ZitadelAuthorizedClient(job, new ZitadelJdkHttp(), "https://orders.example.com");
 ```
 
 The source caches the token and renews it before it expires. The client adds the token only for the listed origins. A request to another origin is sent without it.

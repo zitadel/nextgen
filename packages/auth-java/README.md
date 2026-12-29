@@ -113,7 +113,7 @@ The adapters have these limits:
   `resourceTemplates`. The servlet adds the matcher of the SDK.
 - Warnings go to the `System.Logger` named `zitadel.auth`. They hold the error code and the setting.
 - `ZitadelMcpHttpClient` reads answers in full and does not open the standalone stream of a server.
-- A transport of your own (`ZitadelHttp`) must not follow redirects.
+- A transport of your own (`ZitadelHttpClient`) must not follow redirects.
 
 ## Protect an API
 

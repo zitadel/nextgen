@@ -8,7 +8,7 @@ ZitadelFakeIssuer issuer = new ZitadelFakeIssuer("https://zitadel.example.com", 
 String token = issuer.token(new ZitadelFakeUser("ada", "acme", List.of("admin"), List.of(), true), audience);
 ```
 
-The issuer is also a `ZitadelHttp`: give it as the `http` option. `ZitadelScriptedTransport` answers with what you queue.
+The issuer is also a `ZitadelHttpClient`: give it as the `http` option. `ZitadelScriptedTransport` answers with what you queue.
 
 ## The tests of this package
 

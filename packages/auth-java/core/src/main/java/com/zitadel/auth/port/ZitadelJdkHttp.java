@@ -16,7 +16,7 @@ import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 /** The transport on {@code java.net.http}. It never follows a redirect. */
-public final class ZitadelJdkHttp implements ZitadelHttp {
+public final class ZitadelJdkHttp implements ZitadelHttpClient {
     private static final Set<String> RESTRICTED = Set.of("connection", "content-length", "expect", "host", "upgrade");
     private final HttpClient client;
 

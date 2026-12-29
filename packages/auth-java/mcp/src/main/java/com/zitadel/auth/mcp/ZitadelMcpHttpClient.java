@@ -2,7 +2,7 @@ package com.zitadel.auth.mcp;
 
 import com.zitadel.auth.client.ZitadelMcpClient;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
@@ -55,7 +55,7 @@ public final class ZitadelMcpHttpClient {
         return over(client.connectService(server), server);
     }
 
-    private static HttpClientStreamableHttpTransport over(ZitadelHttp http, ZitadelResourceUrl server) {
+    private static HttpClientStreamableHttpTransport over(ZitadelHttpClient http, ZitadelResourceUrl server) {
         java.net.URI url = java.net.URI.create(server.value());
         return HttpClientStreamableHttpTransport.builder(url.getScheme() + "://" + url.getRawAuthority())
                 .endpoint(url.getRawPath())
@@ -64,9 +64,9 @@ public final class ZitadelMcpHttpClient {
     }
 
     static final class Adapter extends HttpClient {
-        private final ZitadelHttp http;
+        private final ZitadelHttpClient http;
 
-        Adapter(ZitadelHttp http) {
+        Adapter(ZitadelHttpClient http) {
             this.http = http;
         }
 

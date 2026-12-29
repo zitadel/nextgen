@@ -3,7 +3,7 @@ package com.zitadel.auth.token;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.internal.Urls;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.proof.ZitadelDPoPSender;
@@ -22,20 +22,20 @@ import java.util.stream.Collectors;
  * A transport that adds the token to requests for the allowed origins only. Without origins, the
  * first request names the one origin. The transport below never follows redirects.
  */
-public final class ZitadelAuthorizedClient implements ZitadelHttp {
+public final class ZitadelAuthorizedClient implements ZitadelHttpClient {
     private static final Pattern ASKS = Pattern.compile("(?:^|[ ,])error=(?:\"use_dpop_nonce\"|use_dpop_nonce(?![\\w-]))");
     private final ZitadelTokenSource source;
-    private final ZitadelHttp transport;
+    private final ZitadelHttpClient transport;
     private final ZitadelProofSender proof;
     private final Set<String> allowed = ConcurrentHashMap.newKeySet();
     private final Map<String, String> nonces = new ConcurrentHashMap<>();
 
-    public ZitadelAuthorizedClient(ZitadelTokenSource source, ZitadelHttp transport, String... origins) {
+    public ZitadelAuthorizedClient(ZitadelTokenSource source, ZitadelHttpClient transport, String... origins) {
         this(source, transport, null, List.of(origins));
     }
 
     /** {@code proof} may be null: the proof of the source is used. */
-    public ZitadelAuthorizedClient(ZitadelTokenSource source, ZitadelHttp transport, ZitadelProofSender proof,
+    public ZitadelAuthorizedClient(ZitadelTokenSource source, ZitadelHttpClient transport, ZitadelProofSender proof,
             List<String> origins) {
         this.source = source;
         this.transport = transport;

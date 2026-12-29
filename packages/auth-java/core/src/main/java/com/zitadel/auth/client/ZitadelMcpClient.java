@@ -28,7 +28,7 @@ import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.internal.Warnings;
 import com.zitadel.auth.metadata.ZitadelServerMetadata;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
@@ -177,9 +177,9 @@ public final class ZitadelMcpClient {
     }
 
     /** The transport for addresses that a remote document named. */
-    private ZitadelHttp guarded() {
-        ZitadelHttp checked = new CheckedHttp();
-        return new ZitadelHttp() {
+    private ZitadelHttpClient guarded() {
+        ZitadelHttpClient checked = new CheckedHttp();
+        return new ZitadelHttpClient() {
             @Override
             public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
                 Route route = route(request, checked);
@@ -195,10 +195,10 @@ public final class ZitadelMcpClient {
         };
     }
 
-    private record Route(ZitadelHttp http, ZitadelHttpRequest request) {
+    private record Route(ZitadelHttpClient http, ZitadelHttpRequest request) {
     }
 
-    private Route route(ZitadelHttpRequest request, ZitadelHttp checked) {
+    private Route route(ZitadelHttpRequest request, ZitadelHttpClient checked) {
         URI url = request.url();
         String host = url.getHost() == null ? "" : url.getHost();
         if (allowedPrivate(host)) {
@@ -228,7 +228,7 @@ public final class ZitadelMcpClient {
      *
      * @throws ZitadelAuthException {@code login_required} with the login address if the owner has to log in first
      */
-    public ZitadelHttp connect(ZitadelResourceUrl server, String owner) {
+    public ZitadelHttpClient connect(ZitadelResourceUrl server, String owner) {
         if (owner == null || owner.isEmpty()) {
             throw ZitadelAuthException.config("owner");
         }
@@ -240,7 +240,7 @@ public final class ZitadelMcpClient {
     }
 
     /** A transport with a token without a user, from the client credentials grant. */
-    public ZitadelHttp connectService(ZitadelResourceUrl server) {
+    public ZitadelHttpClient connectService(ZitadelResourceUrl server) {
         URI address = address(server.value());
         // The server and its login server are read now, so that a wrong address fails here.
         resource(server.value(), probe(server.value()));
@@ -281,11 +281,11 @@ public final class ZitadelMcpClient {
 
     /** One call with the token, over a transport that reads the answer in full or as it comes. */
     private interface Exchange {
-        ZitadelHttpResponse run(ZitadelHttp http, ZitadelHttpRequest request, Duration timeout) throws IOException;
+        ZitadelHttpResponse run(ZitadelHttpClient http, ZitadelHttpRequest request, Duration timeout) throws IOException;
     }
 
-    private ZitadelHttp carrying(Exchange exchange) {
-        return new ZitadelHttp() {
+    private ZitadelHttpClient carrying(Exchange exchange) {
+        return new ZitadelHttpClient() {
             @Override
             public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
                 return exchange.run(services.http(), request, timeout);
@@ -294,13 +294,13 @@ public final class ZitadelMcpClient {
             @Override
             public ZitadelHttpResponse stream(ZitadelHttpRequest request, Duration timeout,
                     BiConsumer<ZitadelHttpResponse, InputStream> reader) throws IOException {
-                ZitadelHttp streamed = (sent, limit) -> services.http().stream(sent, limit, reader);
+                ZitadelHttpClient streamed = (sent, limit) -> services.http().stream(sent, limit, reader);
                 return exchange.run(streamed, request, timeout);
             }
         };
     }
 
-    private ZitadelHttpResponse send(ZitadelHttp http, ZitadelHttpRequest request, String token, Duration timeout)
+    private ZitadelHttpResponse send(ZitadelHttpClient http, ZitadelHttpRequest request, String token, Duration timeout)
             throws IOException {
         return http.send(request.withHeader("authorization", "Bearer " + token), timeout);
     }
@@ -390,7 +390,7 @@ public final class ZitadelMcpClient {
         if (!response.ok()) {
             return null;
         }
-        if (response.body().length > ZitadelHttp.MAX_ANSWER) {
+        if (response.body().length > ZitadelHttpClient.MAX_ANSWER) {
             throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
         }
         try {
@@ -551,7 +551,7 @@ public final class ZitadelMcpClient {
                 .loginRequired(URI.create((mark < 0 ? endpoint : endpoint.substring(0, mark)) + "?" + query), null);
     }
 
-    private ZitadelHttpResponse call(ZitadelHttp http, ZitadelResourceUrl server, String owner,
+    private ZitadelHttpResponse call(ZitadelHttpClient http, ZitadelResourceUrl server, String owner,
             ZitadelHttpRequest request, Duration timeout) throws IOException {
         covered(named(server.value()), request.url());
         Stored grant = grant(server.value(), owner);

@@ -9,7 +9,7 @@ import com.zitadel.auth.identifier.ZitadelKeyId;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.port.ZitadelAddOutcome;
 import com.zitadel.auth.port.ZitadelCache;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelQuota;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelMemoryCache;
@@ -40,12 +40,12 @@ class KeysetTest {
         return Json.write(Map.of("keys", List.of(jwk, Map.of("kty", "new"))));
     }
 
-    private ZitadelKeySet set(ZitadelHttp http, ZitadelMemoryCache cache) {
+    private ZitadelKeySet set(ZitadelHttpClient http, ZitadelMemoryCache cache) {
         return new ZitadelKeySet("https://id.example.com/keys",
                 ZitadelServices.builder().http(http).cache(cache).clock(clock).build());
     }
 
-    private ZitadelHttp serving() {
+    private ZitadelHttpClient serving() {
         return (request, timeout) -> {
             calls.incrementAndGet();
             return ZitadelHttpResponse.json(200, served.get());
@@ -208,7 +208,7 @@ class KeysetTest {
     @Test
     void usesKeysFor24HoursAfterTheirFetch() {
         var down = new java.util.concurrent.atomic.AtomicBoolean();
-        ZitadelHttp http = (request, timeout) -> down.get() ? ZitadelHttpResponse.of(500)
+        ZitadelHttpClient http = (request, timeout) -> down.get() ? ZitadelHttpResponse.of(500)
                 : ZitadelHttpResponse.json(200, served.get());
         var shared = new ZitadelMemoryCache(10, clock);
         var first = set(http, shared);

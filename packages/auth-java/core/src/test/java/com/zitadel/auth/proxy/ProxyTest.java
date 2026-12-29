@@ -2,7 +2,7 @@ package com.zitadel.auth.proxy;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import org.junit.jupiter.api.Nested;
@@ -104,7 +104,7 @@ class ProxyTest {
         Duration timeout = Duration.ofSeconds(5);
         String peer;
         String project = "abc";
-        ZitadelHttp reply = (request, limit) -> ZitadelHttpResponse.of(200, "ok");
+        ZitadelHttpClient reply = (request, limit) -> ZitadelHttpResponse.of(200, "ok");
         final List<ZitadelHttpRequest> got = new ArrayList<>();
         final List<Duration> limits = new ArrayList<>();
 

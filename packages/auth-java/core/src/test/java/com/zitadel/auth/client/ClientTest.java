@@ -14,7 +14,7 @@ import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
@@ -123,8 +123,8 @@ class ClientTest {
             return new ZitadelMcpClient(auth, options.store(recording));
         }
 
-        private ZitadelHttp transport() {
-            return new ZitadelHttp() {
+        private ZitadelHttpClient transport() {
+            return new ZitadelHttpClient() {
                 @Override
                 public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
                     return answer(request, timeout);
@@ -177,7 +177,7 @@ class ClientTest {
             return Json.object(sealer.open("mcp-client", sealed));
         }
 
-        ZitadelHttp login(ZitadelMcpClient client) {
+        ZitadelHttpClient login(ZitadelMcpClient client) {
             var url = loginUrl(() -> client.connect(ZitadelResourceUrl.of(SERVER), "ada"));
             client.finish(callback(url, "code=c"), "ada");
             return client.connect(ZitadelResourceUrl.of(SERVER), "ada");
@@ -207,7 +207,7 @@ class ClientTest {
                 + query(loginUrl, "state"));
     }
 
-    private static ZitadelHttpResponse get(ZitadelHttp fetch, String url) throws IOException {
+    private static ZitadelHttpResponse get(ZitadelHttpClient fetch, String url) throws IOException {
         return fetch.send(ZitadelHttpRequest.get(url), Duration.ofSeconds(5));
     }
 
@@ -220,7 +220,7 @@ class ClientTest {
     @Test
     void theTransportOfTheApplicationGetsTheCheckedAddress() {
         var seen = new ArrayList<String>();
-        ZitadelHttp http = (request, timeout) -> {
+        ZitadelHttpClient http = (request, timeout) -> {
             seen.add(request.pinnedAddress());
             return ZitadelHttpResponse.of(404);
         };
@@ -238,7 +238,7 @@ class ClientTest {
 
     private static ZitadelMcpClient client(List<String> privateHosts, String server, String... listed) {
         String issuer = "https://zitadel.example.com";
-        ZitadelHttp http = (request, timeout) -> {
+        ZitadelHttpClient http = (request, timeout) -> {
             String url = request.url().toString();
             if (url.startsWith(issuer + "/")) {
                 return ZitadelHttpResponse.json(200, Json.write(Map.of("issuer", issuer, "authorization_endpoint",

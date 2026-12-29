@@ -12,7 +12,7 @@ import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelServerSessionId;
 import com.zitadel.auth.identifier.ZitadelSessionId;
 import com.zitadel.auth.internal.Json;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
 import java.time.Duration;
@@ -123,7 +123,7 @@ class SourcesTest {
 
     /** The session server: {@code body} answers GET sessions/me. */
     private ZitadelHostedSession hosted(int status, String body) {
-        ZitadelHttp http = (request, timeout) -> {
+        ZitadelHttpClient http = (request, timeout) -> {
             calls.add(request.method() + " " + request.url().getRawPath());
             if (request.url().getPath().endsWith("/csrf")) {
                 return ZitadelHttpResponse.json(200, "{\"csrf_token\":\"c\"}");
@@ -231,7 +231,7 @@ class SourcesTest {
 
     @Test
     void aServerThatIsNotReachedDecidesNothing() {
-        ZitadelHttp down = (request, timeout) -> {
+        ZitadelHttpClient down = (request, timeout) -> {
             throw new java.io.IOException("refused");
         };
         var hosted = new ZitadelHostedSession(ZitadelProjectId.of("abc"), ZitadelSecret.of("x"), down, clock)

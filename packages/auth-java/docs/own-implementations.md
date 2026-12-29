@@ -15,4 +15,4 @@ Further kits check the clock, session index, token source, grant, signer, decryp
 
 A cache has `addWithinLimit(key, lifeSeconds, quota)`, with a `ZitadelQuota` of an owner and a limit. It answers `ADDED`, `PRESENT` or `OVER_LIMIT`. A shared store must remove expired keys of the owner, look for the key, count and add in one atomic step, for example in one script or one transaction. A key that is present answers `PRESENT`, also at the limit. Never remove an unexpired key to make room.
 
-`ZitadelHttp` (`http`) is the transport. It must not follow redirects. Implement `stream` to give the MCP client the standalone event stream of a server; without it, the client sees a server that has none.
+`ZitadelHttpClient` (`http`) is the transport. It must not follow redirects. Implement `stream` to give the MCP client the standalone event stream of a server; without it, the client sees a server that has none.

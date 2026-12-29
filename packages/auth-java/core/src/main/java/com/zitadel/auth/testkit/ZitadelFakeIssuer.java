@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.zitadel.auth.jose.ZitadelJwt;
 import com.zitadel.auth.jose.ZitadelPemSigner;
 import com.zitadel.auth.port.ZitadelClock;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import java.security.KeyPairGenerator;
@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * An issuer in memory, for tests. Pass it as the HTTP client: it answers discovery and the keys, and
  * any path that a test sets with {@link #answer}. Its key is made new for each instance.
  */
-public final class ZitadelFakeIssuer implements ZitadelHttp {
+public final class ZitadelFakeIssuer implements ZitadelHttpClient {
     private final String issuer;
     private final ZitadelClock clock;
     private final ZitadelPemSigner signer;

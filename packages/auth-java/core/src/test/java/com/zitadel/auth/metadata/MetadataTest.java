@@ -6,7 +6,7 @@ import java.util.Map;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.internal.Json;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
 import com.zitadel.auth.port.ZitadelAddOutcome;
@@ -65,7 +65,7 @@ class MetadataTest {
 
     private static final String ISSUER = "https://id.example.com";
 
-    private static ZitadelDiscovery discovery(ZitadelHttp http) {
+    private static ZitadelDiscovery discovery(ZitadelHttpClient http) {
         return new ZitadelDiscovery(ZitadelServices.builder().http(http).build());
     }
 
@@ -129,7 +129,7 @@ class MetadataTest {
     private static final class Server {
         private final ZitadelFixedClock clock = new ZitadelFixedClock(1000);
         private final AtomicInteger requests = new AtomicInteger();
-        private volatile ZitadelHttp answer = Server::good;
+        private volatile ZitadelHttpClient answer = Server::good;
         private final ZitadelDiscovery discovery = new ZitadelDiscovery(ZitadelServices.builder()
                 .clock(clock)
                 .http((request, timeout) -> {
@@ -157,7 +157,7 @@ class MetadataTest {
 
     @Test
     void oldCopyOnATemporaryFailure() {
-        List<ZitadelHttp> failures = List.of((request, timeout) -> ZitadelHttpResponse.of(503),
+        List<ZitadelHttpClient> failures = List.of((request, timeout) -> ZitadelHttpResponse.of(503),
                 (request, timeout) -> ZitadelHttpResponse.of(429),
                 (request, timeout) -> {
                     throw new IOException("offline");

@@ -12,7 +12,7 @@ import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.jose.ZitadelPemSigner;
 import com.zitadel.auth.jose.ZitadelSigner;
 import com.zitadel.auth.port.ZitadelClock;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelJdkHttp;
 import com.zitadel.auth.session.ZitadelMemoryStore;
@@ -97,8 +97,8 @@ final class Fixture {
     }
 
     /** Stands between the application and the server: counts renewals, refuses, or is down. */
-    static final class Faults implements ZitadelHttp {
-        private final ZitadelHttp network = new ZitadelJdkHttp();
+    static final class Faults implements ZitadelHttpClient {
+        private final ZitadelHttpClient network = new ZitadelJdkHttp();
         final AtomicInteger renewals = new AtomicInteger();
         final AtomicInteger calls = new AtomicInteger();
         volatile boolean refuse;
