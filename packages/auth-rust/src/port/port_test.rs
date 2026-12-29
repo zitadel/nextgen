@@ -172,27 +172,31 @@ mod memory_cache_limits_an_owner {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn runs_fifty_jobs_of_one_key() {
-    let locker = ZitadelMemoryLocker::new(ZitadelTokioRuntime, ZitadelSystemClock);
-    let count = Arc::new(AtomicUsize::new(0));
-    let tasks: Vec<_> = (0..50)
-        .map(|_| {
-            let (locker, count) = (locker.clone(), Arc::clone(&count));
-            tokio::spawn(async move {
-                let lease = locker.lock("k", MINUTE, MINUTE).await.unwrap();
-                // Not atomic on purpose: two holders at once lose a count.
-                let seen = count.load(Ordering::SeqCst);
-                tokio::task::yield_now().await;
-                count.store(seen + 1, Ordering::SeqCst);
-                lease.release().await;
+mod memory_locker_runs_one_at_a_time {
+    use super::*;
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn runs_fifty_jobs_of_one_key() {
+        let locker = ZitadelMemoryLocker::new(ZitadelTokioRuntime, ZitadelSystemClock);
+        let count = Arc::new(AtomicUsize::new(0));
+        let tasks: Vec<_> = (0..50)
+            .map(|_| {
+                let (locker, count) = (locker.clone(), Arc::clone(&count));
+                tokio::spawn(async move {
+                    let lease = locker.lock("k", MINUTE, MINUTE).await.unwrap();
+                    // Not atomic on purpose: two holders at once lose a count.
+                    let seen = count.load(Ordering::SeqCst);
+                    tokio::task::yield_now().await;
+                    count.store(seen + 1, Ordering::SeqCst);
+                    lease.release().await;
+                })
             })
-        })
-        .collect();
-    for task in tasks {
-        task.await.unwrap();
+            .collect();
+        for task in tasks {
+            task.await.unwrap();
+        }
+        assert_eq!(count.load(Ordering::SeqCst), 50);
     }
-    assert_eq!(count.load(Ordering::SeqCst), 50);
 }
 
 mod memory_locker_releases_on_failure {
