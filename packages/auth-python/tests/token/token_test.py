@@ -120,7 +120,7 @@ _CASES = _RESOURCES_DATA["audience"]
 
 
 @pytest.mark.parametrize("case", _CASES, ids=lambda c: c["name"])
-def test_ResourceVectorAudiences(case: dict) -> None:
+def test_name(case: dict) -> None:
     issuer = ZitadelFakeIssuer()
     v4 = case["dialect"] == "v4"
     auth = ZitadelAuth(
@@ -172,7 +172,7 @@ def _token_calls(issuer):  # type: ignore[no-untyped-def]
     return [r for r in issuer.requests if r.url.endswith("/token")]
 
 
-def test_ServiceTokensAreCachedUntilTheyExpire() -> None:
+def test_fetches_once_and_again_shortly_before_expiry() -> None:
     issuer, auth = world({"client_secret": ZitadelSecret("c")})
     source = auth.tokens.service(scopes=[ZitadelScope("a")])
     source.token()
@@ -183,7 +183,7 @@ def test_ServiceTokensAreCachedUntilTheyExpire() -> None:
     assert len(_token_calls(issuer)) == 2
 
 
-def test_ServiceTokensOfTwoIssuersStayApart() -> None:
+def test_keeps_the_cached_token_of_each_issuer_apart() -> None:
     first = ZitadelFakeIssuer()
     other = ZitadelFakeIssuer("https://other.example.com", clock=first.clock)
     first.answers["/token"] = lambda: answer(
@@ -207,7 +207,7 @@ def test_ServiceTokensOfTwoIssuersStayApart() -> None:
     assert len(_token_calls(other)) == 1
 
 
-def test_AWaitingCallerTimesOutAndTheFetchGoesOn() -> None:
+def test_rejects_the_cancelled_wait_and_keeps_the_fetch_for_the_other_callers() -> None:
     issuer = ZitadelFakeIssuer()
     entered, release = threading.Event(), threading.Event()
     issued: list[str] = []
@@ -260,7 +260,7 @@ def test_BoundTokensAreNotSharedBetweenKeys() -> None:
     assert len(_token_calls(issuer)) == 2
 
 
-def test_AssertionAndRevoke() -> None:
+def test_asserts_and_revokes() -> None:
     issuer, auth = world()
     auth.tokens.assertion("machine", fake_signer()).token()
     assert _token_calls(issuer)[0].body["grant_type"][0].endswith("jwt-bearer")
@@ -270,7 +270,7 @@ def test_AssertionAndRevoke() -> None:
         auth.tokens.assertion("", fake_signer())
 
 
-def test_AccessTokenForAnotherAPI() -> None:
+def test_adds_a_token_for_another_api_and_keeps_the_rotated_refresh_token() -> None:
     issuer, auth = world(dialect=ZitadelV5Dialect())
     api = "https://api.example"
     session = _session(auth, issuer, requested_resources={api: None})
@@ -280,13 +280,13 @@ def test_AccessTokenForAnotherAPI() -> None:
     assert auth.tokens.access_token_for(after, api) is after
 
 
-def test_AccessTokenForRefusesAResourceThatTheLoginDidNotAskFor() -> None:
+def test_refuses_a_resource_that_the_login_did_not_ask_for() -> None:
     issuer, auth = world()
     session = _session(auth, issuer)
     assert code_of(lambda: auth.tokens.access_token_for(session, "https://x")) == "config_invalid"
 
 
-def test_AccessTokenForChecksTheAudienceOfANewToken() -> None:
+def test_refuses_a_new_token_without_the_resource_on_other_servers() -> None:
     issuer, auth = world(dialect=ZitadelV5Dialect())
     issuer.answers["/token"] = lambda: answer(
         {"access_token": issuer.token({"aud": ["other"]}), "token_type": "Bearer"}
@@ -303,7 +303,7 @@ def test_AResourceWithoutAGrantOnNextgenNeedsALogin() -> None:
     assert code_of(lambda: auth.tokens.access_token_for(session, "https://a")) == "login_required"
 
 
-def test_OnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken() -> None:
+def test_does_not_name_a_project_on_other_servers() -> None:
     for dialect, project_wins in ((ZitadelV4Dialect(), True), (ZitadelV5Dialect(), False)):
         issuer, auth = world(dialect=dialect)
         access = issuer.token({"aud": ["287"]})
@@ -353,7 +353,7 @@ def _hooked() -> tuple[ZitadelFakeIssuer, _HookedCache, Callable[[], ZitadelAuth
     return issuer, cache, create
 
 
-def test_ARevokedTokenLeavesTheSourceAndTheCache() -> None:
+def test_leaves_the_source_and_the_cache() -> None:
     _, _, create = _hooked()
     auth = create()
     source = auth.tokens.service()
@@ -365,7 +365,7 @@ def test_ARevokedTokenLeavesTheSourceAndTheCache() -> None:
     assert source.token().reveal() != "at-1"
 
 
-def test_ATokenIsRevokedAtTheServerThoughTheCacheFails() -> None:
+def test_is_revoked_at_the_server_though_the_cache_fails() -> None:
     issuer, cache, create = _hooked()
     auth = create()
     first = auth.tokens.service().token()
@@ -374,7 +374,7 @@ def test_ATokenIsRevokedAtTheServerThoughTheCacheFails() -> None:
     assert issuer.revoked == ["at-1"]
 
 
-def test_ATokenRevokedWhileItIsCachedDoesNotStayThere() -> None:
+def test_does_not_stay_in_the_cache_when_it_is_revoked_while_it_is_stored() -> None:
     _, cache, create = _hooked()
     auth = create()
     stored: list[str] = []
@@ -388,14 +388,14 @@ def test_ATokenRevokedWhileItIsCachedDoesNotStayThere() -> None:
     assert cache.get(stored[0]) == ""
 
 
-def test_an_assertion_token_belongs_to_its_signer() -> None:
+def test_asks_again_for_another_key_under_the_same_names() -> None:
     issuer, auth = world()
     for signer in (fake_signer(), fake_signer()):
         auth.tokens.assertion("machine", signer).token()
     assert len(_token_calls(issuer)) == 2
 
 
-def test_AResourceWithoutAGrantOnZitadelV4KeepsTheRefusal() -> None:
+def test_keeps_a_refusal_of_the_scope() -> None:
     issuer, auth = world()
     issuer.answers["/token"] = lambda: answer({"error": "invalid_target"}, 400)
     session = _session(auth, issuer, requested_resources={"https://a": None})
@@ -409,19 +409,19 @@ def test_AccessTokenForKeepsARefusalOfTheScope() -> None:
     assert code_of(lambda: auth.tokens.access_token_for(session, "https://a")) == "server_refused"
 
 
-def test_AccessTokenForNeedsARefreshToken() -> None:
+def test_needs_a_refresh_token() -> None:
     issuer, auth = world()
     session = fake_user(issuer.clock).replace(requested_resources={"https://a": None})
     assert code_of(lambda: auth.tokens.access_token_for(session, "https://a")) == "login_required"
 
 
-def test_TheSessionGivesItsAccessToken() -> None:
+def test_gives_the_token_of_a_session() -> None:
     issuer, auth = world()
     assert auth.tokens.session(fake_user(issuer.clock)).token().reveal() == "fake-access-token"
 
 
 @pytest.mark.parametrize("audience", ["999", "https://api.example"])
-def test_AV4TokenIsRefusedWithoutTheProjectOrWithAnotherAudience(audience: str) -> None:
+def test_refuses_a_new_v4_token(audience: str) -> None:
     issuer, auth = world()
     access = issuer.token({"aud": [audience]})
     issuer.answers["/token"] = lambda: answer(
@@ -447,12 +447,12 @@ def test_AV5TokenWithTheResourceIsAcceptedEvenWithAProject() -> None:
     assert after.access_token().reveal() == "fake-access-token"
 
 
-def test_TheServiceSourceIsOneForEachSetOfScopes() -> None:
+def test_keeps_one_source_for_each_set_of_scopes() -> None:
     _, auth = world()
     assert auth.tokens.service() is auth.tokens.service()
 
 
-def test_TheServiceTokenIsStoredUnderTheSharedKeyAndForm() -> None:
+def test_has_the_form_and_the_key_that_all_libraries_share() -> None:
     _, cache, create = _hooked()
     keys: list[str] = []
     cache.before_put = keys.append
@@ -464,13 +464,13 @@ def test_TheServiceTokenIsStoredUnderTheSharedKeyAndForm() -> None:
     assert stored["Token"] == token.reveal() and "Expires" in stored
 
 
-def test_TheServiceTokenAsksForTheAudienceOfEachProject() -> None:
+def test_asks_for_the_audience_of_each_project() -> None:
     issuer, auth = world()
     auth.tokens.service(projects=["287"]).token()
     assert "project:id:287:aud" in _token_calls(issuer)[0].body["scope"][0]
 
 
-def test_BoundTokensAreCachedOnePerKey() -> None:
+def test_caches_one_token_per_key() -> None:
     issuer, auth = world()
     count = 0
 
@@ -498,3 +498,14 @@ def test_BoundTokensAreCachedOnePerKey() -> None:
     ]
     assert got == ["at-1", "at-2", "at-3", "at-2", "at-1"]
     assert len(_token_calls(issuer)) == 3
+
+
+def test_accepts_a_new_v4_token_with_the_project() -> None:
+    issuer, auth = world()
+    access = issuer.token({"aud": ["287"]})
+    issuer.answers["/token"] = lambda: answer(
+        {"access_token": access, "token_type": "Bearer", "expires_in": 60}
+    )
+    session = _session(auth, issuer, requested_resources={"https://api.example": "287"})
+    after = auth.tokens.access_token_for(session, "https://api.example")
+    assert after.access_token_for("https://api.example").reveal() == access
