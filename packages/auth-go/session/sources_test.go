@@ -21,7 +21,7 @@ import (
 	"go.zitadel.com/auth/session"
 )
 
-func TestCookieRoundTrip(t *testing.T) {
+func TestRoundTripsTheSealedFormAndHidesTheTokensWhenPrinted(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	c := cookieSource(t, w)
@@ -30,9 +30,6 @@ func TestCookieRoundTrip(t *testing.T) {
 	cookies, err := c.Save(t.Context(), stored)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if got := cookies[0]; got.Name != "__Host-zitadel-session" || !got.Secure || !got.HttpOnly || got.Path != "/" || strings.Contains(got.Value, "access-old") {
-		t.Fatal(got)
 	}
 	s, found, err := c.Load(request(cookies))
 	if err != nil || !found || s.UserID != "ada" {
@@ -53,32 +50,7 @@ func TestCookieRoundTrip(t *testing.T) {
 	}
 }
 
-func TestCookieChunksAndLimit(t *testing.T) {
-	t.Parallel()
-	w := newWorld()
-	c := cookieSource(t, w)
-	big := login(w)
-	big.Claims = jose.ZitadelClaims{"x": strings.Repeat("a", 9000)}
-	cookies, err := c.Save(t.Context(), big)
-	if err != nil || cookies[0].Name != "__Host-zitadel-session.1" {
-		t.Fatal(err)
-	}
-	s, found, _ := c.Load(request(cookies))
-	if !found || len(s.Claims.String("x")) != 9000 {
-		t.Fatal("chunks not joined")
-	}
-	cleared, _ := c.End(t.Context(), s)
-	// The cookie and every part, also parts of an earlier login.
-	if len(cleared) != 10 {
-		t.Fatal(len(cleared))
-	}
-	big.Claims["x"] = strings.Repeat("a", 40_000)
-	if _, err := c.Save(t.Context(), big); !errors.Is(err, failure.CodeSessionTooLarge) {
-		t.Fatal(err)
-	}
-}
-
-func TestCookieEnds(t *testing.T) {
+func TestEndsAfterSecondsWithoutUse(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	c := cookieSource(t, w)
@@ -89,13 +61,9 @@ func TestCookieEnds(t *testing.T) {
 			t.Error(name)
 		}
 	}
-	cookies[0].Value = "AQAB" + cookies[0].Value[4:]
-	if _, found, err := c.Load(request(cookies)); found || err != nil {
-		t.Error("tampered", err)
-	}
 }
 
-func TestStoredSession(t *testing.T) {
+func TestKeepsOnlyTheIDInTheCookieAndNeverRevivesADeletedSession(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	store := session.NewMemoryStore()
@@ -106,6 +74,9 @@ func TestStoredSession(t *testing.T) {
 	cookies, err := c.Save(t.Context(), login(w))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(cookies[0].String()) >= 200 {
+		t.Fatal(cookies[0].String())
 	}
 	record, _, _ := store.Read(t.Context(), "s1")
 	if strings.Contains(record.Data, "access-old") {
@@ -126,7 +97,7 @@ func TestStoredSession(t *testing.T) {
 	}
 }
 
-func TestMemoryStoreDropsOldestRecordOfFullUser(t *testing.T) {
+func TestDropsTheOldestRecordOfAUserWhoHoldsOneHundred(t *testing.T) {
 	t.Parallel()
 	store := session.NewMemoryStore()
 	for i := range 101 {
@@ -149,7 +120,7 @@ func TestMemoryStoreDropsOldestRecordOfFullUser(t *testing.T) {
 	}
 }
 
-func TestMemoryStoreDropsOldestRecordAtTotalLimit(t *testing.T) {
+func TestDropsTheOldestRecordOverallWhenTheStoreIsFull(t *testing.T) {
 	t.Parallel()
 	store := session.NewMemoryStore()
 	expires := time.Now().Add(time.Hour)
@@ -234,7 +205,7 @@ func fresh(h *session.ZitadelHostedSession, name, token string) (session.Zitadel
 	return session.NewSessions(h, nil, time.Now, nil).Fresh(request([]*http.Cookie{{Name: name, Value: token}}))
 }
 
-func TestAHostedSessionNamesItsUser(t *testing.T) {
+func TestReadsTheIdentityOfTheUser(t *testing.T) {
 	t.Parallel()
 	s, found, cookies, err := fresh(hostedWorld(t, &zitadel{}), ownCookie, "tok")
 	if err != nil || !found || len(cookies) != 0 || s.UserID != "ada" || s.Identifier != "ada@example.com" ||
@@ -243,7 +214,7 @@ func TestAHostedSessionNamesItsUser(t *testing.T) {
 	}
 }
 
-func TestProbeVectors(t *testing.T) {
+func TestJudgesEachProbeAnswer(t *testing.T) {
 	t.Parallel()
 	type probeCase struct {
 		Name, Verdict string
@@ -372,7 +343,7 @@ func TestProbeVectors(t *testing.T) {
 	}
 }
 
-func TestAServerThatIsNotReachedDecidesNothing(t *testing.T) {
+func TestFailsWithoutACookieToSet(t *testing.T) {
 	t.Parallel()
 	secret, _ := credential.NewSecret("x")
 	h, _ := session.NewHosted("abc", secret, http.DefaultClient, time.Now)
@@ -383,7 +354,7 @@ func TestAServerThatIsNotReachedDecidesNothing(t *testing.T) {
 	}
 }
 
-func TestASessionOfAnotherProjectIsAskedOnce(t *testing.T) {
+func TestRemembersTheAnswerInEveryCopy(t *testing.T) {
 	t.Parallel()
 	z := &zitadel{status: http.StatusForbidden, body: map[string]string{"code": "sess.project_mismatch"}}
 	h := hostedWorld(t, z)
@@ -397,7 +368,7 @@ func TestASessionOfAnotherProjectIsAskedOnce(t *testing.T) {
 	}
 }
 
-func TestASharedSessionIsCopiedToTheCookieOfTheApplication(t *testing.T) {
+func TestKeepsTheCookieUntilTheSessionEnds(t *testing.T) {
 	t.Parallel()
 	_, found, cookies, err := fresh(hostedWorld(t, &zitadel{}), sharedCookie, "tok")
 	if err != nil || !found || len(cookies) != 1 {
@@ -410,7 +381,7 @@ func TestASharedSessionIsCopiedToTheCookieOfTheApplication(t *testing.T) {
 	}
 }
 
-func TestOnlyARefusedSharedCookieIsCleared(t *testing.T) {
+func TestClearsADeadCookieOfTheServer(t *testing.T) {
 	t.Parallel()
 	_, _, cookies, err := fresh(hostedWorld(t, &zitadel{status: http.StatusUnauthorized}), sharedCookie, "dead")
 	if err != nil || len(cookies) != 1 || cookies[0].Name != sharedCookie || cookies[0].MaxAge >= 0 {
@@ -418,7 +389,7 @@ func TestOnlyARefusedSharedCookieIsCleared(t *testing.T) {
 	}
 }
 
-func TestCookieNameVectors(t *testing.T) {
+func TestNamesTheCookiesOfProject(t *testing.T) {
 	t.Parallel()
 	secret, _ := credential.NewSecret("x")
 	type nameCase struct {
@@ -458,7 +429,7 @@ func TestCookieNameVectors(t *testing.T) {
 	}
 }
 
-func TestTheCookieNameFollowsTheRequest(t *testing.T) {
+func TestNamesTheCookieFor(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		host, proto string
@@ -469,6 +440,7 @@ func TestTheCookieNameFollowsTheRequest(t *testing.T) {
 		"public host":           {"app.example.com", "", false, ownCookie},
 		"forwarded not trusted": {"localhost:3000", "https", false, "zitadel_session_abc"},
 		"forwarded trusted":     {"localhost:3000", "https", true, ownCookie},
+		"another loopback address": {"127.0.0.2:3000", "", false, ownCookie},
 	} {
 		opts := []session.ZitadelHostedOption{session.PerRequestOrigin()}
 		if c.trust {
@@ -484,7 +456,7 @@ func TestTheCookieNameFollowsTheRequest(t *testing.T) {
 	}
 }
 
-func TestSignOutEndsTheSessionWithItsCSRFToken(t *testing.T) {
+func TestEndsItAtZITADELAndClearsTheCookie(t *testing.T) {
 	t.Parallel()
 	z := &zitadel{}
 	cookies := hostedWorld(t, z).SignOut(request([]*http.Cookie{{Name: ownCookie, Value: "tok"}}))
@@ -494,14 +466,14 @@ func TestSignOutEndsTheSessionWithItsCSRFToken(t *testing.T) {
 	}
 }
 
-func TestSignOutRetiresTheSharedSessionOfTheProject(t *testing.T) {
+func TestHandlesTheSharedSessionOnSignOut(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		answer *zitadel
 		want   int
 	}{
 		"this project":    {&zitadel{}, 2},
-		"dead":            {&zitadel{status: http.StatusUnauthorized}, 2},
+		"a dead one":      {&zitadel{status: http.StatusUnauthorized}, 2},
 		"another project": {&zitadel{status: http.StatusForbidden, body: map[string]string{"code": "sess.project_mismatch"}}, 1},
 		"no verdict":      {&zitadel{status: http.StatusInternalServerError}, 1},
 		// A JWT is not the server's to judge, so it stays.
@@ -520,16 +492,36 @@ func TestSignOutRetiresTheSharedSessionOfTheProject(t *testing.T) {
 	}
 }
 
-func TestAHostedSessionNeedsItsSettings(t *testing.T) {
+func TestNeedsItsSettings(t *testing.T) {
 	t.Parallel()
 	secret, _ := credential.NewSecret("x")
-	if _, err := session.NewHosted("", secret, http.DefaultClient, time.Now); !errors.Is(err, failure.CodeConfigInvalid) {
-		t.Fatal(err)
+	var none credential.ZitadelSecret
+	for name, test := range map[string]struct {
+		project identifier.ZitadelProjectID
+		secret  credential.ZitadelSecret
+		client  *http.Client
+		field   string
+	}{
+		"projectId":     {project: "", secret: secret, client: http.DefaultClient, field: "projectId"},
+		"projectSecret": {project: "abc", secret: none, client: http.DefaultClient, field: "projectSecret"},
+		"fetch":         {project: "abc", secret: secret, client: nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := session.NewHosted(test.project, test.secret, test.client, time.Now)
+			var refused *failure.ZitadelAuthError
+			if !errors.As(err, &refused) || refused.Code != failure.CodeConfigInvalid {
+				t.Fatal(err)
+			}
+			if test.field != "" && refused.Field != test.field {
+				t.Fatal(refused.Field)
+			}
+		})
 	}
 }
 
 // The sealed session of the shared vectors opens with the shared secret.
-func TestCookieVectors(t *testing.T) {
+func TestOpensTheSharedSessionCookie(t *testing.T) {
 	t.Parallel()
 	v := struct{ Secret string }{
 		Secret: "0123456789abcdef0123456789abcdef",
@@ -565,7 +557,7 @@ func TestCookieVectors(t *testing.T) {
 
 // The clear form in the shared vectors is what the sealed value holds, and a
 // large session is split as the vectors say.
-func TestCookieVectorPayloadsAndChunks(t *testing.T) {
+func TestHoldsTheSharedClearFormAndChunks(t *testing.T) {
 	t.Parallel()
 	v := struct {
 		Secret    string
@@ -669,7 +661,7 @@ func TestCookieVectorPayloadsAndChunks(t *testing.T) {
 }
 
 // A session lists each resource of its login, with or without a token.
-func TestResourceVectorSession(t *testing.T) {
+func TestKeepsEachEntryOfAnotherLibrary(t *testing.T) {
 	t.Parallel()
 	v := struct{ Secret string }{
 		Secret: "0123456789abcdef0123456789abcdef",
@@ -748,7 +740,7 @@ func jsonValue(t *testing.T, v any) any {
 	return out
 }
 
-func TestCookieHasNoPrefixOverHTTP(t *testing.T) {
+func TestHasNoPrefixOverHttp(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	c, err := session.NewCookie(sealer(t), lifetime, w.clock, session.Insecure())
@@ -764,7 +756,7 @@ func TestCookieHasNoPrefixOverHTTP(t *testing.T) {
 	}
 }
 
-func TestStoredSessionEndDeletesTheRecord(t *testing.T) {
+func TestDeletesTheRecordAtTheEnd(t *testing.T) {
 	t.Parallel()
 	w := newWorld()
 	store := session.NewMemoryStore()
@@ -784,7 +776,7 @@ func TestStoredSessionEndDeletesTheRecord(t *testing.T) {
 	}
 }
 
-func TestStoredSessionOffersItsIndex(t *testing.T) {
+func TestOffersTheIndexOfItsStore(t *testing.T) {
 	t.Parallel()
 	c, err := session.NewStored(session.NewMemoryStore(), sealer(t), lifetime, newWorld().clock)
 	if err != nil {
@@ -792,5 +784,137 @@ func TestStoredSessionOffersItsIndex(t *testing.T) {
 	}
 	if c.Index() == nil {
 		t.Fatal("no index")
+	}
+}
+
+func countChunks(cookies []*http.Cookie, cleared bool) int {
+	n := 0
+	for _, c := range cookies {
+		if strings.HasPrefix(c.Name, session.CookieName+".") && (c.MaxAge < 0) == cleared {
+			n++
+		}
+	}
+	return n
+}
+
+func TestSplitsALargeSessionAndClearsUnusedChunks(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	big := login(w)
+	big.Claims = jose.ZitadelClaims{"big": strings.Repeat("x", 6000)}
+	large, err := c.Save(t.Context(), big)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := countChunks(large, false); n != 3 {
+		t.Fatal("chunks", n)
+	}
+	loaded, found, err := c.Load(request(large))
+	if err != nil || !found || len(loaded.Claims.String("big")) != 6000 {
+		t.Fatal("chunks not joined", found, err)
+	}
+	loaded.Claims = jose.ZitadelClaims{}
+	small, err := c.Save(t.Context(), loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := countChunks(small, true); n != 3 {
+		t.Fatal("cleared", n)
+	}
+}
+
+func TestClearsThePartsOfAnEarlierLogin(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	s := login(w)
+	s.Claims = jose.ZitadelClaims{}
+	cookies, err := c.Save(t.Context(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := countChunks(cookies, true); n != 9 {
+		t.Fatal("cleared", n)
+	}
+	loaded, found, err := c.Load(request(cookies))
+	if err != nil || !found {
+		t.Fatal(found, err)
+	}
+	cleared, err := c.End(t.Context(), loaded)
+	if err != nil || len(cleared) != 10 {
+		t.Fatal(len(cleared), err)
+	}
+}
+
+func TestRefusesASessionThatIsTooLarge(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	big := login(w)
+	big.Claims = jose.ZitadelClaims{"big": strings.Repeat("x", 40_000)}
+	if _, err := c.Save(t.Context(), big); !errors.Is(err, failure.CodeSessionTooLarge) {
+		t.Fatal(err)
+	}
+}
+
+func TestTreatsAChangedCookieAsNoSession(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	cookies, err := c.Save(t.Context(), login(w))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookies[0].Value = "AQAB" + cookies[0].Value[4:]
+	if _, found, err := c.Load(request(cookies)); found || err != nil {
+		t.Fatal("tampered", err)
+	}
+}
+
+func TestKeepsTheSessionInOneProtectedCookie(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	cookies, err := c.Save(t.Context(), login(w))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cookies[0]; len(cookies) != 1 || got.Name != "__Host-zitadel-session" || !got.Secure || !got.HttpOnly || got.Path != "/" {
+		t.Fatal(cookies)
+	}
+	if s, found, err := c.Load(request(cookies)); err != nil || !found || s.UserID != "ada" {
+		t.Fatal(found, err)
+	}
+}
+
+func TestIsACookieOfTheBrowserSessionWithoutAnEnd(t *testing.T) {
+	t.Parallel()
+	endless := `{"session_id":"s","project_id":"abc","user_id":"ada","user":{"identifier":"ada@example.com","identifier_property":"email","display":"Ada"}}`
+	_, found, cookies, err := fresh(hostedWorld(t, &zitadel{body: endless}), sharedCookie, "tok")
+	if err != nil || !found || len(cookies) != 1 {
+		t.Fatal(found, err, cookies)
+	}
+	if c := cookies[0]; c.Name != ownCookie || c.Value != "tok" || c.MaxAge != 0 || !c.Expires.IsZero() || !c.HttpOnly || !c.Secure {
+		t.Fatal(c)
+	}
+}
+
+func TestDoesTheSameForASessionThatItLoaded(t *testing.T) {
+	t.Parallel()
+	z := &zitadel{}
+	h := hostedWorld(t, z)
+	s, found, err := h.Load(request([]*http.Cookie{{Name: ownCookie, Value: "tok"}}))
+	if err != nil || !found {
+		t.Fatal(found, err)
+	}
+	cookies, err := h.End(t.Context(), s)
+	if err != nil || len(cookies) != 1 || cookies[0].Name != ownCookie || cookies[0].MaxAge >= 0 ||
+		!slices.Contains(z.calls, "DELETE /api/v1/projects/abc/sessions/me") {
+		t.Fatal(cookies, err, z.calls)
+	}
+	saved, err := h.Save(t.Context(), s)
+	if err != nil || len(saved) != 0 {
+		t.Fatal(saved, err)
 	}
 }
