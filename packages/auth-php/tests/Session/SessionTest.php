@@ -8,12 +8,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Grant\ZitadelTokenRenewer;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Session\ZitadelMemoryStore;
 use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelStoredSession;
@@ -110,7 +112,11 @@ final class SessionTest extends SessionTestCase
             $cookies = $source->save($t->session());
             $t->clock->advance(590);
             $t->issuer->answer('/token', [], 503);
-            self::assertNotNull($t->sessions($source)->fresh($t->request($cookies))[0]);
+            [$session] = $t->sessions($source)->fresh($t->request($cookies));
+            self::assertNotNull($session);
+            $t->clock->advance(20);
+            $t->expectException(ZitadelServerUnavailableException::class);
+            $session->accessToken();
         }];
     }
 
@@ -171,6 +177,11 @@ final class SessionTest extends SessionTestCase
             self::assertSame(ZitadelPrincipalKind::User, $principal->kind);
             self::assertSame('ada', $principal->id->value);
         }];
+        yield 'the principal holds the actor and the amr of the login' => [static function (self $t): void {
+            $principal = $t->session(amr: ['mfa'], actor: new ZitadelUserId('boss'))->principal(new ZitadelV4Dialect());
+            self::assertSame(['mfa'], $principal->amr);
+            self::assertSame('boss', $principal->actor?->value);
+        }];
         yield 'the request of a caller holds the session' => [static function (self $t): void {
             $request = $t->issuer->user('ada')->request($t->factory, 'GET', 'https://app.example.com/');
             $held = $request->getAttribute(ZitadelUserSession::class);
@@ -195,6 +206,18 @@ final class SessionTest extends SessionTestCase
             $t->expectException(ZitadelTryAgainException::class);
             $session->accessToken();
         }];
+    }
+
+    public function testLoadDoesNotRenewTheToken(): void
+    {
+        $source = $this->cookieSource();
+        $sessions = $this->sessions($source);
+        $cookies = $source->save($this->session());
+        $this->clock->advance(590);
+
+        $sessions->load($this->request($cookies));
+
+        self::assertSame([], $this->issuer->requests);
     }
 
     public function testTheGrantedScopesOfASessionAreThoseOfItsPrincipal(): void

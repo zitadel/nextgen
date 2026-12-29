@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Token;
 
 use Nyholm\Psr7\Request;
+use Nyholm\Psr7\Stream;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -95,6 +96,28 @@ final class ClientTest extends TestCase
         // The nonce is kept for the next call.
         $client->sendRequest($request);
         self::assertCount(3, $server->requests);
+        $jtis = array_map(static fn(RequestInterface $one): mixed => DpopServer::proof($one)->get('jti'), $server->requests);
+        self::assertCount(3, array_unique($jtis));
+    }
+
+    public function testTriesOnlyOnceMore(): void
+    {
+        $server = new DpopServer(static fn(): ResponseInterface => new Response(401, ['DPoP-Nonce' => 'n-1', 'WWW-Authenticate' => 'DPoP error="use_dpop_nonce"']));
+
+        self::assertSame(401, $this->boundClient($server)->sendRequest(new Request('GET', 'https://api.test/always'))->getStatusCode());
+        self::assertCount(2, $server->requests);
+    }
+
+    public function testANonSeekableBodyIsSentOnlyOnce(): void
+    {
+        $server = new DpopServer(static fn(): ResponseInterface => new Response(401, ['DPoP-Nonce' => 'n-1', 'WWW-Authenticate' => 'DPoP error="use_dpop_nonce"']));
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        fwrite($writer, 'order');
+        fclose($writer);
+        $request = new Request('POST', 'https://api.test/x', body: new Stream($reader));
+
+        self::assertSame(401, $this->boundClient($server)->sendRequest($request)->getStatusCode());
+        self::assertCount(1, $server->requests);
     }
 
     public function testAProofNeverGoesToAnotherOrigin(): void

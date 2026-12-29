@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Tests\Proof;
 
+use OpenTelemetry\API\Instrumentation\Configurator;
+use OpenTelemetry\SDK\Metrics\Data\Sum;
+use OpenTelemetry\SDK\Metrics\MeterProvider;
+use OpenTelemetry\SDK\Metrics\MetricExporter\InMemoryExporter;
+use OpenTelemetry\SDK\Metrics\MetricReader\ExportingReader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Zitadel\Auth\Failure\ZitadelProofLimitReachedException;
@@ -12,6 +17,7 @@ use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Port\ZitadelQuota;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
+use Zitadel\Auth\Telemetry\ZitadelAttributes;
 
 final class ReplayTest extends TestCase
 {
@@ -60,6 +66,39 @@ final class ReplayTest extends TestCase
             self::assertSame(429, $e->errorCode->httpStatus());
         }
         self::assertFalse($guard->first('jti', 'a', 60, $quota));
+    }
+
+    public function testCountsEachRepeatedProofByItsKind(): void
+    {
+        $exporter = new InMemoryExporter();
+        $reader = new ExportingReader($exporter);
+        $provider = MeterProvider::builder()->addReader($reader)->build();
+        $scope = Configurator::create()->withMeterProvider($provider)->activate();
+        try {
+            $guard = new ZitadelReplayGuard(new ZitadelMemoryCache());
+            $quota = new ZitadelQuota('alice', 2);
+            $guard->first('webhook', 'x', 60);
+            $guard->first('webhook', 'x', 60);
+            $guard->first('dpop', 'x', 60, $quota);
+            $guard->first('dpop', 'x', 60, $quota);
+            $guard->first('dpop', 'y', 60, $quota);
+            $reader->collect();
+        } finally {
+            $scope->detach();
+        }
+        $counts = [];
+        foreach ($exporter->collect() as $metric) {
+            if ($metric->name !== ZitadelAttributes::METRIC_REPEATED_PROOFS || !$metric->data instanceof Sum) {
+                continue;
+            }
+            foreach ($metric->data->dataPoints as $point) {
+                $kind = $point->attributes->get(ZitadelAttributes::PROOF_KIND);
+                self::assertIsString($kind);
+                $counts[$kind] = $point->value;
+            }
+        }
+
+        self::assertEqualsCanonicalizing(['dpop' => 1, 'webhook' => 1], $counts);
     }
 
     public function testFailsClosedOnAnAnswerThatItDoesNotKnow(): void

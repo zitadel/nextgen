@@ -12,6 +12,7 @@ use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelServerSessionId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
 
@@ -33,6 +34,22 @@ final class IssuerTest extends AuthTestCase
         if ($kind === 'person') {
             self::assertSame(ZitadelPrincipalKind::User, new ZitadelV4Dialect()->principal($claims)->kind);
         }
+    }
+
+    public function testTokensOfAnIssuerWithTheSystemClockAreLive(): void
+    {
+        $token = ZitadelFakeIssuer::create()->user('ada')->token('https://api.example.com')->reveal();
+        $exp = ZitadelJwt::parse($token)->claims->time('exp');
+
+        self::assertNotNull($exp);
+        self::assertGreaterThan(time(), $exp);
+    }
+
+    public function testALogoutTokenNamesTheUser(): void
+    {
+        $token = $this->issuer->logoutToken(new ZitadelUserId('grace'));
+
+        self::assertSame('grace', ZitadelJwt::parse($token)->claims->string('sub'));
     }
 
     /** @return iterable<string, array{string, string, string}> */

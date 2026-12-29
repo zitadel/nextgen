@@ -8,12 +8,14 @@ use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
+use Zitadel\Auth\Config\ZitadelLifetime;
 use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelSessionTooLargeException;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelServerSessionId;
@@ -400,6 +402,12 @@ final class SourcesTest extends SessionTestCase
             $response = ZitadelCookie::apply([$cookies[0]], new Response());
             self::assertStringContainsString('; Path=/; Max-Age=14400; HttpOnly; Secure; SameSite=Lax', $response->getHeaderLine('Set-Cookie'));
         }];
+        yield 'has no prefix over http' => [static function (self $t): void {
+            $source = new ZitadelCookieSession($t->sealer(), $t->lifetime(), $t->clock, false);
+            $cookies = $source->save($t->session());
+            self::assertSame('zitadel-session', $cookies[0]->name);
+            self::assertStringNotContainsString('Secure', $cookies[0]->toHeader());
+        }];
         yield 'loads the session' => [static function (self $t): void {
             $source = $t->cookieSource();
             $api = new ZitadelResourceUrl('https://api.test');
@@ -477,6 +485,12 @@ final class SourcesTest extends SessionTestCase
             self::assertCount(count($cookies), $cleared);
             self::assertSame([0], array_unique(array_map(static fn(ZitadelCookie $c): ?int => $c->maxAge, $cleared)));
         }];
+        yield 'clears the unused chunks of a smaller session' => [static function (self $t): void {
+            $source = $t->cookieSource();
+            $source->save($t->session(claims: ['x' => str_repeat('a', 9000)]));
+            $cleared = array_filter($source->save($t->session()->withStored(3)), static fn(ZitadelCookie $c): bool => $c->maxAge === 0);
+            self::assertCount(3, $cleared);
+        }];
         yield 'refuses a session that is too large' => [static function (self $t): void {
             $t->expectException(ZitadelSessionTooLargeException::class);
             $t->cookieSource()->save($t->session(claims: ['x' => str_repeat('a', 40_000)]));
@@ -502,6 +516,12 @@ final class SourcesTest extends SessionTestCase
             $cookies = $t->cookieSource()->save($t->session());
             $later = new ZitadelFixedClock($t->clock->now()->getTimestamp() + 5 * 3600);
             $ended = new ZitadelCookieSession($t->sealer(), $t->lifetime(), $later);
+            self::assertNull($ended->load($t->request($cookies)));
+        }];
+        yield 'ends after ten minutes without use' => [static function (self $t): void {
+            $cookies = $t->cookieSource()->save($t->session());
+            $later = new ZitadelFixedClock($t->clock->now()->getTimestamp() + 600);
+            $ended = new ZitadelCookieSession($t->sealer(), new ZitadelLifetime(new \DateInterval('PT600S'), new \DateInterval('PT3600S')), $later);
             self::assertNull($ended->load($t->request($cookies)));
         }];
         yield 'a changed value' => [static function (self $t): void {
@@ -559,6 +579,14 @@ final class SourcesTest extends SessionTestCase
             $store->deleteByServerSession(new ZitadelServerSessionId('z1'));
             $t->expectException(ZitadelLoginRequiredException::class);
             $source->save($session);
+        }];
+        yield 'deleted at the end' => [static function (self $t): void {
+            $store = new ZitadelMemoryStore();
+            $source = new ZitadelStoredSession($store, $t->sealer(), $t->lifetime(), $t->clock);
+            $login = $t->session();
+            $source->save($login);
+            $source->end($login);
+            self::assertNull($store->read($login->id));
         }];
         yield 'a record keeps its values' => [static function (): void {
             $store = new ZitadelMemoryStore();
@@ -659,12 +687,31 @@ final class SourcesTest extends SessionTestCase
         self::assertCount(1, $this->server()->requests);
     }
 
+    public function testTheAnswerIsRememberedByEveryCopy(): void
+    {
+        $source = $this->source();
+        $copy = $source->forServer(new ZitadelIssuer(self::SERVER));
+        $request = $this->browse('GET', '/', [self::SHARED => 'other']);
+
+        foreach ([$source, $copy, $source] as $one) {
+            self::assertNull($one->load($request));
+        }
+        self::assertCount(1, $this->server()->requests);
+    }
+
     public function testASharedSessionIsCopiedToTheCookieOfTheApplication(): void
     {
         $this->override = fn(): ResponseInterface => self::json(200, [...$this->live(), 'expires_at' => gmdate('c', $this->clock->now()->getTimestamp() + 60)]);
         [, $cookies] = $this->source()->probe($this->browse('GET', '/', [self::SHARED => 'live']));
 
         self::assertSame([self::OWN . '=live; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax'], array_map(static fn(ZitadelCookie $c): string => $c->toHeader(), $cookies));
+    }
+
+    public function testASharedSessionWithoutAnEndIsACookieOfTheBrowserSession(): void
+    {
+        [, $cookies] = $this->source()->probe($this->browse('GET', '/', [self::SHARED => 'live']));
+
+        self::assertSame([self::OWN . '=live; Path=/; HttpOnly; SameSite=Lax; Secure'], array_map(static fn(ZitadelCookie $c): string => $c->toHeader(), $cookies));
     }
 
     public function testOnlyARefusedSharedCookieIsCleared(): void
@@ -706,6 +753,7 @@ final class SourcesTest extends SessionTestCase
         self::assertSame(self::OWN, $source->cookieNames($this->browse('GET', 'http://app.example.com/'))[0]);
         self::assertSame('zitadel_session_abc', $source->cookieNames($this->browse('GET', 'http://127.0.0.1/', headers: $forwarded))[0]);
         self::assertSame(self::OWN, $trusting->cookieNames($this->browse('GET', 'http://127.0.0.1/', headers: $forwarded))[0]);
+        self::assertSame(self::OWN, $source->cookieNames($this->browse('GET', 'http://127.0.0.2/'))[0]);
     }
 
     public function testSignOutEndsTheSessionWithItsCsrfToken(): void
@@ -718,10 +766,26 @@ final class SourcesTest extends SessionTestCase
         self::assertSame('csrf', $this->sent()->getHeaderLine('X-Zitadel-CSRF'));
     }
 
+    public function testEndOfALoadedHostedSessionEndsItAtZitadel(): void
+    {
+        $source = $this->source();
+        $session = $source->load($this->browse('GET', '/', [self::OWN => 'live']));
+        self::assertNotNull($session);
+
+        $cookies = $source->end($session);
+
+        self::assertSame(self::OWN, $cookies[0]->name);
+        self::assertSame(0, $cookies[0]->maxAge);
+        self::assertSame('DELETE', $this->sent()->getMethod());
+        self::assertSame([], $source->save($session));
+    }
+
     public function testSignOutRetiresTheSharedSessionOfTheProject(): void
     {
         $names = static fn(array $cookies): array => array_column($cookies, 'name');
         $source = $this->source();
+
+        self::assertSame([self::OWN, self::SHARED], $names($source->signOut($this->browse('POST', '/', [self::OWN => 'live', self::SHARED => 'live']))));
 
         self::assertSame([self::SHARED], $names($source->signOut($this->browse('POST', '/', [self::SHARED => 'live']))));
         self::assertSame('DELETE', $this->sent()->getMethod());
