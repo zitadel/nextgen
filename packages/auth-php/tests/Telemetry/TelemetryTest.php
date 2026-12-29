@@ -9,7 +9,7 @@ use Zitadel\Auth\Telemetry\ZitadelAttributes;
 
 final class TelemetryTest extends TestCase
 {
-    public function testMetricNames(): void
+    public function testNamesSevenDifferentMetricsOfTheLibrary(): void
     {
         $metrics = [];
         $values = [];
