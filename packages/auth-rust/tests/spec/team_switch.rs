@@ -19,7 +19,7 @@ async fn switch(auth: ZitadelAuth, session: ZitadelUserSession) -> StatusCode {
 }
 
 #[tokio::test]
-async fn another_team_needs_a_new_login() {
+async fn needs_a_new_login_for_another_team() {
     let mut app = app("zitadel").await;
     let auth = app.auth.clone();
     let guard = app.auth.guards().login().unwrap().into_layer();

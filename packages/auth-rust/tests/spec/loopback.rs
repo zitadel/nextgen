@@ -4,7 +4,7 @@ use zitadel_auth::login::ZitadelLoopbackLogin;
 use crate::fixture::app;
 
 #[tokio::test]
-async fn a_tool_whose_browser_does_not_open_fails_the_login() {
+async fn fails_when_no_browser_opens() {
     let app = app("zitadel").await;
 
     let error = ZitadelLoopbackLogin::new(app.auth.login())
@@ -17,7 +17,7 @@ async fn a_tool_whose_browser_does_not_open_fails_the_login() {
 }
 
 #[tokio::test]
-async fn a_login_that_the_server_refused_is_reported() {
+async fn reports_a_login_that_the_server_refused() {
     let app = app("zitadel").await;
 
     let error = ZitadelLoopbackLogin::new(app.auth.login())

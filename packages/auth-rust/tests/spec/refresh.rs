@@ -78,7 +78,7 @@ fn clock() -> ZitadelFixedClock {
 }
 
 #[tokio::test]
-async fn requests_at_the_same_time_renew_once() {
+async fn renews_once_for_parallel_requests() {
     let (app, faults) = expiring(|builder| builder).await;
 
     let all = tokio::join!(status(&app), status(&app), status(&app));
@@ -97,7 +97,7 @@ async fn a_refused_renewal_ends_a_stored_session() {
 }
 
 #[tokio::test]
-async fn a_refused_renewal_keeps_a_cookie_session_while_its_token_lasts() {
+async fn keeps_a_cookie_session_while_its_refused_token_still_lasts() {
     let (app, faults) = expiring(|builder| builder).await;
     faults.mode.store(REFUSES, Ordering::SeqCst);
 
@@ -116,12 +116,70 @@ async fn a_refused_renewal_ends_a_cookie_session_after_its_token_expired() {
 }
 
 #[tokio::test]
-async fn a_server_outage_keeps_the_session() {
-    let (app, faults) = expiring(|builder| builder).await;
+async fn keeps_the_session_when_the_server_cannot_be_reached() {
+    let clock = clock();
+    let shared = clock.clone();
+    let (app, faults) = expiring(|builder| builder.clock(shared)).await;
+    clock.advance(Duration::from_secs(280));
     faults.mode.store(DOWN, Ordering::SeqCst);
     assert_eq!(status(&app).await, 200);
 
     faults.mode.store(WORKS, Ordering::SeqCst);
 
     assert_eq!(app.get("/orders").await.text().await.unwrap(), "ada");
+}
+
+#[tokio::test]
+async fn renews_a_token_that_is_due() {
+    let clock = clock();
+    let shared = clock.clone();
+    let (app, faults) = expiring(|builder| builder.clock(shared)).await;
+    clock.advance(Duration::from_secs(280));
+
+    assert_eq!(status(&app).await, 200);
+    assert_eq!(faults.renewals.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn keeps_a_token_that_is_not_due() {
+    let (app, faults) = expiring(|builder| builder).await;
+
+    assert_eq!(status(&app).await, 200);
+    assert_eq!(faults.renewals.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn answers_503_during_an_outage_after_the_token_expired() {
+    let clock = clock();
+    let shared = clock.clone();
+    let (app, faults) = expiring(|builder| builder.clock(shared)).await;
+    clock.advance(Duration::from_secs(301));
+    faults.mode.store(DOWN, Ordering::SeqCst);
+
+    assert_eq!(status(&app).await, 503);
+
+    faults.mode.store(WORKS, Ordering::SeqCst);
+    assert_eq!(status(&app).await, 200);
+}
+
+#[tokio::test]
+async fn asks_to_try_again_in_the_minute_after_a_refused_token_expired() {
+    let clock = clock();
+    let shared = clock.clone();
+    let (app, faults) = expiring(|builder| builder.clock(shared)).await;
+    clock.advance(Duration::from_secs(301));
+    faults.mode.store(REFUSES, Ordering::SeqCst);
+
+    assert_eq!(status(&app).await, 503);
+}
+
+#[tokio::test]
+async fn ends_a_cookie_session_that_cannot_be_renewed_a_minute_after_its_token_expired() {
+    let clock = clock();
+    let shared = clock.clone();
+    let (app, faults) = expiring(|builder| builder.clock(shared)).await;
+    clock.advance(Duration::from_secs(400));
+    faults.mode.store(REFUSES, Ordering::SeqCst);
+
+    assert_eq!(status(&app).await, 302);
 }

@@ -6,7 +6,7 @@ mod empty_values_are_refused {
     use super::*;
 
     #[test]
-    fn a_secret() {
+    fn refuses_an_empty_value() {
         let error = "".parse::<ZitadelSecret>().err().map(|e| e.code());
         assert_eq!(error, Some(ZitadelErrorCode::ConfigInvalid));
     }
@@ -30,6 +30,22 @@ mod empty_values_are_refused {
     }
 
     #[test]
+    fn refuses_empty_tokens() {
+        assert_eq!(
+            "".parse::<ZitadelAccessToken>().err().map(|e| e.code()),
+            Some(ZitadelErrorCode::ConfigInvalid)
+        );
+        assert_eq!(
+            "".parse::<ZitadelRefreshToken>().err().map(|e| e.code()),
+            Some(ZitadelErrorCode::ConfigInvalid)
+        );
+        assert_eq!(
+            "".parse::<ZitadelIdToken>().err().map(|e| e.code()),
+            Some(ZitadelErrorCode::ConfigInvalid)
+        );
+    }
+
+    #[test]
     fn a_value_is_kept() {
         assert_eq!("x".parse::<ZitadelSecret>().unwrap().reveal(), "x");
     }
@@ -37,6 +53,17 @@ mod empty_values_are_refused {
 
 mod secrets_never_print {
     use super::*;
+
+    #[test]
+    fn hides_the_value_of_on_every_path() {
+        let secret = ZitadelSecret::new("s3cret");
+        let token = ZitadelAccessToken::new("s3cret");
+        let shown = format!("{secret:?} {secret:#?} {token:?} {token:#?}");
+        let json = serde_json::to_string(&(&secret, &token)).unwrap();
+        assert!(!shown.contains("s3cret") && !json.contains("s3cret"), "{shown} {json}");
+        assert_eq!(secret.reveal(), "s3cret");
+        assert_eq!(token.reveal(), "s3cret");
+    }
 
     // A token set is what a session keeps, sealed, so it must hold the values.
     fn stored() -> ZitadelTokenSet {

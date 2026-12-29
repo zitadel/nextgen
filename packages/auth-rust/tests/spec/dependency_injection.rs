@@ -3,9 +3,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use axum::Router;
 use bytes::Bytes;
 use zitadel_auth::failure::ZitadelAuthError;
+use zitadel_auth::login::ZitadelLoginHook;
 use zitadel_auth::port::{ZitadelAddOutcome, ZitadelCache, ZitadelMemoryCache, ZitadelQuota};
+use zitadel_auth::session::ZitadelUserSession;
 
 use crate::fixture::app_with;
 
@@ -86,4 +89,29 @@ async fn an_outage_of_the_cache_of_the_application_does_not_stop_the_start() {
     let app = app_with("zitadel", |builder| builder.cache(Failing)).await;
 
     app.auth.ready().await.unwrap();
+}
+
+struct RefusingHook;
+
+#[async_trait]
+impl ZitadelLoginHook for RefusingHook {
+    async fn after_login(
+        &self,
+        _: ZitadelUserSession,
+    ) -> Result<ZitadelUserSession, ZitadelAuthError> {
+        Err(ZitadelAuthError::login_refused("not allowed here"))
+    }
+}
+
+#[tokio::test]
+async fn ends_a_login_that_the_hook_refuses() {
+    let mut app = app_with("zitadel", |builder| builder.login_hook(RefusingHook)).await;
+    app.serve(Router::new().route("/orders", app.guarded()));
+    let back = app.callback("/orders").await;
+
+    let response = app.browser.get(back).send().await.unwrap();
+    assert_eq!(response.status(), 403);
+
+    let after = app.still.get(format!("{}/orders", app.url)).send().await.unwrap();
+    assert_eq!(after.status(), 302);
 }

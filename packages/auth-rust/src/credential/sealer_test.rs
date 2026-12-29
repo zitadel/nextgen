@@ -22,7 +22,7 @@ mod sealer_rotation_and_purpose {
     use super::*;
 
     #[test]
-    fn opens_with_an_older_secret() {
+    fn opens_what_it_sealed_also_after_a_new_first_secret() {
         assert_eq!(rotated().open("session", &sealed()).unwrap(), b"data");
     }
 
@@ -43,6 +43,18 @@ mod sealer_rotation_and_purpose {
         tampered[middle] ^= 1;
         let tampered = String::from_utf8(tampered).unwrap();
         assert!(rotated().open("session", &tampered).is_err());
+    }
+
+    #[test]
+    fn refuses_a_change_another_purpose_another_secret_and_junk() {
+        let mut tampered = sealed().into_bytes();
+        let middle = tampered.len() / 2;
+        tampered[middle] ^= 1;
+        let tampered = String::from_utf8(tampered).unwrap();
+        assert!(rotated().open("session", &tampered).is_err());
+        assert!(rotated().open("attempt", &sealed()).is_err());
+        assert!(sealer(&[secret('b')]).open("session", &sealed()).is_err());
+        assert!(rotated().open("session", "!!").is_err());
     }
 
     #[test]
@@ -78,7 +90,7 @@ mod sealer_needs_long_secrets {
 }
 
 #[test]
-fn open_shared_vectors() {
+fn opens_the_value_sealed_for() {
     let vectors = json_cookie();
     let text = |v: &serde_json::Value| v.as_str().unwrap().to_owned();
     let sealer = sealer(&[ZitadelSecret::new(text(&vectors["secret"]))]);

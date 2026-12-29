@@ -44,3 +44,17 @@ async fn a_route_of_a_missing_role_is_forbidden() {
 
     assert_eq!(response.status(), 403);
 }
+
+#[tokio::test]
+async fn answers_a_user_with_the_role_with() {
+    for (role, status) in [("admin", 200), ("owner", 403)] {
+        let mut app = app("zitadel").await;
+        let subject = ZitadelSubject::Role(role.parse().unwrap());
+        let guard = app.auth.guards().permission(subject).unwrap();
+        app.serve(Router::new().route("/orders", get(async || "").route_layer(guard.into_layer())));
+
+        let response = app.get("/orders").await;
+
+        assert_eq!(response.status(), status, "{role}");
+    }
+}

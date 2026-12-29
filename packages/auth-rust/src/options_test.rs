@@ -64,3 +64,8 @@ fn dpop_needs_a_key_that_it_can_use() {
     let both = builder().dpop(ec_signer()).proof_sender(sender);
     assert_eq!(refused(both), invalid);
 }
+
+#[test]
+fn builds_with_an_es256_key() {
+    assert_eq!(code(builder().dpop(ec_signer())), None);
+}

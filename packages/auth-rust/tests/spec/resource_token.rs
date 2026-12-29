@@ -49,17 +49,17 @@ async fn run(asked: &'static str, wanted: &'static str) -> String {
 }
 
 #[tokio::test]
-async fn a_login_gets_a_token_for_another_api() {
+async fn is_added_to_the_session() {
     assert_eq!(run(API, API).await, "a token");
 }
 
 #[tokio::test]
-async fn an_api_that_the_login_did_not_ask_for_is_refused() {
+async fn is_refused_for_an_api_that_the_login_did_not_ask_for() {
     assert_eq!(run(API, BILLING).await, "config_invalid");
 }
 
 #[tokio::test]
-async fn a_token_that_does_not_name_the_api_is_refused() {
+async fn is_refused_when_the_new_token_does_not_name_the_api() {
     assert_eq!(run(BILLING, BILLING).await, "token_invalid");
 }
 
