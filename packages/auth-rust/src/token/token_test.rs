@@ -139,6 +139,27 @@ mod service_tokens_are_cached_until_they_expire {
     }
 
     #[tokio::test]
+    async fn a_cancelled_wait_keeps_the_fetch_for_the_other_callers() {
+        let app = App::new();
+        let source = Arc::new(app.auth.service_tokens(Vec::new(), vec![resource(API)]));
+        let cancelled = tokio::spawn({
+            let source = Arc::clone(&source);
+            async move { source.token().await }
+        });
+        let other = tokio::spawn({
+            let source = Arc::clone(&source);
+            async move { source.token().await }
+        });
+
+        cancelled.abort();
+
+        assert!(matches!(cancelled.await, Err(error) if error.is_cancelled()));
+        let token = other.await.unwrap().unwrap();
+        assert_ne!(token.reveal(), "");
+        assert_eq!(app.token_calls(), 1);
+    }
+
+    #[tokio::test]
     async fn an_expired_token_is_replaced() {
         let app = App::new();
         let source = app.auth.service_tokens(Vec::new(), vec![resource(API)]);
@@ -541,6 +562,16 @@ mod access_token_for_checks_the_audience_of_a_new_token {
     }
 
     #[tokio::test]
+    async fn another_resource_on_zitadel_v5() {
+        let payroll = resource(PAYROLL);
+        let access = signed(json!({"aud": "https://other.example", "sub": "ada"})).await;
+
+        let result = renewed(&access, None, &ZitadelV5Dialect, &payroll).await;
+
+        assert_eq!(result.unwrap_err().code().as_str(), "token_invalid");
+    }
+
+    #[tokio::test]
     async fn an_opaque_token() {
         check(None, None, false).await;
     }
@@ -877,5 +908,19 @@ mod a_revoked_service_token {
         let key = world.cache.stored.lock().unwrap().clone();
         let value = world.cache.get(&key).await.unwrap();
         assert_eq!(value, Some(Bytes::new()));
+    }
+}
+
+mod session_token {
+    use super::*;
+
+    #[tokio::test]
+    async fn gives_the_token_of_a_session() {
+        let app = App::new();
+        let login = session(None);
+
+        let token = app.tokens().session(&login).token().await.unwrap();
+
+        assert_eq!(token.reveal(), "main");
     }
 }
