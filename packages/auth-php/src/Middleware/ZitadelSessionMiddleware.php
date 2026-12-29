@@ -79,7 +79,6 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
         } catch (ZitadelTokenInvalidException) {
             // A guard refuses a session without a readable caller.
         }
-        // A request has one caller. A session without a principal names its caller by the user.
         if ($first !== null && $session !== null
             && ($principal !== null ? !Caller::same($first, $principal) : $first->id->value !== $session->userId->value)
         ) {

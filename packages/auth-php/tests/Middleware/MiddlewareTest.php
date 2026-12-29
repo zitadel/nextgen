@@ -14,13 +14,11 @@ use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Config\ZitadelLifetime;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
-use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Guard\ZitadelAllGuards;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
-use Zitadel\Auth\Guard\ZitadelProceed;
 use Zitadel\Auth\Identifier\ZitadelClientId;
-use Zitadel\Auth\Jose\ZitadelClaims;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Middleware\ZitadelRouteHandler;
 use Zitadel\Auth\Session\ZitadelUserSession;
@@ -113,37 +111,57 @@ final class MiddlewareTest extends AuthTestCase
         }
     }
 
-    public function testARequestHasOneCaller(): void
+    public function testRefusesASessionOfAnotherUserBehindTheGuardsOfTwoInstances(): void
+    {
+        [$auth, $other, $request] = $this->twoInstances();
+        $session = self::chain($auth->sessionMiddleware(), self::echoing());
+        $second = self::chain($other->guards->middleware($this->api($other)), $session);
+
+        self::assertSame(403, $auth->guards->middleware($this->api($auth))->process($request, $second)->getStatusCode());
+    }
+
+    public function testRefusesASessionOfAnotherUserBehindAResourceGuard(): void
+    {
+        [$auth, , $request] = $this->twoInstances();
+        $session = self::chain($auth->sessionMiddleware(), self::echoing());
+
+        self::assertSame(403, $auth->guards->middleware($this->api($auth))->process($request, $session)->getStatusCode());
+    }
+
+    public function testDoesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards(): void
+    {
+        [$auth, $other, $request] = $this->twoInstances();
+        $all = new ZitadelAllGuards($other->guards->signedOut('/home'), $auth->guards->login());
+        $session = self::chain($other->sessionMiddleware(), self::echoing());
+
+        $response = $auth->guards->middleware($all)->process($request->withoutHeader('Authorization'), $session);
+
+        self::assertSame('', (string) $response->getBody());
+    }
+
+    public function testRefusesATokenOfAnotherUserBehindTheSessionMiddlewareOfAnotherInstance(): void
+    {
+        [$auth, $other, $request] = $this->twoInstances();
+        $resource = self::chain($other->guards->middleware($this->api($other)), self::echoing());
+        $session = self::chain($other->sessionMiddleware(), $resource);
+
+        self::assertSame(403, $auth->guards->middleware($auth->guards->login())->process($request, $session)->getStatusCode());
+    }
+
+    private function api(ZitadelAuth $auth): ZitadelGuardInterface
+    {
+        return $auth->resource(new ZitadelResourceUrl('https://orders.example.com'))->guard();
+    }
+
+    /** @return array{ZitadelAuth, ZitadelAuth, ServerRequestInterface} */
+    private function twoInstances(): array
     {
         $auth = $this->auth();
         $cookies = $this->logIn($auth)->cookies;
-        $other = $this->otherInstance();
-        $bob = new readonly class (new ZitadelV4Dialect()->principal(new ZitadelClaims(['sub' => 'bob']))) implements ZitadelGuardInterface {
-            public function __construct(private ZitadelPrincipal $principal) {}
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->issuer->sign(['aud' => 'https://orders.example.com', 'sub' => 'bob', 'auth_time' => $now], $now);
 
-            public function decide(ServerRequestInterface $request): ZitadelProceed
-            {
-                return new ZitadelProceed($this->principal);
-            }
-        };
-        $login = $auth->guards->login();
-        $behind = fn(ZitadelGuardInterface $guard, MiddlewareInterface $session, RequestHandlerInterface $next): ResponseInterface
-            => $auth->guards->middleware($guard)->process($this->request($cookies), self::chain($session, $next));
-
-        // refuses a session of another user behind the guards of two instances
-        $guards = self::chain($other->guards->middleware($bob), self::chain($auth->sessionMiddleware(), self::echoing()));
-        self::assertSame(403, $auth->guards->middleware($bob)->process($this->request($cookies), $guards)->getStatusCode());
-
-        // refuses a session of another user behind a resource guard
-        self::assertSame(403, $behind($bob, $auth->sessionMiddleware(), self::echoing())->getStatusCode());
-
-        // does not expose the first session to another instance behind all guards
-        $all = new ZitadelAllGuards($other->guards->signedOut('/home'), $login);
-        self::assertSame('', (string) $behind($all, $other->sessionMiddleware(), self::echoing())->getBody());
-
-        // refuses a token of another user behind the session middleware of another instance
-        $resource = self::chain($other->guards->middleware($bob), self::echoing());
-        self::assertSame(403, $behind($login, $other->sessionMiddleware(), $resource)->getStatusCode());
+        return [$auth, $this->otherInstance(), $this->request($cookies)->withHeader('Authorization', 'Bearer ' . $token)];
     }
 
     private static function chain(MiddlewareInterface $middleware, RequestHandlerInterface $next): RequestHandlerInterface
