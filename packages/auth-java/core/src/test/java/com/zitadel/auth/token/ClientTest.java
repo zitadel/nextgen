@@ -6,7 +6,7 @@ import com.zitadel.auth.TestKeys;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.jose.ZitadelJwt;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.proof.ZitadelDPoPSender;
@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class ClientTest {
     private static final Duration T = Duration.ofSeconds(1);
     private static final ZitadelTokenSource SOURCE = () -> ZitadelAccessToken.of("at");
-    private static final ZitadelHttp ECHO = (request, timeout) -> ZitadelHttpResponse.of(200,
+    private static final ZitadelHttpClient ECHO = (request, timeout) -> ZitadelHttpResponse.of(200,
             String.valueOf(request.header("authorization")));
 
     @Test
@@ -35,7 +35,7 @@ class ClientTest {
     @Test
     void clientSendsAProofAndTheNonce() throws IOException {
         var seen = new ArrayList<String>();
-        ZitadelHttp api = (request, timeout) -> {
+        ZitadelHttpClient api = (request, timeout) -> {
             var proof = ZitadelJwt.peek(request.header("dpop"));
             if (!"DPoP at".equals(request.header("authorization")) || proof.text("ath") == null) {
                 return ZitadelHttpResponse.of(418);

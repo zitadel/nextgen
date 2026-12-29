@@ -9,13 +9,16 @@ import com.zitadel.auth.credential.ZitadelSealer;
 import com.zitadel.auth.credential.ZitadelSecret;
 import com.zitadel.auth.guard.ZitadelGuard;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
+import com.zitadel.auth.identifier.ZitadelSessionId;
 import com.zitadel.auth.jose.ZitadelPemSigner;
 import com.zitadel.auth.jose.ZitadelSigner;
 import com.zitadel.auth.port.ZitadelClock;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelJdkHttp;
 import com.zitadel.auth.session.ZitadelMemoryStore;
+import com.zitadel.auth.session.ZitadelUserSessionRecord;
+import com.zitadel.auth.session.ZitadelUserSessionStore;
 import com.zitadel.auth.session.ZitadelStoredSession;
 import com.zitadel.auth.session.ZitadelUserSessionSource;
 import java.io.IOException;
@@ -46,7 +49,11 @@ final class Fixture {
     }
 
     static ZitadelUserSessionSource stored() {
-        return new ZitadelStoredSession(new ZitadelMemoryStore(), new ZitadelSealer(List.of(ZitadelSecret.of(SEAL))),
+        return stored(new ZitadelMemoryStore());
+    }
+
+    static ZitadelUserSessionSource stored(ZitadelUserSessionStore store) {
+        return new ZitadelStoredSession(store, new ZitadelSealer(List.of(ZitadelSecret.of(SEAL))),
                 new ZitadelLifetime(3600, 7200), ZitadelClock.SYSTEM, false);
     }
 
@@ -96,9 +103,45 @@ final class Fixture {
         }
     }
 
+    /** A session store that is down when {@code down} is set. */
+    static final class Outage implements ZitadelUserSessionStore {
+        private final ZitadelMemoryStore memory = new ZitadelMemoryStore();
+        volatile boolean down;
+
+        private void check() {
+            if (down) {
+                throw new IllegalStateException("the store is down");
+            }
+        }
+
+        @Override
+        public void create(ZitadelUserSessionRecord record) {
+            check();
+            memory.create(record);
+        }
+
+        @Override
+        public ZitadelUserSessionRecord read(ZitadelSessionId id) {
+            check();
+            return memory.read(id);
+        }
+
+        @Override
+        public boolean updateIfPresent(ZitadelUserSessionRecord record) {
+            check();
+            return memory.updateIfPresent(record);
+        }
+
+        @Override
+        public void delete(ZitadelSessionId id) {
+            check();
+            memory.delete(id);
+        }
+    }
+
     /** Stands between the application and the server: counts renewals, refuses, or is down. */
-    static final class Faults implements ZitadelHttp {
-        private final ZitadelHttp network = new ZitadelJdkHttp();
+    static final class Faults implements ZitadelHttpClient {
+        private final ZitadelHttpClient network = new ZitadelJdkHttp();
         final AtomicInteger renewals = new AtomicInteger();
         final AtomicInteger calls = new AtomicInteger();
         volatile boolean refuse;

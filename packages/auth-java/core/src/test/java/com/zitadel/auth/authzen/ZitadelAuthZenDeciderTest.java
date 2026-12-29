@@ -13,7 +13,7 @@ import com.zitadel.auth.permission.ZitadelAction;
 import com.zitadel.auth.permission.ZitadelAnswer;
 import com.zitadel.auth.permission.ZitadelObjectRef;
 import com.zitadel.auth.permission.ZitadelQuestion;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.proof.ZitadelDPoPSender;
@@ -57,7 +57,7 @@ class ZitadelAuthZenDeciderTest {
         return Json.write(Map.of("evaluations", all));
     }
 
-    private final ZitadelHttp http = (request, timeout) -> {
+    private final ZitadelHttpClient http = (request, timeout) -> {
         requests.add(request);
         return answer.apply(request);
     };

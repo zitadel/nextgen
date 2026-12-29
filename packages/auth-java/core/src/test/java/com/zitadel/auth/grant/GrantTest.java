@@ -18,7 +18,7 @@ import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.jose.ZitadelJwt;
 import com.zitadel.auth.metadata.ZitadelServerMetadata;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.port.ZitadelServices;
@@ -64,14 +64,14 @@ class GrantTest {
         return ZitadelHttpResponse.json(status, body);
     }
 
-    private static ZitadelTokenClient client(ZitadelHttp http, List<String> algorithms) {
+    private static ZitadelTokenClient client(ZitadelHttpClient http, List<String> algorithms) {
         var metadata = new ZitadelServerMetadata(ID, null, ID + "/token", null, ID + "/introspect", ID + "/revoke", null, null,
                 false, false, algorithms);
         return new ZitadelTokenClient(() -> metadata, new ZitadelPublicCredential(ZitadelClientId.of("app")),
                 ZitadelServices.builder().http(http).build(), ZitadelClientId.of("app"));
     }
 
-    private static ZitadelTokenRenewer renewer(ZitadelHttp http) {
+    private static ZitadelTokenRenewer renewer(ZitadelHttpClient http) {
         var client = client(http, null);
         return new ZitadelTokenRenewer(client, new ZitadelSealer(List.of(ZitadelSecret.of("s".repeat(32)))),
                 client.services());
@@ -204,7 +204,7 @@ class GrantTest {
         }
     }
 
-    private static ZitadelTokenClient dpop(List<String> algorithms, ZitadelHttp http) {
+    private static ZitadelTokenClient dpop(List<String> algorithms, ZitadelHttpClient http) {
         return client(http, algorithms).withDpop(new ZitadelDPoPSender(TestKeys.signer()));
     }
 
@@ -314,7 +314,7 @@ class GrantTest {
     @Test
     void aDPoPClientNeverTakesABearerToken() {
         var calls = new AtomicInteger();
-        ZitadelHttp bearer = (request, timeout) -> {
+        ZitadelHttpClient bearer = (request, timeout) -> {
             calls.incrementAndGet();
             return json(200, answer("at", "Bearer"));
         };

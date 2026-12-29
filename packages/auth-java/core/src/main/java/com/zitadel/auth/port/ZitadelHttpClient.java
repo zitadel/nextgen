@@ -10,7 +10,7 @@ import java.util.function.BiConsumer;
  * fail for an answer larger than one megabyte.
  */
 @FunctionalInterface
-public interface ZitadelHttp {
+public interface ZitadelHttpClient {
     int MAX_ANSWER = 1024 * 1024;
 
     ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException;

@@ -14,7 +14,7 @@ import com.zitadel.auth.metadata.ZitadelServerMetadata;
 import com.zitadel.auth.permission.ZitadelDecider;
 import com.zitadel.auth.port.ZitadelCache;
 import com.zitadel.auth.port.ZitadelClock;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelLocker;
 import com.zitadel.auth.port.ZitadelRandom;
@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /** The parts of the application. Every member may be null. */
-public record ZitadelAuthOptions(ZitadelHttp http, Duration timeout, ZitadelClock clock, ZitadelRandom random,
+public record ZitadelAuthOptions(ZitadelHttpClient http, Duration timeout, ZitadelClock clock, ZitadelRandom random,
         ZitadelTelemetry telemetry, Function<ZitadelHttpRequest, String> clientAddress, ZitadelCache cache,
         ZitadelLocker locker, ZitadelUserSessionSource sessionSource, ZitadelCredential credential,
         List<ZitadelAlgorithm> algorithms, List<ZitadelAuthorizeStep> authorizeSteps, ZitadelProofSender proofSender,
@@ -45,7 +45,7 @@ public record ZitadelAuthOptions(ZitadelHttp http, Duration timeout, ZitadelCloc
 
     /** The builder of the options. */
     public static final class Builder {
-        private ZitadelHttp http;
+        private ZitadelHttpClient http;
         private Duration timeout;
         private ZitadelClock clock;
         private ZitadelRandom random;
@@ -74,7 +74,7 @@ public record ZitadelAuthOptions(ZitadelHttp http, Duration timeout, ZitadelCloc
          * The MCP client gives your transport the address that it checked in
          * {@link ZitadelHttpRequest#pinnedAddress()}. Connect to it and follow no redirect.
          */
-        public Builder http(ZitadelHttp v) { http = v; return this; }
+        public Builder http(ZitadelHttpClient v) { http = v; return this; }
         public Builder timeout(Duration v) { timeout = v; return this; }
         public Builder clock(ZitadelClock v) { clock = v; return this; }
         public Builder random(ZitadelRandom v) { random = v; return this; }

@@ -26,7 +26,7 @@ import com.zitadel.auth.permission.ZitadelAnswer;
 import com.zitadel.auth.permission.ZitadelDecider;
 import com.zitadel.auth.permission.ZitadelObjectRef;
 import com.zitadel.auth.permission.ZitadelQuestion;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
@@ -216,14 +216,14 @@ class AuthTest {
     }
 
     // Web settings with a hosted session source that answers from the given transport.
-    private ZitadelAuth hostedSource(ZitadelHttp http) {
+    private ZitadelAuth hostedSource(ZitadelHttpClient http) {
         var source = new ZitadelHostedSession(ZitadelProjectId.of("proj-1"), ZitadelSecret.of("p".repeat(32)), http,
                 clock);
         return new ZitadelAuth(web().build(), options().sessionSource(source).build());
     }
 
     // An application whose settings name the hosted mode, with the given transport.
-    private static ZitadelAuth hostedBy(ZitadelAuthConfig config, ZitadelHttp http) {
+    private static ZitadelAuth hostedBy(ZitadelAuthConfig config, ZitadelHttpClient http) {
         return new ZitadelAuth(config, ZitadelAuthOptions.builder().http(http).build());
     }
 

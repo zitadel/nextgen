@@ -10,7 +10,7 @@ spec:
 	mvn -B test -f spec/pom.xml
 
 lint:
-	java FormatCheck.java
+	java core/src/test/java/com/zitadel/auth/FormatCheck.java
 
 build:
 	mvn -B package -DskipTests

@@ -8,7 +8,7 @@ import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelProjectId;
 import com.zitadel.auth.internal.Json;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
 import java.time.Duration;
@@ -30,7 +30,7 @@ class MeTest {
     private int status = 200;
 
     private ZitadelHostedSession hosted() {
-        ZitadelHttp http = (request, timeout) -> {
+        ZitadelHttpClient http = (request, timeout) -> {
             var query = request.url().getRawQuery();
             calls.add(request.method() + " " + request.url().getRawPath() + (query == null ? "" : "?" + query));
             return ZitadelHttpResponse.json(status, "{}");

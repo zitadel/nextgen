@@ -17,7 +17,7 @@ import com.zitadel.auth.identifier.ZitadelProjectId;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.port.ZitadelAddOutcome;
 import com.zitadel.auth.port.ZitadelCache;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelMemoryCache;
 import com.zitadel.auth.port.ZitadelQuota;
@@ -110,7 +110,7 @@ class TokenTest {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var requests = new AtomicInteger();
-        ZitadelHttp slow = (ZitadelHttpRequest request, java.time.Duration timeout) -> {
+        ZitadelHttpClient slow = (ZitadelHttpRequest request, java.time.Duration timeout) -> {
             if (request.url().getPath().endsWith("/token")) {
                 requests.incrementAndGet();
                 entered.countDown();

@@ -11,7 +11,7 @@ import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.port.ZitadelClock;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import java.io.IOException;
@@ -32,7 +32,7 @@ public final class ZitadelHostedSession implements ZitadelUserSessionSource {
 
     private final ZitadelProjectId projectId;
     private final ZitadelSecret projectSecret;
-    private final ZitadelHttp http;
+    private final ZitadelHttpClient http;
     private final ZitadelClock clock;
     private final boolean perRequestOrigin;
     private final boolean trustForwardedHeaders;
@@ -42,13 +42,13 @@ public final class ZitadelHostedSession implements ZitadelUserSessionSource {
     // Tokens of other projects, so that they are asked about once in five minutes.
     private final Map<String, Instant> foreign;
 
-    public ZitadelHostedSession(ZitadelProjectId projectId, ZitadelSecret projectSecret, ZitadelHttp http,
+    public ZitadelHostedSession(ZitadelProjectId projectId, ZitadelSecret projectSecret, ZitadelHttpClient http,
             ZitadelClock clock) {
         this(projectId, projectSecret, http, clock, false, false, Duration.ofSeconds(5), null, false,
                 new LinkedHashMap<>());
     }
 
-    private ZitadelHostedSession(ZitadelProjectId projectId, ZitadelSecret projectSecret, ZitadelHttp http,
+    private ZitadelHostedSession(ZitadelProjectId projectId, ZitadelSecret projectSecret, ZitadelHttpClient http,
             ZitadelClock clock, boolean perRequestOrigin, boolean trustForwardedHeaders, Duration timeout,
             String server, boolean insecure, Map<String, Instant> foreign) {
         if (projectId == null) {
@@ -81,7 +81,7 @@ public final class ZitadelHostedSession implements ZitadelUserSessionSource {
 
     public ZitadelProjectId projectId() { return projectId; }
     public ZitadelSecret projectSecret() { return projectSecret; }
-    public ZitadelHttp http() { return http; }
+    public ZitadelHttpClient http() { return http; }
     public Duration timeout() { return timeout; }
     public boolean trustsForwardedHeaders() { return trustForwardedHeaders; }
 

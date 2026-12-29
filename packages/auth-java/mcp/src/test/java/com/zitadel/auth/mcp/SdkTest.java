@@ -13,7 +13,7 @@ import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.policy.ZitadelMcpEndpoint;
 import com.zitadel.auth.policy.ZitadelPolicy;
 import com.zitadel.auth.port.ZitadelClock;
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelJdkHttp;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
 import io.modelcontextprotocol.client.McpClient;
@@ -58,7 +58,7 @@ class SdkTest {
         issuer.answer("/.well-known/openid-configuration", 200, Json.write(Map.of("issuer", at,
                 "authorization_endpoint", at + "/authorize", "token_endpoint", at + "/token", "jwks_uri",
                 at + "/keys", "code_challenge_methods_supported", List.of("S256"))));
-        ZitadelHttp network = new ZitadelJdkHttp();
+        ZitadelHttpClient network = new ZitadelJdkHttp();
         ZitadelAuth auth = new ZitadelAuth(
                 ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app").clientSecret("test-only")
                         .redirectUrl("http://localhost/callback").secrets("test-only-".repeat(4)).lifetime(900, 3600).build(),

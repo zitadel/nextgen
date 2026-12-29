@@ -4,7 +4,7 @@ import com.zitadel.auth.telemetry.ZitadelTelemetry;
 import java.time.Duration;
 
 /** The shared services that every part receives. It holds no secrets. */
-public record ZitadelServices(ZitadelHttp http, ZitadelClock clock, ZitadelRandom random, ZitadelCache cache,
+public record ZitadelServices(ZitadelHttpClient http, ZitadelClock clock, ZitadelRandom random, ZitadelCache cache,
         ZitadelLocker locker, Duration timeout, ZitadelTelemetry telemetry) {
 
     public static Builder builder() {
@@ -17,7 +17,7 @@ public record ZitadelServices(ZitadelHttp http, ZitadelClock clock, ZitadelRando
 
     /** Sets the parts that are not the default. */
     public static final class Builder {
-        private ZitadelHttp http;
+        private ZitadelHttpClient http;
         private ZitadelClock clock;
         private ZitadelRandom random;
         private ZitadelCache cache;
@@ -25,7 +25,7 @@ public record ZitadelServices(ZitadelHttp http, ZitadelClock clock, ZitadelRando
         private Duration timeout;
         private ZitadelTelemetry telemetry;
 
-        public Builder http(ZitadelHttp value) { http = value; return this; }
+        public Builder http(ZitadelHttpClient value) { http = value; return this; }
         public Builder clock(ZitadelClock value) { clock = value; return this; }
         public Builder random(ZitadelRandom value) { random = value; return this; }
         public Builder cache(ZitadelCache value) { cache = value; return this; }

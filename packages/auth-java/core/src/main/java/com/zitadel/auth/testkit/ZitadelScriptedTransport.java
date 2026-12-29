@@ -1,6 +1,6 @@
 package com.zitadel.auth.testkit;
 
-import com.zitadel.auth.port.ZitadelHttp;
+import com.zitadel.auth.port.ZitadelHttpClient;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import java.io.IOException;
@@ -14,18 +14,18 @@ import java.util.List;
  * Answers with the responses that a test queued, or sends to the transport that it wraps, and keeps the requests.
  * It can break the next calls.
  */
-public final class ZitadelScriptedTransport implements ZitadelHttp {
+public final class ZitadelScriptedTransport implements ZitadelHttpClient {
     private final Deque<ZitadelHttpResponse> answers = new ArrayDeque<>();
     private final List<ZitadelHttpRequest> requests = new ArrayList<>();
 
-    private final ZitadelHttp next;
+    private final ZitadelHttpClient next;
     private int failures;
 
     public ZitadelScriptedTransport() {
         this(null);
     }
 
-    public ZitadelScriptedTransport(ZitadelHttp next) {
+    public ZitadelScriptedTransport(ZitadelHttpClient next) {
         this.next = next;
     }
 

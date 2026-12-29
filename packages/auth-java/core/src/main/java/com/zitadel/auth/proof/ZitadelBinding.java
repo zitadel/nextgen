@@ -1,4 +1,4 @@
-package com.zitadel.auth.resource;
+package com.zitadel.auth.proof;
 
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelChallenge;
@@ -6,9 +6,6 @@ import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.jose.ZitadelClaims;
 import com.zitadel.auth.port.ZitadelHttpRequest;
-import com.zitadel.auth.proof.ZitadelDPoPChecker;
-import com.zitadel.auth.proof.ZitadelProofChecker;
-import com.zitadel.auth.proof.ZitadelProofRefusedException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
