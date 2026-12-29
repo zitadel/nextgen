@@ -28,17 +28,24 @@ from mcp_server import (
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.identifier.identifier import ZitadelScope
+from zitadel_auth.identifier.identifier import ZitadelResourceUrl, ZitadelScope
 from zitadel_auth.integrations.mcp import ZitadelMcpAsgiHandler, mcp_http_client
 from zitadel_auth.jose.jose import ZitadelPemSigner
 from zitadel_auth.options import ZitadelAuthOptions
-from zitadel_auth.policy.endpoint import ZitadelMcpEndpoint, ZitadelMcpEndpointOptions, _template
+from zitadel_auth.policy.endpoint import (
+    ZitadelMcpAuthInfo,
+    ZitadelMcpEndpoint,
+    ZitadelMcpEndpointOptions,
+    _template,
+    caller,
+)
 from zitadel_auth.policy.policy import coaz, create
 from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.transport import Headers, Request, Response, Stream
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.telemetry.telemetry import subscribe_operations
+from zitadel_auth.testkit.fakes import ZitadelFakeUser
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 _MCP = {
@@ -1454,3 +1461,213 @@ def test_DecisionOptions() -> None:
             build(**options)
     build(authzen=pdp)
     build(decider=Recording())
+
+
+@pytest.mark.parametrize(
+    ("setting", "options"),
+    [
+        ("metadataUrl", {"metadata_url": "https://other.example/x"}),
+        ("callers", {"callers": []}),
+        ("origins", {"origins": ["not an origin"]}),
+        ("visibleToEveryone", {"visible_to_everyone": "yes"}),
+    ],
+)
+def test_ConfigurationRefusesEachWrongSetting(setting: str, options: dict[str, Any]) -> None:
+    with pytest.raises(ZitadelAuthError) as refused:
+        World(Server(), **options)
+    assert refused.value.code == "config_invalid" and setting in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("resource", "host", "status"),
+    [
+        (_URL, "mcp.example.com:443", 200),
+        ("https://mcp.example.com:443/mcp", "mcp.example.com", 200),
+        ("http://localhost:80/mcp", "localhost", 200),
+        ("http://[::1]:80/mcp", "[::1]", 200),
+        ("http://[::1]/mcp", "[::1]:80", 200),
+        (_URL, "mcp.example.com:80", 421),
+        (_URL, "mcp.example.com:8443", 421),
+    ],
+)
+def test_AddressIsServedToItsOwnHostOnly(resource: str, host: str, status: int) -> None:
+    gate = Gate(FakeMcpServer(), _MCP["callers"], resource_url=resource)
+    headers = Headers({"content-type": "application/json", "host": host})
+    body = json.dumps(rpc("tools/list")).encode()
+    assert gate.endpoint.fetch(Request(resource, "POST", headers, body)).status == status
+
+
+def test_APortlessAddressIsTheAudienceWithTheDefaultPort() -> None:
+    resource = ZitadelResourceUrl.from_string("https://mcp.example.com:443/mcp")
+    gate = Gate(FakeMcpServer(), _MCP["callers"], resource_url=resource, audiences=None)
+    token = gate.token("ada", {"aud": [str(resource)]})
+    headers = Headers({"content-type": "application/json", "authorization": f"Bearer {token}"})
+    body = json.dumps(rpc("ping")).encode()
+    assert gate.endpoint.fetch(Request(resource, "POST", headers, body)).status == 200
+
+
+def test_AnEmptyAudienceListKeepsTheAddressAsAudience() -> None:
+    gate = Gate(FakeMcpServer(), _MCP["callers"], audiences=[])
+    body = json.dumps(rpc("ping")).encode()
+    assert gate.send("ada", body, claims={"aud": [_URL]}).status == 200
+
+
+def test_AConfiguredHostWithTheDefaultPortIsServed() -> None:
+    gate = Gate(FakeMcpServer(), _MCP["callers"], hosts=["Other.example:443"])
+    headers = Headers({"content-type": "application/json", "host": "other.example"})
+    answer = gate.endpoint.fetch(
+        Request(_URL, "POST", headers, json.dumps(rpc("tools/list")).encode())
+    )
+    assert answer.status == 200
+
+
+def test_AWrongAudienceIsRefusedAndAMachineIsNotAUser() -> None:
+    world = guarded()
+    wrong = world.token("ada", aud=["https://other.example/mcp"])
+    assert world.send(wrong, call("plain")).status == 401
+    world.issuer.claims = ZitadelFakeUser("robot").as_service().claims()
+    machine = world.issuer.token({"aud": [URL], "sid": None, "auth_time": world.now()})
+    assert world.send(machine, call("plain")).status == 403
+
+
+def test_AnEmptyAuthorizationHeaderIsNoToken() -> None:
+    world = guarded()
+    assert world.send("", call("plain"), {"authorization": ""}).status == 401
+
+
+def test_AnUnknownMethodThatNamesAnEntryIsRefused() -> None:
+    world = guarded()
+    assert world.send(world.token("ada"), rpc("tools/run", {"name": "plain"})).status == 403
+
+
+@pytest.mark.parametrize(
+    ("body", "status"),
+    [(b"[]", 400), (b'{"a":"' + b"x" * 70_000 + b'"}', 413)],
+)
+def test_ABodyIsRefusedWhenEmptyOrLargerThanItsLimit(body: bytes, status: int) -> None:
+    world = World(Server(), body_limit=64 * 1024)
+    assert world.send("", body).status == status
+
+
+def test_ABoundTokenWithoutACheckerIsRefused() -> None:
+    world = guarded()
+    token = world.token("ada", cnf={"jkt": "x"})
+    assert world.send(token, call("plain")).status == 401
+
+
+def test_AResourceURIWithATabIsRefused() -> None:
+    world = guarded()
+    low = world.token("low")
+    for uri in ("file:///docs/adm\tin", "file:///docs/admin\t"):
+        assert world.send(low, rpc("resources/read", {"uri": uri})).status == 403, uri
+
+
+@pytest.mark.parametrize("uri", ["file:///docs/a/../secret", "file:///docs/%2e%2e/secret"])
+def test_AUriNotWrittenAsServedIsRefusedBeforeTheDecider(uri: str) -> None:
+    policy = Recording()
+    world = guarded(policy)
+    low = world.token("low")
+    for method in ("resources/read", "resources/subscribe"):
+        assert world.send(low, rpc(method, {"uri": uri})).status == 403, method
+    assert not policy.seen
+
+
+def test_ASubscriptionWithANonTextURIIsRefused() -> None:
+    world = World(Server({"admin": ADMIN}, {"todo://secret": ADMIN}))
+    listen = rpc("subscriptions/listen", {"notifications": {"resourceSubscriptions": [1]}})
+    assert world.send(world.token(), listen).status == 400
+
+
+@pytest.mark.parametrize("name", ["refund", "pubmapped"])
+def test_AMappedToolNeedsAPolicyEngineEvenWhenPublic(name: str) -> None:
+    mapping = coaz("can_refund", "invoice", "1")
+    world = World(Server({"refund": mapping, "pubmapped": {**create(public=True), **mapping}}))
+    assert world.send(world.token(), call(name)).status == 500
+
+
+@pytest.mark.parametrize("uri", ["note://payroll?x", "note://payroll#x"])
+def test_ATemplateRuleAppliesToAQueryOrFragment(uri: str) -> None:
+    world = World(Server(templates={"note://{id}": ADMIN}))
+    assert world.send("", rpc("resources/read", {"uri": uri})).status == 401
+    assert world.send(world.token("low"), rpc("resources/read", {"uri": uri})).status == 403
+
+
+def test_AResourceReadNamesItsEntryNotItsRef() -> None:
+    world = guarded()
+    params = {"uri": "file:///docs/admin", "ref": {"uri": "file:///items/a"}}
+    assert world.send("", rpc("resources/read", params)).status == 401
+
+
+def test_AMissingLoginNamesTheAcrValue() -> None:
+    world = World(Server({"strong": create(login={"mfa": True}), "admin": ADMIN}))
+    answer = world.send(world.token("ada"), call("strong"))
+    assert answer.status == 401
+    assert "insufficient_user_authentication" in challenge(answer)
+    assert 'acr_values="mfa"' in challenge(answer)
+    assert challenge(world.send(world.token("ada"), call("admin"))) == ""
+
+
+def test_AnonymousRefusalNamesTheScopeOfTheRule() -> None:
+    world = guarded()
+    answer = world.send("", call("scoped"))
+    assert answer.status == 401 and 'scope="todos:delete"' in challenge(answer)
+
+
+def test_AWrongAudienceNamesTheConfiguredScope() -> None:
+    world = guarded(scopes=(ZitadelScope("todos:read"),))
+    answer = world.send(world.token("ada", aud=["https://other.example/mcp"]), call("plain"))
+    assert answer.status == 401 and 'scope="todos:read"' in challenge(answer)
+
+
+def test_AListWithoutATokenIsRefusedWithADecider() -> None:
+    gate = Gate(
+        FakeMcpServer(_ENTRIES),
+        _GATE["callers"],
+        anonymous_listing=False,
+        decider=Recording(),
+    )
+    assert gate.call(None, "tools/list").status == 401
+
+
+def test_UnknownEntriesAreReadAgainAfterASecond() -> None:
+    world = World(Server({"plain": None}))
+    world.send("", call("nope"))
+    first = world.server.lists
+    for _ in range(5):
+        world.send("", call("nope"))
+    assert world.server.lists == first
+    world.issuer.clock.advance(1)
+    world.send("", call("nope"))
+    assert world.server.lists == first + 1
+
+
+@pytest.mark.parametrize("origin", ["https://app.example.com", "https://tools.example.com"])
+def test_AnAllowedBrowserReadsTheAnswer(origin: str) -> None:
+    world = guarded(origins=("https://app.example.com",))
+    answer = world.send(world.token("low"), rpc("tools/list"), {"origin": origin})
+    assert answer.status == 200
+    assert answer.headers.get("access-control-allow-origin") == origin
+
+
+def test_AnotherSchemeOfAnAllowedOriginIsRefused() -> None:
+    world = guarded(origins=("https://app.example.com",))
+    sent = {"origin": "http://tools.example.com"}
+    assert world.send(world.token("low"), rpc("tools/list"), sent).status == 403
+
+
+def test_ARefusalOf401Or403HasAnEmptyBody() -> None:
+    world = guarded()
+    wrong = world.token("ada", aud=["https://other.example/mcp"])
+    cases = (("", "plain", 401), (world.token("ada"), "scoped", 403), (wrong, "plain", 401))
+    for token, name, status in cases:
+        answer = world.send(token, call(name))
+        assert answer.status == status and answer.body == b"", name
+
+
+def test_CallerReturnsOnlyAPrincipalTheGateWrote() -> None:
+    principal = guarded().auth.dialect.principal({"sub": "u"}, None)
+    info = ZitadelMcpAuthInfo(token="t", client_id="c", scopes=[], extra={"principal": principal})
+    assert caller(info) is principal
+    forged = {"principal": {"id": "u"}}
+    assert caller(ZitadelMcpAuthInfo(token="t", client_id="c", scopes=[], extra=forged)) is None
+    assert caller(None) is None
