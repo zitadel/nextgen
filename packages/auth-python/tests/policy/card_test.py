@@ -1,7 +1,7 @@
 import json
 
 from zitadel_auth.policy.card import ZitadelServerCard, ai_catalog, server_card
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 
 
 def test_ServerCardAndCatalog() -> None:

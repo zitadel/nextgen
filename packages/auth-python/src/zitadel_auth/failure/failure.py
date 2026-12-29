@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from zitadel_auth.port.web import Headers, Response
+from zitadel_auth.port.transport import Headers, Response
 
 
 class ZitadelErrorCode(StrEnum):

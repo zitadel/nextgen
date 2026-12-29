@@ -20,7 +20,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.grant.grant import ZitadelTokenSet
 from zitadel_auth.internal.text import from_b64url, is_local_host, origin, parse_json
 from zitadel_auth.port.port import ZitadelClock, system_clock
-from zitadel_auth.port.web import Headers, Request, Response, Transport
+from zitadel_auth.port.transport import Headers, Request, Response, Transport
 from zitadel_auth.session.me import Query, ZitadelMe
 from zitadel_auth.session.session import (
     ZitadelOpenedSession,

@@ -7,7 +7,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.guard.guard import wrap
 from zitadel_auth.identifier.identifier import ZitadelRole
 from zitadel_auth.permission.permission import ZitadelAction
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 
 
 def _ask(check: Any) -> None:

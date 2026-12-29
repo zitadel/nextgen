@@ -24,7 +24,7 @@ from zitadel_auth.guard.guard import (
 )
 from zitadel_auth.identifier.identifier import ZitadelResourceUrl, ZitadelRole, ZitadelScope
 from zitadel_auth.internal.text import origin, to_json
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proof.dpop import (
     allows_bearer,
     binding_challenges,

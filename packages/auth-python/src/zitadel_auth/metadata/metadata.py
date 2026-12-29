@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.internal.text import is_secure_url, origin, parse_json, to_json
 from zitadel_auth.port.port import ZitadelServices
-from zitadel_auth.port.web import Headers, Request, fetch
+from zitadel_auth.port.transport import Headers, Request, fetch
 from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe, server
 
 _FIELDS = {

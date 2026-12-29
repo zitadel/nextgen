@@ -31,7 +31,7 @@ from zitadel_auth.integrations.asgi import (
 )
 from zitadel_auth.policy.endpoint import ZitadelMcpAuthInfo, ZitadelMcpEndpoint
 from zitadel_auth.policy.question import ZitadelToolCall, ZitadelToolContext
-from zitadel_auth.port.web import Headers, Request, Response, Stream
+from zitadel_auth.port.transport import Headers, Request, Response, Stream
 
 AUTH_INFO_KEY = "zitadel.auth_info"
 _AHEAD = 1 << 20

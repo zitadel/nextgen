@@ -1,7 +1,7 @@
 from urllib.parse import urlencode
 
 from zitadel_auth.jose.jose import ZitadelJwt
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelFixedClock, ZitadelScriptedTransport
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 

@@ -7,7 +7,7 @@ from zitadel_auth.dialect.dialect import ZitadelV5Dialect
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.guard.guard import wrap
 from zitadel_auth.login.login import ZitadelLoginStartOptions
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 
 _BILLING = "https://billing.example.com"
 

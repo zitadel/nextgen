@@ -12,7 +12,7 @@ from zitadel_auth.integrations.mcp import ZitadelMcpAsgiHandler, mcp_http_client
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.policy.endpoint import ZitadelMcpEndpoint, ZitadelMcpEndpointOptions
 from zitadel_auth.policy.policy import roles
-from zitadel_auth.port.web import Headers, Request, Response, Stream
+from zitadel_auth.port.transport import Headers, Request, Response, Stream
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 _URL = "https://tools.example.com/mcp"

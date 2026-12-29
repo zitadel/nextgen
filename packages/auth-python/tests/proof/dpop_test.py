@@ -12,7 +12,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge
 from zitadel_auth.internal.text import b64url, to_json
 from zitadel_auth.jose.jose import ZitadelJwt, ZitadelPemSigner
 from zitadel_auth.port.port import ZitadelAddOutcome, ZitadelMemoryCache, ZitadelQuota
-from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.port.transport import Headers, Request
 from zitadel_auth.proof import dpop
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
 from zitadel_auth.proof.replay import ZitadelReplayGuard

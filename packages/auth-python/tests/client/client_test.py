@@ -13,7 +13,7 @@ from zitadel_auth.config.config import ZitadelAuthConfig
 from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.options import ZitadelAuthOptions
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 
 _APP_CLIENT_DATA = {

@@ -26,9 +26,9 @@ from zitadel_auth.authzen.authzen import (
     ZitadelIdEncoding,
 )
 from zitadel_auth.authzen.expression import (
+    ZitadelCelSubset,
     ZitadelExpressionEvaluator,
     ZitadelExpressionResult,
-    cel_subset,
 )
 from zitadel_auth.client.client import (
     ZitadelMcpClient,
@@ -358,6 +358,7 @@ __all__ = [
     "ZitadelAuthorizeStep",
     "ZitadelAuthorizedClient",
     "ZitadelCache",
+    "ZitadelCelSubset",
     "ZitadelChallenge",
     "ZitadelClaims",
     "ZitadelClientDocument",
@@ -530,7 +531,6 @@ __all__ = [
     "arg",
     "bearer_token",
     "caller",
-    "cel_subset",
     "check_assurance",
     "check_expectation",
     "coaz",

@@ -14,7 +14,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import ZitadelMemoryCache
-from zitadel_auth.port.web import Headers, Response
+from zitadel_auth.port.transport import Headers, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPSender
 from zitadel_auth.testkit.fakes import fake_user
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer, fake_signer

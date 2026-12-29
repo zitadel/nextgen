@@ -27,7 +27,7 @@ from zitadel_auth.logout.logout import (
     ZitadelLogoutReceiver,
     ZitadelLogoutStartOptions,
 )
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proxy.proxy import HOSTED_PROXY_PATH, WELL_KNOWN_PATH
 from zitadel_auth.session.session import ZitadelSessions
 

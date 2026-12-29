@@ -15,7 +15,7 @@ from zitadel_auth.authorize.authorize import random_value
 from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.internal.text import origin, to_json
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 from zitadel_auth.proof.dpop import carries_token
 
 _DEFAULT_SECONDS = 600

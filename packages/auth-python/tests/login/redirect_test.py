@@ -14,7 +14,7 @@ from zitadel_auth.login.redirect import (
     login_page_url,
     pending_sign_in,
 )
-from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.port.transport import Headers, Request
 
 _RETURN = {
     "origin": "https://app.example.com/auth/callback",

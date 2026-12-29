@@ -10,7 +10,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 from zitadel_auth.config.config import DEFAULT_LOGIN_PATH
 from zitadel_auth.failure.failure import config_invalid
 from zitadel_auth.internal.text import host_of, normal_path, to_json
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.session.sources import ZitadelHostedSession, read_cookies
 
 HOSTED_PROXY_PATH = "/__nextgen"

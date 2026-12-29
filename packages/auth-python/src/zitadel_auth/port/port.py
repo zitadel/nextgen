@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol, TypeVar
 
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
-from zitadel_auth.port.web import Transport, urllib_transport
+from zitadel_auth.port.transport import Transport, urllib_transport
 from zitadel_auth.telemetry.telemetry import publish_cache
 
 T = TypeVar("T")

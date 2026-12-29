@@ -2,7 +2,7 @@ import fixture
 
 from zitadel_auth.authorize.authorize import ZitadelAssurance
 from zitadel_auth.login.login import ZitadelLoginStartOptions
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 
 
 def test_ARiskyActionAsksForAStrongerLogin() -> None:

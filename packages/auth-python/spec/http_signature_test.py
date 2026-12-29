@@ -3,7 +3,7 @@ import pytest
 
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.port.port import ZitadelMemoryCache
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.proof.signature import ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender
 

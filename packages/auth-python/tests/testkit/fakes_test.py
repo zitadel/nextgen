@@ -4,7 +4,7 @@ from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.dialect.dialect import ZitadelV4Dialect
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.options import ZitadelAuthOptions
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 from zitadel_auth.testkit.fakes import (
     ZitadelFakeUser,
     ZitadelFixedClock,

@@ -8,7 +8,7 @@ from dataclasses import replace
 
 from zitadel_auth.failure.failure import config_invalid
 from zitadel_auth.internal.text import is_secure_url, origin
-from zitadel_auth.port.web import Request, Response, Transport, fetch, urllib_transport
+from zitadel_auth.port.transport import Request, Response, Transport, fetch, urllib_transport
 from zitadel_auth.proof.signature import ZitadelProofSender
 from zitadel_auth.token.token import ZitadelTokenSource
 

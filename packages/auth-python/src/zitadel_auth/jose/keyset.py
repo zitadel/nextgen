@@ -11,7 +11,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.internal.text import parse_json
 from zitadel_auth.jose.jose import ZitadelPublicKey
 from zitadel_auth.port.port import ZitadelServices
-from zitadel_auth.port.web import Headers, Request, fetch
+from zitadel_auth.port.transport import Headers, Request, fetch
 from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe, server
 
 # Keys are not used longer than this after the fetch that brought them.

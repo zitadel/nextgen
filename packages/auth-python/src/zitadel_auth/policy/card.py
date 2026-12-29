@@ -8,7 +8,7 @@ from typing import Any
 
 from zitadel_auth.failure.failure import config_invalid
 from zitadel_auth.internal.text import to_json
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 
 PROTOCOL_VERSIONS = ("2026-07-28", "2025-11-25", "2025-06-18")
 

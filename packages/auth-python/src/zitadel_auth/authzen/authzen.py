@@ -15,7 +15,7 @@ from zitadel_auth.permission.permission import (
     ZitadelAnswer,
     ZitadelQuestion,
 )
-from zitadel_auth.port.web import Headers, Request, Response, Transport
+from zitadel_auth.port.transport import Headers, Request, Response, Transport
 from zitadel_auth.token.client import ZitadelAuthorizedClient
 from zitadel_auth.token.token import ZitadelTokenSource
 

@@ -5,7 +5,7 @@ import pytest
 
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.guard.guard import wrap
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 
 
 def _switch(team: str, app: fixture.App, check: Any) -> None:

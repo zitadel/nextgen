@@ -27,7 +27,7 @@ from zitadel_auth.guard.guards import (
     ZitadelRejectGuard,
 )
 from zitadel_auth.permission.permission import ZitadelPermissions
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.resource.resource import ZitadelProtectedResource
 from zitadel_auth.session.session import ZitadelSessions, ZitadelUserSession
 from zitadel_auth.testkit.fakes import ZitadelFakeUser, ZitadelFixedClock

@@ -35,7 +35,7 @@ from zitadel_auth.permission.permission import (
     ZitadelScopeDecider,
 )
 from zitadel_auth.port.port import ZitadelMemoryCache
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
 from zitadel_auth.proof.replay import ZitadelReplayGuard
 from zitadel_auth.resource.resource import ZitadelProtectedResource

@@ -13,7 +13,7 @@ from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.dialect.dialect import ZitadelPrincipal
 from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge, ZitadelProblem
 from zitadel_auth.internal.text import host_of, is_local_host
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proof.dpop import carries_token
 from zitadel_auth.session.session import (
     ZitadelOpenedSession,

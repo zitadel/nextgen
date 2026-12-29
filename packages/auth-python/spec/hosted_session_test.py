@@ -1,7 +1,7 @@
 import json
 
 from zitadel_auth.credential.token import ZitadelSecret
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.session.sources import ZitadelHostedSession
 
 

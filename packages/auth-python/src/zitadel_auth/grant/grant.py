@@ -25,7 +25,7 @@ from zitadel_auth.internal.text import b64url, parse_json, to_json
 from zitadel_auth.jose.jose import ZitadelJwt, ZitadelSigner
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.port.port import ZitadelClock, ZitadelServices, system_clock
-from zitadel_auth.port.web import Headers, Request, fetch
+from zitadel_auth.port.transport import Headers, Request, fetch
 from zitadel_auth.proof.dpop import ZitadelDPoPSender
 from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe, server
 

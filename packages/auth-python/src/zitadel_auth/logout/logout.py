@@ -22,7 +22,7 @@ from zitadel_auth.jose.keyset import ZitadelKeySet
 from zitadel_auth.login.redirect import ZitadelRedirect, ZitadelReturnTo
 from zitadel_auth.metadata.metadata import ZitadelServerMetadata
 from zitadel_auth.port.port import ZitadelServices
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.session.session import ZitadelSessions
 from zitadel_auth.session.sources import (
     ZitadelSessionIndex,

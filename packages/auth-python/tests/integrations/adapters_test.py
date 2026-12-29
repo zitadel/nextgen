@@ -16,7 +16,7 @@ from zitadel_auth.integrations import fastapi as zitadel_fastapi
 from zitadel_auth.integrations import flask as zitadel_flask
 from zitadel_auth.integrations.asgi import respond
 from zitadel_auth.integrations.wsgi import guarded
-from zitadel_auth.port.web import Headers, Response, Stream
+from zitadel_auth.port.transport import Headers, Response, Stream
 
 
 def _auth() -> ZitadelAuth:

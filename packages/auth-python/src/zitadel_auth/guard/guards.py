@@ -50,7 +50,7 @@ from zitadel_auth.permission.permission import (
     subject_kind,
 )
 from zitadel_auth.port.port import ZitadelClock
-from zitadel_auth.port.web import Headers, Request
+from zitadel_auth.port.transport import Headers, Request
 from zitadel_auth.proof.dpop import SentToken, binding_challenges, check_binding, read_token
 from zitadel_auth.proof.signature import ZitadelProofChecker
 from zitadel_auth.session.session import ZitadelSessions, ZitadelUserSession

@@ -23,7 +23,7 @@ from zitadel_auth.integrations.wsgi import request_from_environ, respond
 from zitadel_auth.jose.jose import ZitadelPemSigner
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import urllib_transport
-from zitadel_auth.port.web import Headers, Request, Response
+from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.session.sources import ZitadelMemoryStore, ZitadelStoredSession
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
 

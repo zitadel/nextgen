@@ -2,7 +2,7 @@ import pytest
 
 from zitadel_auth.client.registration import ZitadelClientDocument, ZitadelClientInfo
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 
 
 def test_ClientDocument() -> None:

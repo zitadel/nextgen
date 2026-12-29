@@ -13,7 +13,7 @@ from django.http import HttpRequest, HttpResponse
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.guard.guard import ZitadelGuard, unwritten
 from zitadel_auth.integrations.common import MAX_BODY, ZitadelWeb, build_request, check
-from zitadel_auth.port.web import Request, Response
+from zitadel_auth.port.transport import Request, Response
 
 
 def request_from_django(request: HttpRequest) -> Request:

@@ -23,7 +23,7 @@ from zitadel_auth.port.port import (
     ZitadelMemoryLocker,
     system_clock,
 )
-from zitadel_auth.port.web import Request
+from zitadel_auth.port.transport import Request
 
 if TYPE_CHECKING:
     from zitadel_auth.session.sources import ZitadelHostedSession, ZitadelStoredSession
