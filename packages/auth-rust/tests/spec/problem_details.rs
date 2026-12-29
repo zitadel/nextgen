@@ -5,7 +5,7 @@ use zitadel_auth::guard::ZitadelGuardExt as _;
 use crate::fixture::{API, app};
 
 #[tokio::test]
-async fn a_refusal_has_problem_details() {
+async fn is_a_problem_document_when_the_api_asks_for_it() {
     let mut app = app("zitadel").await;
     let api = app.auth.resource(API.parse().unwrap()).problem_details();
     let route = get(async || "orders").route_layer(api.guard().into_layer());
@@ -18,6 +18,7 @@ async fn a_refusal_has_problem_details() {
         response.headers()["content-type"],
         "application/problem+json"
     );
+    assert!(response.headers()["www-authenticate"].to_str().unwrap().contains("Bearer"));
 }
 
 #[tokio::test]
