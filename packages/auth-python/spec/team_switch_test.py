@@ -17,7 +17,7 @@ def _switch(team: str, app: fixture.App, check: Any) -> None:
     assert app.get("/switch")[0] == 200
 
 
-def test_AnotherTeamNeedsANewLogin() -> None:
+def test_NeedsANewLoginForAnotherTeam() -> None:
     def check(switch: Any) -> None:
         with pytest.raises(ZitadelAuthError, match="login_required"):
             switch()

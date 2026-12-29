@@ -79,7 +79,7 @@ class App:
         threading.Thread(target=self._web.serve_forever, daemon=True).start()
         if fake is None:
             config = ZitadelAuthConfig(
-                issuer=f"{SERVER}/{issuer}",
+                issuer=issuer if "://" in issuer else f"{SERVER}/{issuer}",
                 client_id="test-client",
                 client_secret=ZitadelSecret("test-client-secret"),
                 redirect_url=f"{self.url}/auth/callback",

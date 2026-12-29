@@ -1,7 +1,11 @@
 from dataclasses import replace
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+import pytest
+
 import fixture
+
+from zitadel_auth.failure.failure import ZitadelAuthError
 
 
 def _with(address: str, **changes: str | None) -> str:
@@ -36,3 +40,10 @@ def test_AnAnswerWithoutTheIssuerOfAServerThatSendsItIsRefused() -> None:
     app.protect()
     callback = _with(app.callback(), iss=None)
     assert app.send(callback, headers={"cookie": app.cookies()})[0] == 400
+
+
+def test_IsAConfigurationErrorWhenItDiffersByATrailingSlash() -> None:
+    app = fixture.App(f"{fixture.SERVER.replace('127.0.0.1', 'localhost')}/zitadel/")
+    with pytest.raises(ZitadelAuthError) as error:
+        app.auth.ready()
+    assert error.value.code == "config_invalid"
