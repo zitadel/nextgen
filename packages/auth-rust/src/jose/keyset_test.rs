@@ -528,13 +528,22 @@ mod key_set_limits_and_entries {
     async fn an_unknown_key_is_read_again_only_after_the_window() {
         let (transport, clock, set) = caching();
         set.key(Some("k1"), "ES256").await.unwrap();
-        assert_eq!(code(set.key(Some("other"), "ES256").await), Some("token_invalid"));
+        assert_eq!(
+            code(set.key(Some("other"), "ES256").await),
+            Some("token_invalid")
+        );
         assert_eq!(transport.requests().len(), 1);
         clock.advance(Duration::from_secs(29));
-        assert_eq!(code(set.key(Some("other"), "ES256").await), Some("token_invalid"));
+        assert_eq!(
+            code(set.key(Some("other"), "ES256").await),
+            Some("token_invalid")
+        );
         assert_eq!(transport.requests().len(), 1);
         clock.advance(Duration::from_secs(2));
-        assert_eq!(code(set.key(Some("other"), "ES256").await), Some("token_invalid"));
+        assert_eq!(
+            code(set.key(Some("other"), "ES256").await),
+            Some("token_invalid")
+        );
         assert_eq!(transport.requests().len(), 2);
     }
 

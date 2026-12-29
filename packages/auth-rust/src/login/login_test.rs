@@ -597,7 +597,10 @@ mod node_parity {
 
     #[async_trait]
     impl ZitadelAuthorizeStep for NamedParameter {
-        async fn prepare(&self, request: ZitadelAuthorizeRequest) -> Result<ZitadelAuthorizeRequest> {
+        async fn prepare(
+            &self,
+            request: ZitadelAuthorizeRequest,
+        ) -> Result<ZitadelAuthorizeRequest> {
             request.parameter(self.0, "mine")
         }
 
@@ -654,18 +657,22 @@ mod node_parity {
     #[tokio::test]
     async fn the_callback_sends_the_verifier_and_sets_the_session_cookie() {
         let app = app();
-        let redirect = app.start(ZitadelLoginStartOptions::new().return_to("/orders")).await;
+        let redirect = app
+            .start(ZitadelLoginStartOptions::new().return_to("/orders"))
+            .await;
 
         let result = app.finish(&redirect).await.unwrap();
 
         let sent = app.server.last.lock().unwrap().clone();
-        assert!(sent.iter().any(|(name, value)| name == "code_verifier" && !value.is_empty()));
         assert!(
-            result
-                .cookies
-                .iter()
-                .any(|c| c.to_str().unwrap().starts_with(&format!("{}=", crate::session::SESSION_COOKIE)))
+            sent.iter()
+                .any(|(name, value)| name == "code_verifier" && !value.is_empty())
         );
+        assert!(result.cookies.iter().any(|c| {
+            c.to_str()
+                .unwrap()
+                .starts_with(&format!("{}=", crate::session::SESSION_COOKIE))
+        }));
     }
 
     #[tokio::test]
@@ -681,7 +688,11 @@ mod node_parity {
             .extend_pairs(pairs)
             .finish();
 
-        let result = app.auth.login().finish(callback(&query, &redirect.cookies)).await;
+        let result = app
+            .auth
+            .login()
+            .finish(callback(&query, &redirect.cookies))
+            .await;
 
         assert_eq!(code(result), "callback_invalid");
         assert!(app.server.last.lock().unwrap().is_empty());
@@ -723,9 +734,15 @@ mod node_parity {
 
     #[tokio::test]
     async fn a_step_cannot_set_or_append_the_scope() {
-        let app = app_with(&[], |builder| builder.authorize_step(NamedParameter("scope")));
+        let app = app_with(&[], |builder| {
+            builder.authorize_step(NamedParameter("scope"))
+        });
 
-        let result = app.auth.login().start(ZitadelLoginStartOptions::new()).await;
+        let result = app
+            .auth
+            .login()
+            .start(ZitadelLoginStartOptions::new())
+            .await;
 
         assert_eq!(code(result), "config_invalid");
     }
@@ -745,7 +762,8 @@ mod node_parity {
     async fn an_azp_of_the_own_client_passes() {
         let app = app();
         let mut user = ZitadelFakeUser::new("ada");
-        user.claims.insert("azp".into(), serde_json::json!("client"));
+        user.claims
+            .insert("azp".into(), serde_json::json!("client"));
         app.server.issuer.sign_in(user);
         let redirect = app.start(ZitadelLoginStartOptions::new()).await;
 

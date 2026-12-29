@@ -1304,7 +1304,12 @@ mod node_parity {
             panic!("{found:?}");
         };
         assert!(redirect.location.to_string().contains("/authorize?"));
-        assert!(redirect.cookies[0].to_str().unwrap().contains("zitadel-attempt"));
+        assert!(
+            redirect.cookies[0]
+                .to_str()
+                .unwrap()
+                .contains("zitadel-attempt")
+        );
     }
 
     #[tokio::test]
