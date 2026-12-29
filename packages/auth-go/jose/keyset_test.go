@@ -135,6 +135,144 @@ func TestKeySetUnavailable(t *testing.T) {
 	}
 }
 
+func TestKeySetLimitsReadsForUnknownKeyIDs(t *testing.T) {
+	t.Parallel()
+	signer, err := jose.FromCryptoSigner(ecKey(t), jose.ES256, "key-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := jose.MarshalJWK(signer.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{json.RawMessage(raw)}})
+	}))
+	defer server.Close()
+	address, _ := url.Parse(server.URL)
+	var seconds atomic.Int64
+	clock := func() time.Time { return time.Unix(1000+seconds.Load(), 0) }
+	set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(clock, 0), clock)
+	get := func(id identifier.ZitadelKeyID) error {
+		_, err := set.Keys(t.Context(), id, jose.ES256)
+		return err
+	}
+	if err := get("key-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := get("key-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := get("other"); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Fatal(err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatal("reads", got)
+	}
+	seconds.Store(29)
+	if err := get("other"); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Fatal(err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatal("reads after 29 seconds", got)
+	}
+	seconds.Store(31)
+	if err := get("other"); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Fatal(err)
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatal("reads after 31 seconds", got)
+	}
+}
+
+func TestKeySetRereadsKnownKeysAfterTheRefreshInterval(t *testing.T) {
+	t.Parallel()
+	for elapsed, want := range map[int64]int32{599: 1, 601: 2} {
+		signer, err := jose.FromCryptoSigner(ecKey(t), jose.ES256, "key-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := jose.MarshalJWK(signer.PublicKey())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			calls.Add(1)
+			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{json.RawMessage(raw)}})
+		}))
+		address, _ := url.Parse(server.URL)
+		var seconds atomic.Int64
+		clock := func() time.Time { return time.Unix(1000+seconds.Load(), 0) }
+		set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(clock, 0), clock)
+		if _, err := set.Keys(t.Context(), "key-1", jose.ES256); err != nil {
+			t.Fatal(err)
+		}
+		seconds.Store(elapsed)
+		if _, err := set.Keys(t.Context(), "key-1", jose.ES256); err != nil {
+			t.Fatal(err)
+		}
+		if got := calls.Load(); got != want {
+			t.Error(elapsed, "reads", got)
+		}
+		server.Close()
+	}
+}
+
+func TestKeySetKeepsTheOtherKeysWhenAnEntryIsNull(t *testing.T) {
+	t.Parallel()
+	signer, err := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := jose.MarshalJWK(signer.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{nil, json.RawMessage(raw)}})
+	}))
+	defer server.Close()
+	address, _ := url.Parse(server.URL)
+	set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(time.Now, 0), time.Now)
+	found, err := set.Keys(t.Context(), "", jose.ES256)
+	if err != nil || len(found) != 1 {
+		t.Fatal(found, err)
+	}
+}
+
+func TestKeySetAsksAgainAtOnceWhileItHasNoKey(t *testing.T) {
+	t.Parallel()
+	signer, err := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := jose.MarshalJWK(signer.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{json.RawMessage(raw)}})
+	}))
+	defer server.Close()
+	address, _ := url.Parse(server.URL)
+	set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(time.Now, 0), time.Now)
+	if _, err := set.Keys(t.Context(), "k1", jose.ES256); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Fatal(err)
+	}
+	found, err := set.Keys(t.Context(), "k1", jose.ES256)
+	if err != nil || len(found) != 1 {
+		t.Fatal(found, err)
+	}
+}
+
 func TestFixedKeySet(t *testing.T) {
 	t.Parallel()
 	set := jose.NewFixedKeySet(jose.ZitadelPublicKey{KeyID: "a", Algorithm: jose.ES256})

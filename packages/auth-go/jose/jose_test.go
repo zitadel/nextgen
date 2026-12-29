@@ -135,12 +135,13 @@ func TestCheckTime(t *testing.T) {
 		claims jose.ZitadelClaims
 		want   error
 	}{
-		"ok":         {jose.ZitadelClaims{"exp": 1100.0}, nil},
-		"leeway":     {jose.ZitadelClaims{"exp": 990.0}, nil},
-		"expired":    {jose.ZitadelClaims{"exp": 900.0}, failure.CodeTokenExpired},
-		"no exp":     {jose.ZitadelClaims{}, failure.CodeTokenInvalid},
-		"not before": {jose.ZitadelClaims{"exp": 2000.0, "nbf": 1500.0}, failure.CodeTokenInvalid},
-		"future iat": {jose.ZitadelClaims{"exp": 2000.0, "iat": 1500.0}, failure.CodeTokenInvalid},
+		"ok":                  {jose.ZitadelClaims{"exp": 1100.0}, nil},
+		"leeway":              {jose.ZitadelClaims{"exp": 990.0}, nil},
+		"expired":             {jose.ZitadelClaims{"exp": 900.0}, failure.CodeTokenExpired},
+		"no exp":              {jose.ZitadelClaims{}, failure.CodeTokenInvalid},
+		"not before":          {jose.ZitadelClaims{"exp": 2000.0, "nbf": 1500.0}, failure.CodeTokenInvalid},
+		"future iat":          {jose.ZitadelClaims{"exp": 2000.0, "iat": 1500.0}, failure.CodeTokenInvalid},
+		"slightly future iat": {jose.ZitadelClaims{"exp": 990.0, "iat": 1010.0}, nil},
 	} {
 		if err := c.claims.CheckTime(now, time.Minute); !errors.Is(err, c.want) {
 			t.Error(name, err)
@@ -156,6 +157,15 @@ func TestClaims(t *testing.T) {
 	}
 	if _, ok := jose.Claim[int](c, "sub"); ok {
 		t.Fatal("wrong type matched")
+	}
+}
+
+func TestAudienceIsTextOrList(t *testing.T) {
+	t.Parallel()
+	text := jose.ZitadelClaims{"aud": "a"}
+	list := jose.ZitadelClaims{"aud": []any{"b", "a"}}
+	if !slices.Equal(text.Strings("aud"), []string{"a"}) || !slices.Equal(list.Strings("aud"), []string{"b", "a"}) {
+		t.Fatal(text.Strings("aud"), list.Strings("aud"))
 	}
 }
 
@@ -180,7 +190,7 @@ func TestKeyFileSigner(t *testing.T) {
 	if signer.Subject() != "42" || signer.PublicKey().KeyID != "7" {
 		t.Fatal(signer.Subject(), signer.PublicKey().KeyID)
 	}
-	for _, bad := range []string{`{`, `{}`, `{"keyId":"1","userId":"2","key":"x"}`} {
+	for _, bad := range []string{`{`, `{}`, `no json`, `null`, `{"key":"k","keyId":"1"}`, `{"keyId":"1","userId":"2","key":"x"}`} {
 		if _, err := jose.NewKeyFileSigner([]byte(bad)); !errors.Is(err, failure.CodeConfigInvalid) {
 			t.Error(bad, err)
 		}
@@ -215,6 +225,151 @@ func TestPEMDecrypter(t *testing.T) {
 	}
 	if _, err := d.Decrypt(t.Context(), []byte("junk")); !errors.Is(err, failure.CodeTokenInvalid) {
 		t.Fatal(err)
+	}
+}
+
+func TestKeyFileSignerReadsAPKCS1Key(t *testing.T) {
+	t.Parallel()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	file, _ := json.Marshal(map[string]string{"keyId": "7", "userId": "svc", "key": string(block)})
+	signer, err := jose.NewKeyFileSigner(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signer.Subject() != "svc" {
+		t.Fatal(signer.Subject())
+	}
+	token, err := jose.Sign(t.Context(), signer, nil, map[string]any{"sub": "svc"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := jose.Parse(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parsed.Verify(signer.PublicKey(), jose.StandardAlgorithms()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPEMSignerRefusesWhatIsNoPrivateKey(t *testing.T) {
+	t.Parallel()
+	if _, err := jose.NewPEMSigner([]byte("hello"), jose.ES256, "k1"); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestPEMKeysThatCannotBeReadAreRefused(t *testing.T) {
+	t.Parallel()
+	bad := []byte("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----")
+	if _, err := jose.NewPEMSigner(bad, jose.ES256, "k1"); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error("signer", err)
+	}
+	if _, err := jose.NewPEMDecrypter(bad); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error("decrypter", err)
+	}
+}
+
+func TestPEMSignerRefusesRSAOfFewerThan2048Bits(t *testing.T) {
+	t.Parallel()
+	weak, err := rsa.GenerateKey(rand.Reader, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := jose.NewPEMSigner(pemOf(t, weak), jose.RS256, "k1"); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestPEMSignerAndDecrypterReadTheirKeys(t *testing.T) {
+	t.Parallel()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.NewPEMSigner(pemOf(t, key), jose.RS256, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signer.PublicKey().Algorithm != jose.RS256 {
+		t.Fatal(signer.PublicKey().Algorithm)
+	}
+	if _, err := jose.NewPEMDecrypter(pemOf(t, key)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPEMSignerShowsOnlyThePublicKey(t *testing.T) {
+	t.Parallel()
+	signer, err := jose.NewPEMSigner(pemOf(t, ecKey(t)), jose.ES256, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := jose.Sign(t.Context(), signer, nil, map[string]any{"sub": "ada"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := signer.PublicKey()
+	if _, ok := public.Key.(*ecdsa.PublicKey); !ok {
+		t.Fatalf("the signer shows %T", public.Key)
+	}
+	parsed, err := jose.Parse(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parsed.Verify(public, jose.StandardAlgorithms()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChangedTokenOrAnotherKeyIsRefused(t *testing.T) {
+	t.Parallel()
+	signer, err := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := jose.Sign(t.Context(), signer, nil, map[string]any{"exp": 1000000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(token, ".")
+	changed := parts[0] + "." + encoded([]byte(`{"sub":"mallory"}`)) + "." + parts[2]
+	parsed, err := jose.Parse(changed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parsed.Verify(signer.PublicKey(), jose.StandardAlgorithms()); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Error("changed", err)
+	}
+	other, err := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := jose.Sign(t.Context(), other, nil, map[string]any{"exp": 1000000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err = jose.Parse(foreign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parsed.Verify(signer.PublicKey(), jose.StandardAlgorithms()); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Error("another key", err)
+	}
+}
+
+func TestStandardAlgorithmsAreAsymmetric(t *testing.T) {
+	t.Parallel()
+	var names []string
+	for _, alg := range jose.StandardAlgorithms() {
+		names = append(names, alg.Name())
+	}
+	if !slices.Equal(names, []string{jose.RS256, jose.PS256, jose.ES256, jose.ES384, jose.EdDSA}) {
+		t.Fatal(names)
 	}
 }
 
