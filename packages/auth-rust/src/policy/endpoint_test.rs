@@ -1520,7 +1520,19 @@ mod the_named_entry_is_the_one_that_is_checked {
     }
 
     #[tokio::test]
-    async fn an_argument_in_another_case() {
+    async fn does_not_let_params_ref_replace_the_named_entry() {
+        let reference = json!({"type": "ref/prompt", "name": "ask"});
+        let body = rpc("tools/call", &json!({"name": "secret", "ref": reference}));
+        assert_eq!(status(true, body).await, 403);
+        let body = rpc(
+            "resources/read",
+            &json!({"uri": "file:///docs/admin", "ref": reference}),
+        );
+        assert_eq!(status(true, body).await, 403);
+    }
+
+    #[tokio::test]
+    async fn refuses_another_letter_case_of_an_argument_that_only_the_mapping_reads() {
         assert_eq!(
             status(true, call("onlist", &json!({"ListId": "work"}))).await,
             400
@@ -1717,7 +1729,7 @@ mod a_template_does_not_bypass_the_rule_of_a_resource {
     }
 
     #[tokio::test]
-    async fn no_spelling_of_the_resource_passes() {
+    async fn does_not_let_each_spelling_step_around_the_rule_of_one_resource() {
         let world = guarded(false, None);
         let low = world.token("low").await;
         for uri in [
@@ -1766,7 +1778,7 @@ mod a_template_does_not_bypass_the_rule_of_a_resource {
     }
 
     #[tokio::test]
-    async fn no_spelling_of_the_host_passes() {
+    async fn does_not_let_each_host_spelling_step_around_the_rule_of_one_resource() {
         let (world, token) = ruled_resources().await;
         for uri in [
             "https://api.test./secret",
@@ -1785,7 +1797,7 @@ mod a_template_does_not_bypass_the_rule_of_a_resource {
     }
 
     #[tokio::test]
-    async fn no_spelling_of_the_path_passes() {
+    async fn does_not_let_each_path_spelling_step_around_the_rule_of_one_resource() {
         let (world, token) = ruled_resources().await;
         for uri in [
             "doc://files/secret/",
@@ -1816,11 +1828,78 @@ mod a_template_does_not_bypass_the_rule_of_a_resource {
     }
 
     #[tokio::test]
-    async fn other_resources_stay_open() {
+    async fn applies_the_rule_of_the_template_that_the_sdk_matches_to_each_uri() {
+        let world = guarded(false, None);
+        let low = world.token("low").await;
+        for uri in ["note://payroll?x", "note://payroll#x"] {
+            let (status, text) = world.send(None, read(uri)).await;
+            assert_eq!(status, 401, "{uri}: {text}");
+            let (status, text) = world.send(Some(&low), read(uri)).await;
+            assert_eq!(status, 403, "{uri}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn does_not_read_the_admin_resource_as_each_uri() {
+        let world = world_of_rules([
+            ("note://vault", ZitadelPolicy::new().roles(["admin"])),
+            ("note://{+path}", ZitadelPolicy::new()),
+        ]);
+        let token = world.token("ada").await;
+        for uri in [
+            "note://vault",
+            "NOTE://vault",
+            "note://vault?x",
+            "note://vault/",
+            "note://vault//",
+            "note://vault#x",
+            "note://vault/.",
+            "note:////vault",
+            "note://a//b",
+            "note://x/../vault",
+            "note://%76ault",
+            "note://./vault",
+            "note://../vault",
+            "note://%2E/vault",
+            "note://va\nult",
+        ] {
+            let (status, text) = world.send(Some(&token), read(uri)).await;
+            assert_eq!(status, 403, "{uri:?}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn reads_another_resource_of_the_template() {
+        let world = world_of_rules([
+            ("note://vault", ZitadelPolicy::new().roles(["admin"])),
+            ("note://{+path}", ZitadelPolicy::new()),
+        ]);
+        let (status, text) = world.send(None, read("note://shelf/1?page=2")).await;
+        assert_eq!(status, 200, "{text}");
+    }
+
+    #[tokio::test]
+    async fn does_not_read_an_admin_resource_by_the_encoded_address_each_uri() {
+        let world = world_of_rules([
+            ("note://x/a b", ZitadelPolicy::new().roles(["admin"])),
+            ("note://x/\u{e9}", ZitadelPolicy::new().roles(["admin"])),
+            ("note://{+path}", ZitadelPolicy::new()),
+        ]);
+        let token = world.token("ada").await;
+        for uri in ["note://x/a%20b", "note://x/%C3%A9", "note://x/%c3%a9"] {
+            let (status, text) = world.send(Some(&token), read(uri)).await;
+            assert_eq!(status, 403, "{uri}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn still_serves_each_uri_by_the_template() {
         let (world, token) = ruled_resources().await;
         for uri in [
             "https://api.test:8443/secret",
             "https://api.test.example/secret",
+            "https://other.example./admin",
+            "https://user@files.example/open",
             "doc://files/open",
             "doc://files/open/",
             "doc://files/a%20b",
@@ -1848,8 +1927,18 @@ mod a_mapping_needs_a_policy_engine {
     }
 
     #[tokio::test]
-    async fn a_mapped_tool_does_not_run() {
+    async fn does_not_run_the_mapped_tool_by_name_without_a_decision_point() {
         let (status, text) = answer(call("refund", &json!({}))).await;
+        assert_eq!(status, 500, "{text}");
+        assert!(!text.contains("caller="), "{text}");
+        let mut public =
+            Value::Object(crate::policy::create(ZitadelPolicy::new().coaz([mapping()])).0);
+        public[ZitadelPolicy::KEY] = json!({"public": true});
+        let world = serve(&json!({"pubmapped": public, "plain": {}}));
+        let token = world.token("ada").await;
+        let (status, text) = world
+            .send(Some(&token), call("pubmapped", &json!({})))
+            .await;
         assert_eq!(status, 500, "{text}");
         assert!(!text.contains("caller="), "{text}");
     }
