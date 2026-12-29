@@ -6,7 +6,7 @@ from helpers import world
 
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.login.loopback import ZitadelLoopbackLogin
-from zitadel_auth.port.port import Request
+from zitadel_auth.port.transport import Request
 
 
 def test_Loopback() -> None:
