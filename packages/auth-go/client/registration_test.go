@@ -15,7 +15,7 @@ import (
 	"go.zitadel.com/auth/metadata"
 )
 
-func TestRefuses(t *testing.T) {
+func TestRefusesClientDocument(t *testing.T) {
 	t.Parallel()
 	info := client.ZitadelClientInfo{Name: "Agent", RedirectURLs: []string{"https://a.example.com/cb"}}
 	for _, bad := range []string{"https://agent.example.com", "http://agent.example.com/c.json", "https://u@agent.example.com/c.json", "https://agent.example.com/c.json#x", "https://a.example.com/../c"} {
