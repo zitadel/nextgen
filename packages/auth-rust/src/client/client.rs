@@ -32,7 +32,7 @@ use crate::metadata::{ZitadelDiscovery, ZitadelServerMetadata};
 use crate::port::{ZitadelHttpClient, ZitadelPinnedAddress, ZitadelServices};
 
 use super::registration::{ZitadelFixedRegistration, ZitadelRegisteredClient, ZitadelRegistration};
-use super::store::{ZitadelMemoryTokenStore, ZitadelTokenStore};
+use super::store::{Owner, ZitadelMemoryTokenStore, ZitadelTokenStore};
 use std::any::TypeId;
 
 const ATTEMPT_LIFE: Duration = Duration::from_mins(10);
@@ -372,7 +372,9 @@ impl Settings {
         let raw =
             serde_json::to_vec(record).map_err(|_| ZitadelAuthError::config_invalid("record"))?;
         let sealed = self.sealer()?.seal(PURPOSE, &raw)?;
-        self.store.put(name, sealed.into(), Some(life)).await
+        self.store
+            .put_owned(Owner::new(&record.owner), name, sealed.into(), Some(life))
+            .await
     }
 
     /// A value that cannot be opened counts as none. A store that fails is an error.
