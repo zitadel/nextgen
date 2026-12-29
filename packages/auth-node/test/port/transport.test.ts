@@ -60,6 +60,11 @@ describe("createDefaultTransport", () => {
     expect(response.headers.get("location")).toBe("/elsewhere");
   });
 
+  it("refuses a redirect when the caller asks for error", async () => {
+    const transport = createDefaultTransport(present);
+    await expect(transport(`${base}/redirect`, { redirect: "error" })).rejects.toThrow();
+  });
+
   it("stops the call when the caller's signal aborts", async () => {
     const transport = createDefaultTransport(present);
     await expect(transport(`${base}/slow`, { signal: AbortSignal.timeout(50) })).rejects.toThrow();
