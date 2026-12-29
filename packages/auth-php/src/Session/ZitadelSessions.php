@@ -136,7 +136,7 @@ final readonly class ZitadelSessions
         }
         $session = $this->source->load($request);
         if ($session === null) {
-            return [null, []];
+            return [null, $this->lapsed($request)];
         }
         $now = $this->clock->now()->getTimestamp();
         $save = $now - $session->lastUsed >= self::SLIDE_AFTER_SECONDS;
@@ -177,6 +177,21 @@ final readonly class ZitadelSessions
         }
 
         return [$session->withStored($session->chunks), $cookies];
+    }
+
+    /**
+     * The cookies that clear a session the library refused because it is past its idle or maximum
+     * life. The cookies of another source are never cleared.
+     *
+     * @return list<ZitadelCookie>
+     */
+    private function lapsed(ServerRequestInterface $request): array
+    {
+        return match (true) {
+            $this->source instanceof ZitadelCookieSession => $this->source->lapsed($request),
+            $this->source instanceof ZitadelStoredSession => $this->source->lapsed($request),
+            default => [],
+        };
     }
 
     /**

@@ -58,7 +58,8 @@ it('ends after its maximum life although it was used', function (): void {
 
     $response = $app->get('/orders');
 
-    expect($response->getStatusCode())->toBe(302);
+    expect($response->getStatusCode())->toBe(302)
+        ->and($response->getHeaderLine('Set-Cookie'))->toContain('__Host-zitadel-session=; Path=/; Max-Age=0;');
 });
 
 it('keeps the cookie away from scripts and other sites', function (): void {

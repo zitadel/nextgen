@@ -101,6 +101,38 @@ final readonly class ZitadelStoredSession implements ZitadelUserSessionSourceInt
     {
         $this->store->delete($session->id);
 
+        return $this->cleared();
+    }
+
+    /**
+     * The cookie that clears a session which the cookie holds, sealed by this library, but which the
+     * store no longer holds or holds past its life. The record is deleted too. Empty otherwise.
+     *
+     * @internal
+     * @return list<ZitadelCookie>
+     */
+    public function lapsed(ServerRequestInterface $request): array
+    {
+        $value = ZitadelCookie::read($request, $this->name);
+        if ($value === null) {
+            return [];
+        }
+        try {
+            $id = $this->sealer->open(self::ID_PURPOSE, $value);
+        } catch (ZitadelTokenInvalidException) {
+            return [];
+        }
+        if ($id === '' || $this->reload(new ZitadelSessionId($id)) !== null) {
+            return [];
+        }
+        $this->store->delete(new ZitadelSessionId($id));
+
+        return $this->cleared();
+    }
+
+    /** @return list<ZitadelCookie> */
+    private function cleared(): array
+    {
         return [new ZitadelCookie($this->name, '', 0, $this->secure)];
     }
 }

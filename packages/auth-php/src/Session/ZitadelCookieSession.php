@@ -37,6 +37,38 @@ final readonly class ZitadelCookieSession implements ZitadelUserSessionSourceInt
     #[\Override]
     public function load(ServerRequestInterface $request): ?ZitadelUserSession
     {
+        $found = $this->unsealed($request);
+        if ($found === null) {
+            return null;
+        }
+
+        return SessionCodec::decode($found[0], $this->lifetime, $this->clock)?->withStored($found[1]);
+    }
+
+    /**
+     * The cookies that clear a session which the request holds, sealed by this library, but which
+     * is past its idle or maximum life. Empty for any other request.
+     *
+     * @internal
+     * @return list<ZitadelCookie>
+     */
+    public function lapsed(ServerRequestInterface $request): array
+    {
+        $found = $this->unsealed($request);
+        if ($found === null || SessionCodec::decode($found[0], $this->lifetime, $this->clock) !== null) {
+            return [];
+        }
+
+        return $this->cleared();
+    }
+
+    /**
+     * The JSON of the sealed session that the cookies hold, and the number of chunks, or null.
+     *
+     * @return array{string, int}|null
+     */
+    private function unsealed(ServerRequestInterface $request): ?array
+    {
         $value = ZitadelCookie::read($request, $this->name) ?? '';
         $chunks = 0;
         if ($value === '') {
@@ -55,12 +87,10 @@ final readonly class ZitadelCookieSession implements ZitadelUserSessionSourceInt
             return null;
         }
         try {
-            $json = $this->sealer->open(self::PURPOSE, $value);
+            return [$this->sealer->open(self::PURPOSE, $value), $chunks];
         } catch (ZitadelTokenInvalidException) {
             return null;
         }
-
-        return SessionCodec::decode($json, $this->lifetime, $this->clock)?->withStored($chunks);
     }
 
     #[\Override]
@@ -92,6 +122,12 @@ final readonly class ZitadelCookieSession implements ZitadelUserSessionSourceInt
 
     #[\Override]
     public function end(ZitadelUserSession $session): array
+    {
+        return $this->cleared();
+    }
+
+    /** @return list<ZitadelCookie> */
+    private function cleared(): array
     {
         $cookies = [$this->cookie($this->name, '', 0)];
         // Every part, so that a part of an earlier login cannot come back.
