@@ -31,6 +31,22 @@ import ZitadelAuthTestKit
     #expect(try await app.send("/orders", headers: [("cookie", changed)]).status == 302)
 }
 
+private func outlive(_ app: App, _ clock: ZitadelFixedClock) async throws {
+    for _ in 0..<30 {
+        clock.advance(3000)
+        _ = try await app.send("/orders", jar: app.jar)
+    }
+}
+
+@Test private func ASessionEndsAtItsMaximumLifeEvenWhenItIsUsed() async throws {
+    let clock = ZitadelFixedClock(Date())
+    let app = try await App.start(options: ZitadelAuthOptions(services: ZitadelServices(clock: clock)))
+    try app.protect()
+    _ = try await app.get("/orders")
+    try await outlive(app, clock)
+    #expect(try await app.send("/orders", jar: app.jar).status == 302)
+}
+
 @Test private func AnIdleSessionEnds() async throws {
     let clock = ZitadelFixedClock(Date())
     let app = try await App.start(options: ZitadelAuthOptions(services: ZitadelServices(clock: clock)))

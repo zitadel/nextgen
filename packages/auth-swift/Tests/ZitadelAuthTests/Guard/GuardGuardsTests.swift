@@ -415,6 +415,24 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         #expect(response.status == 403)
     }
 
+    @Test func doesNotPassTheRoleOfAnotherInstanceOnTheCallerOfThisOne() async throws {
+        let mine = try await Setup()
+        let theirs = try await Setup(team: "t", claims: roles, secret: String(repeating: "z", count: 32))
+        var headers = ZitadelHeaders()
+        headers.set("cookie", mine.cookie)
+        let all = try ZitadelAllGuards([try mine.auth.guards.login(), try theirs.auth.guards.role(try admin())])
+        #expect(await mine.call(all, headers).status != 200)
+    }
+
+    @Test func doesNotReuseTheCallerOfThisInstanceOnARejectGuardOfAnother() async throws {
+        let mine = try await Setup()
+        let theirs = try await Setup(secret: String(repeating: "z", count: 32))
+        var headers = ZitadelHeaders()
+        headers.set("cookie", mine.cookie)
+        let all = try ZitadelAllGuards([try mine.auth.guards.reject(), try theirs.auth.guards.reject()])
+        #expect(await mine.call(all, headers).status == 401)
+    }
+
     @Test func doesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() async throws {
         let mixed = try await Mixed(try await Setup())
         let other = try await Setup(team: "t", claims: roles, secret: String(repeating: "z", count: 32))

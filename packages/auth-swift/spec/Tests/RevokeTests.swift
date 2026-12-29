@@ -8,6 +8,16 @@ import ZitadelAuth
     try await app.auth.tokens.revoke(token)
 }
 
+@Test private func ASessionEndsWhenItsTokenCannotBeRevoked() async throws {
+    let faults = Faults()
+    let app = try await App.start(options: through(faults))
+    try app.protect()
+    _ = try await app.get("/orders")
+    faults.state.change { $0.down = true }
+    _ = try await app.send("/auth/logout", method: "POST", jar: app.jar)
+    #expect(try await app.send("/orders", jar: app.jar).status == 302)
+}
+
 @Test private func ATokenThatCannotBeRevokedIsReported() async throws {
     let faults = Faults()
     let app = try await App.start(options: through(faults))

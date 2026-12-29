@@ -22,6 +22,15 @@ private func application() async throws -> App {
     #expect(try await app.get("/who").text == "user=ada")
 }
 
+@Test private func TheMiddlewareLogsInGivesTheSessionAndLogsOut() async throws {
+    let app = try await application()
+    #expect(try await app.get("/who").text == "user=")
+    _ = try await app.get("/auth/login")
+    #expect(try await app.get("/who").text == "user=ada")
+    #expect(try await app.send("/auth/logout", method: "POST", jar: app.jar).status == 303)
+    #expect(try await app.get("/who").text == "user=")
+}
+
 @Test private func TheMiddlewareTreatsAChangedCookieAsAGuest() async throws {
     let app = try await application()
     _ = try await app.get("/auth/login")

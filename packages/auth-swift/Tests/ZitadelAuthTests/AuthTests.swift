@@ -257,6 +257,16 @@ private final class Seen: @unchecked Sendable {
     #expect(out.status == 403)
 }
 
+@Test(
+    arguments: [
+        ("/auth/login", "GET", 302), ("/auth/callback", "GET", 400), ("/auth/logout", "POST", 303),
+        ("/auth/logout/callback", "GET", 400), ("/auth/backchannel-logout", "POST", 400),
+    ] as [(String, String, Int)])
+private func servesTheRouteWithItsStatus(_ path: String, _ method: String, _ status: Int) async throws {
+    let browser = try Browser()
+    #expect(try await browser.send("\(app)\(path)", method: method).status == status)
+}
+
 private let orders = "https://orders.example.com"
 
 @Suite private struct ProtectedAPI {

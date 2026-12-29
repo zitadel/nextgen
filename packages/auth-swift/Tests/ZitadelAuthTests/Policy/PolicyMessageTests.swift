@@ -50,7 +50,8 @@ private func ParseAgreesWithTheServer(_ text: String) {
     }
 
     @Test func keepsExactNumbers() throws {
-        _ = try zitadelParseStrict(#"{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"#)
+        let body = #"{"params":{"arguments":{"n":[1.0,1e30,-1.5e30,0.0,0.30000000000000004]}}}"#
+        #expect(canonical(try zitadelParseStrict(body)) == canonical(try ZitadelJSON.parse(body)))
     }
 
     @Test func refusesANumberThatLosesDigitsOutsideTheArguments() {

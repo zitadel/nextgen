@@ -683,7 +683,7 @@ private final class Warnings: @unchecked Sendable {
         name: "mapped", meta: .object(try ZitadelPolicyMeta.coaz("read", "list", "1")))
     let endpoint = try ZitadelMcpEndpoint(auth, FixtureServer(tools: [mapped]), options)
     #expect(warnings.fields == ["audiences"])
-    _ = endpoint.mayCall(mapped.meta!, nil, .tools)
+    #expect(!endpoint.mayCall(mapped.meta!, nil, .tools))
     #expect(warnings.fields == ["audiences", "decider"])
 }
 
