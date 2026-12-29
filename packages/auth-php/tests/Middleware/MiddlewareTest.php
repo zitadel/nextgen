@@ -117,13 +117,15 @@ final class MiddlewareTest extends AuthTestCase
         }
     }
 
-    public function testRefusesASessionOfAnotherUserBehindTheGuardsOfTwoInstances(): void
+    public function testHandsTheTokenCallerNotTheSessionOfAnotherUserBehindTheGuardsOfTwoInstances(): void
     {
         [$auth, $other, $request] = $this->twoInstances();
         $session = self::chain($auth->sessionMiddleware(), self::echoing());
         $second = self::chain($other->guards->middleware($this->api($other)), $session);
+        $response = $auth->guards->middleware($this->api($auth))->process($request, $second);
 
-        self::assertSame(403, $auth->guards->middleware($this->api($auth))->process($request, $second)->getStatusCode());
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('bob', (string) $response->getBody());
     }
 
     public function testHandsTheTokenCallerToTheHandlerBehindASessionWithoutAPrincipal(): void
@@ -175,12 +177,14 @@ final class MiddlewareTest extends AuthTestCase
 
     public function testRefusesTwoInstancesThatFindDifferentCallers(): void
     {
-        $outer = $this->verifying('ada');
-        $inner = $this->verifying('bob');
-        $request = $this->request()->withHeader('Authorization', 'Bearer opaque');
+        [$outer, $outerGuard] = $this->verifying('ada');
+        [$inner, $innerGuard] = $this->verifying('bob');
+        $now = $this->clock->now()->getTimestamp();
+        $token = $this->issuer->sign(['aud' => 'https://orders.example.com', 'sub' => 'ada', 'auth_time' => $now], $now);
+        $request = $this->request()->withHeader('Authorization', 'Bearer ' . $token);
         $handler = self::chain(
-            $outer->guards->middleware($this->api($outer)),
-            self::chain($inner->guards->middleware($this->api($inner)), self::echoing()),
+            $outer->guards->middleware($outerGuard),
+            self::chain($inner->guards->middleware($innerGuard), self::echoing()),
         );
 
         self::assertSame(403, $handler->handle($request)->getStatusCode());
@@ -208,7 +212,8 @@ final class MiddlewareTest extends AuthTestCase
         self::assertSame(302, $response->getStatusCode());
     }
 
-    private function verifying(string $user): ZitadelAuth
+    /** @return array{ZitadelAuth, ZitadelGuardInterface} the instance and its guard of the API, which finds `$user` for any token */
+    private function verifying(string $user): array
     {
         $principal = new ZitadelPrincipal(ZitadelPrincipalKind::User, new ZitadelUserId($user), new ZitadelClaims([]));
         $verifier = new readonly class ($principal) implements ZitadelTokenVerifierInterface {
@@ -229,7 +234,9 @@ final class MiddlewareTest extends AuthTestCase
             new ZitadelLifetime(new \DateInterval('PT1H'), new \DateInterval('PT8H')),
         );
 
-        return new ZitadelAuth($config, $this->http(), $this->cache, new ZitadelAuthOptions(clock: $this->clock, tokenVerifier: $verifier));
+        $auth = new ZitadelAuth($config, $this->http(), $this->cache, new ZitadelAuthOptions(clock: $this->clock, tokenVerifier: $verifier));
+
+        return [$auth, $auth->resource(new ZitadelResourceUrl('https://orders.example.com'), verifier: $verifier)->guard()];
     }
 
     private function api(ZitadelAuth $auth): ZitadelGuardInterface

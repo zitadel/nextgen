@@ -68,5 +68,5 @@ it('keeps the cookie away from scripts and other sites', function (): void {
     $response = $app->get($callback);
 
     expect($response->getHeader('Set-Cookie')[0])->toStartWith('__Host-zitadel-session=')
-        ->toContain('; Path=/;')->toContain('; HttpOnly; Secure; SameSite=Lax');
+        ->toContain('; Path=/;')->toContain('; HttpOnly; SameSite=Lax; Secure');
 });

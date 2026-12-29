@@ -55,7 +55,7 @@ final class ZitadelRequestAdapterTest extends TestCase
     {
         $response = new ZitadelRequestAdapter()->toLaravel(new PsrResponse(302, [
             'Location' => '/next',
-            'Set-Cookie' => ['__Host-zitadel-session.1=a-b_c; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax'],
+            'Set-Cookie' => ['__Host-zitadel-session.1=a-b_c; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure'],
         ]));
 
         $cookie = $response->headers->getCookies()[0];

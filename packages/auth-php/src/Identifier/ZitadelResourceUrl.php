@@ -10,7 +10,8 @@ use Zitadel\Auth\Internal\Address;
 /**
  * The address of one API, and the audience of its tokens.
  *
- * The library never adds or strips a slash. Only `https` is accepted, and `http` on a loopback host.
+ * The library never adds or strips a slash, and strips only a default port. Only `https` is accepted,
+ * and `http` on a loopback host.
  */
 final readonly class ZitadelResourceUrl implements \Stringable
 {
@@ -35,7 +36,13 @@ final readonly class ZitadelResourceUrl implements \Stringable
         if ($uri->getScheme() !== 'https' && !($uri->getScheme() === 'http' && $loopback)) {
             throw new ZitadelConfigInvalidException('resourceUrl', 'must use https');
         }
-        $this->value = $text;
+        $this->value = self::withoutDefaultPort($text);
+    }
+
+    /** The text without the default port of its scheme (`:443` of https, `:80` of http), as Node does. */
+    private static function withoutDefaultPort(string $text): string
+    {
+        return (string) preg_replace('/^(https:\/\/[^\/?#]*):443(?=[\/?#]|$)|^(http:\/\/[^\/?#]*):80(?=[\/?#]|$)/i', '$1$2', $text);
     }
 
     #[\Override]

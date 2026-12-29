@@ -297,10 +297,8 @@ final class ZitadelAuth
         if ($this->hostedSource !== null) {
             return;
         }
-        $metadata = $this->discovery->metadata();
-        if ($this->options->signingKeys === []) {
-            $metadata->endpoint('jwks_uri');
-        }
+        $this->discovery->metadata();
+        $this->keys->keys(null);
     }
 
     /**

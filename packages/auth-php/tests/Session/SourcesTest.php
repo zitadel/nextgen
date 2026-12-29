@@ -400,7 +400,7 @@ final class SourcesTest extends SessionTestCase
             $login = $t->session();
             $cookies = $source->save($login->withResource($api, new ZitadelProjectId('287456'))->withResourceTokens($api, $login->tokens));
             $response = ZitadelCookie::apply([$cookies[0]], new Response());
-            self::assertStringContainsString('; Path=/; Max-Age=14400; HttpOnly; Secure; SameSite=Lax', $response->getHeaderLine('Set-Cookie'));
+            self::assertStringContainsString('; Path=/; Max-Age=14400; HttpOnly; SameSite=Lax; Secure', $response->getHeaderLine('Set-Cookie'));
         }];
         yield 'has no prefix over http' => [static function (self $t): void {
             $source = new ZitadelCookieSession($t->sealer(), $t->lifetime(), $t->clock, false);
@@ -441,7 +441,7 @@ final class SourcesTest extends SessionTestCase
         yield 'a cleared cookie and plain loopback' => [static function (): void {
             $response = ZitadelCookie::apply([new ZitadelCookie('__Host-a', 'v', 60), new ZitadelCookie('b', '', -1, false)], new Response());
             self::assertSame(
-                ['__Host-a=v; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax', 'b=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax'],
+                ['__Host-a=v; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure', 'b=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax'],
                 $response->getHeader('Set-Cookie'),
             );
         }];
@@ -704,7 +704,7 @@ final class SourcesTest extends SessionTestCase
         $this->override = fn(): ResponseInterface => self::json(200, [...$this->live(), 'expires_at' => gmdate('c', $this->clock->now()->getTimestamp() + 60)]);
         [, $cookies] = $this->source()->probe($this->browse('GET', '/', [self::SHARED => 'live']));
 
-        self::assertSame([self::OWN . '=live; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax'], array_map(static fn(ZitadelCookie $c): string => $c->toHeader(), $cookies));
+        self::assertSame([self::OWN . '=live; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure'], array_map(static fn(ZitadelCookie $c): string => $c->toHeader(), $cookies));
     }
 
     public function testASharedSessionWithoutAnEndIsACookieOfTheBrowserSession(): void

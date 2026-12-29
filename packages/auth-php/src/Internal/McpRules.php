@@ -120,7 +120,7 @@ final readonly class McpRules
         return $entry instanceof ResourceTemplateReference ? null : $entry->meta ?? [];
     }
 
-    /** @return list<string> the scopes of every rule, for the discovery document */
+    /** @return list<string> the scopes of every tool, prompt and resource rule, for the discovery document and a 401 */
     public function scopes(): array
     {
         $scopes = [];
@@ -129,14 +129,13 @@ final readonly class McpRules
             $this->registry->getTools(),
             $this->registry->getPrompts(),
             $this->registry->getResources(),
-            $this->registry->getResourceTemplates(),
         ] as $page) {
             foreach ($page->references as $entry) {
                 $metas[] = $entry->meta;
             }
         }
         foreach ($metas as $meta) {
-            if (isset($meta[ZitadelPolicy::KEY])) {
+            if (array_key_exists(ZitadelPolicy::KEY, $meta ?? [])) {
                 array_push($scopes, ...ZitadelPolicy::fromMeta($meta[ZitadelPolicy::KEY])->scopes);
             }
         }

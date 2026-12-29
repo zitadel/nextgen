@@ -9,6 +9,7 @@ use Zitadel\Auth\Credential\ZitadelPublicCredential;
 use Zitadel\Auth\Credential\ZitadelSignedCredential;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Internal\Address;
 use Zitadel\Auth\Internal\SystemClock;
 use Zitadel\Auth\Jose\ZitadelSignerInterface;
 use Zitadel\Auth\Metadata\ZitadelServerMetadata;
@@ -57,6 +58,15 @@ final readonly class ZitadelClientDocument implements ZitadelRegistrationInterfa
             : new ZitadelSignedCredential($this->signer, $id, $server->issuer, $this->clock));
     }
 
+    /** A redirect address of a native app: not web, or on a loopback host. */
+    private static function isLocal(string $url): bool
+    {
+        $uri = \Uri\Rfc3986\Uri::parse($url);
+
+        return $uri === null || !in_array($uri->getScheme(), ['http', 'https'], true)
+            || Address::isLoopback((string) $uri->getHost());
+    }
+
     /** @return array<string, mixed> */
     #[\Override]
     public function jsonSerialize(): array
@@ -65,7 +75,7 @@ final readonly class ZitadelClientDocument implements ZitadelRegistrationInterfa
             'client_id' => $this->url,
             'client_name' => $this->info->name,
             'client_uri' => $this->info->clientUrl,
-            'application_type' => $this->info->applicationType,
+            'application_type' => $this->info->applicationType ?? (array_all($this->info->redirectUrls, self::isLocal(...)) ? 'native' : 'web'),
             'redirect_uris' => $this->info->redirectUrls,
             'grant_types' => ['authorization_code', 'refresh_token'],
             'response_types' => ['code'],

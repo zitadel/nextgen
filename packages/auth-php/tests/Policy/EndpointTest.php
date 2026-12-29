@@ -1584,8 +1584,11 @@ final class EndpointTest extends McpTestCase
         foreach (['todo://a'] as $uri) {
             yield 'template served: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->readsBesideATemplate($uri, 200)];
         }
-        foreach (['doc://secret', 'doc://secret?x=1', 'doc://./secret', 'doc://../secret', 'doc://%2E/secret', 'doc://secr%65t', 'doc://public/..', 'doc://public/%2e%2e', 'doc://a\\b', 'doc://a#b', 'DOC://public', 'doc://pub%6Cic', 'doc://a%2Fb', 'doc://a%zz', 'doc://x/a%20b', 'doc://x/%C3%A9', 'doc://x/%c3%a9'] as $uri) {
+        foreach (['doc://secret', 'doc://secret?x=1', 'doc://./secret', 'doc://../secret', 'doc://%2E/secret', 'doc://secr%65t', 'doc://public/..', 'doc://public/%2e%2e', 'doc://a\\b', 'doc://a#b', 'DOC://public', 'doc://pub%6Cic', 'doc://a%2Fb', 'doc://a%zz'] as $uri) {
             yield 'resource refused: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->readsBesideAResource($uri, 403)];
+        }
+        foreach (['doc://x/a%20b', 'doc://x/%C3%A9', 'doc://x/%c3%a9'] as $uri) {
+            yield 'encoded spelling of a resource refused: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->readsTheEncodedSpellingOfAResource($uri)];
         }
         foreach (['doc://public', 'doc://public/page'] as $uri) {
             yield 'resource served: ' . json_encode($uri, JSON_UNESCAPED_SLASHES) => [static fn(self $t) => $t->readsBesideAResource($uri, 200)];
@@ -1874,7 +1877,7 @@ final class EndpointTest extends McpTestCase
 
         self::assertSame(401, $response->getStatusCode());
         self::assertSame(
-            'Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp"',
+            'Bearer scope="todos:delete", resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp"',
             $response->getHeaderLine('WWW-Authenticate'),
         );
     }
@@ -2000,15 +2003,20 @@ final class EndpointTest extends McpTestCase
             ], $now));
         }
         $seen = null;
-        // A stub of an answer, not a list: the vectors are about what reaches the server.
-        $tools = json_encode(['result' => ['names' => array_keys(Json::map($file['rules']) ?? [])]], JSON_THROW_ON_ERROR);
-        $handler = new readonly class ($tools) implements RequestHandlerInterface {
-            public function __construct(private string $tools) {}
+        $names = array_keys(Json::map($file['rules']) ?? []);
+        $handler = new readonly class ($names) implements RequestHandlerInterface {
+            /** @param list<int|string> $names */
+            public function __construct(private array $names) {}
 
             #[\Override]
             public function handle(ServerRequestInterface $request): ResponseInterface
             {
-                return new Response(200, [], $this->tools);
+                $method = Json::object((string) $request->getBody())['method'] ?? null;
+                $result = $method === 'tools/list'
+                    ? ['tools' => array_map(static fn(int|string $name): array => ['name' => (string) $name], $this->names)]
+                    : ['names' => $this->names];
+
+                return new Response(200, [], json_encode(['result' => $result], JSON_THROW_ON_ERROR));
             }
         };
         $response = $endpoint->process($request, $handler);
@@ -2038,14 +2046,14 @@ final class EndpointTest extends McpTestCase
     {
         $response = $this->send($this->guard(), null, 'tools/call', ['name' => 'plain']);
 
-        self::assertStringNotContainsString('scope=', $response->getHeaderLine('WWW-Authenticate'));
+        self::assertStringContainsString('scope="admin:all"', $response->getHeaderLine('WWW-Authenticate'));
     }
 
     private function namesTheScopesWhenItRefusesAToken(): void
     {
         $response = $this->send($this->guard(), $this->bearer(['aud' => 'https://other.test']), 'tools/call', ['name' => 'plain']);
 
-        self::assertStringNotContainsString('scope=', $response->getHeaderLine('WWW-Authenticate'));
+        self::assertStringContainsString('scope="admin:all"', $response->getHeaderLine('WWW-Authenticate'));
     }
 
     private function decidesOnTheEntryThatTheServerServes(): void
@@ -2366,6 +2374,18 @@ final class EndpointTest extends McpTestCase
         self::assertSame($status, $this->send($endpoint, $this->bearer(), 'resources/read', ['uri' => $uri])->getStatusCode());
     }
 
+    private function readsTheEncodedSpellingOfAResource(string $uri): void
+    {
+        $registry = new Registry();
+        foreach (['doc://x/a%20b', 'doc://x/%C3%A9'] as $resource) {
+            $registry->registerResource(new ResourceDefinition($resource, $resource, meta: \Zitadel\Auth\Policy\roles('admin')), static fn(): string => '');
+        }
+        $registry->registerResourceTemplate(new ResourceTemplate('doc://{a}/{b}', 'two'), static fn(): string => '');
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
+
+        self::assertSame(403, $this->send($endpoint, $this->bearer(), 'resources/read', ['uri' => $uri])->getStatusCode());
+    }
+
     private function readsBesideAResource(string $uri, int $status): void
     {
         $registry = new Registry();
@@ -2489,10 +2509,18 @@ final class EndpointTest extends McpTestCase
     private function refusesAnotherHostAndAGetWithoutAToken(): void
     {
         $seen = null;
-        $endpoint = $this->endpoint();
+        $endpoint = $this->endpoint(listing: true);
 
         self::assertSame(421, $endpoint->process($this->message('{"jsonrpc":"2.0","id":1,"method":"ping"}')->withHeader('Host', 'evil.example'), $this->handler($seen))->getStatusCode());
-        self::assertSame(405, $endpoint->process($this->request(method: 'GET')->withHeader('Host', 'mcp.example.com'), $this->handler($seen))->getStatusCode());
+        $noStream = new readonly class implements RequestHandlerInterface {
+            #[\Override]
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response(405);
+            }
+        };
+
+        self::assertSame(405, $endpoint->process($this->request(method: 'GET')->withHeader('Host', 'mcp.example.com'), $noStream)->getStatusCode());
     }
 
     private function takesATokenForThePortlessForm(): void
@@ -2622,7 +2650,7 @@ final class EndpointTest extends McpTestCase
     private function answersTheBrokenRuleWith500(mixed $rule): void
     {
         $registry = new Registry();
-        $registry->registerTool($this->tool('malformed', $rule), static fn(): string => '');
+        $registry->registerTool(new Tool('malformed', null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: [ZitadelPolicy::KEY => $rule]), static fn(): string => '');
         $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
 
         self::assertSame(500, $this->send($endpoint, $this->bearer(), 'tools/call', ['name' => 'malformed'])->getStatusCode());
@@ -2729,10 +2757,10 @@ final class EndpointTest extends McpTestCase
             'bearer on a plain tool' => ['Bearer', $plain, 'plain', 200, '', ''],
             'a public tool' => ['', '', 'open', 200, '', ''],
             'a bearer token' => ['Bearer', $plain, 'proof', 401, 'DPoP error="invalid_token"', 'Bearer'],
-            'no token' => ['', '', 'proof', 401, 'DPoP resource_metadata=', 'Bearer'],
+            'no token' => ['', '', 'proof', 401, 'DPoP scope="pay", resource_metadata=', 'Bearer'],
             'a stolen token' => ['Bearer', $bound, 'open', 401, 'Bearer error="invalid_token"', ''],
             'a missing scope' => ['DPoP', $bound, 'pay', 403, 'DPoP error="insufficient_scope", scope="pay"', 'Bearer'],
-            'no token, plain tool' => ['', '', 'plain', 401, 'Bearer resource_metadata=', ''],
+            'no token, plain tool' => ['', '', 'plain', 401, 'Bearer scope="pay", resource_metadata=', ''],
         ];
         foreach ($cases as $name => [$scheme, $token, $tool, $status, $says, $not]) {
             $response = $this->toolCall($endpoint, $sender, $scheme, $token, $tool);
@@ -2799,7 +2827,8 @@ final class EndpointTest extends McpTestCase
         self::assertSame(401, $response->getStatusCode());
         self::assertStringContainsString('DPoP error="use_dpop_nonce"', implode("\n", $response->getHeader('WWW-Authenticate')));
         self::assertNotSame('', $response->getHeaderLine('DPoP-Nonce'));
-        $browser = $endpoint->process($this->request(method: 'DELETE')->withHeader('Origin', 'https://mcp.example.com'), $this->handler($seen));
+        $browser = $endpoint->process($this->request(method: 'DELETE')->withHeader('Host', 'mcp.example.com')->withHeader('Origin', 'https://mcp.example.com'), $this->handler($seen));
+        self::assertSame(200, $browser->getStatusCode(), $browser->getHeaderLine('WWW-Authenticate'));
         self::assertStringContainsString('DPoP-Nonce', $browser->getHeaderLine('Access-Control-Expose-Headers'));
     }
 
@@ -2818,7 +2847,7 @@ final class EndpointTest extends McpTestCase
             'a proven call' => ['DPoP', $bound, 'plain', 200, ''],
             'a public rule' => ['DPoP', $bound, 'open', 500, ''],
             'a bearer token' => ['Bearer', $this->bearer(), 'plain', 401, 'DPoP error="invalid_token"'],
-            'no token' => ['', '', 'open', 401, 'DPoP resource_metadata='],
+            'no token' => ['', '', 'open', 401, 'DPoP scope="pay", resource_metadata='],
         ];
         foreach ($cases as $name => [$scheme, $token, $tool, $status, $says]) {
             $response = $this->toolCall($endpoint, $sender, $scheme, $token, $tool);

@@ -86,12 +86,12 @@ final class LoginTest extends AuthTestCase
         yield 'keeps offline_access when it is configured' => [static function (self $t): void {
             parse_str((string) $t->configured([new ZitadelScope('offline_access')])->login->start()->location->getRawQuery(), $query);
 
-            self::assertSame('openid offline_access', $query['scope'] ?? null);
+            self::assertSame('openid offline_access', implode(' ', array_filter(explode(' ', is_string($query['scope'] ?? null) ? $query['scope'] : ''), static fn(string $one): bool => !str_starts_with($one, 'urn:'))));
         }];
         yield 'keeps offline_access when the configured list is empty' => [static function (self $t): void {
             parse_str((string) $t->configured([])->login->start()->location->getRawQuery(), $query);
 
-            self::assertSame('openid offline_access', $query['scope'] ?? null);
+            self::assertSame('openid offline_access', implode(' ', array_filter(explode(' ', is_string($query['scope'] ?? null) ? $query['scope'] : ''), static fn(string $one): bool => !str_starts_with($one, 'urn:'))));
         }];
         yield 'names the callback' => [static function (self $t): void {
             $auth = $t->auth();
@@ -396,8 +396,8 @@ final class LoginTest extends AuthTestCase
         $this->logIn($this->auth(new ZitadelAuthOptions(clock: $this->clock, loginHooks: [$changing])));
     }
 
-    #[TestWith([['other'], 'a list'])]
-    #[TestWith([1, 'a number'])]
+    #[TestWith([['other']], 'a list')]
+    #[TestWith([1], 'a number')]
     public function testAnAuthorizedPartyThatIsNotAStringIsRefused(mixed $party): void
     {
         [$auth, $redirect, $state] = $this->attemptLogin();

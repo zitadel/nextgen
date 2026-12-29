@@ -97,12 +97,10 @@ final readonly class ZitadelAuthorizedClient implements ClientInterface
                 $response->getHeader('WWW-Authenticate'),
                 static fn(string $line): bool => (ZitadelChallenge::fromHeader($line)?->parameters['error'] ?? null) === 'use_dpop_nonce',
             );
-        if (!$asked || (!$body->isSeekable() && $body->getSize() !== 0)) {
+        if (!$asked || !$body->isSeekable()) {
             return $response;
         }
-        if ($body->isSeekable()) {
-            $body->rewind();
-        }
+        $body->rewind();
 
         return $send();
     }

@@ -125,6 +125,7 @@ final class AuthTest extends AuthTestCase
     public function testServesTheReservedPathAndHasNoLoginRoute(): void
     {
         $routes = $this->hosted();
+        $this->issuer->answer('/api/v1/x', ['ok' => true]);
 
         self::assertSame(200, $routes->handle($this->request(path: '/__nextgen/api/v1/x'))->getStatusCode());
         self::assertSame(404, $routes->handle($this->request(path: '/auth/login'))->getStatusCode());

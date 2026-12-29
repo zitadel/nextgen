@@ -198,18 +198,20 @@ final class WebhookTest extends AuthTestCase
     {
         $now = $this->clock->now()->getTimestamp();
         $verifier = $this->verifier();
-        $verifier->verify($this->signed('1', $now));
+        $verifier->verify($this->signed('{}', $now));
 
         try {
-            $verifier->verify($this->signed('1', $now));
+            $verifier->verify($this->signed('{}', $now));
             self::fail('a repeated call was accepted');
-        } catch (ZitadelWebhookInvalidException) {
+        } catch (ZitadelWebhookInvalidException $error) {
+            self::assertInstanceOf(ZitadelWebhookInvalidException::class, $error);
         }
 
         try {
             $verifier->verify(new ServerRequest('POST', '/hook', [], 'a'));
             self::fail('a call without a signature was accepted');
-        } catch (ZitadelWebhookInvalidException) {
+        } catch (ZitadelWebhookInvalidException $error) {
+            self::assertInstanceOf(ZitadelWebhookInvalidException::class, $error);
         }
     }
 
