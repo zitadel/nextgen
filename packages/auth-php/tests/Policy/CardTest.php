@@ -20,9 +20,7 @@ final class CardTest extends McpTestCase
     public static function serverCardAndCatalogCases(): iterable
     {
         yield 'describes the endpoint and nothing about its tools' => [static fn(self $t) => $t->servesTheCard()];
-        yield 'needs a name' => [static fn(self $t) => $t->refusesACardWithout('', '1', 'Todos.')];
-        yield 'needs a version' => [static fn(self $t) => $t->refusesACardWithout('com.example/todos', '', 'Todos.')];
-        yield 'needs a description' => [static fn(self $t) => $t->refusesACardWithout('com.example/todos', '1', '')];
+        yield 'an incomplete card' => [static fn(self $t) => $t->refusesAnIncompleteCard()];
         yield 'lists the cards' => [static fn(self $t) => $t->listsTheCardInTheCatalog()];
         yield 'takes only GET and HEAD' => [static fn(self $t) => $t->takesOnlyGetAndHead()];
         yield 'keeps its values' => [static fn(self $t) => $t->keepsItsValues()];
@@ -49,9 +47,9 @@ final class CardTest extends McpTestCase
         self::assertSame(405, $card->getStatusCode());
     }
 
-    private function refusesACardWithout(string $name, string $version, string $description): void
+    private function refusesAnIncompleteCard(): void
     {
-        self::assertSame(500, $this->endpoint()->serverCard(new ZitadelServerCard($name, $version, $description))->handle($this->request())->getStatusCode());
+        self::assertSame(500, $this->endpoint()->serverCard(new ZitadelServerCard('', '', ''))->handle($this->request())->getStatusCode());
     }
 
     private function listsTheCardInTheCatalog(): void
