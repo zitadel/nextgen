@@ -1504,13 +1504,13 @@ def test_ConfigurationRefusesEachWrongSetting(setting: str, options: dict[str, A
 @pytest.mark.parametrize(
     ("resource", "host", "status"),
     [
-        (_URL, "mcp.example.com:443", 200),
+        ("https://mcp.example.com/mcp", "mcp.example.com:443", 200),
         ("https://mcp.example.com:443/mcp", "mcp.example.com", 200),
         ("http://localhost:80/mcp", "localhost", 200),
         ("http://[::1]:80/mcp", "[::1]", 200),
         ("http://[::1]/mcp", "[::1]:80", 200),
-        (_URL, "mcp.example.com:80", 421),
-        (_URL, "mcp.example.com:8443", 421),
+        ("https://mcp.example.com/mcp", "mcp.example.com:80", 421),
+        ("https://mcp.example.com/mcp", "mcp.example.com:8443", 421),
     ],
 )
 def test_ServesToTheHostWith(resource: str, host: str, status: int) -> None:
@@ -1631,7 +1631,7 @@ def test_AMissingLoginNamesTheAcrValue() -> None:
 
 
 def test_AnonymousRefusalNamesTheScopeOfTheRule() -> None:
-    world = guarded()
+    world = World(Server({"scoped": create(scopes=["todos:delete"])}))
     answer = world.send("", call("scoped"))
     assert answer.status == 401 and 'scope="todos:delete"' in challenge(answer)
 

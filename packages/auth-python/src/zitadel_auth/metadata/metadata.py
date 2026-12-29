@@ -68,9 +68,8 @@ def parse_server_metadata(document: Any, issuer: str) -> ZitadelServerMetadata:
     if not isinstance(document, dict):
         raise ZitadelAuthError("server_refused")
     if document.get("issuer") != issuer:
-        named = document.get("issuer")
-        # The same issuer written with or without a trailing slash is a configuration error.
-        if isinstance(named, str) and named.rstrip("/") == issuer.rstrip("/"):
+        # A trailing slash in the configured issuer is a setting to fix, not a bad answer.
+        if issuer.endswith("/") and document.get("issuer") == issuer[:-1]:
             raise config_invalid("issuer")
         raise ZitadelAuthError("issuer_mismatch")
     found: dict[str, Any] = {}

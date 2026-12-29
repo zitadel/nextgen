@@ -53,9 +53,9 @@ _FILE = {
         },
         {
             "name": "trailing slash",
-            "issuer": "https://zitadel.example.com",
+            "issuer": "https://zitadel.example.com/",
             "document": {
-                "issuer": "https://zitadel.example.com/",
+                "issuer": "https://zitadel.example.com",
                 "authorization_endpoint": "https://zitadel.example.com//oauth/v2/authorize",
                 "token_endpoint": "https://zitadel.example.com//oauth/v2/token",
                 "jwks_uri": "https://zitadel.example.com//oauth/v2/keys",

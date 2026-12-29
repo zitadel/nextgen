@@ -389,7 +389,7 @@ def test_refuses_web_settings_without_a_client_id() -> None:
 
 
 def _bare(**changes: object) -> ZitadelAuthConfig:
-    return ZitadelAuthConfig(issuer="https://a.example", client_id="app", **changes)
+    return replace(ZitadelAuthConfig(issuer="https://a.example", client_id="app"), **changes)
 
 
 def _hosted(**changes: object) -> ZitadelAuthConfig:

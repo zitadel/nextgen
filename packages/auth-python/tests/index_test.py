@@ -9,10 +9,14 @@ from pathlib import Path
 import pytest
 from helpers import APP, world
 
-from zitadel_auth.config.config import ZitadelAuthConfig
+from zitadel_auth.config.config import ZitadelAuthConfig, ZitadelLifetime
+from zitadel_auth.credential.sealer import ZitadelSealer
+from zitadel_auth.credential.token import ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelErrorCode
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.transport import Headers, Request
+from zitadel_auth.session.sources import ZitadelMemoryStore, ZitadelStoredSession
+from zitadel_auth.testkit.fakes import TEST_SECRET
 
 PACKAGE = Path(__file__).resolve().parents[1]
 SOURCE = "\n".join(
@@ -155,15 +159,23 @@ def test_has_the_same_settings() -> None:
         pytest.param("/auth/callback", "GET", 400, id="serves the route callback"),
         pytest.param("/auth/logout", "POST", 303, id="serves the route logout"),
         pytest.param("/auth/logout/callback", "GET", 400, id="serves the route logoutReturn"),
-        pytest.param(
-            "/auth/backchannel-logout", "POST", 400, id="serves the route backChannelLogout"
-        ),
     ],
 )
 def test_serves_the_route(path: str, method: str, status: int) -> None:
     _, auth = world()
     response = auth.routes()(Request(f"{APP}{path}", method, Headers()))
     assert response.status == status
+
+
+def test_serves_the_route_backChannelLogout_with_an_indexed_store() -> None:
+    sessions = ZitadelStoredSession(
+        sealer=ZitadelSealer([ZitadelSecret(TEST_SECRET)]),
+        lifetime=ZitadelLifetime(600, 3600),
+        store=ZitadelMemoryStore(),
+    )
+    _, auth = world(session_source=sessions)
+    response = auth.routes()(Request(f"{APP}/auth/backchannel-logout", "POST", Headers()))
+    assert response.status == 400
 
 
 def test_serves_the_hosted_proxy_under_the_same_path() -> None:

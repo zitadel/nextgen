@@ -282,7 +282,7 @@ def test_UsesTheSuccessorOfASpentTokenForAnotherResource() -> None:
     renewer.renew(held, resource="https://b")
     assert b"refresh_token=r1" in sent[1].body
     successor = ZitadelTokenSet(
-        access_token=ZitadelAccessToken("old"), refresh_token=ZitadelRefreshToken("r2")
+        access_token=ZitadelAccessToken("old"), refresh_token=ZitadelRefreshToken("r1")
     )
     renewer.renew(successor, resource="https://a")
     assert len(sent) == 2

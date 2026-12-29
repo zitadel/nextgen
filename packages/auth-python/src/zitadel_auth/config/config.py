@@ -166,7 +166,7 @@ def check_config(config: ZitadelAuthConfig) -> ZitadelAuthConfig:
     if not proxy_timeout > 0:
         raise config_invalid("proxyTimeout")
     redirect, secrets, lifetime = config.redirect_url, config.secrets, config.lifetime
-    if redirect is not None and not is_secure_url(redirect):
+    if redirect is not None and (not is_secure_url(redirect) or "#" in redirect):
         raise config_invalid("redirectUrl")
     # The hosted mode keeps no session of its own, so it needs no secret.
     if not hosted and (redirect is not None or secrets is not None or lifetime is not None):

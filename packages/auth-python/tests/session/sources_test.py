@@ -604,14 +604,18 @@ def test_CookieChunksAndLimit() -> None:
         source.save(login(clock, claims={"x": "a" * 40_000}))
 
 
+def _short_cookie_source(clock: Clock) -> ZitadelCookieSession:
+    return ZitadelCookieSession(sealer=sealer(), lifetime=ZitadelLifetime(600, 3600), clock=clock)
+
+
 @pytest.mark.parametrize("after", [600, 3600, 5 * 3600])
 def test_EndsAfterSecondsWithoutUse(after: int) -> None:
     clock = Clock(10_000)
-    cookies = cookie_source(clock).save(login(clock))
+    cookies = _short_cookie_source(clock).save(login(clock))
     later = Clock(clock.now() + after)
-    assert cookie_source(later).load(browser(cookies)) is None
+    assert _short_cookie_source(later).load(browser(cookies)) is None
     name, value = cookies[0].split(";")[0].split("=", 1)
-    assert cookie_source(clock).load(browser([f"{name}=AQAB{value[4:]}"])) is None
+    assert _short_cookie_source(clock).load(browser([f"{name}=AQAB{value[4:]}"])) is None
 
 
 def test_KeepsOnlyTheIDInTheCookieAndNeverRevivesADeletedSession() -> None:
@@ -837,7 +841,7 @@ def test_NeedsTheSecretAndFetch() -> None:
 
 def test_KeepsTheSessionInOneProtectedCookie() -> None:
     clock = Clock(10_000)
-    source = cookie_source(clock)
+    source = _short_cookie_source(clock)
     cookies = source.save(login(clock))
     assert re.fullmatch(
         r"__Host-zitadel-session=[^;]+; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax; Secure",

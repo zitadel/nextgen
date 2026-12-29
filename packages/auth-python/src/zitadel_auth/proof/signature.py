@@ -185,7 +185,8 @@ def _parse_input(header: str | None) -> tuple[str, list[str], dict[str, str]] | 
         name, equals, value = item.partition("=")
         if not equals:
             return None
-        unquoted = _unquote(value)
+        numeric = name in ("created", "expires")
+        unquoted = None if numeric else _unquote(value)
         params[name] = value if unquoted is None else unquoted
     return raw, names, params
 

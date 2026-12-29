@@ -18,7 +18,7 @@ from zitadel_auth.credential.sealer import ZitadelSealer
 from zitadel_auth.credential.token import ZitadelAccessToken, ZitadelSecret
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
 from zitadel_auth.grant.grant import ZitadelTokenSet
-from zitadel_auth.internal.text import from_b64url, is_local_host, origin, parse_json
+from zitadel_auth.internal.text import LOOPBACK, from_b64url, origin, parse_json
 from zitadel_auth.port.port import ZitadelClock, system_clock
 from zitadel_auth.port.transport import Headers, Request, Response, Transport
 from zitadel_auth.session.me import Query, ZitadelMe
@@ -353,7 +353,7 @@ def _escape_name(value: str) -> str:
 
 def _loopback(address: str) -> bool:
     name = urlsplit(address).hostname or ""
-    return is_local_host(name)
+    return name in LOOPBACK
 
 
 def _first(headers: Headers, name: str) -> str:
