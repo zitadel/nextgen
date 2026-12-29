@@ -316,6 +316,7 @@ def _custom(
     trust: bool = False,
     per_request: bool = False,
     login_path: str | None = None,
+    project: str = "abc",
 ) -> tuple[Callable[..., Response], list[Request]]:
     """A ZITADEL behind a proxy. ``reply`` answers for ZITADEL."""
     got: list[Request] = []
@@ -325,14 +326,16 @@ def _custom(
         return reply(request) if reply else Response(200)
 
     hosted = ZitadelHostedSession(
-        project_id="abc", project_secret=ZitadelSecret("project-secret"), transport=transport
+        project_id=project, project_secret=ZitadelSecret("project-secret"), transport=transport
     ).for_server(_SERVER, False, per_request_origin=per_request, trust_forwarded_headers=trust)
     proxy = ZitadelHostedProxy(hosted=hosted, server=_SERVER, app=app, login_path=login_path)
 
-    def call(method: str, target: str, headers: dict[str, str] | None = None) -> Response:
+    def call(
+        method: str, target: str, headers: dict[str, str] | None = None, body: bytes = b"{}"
+    ) -> Response:
         got.clear()
         url = f"http://app.internal{target}"
-        return proxy.fetch(Request(url, method, Headers(headers or {}), b"{}"))
+        return proxy.fetch(Request(url, method, Headers(headers or {}), body))
 
     return call, got
 
@@ -532,3 +535,25 @@ def test_ASlowServerIsCutOff() -> None:
         raise TimeoutError
 
     assert _custom(reply)[0]("GET", _PROBE).status == 502
+
+
+@pytest.mark.parametrize(
+    "path", ["/other", "/__nextgen", "/__nextgen/api%2fv1/x", "/__nextgen/api/v1/%zz"]
+)
+def test_OtherPathsAreAnsweredWith404(path: str) -> None:
+    assert _custom()[0]("GET", path).status == 404
+
+
+def test_TheExchangeGetsTheSecretForAProjectThatAPathEscapes() -> None:
+    call, got = _custom(project="a b")
+    call("POST", "/__nextgen/api/v1/projects/a%20b/sessions/exchange")
+    assert got[0].headers.get("authorization") == "Bearer project-secret"
+
+
+def test_AnUnreachableZitadelIsAnswered502AndALargeBodyWith413() -> None:
+    def reply(request: Request) -> Response:
+        raise OSError("down")
+
+    assert _custom(reply)[0]("GET", "/__nextgen/api/v1/x").status == 502
+    big = b"x" * ((1 << 20) + 1)
+    assert _custom()[0]("POST", "/__nextgen/api/v1/x", {}, big).status == 413
