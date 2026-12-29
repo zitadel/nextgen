@@ -118536,9 +118536,9 @@ type RemovePlatformOriginNoContent struct{}
 func (*RemovePlatformOriginNoContent) removePlatformOriginRes() {}
 
 type RemovePlatformOriginReq struct {
-	// The origin pattern exactly as stored on the project: the string that `createProject`
-	// (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin`
-	// (`POST /projects/{project_id}/origins`) returns.
+	// The origin pattern exactly as stored on the project: the string that `getProject`
+	// (`GET /projects/{project_id}`) or `addProjectOrigin` (`POST /projects/{project_id}/origins`)
+	// returns.
 	Pattern string `json:"pattern"`
 }
 
@@ -118881,9 +118881,9 @@ func (*RemoveProjectOriginNotFound) removePlatformOriginRes() {}
 func (*RemoveProjectOriginNotFound) removeProjectOriginRes()  {}
 
 type RemoveProjectOriginReq struct {
-	// The origin pattern exactly as stored on the project: the string that `createProject`
-	// (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin`
-	// (`POST /projects/{project_id}/origins`) returns.
+	// The origin pattern exactly as stored on the project: the string that `getProject`
+	// (`GET /projects/{project_id}`) or `addProjectOrigin` (`POST /projects/{project_id}/origins`)
+	// returns.
 	Pattern string `json:"pattern"`
 }
 

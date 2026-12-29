@@ -202,6 +202,9 @@ const (
 type catalog struct {
 	operations []operation
 	schemas    map[string]any
+	// scoped says the tools are those of a project's own endpoint, where
+	// project_id can only be that project's.
+	scoped bool
 }
 
 // readCatalog reads the operations of an OpenAPI document. The order is the
@@ -501,6 +504,10 @@ const projectArgument = "project_id"
 
 const projectDefault = "The project to act on (listMyProjects)."
 
+// projectScopedDefault is what project_id means on a project's own endpoint,
+// which lists no listMyProjects.
+const projectScopedDefault = "This endpoint's project, which a call that leaves it out means; no other is taken."
+
 // inputSchema is the JSON Schema of a tool's arguments: the path and query
 // parameters by name and the JSON body as "body". The component schemas it
 // refers to travel in its $defs, so the schema stands alone. Every description
@@ -531,6 +538,9 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 			// The endpoint fills in a required one, and the document's
 			// shared optional one says the API does the same.
 			description = projectDefault
+			if c.scoped {
+				description = projectScopedDefault
+			}
 		}
 		// An optional project_id an operation declares itself, as search
 		// does, means what that operation says: its own first sentence, and

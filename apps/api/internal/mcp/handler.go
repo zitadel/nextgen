@@ -481,6 +481,7 @@ func (s *server) buildTools() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	c.scoped = s.cfg.ProjectOf != nil
 	skillsFS, err := fs.Sub(embeddedSkills, "skills")
 	if err != nil {
 		return nil, err

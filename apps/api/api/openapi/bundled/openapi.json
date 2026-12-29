@@ -6097,7 +6097,7 @@
                 "properties": {
                   "pattern": {
                     "type": "string",
-                    "description": "The origin pattern exactly as stored on the project: the string\nthat `createProject` (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin` (`POST /projects/{project_id}/origins`) returns.\n",
+                    "description": "The origin pattern exactly as stored on the project: the string\nthat `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin` (`POST /projects/{project_id}/origins`) returns.\n",
                     "example": "https://app.example.com"
                   }
                 }
@@ -19739,7 +19739,7 @@
                 "properties": {
                   "pattern": {
                     "type": "string",
-                    "description": "The origin pattern exactly as stored on the project: the string\nthat `createProject` (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin` (`POST /projects/{project_id}/origins`) returns.\n",
+                    "description": "The origin pattern exactly as stored on the project: the string\nthat `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin` (`POST /projects/{project_id}/origins`) returns.\n",
                     "example": "https://app.example.com"
                   }
                 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -17,6 +18,9 @@ import (
 )
 
 const scopedProject = "proj_us1_01J"
+
+// projectAccess are the paths of a project's access, the platform's.
+var projectAccess = regexp.MustCompile(`/(members|role_assignments|invitations)\b`)
 
 // newProjectEndpoint serves a project's own endpoint (ADR 104 §8) over a
 // fake API, mounted as the server mounts it: the project is the URL's.
@@ -32,7 +36,7 @@ func newProjectEndpoint(t *testing.T, api *fakeAPI) endpoint {
 		MountPath:  mount,
 		ProjectOf:  func(r *http.Request) string { return r.PathValue("project_id") },
 		Serves: func(path string) bool {
-			return strings.HasPrefix(path, "/projects/{project_id}/") && !strings.Contains(path, "/members")
+			return strings.HasPrefix(path, "/projects/{project_id}") && !projectAccess.MatchString(path)
 		},
 		API: api,
 		Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
@@ -106,6 +110,43 @@ func TestProjectEndpointsInstructionsNameOnlyItsTools(t *testing.T) {
 		assert.Contains(t, said, "project_id may be left out", revision)
 		for _, elsewhere := range []string{"getMyPlatformUser", "listMyProjects", "queryPlatformUsers", "name it on every call", "zitadel-add-login"} {
 			assert.NotContains(t, said, elsewhere, revision)
+		}
+	}
+}
+
+// The tools of a project's endpoint, as a client lists them, name no
+// operation the endpoint does not offer, and say of project_id what it means
+// there.
+func TestProjectEndpointsToolsNameOnlyItsTools(t *testing.T) {
+	t.Parallel()
+	session := newProjectEndpoint(t, &fakeAPI{status: http.StatusOK, body: `{}`}).connectWith(t, &person{}, platformPerson)
+	listed, err := session.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	require.NotEmpty(t, listed.Tools)
+	require.Empty(t, listed.NextCursor)
+
+	c, err := readCatalog(openapibundled.Reader())
+	require.NoError(t, err)
+	elsewhere := map[string]bool{}
+	for _, op := range c.operations {
+		// An id such as search is a word like any other.
+		if op.id != strings.ToLower(op.id) && (!strings.HasPrefix(op.path, "/projects/{project_id}") || projectAccess.MatchString(op.path)) {
+			elsewhere[op.id] = true
+		}
+	}
+	require.True(t, elsewhere["listMyProjects"])
+
+	words := regexp.MustCompile(`[A-Za-z]+`)
+	for _, tool := range listed.Tools {
+		encoded, err := json.Marshal(tool)
+		require.NoError(t, err)
+		for _, word := range words.FindAllString(string(encoded), -1) {
+			assert.False(t, elsewhere[word], "%s names %s, which the endpoint does not list", tool.Name, word)
+		}
+		schema, ok := tool.InputSchema.(map[string]any)
+		require.True(t, ok, tool.Name)
+		if project, ok := schema["properties"].(map[string]any)[projectArgument].(map[string]any); ok {
+			assert.Equal(t, projectScopedDefault, project["description"], tool.Name)
 		}
 	}
 }
