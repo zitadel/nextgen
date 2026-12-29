@@ -89,7 +89,7 @@ mod coaz {
     }
 
     #[tokio::test]
-    async fn a_declared_mapping_is_filled_from_the_call_and_the_token() {
+    async fn asks_the_declared_mapping_of_a_tool_filled_from_the_call() {
         let it = Asked::new().await;
         let body = call("refund", &json!({"invoice": "$token.sub"}));
         let (_, text, asked) = it.ask(body, true, false).await;
@@ -105,7 +105,7 @@ mod coaz {
     }
 
     #[tokio::test]
-    async fn a_call_without_mapping_asks_the_default_question() {
+    async fn asks_the_default_question_of_a_call() {
         let it = Asked::new().await;
         let (_, _, asked) = it.ask(call("plain", &json!({})), true, false).await;
         let got = &asked[0];
@@ -138,7 +138,7 @@ mod coaz {
     }
 
     #[tokio::test]
-    async fn an_unfilled_mapping_is_refused() {
+    async fn answers_a_mapping_that_cannot_be_filled_with_32602() {
         let it = Asked::new().await;
         it.refuses(call("refund", &json!({})), false, "-32602")
             .await;
@@ -158,7 +158,7 @@ mod coaz {
     }
 
     #[tokio::test]
-    async fn a_malformed_mapping_is_refused_with_500() {
+    async fn refuses_a_malformed_mapping() {
         let broken = json!({"evaluation": {"action": {"name": "a"}}});
         let todos = Todos::with_tools(&json!({"broken": broken}));
         let engine = Engine::default();
@@ -318,7 +318,7 @@ mod coaz_mapping_vectors {
     use super::*;
 
     #[tokio::test]
-    async fn a_call_asks_the_shared_question() {
+    async fn asks_the_decision_point_as_the_shared_mapping_says() {
         let vectors = json_coaz();
         let todos = Todos::with_tools(&json!({ "refund": vectors["mapping"] }));
         let engine = Engine::default();
@@ -430,7 +430,7 @@ mod subscriptions_follow_the_mappings {
     }
 
     #[tokio::test]
-    async fn too_many_resources_ask_nothing() {
+    async fn refuses_20_subscriptions_of_one_call_and_asks_nothing() {
         let (status, text, asked) = listen(&["file:///mapped"; 101]).await;
         assert_eq!(status, 400, "{text}");
         assert!(!asked.iter().any(|q| q.contains("doc:mapped")), "{asked:?}");
