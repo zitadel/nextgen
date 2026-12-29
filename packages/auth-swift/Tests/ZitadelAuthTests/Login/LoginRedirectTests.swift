@@ -89,6 +89,14 @@ import ZitadelAuthTestKit
     }
 }
 
+@Test private func neverNamesAnotherHostInNext() throws {
+    let request = try #require(ZitadelURL("https://app.example.com//evil.example"))
+    let page = loginPageURL("/login", request, ZitadelSignInOptions())
+    let parsed = try #require(ZitadelURL("https://app.example.com" + page))
+    #expect(parsed.path == "/login")
+    #expect(parsed.queryValue("next") == "/evil.example")
+}
+
 @Test private func PendingSignInVectors() async throws {
     let pending: [ZitadelJSON] = [
         "auth_request=1",

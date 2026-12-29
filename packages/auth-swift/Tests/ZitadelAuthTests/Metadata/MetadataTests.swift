@@ -125,6 +125,14 @@ private func refusal(_ http: any ZitadelHttpClient, _ issuer: String = "https://
         #expect(found.keysURL == nil)
     }
 
+    @Test func reportsATrailingSlashInTheConfiguredIssuerAsAConfigurationError() throws {
+        let error = #expect(throws: ZitadelAuthError.self) {
+            _ = try parse(#"{"issuer":"https://id.example.com"}"#, "https://id.example.com/")
+        }
+        #expect(error?.code == .configInvalid)
+        #expect(error?.field == "issuer")
+    }
+
     @Test(arguments: [(#"{"issuer":"x"}"#, "config_invalid"), (#"{"issuer":"i"}"#, "server_refused")])
     func refusesAnotherIssuerAndAMissingTokenAddress(_ text: String, _ code: String) async {
         #expect(await errorCode { _ = try parse(text, "i") } == code)
