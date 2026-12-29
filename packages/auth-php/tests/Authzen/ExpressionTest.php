@@ -156,12 +156,18 @@ final class ExpressionTest extends TestCase
             $expression = $case['expression'];
             yield 'vector ' . $expression . ' ' . $index => ['vector', $expression, ['present' => ($case['absent'] ?? false) !== true, 'value' => $case['value'] ?? null]];
         }
-        foreach ([
-            'token.client_id', 'token.nope', 'params.arguments.id.more', 'size(token.sub)', 'size(token)',
-            "token.sub + 'a'", 'token["sub"]', 'other.x', 'other.sub', 'token', 'NaN', '',
-        ] as $expression) {
-            yield "refuses '$expression'" => ['own refused', $expression, null];
-        }
+        yield 'refuses token.client_id' => ['own refused', 'token.client_id', null];
+        yield 'refuses token.nope' => ['own refused', 'token.nope', null];
+        yield 'refuses params.arguments.id.more' => ['own refused', 'params.arguments.id.more', null];
+        yield 'refuses size(token.sub)' => ['own refused', 'size(token.sub)', null];
+        yield 'refuses size(token)' => ['own refused', 'size(token)', null];
+        yield 'refuses token.sub + a string' => ['own refused', "token.sub + 'a'", null];
+        yield 'refuses token["sub"]' => ['own refused', 'token["sub"]', null];
+        yield 'refuses other.x' => ['own refused', 'other.x', null];
+        yield 'refuses other.sub' => ['own refused', 'other.sub', null];
+        yield 'refuses token' => ['own refused', 'token', null];
+        yield 'refuses NaN' => ['own refused', 'NaN', null];
+        yield 'refuses an empty expression' => ['own refused', '', null];
         foreach (self::COAZ['refused'] as $index => $expression) {
             yield "refuses the vector '$expression' $index" => ['refused', $expression, null];
         }
