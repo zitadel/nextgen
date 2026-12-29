@@ -7,18 +7,31 @@ from zitadel_auth.policy.card import ZitadelServerCard, ai_catalog, server_card
 from zitadel_auth.port.transport import Request
 
 
-def test_ServerCardAndCatalog() -> None:
-    url = "https://tools.example.com/mcp"
-    card = server_card(url, ZitadelServerCard(name="todos", version="1", description="Lists"))
-    body = json.loads(card(Request(url)).body)
-    assert body["remotes"][0]["url"] == url and "title" not in body
-    assert card(Request(url, "POST")).status == 405
-    catalog = ai_catalog([f"{url}/server-card"])
-    assert json.loads(catalog(Request(url)).body)["entries"][0]["url"] == f"{url}/server-card"
+_URL = "https://tools.example.com/mcp"
+
+
+def test_DescribesTheEndpointAndNothingAboutItsTools() -> None:
+    card = server_card(_URL, ZitadelServerCard(name="todos", version="1", description="Lists"))
+    answer = card(Request(_URL))
+    body = json.loads(answer.body)
+    assert answer.headers.get("access-control-allow-origin") == "*"
+    assert (body["name"], body["version"], body["description"]) == ("todos", "1", "Lists")
+    assert body["remotes"][0]["type"] == "streamable-http"
+    assert body["remotes"][0]["url"] == _URL and "title" not in body
+
+
+def test_TakesOnlyGetAndHead() -> None:
+    card = server_card(_URL, ZitadelServerCard(name="todos", version="1", description="Lists"))
+    assert card(Request(_URL, "POST")).status == 405
+
+
+def test_ListsTheCards() -> None:
+    catalog = ai_catalog([f"{_URL}/server-card"])
+    assert json.loads(catalog(Request(_URL)).body)["entries"][0]["url"] == f"{_URL}/server-card"
 
 
 @pytest.mark.parametrize("field", ["name", "version", "description"])
-def test_ServerCardNeedsAField(field: str) -> None:
+def test_NeedsAField(field: str) -> None:
     values = {"name": "todos", "version": "1", "description": "Lists"}
     values[field] = ""
     card = ZitadelServerCard(**values)
