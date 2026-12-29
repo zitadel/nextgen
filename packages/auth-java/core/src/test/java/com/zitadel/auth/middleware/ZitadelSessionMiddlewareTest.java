@@ -189,6 +189,15 @@ class ZitadelSessionMiddlewareTest {
             assertEquals("bob", ((ZitadelProceed) result).principal().id().value());
         }
 
+        @Test
+        void refusesABadTokenNextToAGoodCookie() {
+            var request = ZitadelHttpRequest.get(APP + "/").withHeader("cookie", cookie())
+                    .withHeader("authorization", "Bearer nonsense");
+            var opened = auth.middleware().open(request);
+            assertNotNull(opened.response());
+            assertNotEquals(200, opened.response().status());
+        }
+
         private ZitadelGuard resource() {
             return auth.resource(ZitadelResourceUrl.of(APP)).guard();
         }
