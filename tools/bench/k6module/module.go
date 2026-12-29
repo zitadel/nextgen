@@ -85,10 +85,9 @@ func (m *ModuleInstance) api() (*api.Client, error) {
 		return nil, errors.New("k6/x/nextgen: not available in the init context")
 	}
 	c, err := api.New(m.root.target.Base, m.root.creds, api.WithClient(&doer{
-		st:     st,
-		ctx:    m.vu.Context,
-		origin: m.root.target.Origin,
-		lane:   m.root.target.Lane,
+		st:   st,
+		ctx:  m.vu.Context,
+		lane: m.root.target.Lane,
 	}))
 	if err != nil {
 		return nil, err
@@ -130,9 +129,9 @@ func (m *ModuleInstance) Submetrics() []string {
 	return harness.Submetrics()
 }
 
-// Login runs the whole login journey — POST /flows, submit identifier, submit
-// password — and returns the handoff token. One JavaScript call, three
-// requests, each tagged with its own operation id.
+// Login runs the whole login journey — open a sign-in, verify the password —
+// and returns the session. One JavaScript call, two requests, each tagged with
+// its own operation id.
 func (m *ModuleInstance) Login() (harness.LoginResult, error) {
 	c, err := m.api()
 	if err != nil {
@@ -140,7 +139,7 @@ func (m *ModuleInstance) Login() (harness.LoginResult, error) {
 	}
 	res, err := harness.Login(m.vu.Context(), c, m.root.target)
 	if err != nil {
-		return harness.LoginResult{}, m.fail(harness.OpCreateFlow, err)
+		return harness.LoginResult{}, m.fail(harness.OpCreateSignIn, err)
 	}
 	return res, nil
 }

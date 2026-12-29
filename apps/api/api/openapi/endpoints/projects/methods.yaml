@@ -20,8 +20,8 @@ post:
     whose team could own the project.
 
     The request is rate-limited. On `429`, wait and retry.
-    Unless `seed_defaults` is `false`, the project starts with a default user schema
-    and flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.
+    Unless `seed_defaults` is `false`, the project starts with a default user
+    schema. The CLI sets it to `false` and uploads its own from `.zitadel/`.
   tags:
     - Projects
   # No credential, or a person's, one of whose teams then owns the project

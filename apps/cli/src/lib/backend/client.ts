@@ -54,7 +54,7 @@ function refusalOf(error: ApiError): BackendError {
   };
   const message = apiErrorMessage(error);
   // A 410 is gone rather than never there — the claim window that closed, the
-  // flow that already completed — but either way what was asked for is not
+  // claim that already completed — but either way what was asked for is not
   // there, and neither is a request to correct and send again.
   if (error instanceof HttpNotFoundError || error instanceof HttpGoneError) {
     return new NotFoundError(message, options);

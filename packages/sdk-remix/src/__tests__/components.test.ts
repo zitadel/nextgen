@@ -31,7 +31,7 @@ describe("the elements @zitadel/sdk-remix/components registers", () => {
   it("shows the register step in a plain <zitadel-login> tag", async () => {
     const project = configureZitadel({
       projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
+      proxyPath: "https://auth.test.invalid",
     });
     const host = document.createElement("div");
     host.innerHTML = `<${widgetTags.login} purpose="register"></${widgetTags.login}>`;

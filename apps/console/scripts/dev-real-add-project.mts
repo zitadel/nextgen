@@ -128,8 +128,8 @@ async function createProject(projectName: string): Promise<string> {
     body: JSON.stringify({
       name: projectName,
       origins: [{ pattern: consoleOrigin, kind: "primary" }],
-      // The project only has to exist and be assignable; a schema and login flow
-      // are what a project needs to sign users in, which this one never does.
+      // The project only has to exist and be assignable; a schema
+      // is what a project needs to sign users in, which this one never does.
       seed_defaults: false,
     }),
   });

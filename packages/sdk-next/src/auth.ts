@@ -279,15 +279,15 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
  * Naming: Reads the request from the async context that Next.js provides, so it takes no request argument and is
  * async, like {@link getAuth}.
  *
- * @param options - The sign-in page, and the account name, screen and team to open it with. They go
- *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
- *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware. The verification
- *   settings are those of {@link getAuth}.
+ * @param options - The sign-in page, and the account name and screen to open it with. They go on
+ *   the redirect as the `account_name` and `purpose` query parameters, the same URL that `signIn()`
+ *   builds. `loginPath` defaults to that of the middleware. The verification settings are those of
+ *   {@link getAuth}.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path, and `E_ZITADEL_ENSURE_SESSION_UNKNOWN` when the session could not be judged.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
- *   has more than 128 characters or a control or bidirectional control character.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `purpose` is neither `login`
+ *   nor `register`, or `accountName` has more than 254 characters or a control or bidirectional
+ *   control character.
  * @example
  * ```tsx
  * import { ensureAuthenticated } from "@zitadel/sdk-next/server";
@@ -329,8 +329,8 @@ export async function ensureAuthenticated(
  *
  * A signed-in visitor is redirected with `redirect()` from `next/navigation` to
  * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending
- * (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`), a
- * signed-out visitor and a session that could not be judged all stay.
+ * (`auth_request` or `sign_in` in its URL), a signed-out visitor and a session that could not be
+ * judged all stay.
  *
  * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed in.
  *

@@ -16,7 +16,6 @@ import (
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/service"
-	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dbtest"
 )
 
@@ -25,8 +24,8 @@ const consoleOrigin = "https://console.example.com"
 
 // TestEnsureDeployedSQLiteServesTheServersBundle runs the start-up bootstrap
 // against real services: the release the server's bundle builds into carries
-// the platform user schema and the default login flows, it is live on the
-// console origin, and a restart that changes nothing deploys nothing.
+// the platform user schema and the default policies, it is live on the console
+// origin, and a restart that changes nothing deploys nothing.
 func TestEnsureDeployedSQLiteServesTheServersBundle(t *testing.T) {
 	ctx := t.Context()
 	dbPool, stop, err := dbtest.SQLite(ctx)
@@ -65,17 +64,7 @@ func TestEnsureDeployedSQLiteServesTheServersBundle(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 1, kinds[domain.ReleasePointerKindSchema], "the platform user schema")
-	assert.Positive(t, kinds[domain.ReleasePointerKindFlowDefinition], "the default login flows")
 	assert.Equal(t, 2, kinds[domain.ReleasePointerKindPolicy], "the recommended password policy and the default sign-up policy")
-
-	// The project starts empty: everything it serves came with the release.
-	flows, err := pool.Statements().ListFlowDefinitions(
-		service.WithAuthzListUnrestricted(ctx),
-		&database.ListOptions[domain.FlowDefinitionField]{
-			Filter: database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), domain.PlatformProjectID),
-		}, service.FlowDefinitionQueryOptions{})
-	require.NoError(t, err)
-	assert.Len(t, flows.Items, kinds[domain.ReleasePointerKindFlowDefinition])
 
 	// Stored under an id the build minted, as for any project's schema, and the
 	// platform variant, not the default (its shape is pinned in
@@ -237,11 +226,10 @@ func newTestReleases(t *testing.T, pool *service.DB, keys service.KeyService) (s
 	engine, err := policy.New()
 	require.NoError(t, err)
 
-	schemaService := service.NewSchemaService(pool, domain.NewJSONSchemaResolver(nil, 10, 0, nil, base), validator, bases)
+	schemaService := service.NewSchemaService(pool, domain.NewJSONSchemaResolver(10, 0, nil, base), validator, bases)
 	releases := service.NewReleaseService(
 		pool,
 		schemaService,
-		service.NewFlowDefinitionService(pool, validator, nil, bases),
 		service.NewBrandingService(pool),
 		service.NewIDPConnectionService(pool, validator),
 		service.NewApplicationService(pool, validator, secrets.NewRandomSecretGenerator(), service.NewVariableService(pool, keys), keys),

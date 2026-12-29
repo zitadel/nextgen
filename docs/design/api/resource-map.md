@@ -33,8 +33,8 @@ Branding is project-scoped but flat by revision id — see [Branding](#branding)
 ## Branding
 
 Immutable per-project login-appearance revisions (ADR 040). Create publishes a
-new revision; there is no update or delete. Flow responses resolve the latest
-revision for the project.
+new revision; there is no update or delete. The answer that opens a sign-in carries
+the revision its release pins.
 
 ```http
 /branding
@@ -223,33 +223,17 @@ sessions; factor changes flow through `auth_attempts`. Detail in
 
 ---
 
-## Flow engine runtime
+## Sign-in calls
 
-The UI-orchestration layer that runs on top of auth_attempts. Detail in [`../flowengine/flow-engine.md`](../flowengine/flow-engine.md).
-
-```http
-POST /flows                      # start a flow run
-GET  /flows/{flow_id}                 # read the current step
-POST /flows/{flow_id}/submit          # submit the current step
-```
-
-Until 1.0.0 the three also answer, deprecated, at `/flow`, the collection's name before it became plural ([ADR 077 §4](../../adrs/077-api-path-prefix.md#4-the-root-keeps-answering-through-0x)).
-
-Flow definition management:
+What a login page asks for, on top of auth_attempts: each answer lists the
+actions a person can take next. An app's server calls them with the project
+secret, a page in the browser without a credential ([ADR 103](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md), [ADR 104](../../adrs/104-sign-in-calls-from-a-browser.md)).
 
 ```http
-POST /flow_definitions          # publish a new revision
-GET  /flow_definitions?project_id=…&name=…
-GET  /flow_definitions/{flow_definition_id}
-# planned: POST /flow_definitions/{flow_definition_id}/validate
-# planned: POST /flow_definitions/{flow_definition_id}/simulate
+POST /projects/{project_id}/sign_ins                       # start a sign-in
+POST /projects/{project_id}/sign_ins/{attempt_id}/verify   # prove something, or read where it stands
+POST /projects/{project_id}/sign_ups                       # read what a sign-up asks for, or sign up
 ```
-
-A flow definition is an immutable revision ([ADR 035](../../adrs/035-configuration-environments.md)):
-every `POST` assigns a new id, a repeated `name` is a new revision of that
-flow, and the `name` filter lists one flow's revisions newest first. There
-is no update or delete; retirement waits for releases
-([#536](https://github.com/zitadel/nextgen/issues/536)).
 
 ---
 
@@ -379,9 +363,8 @@ Draft request/response sketches for this design PR:
 - [`../platform/api/claim-api.yaml`](../platform/api/claim-api.yaml) — projects, claim, team domain-match.
 - [`../platform/api/config-api.yaml`](../platform/api/config-api.yaml) — `npx zitadel push` upload, capability manifest, drift.
 
-The former flow-engine and session sketches (`flow-api.yaml`, `session-api.yaml`)
-were deleted once the shipped spec under `api/openapi/endpoints/{flow,sessions}/`
-took over as the contract of record.
+The former session sketch (`session-api.yaml`) was deleted once the shipped spec
+under `api/openapi/endpoints/sessions/` took over as the contract of record.
 
 auth_attempts, api_keys (flat), imports, capabilities: **TODO — not yet specified.**
 

@@ -92,14 +92,8 @@ func ResolveSchemaErrorForTest(err error) error {
 	return resolveSchemaError(err)
 }
 
-// FlowAuthAttemptsWithRoot sets the root account NewFlowEngine passes on.
-func FlowAuthAttemptsWithRoot(a *FlowAuthAttempts, root domain.RootAccount) *FlowAuthAttempts {
-	a.root = root
-	return a
-}
-
-// WithRequestAttemptCache attaches the per-Submit attempt cache to ctx, as
-// FlowService.Submit does.
+// WithRequestAttemptCache attaches the per-request attempt cache to ctx, as
+// every sign-in call does.
 func WithRequestAttemptCache(ctx context.Context) context.Context {
 	return withRequestAttemptCache(ctx)
 }

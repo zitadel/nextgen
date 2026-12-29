@@ -13,17 +13,18 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto/pow"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 )
 
-// SignupProtection is deliberately limited to sign-ups from a flow: a
-// password sign-up's create_user, and a passkey registration that creates its
-// user. A proof buys one such attempt in its flow, not an authentication
-// factor. It is the guard, and the project's sign_up policy chooses its
-// challenge.
+// SignupProtection is the captcha the server itself issues and checks for a
+// sign-up. A proof buys one try at creating an account on its attempt, not an
+// authentication factor. It is the guard, and the project's sign_up policy
+// chooses its challenge.
 type SignupProtection interface {
-	Challenge(context.Context, *flowengine.State) (*pow.PublicChallenge, error)
-	Consume(context.Context, *flowengine.State, string) error
+	// Challenge is what the sign-up on the attempt has to solve, the one issued
+	// before while it lives.
+	Challenge(ctx context.Context, projectID, attemptID string) (*pow.PublicChallenge, error)
+	// Consume checks a solved challenge and spends it.
+	Consume(ctx context.Context, projectID, attemptID, proof string) error
 }
 
 const (
@@ -54,9 +55,9 @@ func NewSignupProtection(db StatementPool, keys KeyService, policy *UserCreatePo
 }
 
 // requireBuiltinChallenge checks that the project's policy asks for the
-// built-in proof of work, the only challenge the server issues. A release that
-// names another one beside a flow that signs people up is refused, so any
-// other answer is a server fault, never a sign-up without a challenge.
+// built-in proof of work, the only challenge the server issues. The sign-up
+// asks this guard for no other, so any other answer is a server fault, never a
+// sign-up without a challenge.
 func (s *signupProtection) requireBuiltinChallenge(ctx context.Context, projectID string) error {
 	if s.policy == nil {
 		return domain.ErrInternal(errors.New("signup protection has no user create policy"))
@@ -65,7 +66,7 @@ func (s *signupProtection) requireBuiltinChallenge(ctx context.Context, projectI
 	if err != nil {
 		return err
 	}
-	if challenge != domain.SignupGateProvider {
+	if challenge != domain.SignupChallengeProofOfWork {
 		return domain.ErrInternal(fmt.Errorf("no issuer for the sign-up challenge %q", challenge))
 	}
 	return nil
@@ -78,21 +79,21 @@ type signupPayload struct {
 	SolutionKey [32]byte
 }
 
-func signupBinding(state *flowengine.State, id string, expires int64) pow.Binding {
-	return pow.Binding{ProfileID: pow.DefaultProfile().ID(), ProjectID: state.ProjectID,
-		Operation: "create_user", OperationInstanceID: state.ID, ChallengeID: id, ExpiresAt: expires}
+func signupBinding(projectID, attemptID, id string, expires int64) pow.Binding {
+	return pow.Binding{ProfileID: pow.DefaultProfile().ID(), ProjectID: projectID,
+		Operation: "create_user", OperationInstanceID: attemptID, ChallengeID: id, ExpiresAt: expires}
 }
 
-// lockSignupLimits makes sure the flow has a limits row and locks it. The
+// lockSignupLimits makes sure the attempt has a limits row and locks it. The
 // insert leaves an existing row alone and takes no lock on it, so a sweep can
 // delete an hour-old row before the lock reads it; the row is then started
 // again, in this transaction, where no sweep sees it.
-func lockSignupLimits(ctx context.Context, st AllStatements, state *flowengine.State) (*domain.SignupLimits, error) {
+func lockSignupLimits(ctx context.Context, st AllStatements, projectID, attemptID string) (*domain.SignupLimits, error) {
 	for range 2 {
-		if err := st.InsertSignupLimits(ctx, &domain.SignupLimits{ProjectID: state.ProjectID, FlowID: state.ID}); err != nil {
+		if err := st.InsertSignupLimits(ctx, &domain.SignupLimits{ProjectID: projectID, AttemptID: attemptID}); err != nil {
 			return nil, err
 		}
-		limits, err := st.LockSignupLimits(ctx, state.ProjectID, state.ID)
+		limits, err := st.LockSignupLimits(ctx, projectID, attemptID)
 		if err != nil || limits != nil {
 			return limits, err
 		}
@@ -100,12 +101,12 @@ func lockSignupLimits(ctx context.Context, st AllStatements, state *flowengine.S
 	return nil, domain.ErrInternal(errors.New("signup limits row is missing after it was inserted"))
 }
 
-// Limits belong to the server-issued flow, never to the entire project. New
-// flows still need ingress rate limits; forwarded IP headers are not trusted.
-func (s *signupProtection) charge(ctx context.Context, state *flowengine.State, issue bool) error {
+// Limits belong to the server-issued attempt, never to the entire project. New
+// attempts still need ingress rate limits; forwarded IP headers are not trusted.
+func (s *signupProtection) charge(ctx context.Context, projectID, attemptID string, issue bool) error {
 	return s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		st := tx.Statements()
-		limits, err := lockSignupLimits(ctx, st, state)
+		limits, err := lockSignupLimits(ctx, st, projectID, attemptID)
 		if err != nil {
 			return err
 		}
@@ -117,12 +118,12 @@ func (s *signupProtection) charge(ctx context.Context, state *flowengine.State, 
 		}
 		if issue {
 			if limits.Issued >= signupIssuanceLimit {
-				return domain.ErrFlowRateLimited()
+				return domain.ErrSignUpRateLimited()
 			}
 			limits.Issued++
 		} else {
 			if limits.Verified >= signupVerificationLimit {
-				return domain.ErrFlowRateLimited()
+				return domain.ErrSignUpRateLimited()
 			}
 			limits.Verified++
 		}
@@ -158,34 +159,31 @@ func (s *signupProtection) open(ctx context.Context, record *domain.SignupChalle
 	return &payload, nil
 }
 
-func (s *signupProtection) Challenge(ctx context.Context, state *flowengine.State) (*pow.PublicChallenge, error) {
-	if state == nil || state.ID == "" || state.ProjectID == "" {
-		return nil, domain.ErrFlowIntegrity()
-	}
-	// Asked on every render, a live challenge included: a policy that names
+func (s *signupProtection) Challenge(ctx context.Context, projectID, attemptID string) (*pow.PublicChallenge, error) {
+	// Asked every time, a live challenge included: a policy that names
 	// another challenge must not keep serving one it would refuse.
-	if err := s.requireBuiltinChallenge(ctx, state.ProjectID); err != nil {
+	if err := s.requireBuiltinChallenge(ctx, projectID); err != nil {
 		return nil, err
 	}
 	now := s.now()
-	record, err := s.db.Statements().GetSignupChallenge(ctx, state.ProjectID, state.ID)
+	record, err := s.db.Statements().GetSignupChallenge(ctx, projectID, attemptID)
 	if err != nil {
 		return nil, err
 	}
 	if record != nil && record.ExpiresAt > now.Add(signupRefreshBefore).Unix() {
 		return signupPublic(record)
 	}
-	if err := s.charge(ctx, state, true); err != nil {
+	if err := s.charge(ctx, projectID, attemptID, true); err != nil {
 		return nil, err
 	}
 	// Refused requests do no cleanup. Sweep via expiry indexes after releasing
-	// the budget lock, so cleanup cannot invert two flows' lock order. Creation
-	// upserts the flow's own row, so a skipped or failed sweep only leaves
+	// the budget lock, so cleanup cannot invert two sign-ups' lock order.
+	// Creation upserts the attempt's own row, so a skipped or failed sweep only leaves
 	// expired rows for a later one.
 	if s.sweep() {
-		if err := s.db.Statements().DeleteExpiredSignupProtection(ctx, state.ProjectID, now.Unix(), signupSweepLimit); err != nil {
+		if err := s.db.Statements().DeleteExpiredSignupProtection(ctx, projectID, now.Unix(), signupSweepLimit); err != nil {
 			getLoggingContext(ctx, "signup_protection").WarnContext(ctx, "sweeping expired signup challenges failed",
-				slog.String("project_id", state.ProjectID),
+				slog.String("project_id", projectID),
 				slog.Any("error", err),
 			)
 		}
@@ -198,7 +196,7 @@ func (s *signupProtection) Challenge(ctx context.Context, state *flowengine.Stat
 	if _, err := rand.Read(keys.Solution[:]); err != nil {
 		return nil, err
 	}
-	challenge, err := pow.Issue(signupBinding(state, id, now.Add(pow.MaxLifetime).Unix()), keys, now)
+	challenge, err := pow.Issue(signupBinding(projectID, attemptID, id, now.Add(pow.MaxLifetime).Unix()), keys, now)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +205,7 @@ func (s *signupProtection) Challenge(ctx context.Context, state *flowengine.Stat
 	if err != nil {
 		return nil, err
 	}
-	crypter, err := s.keys.GetProjectCrypter(ctx, state.ProjectID, domain.EncryptionKeyPurposeSecret)
+	crypter, err := s.keys.GetProjectCrypter(ctx, projectID, domain.EncryptionKeyPurposeSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -219,15 +217,15 @@ func (s *signupProtection) Challenge(ctx context.Context, state *flowengine.Stat
 	if err != nil {
 		return nil, err
 	}
-	proposed := &domain.SignupChallengeRecord{ProjectID: state.ProjectID, FlowID: state.ID, ID: id, ExpiresAt: challenge.Public.ExpiresAt.Unix(), Payload: encrypted, Public: string(public)}
+	proposed := &domain.SignupChallengeRecord{ProjectID: projectID, AttemptID: attemptID, ID: id, ExpiresAt: challenge.Public.ExpiresAt.Unix(), Payload: encrypted, Public: string(public)}
 	// No randomness, KDF or key-service calls inside retryable transactions.
 	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		st := tx.Statements()
-		if _, err := st.LockSignupLimits(ctx, state.ProjectID, state.ID); err != nil {
+		if _, err := st.LockSignupLimits(ctx, projectID, attemptID); err != nil {
 			return err
 		}
 		var err error
-		record, err = st.GetSignupChallenge(ctx, state.ProjectID, state.ID)
+		record, err = st.GetSignupChallenge(ctx, projectID, attemptID)
 		if err != nil {
 			return err
 		}
@@ -238,7 +236,7 @@ func (s *signupProtection) Challenge(ctx context.Context, state *flowengine.Stat
 		if err := st.CreateSignupChallenge(ctx, proposed); err != nil {
 			return err
 		}
-		return audit.Emit(ctx, st, audit.EmitSpec{Type: domain.EventTypeSignupChallengeIssued, Category: domain.EventCategoryAuth, ProjectID: state.ProjectID, EntityType: "challenge", EntityID: id, Payload: domain.SignupChallengePayload{}})
+		return audit.Emit(ctx, st, audit.EmitSpec{Type: domain.EventTypeSignupChallengeIssued, Category: domain.EventCategoryAuth, ProjectID: projectID, EntityType: "challenge", EntityID: id, Payload: domain.SignupChallengePayload{}})
 	})
 	if err != nil {
 		return nil, err
@@ -249,55 +247,52 @@ func (s *signupProtection) Challenge(ctx context.Context, state *flowengine.Stat
 	return signupPublic(record)
 }
 
-func (s *signupProtection) Consume(ctx context.Context, state *flowengine.State, proof string) error {
-	if state == nil || state.ID == "" || state.ProjectID == "" {
-		return domain.ErrFlowProofInvalid()
-	}
+func (s *signupProtection) Consume(ctx context.Context, projectID, attemptID, proof string) error {
 	// Parsing is cheap and reads nothing, so a malformed proof spends no budget.
 	parsed, err := pow.ParseProof(proof)
 	if err != nil {
-		return domain.ErrFlowProofInvalid()
+		return domain.ErrSignUpProofInvalid()
 	}
-	if err := s.charge(ctx, state, false); err != nil {
+	if err := s.charge(ctx, projectID, attemptID, false); err != nil {
 		return err
 	}
-	record, err := s.db.Statements().GetSignupChallenge(ctx, state.ProjectID, state.ID)
+	record, err := s.db.Statements().GetSignupChallenge(ctx, projectID, attemptID)
 	if err != nil {
 		return err
 	}
 	if record == nil || record.ID != parsed.ChallengeID || record.ExpiresAt <= s.now().Unix() {
-		return domain.ErrFlowProofInvalid()
+		return domain.ErrSignUpProofInvalid()
 	}
 	payload, err := s.open(ctx, record)
 	if err != nil {
 		return fmt.Errorf("open signup proof: %w", err)
 	}
 	err = pow.Verify(pow.StoredChallenge{Body: payload.Body}, proof,
-		signupBinding(state, record.ID, record.ExpiresAt), pow.Keys{Solution: payload.SolutionKey}, s.now())
+		signupBinding(projectID, attemptID, record.ID, record.ExpiresAt), pow.Keys{Solution: payload.SolutionKey}, s.now())
 	if err != nil {
-		return domain.ErrFlowProofInvalid()
+		return domain.ErrSignUpProofInvalid()
 	}
 	// A solved proof of work is the request's bot signal; the policy decides
 	// whether it is the challenge this project's sign-up asks for.
 	if s.policy == nil {
 		return domain.ErrInternal(errors.New("signup protection has no user create policy"))
 	}
-	if err := s.policy.CheckSolved(ctx, state.ProjectID, domain.SignupGateProvider); err != nil {
+	if err := s.policy.CheckSolved(ctx, projectID, domain.SignupChallengeProofOfWork); err != nil {
 		return err
 	}
 	return s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		st := tx.Statements()
-		// Serialize only this flow, then resample time after waiting or retrying.
-		if _, err := st.LockSignupLimits(ctx, state.ProjectID, state.ID); err != nil {
+		// Serialize only this attempt, then resample time after waiting or retrying.
+		if _, err := st.LockSignupLimits(ctx, projectID, attemptID); err != nil {
 			return err
 		}
-		consumed, err := st.ConsumeSignupChallenge(ctx, state.ProjectID, state.ID, record.ID, s.now().Unix())
+		consumed, err := st.ConsumeSignupChallenge(ctx, projectID, attemptID, record.ID, s.now().Unix())
 		if err != nil {
 			return err
 		}
 		if !consumed {
-			return domain.ErrFlowProofInvalid()
+			return domain.ErrSignUpProofInvalid()
 		}
-		return audit.Emit(ctx, st, audit.EmitSpec{Type: domain.EventTypeSignupChallengeConsumed, Category: domain.EventCategoryAuth, ProjectID: state.ProjectID, EntityType: "challenge", EntityID: record.ID, Payload: domain.SignupChallengePayload{}})
+		return audit.Emit(ctx, st, audit.EmitSpec{Type: domain.EventTypeSignupChallengeConsumed, Category: domain.EventCategoryAuth, ProjectID: projectID, EntityType: "challenge", EntityID: record.ID, Payload: domain.SignupChallengePayload{}})
 	})
 }

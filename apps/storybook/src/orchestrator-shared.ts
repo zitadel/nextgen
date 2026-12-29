@@ -1,12 +1,10 @@
 import type { Meta } from "@storybook/web-components-vite";
 import {
   applyBranding,
-  applyPasskey,
-  applySsoProviders,
+  applySignInSettings,
   clearBranding,
-  clearSsoProviders,
   setupMockHandlers,
-  type MockSsoProvider,
+  type MockProvider,
 } from "@zitadel/api-mock";
 import { html } from "lit";
 import {
@@ -17,18 +15,18 @@ import {
 import { brandingPresets, type BrandingPresetId } from "./branding-presets.js";
 
 /**
- * The `<zitadel-login>` orchestrator renders whatever the Flow API returns for
- * the current step. Here that API is mocked by `@zitadel/api-mock` (an xstate
- * flow machine + orval-typed fixtures), wired through `msw-storybook-addon`.
+ * The `<zitadel-login>` orchestrator draws a screen for whatever the sign-in
+ * calls say a person can do next. Here those calls are answered by
+ * `@zitadel/api-mock`, wired through `msw-storybook-addon`.
  *
  * One component, knobs for the rest:
- * - `purpose` switches the flow (Sign in -> email, then the credential on its
- *   own step; Sign up -> email, given name, family name, date of birth), so the
- *   rendered fields change without a separate component.
+ * - `purpose` opens the sign-in or the sign-up, whose fields differ.
+ * - `steps`, `first` and `offerPasskey` are the options a customer has for how
+ *   the login looks. None of them changes what a person has to prove.
  * - `branding` swaps the tenant payload the mock overlays on every response.
- * - `sso` offers identity providers on the steps that can start a sign-in,
- *   which is what the flow looks like after `zitadel connection add`.
- *   The shipped flow has none, so it is off by default.
+ * - `sso` gives the project identity providers, as `zitadel connection add`
+ *   does. A new project has none, so it is off by default.
+ * - `passkey` is whether the project's user schema turns passkeys on.
  *
  * Interactive fixture emails (typed live in the rendered form):
  * - `wrong@example.com` -> inline "Wrong password." on the password
@@ -44,6 +42,9 @@ import { brandingPresets, type BrandingPresetId } from "./branding-presets.js";
  */
 export interface OrchestratorArgs {
   purpose: "login" | "register";
+  steps: "one" | "two";
+  first: "password" | "passkey";
+  offerPasskey: boolean;
   variant: "widget" | "page";
   branding: BrandingPresetId | "none";
   theme: "" | "light" | "dark" | "auto";
@@ -52,7 +53,7 @@ export interface OrchestratorArgs {
   previewState: "" | LoginPreviewState;
 }
 
-/** Whether the mocked flow offers identity providers — a scalar so it stays in
+/** Whether the mocked project has identity providers — a scalar so it stays in
  * the shareable Storybook URL. */
 export type SsoChoice = "off" | "on";
 
@@ -65,9 +66,9 @@ export const mock = setupMockHandlers();
  * button carries that logo. Add a glyph there and it appears here automatically,
  * with no hand-kept Google/GitHub list to drift out of sync.
  */
-const BRAND_PROVIDERS: MockSsoProvider[] = SHIPPED_BRAND_ICON_NAMES.map((brand) => {
+const BRAND_PROVIDERS: MockProvider[] = SHIPPED_BRAND_ICON_NAMES.map((brand) => {
   const template = brand.replace(/^brand-/, "");
-  return { id: template, name: template.charAt(0).toUpperCase() + template.slice(1), template };
+  return { slug: template, name: template.charAt(0).toUpperCase() + template.slice(1), template };
 });
 
 /**
@@ -76,11 +77,11 @@ const BRAND_PROVIDERS: MockSsoProvider[] = SHIPPED_BRAND_ICON_NAMES.map((brand) 
  * `<zl-sso-providers>` renders a provider with no matching glyph as a plain
  * labelled button. Not a real provider — a deliberate UI-state fixture.
  */
-const NO_MARK_PROVIDER: MockSsoProvider = { id: "acme", name: "Acme Corp", template: "acme" };
+const NO_MARK_PROVIDER: MockProvider = { slug: "acme", name: "Acme Corp", template: "acme" };
 
 /** Provider set per `sso` choice. `on` = every shipped brand + the no-mark
  * fallback, so list rendering (and the glyph-less case) are both visible. */
-const SSO_SETS: Record<SsoChoice, readonly MockSsoProvider[]> = {
+const SSO_SETS: Record<SsoChoice, readonly MockProvider[]> = {
   off: [],
   on: [...BRAND_PROVIDERS, NO_MARK_PROVIDER],
 };
@@ -89,8 +90,7 @@ const SSO_SETS: Record<SsoChoice, readonly MockSsoProvider[]> = {
  * The shared setup every `<zitadel-login>` story group uses: one mock, one set
  * of knobs, one branding overlay. Each group spreads this and adds its own
  * `title` -- splitting the provider journeys into `Orchestrator/Login/SSO`
- * must not fork the mock, or the two groups would answer from different flow
- * machines.
+ * must not fork the mock, or the two groups would each know other sign-ins.
  *
  * Spread into a literal rather than returned by a helper: Storybook's CSF
  * indexer reads the default export statically and rejects a call expression.
@@ -103,6 +103,9 @@ export const orchestratorBase = {
   },
   args: {
     purpose: "login",
+    steps: "two",
+    first: "password",
+    offerPasskey: false,
     variant: "page",
     branding: "centered",
     theme: "",
@@ -112,8 +115,8 @@ export const orchestratorBase = {
   },
   argTypes: {
     // Two sections in the Controls panel: props the host sets on the
-    // `<zitadel-login>` element, and the values the flow engine (here, the
-    // mock backend) returns in its responses.
+    // `<zitadel-login>` element, and the settings of the project, which the
+    // server (here, the mock) answers by.
     purpose: {
       control: {
         type: "inline-radio",
@@ -121,12 +124,40 @@ export const orchestratorBase = {
       },
       options: ["login", "register"],
       description:
-        "Host prop `purpose`: which flow to run — `login` (sign in) or `register` (sign up). Decides the first step, and the fields, the mock returns.",
+        "Host prop `purpose`: the screen to open — `login` (sign in) or `register` (sign up).",
       table: {
         category: "Component",
         type: { summary: '"login" | "register"' },
         defaultValue: { summary: "login" },
       },
+    },
+    steps: {
+      control: { type: "inline-radio" },
+      options: ["two", "one"],
+      description:
+        "Host prop `steps`: how many screens a login name and a password take. `two` asks for the login name first; `one` asks for both at once.",
+      table: {
+        category: "Component",
+        type: { summary: '"one" | "two"' },
+        defaultValue: { summary: "two" },
+      },
+    },
+    first: {
+      control: { type: "inline-radio" },
+      options: ["password", "passkey"],
+      description:
+        "Host prop `first`: the way to sign in that is offered first where the project allows both. No effect while `passkey` is off.",
+      table: {
+        category: "Component",
+        type: { summary: '"password" | "passkey"' },
+        defaultValue: { summary: "password" },
+      },
+    },
+    offerPasskey: {
+      control: "boolean",
+      description:
+        "Host prop `offer-passkey`: ask people who signed in with a password and have no passkey yet to add one. No effect while `passkey` is off.",
+      table: { category: "Component", defaultValue: { summary: "false" } },
     },
     variant: {
       control: {
@@ -165,11 +196,11 @@ export const orchestratorBase = {
     previewState: {
       control: {
         type: "select",
-        labels: { "": "unset (run the flow for real)" },
+        labels: { "": "unset (run the login for real)" },
       },
       options: ["", ...LOGIN_PREVIEW_STATES],
       description:
-        "Host prop `preview-state` (operator preview): freeze the current step in a visual state — e.g. `validation_error`, `loading`, `success` — and submit nothing. `unset` runs the flow for real.",
+        "Host prop `preview-state` (operator preview): freeze the current step in a visual state — e.g. `validation_error`, `loading`, `success` — and submit nothing. `unset` runs the login for real.",
       table: { category: "Component", defaultValue: { summary: "unset" } },
     },
     branding: {
@@ -189,8 +220,8 @@ export const orchestratorBase = {
       },
       options: ["none", ...Object.keys(brandingPresets)],
       description:
-        "Backend-returned branding the mock overlays on every response (the component has no `branding` prop — it renders what the flow engine sends). `none` = no branding, so the component uses its design-system defaults (which ship both light and dark). Presets ending in a single side (`dark`, `light-only`) demonstrate the single-sided gating on `theme`.",
-      table: { category: "Flow engine", defaultValue: { summary: "centered" } },
+        "Backend-returned branding the mock overlays on every response (the component has no `branding` prop — it renders what the server sends). `none` = no branding, so the component uses its design-system defaults (which ship both light and dark). Presets ending in a single side (`dark`, `light-only`) demonstrate the single-sided gating on `theme`.",
+      table: { category: "Project", defaultValue: { summary: "centered" } },
     },
     sso: {
       control: {
@@ -199,29 +230,29 @@ export const orchestratorBase = {
       },
       options: ["off", "on"],
       description:
-        "Backend-returned identity providers on sign-in-capable steps, as `zitadel connection add` leaves them. `off` = the shipped default (none). `on` = every provider `@zitadel/components` ships a brand mark for (derived from `SHIPPED_BRAND_ICON_NAMES`) plus one without a mark to show the labelled-button fallback. Rendered as `<zl-sso-providers>`.",
-      table: { category: "Flow engine", defaultValue: { summary: "off" } },
+        "The project's identity providers, as `zitadel connection add` leaves them. `off` = a new project (none). `on` = every provider `@zitadel/components` ships a brand mark for (derived from `SHIPPED_BRAND_ICON_NAMES`) plus one without a mark to show the labelled-button fallback. Rendered as `<zl-sso-providers>`.",
+      table: { category: "Project", defaultValue: { summary: "off" } },
     },
     passkey: {
       control: "boolean",
       description:
-        "Backend-returned passkey offer: when on, the identifier step gains a `Sign in with a passkey` action (as a project with passkeys enabled sends). Choosing it advances the flow to the separate `passkey-login` step. Off is the shipped default.",
-      table: { category: "Flow engine", defaultValue: { summary: "false" } },
+        "Whether the project's user schema turns passkeys on: the first screen then offers `Sign in with a passkey`, which leads to a screen of its own. A new project has it on; it is off here to keep the other stories to one way in.",
+      table: { category: "Project", defaultValue: { summary: "false" } },
     },
   },
   beforeEach: ({ args }) => {
     mock.reset();
     clearBranding();
     if (args.branding !== "none") applyBranding(brandingPresets[args.branding]);
-    clearSsoProviders();
-    const providers = SSO_SETS[args.sso];
-    if (providers.length > 0) applySsoProviders(providers);
-    applyPasskey(args.passkey);
+    applySignInSettings({ providers: SSO_SETS[args.sso], passkey: args.passkey });
   },
-  render: ({ purpose, variant, theme, previewState }) =>
+  render: ({ purpose, steps, first, offerPasskey, variant, theme, previewState }) =>
     html`<zitadel-login
       variant=${variant}
       .purpose=${purpose}
+      .steps=${steps}
+      .first=${first}
+      .offerPasskey=${offerPasskey}
       theme=${theme}
       preview-state=${previewState}
     ></zitadel-login>`,
@@ -249,10 +280,9 @@ export async function submit(canvasElement: HTMLElement): Promise<void> {
 }
 
 /**
- * Click a named step action (e.g. `passkey`, `recover`) rather than the primary
+ * Click a named step action (e.g. `passkey`) rather than the primary
  * submit. The orchestrator renders each action as `<zl-button action="…">`; this
- * clicks its inner native button, the same path a visitor takes, so the mock
- * sees a real `SUBMIT` with that action.
+ * clicks its inner native button, the same path a visitor takes.
  */
 export async function clickAction(canvasElement: HTMLElement, action: string): Promise<void> {
   const login = canvasElement.querySelector("zitadel-login");

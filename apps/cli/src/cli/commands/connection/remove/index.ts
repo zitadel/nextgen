@@ -21,13 +21,11 @@ const NAME_PROVIDER_REFUSAL = {
 } as const satisfies Refusal;
 
 /**
- * `zitadel connection remove` — remove one provider from a schema
- * and from the login flows that run against it.
+ * `zitadel connection remove` — remove one provider from a schema.
  *
  * The connection file and its published credentials are kept, so adding the
  * provider again does not ask for them, and the server cannot delete a
- * connection yet anyway. The routes and steps `connection add` added
- * stay in the flows too. The result says what was kept and how to remove what
+ * connection yet anyway. The result says what was kept and how to remove what
  * can be removed today.
  */
 /**
@@ -62,8 +60,7 @@ export default class ConnectionRemove extends SignInMethodDisableCommand {
   /**
    * Says what removing the provider would change, without writing. The real
    * run is suggested exactly as the developer typed it, so it is one command
-   * away. When only a flow still offered the provider, the title says so,
-   * because the schema itself did not change.
+   * away.
    *
    * @param input - The flags and arguments of the run.
    * @returns The dry run's envelope.
@@ -81,9 +78,6 @@ export default class ConnectionRemove extends SignInMethodDisableCommand {
       return config.connections.disable(schema, provider, options);
     });
     const edited = change.after.schemas.get(schema.path) ?? schema;
-    const where = change.changedPaths.includes(schema.path)
-      ? schema.name
-      : `the login flows of ${schema.name}`;
     const data = {
       schema: schema.name,
       file: schema.path,
@@ -100,7 +94,7 @@ export default class ConnectionRemove extends SignInMethodDisableCommand {
       verb: "remove",
       topic: "provider",
       noun: provider,
-      clause: `from ${where}`,
+      clause: `from ${schema.name}`,
       next: real,
     });
 
@@ -128,9 +122,7 @@ export default class ConnectionRemove extends SignInMethodDisableCommand {
   }
 
   /**
-   * Remove the provider from the schema and its login flows, asking first when it is the last way to sign in.
-   * When only a flow still offered the provider, the result says so, because the
-   * schema itself did not change.
+   * Remove the provider from the schema, asking first when it is the last way to sign in.
    *
    * When nothing offers the connection any more, the result says how to remove
    * it: the file before the next deploy, and its variables once that deploy is
@@ -166,9 +158,6 @@ export default class ConnectionRemove extends SignInMethodDisableCommand {
     const change = confirmed.change;
 
     const edited = change.after.schemas.get(schema.path) ?? schema;
-    const where = change.changedPaths.includes(schema.path)
-      ? schema.name
-      : `the login flows of ${schema.name}`;
     const data = {
       schema: schema.name,
       file: schema.path,
@@ -204,7 +193,7 @@ export default class ConnectionRemove extends SignInMethodDisableCommand {
           ];
 
     const title = escapeControlCharacters(
-      change.changed ? `Removed ${provider} from ${where}` : unchanged,
+      change.changed ? `Removed ${provider} from ${schema.name}` : unchanged,
     );
 
     return {

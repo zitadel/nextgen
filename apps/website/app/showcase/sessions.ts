@@ -12,7 +12,7 @@ import type { Page, Screen, Session } from "./types";
 // (packages/components/src/orchestrator/locales/en.ts), with the fields the
 // recorded session's pages had: the sign-in the app serves, step by step to
 // signed in, the registration form before and after the schema change, and
-// the sign-in after the flow change, which the brand step themes.
+// the sign-in on one screen, which the brand step themes.
 const email = {
   label: "Email",
   type: "email",
@@ -48,29 +48,28 @@ const enterPassword: Screen = {
 
 const signInWithPassword: Screen = { ...signIn, fields: [email, password] };
 
-// The flow's last step; its action is the signed-in page's, back to the start.
+// The login's last step; its action is the signed-in page's, back to the start.
 const done: Screen = { title: "You're signed in", fields: [], action: "Sign out" };
 
-// The default login flow, identifier → password → done, at the URL the app's
+// The default sign-in, identifier → password → done, at the URL the app's
 // login page serves it.
 const login: Page = { url: "localhost:3000/login", screens: [signIn, enterPassword, done] };
 
 const registration: Page = { url: "localhost:3000/register", screens: [register] };
 
-// The login after the flow change, the identifier step asking for the
-// password too; the brand step themes it.
-export const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
+// The login with `steps="one"`, the identifier step asking for the password
+// too; the brand step themes it.
+export const oneScreenLogin: Page = { url: login.url, screens: [signInWithPassword, done] };
 
 // The showcase's steps, from zitadel/new-website's narrative redesign (its
-// homepage's terminalSection), recorded on 10 November 2026 with
-// @zitadel/cli 0.5.0: the first step is what that session's start printed;
-// the next two after the second its recorded diffs and command output, each
-// change committed before its dry run and each deploy's digest cut short. The
-// second, the files `project create` writes, follows the command's code
-// (apps/cli/src/cli/commands/project/create.ts) until a release ships it;
-// re-record it then. The pages beside them are the screens above, as that
-// session's app served them. Re-record rather than edit when the CLI changes
-// (AGENTS.md). The last step, the brand, is live (brand-row.tsx).
+// homepage's terminalSection), recorded on 24 December 2026 with the CLI and
+// the server of this repository: the first step is what that session's start
+// printed, the second the files `project create` wrote, the third the diff of
+// the user schema and the commands' output, the change committed before its
+// dry run. The fourth changes an option of the app's login, so nothing is
+// deployed. The pages beside them are the screens above, as the login serves
+// them. Re-record rather than edit when the CLI changes (AGENTS.md). The last
+// step, the brand, is live (brand-row.tsx).
 export const sessions: Session[] = [
   {
     label: "Start Zitadel",
@@ -85,7 +84,7 @@ export const sessions: Session[] = [
   {
     label: "Create the project",
     description:
-      "`project create` makes the project for your app's URL and writes its keys, your user model and your login flow as files. Your agent adds the login with the `zitadel-add-login` skill, and `npm run dev` serves it.",
+      "`project create` makes the project for your app's URL and writes its keys, your user model and your sign-in rules as files. Your agent adds the login with the `zitadel-add-login` skill, and `npm run dev` serves it.",
     scaffold: {
       root: appPath,
       command: projectCreateCommand,
@@ -97,7 +96,8 @@ export const sessions: Session[] = [
           note: "User model",
           highlight: true,
         },
-        { path: ".zitadel/flows/default-login.json", note: "Login flow", highlight: true },
+        { path: ".zitadel/policies/password.json", note: "Password rules" },
+        { path: ".zitadel/policies/sign_up.json", note: "Who may sign up" },
         { path: ".mcp.json", note: "Your agent's Zitadel MCP server" },
       ],
       rest: "+ .env.development.local, .zitadel/secret and the rest of .zitadel/",
@@ -107,28 +107,23 @@ export const sessions: Session[] = [
   {
     label: "Add a field",
     description:
-      "Add a property to the user schema, ask for it on the registration step, commit, do a dry run, deploy. The form shows it.",
+      "Add a property to the user schema, name it in what sign-up asks for, commit, do a dry run, deploy. The form shows it.",
     artifact: {
       files: [
         {
           path: ".zitadel/schemas/default-human-user.json",
           lines: [
-            { type: "context", text: '      "x-unique": "project"' },
-            { type: "added", text: "    }," },
+            { type: "context", text: '  "properties": {' },
             { type: "added", text: '    "company": {' },
             { type: "added", text: '      "type": "string",' },
             { type: "added", text: '      "description": "The user\'s company."' },
-            { type: "context", text: "    }" },
-          ],
-        },
-        {
-          path: ".zitadel/flows/default-login.json",
-          lines: [
-            { type: "context", text: '      "fields": [' },
-            { type: "removed", text: '        "email"' },
-            { type: "added", text: '        "email",' },
-            { type: "added", text: '        "company"' },
-            { type: "context", text: "      ]," },
+            { type: "added", text: "    }," },
+            { type: "context", text: '    "email": {' },
+            { type: "context", text: "…" },
+            { type: "removed", text: '  "x-identifier": "email"' },
+            { type: "added", text: '  "x-identifier": "email",' },
+            { type: "added", text: '  "x-sign-up": ["email", "company"]' },
+            { type: "context", text: "}" },
           ],
         },
       ],
@@ -140,7 +135,7 @@ export const sessions: Session[] = [
         {
           command: deployCommand,
           output:
-            "Deployed 3 resources\nRelease sha256:a2807ed6b3c4 is now live on http://localhost:3000.",
+            "Deployed 3 resources\nRelease sha256:c231b33076c3 is now live on http://localhost:3000.",
         },
       ],
     },
@@ -151,47 +146,32 @@ export const sessions: Session[] = [
     },
   },
   {
-    label: "Change the flow",
+    label: "Change the screens",
     description:
-      "Change what a step asks for and where it goes next, commit, do a dry run, deploy. The login follows.",
+      'Options of the login in your app choose its screens. `steps="one"` asks for the email and the password at once. There is nothing to deploy.',
     artifact: {
       // After the change the identifier step asks for the password too: its
-      // pill shows it, or the flow would look like it lost the password.
+      // pill shows it, or the login would look like it lost the password.
       graph: {
         before: ["identifier", "password", "done"],
         after: [{ name: "identifier", adds: "password" }, "done"],
       },
       files: [
         {
-          path: ".zitadel/flows/default-login.json",
+          path: "app/login/widget.tsx",
           lines: [
-            { type: "context", text: '      "fields": [' },
-            { type: "removed", text: '        "email"' },
-            { type: "added", text: '        "email",' },
-            { type: "added", text: '        "x-auth-methods#password"' },
-            { type: "context", text: "      ]," },
-            { type: "context", text: '      "name": "identifier",' },
-            { type: "context", text: '      "transitions": {' },
-            { type: "context", text: '        "submit": {' },
-            { type: "removed", text: '          "target": "password"' },
-            { type: "added", text: '          "target": "done"' },
-            { type: "context", text: "        }," },
+            { type: "context", text: "return (" },
+            { type: "context", text: "  <ZitadelLogin" },
+            { type: "context", text: "    project={project}" },
+            { type: "context", text: '    postSignInUrl="/"' },
+            { type: "added", text: '    steps="one"' },
+            { type: "context", text: "  />" },
+            { type: "context", text: ");" },
           ],
         },
       ],
-      commands: [
-        {
-          command: dryRunCommand,
-          output: "Would deploy 3 resources (dry run)",
-        },
-        {
-          command: deployCommand,
-          output:
-            "Deployed 3 resources\nRelease sha256:7166cbe0… is now live on http://localhost:3000.",
-        },
-      ],
     },
-    result: { ...loginAfterFlowChange, before: login.screens },
+    result: { ...oneScreenLogin, before: login.screens },
   },
 ];
 

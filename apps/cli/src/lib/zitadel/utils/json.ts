@@ -97,7 +97,7 @@ export function isJsonArray(value: JsonValue | undefined): value is JsonArray {
  *
  * @remarks
  * For raw bodies only: a part the contract does not keep, such as a user
- * schema's `type` and `required`, or a flow's steps while they are edited.
+ * schema's `type` and `required`.
  *
  * @param value - A JSON value, or nothing.
  * @returns The strings, or none when it is not a list.

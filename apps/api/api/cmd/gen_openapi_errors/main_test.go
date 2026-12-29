@@ -92,13 +92,13 @@ func TestRestoreMethodsFilesPutsBackWhatTheSnapshotRead(t *testing.T) {
 
 func TestUnlistedErrorNamesEveryResponseThatDoesNotAdmitACode(t *testing.T) {
 	err := unlistedError(map[string][]string{
-		"getFlowStep 429":      {"flow.rate_limited"},
+		"verifySignIn 429":     {"sign_in.rate_limited"},
 		"createDeployment 400": {"var.document_too_deep", "evt.invalid", "evt.invalid"},
 	})
 
 	want := "2 hand-written responses do not admit every error the server sends with their status:\n" +
 		"   createDeployment 400: evt.invalid, var.document_too_deep\n" +
-		"   getFlowStep 429: flow.rate_limited"
+		"   verifySignIn 429: sign_in.rate_limited"
 	if err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
@@ -116,8 +116,8 @@ func TestResponseStatusPrefersTheOperationsOwnStatus(t *testing.T) {
 	if got := responseStatus(statuses, "publishConnection", "conn.endpoints_partial"); got != 400 {
 		t.Errorf("publishConnection: got %d, want 400", got)
 	}
-	if got := responseStatus(statuses, "getFlowStep", "conn.endpoints_partial"); got != 500 {
-		t.Errorf("getFlowStep: got %d, want 500", got)
+	if got := responseStatus(statuses, "verifySignIn", "conn.endpoints_partial"); got != 500 {
+		t.Errorf("verifySignIn: got %d, want 500", got)
 	}
 }
 

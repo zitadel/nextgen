@@ -28,8 +28,8 @@ here. Paths below are from the repo root.
   `zitadel.test` that, like Vercel's, completes TLS only for its own name,
   routes by `Host` and overwrites `X-Forwarded-*`.
 - Docker fallback coverage opts in with `--runtime docker --image <tag>`.
-- Passkey coverage is required in CI and rides the `passkey-first` preset
-  lane, because the shipped `password-first` flow offers no passkey.
+- Passkey coverage is required in CI and rides the lane whose login offers a
+  passkey first (`--first passkey`).
   `JOURNEY_ENABLE_PASSKEY=0` is a local debugging escape hatch only.
 - Skip a spec that needs the mock OIDC provider when `JOURNEY_OIDC_MOCK_URL`
   is unset: lanes on `--runtime docker` or without a built mock start none.

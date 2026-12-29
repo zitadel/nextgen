@@ -47,7 +47,7 @@ function event(id: string, overrides: Record<string, unknown> = {}) {
     client_id: "",
     request_id: REQUEST_ID,
     session_id: null,
-    flow_id: null,
+    correlation_id: null,
     payload: {},
     metadata: {},
     ...overrides,
@@ -83,23 +83,23 @@ function isRequestRead(query: URLSearchParams): boolean {
   return query.get("order") === "asc" && query.has("request_id");
 }
 
-/** Whether a `GET /events` is the drawer's read of one login flow's events, oldest first. */
-function isFlowRead(query: URLSearchParams): boolean {
-  return query.get("order") === "asc" && query.has("flow_id") && !query.has("created_after");
+/** Whether a `GET /events` is the drawer's read of one chain's events, oldest first. */
+function isChainRead(query: URLSearchParams): boolean {
+  return query.get("order") === "asc" && query.has("correlation_id") && !query.has("created_after");
 }
 
 /**
  * `GET /events`, answering each of the list's calls with the next of `pages`;
- * records their queries. The drawer's read of a request's or a login flow's
+ * records their queries. The drawer's read of a request's or a chain's
  * events is answered apart, with none unless `serveRequestEvents` or
- * `serveFlowEvents` says otherwise, and is not recorded: it is not the list's.
+ * `serveChainEvents` says otherwise, and is not recorded: it is not the list's.
  */
 function serveEvents(...pages: { events: unknown[]; next_page_token?: string }[]) {
   const queries: URLSearchParams[] = [];
   server.use(
     http.get(EVENTS_URL, ({ request: call }) => {
       const query = scopedParams(call.url);
-      if (isRequestRead(query) || isFlowRead(query)) return HttpResponse.json({ events: [] });
+      if (isRequestRead(query) || isChainRead(query)) return HttpResponse.json({ events: [] });
       queries.push(query);
       const page = pages[Math.min(queries.length, pages.length) - 1];
       return HttpResponse.json(page);
@@ -122,13 +122,13 @@ function serveRequestEvents(events: unknown[], more = false) {
   return queries;
 }
 
-/** The drawer's read of one login flow's events: these, oldest first; records the queries. */
-function serveFlowEvents(events: unknown[], more = false) {
+/** The drawer's read of one chain's events: these, oldest first; records the queries. */
+function serveChainEvents(events: unknown[], more = false) {
   const queries: URLSearchParams[] = [];
   server.use(
     http.get(EVENTS_URL, ({ request: call }) => {
       const query = scopedParams(call.url);
-      if (!isFlowRead(query)) return undefined;
+      if (!isChainRead(query)) return undefined;
       queries.push(query);
       return HttpResponse.json({ events, next_page_token: more ? "more" : undefined });
     }),
@@ -526,8 +526,13 @@ describe("events", () => {
     expect(panel.getAllByText("12 ms")).toHaveLength(2);
   });
 
-  it("lists the whole login flow of a sign-in event in the drawer, in place of its one request", async () => {
-    const signIn = { flow_id: "flow_1", session_id: "sess_1", actor_id: null, actor_type: null };
+  it("lists the whole chain of a sign-in event in the drawer, in place of its one request", async () => {
+    const signIn = {
+      correlation_id: "corr_1",
+      session_id: "sess_1",
+      actor_id: null,
+      actor_type: null,
+    };
     const attempt = event("evt_attempt", {
       ...signIn,
       event_type: "auth.attempt.created",
@@ -545,7 +550,7 @@ describe("events", () => {
       request_id: "req_submit",
       payload: { check_id: "ch_1", check_type: "Password", auth_attempt_id: "att_1" },
     });
-    // The exchange is another request, by a service: only the flow ties it in.
+    // The exchange is another request, by a service: only the chain ties it in.
     const established = event("evt_session", {
       ...signIn,
       event_type: "session.established",
@@ -559,11 +564,11 @@ describe("events", () => {
     serveEvents({ events: [established, check, attempt] });
     serveEvent(attempt, check, established);
     const requestQueries = serveRequestEvents([attempt]);
-    const flowQueries = serveFlowEvents([attempt, check, established], true);
+    const chainQueries = serveChainEvents([attempt, check, established], true);
     await renderAt("/events/evt_attempt");
 
     const panel = await drawer();
-    // Headed by what the flow came to, as a trace by its outcome: told from
+    // Headed by what the sign-in came to, as a trace by its outcome: told from
     // the events the drawer holds, which are not all of them.
     const section = within(
       (await panel.findByRole("heading", { name: "Signed in with a password" })).closest(
@@ -573,10 +578,10 @@ describe("events", () => {
     expect(section.getByText("Signed in")).toBeInTheDocument();
     expect(section.getByText("user_admin")).toBeInTheDocument();
     expect(section.getByText("so far")).toBeInTheDocument();
-    // One range of the flow index, oldest first, and no read of the request.
-    expect(flowQueries[0]?.get("flow_id")).toBe("flow_1");
-    expect(flowQueries[0]?.get("order")).toBe("asc");
-    expect(flowQueries[0]?.has("category")).toBe(false);
+    // One range of the correlation index, oldest first, and no read of the request.
+    expect(chainQueries[0]?.get("correlation_id")).toBe("corr_1");
+    expect(chainQueries[0]?.get("order")).toBe("asc");
+    expect(chainQueries[0]?.has("category")).toBe(false);
     expect(requestQueries).toHaveLength(0);
     expect(panel.queryByRole("heading", { name: "This request" })).toBeNull();
 
@@ -593,12 +598,13 @@ describe("events", () => {
         .getByText("auth.attempt.created")
         .closest("[aria-current]"),
     ).not.toBeNull();
-    // More than the drawer holds: the list under the flow, in every view.
-    expect(
-      section.getByRole("link", { name: "List all of this login flow’s events" }),
-    ).toHaveAttribute("href", expect.stringContaining("flow=flow_1"));
+    // More than the drawer holds: the list under the chain, in every view.
+    expect(section.getByRole("link", { name: "List all of this chain’s events" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("chain=corr_1"),
+    );
 
-    // A later step of the flow opens in the drawer, under the same timeline.
+    // A later step of the chain opens in the drawer, under the same timeline.
     await userEvent.click(within(steps[2] as HTMLElement).getByRole("link"));
     expect(await panel.findByRole("heading", { name: "session.established" })).toBeVisible();
     expect(panel.getByRole("heading", { name: "Signed in with a password" })).toBeVisible();
@@ -1231,7 +1237,7 @@ describe("events filters", () => {
   it("sends every filter the URL carries, together, and clears them all at once", async () => {
     const queries = serveEvents({ events: [] });
     const router = await renderAt(
-      "/events?view=all&category=auth&since=7d&actor=user_admin&resource=user_gone&request=req_1&session=sess_1&flow=flow_1",
+      "/events?view=all&category=auth&since=7d&actor=user_admin&resource=user_gone&request=req_1&session=sess_1&chain=corr_1",
     );
 
     // Nothing matches, which is not the project having no events.
@@ -1242,7 +1248,7 @@ describe("events filters", () => {
     expect(queries[0]?.get("entity_id")).toBe("user_gone");
     expect(queries[0]?.get("request_id")).toBe("req_1");
     expect(queries[0]?.get("session_id")).toBe("sess_1");
-    expect(queries[0]?.get("flow_id")).toBe("flow_1");
+    expect(queries[0]?.get("correlation_id")).toBe("corr_1");
     expect(queries[0]?.has("created_after")).toBe(true);
     expectServed(queries[0]);
     // The search shows what the pasted values narrow the list to.
@@ -1251,12 +1257,12 @@ describe("events filters", () => {
       "resource:user_gone",
       "request:req_1",
       "session:sess_1",
-      "flow:flow_1",
+      "chain:corr_1",
     ]);
 
     await userEvent.click((await filters()).getByRole("button", { name: "Clear filters" }));
 
-    await waitFor(() => expect(queries.at(-1)?.has("flow_id")).toBe(false));
+    await waitFor(() => expect(queries.at(-1)?.has("correlation_id")).toBe(false));
     expect(queries.at(-1)?.has("actor_id")).toBe(false);
     expect(queries.at(-1)?.has("category")).toBe(false);
     expect(queries.at(-1)?.has("created_after")).toBe(false);
@@ -1274,7 +1280,7 @@ describe("events filters", () => {
 
     const menu = await openRowMenu("user.deleted");
     // The event, the minutes around it, then one item per value it carries;
-    // it has no login flow, application or device.
+    // it has no chain, application or device.
     expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "View event",
       "Events around this one",
@@ -1341,7 +1347,7 @@ describe("events search", () => {
     );
   });
 
-  it("follows a request, a session or a login flow from its ID", async () => {
+  it("follows a request, a session or a chain from its ID", async () => {
     const queries = serveEvents({ events: [event("evt_1")] });
     const router = await renderAt("/events");
     await screen.findByRole("link", { name: "user.deleted" });
@@ -1350,7 +1356,6 @@ describe("events search", () => {
       ["req_1", "request_id", "request"],
       ["corr_0af7651916cd43dd8448eb211c80319c", "correlation_id", "chain"],
       ["sess_1", "session_id", "session"],
-      ["flow_1", "flow_id", "flow"],
       // A chain whose ID has no shape of its own, named by its filter.
       ["chain:q7Z0bX2rT1aM4cV8nL5wYg", "correlation_id", "chain"],
     ] as const) {
@@ -1649,13 +1654,13 @@ describe("events sign-ins", () => {
   const SIGNED_IN = ["session.established"];
   const FAILED = ["auth.check.failed", "auth.sso.authorization.failed", "auth.sso.exchange.failed"];
 
-  /** An event of a login flow: no actor until it ends, and its flow and session. */
+  /** An event of a sign-in: no actor until it ends, and its chain and session. */
   function step(id: string, overrides: Record<string, unknown>) {
     return event(id, {
       category: "auth",
       actor_id: null,
       actor_type: null,
-      flow_id: "flow_1",
+      correlation_id: "corr_1",
       session_id: "sess_1",
       ...overrides,
     });
@@ -1678,7 +1683,7 @@ describe("events sign-ins", () => {
           event_type: "auth.check.failed",
           entity_type: "check",
           entity_id: "ch_1",
-          flow_id: "flow_2",
+          correlation_id: "corr_2",
           session_id: "sess_2",
           user_id: "user_bo",
           payload: { check_type: "Password" },
@@ -1689,7 +1694,7 @@ describe("events sign-ins", () => {
           category: "session",
           entity_type: "session",
           entity_id: "sess_3",
-          flow_id: null,
+          correlation_id: null,
           session_id: "sess_3",
           actor_type: "service",
           payload: {},
@@ -1775,16 +1780,16 @@ describe("events sign-ins", () => {
     expect(reads).toEqual(["user_admin"]);
   });
 
-  it("marks an authentication attempt whose flow never finished as abandoned, under no filter but the view", async () => {
+  it("marks an authentication attempt whose sign-in never finished as abandoned, under no filter but the view", async () => {
     const rows = [
-      // Its flow was handed off: not abandoned.
+      // Its attempt was handed off: not abandoned.
       step("evt_handed", { event_type: "auth.attempt.handed_off", entity_type: "auth_attempt" }),
       step("evt_started", { event_type: "auth.attempt.created", entity_type: "auth_attempt" }),
-      // Its flow never finished, and it is far older than an attempt lives.
+      // It never finished, and it is far older than an attempt lives.
       step("evt_left", {
         event_type: "auth.attempt.created",
         entity_type: "auth_attempt",
-        flow_id: "flow_2",
+        correlation_id: "corr_2",
         session_id: "sess_2",
       }),
     ];
@@ -1795,28 +1800,28 @@ describe("events sign-ins", () => {
     expect(within(left?.closest("tr") as HTMLElement).getByText("Abandoned")).toBeInTheDocument();
     expect(screen.getAllByText("Abandoned")).toHaveLength(1);
 
-    // A filter could hide what the flow went on to write: nothing is claimed.
+    // A filter could hide what the sign-in went on to write: nothing is claimed.
     await tick("Auth");
     await waitFor(() => expect(screen.queryByText("Abandoned")).not.toBeInTheDocument());
   });
 
-  it("marks the rows of the open event's login flow", async () => {
+  it("marks the rows of the open event's chain", async () => {
     const rows = [
       step("evt_other", {
         event_type: "auth.attempt.created",
         entity_type: "auth_attempt",
-        flow_id: "flow_2",
+        correlation_id: "corr_2",
       }),
       step("evt_check", { event_type: "auth.check.succeeded", entity_type: "check" }),
       step("evt_attempt", { event_type: "auth.attempt.created", entity_type: "auth_attempt" }),
     ];
     serveEvents({ events: rows });
     serveEvent(...rows);
-    serveFlowEvents([rows[2], rows[1]]);
+    serveChainEvents([rows[2], rows[1]]);
     await renderAt("/events/evt_check");
 
     await drawer();
-    const marked = await screen.findAllByText("Of the open event’s login flow");
+    const marked = await screen.findAllByText("Of the open event’s chain");
     expect(marked).toHaveLength(1);
     expect(
       within(marked[0]?.closest("tr") as HTMLElement).getByRole("link", {

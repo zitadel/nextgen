@@ -521,14 +521,12 @@ describe("ensureAuthenticated", () => {
       thrown(() => {
         return ensureAuthenticated(requestEvent("/reports", SIGNED_OUT), {
           accountName: "ada@example.com",
-          flowPurpose: "register",
-          teamId: "team-1",
+          purpose: "register",
         });
       }),
     ).toMatchObject({
       status: 303,
-      location:
-        "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
+      location: "/login?account_name=ada%40example.com&purpose=register&next=%2Freports",
     });
   });
 
@@ -645,7 +643,7 @@ describe("ensureUnauthenticated", () => {
   it("stays when the pageUrl option carries a pending sign-in", () => {
     expect(
       thrown(() => {
-        ensureUnauthenticated(requestEvent("/login", SIGNED_IN), { pageUrl: "/login?flow=abc" });
+        ensureUnauthenticated(requestEvent("/login", SIGNED_IN), { pageUrl: "/login?sign_in=abc" });
       }),
     ).toBeUndefined();
   });

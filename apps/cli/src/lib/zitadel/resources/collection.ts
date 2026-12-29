@@ -30,12 +30,11 @@ type HandleField = {
 const SAFE_HANDLE = /^[^/\\\0]+$/;
 
 /**
- * The handle field of each directory a release pins documents of: a schema's
- * `objectType` and a flow's `name`.
+ * The handle field of each directory `pull` writes the documents of: a
+ * schema's `objectType`.
  */
 const HANDLE_FIELDS: Readonly<Partial<Record<ConfigDirectory, HandleField>>> = {
   [CONFIG_DIRECTORIES.schemas]: { kind: "schema", key: "objectType" },
-  [CONFIG_DIRECTORIES.flows]: { kind: "flow", key: "name" },
 };
 
 /**

@@ -55,7 +55,7 @@ type RuntimeResolver struct {
 	v2Pool *DB
 	// ownOrigins are the deployment's console hosts, normalized. A project
 	// that does not list one is served the newest primary deployment when
-	// opening a flow.
+	// opening a sign-in.
 	ownOrigins []string
 	now        func() time.Time
 }
@@ -218,7 +218,7 @@ type matchedOrigin struct {
 // gateOpening is Gate for the request that opens an attempt, which also
 // opens an origin of the deployment's console where the project's origins
 // refuse it: the console previews a project's login from there with the
-// project's own flow. A project that admits that origin itself keeps its own
+// project's own settings. A project that admits that origin itself keeps its own
 // rules there, deployments and previews included. Only the opening takes
 // this exemption; every later step answers to Gate alone, so that origin can
 // show a project's first step but never sign anyone in.

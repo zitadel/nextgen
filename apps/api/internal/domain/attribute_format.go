@@ -24,7 +24,7 @@ func init() {
 // assertEmailFormat replaces the validator's `email` and `idn-email`, which
 // take whatever net/mail parses to an address: padding and angle brackets pass,
 // and would be stored as typed. Its `email` also refuses a non-ASCII domain,
-// which a real address may have and the sign-up flow has always let through.
+// which a real address may have and the sign-up has always let through.
 func assertEmailFormat(instance any, _ *types.ValidationState) error {
 	s, ok := instance.(string)
 	if !ok {
@@ -38,7 +38,7 @@ func assertEmailFormat(instance any, _ *types.ValidationState) error {
 }
 
 // AttributeFormatValid reports whether value satisfies the named format, by
-// the same rules as a user write, so a flow step cannot accept what
+// the same rules as a user write, so a sign-up cannot accept what
 // creating the user then refuses.
 func AttributeFormatValid(name, value string) bool {
 	document, err := json.Marshal(map[string]string{"format": name})

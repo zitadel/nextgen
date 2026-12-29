@@ -1,20 +1,16 @@
-import {
-  clearBranding,
-  PASSWORD_FIELD,
-  setupMockHandlers,
-  type MockHandle,
-} from "@zitadel/api-mock";
+import { setupMockHandlers, type MockHandle } from "@zitadel/api-mock";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import "./zitadel-login.js";
+import { PASSWORD_FIELD } from "./sign-in-driver.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
 
 /**
  * What `<zitadel-login>` shows around the step itself: the account a step
  * signs in to and the way to change it, and progress on the one control
- * that was used. Driven by the shared mock flow.
+ * that was used.
  */
 const API_BASE = "https://account.test.invalid";
 
@@ -33,7 +29,6 @@ beforeEach(() => {
   mock = setupMockHandlers();
   mock.reset();
   server.resetHandlers(...mock.handlers);
-  clearBranding();
 });
 
 afterEach(() => {
@@ -85,13 +80,6 @@ async function mount(host: HTMLElement): Promise<ZitadelLogin> {
   return element;
 }
 
-/** The submit actions the element sent, in order. */
-function submittedActions(): string[] {
-  return mock
-    .getCaptured()
-    .flatMap((request) => (request.kind === "submitFlowStep" ? [request.body.action] : []));
-}
-
 describe("<zitadel-login> around the step", () => {
   let host: HTMLDivElement;
 
@@ -121,8 +109,6 @@ describe("<zitadel-login> around the step", () => {
       });
       await waitFor(() => query(element, 'zl-field[name="email"]'));
       type(element, "email", "alice@acme.com");
-      type(element, "given_name", "Alice");
-      type(element, "family_name", "Acme");
       submit(element);
 
       const account = await waitFor(() => query(element, '[data-testid="zitadel-account"]'));
@@ -141,7 +127,6 @@ describe("<zitadel-login> around the step", () => {
       account.shadowRoot?.querySelector("a")?.click();
 
       await waitFor(() => query(element, 'zl-field[name="email"]'));
-      expect(submittedActions()).toEqual(["submit", "back"]);
       expect(query(element, '[data-testid="zitadel-account"]')).toBeNull();
     });
 
@@ -207,6 +192,9 @@ describe("<zitadel-login> around the step", () => {
     it("shows on the primary button when it submitted", async () => {
       const element = await mount(host);
       type(element, "email", "alice@acme.com");
+      submit(element);
+      await waitFor(() => query(element, `zl-field[name="${PASSWORD_FIELD}"]`));
+      type(element, PASSWORD_FIELD, "hunter2");
 
       submit(element);
       await element.updateComplete;

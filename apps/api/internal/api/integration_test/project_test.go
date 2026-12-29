@@ -4,7 +4,6 @@ package integration_test
 
 import (
 	"cmp"
-	"context"
 	"strings"
 	"testing"
 	"time"
@@ -16,111 +15,12 @@ import (
 	"github.com/zitadel/passwap/bcrypt"
 	api "go.zitadel.com/zitadel/v5/api"
 
-	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/domain/domaintest"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
-
-// actionNames returns the names of the given step actions in order, useful
-// for assert.Contains checks now that Actions is an ordered slice.
-func actionNames(actions []domain.FlowStepAction) []string {
-	names := make([]string, len(actions))
-	for i, a := range actions {
-		names[i] = a.Name
-	}
-	return names
-}
-
-// stubFlowService satisfies [service.FlowService] while doing nothing.
-type stubFlowService struct{}
-
-func (stubFlowService) Resolve(_ context.Context, _ service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
-	return nil, nil
-}
-
-func (stubFlowService) AdmitAuthRequest(_ context.Context, _ service.AdmitAuthRequestInput) (*service.AdmittedAuthRequest, error) {
-	return nil, nil
-}
-
-func (stubFlowService) Start(_ context.Context, _ service.StartFlowRequest) (flowengine.StepResult, error) {
-	return flowengine.StepResult{}, nil
-}
-
-func (stubFlowService) Submit(_ context.Context, _ service.SubmitFlowRequest) (flowengine.StepResult, error) {
-	return flowengine.StepResult{}, nil
-}
-
-func (stubFlowService) GetStep(_ context.Context, _ service.GetFlowStepRequest) (flowengine.StepResult, error) {
-	return flowengine.StepResult{}, nil
-}
-
-// stubAuthAttemptService satisfies [service.AuthAttemptService] while doing nothing.
-type stubAuthAttemptService struct{}
-
-// Create implements [service.AuthAttemptService].
-func (s *stubAuthAttemptService) Create(ctx context.Context, input service.CreateAuthAttemptInput) (*domain.AuthAttempt, error) {
-	return nil, nil
-}
-
-// CheckRequirements implements [service.AuthAttemptService].
-func (s *stubAuthAttemptService) CheckRequirements(context.Context, *domain.AuthAttempt, bool) error {
-	return nil
-}
-
-// ListCompletingMethods implements [service.AuthAttemptService].
-func (s *stubAuthAttemptService) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
-	return nil, nil
-}
-
-// GetByID implements [service.AuthAttemptService].
-func (s *stubAuthAttemptService) GetByID(ctx context.Context, projectID string, attemptID string) (*domain.AuthAttempt, error) {
-	return nil, nil
-}
-
-// Handoff implements [service.AuthAttemptService].
-func (s *stubAuthAttemptService) Handoff(ctx context.Context, input service.HandoffInput) (*domain.AuthAttempt, error) {
-	return nil, nil
-}
-
-// IssueChallenge implements [service.AuthAttemptService].
-func (s *stubAuthAttemptService) IssueChallenge(ctx context.Context, input service.IssueChallengeInput) (*domain.AuthAttempt, error) {
-	return nil, nil
-}
-
-func (s *stubAuthAttemptService) IssueSSOState(ctx context.Context, input service.IssueSSOStateInput) (*domain.SSOState, error) {
-	return nil, nil
-}
-
-func (s *stubAuthAttemptService) ConsumeSSOState(ctx context.Context, projectID, state, bindingNonce string) (*domain.SSOCallbackCheck, error) {
-	return nil, nil
-}
-
-func (s *stubAuthAttemptService) SetSSOCallbackResult(ctx context.Context, projectID string, check *domain.SSOCallbackCheck, result *domain.SSOCallbackResult, eventType domain.EventType) error {
-	return nil
-}
-
-// VerifyProof implements [service.AuthAttemptService].
-func (s *stubAuthAttemptService) VerifyProof(ctx context.Context, input service.VerifyProofInput) (*domain.AuthAttempt, error) {
-	return nil, nil
-}
-
-func (s *stubAuthAttemptService) RegisterCreatedUser(ctx context.Context, projectID, attemptID, userID string) error {
-	return nil
-}
-
-func (s *stubAuthAttemptService) BeginPasskeyEnrollment(context.Context, service.BeginPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {
-	return nil, nil
-}
-
-func (s *stubAuthAttemptService) FinishPasskeyEnrollment(context.Context, service.FinishPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
-	return nil, nil
-}
-
-var _ service.AuthAttemptService = (*stubAuthAttemptService)(nil)
 
 func TestCreateProject(t *testing.T) {
 	t.Parallel()
@@ -170,106 +70,32 @@ func TestCreateProject(t *testing.T) {
 	}
 }
 
-func TestCreateProjectProvisionsDefaultLoginFlow(t *testing.T) {
-	t.Parallel()
-
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-	require.NoError(t, err)
-
-	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-	schema, err := harness.EnsureSchemaStore(t).GetJSONSchemaByID(
-		t.Context(),
-		project.ID,
-		schemaURL,
-	)
-	require.NoError(t, err)
-	assert.Equal(t, schemaURL, schema.URL)
-
-	listed, err := harness.EnsureServiceDB(t).Statements().ListFlowDefinitions(
-		service.WithAuthzListUnrestricted(t.Context()),
-		&database.ListOptions[domain.FlowDefinitionField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), project.ID),
-				database.Equal(database.Col(domain.FlowDefinitionFieldName), "default-login"),
-			),
-		},
-		service.FlowDefinitionQueryOptions{},
-	)
-	require.NoError(t, err)
-	require.NotNil(t, listed)
-	require.Len(t, listed.Items, 1)
-
-	flowDef := listed.Items[0]
-	require.NotNil(t, schema.ObjectType)
-	assert.Equal(t, *schema.ObjectType, flowDef.UserSchema, "the flow names the schema by objectType")
-	assert.Equal(t, "identifier", flowDef.Purposes[domain.FlowDefinitionPurposeLogin])
-	assert.Equal(t, "register", flowDef.Purposes[domain.FlowDefinitionPurposeRegister])
-
-	// The shipped default offers no passkey: the preset does.
-	identifierStep, ok := flowDef.FindStep("identifier")
-	require.True(t, ok)
-	assert.NotContains(t, actionNames(identifierStep.Actions), flowengine.ActionPasskey)
-
-	passwordStep, ok := flowDef.FindStep("password")
-	require.True(t, ok)
-	assert.Equal(t, []domain.Field{"x-auth-methods#password"}, passwordStep.Fields)
-	assert.NotContains(t, actionNames(passwordStep.Actions), flowengine.ActionPasskey)
-
-	registerStep, ok := flowDef.FindStep("register")
-	require.True(t, ok)
-	assert.Equal(t, []domain.Field{"email"}, registerStep.Fields)
-	assert.NotContains(t, actionNames(registerStep.Actions), flowengine.ActionPasskeyRegister)
-
-	registerPasswordStep, ok := flowDef.FindStep("register-password")
-	require.True(t, ok)
-	assert.Equal(t, []domain.Field{"x-auth-methods#password"}, registerPasswordStep.Fields)
-	require.NotNil(t, registerPasswordStep.OnSuccess)
-	assert.Equal(t, domain.FlowOnSuccessCreateUser, *registerPasswordStep.OnSuccess)
-	// Registration completes directly — no passkey upsell step; passkey
-	// registration is offered up front on the register step instead.
-	assert.Equal(t, "done", registerPasswordStep.Transitions[flowengine.ActionSubmit].Target)
-
-	_, ok = flowDef.FindStep("passkey-upsell")
-	assert.False(t, ok)
-}
-
-func TestCreateProjectSkipsDefaultLoginFlow(t *testing.T) {
+func TestCreateProjectSeedsTheDefaultUserSchema(t *testing.T) {
 	t.Parallel()
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
+	for name, seed := range map[string]api.OptBool{"by default": {}, "asked to": api.NewOptBool(true), "asked not to": api.NewOptBool(false)} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			resp, err := client.CreateProject(t.Context(), &api.CreateProjectRequest{
+				Name:         helpers.ProjectName(),
+				Origins:      make([]api.ProjectOrigin, 0),
+				SeedDefaults: seed,
+			})
+			require.NoError(t, err)
+			require.IsType(t, &api.CreateProjectResponse{}, resp, helpers.MustMarshal(t, resp))
+			projectID := resp.(*api.CreateProjectResponse).ID
+			harness.CleanupProject(t, projectID)
 
-	resp, err := client.CreateProject(t.Context(), &api.CreateProjectRequest{
-		Name:         helpers.ProjectName(),
-		Origins:      make([]api.ProjectOrigin, 0),
-		SeedDefaults: api.NewOptBool(false),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.CreateProjectResponse{}, resp, helpers.MustMarshal(t, resp))
-	projectID := resp.(*api.CreateProjectResponse).ID
-	harness.CleanupProject(t, projectID)
-
-	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-	_, err = harness.EnsureSchemaStore(t).GetJSONSchemaByID(
-		t.Context(),
-		projectID,
-		schemaURL,
-	)
-	require.Error(t, err)
-
-	listed, err := harness.EnsureServiceDB(t).Statements().ListFlowDefinitions(
-		service.WithAuthzListUnrestricted(t.Context()),
-		&database.ListOptions[domain.FlowDefinitionField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), projectID),
-				database.Equal(database.Col(domain.FlowDefinitionFieldName), "default-login"),
-			),
-		},
-		service.FlowDefinitionQueryOptions{},
-	)
-	require.NoError(t, err)
-	if listed != nil {
-		assert.Empty(t, listed.Items)
+			schema, err := harness.EnsureSchemaStore(t).GetJSONSchemaByID(t.Context(), projectID, defaultSchemaURL())
+			if !seed.Or(true) {
+				require.ErrorAs(t, err, new(*database.NoRowFoundError))
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, defaultSchemaURL(), schema.URL)
+		})
 	}
 }
 
@@ -875,12 +701,4 @@ func assertProjectResponse(t *testing.T, want, got any) {
 	default:
 		assert.Fail(t, "unexpected response type", helpers.MustMarshal(t, got))
 	}
-}
-
-func (s *stubAuthAttemptService) BeginMyPasskeyEnrollment(context.Context, service.BeginMyPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {
-	return nil, nil
-}
-
-func (s *stubAuthAttemptService) FinishMyPasskeyEnrollment(context.Context, service.FinishMyPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
-	return nil, nil
 }

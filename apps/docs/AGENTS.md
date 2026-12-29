@@ -170,7 +170,7 @@ Fumadocs stories (`components/examples/`).
 - A `*.story.tsx` runs on the server: import only components and types from a
   client module, never a value (hence `flat-look.ts`).
 - Run `<zitadel-login>` over the mock (`mock.ts`), never a server, and at most
-  once per page: every login on a page walks the same mock flow.
+  once per page: every login on a page talks to the same mock.
 - Never widen the mock's worker's scope beyond `/docs/`: on the cloud's host
   it would answer for the console.
 - Keep the mock's request guard in `mock.ts`: only same-origin

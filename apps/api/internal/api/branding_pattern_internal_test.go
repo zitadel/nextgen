@@ -107,7 +107,7 @@ func TestBrandingFontFamilyPatternRejectsInjection(t *testing.T) {
 // The branding URL fields are `format: uri`, which makes ogen decode them with
 // url.ParseRequestURI and drop their patterns, so the server never applies the
 // pattern. The CLI and the generated clients do, and `deploy` writes schemas and
-// flows before branding, so a URL that passes the pattern but not the parser
+// policies before branding, so a URL that passes the pattern but not the parser
 // fails the deploy halfway. This pins the direction that matters: the pattern
 // must never accept what the server's parser refuses. The pattern may be
 // stricter (an empty port, a port above 65535), which only costs a dry run.
@@ -173,7 +173,7 @@ func marshalBrandingURLBody(value any) []byte {
 // text every generated client and the CLI compile.
 func brandingURLSpecPattern(t *testing.T, file, field string) string {
 	t.Helper()
-	raw, err := os.ReadFile("../../api/openapi/components/flows/" + file)
+	raw, err := os.ReadFile("../../api/openapi/components/branding/" + file)
 	require.NoError(t, err)
 	var doc struct {
 		Properties map[string]struct {

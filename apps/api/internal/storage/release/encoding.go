@@ -21,6 +21,11 @@ type pointer struct {
 	RevisionID string `json:"revision_id"`
 }
 
+// retiredKind is the login flow a release pinned before the sign-in went by the
+// project's settings alone. Nothing reads one any more, but the releases that
+// were live then stay live.
+const retiredKind = "flow_definition"
+
 // metadata is the structure stored inside the metadata column: who assembled
 // the release, from what commit, and why.
 //
@@ -86,17 +91,20 @@ func ToDomain(row Row) (*domain.Release, error) {
 		}
 	}
 
-	pointers := make([]domain.ReleasePointer, len(encodedPointers))
-	for i, p := range encodedPointers {
+	pointers := make([]domain.ReleasePointer, 0, len(encodedPointers))
+	for _, p := range encodedPointers {
+		if p.Kind == retiredKind {
+			continue
+		}
 		kind, err := domain.ReleasePointerKindString(p.Kind)
 		if err != nil {
 			return nil, fmt.Errorf("release %q pins an unknown kind %q: %w", row.ID, p.Kind, err)
 		}
-		pointers[i] = domain.ReleasePointer{
+		pointers = append(pointers, domain.ReleasePointer{
 			Kind:       kind,
 			Handle:     p.Handle,
 			RevisionID: p.RevisionID,
-		}
+		})
 	}
 
 	var encodedMetadata metadata

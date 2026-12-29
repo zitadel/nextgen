@@ -20,7 +20,6 @@ import { QuestionError, type QuestionReason } from "@/lib/ui/errors";
 import { WizardDefinitionError } from "@/lib/wizard";
 import {
   BrokenFilesError,
-  BrokenFlowsError,
   ConfigError,
   ConflictError,
   InvalidHandleError,
@@ -246,38 +245,35 @@ describe("backend", () => {
                 message:
                   'schema designation invalid: "x-display" names unknown property "nickname"',
               },
-              { kind: "flow", handle: "default-login", message: "step is broken" },
+              { kind: "policy", handle: "password", message: "min_length is too large" },
             ],
           },
         });
 
         expect(error).toMatchObject({
-          hint: 'schema human-user: schema designation invalid: "x-display" names unknown property "nickname"; flow default-login: step is broken.',
+          hint: 'schema human-user: schema designation invalid: "x-display" names unknown property "nickname"; policy password: min_length is too large.',
         });
       });
 
-      it("appends a flow's reason from the resource's own details", () => {
+      it("appends a resource's reason from its own details", () => {
         const error = rejected({
           code: "rel.invalid",
           message: "release: invalid",
           details: {
             resources: [
               {
-                code: "flowdef.invalid",
-                kind: "flow",
-                handle: "default-login",
-                message: "flow definition: invalid",
-                details: {
-                  details:
-                    'step "register-password": on_success create_user requires "identifier" to be collected upstream',
-                },
+                code: "sch.invalid_request",
+                kind: "schema",
+                handle: "human-user",
+                message: "schema: invalid",
+                details: { details: '"x-sign-up" names unknown property "nickname"' },
               },
             ],
           },
         });
 
         expect(error).toMatchObject({
-          hint: 'flow default-login: flow definition: invalid: step "register-password": on_success create_user requires "identifier" to be collected upstream.',
+          hint: 'schema human-user: schema: invalid: "x-sign-up" names unknown property "nickname".',
         });
       });
 
@@ -824,7 +820,7 @@ describe("publish", () => {
       {
         name: "a refusal of a file, which names the files to fix",
         error: refusal("publish-validation-failed", {
-          issues: [{ rule: "flow/broken", path: "login.json", message: "is broken" }],
+          issues: [{ rule: "contract/schema", path: "user.json", message: "is broken" }],
         }),
         expected: {
           hint: "Fix the files named above and rerun; no changes were made.",
@@ -1011,19 +1007,6 @@ describe("sign-in", () => {
   });
 });
 
-describe("sync", () => {
-  describe("WORDINGS", () => {
-    it.each([
-      {
-        reason: "sync-state-unreadable" as const,
-        hint: "The file records which platform resource each local file was synced as. Fix or remove it, then run this command again.",
-      },
-    ])("advises on $reason", ({ reason, hint }) => {
-      expect(WORDINGS[reason]).toEqual({ hint });
-    });
-  });
-});
-
 describe("ttl", () => {
   describe("WORDINGS", () => {
     it.each([
@@ -1102,11 +1085,15 @@ describe("zitadel", () => {
     },
     {
       reason: "file-blocked",
-      error: new ConfigError(".zitadel/flows/sso.json cannot be written (ENOTDIR)", {
+      error: new ConfigError(".zitadel/schemas/user.json cannot be written (ENOTDIR)", {
         reason: "file-blocked",
-        details: { file: ".zitadel/flows/sso.json", code: "ENOTDIR", blocker: ".zitadel/flows" },
+        details: {
+          file: ".zitadel/schemas/user.json",
+          code: "ENOTDIR",
+          blocker: ".zitadel/schemas",
+        },
       }),
-      hint: "Remove .zitadel/flows, which is a file where a directory is needed, then run the command again.",
+      hint: "Remove .zitadel/schemas, which is a file where a directory is needed, then run the command again.",
     },
     {
       reason: "file-exists",
@@ -1119,47 +1106,9 @@ describe("zitadel", () => {
       hint: "Check that the file is readable, then run the command again.",
     },
     {
-      reason: "flows-broken",
-      error: new BrokenFlowsError({
-        kind: "broken",
-        file: ".zitadel/flows/login.json",
-        heading: "A login flow is broken:",
-        issues: [],
-      }),
-      hint: "Fix the steps named above, then run the command again.",
-    },
-    {
-      reason: "flows-unchecked",
-      error: new BrokenFlowsError({
-        kind: "broken",
-        unchecked: true,
-        file: ".zitadel/flows/login.json",
-        heading: "A login flow cannot be checked:",
-        issues: [],
-      }),
-      hint: "Fix those errors first (`zitadel deploy --dry-run` reports them too), then run the command again.",
-    },
-    {
       reason: "invalid-handle",
       error: new InvalidHandleError("../escape"),
       hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",
-    },
-    {
-      reason: "password-in-use",
-      error: new BrokenFlowsError({
-        kind: "method-in-use",
-        method: "password",
-        file: ".zitadel/flows/login.json",
-        heading: "Disabling password would break a login flow:",
-        issues: [],
-        uses: [],
-      }),
-      hint: "Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. `zitadel deploy --dry-run` checks the edited flow; then run the command again.",
-    },
-    {
-      reason: "no-flow-for-schema",
-      error: new ConfigError("no flow for schema", { reason: "no-flow-for-schema" }),
-      hint: "The provider is offered by a flow, and none of the files under .zitadel/flows/ names this schema. Check that the flow's user_schema names the schema's objectType.",
     },
     {
       reason: "no-provider",
@@ -1182,7 +1131,7 @@ describe("zitadel", () => {
     {
       reason: "nothing-to-deploy",
       error: new ConfigError("nothing to deploy", { reason: "nothing-to-deploy" }),
-      hint: "Add a schema, flow, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel project create` to start from a default configuration.",
+      hint: "Add a schema, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel project create` to start from a default configuration.",
     },
     {
       reason: "outside-config",
@@ -1250,7 +1199,7 @@ describe("zitadel", () => {
     {
       reason: "slug-taken",
       error: new ConfigError("slug is taken", { reason: "slug-taken" }),
-      hint: "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
+      hint: "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. Choose another slug for this connection, then move the schemas that name the old one to it.",
     },
     {
       reason: "slug-taken-by-file",
@@ -1266,31 +1215,7 @@ describe("zitadel", () => {
     {
       reason: "slug-taken-elsewhere",
       error: new ConfigError("slug is taken elsewhere", { reason: "slug-taken-elsewhere" }),
-      hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas and flows that name it, then run the command again.",
-    },
-    {
-      reason: "sso-action-collision",
-      error: new ConfigError("action collides with an outcome", {
-        reason: "sso-action-collision",
-        details: { step: "select", action: "sso" },
-      }),
-      hint: 'Rename the action "sso" on step "select" (and its transition), then run connection add again.',
-    },
-    {
-      reason: "sso-lossy-rename",
-      error: new ConfigError("rename would lose purpose", {
-        reason: "sso-lossy-rename",
-        details: { step: "select", transition: "next" },
-      }),
-      hint: 'Remove purpose and action from the transition "next" on step "select", then run connection add again.',
-    },
-    {
-      reason: "sso-rename-to-action",
-      error: new ConfigError("transition renamed to an action", {
-        reason: "sso-rename-to-action",
-        details: { step: "select", action: "sso" },
-      }),
-      hint: 'Rename the action "sso" on step "select" (and its transition), then run connection add again.',
+      hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas that name it, then run the command again.",
     },
     {
       reason: "uneditable-region",
@@ -1311,12 +1236,6 @@ describe("zitadel", () => {
     },
   ];
 
-  function errorOf(reason: string): unknown {
-    return rows.find((row) => {
-      return row.reason === reason;
-    })?.error;
-  }
-
   describe("the CLI's advice on each Zitadel configuration reason", () => {
     it.each(rows)("words the $reason reason with its hint", ({ error, hint }) => {
       expect(wordedError(error, "/work")).toMatchObject({ hint });
@@ -1330,21 +1249,6 @@ describe("zitadel", () => {
       expect(advised).not.toContainEqual(
         expect.objectContaining({ hint: expect.stringMatching(/\{[\w-]+\}/) }),
       );
-    });
-
-    it.each(["flows-unchecked", "password-in-use"])(
-      "suggests the dry-run deploy for %s",
-      (reason) => {
-        expect(wordedError(errorOf(reason), "/work")).toMatchObject({
-          nextCommands: [{ id: "deploy", flags: { dryRun: true } }],
-        });
-      },
-    );
-
-    it("suggests no command for flows-broken", () => {
-      expect(wordedError(errorOf("flows-broken"), "/work")).toMatchObject({
-        nextCommands: undefined,
-      });
     });
 
     it("gives no hint for a reason whose wording is empty", () => {

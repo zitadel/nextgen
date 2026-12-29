@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import {
   expect,
-  flowAction,
-  flowField,
+  loginAction,
+  loginField,
   loginWithPassword,
   sessionCookieName,
   test,
@@ -34,19 +34,18 @@ test("rejected password creates no app session; a corrected password signs in as
 }) => {
   const user = await seed.user();
   await page.goto("/login");
-  // The real two-step flow (identifier -> password), driven by the
-  // `default-login` flow definition the kit bootstrapped on the instance.
+  // The real two screens (identifier -> password).
   await loginWithPassword(page, { ...user, password: `${user.password}-incorrect` });
   await expect(page.locator("zitadel-login").getByRole("alert")).toBeVisible();
-  await expect(flowField(page, "password")).toBeVisible();
+  await expect(loginField(page, "password")).toBeVisible();
   const cookieName = sessionCookieName(zitadel.handle.projectId, page.url());
   expect((await page.context().cookies()).some((cookie) => cookie.name === cookieName)).toBe(false);
   const protectedPage = await page.request.get("/admin", { maxRedirects: 0 });
   expect([302, 303, 307, 308]).toContain(protectedPage.status());
   expect(new URL(protectedPage.headers().location!, page.url()).pathname).toBe("/login");
 
-  await flowField(page, "password").fill(user.password);
-  await flowAction(page, "submit").click();
+  await loginField(page, "password").fill(user.password);
+  await loginAction(page, "submit").click();
   await page.waitForURL("**/admin", { timeout: 20_000 });
   await expectAuthenticatedAs(page, user, zitadel.handle.projectId);
 });

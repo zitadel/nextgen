@@ -1,6 +1,6 @@
 import { API_PREFIX } from "@zitadel/api/runtime/base-url";
 
-import { FLOW_COLLECTIONS, SIGN_IN_PREFIX } from "./contract";
+import { SIGN_IN_OPERATIONS, SIGN_IN_PREFIX } from "./contract";
 import { passProtection, zitadelServer } from "./zitadel";
 
 /** A BotID verdict, as `checkBotId()` answers it. */
@@ -9,32 +9,27 @@ export interface BotVerdict {
   isVerifiedBot: boolean;
 }
 
-/**
- * Each of `FLOW_COLLECTIONS` as a pattern of the two writes on it: the
- * collection, or one flow's id then `submit`. A `*` stands for one segment.
- */
-const FLOW_WRITE_PATHS = FLOW_COLLECTIONS.map(
-  (collection) => new RegExp(`^${collection.replaceAll("*", "[^/]+")}(?:/[^/]+/submit)?$`),
+/** `SIGN_IN_OPERATIONS` as patterns: a `*` stands for one segment. */
+const SIGN_IN_PATHS = SIGN_IN_OPERATIONS.map(
+  (operation) => new RegExp(`^${operation.replaceAll("*", "[^/]+")}$`),
 );
 
 /**
- * The widget's two calls that start or advance a sign-in or sign-up: what a
- * bot would script, with or without the API prefix, on the platform's flows
- * or a project's (`FLOW_COLLECTIONS`). Everything else under the prefix
- * (sessions, CSRF, a flow's state, the flow definitions) passes unchecked.
+ * Whether the call is one of `SIGN_IN_OPERATIONS`, with or without the API
+ * prefix. Everything else under the prefix (sessions, CSRF) passes unchecked.
  */
-export function isFlowWrite(method: string, path: string): boolean {
+export function isSignInCall(method: string, path: string): boolean {
   if (method !== "POST") return false;
   const operation = path.startsWith(`${API_PREFIX}/`) ? path.slice(API_PREFIX.length) : path;
-  return FLOW_WRITE_PATHS.some((write) => write.test(operation));
+  return SIGN_IN_PATHS.some((call) => call.test(operation));
 }
 
 /**
  * A path as the widget spells it: segments of unreserved characters, none
  * empty, no trailing slash. Every path of the API fits, ids included. The
- * server routes the path it decodes, so `/platform/%66lows` is its
- * `/platform/flows`; any other spelling is refused before `isFlowWrite` reads
- * it, never guessed at.
+ * server routes the path it decodes, so `/platform/%73ign_ins` is its
+ * `/platform/sign_ins`; any other spelling is refused before `isSignInCall`
+ * reads it, never guessed at.
  */
 const PLAIN_PATH = /^(\/[A-Za-z0-9._~-]+)+$/;
 
@@ -70,7 +65,7 @@ const HOP_HEADERS = [
 /**
  * One of the sign-in widget's calls, forwarded to the Zitadel server
  * (`zitadelServer`) with its cookies, `Origin` and body (root ADR 084 §5),
- * after BotID's check for a flow write. The server sees the request the widget
+ * after BotID's check for a call that signs somebody in or up. The server sees the request the widget
  * made, so the session cookie it sets reaches the browser unchanged.
  *
  * A bad verdict is refused until the server reads ADR 019's risk signal;
@@ -90,7 +85,7 @@ export async function forwardSignIn(
       { status: 404 },
     );
   }
-  if (isFlowWrite(request.method, path)) {
+  if (isSignInCall(request.method, path)) {
     const { isBot, isVerifiedBot } = await verdict();
     if (isBot && !isVerifiedBot) {
       // The server's own error envelope (root ADR 030), so the widget shows it

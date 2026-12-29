@@ -3,8 +3,16 @@ package service
 import (
 	"encoding/json"
 
+	"github.com/ianlancetaylor/jsonschema"
+
 	"github.com/zitadel/nextgen/internal/domain"
 )
+
+// BuiltinSchemaProvider holds the schemas the server ships.
+type BuiltinSchemaProvider interface {
+	GetBuiltinSchema(uri string) (*jsonschema.Schema, error)
+	LatestSchemaURI(kind domain.KnownSchemaKind) (string, error)
+}
 
 // validateBuiltinSchema checks document against the newest built-in schema of
 // kind and returns it decoded.

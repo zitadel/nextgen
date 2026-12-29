@@ -10,18 +10,20 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
 // The attempt operations take the project secret, and know no attempt that a
-// login flow opened: the flow completes that one itself.
+// sign-in call opened: those calls hold it to the browser that started it, and
+// complete it themselves.
 func TestAuthAttemptOperations(t *testing.T) {
 	t.Parallel()
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
 	attempt, err := harness.EnsureAuthAttemptService(t).Create(t.Context(), service.CreateAuthAttemptInput{
 		ProjectID: project.ID,
-		FlowID:    "flow_" + helpers.RandString(8),
+		SignIn:    &domain.AttemptSignIn{},
 	})
 	require.NoError(t, err)
 	publishable, err := harness.EnsureTokenService(t).GenerateJWE(t.Context(), project.PreviewToken())

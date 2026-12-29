@@ -8,7 +8,7 @@ package database
 //
 // It exists for predicates that reach another table and take a parameter —
 // "this session's user is owned by team X" — which the fixed value-after-column
-// shape of [CompareFilter] and [ArrayContainsFilter] cannot express.
+// shape of [CompareFilter] cannot express.
 type CorrelatedFilter[F ~uint8] struct {
 	Column Column[F]
 	Values []any

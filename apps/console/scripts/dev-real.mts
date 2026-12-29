@@ -6,7 +6,7 @@
  * real backend — `@zitadel/api-mock` has no user store, so a users list read
  * from it is a fiction. This script boots the packaged server (binary runtime +
  * SQLite by default, no Docker) via `@zitadel/testing`, bootstraps a project
- * with the default schema and login flow, seeds users, and then starts
+ * with the default schema, seeds users, and then starts
  * `@zitadel/console#dev` with the dev proxy pointed at that instance:
  *
  *   CONSOLE_BACKEND_URL     -> the booted instance
@@ -587,10 +587,9 @@ if (!claimMode && !(await seedApplications())) {
  * Releases pinning the project's configuration, and their deployments, so the
  * release and deployment screens render against real data: one built from a
  * clean tree with a message, pinning the newest revision of every user schema
- * and login flow seeded above, the identity provider connection and a
- * branding revision; one from a dirty tree without a message, pinning the
- * flows and the schemas they sign into; and that one again with OAuth on. The
- * build that publishes the OAuth settings makes a release of its own too.
+ * seeded above, the identity provider connection and a branding revision; one
+ * from a dirty tree without a message, pinning the default user schema; and
+ * that one again with OAuth on. The build that publishes the OAuth settings makes a release of its own too.
  * Releases are otherwise only ever built by the CLI from a repository.
  * Best-effort, like the rest: a failure costs the screens their rows, not the
  * instance, and the warning says why.
@@ -613,22 +612,18 @@ async function seedReleases(): Promise<string | null> {
   };
   try {
     const latest = { revisions: "latest" };
-    const [schemas, flows] = await Promise.all([
-      list<{ id: string; schema: { objectType?: string } }>("/schemas", "schemas", latest),
-      list<{ id: string; flow_definition: { user_schema?: string } }>(
-        "/flow_definitions",
-        "flow_definitions",
-        latest,
-      ),
-    ]);
-    const schemaPointers = schemas.map(({ id }) => ({ kind: "schema", revision_id: id }));
-    const flowPointers = flows.map(({ id }) => ({ kind: "flow_definition", revision_id: id }));
-    // A release must pin every handle its revisions name: the schema each
-    // flow signs into, and the provider the customer schema allows.
-    const signedInto = new Set(flows.map((flow) => flow.flow_definition.user_schema));
-    const flowSchemaPointers = schemas
-      .filter((schema) => signedInto.has(schema.schema.objectType))
-      .map(({ id }) => ({ kind: "schema", revision_id: id }));
+    const schemas = await list<{ id: string; schema: { objectType?: string } }>(
+      "/schemas",
+      "schemas",
+      latest,
+    );
+    const pinned = ({ id }: { id: string }) => ({ kind: "schema", revision_id: id });
+    const schemaPointers = schemas.map(pinned);
+    // A release must pin every handle its revisions name: the default schema
+    // names none, the customer schema the provider it allows.
+    const defaultSchemaPointers = schemas
+      .filter(({ schema }) => schema.objectType === "human-user")
+      .map(pinned);
     const idpPointers = idpRevisionId ? [{ kind: "idp", revision_id: idpRevisionId }] : [];
     const post = async <T,>(path: string, body: unknown): Promise<T> => {
       const response = await fetch(scoped(path), {
@@ -646,17 +641,12 @@ async function seedReleases(): Promise<string | null> {
     // Branding group to show; one revision of the bundled template is enough.
     const branding = await post<{ id: string }>("/branding", { layout: "split" });
     const first = await post<{ id: string }>("/releases", {
-      pointers: [
-        ...schemaPointers,
-        ...flowPointers,
-        ...idpPointers,
-        { kind: "branding", revision_id: branding.id },
-      ],
+      pointers: [...schemaPointers, ...idpPointers, { kind: "branding", revision_id: branding.id }],
       message: "Add phone_number to human-user",
       git_sha: "4a5b268343c0ffee0123456789abcdef01234567",
     });
     const second = await post<{ id: string }>("/releases", {
-      pointers: [...flowSchemaPointers, ...flowPointers],
+      pointers: defaultSchemaPointers,
       git_sha: "9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de9",
       git_dirty: true,
     });
@@ -687,11 +677,7 @@ async function seedReleases(): Promise<string | null> {
     const oauth = built.pointers.find((pointer) => pointer.kind === "oauth");
     if (oauth === undefined) throw new Error("the OAuth build pinned no OAuth settings");
     const third = await post<{ id: string }>("/releases", {
-      pointers: [
-        ...flowSchemaPointers,
-        ...flowPointers,
-        { kind: "oauth", revision_id: oauth.revision_id },
-      ],
+      pointers: [...defaultSchemaPointers, { kind: "oauth", revision_id: oauth.revision_id }],
       message: "Turn on the OAuth authorization server",
     });
     await post("/deployments", { release_id: third.id, targets: "primary" });

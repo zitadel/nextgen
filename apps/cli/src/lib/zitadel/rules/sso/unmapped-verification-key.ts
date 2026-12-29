@@ -9,8 +9,8 @@ import { quote, readableProperties, standing, unreadable } from "@/lib/zitadel/r
  * Why it matters: The claim that would verify the property is never read, so the property is never
  * verified.
  *
- * Reported once: A connection no schema lists and no flow offers is not in use, such as the file
- * connection remove keeps, so it is not judged. A key no schema defines is reported by
+ * Reported once: A connection no schema lists is not in use, such as the file connection remove
+ * keeps, so it is not judged. A key no schema defines is reported by
  * sso/orphaned-verification-key. A mapped name that is a typo of a verified key is reported by
  * sso/orphaned-mapping-target with a Did you mean naming that key, and the key then has no mapping
  * only because of the typo, so it is not reported again.
@@ -25,10 +25,7 @@ export const UNMAPPED_VERIFICATION_KEY: Rule = defineRule({
   severity: "error",
   each: (config) => {
     return standing(config).flatMap((entry) => {
-      const offered = config.flows.offers.some((offer) => {
-        return offer.slug === entry.slug;
-      });
-      if (entry.listing.length === 0 && !offered) {
+      if (entry.listing.length === 0) {
         return [];
       }
       const meant = entry.connection.mappings

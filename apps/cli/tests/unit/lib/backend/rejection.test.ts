@@ -22,8 +22,10 @@ describe("describeRejection", () => {
     ],
     [
       "a refused resource",
-      { details: { resources: [{ kind: "flow", handle: "login", message: "has no entry" }] } },
-      "flow login: has no entry.",
+      {
+        details: { resources: [{ kind: "schema", handle: "user", message: "has no identifier" }] },
+      },
+      "schema user: has no identifier.",
     ],
   ])("describes %s", (_body, body, expected) => {
     expect(describeRejection(body)).toBe(expected);

@@ -2,7 +2,7 @@
 
 Test-kit for **seeded ephemeral local Zitadel instances**: boot the real server
 (binary runtime + SQLite by default, no Docker) from test code, create a
-project with the default login flow, and mint password users that can complete
+project with the default settings, and mint password users that can complete
 the real login journey immediately.
 
 > **Status: preview.** Published to npm on the shared release train — the kit
@@ -95,7 +95,7 @@ export default defineConfig({
 ### Start tests authenticated
 
 Most app tests don't want to re-test login. `authenticatedPage` seeds a user,
-drives the real login flow headlessly (the same Flow API the login UI renders),
+signs them in for real without a browser (the same sign-in API the login uses),
 and injects the resulting session cookie into a dedicated browser context. It
 injects it under both names a session cookie can have on an app's origin, so it
 works for any app. Behind a server SDK (Next.js, Nuxt, SvelteKit, SolidStart,
@@ -120,19 +120,17 @@ APIs without any browser — backend tests call the instance directly with the
 cookie header (`cookie: __Host-zitadel_session=<sessionToken>`, the SDK
 middleware's own headless pattern; `SESSION_COOKIE_NAME` holds the name, the
 server's canonical one, which it reads over any transport).
-Scope: password flows (the shipped `password-first` presets); the
-`password-passkey` preset is unsupported, because its `passkey` step has no
-`submit` action for `seed.session()`. A flow step
-demanding anything beyond the user's email and password — a challenge,
-another factor — fails with the step name; log in through the UI for those.
+Scope: sign-ins with a password alone. A project that demands anything beyond
+it, such as a second factor, fails naming what it asks for; log in through the
+UI for those.
 `seed.identity()` complements registration specs: an unused email+password
-that creates nothing, so the flow under test must create the user. It needs
+that creates nothing, so the sign-up under test must create the user. It needs
 no instance, so a spec without `withZitadel()` — against an app you started
 yourself — imports it as `identity()`. For backend suites that need no browser
 at all, the [Vitest entry](#quick-start-vitest-backend-tests) wires up the
 instance lifecycle instead.
 
-### Drive the login flow
+### Drive the login
 
 Four ceremony helpers complete whole auth journeys against the
 `<zitadel-login>` widget. They are built on the widget's documented
@@ -143,8 +141,8 @@ not on translated button texts, so they survive locale and copy changes:
 import {
   loginWithPassword, // identifier → password (handles combined steps too)
   loginWithPasskey, // identifier-first; or one-tap without an email
-  registerWithPassword, // unknown identifier → registration → password path
-  registerWithPasskey, // unknown identifier → registration → passkey ceremony
+  registerWithPassword, // sign-up → password path
+  registerWithPasskey, // sign-up → passkey ceremony
 } from "@zitadel/testing/playwright";
 
 await page.goto("/login");
@@ -152,20 +150,19 @@ await registerWithPassword(page, { email, password });
 // assert your app's signed-in surface — the helpers never assert app state
 ```
 
-They assume the default flow vocabulary (`submit` / `passkey` /
-`passkey_register` actions, `email` and password fields) and branch only on
-what the flow renders: flows that require extra registration fields get them
-via `profile: [{ field, value }]`, filled when present — a boolean value
-drives a checkbox, a string matches a select option or fills a text-like
-input. For custom flows or single steps, `flowAction(page, name)` /
-`flowField(page, name)` return plain locators for the same hooks, with
-`clickFlowAction` / `fillFlowField` as one-line wrappers. Broad fallbacks
+They branch only on what the login renders, which your project's settings and
+the login's own options decide. Extra fields your user schema asks for at
+sign-up go in `profile: [{ field, value }]`, filled when present — a boolean
+value drives a checkbox, a string matches a select option or fills a text-like
+input. For single steps, `loginAction(page, name)` /
+`loginField(page, name)` return plain locators for the same hooks, with
+`clickLoginAction` / `fillLoginField` as one-line wrappers. Broad fallbacks
 (accessible names via `{ name }` / `{ label }`, the generic `data-action`
 attribute) are scoped to the `<zitadel-login>` host element — so they never
 match same-named controls in your app's own chrome, and they keep working
 for custom templates that render no automation hooks.
 
-### Test passkey flows
+### Test passkeys
 
 `enableVirtualPasskey(page)` — also available as the on-demand `passkey`
 fixture — attaches a CDP virtual authenticator to the page (a platform
@@ -186,10 +183,9 @@ WebAuthn domain exists nowhere else); the authenticator is bound to the page,
 so register and sign back in on the same page (sign out by clearing cookies
 instead of opening a fresh context); and serve the app on an origin WebAuthn
 accepts as a relying-party ID — HTTPS on a real domain, or `http://localhost`
-for local tests; raw IP origins like `127.0.0.1` are invalid. The default
-`password-first` flow offers passkey registration at the registration-choice
-step; boot `preset: "passkey-first"` for one-tap discoverable-credential
-login flows.
+for local tests; raw IP origins like `127.0.0.1` are invalid. The
+default settings offer a passkey at sign-in and at sign-up; a login with
+`first="passkey"` opens on the one-tap sign-in with a discoverable credential.
 
 The two in-repo consumers are `e2e/demo-next/playwright.real.config.mts`
 and `e2e/console/playwright.real.config.mts` — run them with
@@ -223,7 +219,7 @@ options as `startLocalZitadel()`:
 import { zitadelGlobalSetup } from "@zitadel/testing/vitest";
 
 export default zitadelGlobalSetup({
-  appOrigins: ["http://localhost:3000"], // the origin your API sees on flow calls
+  appOrigins: ["http://localhost:3000"], // the origin your app signs people in on
 });
 ```
 
@@ -254,7 +250,7 @@ const appUrl = "http://localhost:3000"; // your API, configured for this instanc
 
 it("returns the signed-in user", async () => {
   const zitadel = injectZitadel();
-  const { user, sessionToken } = await zitadel.seedSession(); // fresh user, real login flow
+  const { user, sessionToken } = await zitadel.seedSession(); // fresh user, real sign-in
   // The cookie a server SDK reads on the app's own origin (see "Start tests
   // authenticated" for the names).
   const cookie = `${sessionCookieName(zitadel.handle.projectId, appUrl)}=${sessionToken}`;
@@ -286,7 +282,6 @@ const z = await startLocalZitadel({
   dir,           // default: temp dir, removed on stop (caller dirs are kept)
   appOrigins,    // exact URLs, registered as the project's primary origins; default http://localhost:3000
   useCase,       // "minimal" (default) | "consumer" | "business"
-  preset,        // "password-first" (default)
   serverBinary,  // ZITADEL_SERVER_BINARY override (path to a built server binary)
   keep,          // keep the temp dir for debugging
 });
@@ -306,10 +301,10 @@ what the Playwright fixtures use, and what a future remote-instance mode would
 build on.
 
 From `@zitadel/testing/playwright`: the `test`/`expect` fixtures (`seed.user()`
-per test, `zitadel` per worker, `passkey` on demand), the flow ceremonies
+per test, `zitadel` per worker, `passkey` on demand), the login ceremonies
 (`loginWithPassword`, `loginWithPasskey`, `registerWithPassword`,
 `registerWithPasskey`) with their locator-level escape hatches
-(`flowAction`/`flowField`, `clickFlowAction`/`fillFlowField`), plus
+(`loginAction`/`loginField`, `clickLoginAction`/`fillLoginField`), plus
 `withZitadel(options)` returning `{ webServer }` for the config,
 `enableVirtualPasskey(page)` for non-fixture pages, and
 `nextAppEnv`/`viteAppEnv`/`applyAppEnvTemplate` for the env-template mechanism described
@@ -326,7 +321,7 @@ a loopback http dev server.
 - **Bootstrap** is the server-side half of `zitadel project create`, no files:
   `POST /projects` (unauthenticated; returns the `project_secret` used as
   bearer for everything else) → `POST /projects/{project_id}/schemas` (server assigns the schema id)
-  → `POST /projects/{project_id}/flow_definitions` (default login flow pinned to that schema id).
+  → a release with that schema, deployed to the project's primary origins.
   Templates come from `@zitadel/config/defaults`.
 - **Seeding** is `POST /projects/{project_id}/users` (the body names the schema in `schema` and puts
   the schema-defined content under `attributes`) +
@@ -375,7 +370,7 @@ or export.
 ## Parallelism model
 
 **One instance per suite, one fresh user per test.** Emails are unique per
-project, so per-test `seed.user()` calls are isolation enough for login-flow
+project, so per-test `seed.user()` calls are isolation enough for login
 tests, and tests run fully parallel against the shared instance
 (demonstrated by the `demo-next-real` lane, 2 workers). The Vitest entry
 follows the same model: one instance per project that lists its global setup,
@@ -388,7 +383,7 @@ Typical timings with the SQLite local default (dated estimates from a July 2026 
 | Cold boot (fresh data dir: SQLite migrate + health) | typically under a few seconds |
 | Warm restart (existing data dir) | typically under a second |
 | Stop | typically under a second |
-| Bootstrap (project + schema + flow) | ~100ms |
+| Bootstrap (project + schema) | ~100ms |
 | Seed one user (create + password) | ~50ms |
 | Full `demo-next-real` suite (boot + Next dev + 2 browser tests) | ~25s |
 
@@ -438,11 +433,11 @@ on top, in intended order:
    verifying the created user through the API. The CLI journey keeps the
    packaged-product registration coverage.
 2. **Email/OTP capture.** `zitadel.email.waitForCode(address)` for
-   verification flows. Blocked on a server-side story (dev SMTP sink or
-   API-exposed codes); password-only flows don't hit this.
+   email verification. Blocked on a server-side story (dev SMTP sink or
+   API-exposed codes); password-only sign-ins don't hit this.
 3. **Vitest surface.** Landed: `withZitadel(config)` orchestration,
    `AppEnvTemplate`/`nextAppEnv`, the session-mint seed-op (`seed.session()`
-   driving the real flow headlessly, `authenticatedPage` on top), and the
+   signing in without a browser, `authenticatedPage` on top), and the
    `@zitadel/testing/vitest` entry (`zitadelGlobalSetup()` + `injectZitadel()`)
    for backend tests.
 4. **Remote mode: ephemeral project on a persistent instance.** For app

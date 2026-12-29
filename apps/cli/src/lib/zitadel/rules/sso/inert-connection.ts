@@ -14,11 +14,10 @@ import {
  * Why it matters: Nothing can offer a connection no schema lists, so the file does nothing. It is
  * only a warning because the file may be written ahead of the schema that will list it.
  *
- * Reported once: A connection a flow offers is not judged, because sso/provider-id already refuses
- * that step. A project with an external schema is not judged, because what a remote schema lists
- * cannot be known here. A connection that is the nearest match to a slug a schema lists with no
- * file is not reported, because that typo is already an error from sso/connection-resolves with a
- * Did you mean. A connection the server already has is judged like any other: only the files in
+ * Reported once: A project with an external schema is not judged, because what a remote schema
+ * lists cannot be known here. A connection that is the nearest match to a slug a schema lists with
+ * no file is not reported, because that typo is already an error from sso/connection-resolves with
+ * a Did you mean. A connection the server already has is judged like any other: only the files in
  * the project count.
  *
  * Fix: List the slug in sso.providers of a schema, or delete the file.
@@ -49,10 +48,7 @@ export const INERT_CONNECTION: Rule = defineRule({
         return closest(slug, known);
       });
     return standing(config).filter((entry) => {
-      const offered = config.flows.offers.some((offer) => {
-        return offer.slug === entry.slug;
-      });
-      return entry.listing.length === 0 && !offered && !mistyped.includes(entry.slug);
+      return entry.listing.length === 0 && !mistyped.includes(entry.slug);
     });
   },
   file: (fact) => {

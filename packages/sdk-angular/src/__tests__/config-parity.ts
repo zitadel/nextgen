@@ -26,13 +26,15 @@ export const loginConfig: Required<ZitadelLoginConfig> = {
   suppressHeader: true,
   suppressPasswordToggle: true,
   purpose: "register",
-  flowPurpose: "recovery",
+  steps: "one",
+  first: "passkey",
+  offerPasskey: true,
+  solveCaptcha: async () => "captcha-parity",
   accountName: "parity@example.com",
-  teamId: "team-parity",
-  flowName: "parity-flow",
+  userSchema: "parity-schema",
   postSignInUrl: "/parity-after-login",
   forcePostSignInUrl: true,
-  resumeFlowId: "flow_parity",
+  resumeAttemptId: "att_parity",
   locales: { en: { "identifier.title": "Parity" } },
   lang: "de",
 };
@@ -91,7 +93,7 @@ export function elementValues(el: object, config: object): Record<string, unknow
  * when the test ends.
  *
  * A widget removed from the page still acts on a late answer, and a later test that finishes every
- * flow (`applyTerminalResume()`) turns that answer into a navigation away from the test page. Remove
+ * sign-in (`applyTerminalResume()`) turns that answer into a navigation away from the test page. Remove
  * this once a removed widget stops acting on its requests (#3648).
  *
  * @param el - The `<zitadel-login>` element.

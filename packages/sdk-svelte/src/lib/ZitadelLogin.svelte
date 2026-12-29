@@ -14,24 +14,26 @@
     projectId,
     proxyPath,
     purpose,
-    flowName,
-    flowPurpose,
+    steps,
+    first,
+    offerPasskey,
+    solveCaptcha,
     accountName,
-    teamId,
+    userSchema,
     postSignInUrl,
     forcePostSignInUrl,
-    resumeFlowId,
+    resumeAttemptId,
     locales,
     lang,
     variant,
     theme,
     suppressHeader,
     suppressPasswordToggle,
-    onFlowStep,
-    onFlowInput,
-    onFlowComplete,
-    onFlowRedirect,
-    onFlowError,
+    onLoginStep,
+    onLoginInput,
+    onLoginComplete,
+    onLoginRedirect,
+    onLoginError,
     ...rest
   }: ZitadelLoginProps = $props();
 
@@ -55,6 +57,10 @@
     if (el) {
       assignGiven(el, {
         lang,
+        steps,
+        first,
+        offerPasskey,
+        solveCaptcha,
         variant,
         theme,
         suppressHeader,
@@ -70,31 +76,31 @@
       return;
     }
     const step = (event: Event): void => {
-      withDetail(event, onFlowStep);
+      withDetail(event, onLoginStep);
     };
     const input = (event: Event): void => {
-      withDetail(event, onFlowInput);
+      withDetail(event, onLoginInput);
     };
     const complete = (event: Event): void => {
-      withDetail(event, onFlowComplete);
+      withDetail(event, onLoginComplete);
     };
     const redirect = (event: Event): void => {
-      withDetail(event, onFlowRedirect);
+      withDetail(event, onLoginRedirect);
     };
     const error = (event: Event): void => {
-      withDetail(event, onFlowError);
+      withDetail(event, onLoginError);
     };
-    node.addEventListener('zitadel-flow-step', step);
-    node.addEventListener('zitadel-flow-input', input);
-    node.addEventListener('zitadel-flow-complete', complete);
-    node.addEventListener('zitadel-flow-redirect', redirect);
-    node.addEventListener('zitadel-flow-error', error);
+    node.addEventListener('zitadel-login-step', step);
+    node.addEventListener('zitadel-login-input', input);
+    node.addEventListener('zitadel-login-complete', complete);
+    node.addEventListener('zitadel-login-redirect', redirect);
+    node.addEventListener('zitadel-login-error', error);
     return () => {
-      node.removeEventListener('zitadel-flow-step', step);
-      node.removeEventListener('zitadel-flow-input', input);
-      node.removeEventListener('zitadel-flow-complete', complete);
-      node.removeEventListener('zitadel-flow-redirect', redirect);
-      node.removeEventListener('zitadel-flow-error', error);
+      node.removeEventListener('zitadel-login-step', step);
+      node.removeEventListener('zitadel-login-input', input);
+      node.removeEventListener('zitadel-login-complete', complete);
+      node.removeEventListener('zitadel-login-redirect', redirect);
+      node.removeEventListener('zitadel-login-error', error);
     };
   });
 </script>
@@ -106,6 +112,9 @@
   {purpose}
   locales={onClient(locales)}
   {...serverOnly({
+    steps,
+    first,
+    'offer-passkey': flagAttr(offerPasskey),
     variant,
     theme,
     lang,
@@ -118,34 +127,32 @@
   url={project?.url}
   publishable-key={project?.publishableKey}
   post-sign-in-url={postSignInUrl || undefined}
-  resume-flow-id={resumeFlowId || undefined}
-  flow-name={flowName}
-  flow-purpose={flowPurpose}
+  resume-attempt-id={resumeAttemptId || undefined}
   account-name={accountName}
-  team-id={teamId}
+  user-schema={userSchema}
 ></zitadel-login>
 
 <!--
   @component
-  Renders the sign-in or sign-up flow as a `<zitadel-login>` custom element.
+  Renders the sign-in or sign-up screens as a `<zitadel-login>` custom element.
 
   The wrapper is compiled by the application's Svelte build, which is why the package ships its
   source through the `svelte` export condition. It writes `projectId` and `proxyPath` as the
   `project-id` and `proxy-path` attributes, so server-rendered markup already carries the
-  configuration, and assigns the project handle as a property only once the browser runs, because
-  the handle is not serializable into markup. Pass either the project handle or the two plain
+  configuration, and assigns the project handle and `solveCaptcha` as properties only once the
+  browser runs, because neither can be written into markup. Pass either the project handle or the two plain
   values; the handle wins when both are given.
 
-  Optional widget props such as `variant`, `theme`, `lang`, `suppressHeader`,
-  `suppressPasswordToggle` and `forcePostSignInUrl` are assigned only when set, so an unset prop
-  keeps the element's own default instead of overwriting it with `undefined`. On the server they
+  Optional widget props such as `steps`, `first`, `offerPasskey`, `variant`, `theme`, `lang`,
+  `suppressHeader`, `suppressPasswordToggle` and `forcePostSignInUrl` are assigned only when set, so
+  an unset prop keeps the element's own default instead of overwriting it with `undefined`. On the server they
   are written as attributes, and so are `publishable-key` and the project fields. An unset or empty
-  `resumeFlowId` and `postSignInUrl` write no attribute, a `false` flag writes none, and an empty
+  `resumeAttemptId` and `postSignInUrl` write no attribute, a `false` flag writes none, and an empty
   `proxyPath` is written as `/`.
 
   A callback may return a promise. The component registers it on the `waitUntil` of the event
   detail, so the widget waits for it, for at most two seconds, before it navigates. Only
-  `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+  `zitadel-login-complete` and `zitadel-login-redirect` carry `waitUntil`; the other
   events, `zitadel-signout` included, carry none, so nothing waits for them.
 
   Use it on the page that signs a visitor in or up. Props are typed by {@link ZitadelLoginProps}.

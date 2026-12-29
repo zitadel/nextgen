@@ -20,7 +20,7 @@ import { MONO_VALUE, SECTION_HEADING, PAGE_TITLE } from "./typography";
 /**
  * Shared geometry for the console's detail screens, the detail counterpart of
  * `resource-list.tsx`. Resources (Users, Teams, Project settings) and
- * configuration (Login flows, Connections, Releases) draw the same
+ * configuration (Connections, Releases) draw the same
  * shell: a header, then body cards of labelled rows.
  *
  * Its measurements live in "Resource detail layout" in `docs/styling.md`,
@@ -96,7 +96,7 @@ export const FIELD_GROUP_LABEL_RAIL = "@md/field-group:flex-[0_0_206px]!";
  * A body card with a titled section: the title (an `h2` in `SECTION_HEADING`),
  * then `aside` on the label rail (a value the title names, such as a user's
  * schema) and `action` at the row's end, an optional
- * `description` under them, a rule (unless `rule` is off), then `children`. Inset 24px, 20px top
+ * `description` under them, a rule, then `children`. Inset 24px, 20px top
  * and bottom, 16px between parts. Like a form's fields, the title row lays out
  * on the card's width (`@md/field-group`), not the viewport's, so the aside
  * starts level with the values and controls below it.
@@ -107,7 +107,6 @@ export function DetailSection({
   aside,
   action,
   description,
-  rule = true,
   className,
   children,
   ...props
@@ -119,8 +118,6 @@ export function DetailSection({
   action?: ReactNode;
   /** A sentence about the whole section, muted, between the title and the rule. */
   description?: ReactNode;
-  /** Off for a card whose content is one framed surface (a login flow's diagram), which needs no rule over it. */
-  rule?: boolean;
 }) {
   const heading = (
     <h2 id={titleId} className={SECTION_HEADING}>
@@ -153,7 +150,7 @@ export function DetailSection({
           )}
         </div>
         {description && <CardDescription>{description}</CardDescription>}
-        {rule && <Separator />}
+        <Separator />
         {children}
       </CardContent>
     </Card>

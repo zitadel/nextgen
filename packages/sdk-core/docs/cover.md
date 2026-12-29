@@ -30,7 +30,7 @@ framework wrapper.
 The sign-in UI is a set of web components, and each SDK wraps them for its
 framework. This package owns the contract between the two: the widget
 configuration ({@link types!ZitadelLoginConfig} and its siblings), the event payloads
-({@link types!ZitadelFlowStepDetail}, {@link types!ZitadelFlowCompleteDetail}, ...) and the
+({@link types!ZitadelLoginStepDetail}, {@link types!ZitadelLoginCompleteDetail}, ...) and the
 callback props derived from them. Defining it once means a change to an event
 reaches every SDK, and the SDKs cannot drift apart.
 

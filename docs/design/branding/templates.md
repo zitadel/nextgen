@@ -2,14 +2,14 @@
 
 **Status:** Draft. Storage, validation, and authoring workflow decided in [ADR 040](../../adrs/040-tenant-login-templates-editable-config.md); grouping settled below. **Parent:** [`README.md`](README.md). **Placement:** a Liquid template is *widget structure* — not page chrome and not radii. The category map is [`customization-strategy.md`](customization-strategy.md) / [ADR 057](../../adrs/057-login-customization-categories.md). **See also:** [`../flowengine/template-security.md`](../flowengine/template-security.md) (escape, CSP, banned filters); [`../glossary.md`](../glossary.md#6-config-terms) (branding / template / design / layout / page chrome vocabulary).
 
-A template is a Liquid string the component evaluates against the flow payload. It composes `<zl-*>` atoms in a chosen order and grouping, resolves labels through the i18n filter, and calls `{% mandatory_gates %}` as the safety net. Nothing more.
+A template is a Liquid string the component evaluates against the step it shows. It composes `<zl-*>` atoms in a chosen order and grouping, resolves labels through the i18n filter, and calls `{% mandatory_gates %}` as the safety net. Nothing more.
 
 Templates are carried on the branding projection as `branding.liquid_template` (see [`schema.md`](schema.md)); omitting it renders the bundled default template (`packages/components/src/orchestrator/templates/default.liquid`).
 
 ```mermaid
 graph TB
     subgraph ctx[Liquid render context]
-        F[fields actions gates ...]
+        F[fields actions sso_providers ...]
         M[messages errors]
         I[identity optional]
         R[branding]
@@ -27,26 +27,25 @@ Templates own:
 - Layout chrome (headings, descriptions, dividers, logo placement).
 - Step-conditional branches (show different content on `identifier` vs `password` vs `mfa_totp`).
 
-Out of scope for Liquid authors: colour/spacing tokens ([`tokens.md`](tokens.md)); which fields exist ([`../flowengine/flow-engine-nodes.md`](../flowengine/flow-engine-nodes.md)); copy (use `text_key` + `| t`); powered-by policy (open in [`README.md`](README.md)); security pipeline ([`../flowengine/template-security.md`](../flowengine/template-security.md)).
+Out of scope for Liquid authors: colour/spacing tokens ([`tokens.md`](tokens.md)); which fields exist (the user schema); copy (use `text_key` + `| t`); powered-by policy (open in [`README.md`](README.md)); security pipeline ([`../flowengine/template-security.md`](../flowengine/template-security.md)).
 
 ## The payload the template receives
 
-Every render has access to the capability dictionaries from [`../flowengine/flow-engine-nodes.md`](../flowengine/flow-engine-nodes.md):
+Every render has access to these names ([`template-context.ts`](../../../packages/components/src/orchestrator/template-context.ts)). "Step" is the screen the component builds from a sign-in's answer:
 
 | Binding         | Shape                                                        | Source                  |
 | --------------- | ------------------------------------------------------------ | ----------------------- |
-| `step`          | `{ name, complete, texts: { title_key, description_key } }`  | Flow payload            |
-| `fields`        | Ordered array of fields, each carrying its `name` and, where one applies, its `autocomplete` token | Flow payload            |
-| `actions`       | Ordered array of actions, `primary: true` on the primary one | Flow payload            |
-| `gates`         | Dictionary keyed by gate name                                | Flow payload            |
-| `sso_providers` | Array of providers                                           | Flow payload            |
-| `challenge`     | The pending challenge, or `null`                             | Flow payload            |
-| `identifier`    | The account the step signs in to (`step.identifier`, `{ value, autocomplete }`), or `null` | Flow payload            |
-| `client`        | The OAuth client whose authorization request the flow answers (`{ client_id, application_id, name, redirect_host, document_host, first_party }`), or `null` | Flow payload            |
-| `errors`        | Array of errors, localised by the component                  | Flow payload            |
+| `step`          | `{ name, complete, texts: { title_key, description_key } }`  | Step                    |
+| `fields`        | Ordered array of fields, each carrying its `name` and, where one applies, its `autocomplete` token | Step                    |
+| `actions`       | Ordered array of actions, `primary: true` on the primary one | Step                    |
+| `sso_providers` | Array of providers                                           | Step                    |
+| `challenge`     | The pending challenge, or `null`                             | Step                    |
+| `identifier`    | The account the step signs in to (`step.identifier`, `{ value, autocomplete }`), or `null` | Step                    |
+| `client`        | The OAuth client whose authorization request the sign-in answers (`{ client_id, application_id, name, redirect_host, document_host, first_party }`), or `null` | Step                    |
+| `errors`        | Array of errors, localised by the component                  | Step                    |
 | `identity`      | The known identity, or `null`                                | Component state         |
-| `messages`      | Always an empty array today                                  | Component               |
-| `branding`      | Branding projection (see [`schema.md`](schema.md)), with `logo_url` resolved for the active theme side | Inline on flow response |
+| `messages`      | Array of notices, such as why the login moved by itself      | Component               |
+| `branding`      | Branding projection (see [`schema.md`](schema.md)), with `logo_url` resolved for the active theme side | Answer of the sign-in   |
 | `loading`       | `boolean`                                                    | Component state         |
 | `pending_action` | The action of the submit in flight, or `null`; only its control shows progress | Component state         |
 
@@ -164,28 +163,29 @@ zitadel deploy --dry-run                # authoritative validation + diff (revis
 zitadel deploy                          # publishes an immutable branding revision
 ```
 
-`branding.json` references the template as `"liquid_template": { "$file": "./login.liquid" }`; the CLI replaces the reference with the file's content on upload. Flow responses resolve the revision the request's release pins — see [ADR 040](../../adrs/040-tenant-login-templates-editable-config.md).
+`branding.json` references the template as `"liquid_template": { "$file": "./login.liquid" }`; the CLI replaces the reference with the file's content on upload. The answers of a sign-in carry the revision the request's release pins — see [ADR 040](../../adrs/040-tenant-login-templates-editable-config.md).
 
 ## Contract every template must satisfy
 
 Every template should render:
 
 - One field atom per entry in the `fields` array, with `name` matching the entry's `name`: `<zl-checkbox>` for `checkbox`, `<zl-select>` for `select`, `<zl-field>` for every other type.
-- The entry's `autocomplete` on that atom's `autocomplete` attribute, verbatim, so password managers and browser autofill recognise the identifier and password inputs. Never derive the token from the field's or the step's name: the identifier is whatever property the schema designates, and whether a password is filled or generated depends on the flow's purpose, neither of which a name reveals.
-- The entry's `read_only` as a `readonly` attribute on `<zl-field>`. The submit refuses a changed value for such a field, so an editable one only leads to an error. `<zl-select>` has no read-only state.
+- The entry's `autocomplete` on that atom's `autocomplete` attribute, verbatim, so password managers and browser autofill recognise the identifier and password inputs. Never derive the token from the field's or the step's name: the identifier is whatever property the schema designates, and whether a password is filled or generated depends on whether the person signs in or signs up, neither of which a name reveals.
+- The entry's `read_only` as a `readonly` attribute on `<zl-field>`. The server refuses a changed value for such a field, so an editable one only leads to an error. `<zl-select>` has no read-only state.
 - One primary `<zl-button>` wired to the action with `primary: true`.
 - An affordance for each secondary action: a `<zl-button hierarchy="secondary">` or a link carrying `data-action`.
 - `<zl-passkey>` when the step carries a passkey `challenge`.
+- `<zl-sso-providers>` when the step carries `sso_providers`.
 - A `<zl-alert>` outlet for step-level errors.
 - A single trailing `{% mandatory_gates %}` tag.
 
-Of these, the authoring validator enforces the last one only. At render time `{% mandatory_gates %}` appends any required field and the primary action a template left out; nothing else on the list is checked or repaired. No atom renders `gates` (`captcha`) or `sso_providers` yet, so a template has nothing to place for them. See [`validator.md`](validator.md) for what ships and for the structural validation design, and [`../flowengine/template-security.md`](../flowengine/template-security.md) for the security rules.
+Of these, the authoring validator enforces the last one only. At render time `{% mandatory_gates %}` appends any required field and the primary action a template left out; nothing else on the list is checked or repaired. See [`validator.md`](validator.md) for what ships and for the structural validation design, and [`../flowengine/template-security.md`](../flowengine/template-security.md) for the security rules.
 
 A template renders no identifier control for a password-only step. A step that collects a password without the identifier carries one in `step.identifier` for the surrounding form to hold, so a manager can save the pair — but that is the widget's to place, not the template's: the template context exposes `step` as `name`, `complete` and `texts` only, and the sanitiser drops a raw `<input>` or `<form>` regardless (they are not in its allowlist, `packages/components/src/orchestrator/sanitiser/allowlist.ts`). An ejected template keeps the behaviour by leaving it alone.
 
 ## Grouping (decided: one global template)
 
-v1 stores **one template per project** with step-conditional branches inside (option C — the shape the bundled `default.liquid` already has). The other candidates (per `flow.purpose`, per `(purpose, step)`) remain available as storage-side evolution because storage shape and wire shape are decoupled: the component always receives one *resolved* string per step response, so a later move to a keyed map changes only the server's resolution rule, never the branding object the widget reads.
+v1 stores **one template per project** with step-conditional branches inside (option C — the shape the bundled `default.liquid` already has). The other candidates (per purpose, per `(purpose, step)`) remain available as storage-side evolution because storage shape and wire shape are decoupled: the component always receives one *resolved* string per sign-in, so a later move to a keyed map changes only the server's resolution rule, never the branding object the widget reads.
 
 ## Editor stages
 
@@ -201,7 +201,6 @@ Stage 3 exists today through the CLI (the eject workflow above); a graphical edi
 
 ## See also
 
-- [`../flowengine/flow-engine-nodes.md`](../flowengine/flow-engine-nodes.md)
 - [`../flowengine/template-security.md`](../flowengine/template-security.md)
 - [`validator.md`](validator.md)
 - [`override-ladder.md`](override-ladder.md)

@@ -53,7 +53,6 @@ Sign-in
   sign-in                Turn password and passkey sign-in on or off
   schema                 View user schemas
   branding               Manage the login branding
-  flow-definition        View login flows
   policy                 View and test policies
   application            Create and view applications
 

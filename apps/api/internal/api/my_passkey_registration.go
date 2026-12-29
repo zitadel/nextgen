@@ -88,7 +88,7 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Co
 
 // ownPasskeyOrigin is the origin a ceremony on the user's own account runs
 // on: the Origin header, which a browser sends on every POST. It is held to the
-// project's origins as a flow's is, and the caller never names it in the body,
+// project's origins as a sign-in's is, and the caller never names it in the body,
 // so an attestation made elsewhere does not verify.
 func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header url.URL) (url.URL, error) {
 	if header.Hostname() == "" {

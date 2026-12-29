@@ -100,14 +100,69 @@ change, so both stay, and for the same field the later one does. After three
 tries it gives up with `dep.conflict`.
 
 `token` is an access token of an admin of the project, or the project secret. An
-access token needs the scopes `deployment.read`, `flow_definition.read`,
-`schema.read` and `policy.read`, and to change something `release.write`,
-`deployment.write` and the `write` scope of what changes: `schema.write` and
-`flow_definition.write` for fields, `policy.write` for the password.
+access token needs the scopes `deployment.read`, `schema.read` and `policy.read`,
+and to change something `release.write`, `deployment.write`, and `schema.write`
+for fields or `policy.write` for the password.
 
-The project needs a first `zitadel deploy`. When its configuration is kept as
+The project needs a first `zitadel deploy`, with one user schema. When its configuration is kept as
 files in `.zitadel/`, change the files instead: the next `zitadel deploy` puts
 back what they say.
+
+## Your own login page
+
+`<ZitadelLogin/>` is a finished login for the browser. To draw the page yourself,
+call `Client.SignIn` on your server with what the person typed. It checks the
+password and the project's rules, and answers with a session or with what is
+still missing.
+
+```go
+client, err := zitadel.New("https://zitadel.example.com", projectSecret)
+if err != nil {
+	return err
+}
+project := zitadel.Project{ID: "proj_123"}
+
+result, err := client.SignIn(ctx, project, zitadel.SignInInput{
+	Origin:     "https://shop.example.com", // where your login page runs
+	Identifier: email,
+	Password:   password,
+})
+if err != nil {
+	return err
+}
+if result.SessionToken != "" {
+	setSessionCookie(w, result.SessionToken) // HttpOnly, Secure
+}
+```
+
+`SessionToken` is empty when the project asks for more, such as a second factor.
+Then `Actions` lists what the person can do, and any one of them is enough. Send
+the answer with the `Attempt` of the last result, until there is a session:
+
+```go
+next, err := client.SignIn(ctx, project, zitadel.SignInInput{Origin: origin, Attempt: result.Attempt, Passkey: passkey})
+```
+
+| `Type` of an action | What your page does |
+| --- | --- |
+| `password` | Asks for the identifier and the password |
+| `passkey` | Asks for a passkey: `navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })` |
+| `passkey_register` | Sets up a new passkey: `navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })` |
+
+`Options` of an action is JSON for the page. `Passkey` in your call is what the
+browser returned, the JSON of `credential.toJSON()`. To sign in with a passkey
+alone, start with only an `Origin`: the `passkey` action has the `Options`.
+Passkeys work on `localhost` and over HTTPS.
+
+A refused call returns a `*zitadel.Error`, whose `Code` says why. A wrong password
+and an unknown person are both `sign_in.refused`, so your page can't tell
+strangers who has an account. Keep `Attempt` on your server or in an `HttpOnly`
+cookie.
+
+`Origin` has to be one of the project's origins. The project secret stays on your
+server. The project needs a first `zitadel deploy`. For providers such as Google,
+use `<ZitadelLogin/>` or the
+[sign-in calls](https://zitadel.com/docs/reference/api/sign-in).
 
 ## Every operation
 

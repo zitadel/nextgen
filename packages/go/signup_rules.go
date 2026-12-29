@@ -36,8 +36,7 @@ type SignupRules struct {
 	// user. In an update, it names the fields to add or replace, and nil for
 	// one to stop asking for. What people already answered stays on their
 	// users. What people sign in with, such as "email", always stays required.
-	// It is empty when the project lets nobody sign up. New fields come last on
-	// the form, by name.
+	// New fields come last on the form, by name.
 	Ask map[string]*SignupField
 	// Password is what a new password must be.
 	Password PasswordRules
@@ -69,10 +68,7 @@ func (s *SignupSettings) Get(ctx context.Context, project Project) (*SignupRules
 		Ask:      map[string]*SignupField{},
 		Password: PasswordRules{MinLength: live.password.MinLength.Or(0), HistoryDepth: live.password.HistoryDepth.Or(0)},
 	}
-	if live.step == nil {
-		return rules, nil
-	}
-	for _, name := range live.step.Fields {
+	for _, name := range append(live.schema.asked(), live.schema.Required...) {
 		property, ok := live.schema.Properties[name]
 		if !ok {
 			continue
@@ -111,8 +107,8 @@ func (s *SignupSettings) update(ctx context.Context, project Project, change Sig
 	}
 	projectID := api.ProjectID(project.ID)
 	if len(change.Ask) > 0 {
-		if live.step == nil {
-			return fmt.Errorf("zitadel: nobody can sign up to project %s: no login flow of it registers", project.ID)
+		if live.handle == "" {
+			return fmt.Errorf("zitadel: project %s has no user schema deployed", project.ID)
 		}
 		for _, name := range slices.Sorted(maps.Keys(change.Ask)) {
 			if err := live.ask(name, change.Ask[name]); err != nil {
@@ -123,19 +119,12 @@ func (s *SignupSettings) update(ctx context.Context, project Project, change Sig
 		if err != nil {
 			return err
 		}
-		// The schema first: a flow is checked against it.
-		schemaRes, err := s.api.PublishSchema(ctx, api.NewUserSchemaPublishSchemaReq(schema), api.PublishSchemaParams{ProjectID: projectID})
-		newSchema, err := answer[*api.Schema](schemaRes, err)
+		res, err := s.api.PublishSchema(ctx, api.NewUserSchemaPublishSchemaReq(schema), api.PublishSchemaParams{ProjectID: projectID})
+		newSchema, err := answer[*api.Schema](res, err)
 		if err != nil {
 			return err
 		}
-		flowRes, err := s.api.PublishFlowDefinition(ctx, &api.CreateFlowDefinitionRequest{FlowDefinition: live.flow}, api.PublishFlowDefinitionParams{ProjectID: projectID})
-		newFlow, err := answer[*api.FlowDefinitionResponse](flowRes, err)
-		if err != nil {
-			return err
-		}
-		live.pin(api.ReleasePointerKindSchema, live.flow.UserSchema, newSchema.ID)
-		live.pin(api.ReleasePointerKindFlowDefinition, live.flow.Name, newFlow.ID)
+		live.pin(api.ReleasePointerKindSchema, live.handle, newSchema.ID)
 	}
 	if change.Password != (PasswordRules{}) {
 		if change.Password.MinLength != 0 {
@@ -186,11 +175,10 @@ type liveSignup struct {
 	deployment api.DeploymentID
 	// pointers are what the live release pins, and pin changes one of them.
 	pointers []api.ReleasePointer
-	flow     api.FlowDefinition
-	// step is the first step of signing up, which holds the fields, nil when no
-	// flow of the project signs people up.
-	step     *api.FlowDefinitionStep
+	// schema is the user schema, and handle its name in the release, empty when
+	// the release has none.
 	schema   userSchema
+	handle   string
 	password api.PasswordSetConfig
 }
 
@@ -202,13 +190,13 @@ func (l *liveSignup) pin(kind api.ReleasePointerKind, handle, revision string) {
 
 // ask adds or changes a field, or takes it away when field is nil.
 func (l *liveSignup) ask(name string, field *SignupField) error {
-	signsIn := name == l.schema.rest["x-identifier"]
+	signsIn := name == l.schema.Identifier
 	if field == nil && signsIn {
 		return fmt.Errorf("zitadel: sign-up has to ask for %s, because people sign in with it", name)
 	}
 	l.schema.Required = slices.DeleteFunc(l.schema.Required, func(required string) bool { return required == name })
 	if field == nil {
-		l.step.Fields = slices.DeleteFunc(l.step.Fields, func(asked string) bool { return asked == name })
+		l.schema.SignUp = slices.DeleteFunc(l.schema.asked(), func(asked string) bool { return asked == name })
 		return nil
 	}
 	property := l.schema.Properties[name]
@@ -222,8 +210,8 @@ func (l *liveSignup) ask(name string, field *SignupField) error {
 	if err := convert(field, &property); err != nil {
 		return err
 	}
-	if !slices.Contains(l.step.Fields, name) {
-		l.step.Fields = append(l.step.Fields, name)
+	if l.schema.SignUp = l.schema.asked(); !slices.Contains(l.schema.SignUp, name) {
+		l.schema.SignUp = append(l.schema.SignUp, name)
 	}
 	if field.Required || signsIn {
 		l.schema.Required = append(l.schema.Required, name)
@@ -241,33 +229,24 @@ func (s *SignupSettings) live(ctx context.Context, project Project) (*liveSignup
 	live := &liveSignup{deployment: deployment.ID, pointers: pinned.Pointers}
 
 	for _, pointer := range pinned.Pointers {
-		if pointer.Kind != api.ReleasePointerKindFlowDefinition || live.step != nil {
-			continue
-		}
-		res, err := s.api.GetFlowDefinition(ctx, api.GetFlowDefinitionParams{ProjectID: projectID, FlowDefinitionID: pointer.RevisionID})
-		read, err := answer[*api.FlowDefinitionResponse](res, err)
-		if err != nil {
-			return nil, err
-		}
-		live.flow = read.FlowDefinition
-		first := slices.IndexFunc(live.flow.Steps, func(step api.FlowDefinitionStep) bool {
-			return step.Name == live.flow.Purposes["register"]
-		})
-		if first >= 0 {
-			live.step = &live.flow.Steps[first]
-		}
-	}
-	for _, pointer := range pinned.Pointers {
 		switch {
-		case pointer.Kind == api.ReleasePointerKindSchema && live.step != nil && pointer.Handle == live.flow.UserSchema:
+		case pointer.Kind == api.ReleasePointerKindSchema:
 			res, err := s.api.GetSchema(ctx, api.GetSchemaParams{ProjectID: projectID, SchemaID: pointer.RevisionID})
 			read, err := answer[*api.Schema](res, err)
 			if err != nil {
 				return nil, err
 			}
-			if live.schema, err = newUserSchema(read.Schema); err != nil {
+			schema, err := newUserSchema(read.Schema)
+			if err != nil {
 				return nil, err
 			}
+			if schema.rest["kind"] != "user-schema" {
+				continue
+			}
+			if live.handle != "" {
+				return nil, fmt.Errorf("zitadel: project %s has several user schemas: change them with zitadel deploy", project.ID)
+			}
+			live.schema, live.handle = schema, pointer.Handle
 		case pointer.Kind == api.ReleasePointerKindPolicy && pointer.Handle == "password":
 			res, err := s.api.GetPolicyRevision(ctx, api.GetPolicyRevisionParams{ProjectID: projectID, RevisionID: api.PolicyRevisionID(pointer.RevisionID)})
 			read, err := answer[*api.Policy](res, err)
@@ -312,7 +291,21 @@ func (s *SignupSettings) livePrimary(ctx context.Context, projectID api.ProjectI
 type userSchema struct {
 	Properties map[string]map[string]any `json:"properties"`
 	Required   []string                  `json:"required"`
-	rest       map[string]any
+	// Identifier is what people sign in with.
+	Identifier string `json:"x-identifier"`
+	// SignUp is what sign-up asks for, in this order. What else is required
+	// follows.
+	SignUp []string `json:"x-sign-up"`
+	rest   map[string]any
+}
+
+// asked are the names the schema lists for sign-up, before what else it
+// requires.
+func (s userSchema) asked() []string {
+	if s.SignUp == nil && s.Identifier != "" {
+		return []string{s.Identifier}
+	}
+	return slices.Clone(s.SignUp)
 }
 
 func newUserSchema(document api.SchemaDocument) (schema userSchema, err error) {
@@ -334,6 +327,7 @@ func newUserSchema(document api.SchemaDocument) (schema userSchema, err error) {
 func (s userSchema) document() (document api.UserSchema, err error) {
 	s.rest["properties"] = s.Properties
 	s.rest["required"] = s.Required
+	s.rest["x-sign-up"] = s.SignUp
 	err = convert(s.rest, &document)
 	return document, err
 }

@@ -73,10 +73,10 @@ func TestSearchAcrossProjectsStatements(t *testing.T) {
 				require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: granted, Name: name}))
 			}
 			require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: foreign, Name: "Rocket Elsewhere"}))
-			createFlowDefinitionRevision(t, d.stmts, foreign, "flowdef_"+uniqueSuffix(t), "rocket-sign-in")
+			createIDPConnection(t, d.stmts, foreign, "rocket-sso", []byte(`{}`))
 
 			ranges, err := d.stmts.SearchEntriesInProjects(unfilteredListCtx(t), []string{granted, foreign},
-				[]domain.ResourceKind{domain.ResourceKindTeam, domain.ResourceKindFlowDefinition}, "rocket", 2)
+				[]domain.ResourceKind{domain.ResourceKindTeam, domain.ResourceKindIDPConnection}, "rocket", 2)
 			require.NoError(t, err)
 			require.Len(t, ranges, 4)
 			texts := func(r domain.SearchEntryRange) []string {
@@ -91,10 +91,10 @@ func TestSearchAcrossProjectsStatements(t *testing.T) {
 			assert.Equal(t, granted, ranges[0].ProjectID)
 			assert.Equal(t, []string{"rocket one", "rocket three"}, texts(ranges[0]))
 			assert.True(t, ranges[0].Full)
-			assert.Empty(t, texts(ranges[1]), "the granted project holds no rocket flow")
+			assert.Empty(t, texts(ranges[1]), "the granted project holds no rocket connection")
 			assert.Equal(t, []string{"rocket elsewhere"}, texts(ranges[2]))
 			assert.False(t, ranges[2].Full)
-			assert.Equal(t, []string{"rocket-sign-in"}, texts(ranges[3]))
+			assert.Equal(t, []string{"rocket-sso"}, texts(ranges[3]))
 		})
 
 		t.Run("one read of the user search index holds each project and property", func(t *testing.T) {

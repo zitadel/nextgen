@@ -138,19 +138,18 @@ function sessionOf(service: ZitadelSessionService): ZitadelGuardSession {
  * It waits for the session's answer. A signed-out visitor is redirected to
  * {@link ZitadelSignedInOptions.loginPath} with the page they asked for in the `next` query
  * parameter, base href included. `<zitadel-auth-login>` returns there when the sign-in finishes on
- * the page, which needs its `postSignInUrl`; a flow that ends in a redirect goes to the flow's own
- * URL instead.
- * The redirect leaves the history entry to the router, so Back returns to the page the visitor
- * came from. A sign-in route that is itself behind this guard, directly or through a route's
- * `redirectTo`, does not open: the guard cancels the navigation and reports the mistake to
+ * the page, which needs its `postSignInUrl`; a sign-in that ends in a redirect goes to that address
+ * instead. The redirect leaves the history entry to the router, so Back returns to the page the
+ * visitor came from. A sign-in route that is itself behind this guard, directly or through a
+ * route's `redirectTo`, does not open: the guard cancels the navigation and reports the mistake to
  * Angular's `ErrorHandler`. It does not throw there, because the router leaves the error of a
  * navigation that follows a redirect as an unhandled promise rejection. An option that is not
- * acceptable is reported the same way, with `E_ZITADEL_NAVIGATION_REFUSED`. When the read
- * fails, the guard reads once more and, if that fails too, the navigation fails with an error: an
- * unknown session is never treated as signed out, and a visitor who was signed in before the reads
- * started to fail keeps the route. Handle it with the router's
- * `withNavigationErrorHandler` to show your own message: without a handler that redirects, the
- * router puts the last working URL back in the address bar.
+ * acceptable is reported the same way, with `E_ZITADEL_NAVIGATION_REFUSED`. When the read fails,
+ * the guard reads once more and, if that fails too, the navigation fails with an error: an unknown
+ * session is never treated as signed out, and a visitor who was signed in before the reads started
+ * to fail keeps the route. Handle it with the router's `withNavigationErrorHandler` to show your
+ * own message: without a handler that redirects, the router puts the last working URL back in the
+ * address bar.
  *
  * It runs in the browser only, because the session is read there. An app with server rendering
  * needs Angular's server routing to use it: give every protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`; on a server
@@ -160,9 +159,9 @@ function sessionOf(service: ZitadelSessionService): ZitadelGuardSession {
  * Use path routing; hash routing is not supported. With `withHashLocation()` the page to return to cannot reach the sign-in
  * widget, so the guard throws an error that says so.
  *
- * @param options - Where the sign-in route is, and the account name, screen and team to open it
- *   with, passed on its URL as `account_name`, `flow_purpose` and `team_id`. An invalid
- *   `flowPurpose`, `accountName` or `teamId` is refused and nothing is navigated.
+ * @param options - Where the sign-in route is, and the account name and screen to open it with,
+ *   passed on its URL as `account_name` and `purpose`. An invalid `purpose` or `accountName` is
+ *   refused and nothing is navigated.
  * @returns A guard for `canActivate` or `canActivateChild`.
  * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server, and with hash
  *   routing.
@@ -220,8 +219,8 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
  * the redirect leads back to the guarded page, for example through a route's `redirectTo`, the page
  * opens. Everyone else gets the page, including when the read fails twice and during server
  * rendering: a sign-in page must stay reachable when nobody can tell who is signed in. A signed-in
- * visitor also gets the page when its URL carries `auth_request`, `flow`, or a `flow_purpose` of
- * `profiling`, `reauth` or `link_account`, because the sign-in component has a request to answer.
+ * visitor also gets the page when its URL carries `auth_request` or `sign_in`, because the sign-in
+ * component has a request to answer.
  *
  * @param options - Where a signed-in visitor goes.
  * @returns A guard for `canActivate` or `canActivateChild`.

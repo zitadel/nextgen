@@ -80,8 +80,8 @@ func TestRequestEventMiddleware_EmitsWhenProjectIDWithoutAuth(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 		w.WriteHeader(http.StatusCreated)
 	}))
-	req := httptest.NewRequest(http.MethodPost, "/flows", nil)
-	req = req.WithContext(middleware.WithRequestIDContext(req.Context(), "req_flow"))
+	req := httptest.NewRequest(http.MethodPost, "/sign_ins", nil)
+	req = req.WithContext(middleware.WithRequestIDContext(req.Context(), "req_public"))
 	h.ServeHTTP(httptest.NewRecorder(), req)
 
 	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
@@ -91,7 +91,7 @@ func TestRequestEventMiddleware_EmitsWhenProjectIDWithoutAuth(t *testing.T) {
 	assert.Equal(t, domain.EventTypeRequestAPI, ins.events[0].EventType)
 	assert.Equal(t, "proj_1", ins.events[0].ProjectID)
 	require.NotNil(t, ins.events[0].RequestID)
-	assert.Equal(t, "req_flow", *ins.events[0].RequestID)
+	assert.Equal(t, "req_public", *ins.events[0].RequestID)
 	require.Len(t, ins.waits, 1)
 	assert.GreaterOrEqual(t, ins.waits[0], 20*time.Millisecond)
 }
@@ -165,7 +165,7 @@ func TestRequestEventMiddleware_OmitsOriginWhenHeaderMissing(t *testing.T) {
 func TestRequestEventMiddleware_TruncatesOversizedClientHeaders(t *testing.T) {
 	ins, buf := startPathA(t)
 	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
-	req := httptest.NewRequest(http.MethodGet, "/flows", nil)
+	req := httptest.NewRequest(http.MethodGet, "/sign_ins", nil)
 	req.Header.Set("User-Agent", strings.Repeat("a", maxEventUserAgentBytes-1)+"☃"+strings.Repeat("x", 2048))
 	req.Header.Set("Origin", strings.Repeat("b", maxEventOriginBytes+2048))
 	h.ServeHTTP(httptest.NewRecorder(), req)

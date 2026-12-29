@@ -48,10 +48,9 @@ const NAME_PLACEHOLDER = "{name}";
  * glyph would be a wrong logo, and a tenant's private OIDC connection is
  * exactly the case that will never have artwork here.
  *
- * Choosing one emits `zl-sso-select`; the orchestrator submits
- * `{action: "sso", sso_provider_id}` and follows the redirect the server
- * answers with. The atom does not navigate: the flow owns that, as it owns
- * every other transition.
+ * Choosing one emits `zl-sso-select`; the orchestrator asks the server for
+ * the provider's page and sends the browser there. The atom does not navigate:
+ * the orchestrator owns that, as it owns every other transition.
  *
  * It holds no in-flight state of its own. Submitting re-renders the step —
  * the orchestrator injects the rendered string with `unsafeHTML`, so this

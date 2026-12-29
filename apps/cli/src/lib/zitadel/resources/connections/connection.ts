@@ -80,7 +80,7 @@ export class Connection extends ConfigDocument<ConnectionValue> {
   readonly kind = "connection";
 
   /**
-   * The slug schemas and flows name the connection by.
+   * The slug schemas name the connection by.
    */
   readonly slug: ConnectionSlug;
 
@@ -370,7 +370,7 @@ export class Connection extends ConfigDocument<ConnectionValue> {
   }
 
   /**
-   * Whether the provider may create users, which decides what a flow must route.
+   * Whether the provider may create users, or only signs in the ones there are.
    *
    * @returns False only when `provisioning.creation` is `disabled`.
    */
@@ -454,14 +454,13 @@ export class Connection extends ConfigDocument<ConnectionValue> {
   withEndpoints(endpoints: ConnectionEndpoints): Edit<Connection> {
     const issuer = endpoints.issuer;
     if (issuer === undefined || issuer === "") {
-      return { document: this, changed: false, skipped: [] };
+      return { document: this, changed: false };
     }
     const oidc = { ...objectAt(this.body, "oidc"), issuer };
     const body = { ...this.body, oidc };
     return {
       document: Connection.build({ path: this.path, body }, this.editedStatus),
       changed: true,
-      skipped: [],
     };
   }
 

@@ -12,13 +12,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // TestBranding exercises the branding revision API and its projection onto
-// flow responses (ADR 040): publish → echoed on flow creation; publish again
+// the login page (ADR 040): publish → what a page that opens is told; publish again
 // → the newer revision wins; invalid templates are rejected by the lexical
 // gate; projects without branding fall back to the built-in default.
 func TestBranding(t *testing.T) {
@@ -115,8 +114,8 @@ func TestBranding(t *testing.T) {
 
 	t.Run("preview secret cannot touch the management API", func(t *testing.T) {
 		// The preview secret is a login-plane credential that ships to
-		// visitors' browsers; templates reach the login inline on flow
-		// responses, so the management API rejects it entirely — including
+		// visitors' browsers; templates reach the login inline on the
+		// sign-in page, so the management API rejects it entirely — including
 		// on its own project.
 		preview, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -224,7 +223,7 @@ func TestBranding(t *testing.T) {
 
 	t.Run("appearance survives a publish and read back", func(t *testing.T) {
 		// Its own project: this publishes a revision carrying no layout, which
-		// would otherwise become the latest revision the flow-response case
+		// would otherwise become the latest revision the sign-in case
 		// below asserts against.
 		ownProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
@@ -290,20 +289,12 @@ func TestBranding(t *testing.T) {
 		assert.Equal(t, fontURL.String(), got.Typography.Value.FontURL.Value.String())
 	})
 
-	t.Run("flow responses carry the latest revision", func(t *testing.T) {
-		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-		defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-		}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
+	t.Run("a sign-in page carries the latest revision", func(t *testing.T) {
+		served := servedBranding(t, project.ID)
+		require.Equal(t, api.BrandingLayoutSplit, served.Layout.Value)
+		require.Equal(t, templateRev1, served.LiquidTemplate.Value)
 
-		flowResp := createBrandingTestFlow(t, client, project.ID)
-		require.Equal(t, api.BrandingLayoutSplit, flowResp.Branding.Value.Layout.Value)
-		require.Equal(t, templateRev1, flowResp.Branding.Value.LiquidTemplate.Value)
-
-		// Publish a second revision: the next flow response resolves it
-		// without any flow-side changes (live latest-revision resolution).
+		// A second revision is served once it is deployed.
 		rev2Resp, err := client.PublishBranding(t.Context(), &api.Branding{
 			Layout:         api.NewOptBrandingLayout(api.BrandingLayoutCentered),
 			LiquidTemplate: api.NewOptString(templateRev2),
@@ -313,9 +304,9 @@ func TestBranding(t *testing.T) {
 		rev2 := rev2Resp.(*api.BrandingRevisionResponse)
 		require.NotEqual(t, rev1.ID, rev2.ID)
 
-		flowResp = createBrandingTestFlow(t, client, project.ID)
-		assert.Equal(t, api.BrandingLayoutCentered, flowResp.Branding.Value.Layout.Value)
-		assert.Equal(t, templateRev2, flowResp.Branding.Value.LiquidTemplate.Value)
+		served = servedBranding(t, project.ID)
+		assert.Equal(t, api.BrandingLayoutCentered, served.Layout.Value)
+		assert.Equal(t, templateRev2, served.LiquidTemplate.Value)
 
 		t.Run("list returns revisions newest first", func(t *testing.T) {
 			listResp, err := client.ListBranding(t.Context(), api.ListBrandingParams{
@@ -370,31 +361,16 @@ func TestBranding(t *testing.T) {
 		require.NoError(t, err)
 		deployPrimary(t, bare.ID)
 
-		bareClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-		require.NoError(t, err)
-		harness.SetProjectSecretOnApiClient(t, bareClient, bare)
-
-		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-		defResp, err := bareClient.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-		}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(bare.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
-
-		flowResp := createBrandingTestFlow(t, bareClient, bare.ID)
-		assert.Equal(t, api.BrandingLayoutCentered, flowResp.Branding.Value.Layout.Value)
-		assert.False(t, flowResp.Branding.Value.LiquidTemplate.Set, "no template expected: %+v", flowResp.Branding)
+		served := servedBranding(t, bare.ID)
+		assert.Equal(t, api.BrandingLayoutCentered, served.Layout.Value)
+		assert.False(t, served.LiquidTemplate.Set, "no template expected: %+v", served)
 	})
 }
 
-func createBrandingTestFlow(t *testing.T, client *helpers.ApiClient, projectID string) api.FlowResponse {
+// servedBranding deploys what the project holds and returns the branding its
+// sign-in page is served with.
+func servedBranding(t *testing.T, projectID string) api.Branding {
 	t.Helper()
 	deployPrimary(t, projectID)
-	resp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		Purpose: api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{ProjectID: api.ProjectID(projectID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowResponseHeaders{}, resp, "create flow: %s", helpers.MustMarshal(t, resp))
-	withHeaders := resp.(*api.FlowResponseHeaders)
-	return withHeaders.Response
+	return visitorAt(projectID, primaryOriginForTests).start(t, map[string]any{}).Branding.Value
 }

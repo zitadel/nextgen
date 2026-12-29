@@ -5,7 +5,7 @@ built with `@storybook/web-components-vite`, hosts `@zitadel/components`:
 
 - **Lit atoms** (`<zl-*>`) — native web-components stories.
 - **Orchestrators** (`<zitadel-login>`, `<zitadel-session>`) — the API is
-  mocked by `@zitadel/api-mock` through `msw-storybook-addon`; flow purpose and
+  mocked by `@zitadel/api-mock` through `msw-storybook-addon`; the purpose and
   tenant branding are story controls.
 
 Everything here is a custom element, so the web-components renderer shows it

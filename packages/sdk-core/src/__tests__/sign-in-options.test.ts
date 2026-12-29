@@ -14,11 +14,8 @@ const LOGIN_WITH_QUERY =
  */
 const EMPTY_OPTIONS: [string, ZitadelLoginPageOptions][] = [
   ["an option that is omitted", {}],
-  [
-    "an option that is undefined",
-    { accountName: undefined, flowPurpose: undefined, teamId: undefined },
-  ],
-  ["an option that is empty", { accountName: "", teamId: "" }],
+  ["an option that is undefined", { accountName: undefined, purpose: undefined }],
+  ["an option that is empty", { accountName: "" }],
 ];
 
 /**
@@ -28,18 +25,17 @@ const EMPTY_OPTIONS: [string, ZitadelLoginPageOptions][] = [
 const REFUSED_OPTIONS: [string, ZitadelLoginPageOptions][] = [
   ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
   ["an account name with a control character", { accountName: "secret-ada\n" }],
-  ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
 ];
 
 describe("withLoginPageOptions()", () => {
-  it("puts the account name, the purpose and the team on the query of the login page", () => {
+  it("puts the account name and the purpose on the query of the login page", () => {
     expect(
       withLoginPageOptions(
         LOGIN,
-        { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+        { accountName: "ada@example.com", purpose: "register" },
         "signIn()",
       ).toString(),
-    ).toBe("/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1");
+    ).toBe("/login?account_name=ada%40example.com&purpose=register");
   });
 
   it.each(EMPTY_OPTIONS)("adds nothing for %s", (_name, options) => {
@@ -48,8 +44,8 @@ describe("withLoginPageOptions()", () => {
 
   it("keeps the query that the login page already has", () => {
     expect(
-      withLoginPageOptions(LOGIN_WITH_QUERY, { flowPurpose: "register" }, "signIn()").toString(),
-    ).toBe("/login?tab=sso&flow_purpose=register");
+      withLoginPageOptions(LOGIN_WITH_QUERY, { purpose: "register" }, "signIn()").toString(),
+    ).toBe("/login?tab=sso&purpose=register");
   });
 
   it.each(REFUSED_OPTIONS)("refuses %s without echoing it", (_name, options) => {

@@ -1,39 +1,16 @@
 import {
-  type CreateFlow201,
-  type CreateFlow201Step,
-  type CreateFlow201StepFieldsItem,
-  type CreateFlowBody,
-  CreateFlowBodyPurpose,
-  type SubmitFlowStepBody,
-  type SubmitFlowStepBodyChallengeResponse,
-  type SubmitFlowStepBodyFields,
-} from "@zitadel/api/generated/model";
-import {
-  FlowConsentScopesInvalidError,
-  FlowCookieExpiredError,
-  FlowdefNotFoundError,
-  FlowdefPurposeMismatchError,
-  FlowInvalidPurposeError,
-  FlowProofInvalidError,
-  FlowRateLimitedError,
-  FlowRestartRequiredError,
-  FlowSsoUserSchemaMismatchError,
   ProjNotFoundError,
   RelNoDefaultError,
   RelNotDeployedError,
   ReqInvalidError,
+  UserInvalidError,
 } from "@zitadel/api/generated/errors";
-import {
-  ApiError,
-  apiErrorMessage,
-  HttpClientError,
-  HttpGoneError,
-  HttpNotFoundError,
-} from "@zitadel/api/runtime/fetch";
+import { ApiError, apiErrorMessage } from "@zitadel/api/runtime/fetch";
 import {
   isAccountName,
-  isFlowPurpose,
-  isTeamId,
+  isSignInPurpose,
+  SIGN_IN_PARAMS,
+  SIGN_IN_PURPOSES,
   signInOptionsFromQuery,
   type SignInOptions,
 } from "@zitadel/api/runtime/sign-in-options";
@@ -53,28 +30,23 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import { emit } from "../internal/emit.js";
 import { escapeHtml } from "../internal/escape-html.js";
-import {
-  exchangeSession,
-  getCurrentStep,
-  startFlow as apiStartFlow,
-  submitStep as apiSubmitStep,
-} from "./api-client.js";
+import { exchangeSession, signInCalls } from "./api-client.js";
 import { armAssetFallbacks } from "./asset-fallback.js";
 import { validateBranding } from "./branding-validator.js";
 import { resolveLogoUrl } from "./branding.js";
 import type { ResolvedTheme } from "./theme-controller.js";
 import type { Branding } from "./branding.js";
 import { stampExportparts } from "./exportparts.js";
-import { CONSENT_SCOPES_FIELD } from "./consent-choices.js";
-import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from "./liquid.js";
+import { createLiquidEngine, localiseErrorKeys, stepTexts } from "./liquid.js";
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
-import { solveSignupPow, stopIfAborted } from "./signup-pow.js";
 import { resolveApi } from "./resolve-api.js";
 import { returnPathFromLocation } from "./return-path.js";
 import { createSanitiser, type Sanitiser } from "./sanitiser/index.js";
+import { errorDetails, SignInDriver, SSO_ACTION, type StepInput } from "./sign-in-driver.js";
+import type { LoginField, LoginPurpose, LoginStep, LoginView } from "./step.js";
 import { ZitadelSurface } from "./surface.js";
-import type { FlowError, FlowIdentity, LiquidContext } from "./template-context.js";
+import type { LoginError, LoginIdentity, LiquidContext } from "./template-context.js";
 import { TEMPLATE_NAMES } from "./template-names.js";
 
 import layoutChromeCss from "./templates/layout-chrome.css?inline";
@@ -88,16 +60,6 @@ import layoutChromeCss from "./templates/layout-chrome.css?inline";
  */
 type FieldAtom = HTMLElement & { formValue: string };
 
-/**
- * The reserved action that starts an external sign-in, fixed by the flow
- * submit contract (`flow-submit-request.yaml`): it is the one action name the
- * engine interprets itself rather than looking up in the step's actions.
- */
-const SSO_ACTION = "sso";
-
-/** The purpose of a flow when neither `purpose`, `flow-purpose` nor the page's query names one. */
-const DEFAULT_PURPOSE: CreateFlowBodyPurpose = "login";
-
 /** Narrow a rendered named element to the `formValue` field-atom contract. */
 function isFieldAtom(el: Element): el is FieldAtom {
   return typeof (el as Partial<FieldAtom>).formValue === "string";
@@ -106,10 +68,9 @@ function isFieldAtom(el: Element): el is FieldAtom {
 /**
  * `<zitadel-login>` — the auth-UI orchestrator.
  *
- * Drives the typed `@zitadel/api` Flow API directly: `POST /flows`
- * starts a flow, `POST /flows/{flow_id}/submit` advances it. Renders each step
- * through LiquidJS, sanitises the output via DOMPurify, and mounts the
- * result inside a real `<form>` element in its Shadow DOM via Lit's
+ * A {@link SignInDriver} makes the sign-in calls and says which step to show.
+ * This element renders each step through LiquidJS, sanitises the output, and
+ * mounts the result inside a real `<form>` element in its Shadow DOM via Lit's
  * `unsafeHTML` directive. Atom CustomEvents (`zl-input` / `zl-submit`)
  * and the form's native `submit` event feed back into the
  * submit cycle.
@@ -122,13 +83,12 @@ function isFieldAtom(el: Element): el is FieldAtom {
  * also delegates focus, and after each step swap focus moves to the first
  * field so screen-reader and keyboard users land in a sensible spot.
  *
- * Session/state: the server is stateless between requests — each flow's
- * HttpOnly `_zflow_{flow_id}` cookie carries orchestration state. We always run with
- * `credentials: "include"` (set in `api-client.ts`). The flow handle (`id`)
- * may rotate on pivots/pops; we re-read it from every response.
+ * State: the server keeps what a sign-in has proven, under an id that is good
+ * only together with an HttpOnly cookie of this browser (ADR 104), so every
+ * call goes out with `credentials: "include"` (`api-client.ts`).
  *
  * Spec sources:
- * - `docs/design/flowengine/flow-engine-guide.md`
+ * - `docs/adrs/104-sign-in-calls-from-a-browser.md`
  * - `docs/design/branding/templates.md`
  * - `docs/design/branding/tokens.md`
  * - `docs/design/branding/schema.md`
@@ -137,34 +97,31 @@ function isFieldAtom(el: Element): el is FieldAtom {
  */
 
 /**
- * The flow handle a provider callback left in the URL, if any.
+ * The sign-in a provider's callback left in the URL, if any.
  *
- * The identity-provider callback finishes by navigating the browser back to
- * the `return_target` the sso submission sent, which is the page the sign-in
- * started on with `?flow=<id>` set (see {@link returnTargetFor}) -- a full
- * page load, so nothing of the previous document survives to carry the
- * handle. Reading it here means every host page resumes correctly without
- * code of its own; doing it per framework would mean the same few lines in
- * each of the scaffolded templates, and a page that forgot them would silently
- * restart the flow instead of completing the sign-in.
+ * The callback finishes by navigating the browser back to the `return_to` the
+ * choice of the provider sent, which is the page the sign-in started on with
+ * `?sign_in=<id>` set (see {@link returnToFor}): a full page load, so nothing
+ * of the previous document survives to carry the id. Reading it here means
+ * every host page resumes correctly without code of its own.
  *
- * A handle from the URL is not a capability: `GET /flows/{flow_id}` only answers
- * when the sealed flow cookie names that same id, so an id someone else put
+ * An id from the URL is not a capability: the server only answers for it when
+ * the browser holds the cookie of that sign-in, so an id someone else put
  * there resolves to nothing.
  */
-function flowIdFromLocation(): string {
+function attemptIdFromLocation(): string {
   if (typeof window === "undefined") {
     return "";
   }
   try {
-    return new URLSearchParams(window.location.search).get(FLOW_QUERY_PARAM) ?? "";
+    return new URLSearchParams(window.location.search).get(ATTEMPT_QUERY_PARAM) ?? "";
   } catch {
     return "";
   }
 }
 
-/** The query parameter the orchestrator reads the flow id from after a provider callback. */
-const FLOW_QUERY_PARAM = "flow";
+/** The query parameter the orchestrator reads the sign-in's id from after a provider callback. */
+const ATTEMPT_QUERY_PARAM = "sign_in";
 
 /**
  * The query parameter the authorization endpoint sends the browser to the
@@ -176,12 +133,12 @@ const AUTH_REQUEST_QUERY_PARAM = "auth_request";
 /**
  * The handle of the authorization request this page was opened for, or `""`.
  * Read from the URL each time it is needed rather than kept from mount: a
- * restarted flow and a provider's callback both come back to the same URL,
- * and both still answer the same request.
+ * sign-in that starts over and a provider's callback both come back to the
+ * same URL, and both still answer the same request.
  *
- * The handle is not a capability: the server starts a flow for it only from
- * the browser that holds the request's cookie, so a handle someone else put
- * in a link opens nothing.
+ * The handle is not a capability: the server starts a sign-in for it only
+ * from the browser that holds the request's cookie, so a handle someone else
+ * put in a link opens nothing.
  */
 function authRequestFromLocation(): string {
   if (typeof window === "undefined") {
@@ -195,15 +152,15 @@ function authRequestFromLocation(): string {
 }
 
 /**
- * The sign-in options the page's query carries (`account_name`, `flow_purpose`, `team_id`), as
- * `signIn()` and the server guards write them. A value that is not acceptable is left out.
+ * The sign-in options the page's query carries (`account_name`, `purpose`), as `signIn()` and the
+ * server guards write them. A value that is not acceptable is left out.
  *
  * @returns The options the query carries, without the ones that are absent or not acceptable.
  *
  * @example
  * ```ts
- * // At https://app.example.com/login?flow_purpose=register&team_id=t1
- * signInOptionsFromLocation(); // { flowPurpose: "register", teamId: "t1" }
+ * // At https://app.example.com/login?purpose=register
+ * signInOptionsFromLocation(); // { purpose: "register" }
  * ```
  */
 function signInOptionsFromLocation(): SignInOptions {
@@ -235,67 +192,41 @@ function acceptableAttribute(
 }
 
 /**
- * The sign-in options a flow starts with, once the attributes and the page's query are combined.
- */
-interface StartOptions {
-  /**
-   * The purpose to start the flow with.
-   */
-  readonly flowPurpose: CreateFlowBodyPurpose;
-
-  /**
-   * Whether the purpose comes from the page's query and not from an attribute.
-   */
-  readonly purposeFromUrl: boolean;
-
-  /**
-   * The account name to pre-fill, or an empty string when none is set.
-   */
-  readonly accountName: string;
-
-  /**
-   * The team to scope the sign-in to, or an empty string when none is set.
-   */
-  readonly teamId: string;
-}
-
-/**
- * Combine the attributes of the element with the options of the page's query. An attribute that is
- * set wins over the query parameter of the same meaning.
- *
- * An `account-name` or `team-id` attribute that is not acceptable is ignored with a warning, and the
- * query parameter applies. The `flow-purpose` and `purpose` attributes are sent as they are, without
- * a check. `purpose` is the older name of `flow-purpose`, and wins over the query when it is set,
- * `login` included.
+ * What to open the login with: the attributes of the element, and the options of the page's query
+ * where an attribute is not set. An attribute that is not acceptable counts as not set, with a
+ * warning.
  *
  * @param attributes - The values the element holds.
  * @param query - The options the page's query carries, without the ones that are not acceptable.
- * @returns The purpose to start with, which is `login` when nothing else sets one,
- *   whether that purpose comes from the query, and the account name and the team id, each empty when
- *   none is set.
+ * @returns The purpose, which is `login` when nothing else sets one, and the account name to
+ *   pre-fill, which is empty when none is set.
  */
 function resolveStartOptions(
-  attributes: Pick<ZitadelLogin, "purpose" | "flowPurpose" | "accountName" | "teamId">,
+  attributes: Pick<ZitadelLogin, "purpose" | "accountName">,
   query: SignInOptions,
-): StartOptions {
-  const explicit = attributes.flowPurpose || attributes.purpose || "";
-  const linked = query.flowPurpose && isFlowPurpose(query.flowPurpose) ? query.flowPurpose : "";
+): { purpose: LoginPurpose; accountName: string } {
+  const purpose =
+    acceptableAttribute(
+      attributes.purpose ?? "",
+      isSignInPurpose,
+      `purpose (${SIGN_IN_PURPOSES.join(" or ")})`,
+    ) ||
+    query.purpose ||
+    "login";
   return {
-    flowPurpose: explicit || linked || DEFAULT_PURPOSE,
-    purposeFromUrl: !explicit && linked !== "",
+    purpose: purpose as LoginPurpose,
     accountName:
       acceptableAttribute(attributes.accountName, isAccountName, "account-name") ||
       query.accountName ||
       "",
-    teamId: acceptableAttribute(attributes.teamId, isTeamId, "team-id") || query.teamId || "",
   };
 }
 
 /**
- * The provider a new flow asks the page to start without a click
- * (`step.sso_hint`), when Claude's or ChatGPT's connector sign-up sent the
+ * The provider a new sign-in asks the page to start without a click
+ * (`sso_hint`), when Claude's or ChatGPT's connector sign-up sent the
  * person here. Claimed once per authorization request in this tab: a person
- * who comes back from the provider, or a flow that starts over, sees the
+ * who comes back from the provider, or a sign-in that starts over, sees the
  * usual choice instead of being sent away again. Without session storage
  * (a sandboxed frame) the hint is not followed, since nothing would stop a
  * second round trip.
@@ -313,92 +244,61 @@ function claimSsoHint(authRequest: string, hint: string | undefined): string {
 }
 
 /**
- * The page URL the callback sends the browser back to, with this flow's id
- * in the query so the reload resumes the flow (see {@link flowIdFromLocation}).
- * Set, not appended: a page already carrying `?flow=` from an earlier return
- * would otherwise send two ids.
+ * The page URL the callback sends the browser back to, with this sign-in's id
+ * in the query so the reload resumes it (see {@link attemptIdFromLocation}),
+ * and with what the person was doing: the page's own purpose may be another,
+ * when they changed their mind before they chose the provider. Set, not
+ * appended: a page already carrying an id from an earlier return would
+ * otherwise send two.
  */
-function returnTargetFor(flowId: string): string {
+function returnToFor(attemptId: string, purpose: LoginPurpose): string {
   const target = new URL(window.location.href);
-  target.searchParams.set(FLOW_QUERY_PARAM, flowId);
+  target.searchParams.set(ATTEMPT_QUERY_PARAM, attemptId);
+  target.searchParams.set(SIGN_IN_PARAMS.purpose, purpose);
   return target.toString();
 }
 
 /**
- * Drop the `flow` handle from the URL, keeping every other parameter and the
- * hash, so a reload does not resume a flow the server refused to continue.
+ * Drop the id of another sign-in from the URL, keeping every other parameter
+ * and the hash, so a reload does not resume one that is over.
  */
-function clearFlowIdFromLocation(): void {
-  if (typeof window === "undefined") return;
+function forgetOtherAttempt(attemptId: string): void {
+  const inLocation = attemptIdFromLocation();
+  if (!inLocation || inLocation === attemptId) return;
   const url = new URL(window.location.href);
-  if (!url.searchParams.has(FLOW_QUERY_PARAM)) return;
-  url.searchParams.delete(FLOW_QUERY_PARAM);
+  url.searchParams.delete(ATTEMPT_QUERY_PARAM);
   history.replaceState(history.state, "", url);
 }
 
 /** API error codes the element words itself, by the text key it shows for each. */
 const KNOWN_ERROR_TEXT_KEYS: Readonly<Record<string, string>> = {
-  "flow.auth_request_invalid": "error.auth_request_invalid",
-  "flow.cookie_invalid": "error.flow_cookie_missing",
+  "sign_in.auth_request_invalid": "error.auth_request_invalid",
 };
 
 /** Autocomplete tokens that mark a field's value as a credential. */
 const SECRET_AUTOCOMPLETE_TOKENS = ["current-password", "new-password", "one-time-code"];
 
 /** Whether a field holds a password or one-time code. */
-function isSecretField(field: CreateFlow201StepFieldsItem): boolean {
+function isSecretField(field: LoginField): boolean {
   if (field.type === "password") return true;
   const tokens = (field.autocomplete ?? "").toLowerCase().split(/\s+/);
   return tokens.some((token) => SECRET_AUTOCOMPLETE_TOKENS.includes(token));
 }
 
 /** `values` without the ones `step`'s secret fields hold. */
-function withoutSecrets(
-  values: Record<string, string>,
-  step: CreateFlow201Step,
-): Record<string, string> {
-  const secrets = new Set((step.fields ?? []).filter(isSecretField).map((field) => field.name));
+function withoutSecrets(values: Record<string, string>, step: LoginStep): Record<string, string> {
+  const secrets = new Set(step.fields.filter(isSecretField).map((field) => field.name));
   if (secrets.size === 0) return values;
   return Object.fromEntries(Object.entries(values).filter(([name]) => !secrets.has(name)));
 }
 
-/** The `code` of a Flow API error envelope, or "" for anything else. */
+/** The `code` of an API error envelope, or "" for anything else. */
 function apiErrorCode(error: unknown): string {
   if (!(error instanceof ApiError)) return "";
   const { body } = error;
   return typeof body === "object" && body !== null && "code" in body
     ? String((body as { code: unknown }).code)
     : "";
-}
-
-/**
- * The request fields a `req.invalid` envelope names (`details.details.fields`),
- * or none for any other error.
- */
-function apiErrorFields(error: unknown): string[] {
-  if (!(error instanceof ApiError)) return [];
-  const details = (error.body as { details?: { details?: { fields?: unknown } } } | null)?.details;
-  const fields = details?.details?.fields;
-  return Array.isArray(fields) ? fields.filter((field) => typeof field === "string") : [];
-}
-
-/**
- * Whether the server refused to start a flow because of the purpose of the request, so that another
- * purpose can start one. A missing flow definition counts only when the request names none, because
- * otherwise the name is what the server did not find.
- *
- * @param error - The error the flow start failed with.
- * @param request - The request the server refused.
- * @returns `true` for a refusal of the purpose, `false` for every other error.
- */
-function isPurposeRefusal(error: unknown, request: CreateFlowBody): boolean {
-  if (error instanceof FlowInvalidPurposeError || error instanceof FlowdefPurposeMismatchError) {
-    return true;
-  }
-  if (error instanceof FlowdefNotFoundError) {
-    return !request.flow_definition_name;
-  }
-  return error instanceof ReqInvalidError && apiErrorFields(error).includes("purpose");
 }
 
 /** Where a `<zitadel-login>` gets its project id, for errors about it. */
@@ -409,53 +309,35 @@ const PROJECT_ID_FIX =
  * The server's envelope names what was wrong (a code, and for `req.invalid`
  * the fields), but not that the value came from one of the element's
  * attributes. Rewraps the codes a misconfigured element produces with the
- * attribute, the value `request` sent and the fix, and the codes a project
- * with nothing deployed produces with the deploy that fixes it, keeping the
- * envelope as `cause`; every other error passes through.
+ * attribute, its value and the fix, and the codes a project with nothing
+ * deployed produces with the deploy that fixes it, keeping the envelope as
+ * `cause`; every other error passes through.
  */
-function describeStartError(error: unknown, projectId: string, request: CreateFlowBody): unknown {
-  const { purpose, flow_definition_name: flowName } = request;
+function describeStartError(error: unknown, projectId: string, userSchema: string): unknown {
   const described = (message: string) => new Error(`<zitadel-login> ${message}`, { cause: error });
-  if (error instanceof ReqInvalidError) {
-    const fields = apiErrorFields(error);
-    if (fields.includes("purpose")) {
-      return described(
-        `flow-purpose or purpose="${purpose}" is not a flow purpose. ` +
-          `Use one of: ${Object.values(CreateFlowBodyPurpose).join(", ")}.`,
-      );
-    }
-    if (fields.includes("flow_definition_name")) {
-      return described(
-        `flow-name="${flowName}" is not a flow name. A name starts with a lowercase ` +
-          `letter and holds only lowercase letters, digits and hyphens, as the \`name\` ` +
-          `in your flow file does.`,
-      );
-    }
-    if (fields.includes("project_id")) {
-      return described(`"${projectId}" is not a project id. ${PROJECT_ID_FIX}`);
-    }
-  } else if (error instanceof ProjNotFoundError) {
+  const { fields } = errorDetails(error);
+  if (error instanceof ReqInvalidError && Array.isArray(fields) && fields.includes("project_id")) {
+    return described(`"${projectId}" is not a project id. ${PROJECT_ID_FIX}`);
+  }
+  if (error instanceof ProjNotFoundError) {
     return described(`no project "${projectId}" exists on this server. ${PROJECT_ID_FIX}`);
-  } else if (error instanceof FlowdefNotFoundError) {
+  }
+  if (error instanceof UserInvalidError) {
     return described(
-      flowName
-        ? `flow-name="${flowName}" does not match any active flow definition in this ` +
-            `project. Check the \`name\` in your flow file and that it has been deployed ` +
-            `(\`zitadel deploy\`).`
-        : `no active flow definition serves purpose "${purpose}" in this project. ` +
-            `Deploy one whose \`purposes\` include "${purpose}" (\`zitadel deploy\`).`,
+      userSchema
+        ? `user-schema="${userSchema}" is not a user schema people of this project sign in with. ` +
+            `Check its name in \`.zitadel/schemas\` and that it has been deployed (\`zitadel deploy\`).`
+        : "cannot tell which kind of account to create: this project has several user schemas. " +
+            "Set the `user-schema` attribute to the one a new account gets.",
     );
-  } else if (error instanceof FlowdefPurposeMismatchError) {
-    return described(
-      `flow-name="${flowName}" matched a flow definition that does not serve ` +
-        `purpose "${purpose}".`,
-    );
-  } else if (error instanceof RelNoDefaultError) {
+  }
+  if (error instanceof RelNoDefaultError) {
     return described(
       `project "${projectId}" has nothing deployed to its primary origins. Deploy its ` +
         `configuration (\`zitadel deploy\`).`,
     );
-  } else if (error instanceof RelNotDeployedError) {
+  }
+  if (error instanceof RelNotDeployedError) {
     return described(
       `project "${projectId}" has nothing deployed to this page's origin. Deploy its ` +
         `configuration (\`zitadel deploy\`); an origin the project does not list needs ` +
@@ -466,14 +348,14 @@ function describeStartError(error: unknown, projectId: string, request: CreateFl
 }
 
 /**
- * Orchestrator element `<zitadel-login>` — drives a login flow end to end and
- * surfaces its progress through the public `zitadel-*` events.
+ * Orchestrator element `<zitadel-login>` — drives a sign-in or a sign-up end to
+ * end and surfaces its progress through the public `zitadel-*` events.
  *
- * @fires {CustomEvent<ZitadelFlowStepDetail>} zitadel-flow-step - A new flow step was rendered.
- * @fires {CustomEvent<ZitadelFlowInputDetail>} zitadel-flow-input - A field in the current step changed.
- * @fires {CustomEvent<ZitadelFlowRedirectDetail>} zitadel-flow-redirect - The flow is navigating to an external target.
- * @fires {CustomEvent<ZitadelFlowCompleteDetail>} zitadel-flow-complete - The flow reached a terminal step.
- * @fires {CustomEvent<ZitadelFlowErrorDetail>} zitadel-flow-error - The flow failed; carries the error message.
+ * @fires {CustomEvent<ZitadelLoginStepDetail>} zitadel-login-step - A new step was rendered.
+ * @fires {CustomEvent<ZitadelLoginInputDetail>} zitadel-login-input - A field in the current step changed.
+ * @fires {CustomEvent<ZitadelLoginRedirectDetail>} zitadel-login-redirect - The login is navigating to an identity provider.
+ * @fires {CustomEvent<ZitadelLoginCompleteDetail>} zitadel-login-complete - The person is signed in, or refused an application.
+ * @fires {CustomEvent<ZitadelLoginErrorDetail>} zitadel-login-error - The login failed; carries the error message.
  */
 @customElement("zitadel-login")
 export class ZitadelLogin extends ZitadelSurface {
@@ -499,29 +381,58 @@ export class ZitadelLogin extends ZitadelSurface {
   // focuses the first field on load, `widget` never steals focus.
 
   /**
-   * What the visitor is doing, which selects the entry step of the flow. The older name of
-   * {@link flowPurpose}: both set the same thing, and {@link flowPurpose} wins when both are set.
-   * A `purpose` that is set, `login` included, wins over the page's `flow_purpose` query
-   * parameter. When it is unset, the parameter decides, and `login` applies when there is none.
+   * The screen to open: `"login"` to sign in, `"register"` to create an account.
    *
-   * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
-   */
-  @property({ type: String }) accessor purpose: CreateFlowBodyPurpose | undefined = undefined;
-
-  /**
-   * The screen to open, such as `"register"` for the sign-up screen.
+   * When unset, the `purpose` query parameter of the page is used, which `signIn()`, the server
+   * `ensureAuthenticated()` and the `signedIn()` guards set, and `login` applies when there is
+   * none. A value that is neither of the two is ignored, with a warning when it is set here. Both
+   * screens link to each other, and the sign-up screen opens only where the project's sign-up
+   * policy lets people create an account.
    *
-   * It sets the same thing as {@link purpose}, and wins over it when both are set. When unset, and
-   * `purpose` is unset or `login`, the `flow_purpose` query parameter of the page is used, which
-   * `signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that
-   * parameter that is not a known purpose is ignored. A value set here is sent as it is, without a
-   * check, and the server refuses a purpose that it does not know.
-   *
-   * @defaultValue unset, so {@link purpose} applies
+   * @defaultValue unset, which opens the sign-in screen unless the page's `purpose` says otherwise
    * @example "register"
    */
-  @property({ type: String, attribute: "flow-purpose" })
-  accessor flowPurpose: CreateFlowBodyPurpose | "" = "";
+  @property({ type: String }) accessor purpose: LoginPurpose | undefined = undefined;
+
+  /**
+   * How many screens a login name and a password take.
+   *
+   * `"two"` asks for the login name first and for the password on the next screen. `"one"` asks for
+   * both at once, on the sign-in screen and on the sign-up screen. It changes the look only: what a
+   * person has to prove is the project's setting.
+   *
+   * @defaultValue "two"
+   * @example "one"
+   */
+  @property({ type: String }) accessor steps: "one" | "two" = "two";
+
+  /**
+   * The way to sign in that is offered first where the project allows both.
+   *
+   * `"passkey"` opens with the passkey button and keeps the password behind a link. It changes the
+   * look only: which ways there are is set in the project's user schema.
+   *
+   * @defaultValue "password"
+   * @example "passkey"
+   */
+  @property({ type: String }) accessor first: "password" | "passkey" = "password";
+
+  /**
+   * Whether people who signed in with a password and have no passkey yet are asked to add one. They
+   * can skip it, and are asked again the next time. It has no effect in a project without passkeys.
+   *
+   * @defaultValue false
+   */
+  @property({ type: Boolean, attribute: "offer-passkey" }) accessor offerPasskey = false;
+
+  /**
+   * Gets the token of the captcha for a sign-up, where the project uses a captcha of its own, such
+   * as Cloudflare Turnstile. Show its widget in your page and resolve with the token it gives. It is
+   * called when a person sends the sign-up form, and again when the server refuses a token.
+   *
+   * Leave it unset with Zitadel's own captcha, which needs no widget.
+   */
+  @property({ attribute: false }) accessor solveCaptcha: (() => Promise<string>) | undefined;
 
   /**
    * The account name to pre-fill in the sign-in field, such as an email address.
@@ -536,21 +447,13 @@ export class ZitadelLogin extends ZitadelSurface {
   @property({ type: String, attribute: "account-name" }) accessor accountName = "";
 
   /**
-   * The team to scope the sign-in to.
+   * The user schema a new account gets, by its `objectType`. Leave it
+   * unset in a project with one user schema; a project with several has to name one before anybody
+   * can sign up here.
    *
-   * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
-   * parameter of the page is used. A value that is not acceptable is ignored with a warning.
-   *
-   * @example "team-1"
+   * @example "customer"
    */
-  @property({ type: String, attribute: "team-id" }) accessor teamId = "";
-
-  /**
-   * Name of the flow definition to run, matching the `name` in its flow
-   * file. When set, the server resolves that definition directly instead
-   * of picking one by audience. Omit to run the project's default flow.
-   */
-  @property({ type: String, attribute: "flow-name" }) accessor flowName = "";
+  @property({ type: String, attribute: "user-schema" }) accessor userSchema = "";
 
   /**
    * URL to navigate to after a successful embedded sign-in. When set, the
@@ -562,8 +465,8 @@ export class ZitadelLogin extends ZitadelSurface {
    * names, when that is a path on this origin: every server SDK's middleware
    * sends a signed-out request for a protected route to the login page with
    * `?next=<path>`. Without one, or with {@link forcePostSignInUrl}, it goes
-   * to this URL. For `complete: "redirect"` the orchestrator follows
-   * `redirect_uri` instead and does not run the exchange.
+   * to this URL. A sign-in that answers another application's request goes
+   * back to that application instead.
    */
   @property({ type: String, attribute: "post-sign-in-url" }) accessor postSignInUrl = "";
 
@@ -577,25 +480,23 @@ export class ZitadelLogin extends ZitadelSurface {
   accessor forcePostSignInUrl = false;
 
   /**
-   * Existing flow handle to resume rather than start a new flow. When set,
-   * the orchestrator hits `GET /flows/{flow_id}` instead of `POST /flows` on
-   * mount, so a page reload after a network blip can re-render the same
-   * step without losing collected state. A handle that no longer resolves
-   * starts a new flow instead, with a console warning.
+   * A sign-in to resume rather than start a new one, by the id a server gave
+   * for it. One that is over starts a new sign-in instead, with a console
+   * warning.
    *
-   * Leaving it empty falls back to the `flow` query parameter, which is how a
-   * provider callback hands the flow back (see {@link flowIdFromLocation}), so
-   * a host page needs no code of its own for external sign-in to finish.
-   * Unset, `null` or `""` all mean "no handle".
+   * Leaving it empty falls back to the `sign_in` query parameter, which is how
+   * a provider callback hands the sign-in back (see
+   * {@link attemptIdFromLocation}), so a host page needs no code of its own for
+   * external sign-in to finish. Unset, `null` or `""` all mean "none".
    */
-  @property({ type: String, attribute: "resume-flow-id" })
-  get resumeFlowId(): string {
-    return this.#resumeFlowId;
+  @property({ type: String, attribute: "resume-attempt-id" })
+  get resumeAttemptId(): string {
+    return this.#resumeAttemptId;
   }
-  set resumeFlowId(value: string | null | undefined) {
-    this.#resumeFlowId = value || "";
+  set resumeAttemptId(value: string | null | undefined) {
+    this.#resumeAttemptId = value || "";
   }
-  #resumeFlowId = "";
+  #resumeAttemptId = "";
 
   /**
    * Hide the show/hide button on password fields. The button is shown by
@@ -609,36 +510,27 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /**
    * Preview mode, for an operator surface such as the console's branding
-   * screen. Set, the element starts the flow as usual so the step it paints
+   * screen. Set, the element starts a sign-in as usual so the step it paints
    * is the one the project serves, then shows it in the named state and
    * submits nothing: form submits, actions, back and passkey ceremonies are
    * dropped, links are not followed, and no completion is acted on. Fields
    * stay editable so focus and filled styling can be seen. Changing the value
    * re-applies the state to the step already loaded; it does not start another
-   * flow.
+   * sign-in.
    *
    * - `default`: the step as a visitor first sees it.
    * - `validation_error`: every required field flagged, as an empty submit
    *   would be.
    * - `submission_error`: the form-level banner a failed submit shows.
    * - `loading`: the busy treatment of a submit in flight.
-   * - `success`: the terminal screen. It is the step named by
-   *   {@link previewSuccessStep}, since the flow's own terminal step is not
-   *   known until the server walks the flow to it.
+   * - `success`: the screen a person sees once they are signed in.
    *
-   * Only the purpose's entry step can be previewed: a later step exists
-   * only once the server has walked the flow to it.
+   * Only the purpose's entry step can be previewed: a later step depends on
+   * what the server answers.
    */
   @property({ type: String, attribute: "preview-state" }) accessor previewState:
     | LoginPreviewState
     | "" = "";
-
-  /**
-   * The terminal step the `success` preview paints, for a flow definition that
-   * names it differently from the default flow's `done`. Its texts follow the
-   * server's `<step>.title` / `<step>.description` convention.
-   */
-  @property({ type: String, attribute: "preview-success-step" }) accessor previewSuccessStep = "";
 
   /**
    * The preview state in effect: {@link previewState} when it names a known
@@ -675,7 +567,7 @@ export class ZitadelLogin extends ZitadelSurface {
     | Readonly<Record<string, Partial<Locale>>>
     | undefined;
 
-  @state() private accessor response: CreateFlow201 | null = null;
+  @state() private accessor view: LoginView | null = null;
 
   @state() private accessor branding: Branding | undefined = undefined;
 
@@ -695,10 +587,10 @@ export class ZitadelLogin extends ZitadelSurface {
   @state() private accessor formValues: Record<string, string> = {};
 
   /**
-   * The step the server served, kept while previewing so every preview state
-   * derives from the same response rather than from the last one shown.
+   * The step the login opened with, kept while previewing so every preview
+   * state derives from the same view rather than from the last one shown.
    */
-  private previewBase: CreateFlow201 | null = null;
+  private previewBase: LoginView | null = null;
 
   /**
    * Set while the next commit repaints a preview state, so `updated` treats
@@ -748,7 +640,7 @@ export class ZitadelLogin extends ZitadelSurface {
   /**
    * Why the last load of what the page renders with failed, while that is the
    * latest load: the task's own status, so switching back to a language that
-   * loads clears it without touching the flow's {@link startupError}.
+   * loads clears it without touching the sign-in's {@link startupError}.
    *
    * @returns The message, or `null` when the last load did not fail.
    */
@@ -778,7 +670,7 @@ export class ZitadelLogin extends ZitadelSurface {
    * `popstate` instead of leaving the page. Exactly one sentinel is on
    * the stack at a time: it is pushed when a step with a `kind: "back"`
    * action renders, re-armed by `onPopState` after the browser consumes
-   * it, and retired by `applyResponse` when a step without a back action
+   * it, and retired by `applyView` when a step without a back action
    * renders. The entry reuses the current URL, so the host page's
    * location (including any hash-router fragment) is never modified.
    */
@@ -823,7 +715,7 @@ export class ZitadelLogin extends ZitadelSurface {
       root.addEventListener("auxclick", this.handlePreviewLink);
       // Native <form> submit fires on Enter inside any field and after the
       // browser's autofill / save-password handshake. Intercept it so we can
-      // hand off to our flow-submit cycle without the page reloading.
+      // hand off to our submit cycle without the page reloading.
       root.addEventListener("submit", this.handleFormSubmit as EventListener);
       // <zl-passkey> emits `zl-passkey-result` after a successful WebAuthn
       // ceremony. Auto-submit the proof so the user doesn't have to click
@@ -833,8 +725,8 @@ export class ZitadelLogin extends ZitadelSurface {
       // cancelled. Surface the error on the current step.
       root.addEventListener("zl-passkey-error", this.handlePasskeyError as EventListener);
       // <zl-sso-providers> emits `zl-sso-select` when a provider button is
-      // chosen. The answer is a non-terminal step carrying `redirect_url`,
-      // which `applyResponse` follows on its way out.
+      // chosen. The answer is a step carrying `redirect_url`, which
+      // `applyView` follows on its way out.
       root.addEventListener("zl-sso-select", this.handleSsoSelect as EventListener);
     }
     return root;
@@ -859,8 +751,8 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   override disconnectedCallback(): void {
-    this.signupSolve?.abort();
-    this.signupPrepare?.controller.abort();
+    this.submitting?.abort();
+    this.driver?.stop();
     super.disconnectedCallback();
     if (typeof window !== "undefined") {
       window.removeEventListener("popstate", this.handlePopState);
@@ -868,7 +760,7 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * Start the flow after the first render rather than in `connectedCallback`.
+   * Start the sign-in after the first render rather than in `connectedCallback`.
    * Frameworks that wrap web components (e.g. `@lit/react` in the console)
    * attach the element first and then assign object properties (`branding`,
    * `locale`) via setters. `connectedCallback` runs synchronously on attach
@@ -878,9 +770,9 @@ export class ZitadelLogin extends ZitadelSurface {
    * fired.
    */
   protected override firstUpdated(): void {
-    // Defer so `startFlow()` can set `loading` without scheduling a second
+    // Defer so `start()` can set `loading` without scheduling a second
     // update before Lit finishes this commit (change-in-update warning).
-    queueMicrotask(() => void this.startFlow());
+    queueMicrotask(() => void this.start());
   }
 
   /**
@@ -958,21 +850,19 @@ export class ZitadelLogin extends ZitadelSurface {
     if (changed.has("previewState") && this.previewState && !this.preview) {
       console.warn(
         `[zitadel-login] preview-state="${this.previewState}" is not a preview state ` +
-          `(${LOGIN_PREVIEW_STATES.join(", ")}); running the flow for real.`,
+          `(${LOGIN_PREVIEW_STATES.join(", ")}); running the login for real.`,
       );
     }
-    const previewChanged =
-      changed.has("previewState") || (changed.has("previewSuccessStep") && this.preview !== "");
-    if (previewChanged && this.response) {
-      // A flow already on screen becomes the base when preview is switched on
-      // after mount; leaving preview restores it as it was served and lets
-      // the flow run for real from there.
-      this.previewBase ??= this.response;
+    if (changed.has("previewState") && this.view) {
+      // A step already on screen becomes the base when preview is switched on
+      // after mount; leaving preview restores it as it was and lets the login
+      // run for real from there.
+      this.previewBase ??= this.view;
       this.applyPreviewState();
       if (!this.preview) this.previewBase = null;
-      // A preview holds no history entry; a flow resumed from one takes the
+      // A preview holds no history entry; a login resumed from one takes the
       // entry its step calls for.
-      this.syncBackSentinel(this.preview ? null : this.response.step);
+      this.syncBackSentinel(this.preview ? null : this.view.step);
     }
     this.applySurfaceTheme(this.branding);
     this.setAttribute("aria-busy", this.loading ? "true" : "false");
@@ -980,7 +870,7 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /**
    * Set on the fields rather than written by the template: the toggle is the
-   * embedding page's choice, not the flow's, so it reaches ejected templates
+   * embedding page's choice, not the step's, so it reaches ejected templates
    * without their cooperation. Runs before the fresh fields' first render, so
    * the button never flashes in or out.
    */
@@ -1034,22 +924,22 @@ export class ZitadelLogin extends ZitadelSurface {
     this.lastRenderedTheme = this.themeController.theme;
 
     const props = changed as Map<string, unknown>;
-    if (props.has("response") && this.previewRepaint) {
+    if (props.has("view") && this.previewRepaint) {
       this.previewRepaint = false;
       // A preview state is not a step the visitor reached: keep focus where
       // the operator has it (the state selector) and put typed values back.
       // Not on the first paint, which focuses as any mount does.
-      if (props.get("response") != null) {
+      if (props.get("view") != null) {
         void this.restoreValuesAfterRender();
         return;
       }
     }
-    if (props.has("response")) {
+    if (props.has("view")) {
       // `changed` holds the OLD value: nullish (`null` initializer, or
       // undefined when the property never changed before) means this commit
-      // applied the first response — the initial paint, not a user-driven
+      // applied the first view — the initial paint, not a user-driven
       // step swap.
-      void this.hydrateStepAfterRender(props.get("response") == null);
+      void this.hydrateStepAfterRender(props.get("view") == null);
       return;
     }
     if (props.has("loading")) {
@@ -1073,7 +963,7 @@ export class ZitadelLogin extends ZitadelSurface {
    * update *and* the child atoms' first render before touching them, rather
    * than guessing a frame with `requestAnimationFrame`.
    *
-   * Focus on the *initial* response is page-mode-only: a dedicated login
+   * Focus on the *initial* view is page-mode-only: a dedicated login
    * route should focus its first field, but a widget embedded further down
    * an arbitrary page must not steal focus and scroll-jump on load. Step
    * swaps are user-initiated, so focus moves in both modes.
@@ -1091,20 +981,31 @@ export class ZitadelLogin extends ZitadelSurface {
    * frame with `requestAnimationFrame`.
    */
   private async restoreValuesAfterRender(): Promise<void> {
-    await this.updateComplete;
-    const atoms = this.shadowRoot?.querySelectorAll<LitElement>(
-      "zl-field, zl-select, zl-checkbox, zl-consent, zl-button",
-    );
-    if (atoms) {
-      await Promise.all(Array.from(atoms).map((atom) => atom.updateComplete));
+    this.restoring += 1;
+    try {
+      await this.updateComplete;
+      const atoms = this.shadowRoot?.querySelectorAll<LitElement>(
+        "zl-field, zl-select, zl-checkbox, zl-consent, zl-button",
+      );
+      if (atoms) {
+        await Promise.all(Array.from(atoms).map((atom) => atom.updateComplete));
+      }
+    } finally {
+      this.restoring -= 1;
     }
     this.applyValuesToFields();
     this.syncConsentAllow();
   }
 
+  /**
+   * How many rebuilds wait for their values. Until they are back, the inputs
+   * are empty and say nothing about what the visitor typed.
+   */
+  private restoring = 0;
+
   /** The consent step's choices of scopes, when the step offers any. */
   private consentChoices(): ZlConsent[] {
-    if (!this.response?.step.consent) return [];
+    if (!this.view?.step.consent) return [];
     return Array.from(this.shadowRoot?.querySelectorAll<ZlConsent>("zl-consent") ?? []).filter(
       (consent) => consent.choices.length > 0,
     );
@@ -1152,11 +1053,11 @@ export class ZitadelLogin extends ZitadelSurface {
     // success screen the host immediately navigates away from shows the user
     // two confirmations for one sign-in.
     const rendering = this.rendering.value;
-    if (!this.response || !rendering || this.completing) {
+    if (!this.view || !rendering || this.completing) {
       return html`<slot name="loader"></slot>`;
     }
     const rendered = this.injectAttribution(
-      this.renderStep(this.response.step, rendering.engine, rendering.sanitiser),
+      this.renderStep(this.view.step, rendering.engine, rendering.sanitiser),
     );
     return html`<form
       class="zl-mount"
@@ -1184,7 +1085,7 @@ export class ZitadelLogin extends ZitadelSurface {
    * that lands on it is handed to the step's first control.
    */
   private renderPairedIdentifier() {
-    const identifier = this.response?.step.identifier;
+    const identifier = this.view?.step.identifier;
     if (!identifier?.value) return nothing;
     return html`<input
       id="zl-paired-identifier"
@@ -1260,8 +1161,8 @@ export class ZitadelLogin extends ZitadelSurface {
     }
     // The design sets the trustmark as plain text beside the logotype rather
     // than inside a chip, and draws a badge beside it. The widget does not
-    // render that badge: nothing on the flow response carries a duration to
-    // put in it, and an invented one would be worse than none. It exposes the
+    // render that badge: nothing the server says carries a duration to put in
+    // it, and an invented one would be worse than none. It exposes the
     // position instead — the `attribution-trailing` slot — so a host that does
     // have something true to say there can say it. The console's claim page is
     // the first: it knows how long the project can still be claimed.
@@ -1278,20 +1179,13 @@ export class ZitadelLogin extends ZitadelSurface {
     return `<div${slot} part="attribution" class="zl-attribution zl-trustmark">${mark}<slot name="attribution-trailing"></slot></div>`;
   }
 
-  /**
-   * Set while a fresh flow replaces one the server refused to continue
-   * (`flow.restart_required`, `flow.cookie_expired` for a flow cookie that lapsed, or
-   * `flow.sso_user_schema_mismatch` for an SSO
-   * sign-in the user's schema cannot complete). It bypasses the resume handle, puts the notice
-   * on the new first step, and refuses a second restart until a step renders,
-   * so a server that keeps refusing cannot loop the widget.
-   */
-  private restarting = false;
+  /** Makes the sign-in calls and picks the step. Set once the element has started. */
+  private driver: SignInDriver | undefined;
 
-  /** The step error the fresh flow opens with, set by the refusal that restarted it. */
-  private restartNotice = "error.flow_restart_required";
+  /** The project the element started for, to name in an error about it. Empty until it is known. */
+  private startedFor = "";
 
-  private async startFlow(): Promise<void> {
+  private async start(): Promise<void> {
     this.loading = true;
     this.startupError = null;
     let hinted = "";
@@ -1307,94 +1201,60 @@ export class ZitadelLogin extends ZitadelSurface {
       if (!cfg.projectId) {
         throw new Error(
           "<zitadel-login> requires a project id (the `project-id` attribute, " +
-            "`configureZitadel({ projectId })`, or a `project` handle) to start a flow.",
+            "`configureZitadel({ projectId })`, or a `project` handle) to sign anybody in.",
         );
       }
-      let wire: CreateFlow201 | undefined;
-      const resumeId = this.restarting ? "" : this.resumeFlowId || flowIdFromLocation();
-      if (resumeId) {
-        try {
-          wire = await getCurrentStep(client, cfg, resumeId);
-        } catch (error) {
-          // A handle can outlive its flow: the cookie window closed during
-          // the external sign-in, so the browser no longer sends the flow's
-          // cookie (404), or the flow finished in another tab (410). This is
-          // still the sign-in page, and a startup error would leave it with
-          // no way forward, so start over. Logged so a host passing a wrong
-          // handle does not get a silent restart.
-          const gone = error instanceof HttpNotFoundError || error instanceof HttpGoneError;
-          if (!gone) throw error;
-          console.warn(`[zitadel-login] flow ${resumeId} no longer resolves; starting a new flow.`);
-        }
-      }
-      if (!wire) {
-        const projectId = cfg.projectId;
-        const authRequest = authRequestFromLocation();
-        const options = resolveStartOptions(this, signInOptionsFromLocation());
-        const request: CreateFlowBody = {
-          purpose: options.flowPurpose,
-          ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
-          ...(authRequest ? { auth_request_id: authRequest } : {}),
-          ...(options.accountName || options.teamId
-            ? {
-                hint: {
-                  ...(options.accountName ? { login_name: options.accountName } : {}),
-                  ...(options.teamId ? { team_id: options.teamId } : {}),
-                },
-              }
-            : {}),
-        };
-        const fallback: CreateFlowBody = { ...request, purpose: DEFAULT_PURPOSE };
-        const canFallBack = options.purposeFromUrl && request.purpose !== fallback.purpose;
-        wire = await apiStartFlow(client, cfg, request).catch((error: unknown) => {
-          if (!canFallBack || !isPurposeRefusal(error, request)) {
-            throw describeStartError(error, projectId, request);
-          }
-          // A purpose that only a link asked for must never take the sign-in page down: a
-          // project may have no flow for it, so start the page's own purpose instead. Every
-          // other error is reported as it is.
-          console.warn(
-            `[zitadel-login] the flow_purpose "${request.purpose}" of the URL cannot start a flow; starting "${fallback.purpose}".`,
-          );
-          return undefined;
-        });
-        wire ??= await apiStartFlow(client, cfg, fallback).catch((error: unknown) => {
-          throw describeStartError(error, projectId, fallback);
-        });
-        // A flow started over after a refusal shows why instead.
-        if (!this.restarting && !this.preview) {
-          hinted = claimSsoHint(authRequest, wire.step.sso_hint);
-        }
-      }
-      if (this.restarting) {
-        wire = { ...wire, step: { ...wire.step, error: this.restartNotice } };
-      }
-      void this.applyResponse(wire);
+      this.startedFor = cfg.projectId;
+      const authRequest = authRequestFromLocation();
+      const query = signInOptionsFromLocation();
+      const options = resolveStartOptions(this, query);
+      const { solveCaptcha } = this;
+      const driver = new SignInDriver(signInCalls(client, cfg), {
+        ...options,
+        steps: this.steps,
+        first: this.first,
+        offerPasskey: this.offerPasskey,
+        userSchema: this.userSchema,
+        authRequest,
+        ...(solveCaptcha ? { solveCaptcha } : {}),
+      });
+      this.driver = driver;
+      const attemptId = this.resumeAttemptId || attemptIdFromLocation();
+      // The page a provider sent the person back to says what they were doing
+      // there, which the page's own purpose does not.
+      const purpose = (query.purpose || options.purpose) as LoginPurpose;
+      const view = attemptId ? await driver.resume(attemptId, purpose) : await driver.open();
+      if (!this.preview) hinted = claimSsoHint(authRequest, view.sso_hint);
+      void this.applyView(view);
       // Symmetric with `submit()`: every applied step announces itself, the
       // first one included. A host app driving its own chrome from the step
       // (progress, headings, analytics) would otherwise see nothing until
       // after the visitor's first submit.
-      emit(this, "zitadel-flow-step", { step: wire.step });
+      emit(this, "zitadel-login-step", { step: view.step });
     } catch (error) {
-      if (await this.restartIfRequired(error)) return;
-      this.handleTransportError(error);
+      this.handleTransportError(this.described(error));
     } finally {
       this.loading = false;
     }
     // After `loading` has settled: the `loading` preview holds it back up.
     if (this.preview) this.applyPreviewState();
     // After `loading` has settled too, which `submit` waits for. The step
-    // must still offer the provider: the response may have been replaced.
-    if (hinted && this.response?.step.sso_providers?.some((p) => p.id === hinted)) {
-      void this.submit(SSO_ACTION, undefined, hinted);
+    // must still offer the provider: the view may have been replaced.
+    if (hinted && this.view?.step.sso_providers?.some((p) => p.id === hinted)) {
+      void this.submit(SSO_ACTION, { providerId: hinted });
     }
+  }
+
+  /** The error in the words of who set the element up, where they can fix it. */
+  private described(error: unknown): unknown {
+    return describeStartError(error, this.startedFor, this.userSchema);
   }
 
   /**
    * Derive the shown step from {@link previewBase} for {@link previewState}.
-   * Sets `response` directly, as a passkey error does, rather than through
-   * `applyResponse`: nothing here is a new server step, so history and
-   * completion must not react to it.
+   * Sets `view` directly, as a passkey error does, rather than through
+   * `applyView`: the login has not moved, so history and completion must not
+   * react to it.
    */
   private applyPreviewState(): void {
     const base = this.previewBase;
@@ -1402,76 +1262,36 @@ export class ZitadelLogin extends ZitadelSurface {
     const state = this.preview;
     this.stepErrorDismissed = false;
     this.loading = state === "loading";
-    const next = previewResponse(base, state, this.previewSuccessStep || "done");
+    const next = previewView(base, state);
     // Same object for `default` right after the start: no repaint to flag,
     // and the initial paint keeps its own focus rule.
-    if (next === this.response) return;
+    if (next === this.view) return;
     this.previewRepaint = true;
-    this.response = next;
+    this.view = next;
   }
 
-  /**
-   * Start a fresh flow when the server says this one cannot continue (a
-   * parked identity whose connection no longer fits, or a flow cookie that
-   * expired while the step stood open). Returns whether it did;
-   * a second refusal before any step rendered is reported as an ordinary
-   * error instead. A provider identity linked to a user of another schema
-   * also starts a fresh flow, but its notice does not ask the visitor to start
-   * again, since the same provider can never succeed here.
-   *
-   * A missing flow cookie (`flow.cookie_invalid`) does not start a fresh flow:
-   * the browser did not send the cookie, as from a cross-site frame, and it
-   * would not send the fresh flow's cookie either. It is shown as an error.
-   */
-  private async restartIfRequired(error: unknown): Promise<boolean> {
-    if (
-      this.restarting ||
-      !(
-        error instanceof FlowRestartRequiredError ||
-        error instanceof FlowCookieExpiredError ||
-        error instanceof FlowSsoUserSchemaMismatchError
-      )
-    ) {
-      return false;
-    }
-    this.restartNotice =
-      error instanceof FlowSsoUserSchemaMismatchError
-        ? "error.sso_user_schema_mismatch"
-        : "error.flow_restart_required";
-    this.restarting = true;
-    this.resumeFlowId = "";
-    // Values typed into the refused flow (a password included) must not be
-    // merged into the fresh step and submitted on a new attempt.
-    this.formValues = {};
-    clearFlowIdFromLocation();
-    await this.startFlow();
-    return true;
-  }
-
-  private async applyResponse(wire: CreateFlow201): Promise<void> {
-    this.signupSolve?.abort();
-    this.restarting = false;
+  private async applyView(view: LoginView): Promise<void> {
     // A move reconnects the widget before the answer resumes, so only a widget
     // that is really gone drops it; a host's own listener removes it later.
-    if (!this.isConnected && (wire.step.complete || wire.step.redirect_url)) {
+    if (!this.isConnected && (view.step.complete || view.step.redirect_url)) {
       return;
     }
-    // A fresh response carries fresh (or no) errors — un-dismiss.
+    // A fresh view carries fresh (or no) errors — un-dismiss.
     this.stepErrorDismissed = false;
     const preview = this.preview !== "";
-    // Decided before the step is assigned: `maybeCompleteFlow` navigates a
+    // Decided before the step is assigned: `maybeCompleteSignIn` navigates a
     // turn later, and by then the terminal screen has already painted. A
     // preview navigates nowhere, so it never holds the loader for it.
-    this.completing = !preview && navigatesOnComplete(wire, this.postSignInUrl);
+    this.completing = !preview && navigatesAway(view, this.postSignInUrl);
     // A secret is for the step it was typed on: a step that offers another
     // account, or a later step that asks for a password again, starts empty.
     // A re-render of the same step (a refused value) keeps what was typed.
-    const leaving = this.response?.step;
-    if (leaving !== undefined && leaving.name !== wire.step.name) {
+    const leaving = this.view?.step;
+    if (leaving !== undefined && leaving.name !== view.step.name) {
       this.formValues = withoutSecrets(this.formValues, leaving);
     }
-    this.response = wire;
-    const { branding, issues } = validateBranding(wire.branding, {
+    this.view = view;
+    const { branding, issues } = validateBranding(view.branding, {
       renderingOrigin: this.ownerDocument.location.origin,
     });
     this.branding = branding;
@@ -1481,21 +1301,21 @@ export class ZitadelLogin extends ZitadelSurface {
     }
     // Defaults seed every declared field; existing entries (typed input,
     // carry-over from prior steps) win on conflict.
-    this.formValues = { ...collectInitialValues(wire.step), ...this.formValues };
+    this.formValues = { ...collectInitialValues(view.step), ...this.formValues };
 
     // A preview never leaves the step it shows: it takes no history entry,
     // makes no trip to a provider, exchanges no handoff and tells no host the
-    // visitor signed in. The served step becomes what its states derive from.
+    // visitor signed in. The step becomes what its states derive from.
     if (preview) {
-      this.previewBase = wire;
+      this.previewBase = view;
       return;
     }
 
-    this.prepareSignupProof(wire.id, wire.step);
-    this.syncBackSentinel(wire.step);
+    forgetOtherAttempt(this.driver?.attemptId ?? "");
+    this.syncBackSentinel(view.step);
 
-    if (await this.maybeRedirectToProvider(wire)) return;
-    void this.maybeCompleteFlow(wire);
+    if (await this.maybeRedirectToProvider(view)) return;
+    void this.maybeCompleteSignIn(view);
   }
 
   /**
@@ -1506,15 +1326,15 @@ export class ZitadelLogin extends ZitadelSurface {
    * on the unarmed → armed transition means consecutive back-capable
    * steps (and re-renders of the same step, e.g. after a failed submit)
    * never grow the stack. Steps without a `kind: "back"` action retire
-   * the sentinel — the next back press then navigates the host page
-   * (leaves the flow), which is correct.
+   * the sentinel — the next back press then leaves the login page, which is
+   * correct.
    *
    * `null` is a step with nothing to go back from: a preview, which takes no
-   * entry and gives back one the flow took before it was switched on.
+   * entry and gives back one the login took before it was switched on.
    */
-  private syncBackSentinel(step: CreateFlow201Step | null): void {
+  private syncBackSentinel(step: LoginStep | null): void {
     if (typeof window === "undefined") return;
-    const hasBack = Boolean(step?.actions?.some((a) => a.kind === "back"));
+    const hasBack = Boolean(step?.actions.some((a) => a.kind === "back"));
     if (hasBack && !this.armed) {
       // Spread the host's state: vue-router (Nuxt) keeps `position` /
       // `back` / `forward` here and reads them on popstate. Replacing it
@@ -1534,7 +1354,7 @@ export class ZitadelLogin extends ZitadelSurface {
           // A terminal step that navigates away: retire the sentinel in
           // place instead of traversing. `history.back()` fires `popstate`
           // in the host, and a host router that reloads on popstate would
-          // re-read the session `maybeCompleteFlow` is about to establish
+          // re-read the session `maybeCompleteSignIn` is about to establish
           // and act on it in a document that is already being replaced —
           // the console claim page spent its single-use challenge that way,
           // once here and once in the document it navigated to. The
@@ -1554,26 +1374,21 @@ export class ZitadelLogin extends ZitadelSurface {
   /**
    * Hand the browser to an identity provider.
    *
-   * `step.redirect_url` is the engine's answer to `action: "sso"`: a full-page
-   * navigation to the provider's authorization endpoint, which is the only way
-   * the user can authenticate there. It is not a completion — the flow resumes
-   * when the provider returns to the callback — so it is deliberately separate
-   * from {@link maybeCompleteFlow} and emits its own event rather than
-   * `zitadel-flow-complete`, which hosts treat as "signed in".
+   * `step.redirect_url` is the provider's own page, the only place where the
+   * person can authenticate there. It is not a completion — the sign-in goes
+   * on when the provider returns to the callback — so it is deliberately
+   * separate from {@link maybeCompleteSignIn} and emits its own event rather
+   * than `zitadel-login-complete`, which hosts treat as "signed in".
    *
    * Returns whether it navigated, so the caller can stop.
    */
-  private async maybeRedirectToProvider(response: CreateFlow201): Promise<boolean> {
-    const target = response.step.redirect_url;
-    // A terminal step carries `redirect_url` too — the engine copies the
-    // relying party's `redirect_uri` onto it when a sign-in completes
-    // (`terminate()` in flow_state_machine.go). That is a finished sign-in,
-    // not a trip to a provider, and it belongs to `maybeCompleteFlow`.
-    if (!target || response.step.complete) return false;
+  private async maybeRedirectToProvider(view: LoginView): Promise<boolean> {
+    const target = view.step.redirect_url;
+    if (!target) return false;
     await emit(
       this,
-      "zitadel-flow-redirect",
-      { redirect_url: target, step: response.step },
+      "zitadel-login-redirect",
+      { redirect_url: target, step: view.step },
       { waitForListeners: true },
     );
     if (typeof window === "undefined") return false;
@@ -1583,7 +1398,7 @@ export class ZitadelLogin extends ZitadelSurface {
   /**
    * Navigates the browser to `target` when it resolves to an `http:` or
    * `https:` URL against the document base; any other scheme (`javascript:`,
-   * `data:`, …) is refused and reported through `zitadel-flow-error`.
+   * `data:`, …) is refused and reported through `zitadel-login-error`.
    *
    * @param target - The server- or app-supplied URL to navigate to.
    * @returns Whether the browser was sent to `target`.
@@ -1597,7 +1412,7 @@ export class ZitadelLogin extends ZitadelSurface {
       allowed = false;
     }
     if (!allowed) {
-      emit(this, "zitadel-flow-error", {
+      emit(this, "zitadel-login-error", {
         message: "Refused to navigate: the target URL must use http or https.",
       });
       return false;
@@ -1607,44 +1422,44 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * Acts on terminal flow steps. The wire surfaces two kinds of completion:
+   * Acts on a login that is over, in one of two ways:
    *
-   * - `step.complete === "redirect"` — navigate the browser to
-   *   `response.redirect_uri` (OIDC/SAML `auth_request_id` resolved). This
-   *   takes precedence over `post-sign-in-url`.
+   * - `step.complete === "redirect"` — another application asked for this
+   *   sign-in: navigate the browser to its `redirect_uri`. This takes
+   *   precedence over `post-sign-in-url`.
    * - `step.complete === "show"` — when `post-sign-in-url` is set, exchange
    *   the `handoff_token` for a session cookie and navigate to
    *   {@link postSignInTarget}.
    *
-   * `zitadel-flow-complete` is always emitted so hosts with custom post-sign-in
-   * flows can handle the handoff themselves when `post-sign-in-url` is omitted.
+   * `zitadel-login-complete` is always emitted so hosts with a custom
+   * post-sign-in page can handle the handoff themselves when
+   * `post-sign-in-url` is omitted.
    */
-  private async maybeCompleteFlow(response: CreateFlow201): Promise<void> {
-    const behavior = response.step.complete;
+  private async maybeCompleteSignIn(view: LoginView): Promise<void> {
+    const behavior = view.step.complete;
     if (!behavior) return;
 
     await emit(
       this,
-      "zitadel-flow-complete",
+      "zitadel-login-complete",
       {
         behavior,
-        redirect_uri: response.redirect_uri,
-        handoff_token: response.handoff_token,
-        handoff_token_expires_at: response.handoff_token_expires_at,
+        redirect_uri: view.redirect_uri,
+        handoff_token: view.handoff_token,
+        handoff_token_expires_at: view.handoff_token_expires_at,
       },
       { waitForListeners: true },
     );
 
     if (typeof window === "undefined") return;
-    const handoffToken = response.handoff_token;
-    if (behavior === "redirect" && response.redirect_uri) {
-      const redirectUri = response.redirect_uri;
+    const handoffToken = view.handoff_token;
+    if (behavior === "redirect" && view.redirect_uri) {
+      const redirectUri = view.redirect_uri;
       // The answer to an authorization request carries a code that buys a
       // token only once the session it is bound to holds the sign-in, so the
       // handoff is exchanged before the browser leaves for the client. A
-      // refusal carries no handoff and leaves at once. Any other redirect is
-      // the host's own page, which takes the handoff from the event above.
-      if (handoffToken && authRequestFromLocation()) {
+      // refusal carries no handoff and leaves at once.
+      if (handoffToken) {
         await this.exchangeThenNavigate(handoffToken, () => redirectUri);
         return;
       }
@@ -1697,37 +1512,36 @@ export class ZitadelLogin extends ZitadelSurface {
    * Where a completed sign-in sends the browser: back to the protected route
    * the server SDK's middleware sent it from (the page's `next` query
    * parameter), when that is a path on this origin, else `post-sign-in-url`.
-   * Read at completion, not at mount: the flow keeps the page's query, and a
-   * provider callback returns to the same URL (see {@link returnTargetFor}).
+   * Read at completion, not at mount: the login keeps the page's query, and a
+   * provider callback returns to the same URL (see {@link returnToFor}).
    */
   private postSignInTarget(): string {
     if (this.forcePostSignInUrl) return this.postSignInUrl;
     return returnPathFromLocation() ?? this.postSignInUrl;
   }
 
-  private renderStep(step: CreateFlow201Step, engine: Liquid, sanitiser: Sanitiser): string {
+  private renderStep(step: LoginStep, engine: Liquid, sanitiser: Sanitiser): string {
     const tenantSource =
       typeof this.branding?.liquid_template === "string" && this.branding.liquid_template.length > 0
         ? this.branding.liquid_template
         : null;
 
-    // `error.*` keys — the server's validation dialect
-    // (`error.<field>_<rule>`, one key per violation, "; "-joined) —
-    // localise via the catalog with generic per-rule fallbacks; anything
-    // else stays verbatim.
-    const rawErrors: FlowError[] = step.error
-      ? (localiseFlowErrorKeys(step.error, {
+    // `error.*` keys (`error.<field>_<rule>` for a field's, one key per
+    // violation, "; "-joined) localise via the catalog with generic per-rule
+    // fallbacks; anything else stays verbatim.
+    const rawErrors: LoginError[] = step.error
+      ? (localiseErrorKeys(step.error, {
           locale: this.resolveLocale(),
           language: this.resolveLanguage(),
-          stepName: step.name ?? "",
+          stepName: step.name,
           // Inline-routed keys downgrade to a banner message when the
           // step doesn't render their field — the inline outlet is the
           // only place the template shows them.
-          fields: (step.fields ?? []).map((field) => field.name),
+          fields: step.fields.map((field) => field.name),
           // A length error names the bound the field carries, e.g. the
           // password policy's minimum.
           validations: Object.fromEntries(
-            (step.fields ?? []).map((field) => [field.name, field.validation]),
+            step.fields.map((field) => [field.name, field.validation]),
           ),
         }) ?? [{ message: step.error }])
       : [];
@@ -1736,32 +1550,25 @@ export class ZitadelLogin extends ZitadelSurface {
     // step — it rebuilds the subtree anyway). While idle the array must
     // stay as-is: keystroke re-renders have to produce a byte-identical
     // string, and the imperatively removed alert stays removed.
-    const errors: FlowError[] = this.loading && this.stepErrorDismissed ? [] : rawErrors;
+    const errors: LoginError[] = this.loading && this.stepErrorDismissed ? [] : rawErrors;
 
-    const fields = step.fields ?? [];
-    const actions = step.actions ?? [];
-    // Why the flow moved between sign-in and sign-up without being asked, on
-    // the step right after the move. A host that sets the notice's text to ""
-    // in `locales` opts out of it (`Translations.isHidden`). The plain key counts as
-    // well as the variant shown: a built-in translation's variant would
-    // otherwise outlive an English "".
+    const { fields, actions } = step;
     const translations = this.resolveTranslations();
-    const notice =
-      step.notice && !translations.isHidden(step.notice)
-        ? stepNotice(step.notice, fields, this.resolveLocale())
-        : undefined;
-    // The application the visitor signs in to, when the flow answers an OAuth
-    // client's authorization request.
-    const client = this.response?.client ?? null;
+    // Why the login moved from sign-up to sign-in without being asked, on the
+    // step right after the move. A host that sets the notice's text to "" in
+    // `locales` opts out of it (`Translations.isHidden`).
+    const { notice } = step;
+    // The application the visitor signs in to, when the sign-in answers an
+    // OAuth client's authorization request.
+    const client = this.view?.client ?? null;
     const context: LiquidContext = {
       step: {
         name: step.name,
         complete: step.complete,
-        texts: stepTexts(step.texts ?? {}, fields, translations, client !== null),
+        texts: stepTexts(step.texts, fields, translations, client !== null),
       },
       fields,
       actions,
-      gates: step.gates ?? {},
       sso_providers: step.sso_providers ?? [],
       // While submitting a passkey proof, `loading` re-renders the current
       // step before the server returns. Re-rendering the same challenge would
@@ -1807,13 +1614,12 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * Build a `FlowIdentity` from the orchestrator's captured form values so
-   * the signed-in template can greet the user by email without the API
-   * having to round-trip identity claims. Email comes from the
-   * identifier step; display name composes from `given_name` /
-   * `family_name` when the register step ran.
+   * Build a `LoginIdentity` from the orchestrator's captured form values so
+   * the signed-in template can greet the user by email, which the server's
+   * answers do not carry. Email comes from the identifier step; display name
+   * composes from `given_name` / `family_name` when the register step ran.
    */
-  private deriveIdentity(): FlowIdentity | null {
+  private deriveIdentity(): LoginIdentity | null {
     const email = this.formValues.email?.trim();
     const given = this.formValues.given_name?.trim();
     const family = this.formValues.family_name?.trim();
@@ -1844,16 +1650,16 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * The validation error keys the current step's captured values earn, in the
-   * server's own dialect: `error.<field>_required` for an empty required
-   * field, `_min_length` / `_max_length` for a value outside the field's
-   * declared bounds. Reads the live values through {@link captureFieldValues},
+   * The error keys the current step's captured values earn:
+   * `error.<field>_required` for an empty required field, `_min_length` /
+   * `_max_length` for a value outside the field's declared bounds, `_invalid`
+   * for one that is no email address or URL. Reads the live values through {@link captureFieldValues},
    * so autofill that skipped `input` events is both judged and kept when the
    * error rebuilds the step. The server checks the same rules again.
    */
   private fieldRuleErrors(): string[] {
     const values = this.captureFieldValues();
-    return this.response ? fieldRuleErrorKeys(this.response.step, values) : [];
+    return this.view ? fieldRuleErrorKeys(this.view.step, values) : [];
   }
 
   /**
@@ -1865,14 +1671,14 @@ export class ZitadelLogin extends ZitadelSurface {
    * {@link errorRevision}.
    */
   private reportFieldErrors(keys: readonly string[]): void {
-    if (!this.response) return;
+    if (!this.view) return;
     const errorKey = keys.join("; ");
-    if (this.response.step.error === errorKey && !this.stepErrorDismissed) return;
+    if (this.view.step.error === errorKey && !this.stepErrorDismissed) return;
     this.stepErrorDismissed = false;
     this.errorRevision += 1;
-    this.response = {
-      ...this.response,
-      step: { ...this.response.step, error: errorKey },
+    this.view = {
+      ...this.view,
+      step: { ...this.view.step, error: errorKey },
     };
   }
 
@@ -1881,8 +1687,13 @@ export class ZitadelLogin extends ZitadelSurface {
    * native control, so autofill that skipped `input` events is still seen)
    * and fold the values into `formValues`, which a step rebuild restores.
    * Tag-agnostic: every form-participating atom is read the same way.
+   *
+   * A submit that comes right after a rebuild, faster than the values are back
+   * in the inputs, goes by `formValues` instead: reading the empty inputs would
+   * lose them.
    */
   private captureFieldValues(): Map<string, string> {
+    if (this.restoring > 0) return new Map(Object.entries(this.formValues));
     const current = new Map<string, string>();
     for (const atom of this.fieldAtoms()) {
       const name = atom.getAttribute("name");
@@ -1895,19 +1706,15 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * Snapshot the current step's field values straight from the rendered input
-   * atoms through their uniform `formValue` contract. Tag-agnostic: every
-   * form-participating atom is read the same way, so a new field type needs no
-   * change here. Declared fields default to "" so the backend still runs its
-   * required-checks and challenge dispatch instead of silently advancing on a
-   * field-less payload. Captured values are folded into `formValues` for
-   * cross-step identity (the signed-in greeting) and post-error restoration.
+   * The values of the current step's fields as a submit sends them. Reads
+   * `formValues`, which holds what {@link captureFieldValues} found when the
+   * submit began and every edit since: the inputs themselves are drawn anew
+   * while it runs, and are empty until their values are back.
    */
-  private collectSubmitFields(): SubmitFlowStepBodyFields {
-    const current = this.captureFieldValues();
-    const fields: SubmitFlowStepBodyFields = {};
-    for (const f of this.response?.step.fields ?? []) {
-      const value = current.get(f.name) ?? "";
+  private collectSubmitFields(): Record<string, unknown> {
+    const fields: Record<string, unknown> = {};
+    for (const f of this.view?.step.fields ?? []) {
+      const value = this.formValues[f.name] ?? "";
       // A `checkbox` maps to a JSON `boolean` schema property. The atom carries
       // its value token when checked and "" when unchecked (native-checkbox
       // semantics), but the server validates the property as a real boolean and
@@ -1918,22 +1725,10 @@ export class ZitadelLogin extends ZitadelSurface {
       }
       // A `select` renders a closed `enum`. Its leading placeholder option
       // submits "" when the user picks nothing, but "" is not a member of the
-      // enum, so sending it fails the server's enum validation (e.g.
-      // create_user rejects with "no enum value matched"). Omit the field
-      // unless the value is an actual enum member the schema allows — which
-      // includes "" only when the schema explicitly lists it, so an
-      // intentionally-allowed empty option is still sent. An omitted required
-      // select still fails the server's required-check, surfacing a clearer
-      // "required" error instead of an enum mismatch. Other fields keep the ""
-      // default so required-checks and challenge dispatch still run.
+      // enum, so sending it fails the server's enum validation. Omit the field
+      // unless the value is an actual enum member the schema allows.
       if (f.type === "select" && !isAllowedSelectValue(f, value)) continue;
       fields[f.name] = f.type === "date_time" ? localDateTimeToRfc3339(value) : value;
-    }
-    // The consent step has no fields: an allow names the granted scopes,
-    // as a list, under `scopes`.
-    const consent = this.consentChoice();
-    if (consent) {
-      fields[CONSENT_SCOPES_FIELD] = consent.formValue.split(" ").filter(Boolean);
     }
     return fields;
   }
@@ -1944,8 +1739,8 @@ export class ZitadelLogin extends ZitadelSurface {
    * state in `renderStep` would change its output string on the first
    * post-dismiss keystroke, and `unsafeHTML` would rebuild the whole step
    * subtree — wiping typed values (`hydrateStepAfterRender` only re-applies
-   * them on response changes) and reconnecting atoms. Reset on every new
-   * response; consulted only by the `loading` re-render, which rebuilds
+   * them when the view changes) and reconnecting atoms. Reset on every new
+   * view; consulted only by the `loading` re-render, which rebuilds
    * anyway.
    */
   private stepErrorDismissed = false;
@@ -1967,13 +1762,14 @@ export class ZitadelLogin extends ZitadelSurface {
     this.formValues = { ...this.formValues, [name]: value };
     this.syncFieldElementValue(name, value);
     this.clearStaleErrors(name);
+    if (!this.preview) this.driver?.warmUp();
     // The widget never broadcasts a password or one-time-code value through its
     // own events. It cannot hide the input from other scripts on the same page.
-    const field = this.response?.step.fields?.find((candidate) => candidate.name === name);
+    const field = this.view?.step.fields.find((candidate) => candidate.name === name);
     if (field !== undefined && isSecretField(field)) {
       return;
     }
-    emit(this, "zitadel-flow-input", { name, value });
+    emit(this, "zitadel-login-input", { name, value });
   };
 
   /**
@@ -2022,7 +1818,7 @@ export class ZitadelLogin extends ZitadelSurface {
    * Imperative on purpose; see {@link stepErrorDismissed}.
    */
   private clearStaleErrors(fieldName: string): void {
-    if (!this.response?.step.error) return;
+    if (!this.view?.step.error) return;
     const root = this.shadowRoot;
     if (!root) return;
     if (!this.stepErrorDismissed) {
@@ -2031,7 +1827,7 @@ export class ZitadelLogin extends ZitadelSurface {
         alert.remove();
       }
     }
-    // Schema field names are free-form (dots, quotes, `x-…#…`), so match by
+    // Schema field names are free-form (dots, quotes), so match by
     // attribute value instead of interpolating into a CSS selector.
     for (const field of this.fieldAtoms() as (FieldAtom & {
       invalid?: boolean;
@@ -2054,12 +1850,14 @@ export class ZitadelLogin extends ZitadelSurface {
 
   private handleAtomSubmit = (event: CustomEvent<ZlSubmitDetail>): void => {
     if (this.loading) return;
-    void this.submit(event.detail?.action ?? null);
+    const action = event.detail?.action ?? null;
+    // A sign-up with a passkey sends the form as much as one with a password.
+    if (action === "passkey_register" && this.refusesFields()) return;
+    void this.submit(action);
   };
 
   /**
-   * A provider was chosen. `sso` is the reserved action the flow contract
-   * defines for this, carrying the connection id the button reported.
+   * A provider was chosen, by the slug the button reported.
    *
    * Nothing is released afterwards: submitting re-renders the step, which
    * replaces the provider atom outright, and a failed submit re-renders it
@@ -2069,7 +1867,7 @@ export class ZitadelLogin extends ZitadelSurface {
   private handleSsoSelect = (event: CustomEvent<{ providerId?: string }>): void => {
     const providerId = event.detail?.providerId;
     if (this.loading || !providerId) return;
-    void this.submit(SSO_ACTION, undefined, providerId);
+    void this.submit(SSO_ACTION, { providerId });
   };
 
   /** Secondary navigation rows (`data-action` on `.zl-card-nav__link`). */
@@ -2109,13 +1907,9 @@ export class ZitadelLogin extends ZitadelSurface {
     // longer emits a parallel `zl-submit`). Enforce the step's required fields
     // here and surface a styled, localised error instead of submitting an
     // empty required value for the server to reject. Secondary actions (back,
-    // skip, passkey…) arrive via `zl-submit` → `handleAtomSubmit`, so they are
-    // never gated.
-    const ruleErrors = this.fieldRuleErrors();
-    if (ruleErrors.length > 0) {
-      this.reportFieldErrors(ruleErrors);
-      return;
-    }
+    // skip…) arrive via `zl-submit` → `handleAtomSubmit`, so they are not
+    // gated.
+    if (this.refusesFields()) return;
     // `submitter` is the button that triggered the submit. When the user
     // pressed Enter inside a `<zl-field>`, the field calls
     // `form.requestSubmit()` with no submitter, so we fall back to the first
@@ -2136,8 +1930,19 @@ export class ZitadelLogin extends ZitadelSurface {
   };
 
   /**
-   * Handle a successful WebAuthn ceremony. Auto-submit with the proof
-   * as `challenge_response` so the flow advances without extra user
+   * Shows what is wrong with the values of the step's fields.
+   *
+   * @returns Whether anything is, so that the step stays.
+   */
+  private refusesFields(): boolean {
+    if (this.preview) return false;
+    const errors = this.fieldRuleErrors();
+    if (errors.length > 0) this.reportFieldErrors(errors);
+    return errors.length > 0;
+  }
+
+  /**
+   * Handle a successful WebAuthn ceremony. Sends the proof without extra user
    * interaction — the ceremony IS the factor verification (ADR 013).
    */
   private handlePasskeyResult = (
@@ -2145,11 +1950,10 @@ export class ZitadelLogin extends ZitadelSurface {
   ): void => {
     if (this.loading) return;
     const { challenge_id, method, proof } = event.detail;
-    void this.submit(method, {
-      challenge_id,
-      method,
-      proof,
-    });
+    // An answer to a prompt that is gone belongs to options the server
+    // replaced.
+    if (challenge_id !== this.view?.step.challenge?.challenge_id) return;
+    void this.submit(method, { passkey: proof });
   };
 
   /**
@@ -2157,7 +1961,7 @@ export class ZitadelLogin extends ZitadelSurface {
    * an error message so the user sees feedback and can retry or skip.
    *
    * Guard: if the step already carries the same error key, skip the update.
-   * Mutating `this.response` triggers `unsafeHTML` to replace the DOM tree,
+   * Mutating `this.view` triggers `unsafeHTML` to replace the DOM tree,
    * which reconnects a fresh `<zl-passkey>` that immediately re-starts the
    * ceremony — creating an infinite loop. The guard breaks the cycle.
    *
@@ -2173,20 +1977,20 @@ export class ZitadelLogin extends ZitadelSurface {
       timed_out?: boolean;
     }>,
   ): void => {
-    if (!this.response) return;
+    if (!this.view) return;
     const { error: message, aborted, timed_out: timedOut } = event.detail;
     const errorKey = timedOut
       ? "error.passkey_timeout"
       : aborted
         ? "error.passkey_cancelled"
         : "error.passkey_failed";
-    if (this.response.step.error === errorKey) return;
-    // This path replaces the response without going through applyResponse;
+    if (this.view.step.error === errorKey) return;
+    // This path replaces the view without going through applyView;
     // the fresh error must not start life dismissed.
     this.stepErrorDismissed = false;
-    const { challenge: _dropped, ...stepWithoutChallenge } = this.response.step;
-    this.response = {
-      ...this.response,
+    const { challenge: _dropped, ...stepWithoutChallenge } = this.view.step;
+    this.view = {
+      ...this.view,
       step: { ...stepWithoutChallenge, error: errorKey },
     };
     console.warn(
@@ -2235,204 +2039,55 @@ export class ZitadelLogin extends ZitadelSurface {
     target?.focus();
   }
 
-  private signupSolve?: AbortController;
-  private signupProof?: { id: string; proof: string };
-  /** The check a passkey sign-up solves while its ceremony runs, by the ceremony's id. */
-  private signupPrepare?: { ceremony: string; controller: AbortController; done: Promise<void> };
-  /** The ceremony whose attestation {@link signupProof} is for. */
-  private signupCeremony?: string;
+  /** Stops the submit in flight, as far as it still can be. */
+  private submitting: AbortController | undefined;
 
-  /**
-   * Solve a passkey sign-up's check while its ceremony runs, so the proof is
-   * ready before the authenticator stores a passkey. The step announces the
-   * gate; its challenge comes with a step GET, as for a password sign-up. A
-   * check that fails first takes the ceremony off the step, which stops it:
-   * nobody is left holding a passkey for an account that was never made. The
-   * browser's prompt is not held back for any of it.
-   */
-  private prepareSignupProof(flowId: string, step: CreateFlow201["step"]): void {
-    // Every response passes here, and one a host resumed from its own render
-    // may carry no `gates` at all: that is a step without a check.
-    const gates = step.gates as CreateFlow201["step"]["gates"] | undefined;
-    const ceremony = gates?.signup_pow ? step.challenge?.challenge_id : undefined;
-    if (this.signupPrepare && this.signupPrepare.ceremony !== ceremony) {
-      this.signupPrepare.controller.abort();
-      this.signupPrepare = undefined;
-    }
-    if (ceremony === undefined || this.signupPrepare) return;
-    if (this.signupCeremony === ceremony && this.signupProof) return;
-    const controller = new AbortController();
-    const prepare = async (): Promise<void> => {
-      const { project: cfg, client } = resolveApi(
-        this.project,
-        this.projectAttrs,
-        "<zitadel-login>",
-      );
-      const fresh = await getCurrentStep(client, cfg, flowId);
-      stopIfAborted(controller.signal);
-      // A flow that moved on, or a server that stopped asking, needs no proof.
-      const gate = fresh.step.name === step.name ? fresh.step.gates.signup_pow : undefined;
-      if (!gate) return;
-      if (gate.provider !== "zitadel_pow" || gate.kind !== "captcha" || !gate.challenge) {
-        throw new Error("Signup check is unavailable. Refresh and try again.");
-      }
-      if (this.signupProof?.id !== gate.challenge.challenge_id) {
-        const proof = await solveSignupPow(gate.challenge, controller.signal);
-        this.signupProof = { id: gate.challenge.challenge_id, proof };
-      }
-      this.signupCeremony = ceremony;
-    };
-    const done = prepare()
-      .catch(async (error: unknown) => {
-        if (controller.signal.aborted) return;
-        // An attestation already on its way runs the check itself and reports.
-        if (this.loading || this.response?.step.challenge?.challenge_id !== ceremony) return;
-        if (await this.restartIfRequired(error)) return;
-        await this.keepSignupForm(error, true);
-      })
-      .finally(() => {
-        if (this.signupPrepare?.controller === controller) this.signupPrepare = undefined;
-      });
-    this.signupPrepare = { ceremony, controller, done };
-  }
-
-  /** Settles when the submit in flight ends, so a back gesture can wait out a stopped sign-up check. */
+  /** Settles when the submit in flight ends, so a back gesture can wait out one it stopped. */
   private submitted: Promise<void> = Promise.resolve();
 
   private async submit(
     action: string | null,
-    challengeResponse?: SubmitFlowStepBodyChallengeResponse,
-    ssoProviderId?: string,
+    { passkey, providerId }: { passkey?: Record<string, unknown>; providerId?: string } = {},
   ): Promise<void> {
+    const { driver, view: shown } = this;
     // Every other entry point (actions, back, passkey proofs) lands here, so
-    // this one check keeps a preview from ever writing to the flow.
-    if (!this.response || this.loading || this.preview) return;
-    const shown = this.response;
-    const { id, session_token } = shown;
+    // this one check keeps a preview from ever sending anything.
+    if (!driver || !shown || this.loading || this.preview) return;
+    this.captureFieldValues();
+    const controller = new AbortController();
+    this.submitting = controller;
     this.pendingAction = action ?? "submit";
     this.loading = true;
     let settle = () => {};
     this.submitted = new Promise((resolve) => (settle = resolve));
-    // From the step GET to the solved proof: a failure there keeps the form.
-    let checking = false;
     try {
-      // Only send field values the current step defines. `formValues` carries
-      // state across steps (e.g. email for the signed-in greeting), but
-      // collectSubmitFields keys off the step's declared fields, so a step
-      // without fields yields an empty map and never leaks prior values.
-      const fields = this.collectSubmitFields();
-      // The engine may send the user to their provider to sign in again
-      // before it issues a passkey registration's challenge. A page URL over
-      // the field's limit is left out: it would get the whole submit refused.
-      const reauthTarget =
-        !challengeResponse &&
-        shown.step.actions.find((a) => a.name === (action ?? "submit"))?.kind === "passkey_register"
-          ? returnTargetFor(id)
-          : undefined;
-      const body: SubmitFlowStepBody = {
-        session_token,
-        action: action ?? "submit",
-        fields,
-        ...(challengeResponse ? { challenge_response: challengeResponse } : {}),
-        // The page the callback brings the browser back to; the engine
-        // refuses a target on another origin.
-        ...(ssoProviderId
-          ? { sso_provider_id: ssoProviderId, return_target: returnTargetFor(id) }
+      const consent = this.consentChoice();
+      const input: StepInput = {
+        fields: () => this.collectSubmitFields(),
+        signal: controller.signal,
+        ...(passkey ? { passkey } : {}),
+        ...(consent ? { scopes: consent.formValue.split(" ").filter(Boolean) } : {}),
+        ...(providerId
+          ? {
+              provider: {
+                id: providerId,
+                returnTo: returnToFor(driver.attemptId, driver.purpose),
+              },
+            }
           : {}),
-        ...(reauthTarget && reauthTarget.length <= 2048 ? { return_target: reauthTarget } : {}),
       };
-      const { project: cfg, client } = resolveApi(
-        this.project,
-        this.projectAttrs,
-        "<zitadel-login>",
-      );
-      // A password sign-up spends its proof on the step's submit, a passkey
-      // sign-up on the attestation. Only the step carrying the ceremony says
-      // whether it creates a user, so its proof is solved while the ceremony
-      // runs (`prepareSignupProof`) and is ready here.
-      const signingUp =
-        this.response.step.actions.find((a) => a.name === body.action)?.kind === "submit" ||
-        challengeResponse?.method === "passkey_register";
-      let wire: CreateFlow201 | undefined;
-      if (signingUp && this.response.step.gates.signup_pow) {
-        const controller = new AbortController();
-        this.signupSolve = controller;
-        checking = true;
-        let prepared: string | undefined;
-        if (challengeResponse) {
-          // A check still running when the ceremony ends is waited out.
-          await this.signupPrepare?.done;
-          stopIfAborted(controller.signal);
-          if (this.signupCeremony === challengeResponse.challenge_id) {
-            prepared = this.signupProof?.proof;
-            // Sent once: a later attestation of this ceremony asks again.
-            this.signupCeremony = undefined;
-          }
-        }
-        // Refresh before solving: a previous attempt may have spent its proof,
-        // or the person may have left the password form open past its expiry.
-        // Keep the entered fields; GET only refreshes the server-owned gate.
-        // An attestation holding the proof solved during its ceremony needs
-        // neither.
-        const fresh = prepared === undefined ? await getCurrentStep(client, cfg, id) : shown;
-        stopIfAborted(controller.signal);
-        if (prepared !== undefined) {
-          body.gate_proofs = { signup_pow: prepared };
-        } else if (fresh.step.name !== this.response.step.name) {
-          // The flow moved on without this submit: show where it is.
-          wire = fresh;
-        } else {
-          // A server that stopped asking for a proof (a rollback) takes the
-          // submit without one.
-          const gate = fresh.step.gates.signup_pow;
-          if (gate) {
-            if (gate.provider !== "zitadel_pow" || gate.kind !== "captcha" || !gate.challenge) {
-              throw new Error("Signup check is unavailable. Refresh and try again.");
-            }
-            if (this.signupProof?.id !== gate.challenge.challenge_id) {
-              this.signupProof = {
-                id: gate.challenge.challenge_id,
-                proof: await solveSignupPow(gate.challenge, controller.signal),
-              };
-            }
-            body.gate_proofs = { signup_pow: this.signupProof.proof };
-          }
-          // The last moment a back gesture can stop the sign-up.
-          stopIfAborted(controller.signal);
-          // The fields stay editable during the check: send what they show now.
-          body.fields = this.collectSubmitFields();
-        }
-        checking = false;
-      }
-      wire ??= await apiSubmitStep(client, cfg, id, body);
-      void this.applyResponse(wire);
-      emit(this, "zitadel-flow-step", { step: wire.step });
+      const view = await driver.submit(action ?? "submit", input);
+      void this.applyView(view);
+      emit(this, "zitadel-login-step", { step: view.step });
+      if (view.cause !== undefined) this.announceStepError(view);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
-        // Only the step this attestation answered: a response that replaced
-        // it keeps its own ceremony.
-        if (challengeResponse && this.response === shown) this.holdCeremony();
+        this.holdCeremony(shown);
         return;
       }
-      if (await this.restartIfRequired(error)) return;
-      const refused =
-        error instanceof FlowProofInvalidError || error instanceof FlowRateLimitedError;
-      // A dropped connection or a server fault during the check can pass on a
-      // retry; a 4xx such as a flow that is gone cannot.
-      const failed = checking && !(error instanceof HttpClientError);
-      if (this.response && (refused || failed)) {
-        await this.keepSignupForm(error, challengeResponse !== undefined);
-        return;
-      }
-      // The server refused the grant, which leaves its consent step standing:
-      // say why on it, and the visitor chooses again or denies.
-      if (error instanceof FlowConsentScopesInvalidError && this.response?.step.consent) {
-        await this.keepConsentStep(error);
-        return;
-      }
-      this.handleTransportError(error);
+      this.handleTransportError(this.described(error));
     } finally {
-      this.signupSolve = undefined;
+      this.submitting = undefined;
       this.pendingAction = null;
       this.loading = false;
       settle();
@@ -2442,82 +2097,37 @@ export class ZitadelLogin extends ZitadelSurface {
     if (this.preview) this.applyPreviewState();
   }
 
-  /**
-   * Keep the sign-up form and its values for a retry after its check failed
-   * or the server refused the proof, with a message from the locale catalog.
-   * A refused proof is dropped and the step refreshed, so a step rendered
-   * without the gate, by a server from before it, carries it on the retry.
-   * After a passkey sign-up's attestation the step comes back without its
-   * ceremony, for the reason {@link holdCeremony} gives.
-   */
-  private async keepSignupForm(error: unknown, ceremony = false): Promise<void> {
-    const current = this.response;
-    if (!current) return;
-    console.warn("[zitadel-login] signup check failed:", error);
-    const key =
-      error instanceof FlowRateLimitedError
-        ? "error.signup_rate_limited"
-        : globalThis.crypto?.subtle
-          ? "error.signup_check_failed"
-          : "error.signup_secure_connection";
-    let base = current;
-    if (error instanceof FlowProofInvalidError) {
-      this.signupProof = undefined;
-      try {
-        const { project: cfg, client } = resolveApi(
-          this.project,
-          this.projectAttrs,
-          "<zitadel-login>",
-        );
-        const fresh = await getCurrentStep(client, cfg, current.id);
-        if (fresh.step.name === current.step.name) base = fresh;
-      } catch {
-        // The retry refreshes the step again before it solves.
-      }
-    }
-    const step = { ...base.step, error: key };
-    if (ceremony) delete step.challenge;
-    await this.applyResponse({ ...base, step });
-    emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
+  /** Tells the host and the console what a step only words for the visitor. */
+  private announceStepError({ step, cause }: LoginView): void {
+    console.warn("[zitadel-login]", cause);
+    const key = step.error ?? "";
+    const locale = this.resolveLocale();
+    const message = locale[key] ?? locale[`${key}.title`] ?? key;
+    emit(this, "zitadel-login-error", { message });
   }
 
   /**
-   * Keep the consent step the server refused a grant on
-   * (`flow.consent_scopes_invalid`), with the reason as its error. The
-   * visitor's choice stays as it was.
+   * Drop the ceremony from a step whose submit was stopped: rendered again, it
+   * would mount a fresh `<zl-passkey>` that starts the ceremony unasked.
    */
-  private async keepConsentStep(error: unknown): Promise<void> {
-    const current = this.response;
-    if (!current) return;
-    console.warn("[zitadel-login] consent grant refused:", error);
-    const key = "error.consent_scopes_invalid";
-    await this.applyResponse({ ...current, step: { ...current.step, error: key } });
-    emit(this, "zitadel-flow-error", { message: this.resolveLocale()[key] ?? key });
+  private holdCeremony(shown: LoginView): void {
+    if (this.view !== shown || !shown.step.challenge) return;
+    const { challenge: _dropped, ...step } = shown.step;
+    this.view = { ...shown, step };
   }
 
   /**
-   * Drop the ceremony from the step a stopped or refused attestation left:
-   * rendered again, it would mount a fresh `<zl-passkey>` that starts the
-   * ceremony unasked. Picking the passkey again resumes the server's pending
-   * ceremony.
-   */
-  private holdCeremony(): void {
-    if (!this.response?.step.challenge) return;
-    const { challenge: _dropped, ...step } = this.response.step;
-    this.response = { ...this.response, step };
-  }
-
-  /**
-   * Submit the step's back action. During a sign-up check it stops the check
-   * first, so the account the person is leaving is not created; once the
-   * check's submit has been sent, it finishes and decides where the flow is.
+   * Submit the step's back action. A submit in flight is stopped first, so a
+   * sign-up still at its captcha does not create the account the person is
+   * leaving; one that was sent already finishes and decides where the login
+   * is.
    */
   private async goBack(action: string): Promise<void> {
-    if (this.signupSolve) {
-      const step = this.response?.step.name;
-      this.signupSolve.abort();
+    if (this.submitting) {
+      const step = this.view?.step.name;
+      this.submitting.abort();
       await this.submitted;
-      if (this.response?.step.name !== step) return;
+      if (this.view?.step.name !== step) return;
     }
     await this.submit(action);
   }
@@ -2526,19 +2136,19 @@ export class ZitadelLogin extends ZitadelSurface {
    * Handle the browser's back/forward gesture (ADR 022). When `popstate`
    * fires:
    *
-   * - **Self-initiated** (`ignoreNextPop`) → `applyResponse` is retiring
+   * - **Self-initiated** (`ignoreNextPop`) → `applyView` is retiring
    *   the sentinel; ignore.
    * - **Back press while armed** → the browser consumed the sentinel.
    *   Re-arm it immediately — so the stack shape is identical on every
-   *   step and repeated presses behave the same at any flow depth — then
+   *   step and repeated presses behave the same at any depth — then
    *   submit the step's `kind: "back"` action.
    * - **Landing on the sentinel while armed** → the host page pushed an
    *   entry above the sentinel (e.g. an in-page `#anchor` click) and the
    *   user backed out of it. They are back where the widget expects them
-   *   — not asking the flow to go back; do nothing.
+   *   — not asking the login to go back; do nothing.
    * - **Forward press onto a retired sentinel** (it survives as a forward
-   *   entry after `history.back()`) → bounce back: flow state is
-   *   server-authoritative, the browser cannot skip ahead
+   *   entry after `history.back()`) → bounce back: the server says how far
+   *   a sign-in is, the browser cannot skip ahead
    *   (ADR 022 §Edge cases).
    * - Anything else is host-page traversal — leave the browser alone.
    */
@@ -2552,12 +2162,12 @@ export class ZitadelLogin extends ZitadelSurface {
       if ((event.state as { zl?: boolean } | null)?.zl === true) {
         // Traversal landed ON the sentinel from an entry above it that the
         // host page created after we armed. Position is as expected; the
-        // gesture was aimed at the host entry, not the flow.
+        // gesture was aimed at the host entry, not the login.
         return;
       }
       // Back press: the browser popped the sentinel.
       this.armed = false;
-      const backAction = this.response?.step?.actions?.find((a) => a.kind === "back");
+      const backAction = this.view?.step.actions.find((a) => a.kind === "back");
       if (backAction) {
         history.pushState({ zl: true }, "");
         this.armed = true;
@@ -2588,7 +2198,7 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * Logs an error and announces it with `zitadel-flow-error`.
+   * Logs an error and announces it with `zitadel-login-error`.
    *
    * @param error - What was thrown.
    * @returns The message shown for it.
@@ -2596,7 +2206,7 @@ export class ZitadelLogin extends ZitadelSurface {
   private reportError(error: unknown): string {
     const message = this.knownErrorText(error) ?? errorMessage(error);
     console.error("[zitadel-login]", error);
-    emit(this, "zitadel-flow-error", { message });
+    emit(this, "zitadel-login-error", { message });
     return message;
   }
 }
@@ -2614,7 +2224,7 @@ function errorMessage(error: unknown): string {
     ? apiErrorMessage(error)
     : error instanceof Error
       ? error.message
-      : "Unexpected error contacting the Flow API.";
+      : "Unexpected error contacting the sign-in API.";
 }
 
 /**
@@ -2646,7 +2256,7 @@ function rfc3339ToLocalDateTime(value: string): string {
  * the schema deliberately lists it, an untouched placeholder ("") is omitted
  * rather than sent and rejected by the server's enum validation.
  */
-function isAllowedSelectValue(field: CreateFlow201StepFieldsItem, value: string): boolean {
+function isAllowedSelectValue(field: LoginField, value: string): boolean {
   return field.validation?.enum?.includes(value) ?? false;
 }
 
@@ -2665,41 +2275,24 @@ export type LoginPreviewState = (typeof LOGIN_PREVIEW_STATES)[number];
  * offers them. `validation_error` needs a required field to flag; a step
  * without one renders it as `default`.
  */
-export function loginPreviewStatesFor(step: CreateFlow201Step): LoginPreviewState[] {
+export function loginPreviewStatesFor(step: LoginStep): LoginPreviewState[] {
   const flaggable = fieldRuleErrorKeys(step, new Map()).length > 0;
   return LOGIN_PREVIEW_STATES.filter((state) => state !== "validation_error" || flaggable);
 }
 
-/** The response {@link ZitadelLogin.previewState} shows for the served one. */
-function previewResponse(
-  base: CreateFlow201,
-  state: LoginPreviewState | "",
-  successStep: string,
-): CreateFlow201 {
+/** The view {@link ZitadelLogin.previewState} shows for the one the login opened with. */
+function previewView(base: LoginView, state: LoginPreviewState | ""): LoginView {
   if (state === "" || state === "default" || state === "loading") return base;
   if (state === "success") {
-    // The terminal step carries no fields or actions, so its name is all a
-    // client-side stand-in needs: the texts follow the server's
-    // `<step>.title` / `<step>.description` convention.
+    const { purpose } = base.step;
+    const texts = { title_key: "done.title", description_key: "done.description" };
     return {
       ...base,
-      step: {
-        name: successStep,
-        texts: {
-          title_key: `${successStep}.title`,
-          description_key: `${successStep}.description`,
-        },
-        complete: "show",
-        fields: [],
-        actions: [],
-        gates: {},
-      },
+      step: { name: "done", purpose, texts, fields: [], actions: [], complete: "show" },
     };
   }
-  // Step errors in the dialect the template already routes:
-  // `error.<field>_required` per required field (what the server answers an
-  // empty submit with), or the catalog's form-level failure, which paints the
-  // banner.
+  // `error.<field>_required` per required field, as an empty submit gets, or
+  // the failure of the whole step, which paints the banner.
   const error =
     state === "validation_error"
       ? fieldRuleErrorKeys(base.step, new Map()).join("; ")
@@ -2708,16 +2301,14 @@ function previewResponse(
 }
 
 /**
- * The error keys `values` earn against `step`'s required fields and length
- * bounds. Length counts code points, as the server does; an empty value is
- * judged only by `required`, and a checkbox only by whether the schema pins
- * it to `const: true`, since the server applies no string rules to a boolean.
+ * The error keys `values` earn against `step`'s required fields, length
+ * bounds and types. Length counts code points, as the server does; an empty
+ * value is judged only by `required`, and a checkbox only by whether the
+ * schema pins it to `const: true`, since the server applies no string rules
+ * to a boolean.
  */
-function fieldRuleErrorKeys(
-  step: CreateFlow201Step,
-  values: ReadonlyMap<string, string>,
-): string[] {
-  return (step.fields ?? []).flatMap((field) => {
+function fieldRuleErrorKeys(step: LoginStep, values: ReadonlyMap<string, string>): string[] {
+  return step.fields.flatMap((field) => {
     if (field.type === "checkbox") {
       const unticked = field.validation?.const === true && !values.get(field.name);
       return unticked ? [`error.${field.name}_required`] : [];
@@ -2731,33 +2322,40 @@ function fieldRuleErrorKeys(
     const { min_length: min, max_length: max } = field.validation ?? {};
     if (min && length < min) return [`error.${field.name}_min_length`];
     if (max && length > max) return [`error.${field.name}_max_length`];
+    if (!fitsType(field.type, value)) return [`error.${field.name}_invalid`];
     return [];
   });
 }
 
 /**
- * Whether a terminal step ends in a navigation rather than a screen: a
- * `redirect` with a URI, or a `show` whose handoff the widget exchanges before
- * sending the browser to `post-sign-in-url`. A `show` without a
- * `post-sign-in-url` is the host handling the handoff itself, and that screen
- * is the flow's own last word — it still renders.
+ * Whether a value can be what its field asks for. Catches a slip before the
+ * next screen; the server has the final say on both.
  */
-function navigatesOnComplete(wire: CreateFlow201, postSignInUrl: string | undefined): boolean {
-  // A non-terminal step carrying `redirect_url` hands the browser to an
-  // identity provider mid-flow — the flow is not finished, but this document
-  // is leaving, so the step must not paint either.
-  if (wire.step.redirect_url && !wire.step.complete) return true;
-  const behavior = wire.step.complete;
-  if (behavior === "redirect") return Boolean(wire.redirect_uri);
-  if (behavior === "show") return Boolean(wire.handoff_token && postSignInUrl);
-  return false;
+function fitsType(type: LoginField["type"], value: string): boolean {
+  if (type === "email") return /^[^\s@]+@[^\s@]+$/.test(value.trim());
+  if (type !== "url") return true;
+  try {
+    return Boolean(new URL(value));
+  } catch {
+    return false;
+  }
 }
 
-function collectInitialValues(step: CreateFlow201Step): Record<string, string> {
+/**
+ * Whether this document is about to be left, so that the step must not paint:
+ * for a provider, for the application that asked for the sign-in, or for
+ * `post-sign-in-url`. Without a `post-sign-in-url` the host handles the
+ * handoff itself, and the last screen still renders.
+ */
+function navigatesAway(view: LoginView, postSignInUrl: string | undefined): boolean {
+  if (view.step.redirect_url || view.redirect_uri) return true;
+  return Boolean(view.step.complete && view.handoff_token && postSignInUrl);
+}
+
+function collectInitialValues(step: LoginStep): Record<string, string> {
   const values: Record<string, string> = {};
-  if (!step.fields) return values;
   for (const field of step.fields) {
-    const value = typeof field.value === "string" ? field.value : "";
+    const value = field.value ?? "";
     values[field.name] = field.type === "date_time" ? rfc3339ToLocalDateTime(value) : value;
   }
   return values;

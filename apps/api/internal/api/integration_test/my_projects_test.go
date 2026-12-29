@@ -56,8 +56,8 @@ func TestListMyProjects(t *testing.T) {
 		t.Parallel()
 
 		userID, teamID := harness.CreateUserOwnedByTeam(t, platform.ID)
-		// seedDefaults stays false in this file: the endpoint reads neither
-		// schemas nor flows, and every seeded project leaves rows behind in the
+		// seedDefaults stays false in this file: the endpoint reads no
+		// schemas, and every seeded project leaves rows behind in the
 		// shared emulator database that the list-predicate suites pay for.
 		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 		require.NoError(t, err)

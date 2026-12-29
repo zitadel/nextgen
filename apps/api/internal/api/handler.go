@@ -13,14 +13,12 @@ type Handler struct {
 	// responses for all endpoints, so only implemented methods need to be defined.
 	api.UnimplementedHandler
 
-	flowService           service.FlowService
 	authAttemptService    service.AuthAttemptService
 	signInService         service.SignInService
 	sessionService        service.SessionService
 	projectService        service.ProjectService
 	userService           service.UserService
 	schemaService         *service.SchemaService
-	flowDefinitionService service.FlowDefinitionService
 	teamService           *service.TeamService
 	brandingService       *service.BrandingService
 	oauthSettingsService  *service.OAuthSettingsService
@@ -64,13 +62,11 @@ type Handler struct {
 }
 
 func NewHandler(
-	flowService service.FlowService,
 	authAttemptService service.AuthAttemptService,
 	sessionService service.SessionService,
 	projectService service.ProjectService,
 	userService service.UserService,
 	schemaService *service.SchemaService,
-	flowDefinitionService service.FlowDefinitionService,
 	teamService *service.TeamService,
 	brandingService *service.BrandingService,
 	releaseService service.ReleaseService,
@@ -89,13 +85,11 @@ func NewHandler(
 	return &Handler{
 		consentService:        service.NewConsentService(pool),
 		delegationService:     service.NewDelegationService(pool),
-		flowService:           flowService,
 		authAttemptService:    authAttemptService,
 		sessionService:        sessionService,
 		projectService:        projectService,
 		userService:           userService,
 		schemaService:         schemaService,
-		flowDefinitionService: flowDefinitionService,
 		teamService:           teamService,
 		brandingService:       brandingService,
 		releaseService:        releaseService,

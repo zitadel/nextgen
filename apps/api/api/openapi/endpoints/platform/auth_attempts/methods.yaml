@@ -5,7 +5,7 @@ post:
   x-zitadel-plane: app
   summary: Create an authentication attempt on the platform
   # Sealed `deployment_id` and `release_id` are filled only when create runs
-  # with a runtime resolution already on the context (the flow create path).
+  # with a runtime resolution already on the context (the sign-in calls).
   # This HTTP entry point does not resolve the browser `Origin` itself.
   description: |
     Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.

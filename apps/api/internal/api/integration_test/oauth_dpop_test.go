@@ -47,13 +47,7 @@ func TestOAuthTokensBoundToAKey(t *testing.T) {
 			redirectURI: "http://127.0.0.1:51004/callback",
 			verifier:    helpers.RandString(48),
 		}
-		asked, cookie := client.consent(t)
-		done, _ := client.step(t, "/flows/"+asked.ID+"/submit", map[string]any{"action": "accept"}, cookie)
-		answer, err := url.Parse(done.RedirectURI)
-		require.NoError(t, err)
-		f.exchange(t, signedIn{flowAnswer: done})
-		code := url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}}
-		return client, code
+		return client, client.allowed(t, client.consent(t), nil)
 	}
 	refresh := func(t *testing.T, client documentClient, refreshToken string, proofs ...string) (*http.Response, map[string]any) {
 		t.Helper()

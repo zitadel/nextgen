@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/zitadel/nextgen/api/openapi/endpoints/flow_definitions"
 	"github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -132,10 +131,6 @@ func platformBundle(builtinBase string) (service.BuildReleaseInput, error) {
 	if err != nil {
 		return service.BuildReleaseInput{}, fmt.Errorf("platform user schema: %w", err)
 	}
-	flows, err := flow_definitions.DefaultLoginFlowDefinitions(builtinBase, domain.PlatformProjectID)
-	if err != nil {
-		return service.BuildReleaseInput{}, fmt.Errorf("platform login flows: %w", err)
-	}
 	policies, err := platformPolicies()
 	if err != nil {
 		return service.BuildReleaseInput{}, err
@@ -144,23 +139,6 @@ func platformBundle(builtinBase string) (service.BuildReleaseInput, error) {
 		ProjectID: domain.PlatformProjectID,
 		Schemas:   []service.BuildSchema{{Document: schema}},
 		Policies:  policies,
-	}
-	for i, flow := range flows {
-		purposes := make(map[string]string, len(flow.Purposes))
-		for purpose, entryStep := range flow.Purposes {
-			purposes[purpose.String()] = entryStep
-		}
-		bundle.FlowDefinitions = append(bundle.FlowDefinitions, service.BuildFlowDefinition{
-			Index: i,
-			Request: service.FlowDefinitionRequest{
-				Name:          flow.Name,
-				SchemaVersion: "1.0.0",
-				UserSchema:    flow.UserSchema,
-				Purposes:      purposes,
-				Audience:      flow.Audience,
-				Steps:         flow.Steps,
-			},
-		})
 	}
 	return bundle, nil
 }

@@ -8,8 +8,15 @@ content:
         - $ref: '../../../../../components/schemas/errors/proj-mismatch.yaml'
         - $ref: '../../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
         - $ref: '../../../../../components/schemas/errors/proj-preview_not_live.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_in-action_not_supported.yaml'
         - $ref: '../../../../../components/schemas/errors/sign_in-method_not_allowed.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_in-no_account.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_in-provider_account_mismatch.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_in-provider_cancelled.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_in-provider_data_rejected.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_in-provider_failed.yaml'
         - $ref: '../../../../../components/schemas/errors/sign_in-refused.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_up-closed.yaml'
         - $ref: '../../../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
@@ -18,8 +25,15 @@ content:
           proj.mismatch: '../../../../../components/schemas/errors/proj-mismatch.yaml'
           proj.origin_not_allowed: '../../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
           proj.preview_not_live: '../../../../../components/schemas/errors/proj-preview_not_live.yaml'
+          sign_in.action_not_supported: '../../../../../components/schemas/errors/sign_in-action_not_supported.yaml'
           sign_in.method_not_allowed: '../../../../../components/schemas/errors/sign_in-method_not_allowed.yaml'
+          sign_in.no_account: '../../../../../components/schemas/errors/sign_in-no_account.yaml'
+          sign_in.provider_account_mismatch: '../../../../../components/schemas/errors/sign_in-provider_account_mismatch.yaml'
+          sign_in.provider_cancelled: '../../../../../components/schemas/errors/sign_in-provider_cancelled.yaml'
+          sign_in.provider_data_rejected: '../../../../../components/schemas/errors/sign_in-provider_data_rejected.yaml'
+          sign_in.provider_failed: '../../../../../components/schemas/errors/sign_in-provider_failed.yaml'
           sign_in.refused: '../../../../../components/schemas/errors/sign_in-refused.yaml'
+          sign_up.closed: '../../../../../components/schemas/errors/sign_up-closed.yaml'
           user.root_protected: '../../../../../components/schemas/errors/user-root_protected.yaml'
     examples:
       auth.project_mismatch:
@@ -30,9 +44,23 @@ content:
         $ref: '../../../../../components/examples/errors/proj-origin_not_allowed.yaml'
       proj.preview_not_live:
         $ref: '../../../../../components/examples/errors/proj-preview_not_live.yaml'
+      sign_in.action_not_supported:
+        $ref: '../../../../../components/examples/errors/sign_in-action_not_supported.yaml'
       sign_in.method_not_allowed:
         $ref: '../../../../../components/examples/errors/sign_in-method_not_allowed.yaml'
+      sign_in.no_account:
+        $ref: '../../../../../components/examples/errors/sign_in-no_account.yaml'
+      sign_in.provider_account_mismatch:
+        $ref: '../../../../../components/examples/errors/sign_in-provider_account_mismatch.yaml'
+      sign_in.provider_cancelled:
+        $ref: '../../../../../components/examples/errors/sign_in-provider_cancelled.yaml'
+      sign_in.provider_data_rejected:
+        $ref: '../../../../../components/examples/errors/sign_in-provider_data_rejected.yaml'
+      sign_in.provider_failed:
+        $ref: '../../../../../components/examples/errors/sign_in-provider_failed.yaml'
       sign_in.refused:
         $ref: '../../../../../components/examples/errors/sign_in-refused.yaml'
+      sign_up.closed:
+        $ref: '../../../../../components/examples/errors/sign_up-closed.yaml'
       user.root_protected:
         $ref: '../../../../../components/examples/errors/user-root_protected.yaml'

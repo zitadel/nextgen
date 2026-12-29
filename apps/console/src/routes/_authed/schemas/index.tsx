@@ -145,7 +145,7 @@ function SchemaRow({
   const name = schemaDisplayName(schema, id);
   // "Passkey + Password" reads off the document's own `x-auth-methods`. The
   // annotation says which methods the user type supports; the order they are
-  // offered in belongs to the flow, not to the schema.
+  // offered in belongs to the login, not to the schema.
   const signIn = schemaSignInSummary(schema);
 
   return (

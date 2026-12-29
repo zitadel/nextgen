@@ -16,4 +16,4 @@ properties:
     format: date-time
     description: When this revision was published.
   branding:
-    $ref: ../../components/flows/branding.yaml
+    $ref: ../../components/branding/branding.yaml

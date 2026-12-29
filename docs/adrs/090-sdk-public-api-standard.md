@@ -36,7 +36,7 @@ There are two families.
 
 | Kind | Required exports |
 | --- | --- |
-| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
+| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelLoginStepDetail`, `ZitadelLoginInputDetail`, `ZitadelLoginCompleteDetail`, `ZitadelLoginRedirectDetail`, `ZitadelLoginErrorDetail`, `ZitadelSignoutDetail`, `ZitadelSignInPurpose`, `ZitadelLoginStep`, `ZitadelLoginBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
 | `widgets` | the components, the three props types, the six detail types and the three flow types of `ui` |
 | `client` | `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelProject`, `ZitadelConfig`, plus `businessLocales` when the SDK renders widgets |
 | `server` | the auth reader the entry declares, `ZitadelMiddlewareOptions`, `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelAuthState`, `ZitadelUnauthState`, `ZitadelClientAuthResult`, plus the handler when the entry declares one |
@@ -170,7 +170,7 @@ Rules that follow:
 - **Angular uses signal inputs only, and needs Angular 19 or newer.**
   The components declare `input()`, stable from Angular 19, in place of
   `@Input()`. The widgets' events are callback inputs named as every other SDK
-  names them, `[onFlowComplete]="track"` and `[onSignout]="clear"`, and not
+  names them, `[onLoginComplete]="track"` and `[onSignout]="clear"`, and not
   `output()`: an output hands the detail to its subscribers and drops what they
   return, so it cannot forward an `async` handler's promise to the event
   detail's `waitUntil`, which is how every other SDK keeps the widget from
@@ -200,15 +200,16 @@ Rules that follow:
   and `getApi`, and every SDK imports them from `@zitadel/sdk-core/config`.
 - **No generated name or shape is public.** What an app can see is declared by
   hand in `sdk-core` and checked against the API in `types.spec.ts` and
-  `config.spec.ts`. `ZitadelFlowPurpose` and `ZitadelFlowBehavior` must equal
-  the API's unions, `ZitadelFlowStep` must be something every generated step
-  can be read as, and the configuration types must be assignable both ways. An
-  API change then breaks one check in `sdk-core`, where it is decided what the
-  SDKs do, instead of changing the SDKs' public types unnoticed. `getApi` still
+  `config.spec.ts`. `ZitadelSignInPurpose` and `ZitadelLoginBehavior` must equal
+  the unions of the API client's runtime and of the login, `ZitadelLoginStep` must
+  be something every step of the login can be read as, and the configuration types
+  must be assignable both ways. An API change then breaks one check in `sdk-core`,
+  where it is decided what the SDKs do, instead of changing the SDKs' public types
+  unnoticed. `getApi` still
   returns the generated client; that type is the one generated name an SDK
   exposes, and it is documented as changing with the API. A first-party app
-  that needs more of a step than `ZitadelFlowStep` promises, such as the
-  console, names the generated type itself.
+  that needs more of a step than `ZitadelLoginStep` promises, such as the
+  console, names the type of `@zitadel/components` itself.
 - **No SDK public name, header, configuration key or text uses the codename
   "nextgen".** It was the name of the alpha. Use Zitadel. The one exception is
   the `/__nextgen` proxy path, which the server also knows and which stays the
@@ -317,7 +318,7 @@ Besides `refresh()`, the session is read again in these cases. `configureZitadel
 `document` when it stores a configuration for the first time, so a hook that showed `session.no_project`
 moves to its real answer. `@zitadel/components` fires `zitadel-session-changed` on `document` when another tab signs
 in or out, and when the Back button restores the page, so open tabs follow without a reload. `zitadel-signout` is a
-notification for apps and nothing in the SDKs listens to it. The store does not read again on `zitadel-flow-complete`,
+notification for apps and nothing in the SDKs listens to it. The store does not read again on `zitadel-login-complete`,
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
 signed out. A sign-in normally navigates (`post-sign-in-url`), so the next page reads fresh; an app that
 completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done.
@@ -340,7 +341,7 @@ cannot capture a function.
 - The server renders `loading` and does not send the session to the browser, because there is no server
   seeding yet.
 - A sign-in completed in place, without navigating, needs `refresh()` once the app has exchanged the
-  handoff, because the store does not read again on `zitadel-flow-complete`.
+  handoff, because the store does not read again on `zitadel-login-complete`.
 - Other tabs do not hear a sign-in whose handoff the app exchanges itself, or a sign-out made by the
   framework's middleware.
 
@@ -367,7 +368,7 @@ Angular, Vue and React export the route guards `signedIn()` and `signedOut()` an
 
 The eight full-stack SDKs (Next.js, Nuxt, SvelteKit, SolidStart, TanStack Start, Qwik Router, Astro and Remix) also export `ensureAuthenticated()` and `ensureUnauthenticated()` beside `getAuth`, and the options types `ZitadelEnsureAuthenticatedOptions` and `ZitadelEnsureUnauthenticatedOptions`. Both decide in `decideEnsureAuthenticated()` and `decideEnsureUnauthenticated()` in `@zitadel/sdk-core/middleware`, which answer `open`, `redirect` or `unavailable`: a signed-out visitor goes to `loginPath` with `next`, a session that could not be judged is never redirected (it answers `503`, and Next.js throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN` because a page cannot set a status), and a signed-in visitor leaves a sign-in page for `redirectTo` unless a sign-in is pending. Each wrapper only stops the request the way its framework does. Astro cannot throw a redirect, so its functions return `{ redirect: Response }` instead. The browser-only SDKs keep their guards and gates.
 
-The sign-in options `accountName`, `flowPurpose` and `teamId` are accepted by `signIn()`, by `ensureAuthenticated()`, by the `signedIn()` guards and by every `ZitadelLogin` wrapper, with the same names in every SDK. `signIn()` and the guards put them on the login page URL as `account_name`, `flow_purpose` and `team_id` next to `next`, built by `withLoginPageOptions()` in `@zitadel/sdk-core`; a bad value is refused with `E_ZITADEL_NAVIGATION_REFUSED` and the message never holds the account name. `<zitadel-login>` reads the same parameters from `@zitadel/api/runtime/sign-in-options`, so both sides name them once, lets its `account-name`, `flow-purpose` and `team-id` attributes win over the URL, and ignores an invalid URL value. The account name is visible in the URL and in logs, and carries no secret.
+The sign-in options `accountName` and `purpose` are accepted by `signIn()`, by `ensureAuthenticated()`, by the `signedIn()` guards and by every `ZitadelLogin` wrapper, with the same names in every SDK. `signIn()` and the guards put them on the login page URL as `account_name` and `purpose` next to `next`, built by `withLoginPageOptions()` in `@zitadel/sdk-core`; a bad value is refused with `E_ZITADEL_NAVIGATION_REFUSED` and the message never holds the account name. `<zitadel-login>` reads the same parameters from `@zitadel/api/runtime/sign-in-options`, so both sides name them once, lets its `account-name` and `purpose` attributes win over the URL, and ignores an invalid URL value. The account name is visible in the URL and in logs, and carries no secret.
 
 ## Reading the signed-in person's own data
 
@@ -432,8 +433,11 @@ These rules apply to every exported type, interface and class of every SDK,
 | `ZitadelWidgetName`, `ZitadelWidgetTag`, `ZitadelStandardAttributeName`, `ZitadelStandardAttributes`, `ZitadelStandardAttributeProps` and the `Zitadel*EventMap` interfaces as exports of an SDK | not exported |
 | the session, event and widget-name types in the `./components` entry of `sdk-tanstack-start` | not exported |
 | `ZitadelLoginComponent`, `ZitadelLogoutComponent`, `ZitadelSessionComponent` (`sdk-angular`) | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` |
-| `CreateFlowBodyPurpose` (the type the API client is generated with) | `ZitadelFlowPurpose`, declared in `sdk-core` |
-| `CreateFlow201Step` and `CreateFlow201StepComplete` as the types of an event's `step` and `behavior` | `ZitadelFlowStep` and `ZitadelFlowBehavior`, declared in `sdk-core` |
+| `CreateFlowBodyPurpose` (the type the API client is generated with), `ZitadelFlowPurpose` | `ZitadelSignInPurpose`, declared in `sdk-core`: `login` or `register` |
+| `CreateFlow201Step` and `CreateFlow201StepComplete` as the types of an event's `step` and `behavior`, `ZitadelFlowStep`, `ZitadelFlowBehavior` | `ZitadelLoginStep` and `ZitadelLoginBehavior`, declared in `sdk-core` |
+| the `zitadel-flow-*` events, `onFlowStep` and its siblings, `ZitadelFlowStepDetail` and its siblings | `zitadel-login-*`, `onLoginStep`, `ZitadelLoginStepDetail` ([ADR 104](104-sign-in-calls-from-a-browser.md)) |
+| `flowPurpose`, `flow_purpose`, `resumeFlowId`, the `flow` query parameter | `purpose`, `purpose`, `resumeAttemptId`, `sign_in` |
+| `flowName`, `teamId`, `previewSuccessStep` of `ZitadelLogin` | gone with the flows they chose from; what a sign-in needs comes from the project's settings |
 | `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelProject`, `ZitadelConfig` from `@zitadel/api/config` | the same names from `@zitadel/sdk-core/config` |
 | the `@zitadel/sdk-tanstack-start/react` widget entry | `@zitadel/sdk-tanstack-start/components`, the name every meta-framework SDK uses |
 | `createNextgenHandle`, `createNextgenOnRequest`, `createNextgenRequestMiddleware`, `createNextgenMiddleware`, `nextgenMiddleware`, `handleNextgenRequest` | `createZitadelHandle`, `createZitadelOnRequest`, `createZitadelRequestMiddleware`, `createZitadelMiddleware`, `zitadelMiddleware`, `handleZitadelRequest` |

@@ -3,7 +3,7 @@
 # their project_id.
 resource "zitadel_project" "shop" {
   name          = "shop"
-  seed_defaults = false # zitadel_release.shop provides the schema and flow
+  seed_defaults = false # zitadel_release.shop provides the schema
 
   password_hash = {
     algorithm = "argon2id"

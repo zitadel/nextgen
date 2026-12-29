@@ -8,10 +8,10 @@ import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, surfaceStyles } from "../styles/index.js";
 
 /**
- * Atom: `<zl-card>` — the auth-card surface used by every flow screen.
+ * Atom: `<zl-card>` — the auth-card surface used by every login screen.
  *
  * The shadcn `Card`, re-skinned with our tokens. Geometry is constant across
- * every flow screen:
+ * every login screen:
  *
  *   width       384px (container.auth-card); narrower viewports let it shrink
  *               to the page shell's content width

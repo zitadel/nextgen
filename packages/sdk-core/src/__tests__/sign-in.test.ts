@@ -30,7 +30,6 @@ const REFUSED_OPTIONS: [string, ZitadelSignInOptions][] = [
   ["an account name of 255 characters", { accountName: "a".repeat(255) }],
   ["an account name with a line feed", { accountName: "ada\n@example.com" }],
   ["an account name with a NUL", { accountName: "ada\u0000" }],
-  ["a team id of 129 characters", { teamId: "t".repeat(129) }],
 ];
 
 /**
@@ -191,11 +190,11 @@ describe("signIn()", () => {
 });
 
 describe("signIn() options", () => {
-  onPage("puts the account name, the purpose and the team on the login page", ({ location }) => {
-    signIn({ accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" });
+  onPage("puts the account name and the purpose on the login page", ({ location }) => {
+    signIn({ accountName: "ada@example.com", purpose: "register" });
 
     expect(location.href).toBe(
-      "https://app.example.com/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1",
+      "https://app.example.com/login?account_name=ada%40example.com&purpose=register",
     );
   });
 
@@ -203,16 +202,16 @@ describe("signIn() options", () => {
     signIn({
       loginPath: "/login?theme=dark",
       redirectTo: "/reports",
-      flowPurpose: "recovery",
+      purpose: "register",
     });
 
     expect(location.href).toBe(
-      "https://app.example.com/login?theme=dark&flow_purpose=recovery&next=%2Freports",
+      "https://app.example.com/login?theme=dark&purpose=register&next=%2Freports",
     );
   });
 
   onPage("adds nothing for an omitted or empty option", ({ location }) => {
-    signIn({ accountName: "", flowPurpose: undefined, teamId: "" });
+    signIn({ accountName: "", purpose: undefined });
 
     expect(location.href).toBe("https://app.example.com/login");
   });

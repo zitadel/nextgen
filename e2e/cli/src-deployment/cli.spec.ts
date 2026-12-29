@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
-import { flowAction, flowField, identity } from "@zitadel/testing/playwright";
+import { loginAction, loginField, identity } from "@zitadel/testing/playwright";
 
 import { harness, onProductionDomain, start, zitadel } from "../support/cli";
 
@@ -159,12 +159,12 @@ async function changePasswordMinimum(cwd: string, minLength: number): Promise<vo
 
 /**
  * Registers a new account in the claim page's sign-in widget, which starts on
- * the default flow's registration step: an email, then a password.
+ * the sign-up: an email, then a password.
  */
 async function signUp(page: import("@playwright/test").Page): Promise<void> {
   const { email, password } = identity();
-  await flowField(page, "email", { label: /email/i }).fill(email);
-  await flowAction(page, "submit").click();
-  await flowField(page, "password", { label: /password/i }).fill(password);
-  await flowAction(page, "submit").click();
+  await loginField(page, "email", { label: /email/i }).fill(email);
+  await loginAction(page, "submit").click();
+  await loginField(page, "password", { label: /password/i }).fill(password);
+  await loginAction(page, "submit").click();
 }

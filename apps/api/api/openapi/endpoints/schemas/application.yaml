@@ -23,7 +23,7 @@ properties:
     maxLength: 64
     description: |
       Stable identifier of the application, unique within the project and
-      fixed for its life. Flows and other documents reference it.
+      fixed for its life. Other documents reference it.
     examples:
       - shop
   name:

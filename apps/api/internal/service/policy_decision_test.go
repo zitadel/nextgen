@@ -138,8 +138,8 @@ func TestUserCreatePolicy_RecordsItsDecision(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, gate.CheckSolved(t.Context(), "proj_1", "turnstile"))
-	err = gate.CheckSolved(t.Context(), "proj_1", domain.SignupGateProvider)
-	require.ErrorIs(t, err, domain.ErrFlowProofInvalid())
+	err = gate.CheckSolved(t.Context(), "proj_1", domain.SignupChallengeProofOfWork)
+	require.ErrorIs(t, err, domain.ErrSignUpProofInvalid())
 
 	require.Equal(t, []domain.EventType{domain.EventTypePolicyEvaluateAllowed, domain.EventTypePolicyEvaluateDenied}, f.eventTypes())
 	assert.JSONEq(t, `{"operation":"user.create","revision_id":"polrev_1"}`, string(f.events[0].Payload))

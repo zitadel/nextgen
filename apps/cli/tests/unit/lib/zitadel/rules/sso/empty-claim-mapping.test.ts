@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { anOidcConnection, type ConfigDocuments } from "@tests/helpers/config";
-import { FLOW_PATH, CONNECTION_PATH, ACME, agreeing, issuesOf } from "@tests/helpers/sso-rules";
+import { CONNECTION_PATH, ACME, agreeing, issuesOf } from "@tests/helpers/sso-rules";
 
 describe("sso/empty-claim-mapping", () => {
   it.each([
@@ -8,8 +8,8 @@ describe("sso/empty-claim-mapping", () => {
       rule: "sso/empty-claim-mapping",
       severity: "error",
       documents: agreeing(anOidcConnection({ claim_mapping: {} })),
-      file: FLOW_PATH,
-      message: `claim_mapping of "acme" (${CONNECTION_PATH}) is empty, so no sign-in can fill the user`,
+      file: CONNECTION_PATH,
+      message: "claim_mapping is empty, so no sign-in can fill the user",
     },
   ] satisfies readonly {
     readonly rule: string;

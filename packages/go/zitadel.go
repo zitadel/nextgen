@@ -4,8 +4,9 @@
 //
 // It covers the people, teams and projects of Zitadel itself, the ones the
 // console shows. The users of your own app live inside one of those projects:
-// Client.Signup sets what they are asked for when they sign up to it. Package
-// api is the client for every operation.
+// Client.Signup sets what they are asked for when they sign up to it, and
+// Client.SignIn signs them in from a login page of your own. Package api is the
+// client for every operation.
 package zitadel
 
 import (

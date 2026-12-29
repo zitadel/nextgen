@@ -463,7 +463,7 @@ export interface SchemaAuthMethod {
  * The sign-in methods a schema declares.
  *
  * `x-auth-methods` says which methods a user type supports; the order they are
- * offered in is the flow's, from the order of a step's actions. So the sort
+ * offered in is the login's (its `first` option). So the sort
  * here claims nothing — it exists for the same reason {@link schemaFields}
  * sorts: `GET /schemas/{schema_id}` serialises from a Go map, so the response's key
  * order is randomised and an unsorted list reshuffles between loads.

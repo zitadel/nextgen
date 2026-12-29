@@ -61,13 +61,6 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 	require.NoError(t, err)
 	schemaID := harness.CreateUserSchema(t, other, string(schemaJSON))
 
-	listedFlows, err := otherSecret.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(other.ID)})
-	require.NoError(t, err)
-	flows, ok := listedFlows.(*api.FlowDefinitionListResponse)
-	require.True(t, ok, helpers.MustMarshal(t, listedFlows))
-	require.NotEmpty(t, flows.FlowDefinitions)
-	flowID := flows.FlowDefinitions[0].ID
-
 	created, err := otherSecret.PublishBranding(t.Context(), &api.Branding{
 		Layout: api.NewOptBrandingLayout(api.BrandingLayoutSplit),
 	}, api.PublishBrandingParams{ProjectID: api.ProjectID(other.ID)})
@@ -101,7 +94,6 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 		{"update team", http.MethodPatch, "/projects/" + proj + "/teams/" + otherTeamID, "/projects/" + proj + "/teams/" + unknownLike(otherTeamID), `{"name":"x"}`, 0},
 		{"get schema", http.MethodGet, "/projects/" + proj + "/schemas/" + schemaID, "/projects/" + proj + "/schemas/" + unknownLike(schemaID), "", 0},
 		{"get schema of a project named in the path", http.MethodGet, "/projects/" + proj + "/schemas/" + schemaID, "/projects/" + noProj + "/schemas/" + schemaID, "", 0},
-		{"get flow definition", http.MethodGet, "/projects/" + proj + "/flow_definitions/" + flowID, "/projects/" + proj + "/flow_definitions/" + unknownLike(flowID), "", 0},
 		{"get branding", http.MethodGet, "/projects/" + proj + "/branding/" + brandingID, "/projects/" + proj + "/branding/" + unknownLike(brandingID), "", 0},
 		{"get grant", http.MethodGet, "/projects/" + proj + "/role_assignments/" + grant.ID, "/projects/" + noProj + "/role_assignments/" + unknownLike(grant.ID), "", 0},
 		{"delete grant", http.MethodDelete, "/projects/" + proj + "/role_assignments/" + grant.ID, "/projects/" + noProj + "/role_assignments/" + unknownLike(grant.ID), "", 0},
@@ -113,7 +105,6 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 		{"query teams", http.MethodPost, "/projects/" + proj + "/teams/query", "/projects/" + noProj + "/teams/query", `{}`, 0},
 		{"create team", http.MethodPost, "/projects/" + proj + "/teams", "/projects/" + noProj + "/teams", `{"name":"x"}`, 0},
 		{"list schemas", http.MethodGet, "/projects/" + proj + "/schemas", "/projects/" + noProj + "/schemas", "", 0},
-		{"list flow definitions", http.MethodGet, "/projects/" + proj + "/flow_definitions", "/projects/" + noProj + "/flow_definitions", "", 0},
 		{"list branding", http.MethodGet, "/projects/" + proj + "/branding", "/projects/" + noProj + "/branding", "", 0},
 		{"query role assignments", http.MethodPost, "/projects/" + proj + "/role_assignments/query", "/projects/" + noProj + "/role_assignments/query", `{}`, 0},
 		{"create role assignment", http.MethodPost, "/projects/" + proj + "/role_assignments", "/projects/" + noProj + "/role_assignments", grantBody, 0},

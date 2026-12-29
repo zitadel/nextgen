@@ -1,70 +1,17 @@
-import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
 /**
- * MSW handler factory for the mock Flow API.
+ * MSW handler factory for the mock of the API a login page talks to: the three
+ * sign-in calls (`sign-in.ts`) and the session endpoints behind them.
  *
- * Drives an xstate `flowMachine` actor. `POST /flows` resets the actor and
- * starts a new walk; `POST /flows/{flow_id}/submit` advances the actor and returns
- * the matching step fixture; `GET /flows/{flow_id}` re-renders the current step;
- * `GET /__nextgen/idp/callback` (and `/idp/callback`) is the provider's return.
- *
- * Branding is applied by `withBranding` (overlay set via `applyBranding`).
- * Request bodies are captured for assertions via the `getCaptured` method
- * returned by `setupMockHandlers()`.
- *
- * Each call to `setupMockHandlers()` creates an isolated closure — `actor`,
- * `captured`, and `iss` are local to that invocation, and callers own their own
- * `reset` and `getCaptured` references. The overlays are not: branding, SSO
- * providers, the passkey offer, a seeded session and the terminal resume are
- * module-level and shared by every handle in the process, which is why the
- * vitest harness clears all five before each test.
+ * Each call to `setupMockHandlers()` has sign-ins, accounts, passkeys and
+ * captured requests of its own, and callers hold on to their own `reset` and
+ * `getCaptured`. The overlays are not: the project's settings, the branding, a
+ * seeded session and the finished resume are module-level and shared by every
+ * handle in the process, which is why the vitest harness clears them before
+ * each test.
  */
-import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
-import { CreateFlowBodyPurpose } from "@zitadel/api/generated/model";
-import type {
-  CreateFlow201,
-  CreateFlow201StepPurpose,
-  CreateFlowBody,
-  ExchangeHandoff200,
-  ExchangeHandoffBody,
-  SubmitFlowStepBody,
-} from "@zitadel/api/generated/model";
+import type { ExchangeHandoff200, ExchangeHandoffBody } from "@zitadel/api/generated/model";
 import { http, HttpResponse, type JsonBodyType, type RequestHandler } from "msw";
 
-import { withBranding } from "./branding.js";
-import { withPasskey } from "./passkey.js";
-import {
-  parseRedirectTarget,
-  RedirectTargetError,
-  type RedirectTarget,
-} from "./redirect-target.js";
-import { withSsoProviders } from "./sso-providers.js";
-import {
-  answeredStep,
-  consentStep,
-  doneStep,
-  identifierStep,
-  passkeyLoginStep,
-  passkeySetupStep,
-  passkeyUpsellStep,
-  passwordStep,
-  recoverStep,
-  registerPasskeyStep,
-  registerPasswordStep,
-  registerStep,
-  registerSsoStep,
-  ssoConflictStep,
-  ssoRedirectStep,
-  type MockAuthRequest,
-  flowClient,
-} from "./fixtures/login.js";
-import {
-  startFlowActor,
-  type FlowActor,
-  type FlowStepName,
-  type SsoOutcome,
-} from "./flow-machine.js";
-import { SsoIdentityStore } from "./lib/sso-identities.js";
-import { AuthnStore, type PasskeyProof } from "./lib/authn/index.js";
 import {
   clearSession,
   csrfRefusal,
@@ -73,25 +20,37 @@ import {
   noSession,
   refuseForProject,
 } from "./session.js";
-import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
-import { consentGrantAccepted } from "./consent-scope.js";
+import { createSignInMock, type CapturedSignInCall, type SignInMock } from "./sign-in.js";
+import { clearTerminalResume } from "./sign-in-settings.js";
 
 export type CapturedRequest =
-  | { kind: "createFlow"; projectId: string; body: CreateFlowBody }
-  | { kind: "submitFlowStep"; projectId: string; flowId: string; body: SubmitFlowStepBody }
-  | { kind: "getFlowStep"; projectId: string; flowId: string }
+  | CapturedSignInCall
   | { kind: "exchangeHandoff"; projectId: string; body: ExchangeHandoffBody };
 
 export type MockHandle = {
   handlers: RequestHandler[];
-  /** Reset the actor to idle and clear captured requests. */
+  /**
+   * Forget every sign-in, passkey, provider account and captured request, the
+   * seeded session and whatever a later answer was told to do.
+   */
   reset: () => void;
   /** Return captured request bodies for test assertions. */
   getCaptured: () => readonly CapturedRequest[];
-  /** Reject one submit with a step error, without advancing the flow. */
-  rejectNextSubmit: (errorKey: string) => void;
-  /** Hold one captured submit until the test releases it; callers must settle the promise. */
-  delayNextSubmitUntil: (released: Promise<void>) => void;
+  /**
+   * Refuse the next sign-in call, whichever of the three it is, with the given
+   * status and body, then answer as usual again. The sign-in stays as it was.
+   *
+   * @param status - The HTTP status to answer with.
+   * @param body - The error envelope, such as `{ code: "sign_in.refused", message: "…" }`.
+   */
+  refuseNextSignInCall: SignInMock["refuseNextCall"];
+  /**
+   * Hold the next sign-in call until the test releases it, then answer as
+   * usual. Callers must settle the promise, or that call never answers.
+   *
+   * @param released - Resolves when the held call may answer.
+   */
+  delayNextSignInCallUntil: SignInMock["delayNextCallUntil"];
   /**
    * Refuse one session read with the given status and body, then answer as usual again.
    *
@@ -137,167 +96,34 @@ export type MockHandle = {
   /** Fail one exchange with a 503 error envelope. */
   failNextExchange: () => void;
   /**
-   * Pre-register a WebAuthn credential so that a subsequent passkey-login
-   * submission succeeds without going through the full register flow.
-   * Useful in component tests that exercise the orchestrator's auto-submit
-   * behaviour without needing a full registration ceremony first.
+   * Give somebody a passkey, so that a sign-in with it succeeds without an
+   * earlier ceremony that made it.
    */
-  registerCredential: (userHandle: string, credentialId: string) => void;
+  registerCredential: SignInMock["registerCredential"];
   /**
-   * Put the flow where an identity provider's callback leaves it, and return
-   * the handle to resume it with.
+   * Put a sign-in where the identity provider's callback leaves it, and return
+   * its `attempt_id` for a page to resume.
    *
-   * The browser's half of the round trip cannot happen in-process: choosing a
-   * provider navigates the whole page to the authorization endpoint, and it is
-   * the provider's return to the callback that advances the flow. This stands
-   * in for that leg: it sends the same `sso` submission the client does, then
-   * drives the same transition the callback route does, so a caller that
-   * cannot leave the page — a Storybook story, a component test — can still
-   * reach `register-sso` and `sso-conflict`.
+   * The browser's half of the round trip cannot happen in process: choosing a
+   * provider navigates the whole page away. This stands in for that leg.
    *
-   * Which one it lands on follows from the email, exactly as it does over the
-   * wire: an address this provider has already signed up signs straight in, an
-   * address that has an account here but no link is the collision, and anything
-   * else is a new identity. With `error`, the provider's OAuth error code, the
-   * flow goes back to the step the provider was chosen on, carrying
-   * `error.sso_cancelled` for `access_denied` and `error.sso_failed` otherwise.
+   * What the resumed sign-in shows follows from the email, as over the wire:
+   * an address this provider signed up before is signed in, one that has an
+   * account but no link has to prove that it is theirs, and anything else is a
+   * new account, which asks for what the provider did not say. An `error` is
+   * said once: `access_denied` as cancelled, anything else as failed.
    */
-  returnFromProvider: (input: {
-    provider: string;
-    email: string;
-    purpose?: CreateFlowBodyPurpose;
-    error?: string;
-  }) => string;
+  returnFromProvider: SignInMock["returnFromProvider"];
   /**
    * Open an OAuth authorization request, as the authorization endpoint does
-   * before it sends the browser to the login page. A flow started with the
-   * request's `id` as `auth_request_id` answers it: after the sign-in it shows
-   * the `consent` step, unless the client is the project's own, and ends in a
-   * redirect to the client. A handle nobody opened is refused with
-   * `flow.auth_request_invalid`, as the engine refuses one that has ended or
-   * belongs to another browser. Open requests last until `reset()`.
+   * before it sends the browser to the login page. A sign-in that names its
+   * `id` as `auth_request_id` answers it: the person agrees to it, unless the
+   * client is the project's own, and goes back to the client. A handle nobody
+   * opened is refused with `sign_in.auth_request_invalid`. Open requests last
+   * until `reset()`.
    */
-  openAuthRequest: (request: MockAuthRequest) => void;
+  openAuthRequest: SignInMock["openAuthRequest"];
 };
-
-const FLOW_ID = "flow_mock";
-
-/**
- * The purposes the default flow serves, which are the keys of `purposes` in
- * `packages/config/defaults/default-login.json` (`default-conformance.spec.ts` keeps the two in
- * step). A project with no flow definition for another purpose answers 404 `flowdef.not_found`.
- */
-export const SERVED_PURPOSES: readonly CreateFlowBodyPurpose[] = ["login", "register"];
-
-/** The purpose a step of the default flow serves, where the step decides it. */
-const STEP_PURPOSES: Partial<Record<FlowStepName, CreateFlow201StepPurpose>> = {
-  identifier: "login",
-  password: "login",
-  "passkey-login": "login",
-  "sso-conflict": "login",
-  register: "register",
-  "register-password": "register",
-  "register-sso": "register",
-  recover: "recovery",
-};
-
-/**
- * The engine's one answer to a callback it cannot place (`idp_callback.go`):
- * without a pending sign-in there is no return target to send the browser to.
- */
-const IDP_CALLBACK_ERROR_PAGE = `<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Sign-in failed</title></head>
-<body><p>The sign-in could not be completed. Return to the application and try again.</p></body>
-</html>
-`;
-
-/**
- * Why an sso submission's `return_target` is refused, or null when it is not.
- *
- * The engine (`internal/api/flow.go`) first parses the target with
- * `httputil.ParseRedirectTarget`, ported as `parseRedirectTarget`, then binds it
- * to the request origin: the `Origin` header, else the request's own host. The
- * callback redirects to this value, so a target the server would refuse would
- * make it an open redirect, and a client that sends one must fail here as it
- * would against the server. The accepted target is the one stored, as on the
- * engine.
- */
-function returnTargetRefusal(
-  request: Request,
-  rawTarget: string,
-): { refusal: string } | { target: string } {
-  let parsed: RedirectTarget;
-  try {
-    parsed = parseRedirectTarget(rawTarget);
-  } catch (error) {
-    if (error instanceof RedirectTargetError) {
-      return { refusal: `return_target ${JSON.stringify(rawTarget)} is ${error.message}` };
-    }
-    throw error;
-  }
-  const origin = request.headers.get("origin") ?? new URL(request.url).origin;
-  if (parsed.origin.toLowerCase() !== origin.toLowerCase()) {
-    return {
-      refusal: `return_target ${JSON.stringify(rawTarget)} is not on the request origin ${JSON.stringify(origin)}`,
-    };
-  }
-  return { target: parsed.href };
-}
-
-/**
- * Why a create-flow `redirect_uri` is refused, or null when it is not.
- *
- * The engine (`internal/api/flow.go`) refuses it next to `auth_request_id`,
- * whose authorization request already carries the client's registered redirect
- * URI, and without an `Origin` header. It takes the origin as the header's
- * scheme and authority as written, a default port included, as the engine
- * does, and resolves a path such as `/dashboard` against it, parses the result with `httputil.ParseRedirectTarget`,
- * ported as `parseRedirectTarget`, and binds it to the origin. A client that
- * sends a target the server would refuse must fail here as it would there.
- *
- * @param request - The create-flow request, whose `Origin` header the target
- *   is bound to.
- * @param body - The create-flow body carrying `redirect_uri`.
- * @returns The refusal message, or null when the target is accepted or absent.
- */
-function redirectUriRefusal(request: Request, body: CreateFlowBody): string | null {
-  const rawTarget = body.redirect_uri;
-  if (rawTarget === undefined || rawTarget === null) {
-    return null;
-  }
-  if (body.auth_request_id !== undefined && body.auth_request_id !== null) {
-    return "redirect_uri cannot be sent with auth_request_id";
-  }
-  // Read as written, not through `new URL(...).origin`, which drops a default
-  // port the engine keeps: `https://app.test:443` is not `https://app.test`.
-  const origin = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]+)/i.exec(request.headers.get("origin") ?? "");
-  const scheme = origin?.[1];
-  const authority = origin?.[2];
-  if (scheme === undefined || authority === undefined) {
-    return "redirect_uri needs a request origin";
-  }
-  const requestOrigin = `${scheme.toLowerCase()}://${authority}`;
-  // A path is a page on the request origin. "//host" names a host, not a
-  // path, so it stays as written and the parser refuses it.
-  const target =
-    rawTarget.startsWith("/") && !rawTarget.startsWith("//")
-      ? requestOrigin + rawTarget
-      : rawTarget;
-  let parsed: RedirectTarget;
-  try {
-    parsed = parseRedirectTarget(target);
-  } catch (error) {
-    if (error instanceof RedirectTargetError) {
-      return `redirect_uri ${JSON.stringify(rawTarget)} is ${error.message}`;
-    }
-    throw error;
-  }
-  if (parsed.origin.toLowerCase() !== requestOrigin.toLowerCase()) {
-    return `redirect_uri ${JSON.stringify(rawTarget)} is not on the request origin ${JSON.stringify(requestOrigin)}`;
-  }
-  return null;
-}
 
 /**
  * The spec's project-id pattern, written out. This file runs in the browser
@@ -331,664 +157,52 @@ function exchangedSession(projectId: string): ExchangeHandoff200 {
 }
 
 /**
- * Build the MSW handlers. Each call creates an independent closure (actor,
- * captured log, iss) so parallel test suites never share state. Callers
- * should hold onto the returned `reset` and `getCaptured` references instead
- * of going through a shared module-level pointer.
+ * Build the MSW handlers.
  *
  * @param options.iss - Issuer URL embedded in the handoff token (default:
- *   `"http://localhost:4000"`). Pass the server's own origin so that
+ *   `"http://localhost:8080"`). Pass the server's own origin so that
  *   `verifyHandoffToken` can enforce issuer consistency.
  */
 export function setupMockHandlers(
   options: {
     iss?: string;
     /**
-     * Emails that already have an account (case-insensitive). Passing a list,
-     * even an empty one, routes typed emails as the default flow does: an
-     * unknown one signing in moves to sign-up, a known one signing up moves to
-     * sign-in, and a sign-up the mock completes joins the list until `reset()`.
-     * The `exists@example.com` registration error gives way to that switch.
-     * Omit it to keep every typed email on the happy path.
+     * Emails that have an account (case-insensitive). With a list, even an
+     * empty one, a password for any other email is wrong, and a sign-up the
+     * mock completes joins the list until `reset()`. Omit it and everybody
+     * who signs in has an account.
      */
     accounts?: readonly string[];
   } = {},
 ): MockHandle {
-  const iss = options.iss ?? "http://localhost:8080";
-  const routesByAccount = options.accounts !== undefined;
-  let actor: FlowActor = startFlowActor();
   let captured: CapturedRequest[] = [];
-  let submitError: string | undefined;
-  let submitDelay: Promise<void> | undefined;
   let exchangeFails = false;
   let sessionReadRefusal: { status: number; body: unknown } | undefined;
   let sessionReadDelay: Promise<void> | undefined;
   let sessionReadNetworkError = false;
   let signOutNetworkError = false;
   let signOutRefusal: { status: number; body: unknown } | undefined;
-  // Typed emails and the provider's return ask the same store, so an account
-  // is one whichever way the visitor arrives.
-  const authn = new AuthnStore(options.accounts);
-  // Which emails this mock has already seen arrive through a provider. The
-  // engine keys links on the provider's subject; see SsoIdentityStore for why
-  // the mock keys on email.
-  const ssoIdentities = new SsoIdentityStore();
-  // Where the callback sends the browser back to, recorded by the `sso`
-  // submission as the engine records it on the state row. Only read while the
-  // flow waits in `sso-redirect`, which every HTTP path enters through that
-  // submission, so it is never stale when read.
-  let returnTarget: string | null = null;
-  // The authorization requests a test opened, by handle, and the one the
-  // current flow answers.
-  const authRequests = new Map<string, MockAuthRequest>();
-  let answering: MockAuthRequest | null = null;
-  // A failed provider return parks its key here, and the next render of the
-  // originating step shows it once, as the engine's replay guard does.
-  let pendingStepError: string | null = null;
-  /**
-   * The identifier the flow was started with, from `hint.login_name`. As on the engine it fills the
-   * email field of the steps that ask for an identifier until the caller types one, and is never
-   * submitted for them.
-   */
-  let loginHint: string | undefined;
-
-  /**
-   * Which branch the provider's return takes.
-   *
-   * A link this provider has seen signs the user straight in. An email that
-   * already has an account here, but no link, is the collision: the account
-   * exists and the provider must not silently mint a second one. Anything else
-   * is a new external identity.
-   */
-  function resolveSsoOutcome(slug: string | null, email: string | undefined): SsoOutcome {
-    if (!slug || !email) {
-      return "sso_user_not_found";
-    }
-    if (ssoIdentities.isLinked(slug, email)) {
-      return "sso_authenticated";
-    }
-    return authn.hasAccount(email) ? "user_already_exists" : "sso_user_not_found";
-  }
-
-  /**
-   * The engine's email lookup on a typed submit or a passkey sign-up, when the
-   * caller opted in: it moves the flow to the other purpose only when the
-   * email says the visitor picked the wrong one.
-   */
-  function accountOutcome(
-    before: FlowStepName | "idle",
-    action: string,
-    email: string | undefined,
-  ): "user_not_found" | "user_already_exists" | undefined {
-    if (!routesByAccount || !email) return undefined;
-    const known = authn.hasAccount(email);
-    if (action === "submit" && before === "identifier" && !known) return "user_not_found";
-    const signsUp = action === "submit" || action === "passkey_register";
-    if (signsUp && before === "register" && known) return "user_already_exists";
-    return undefined;
-  }
+  const signIns = createSignInMock({
+    iss: options.iss ?? "http://localhost:8080",
+    accounts: options.accounts,
+    capture: (call) => captured.push(call),
+  });
 
   function reset(): void {
-    actor = startFlowActor();
-    pendingStepError = null;
-    loginHint = undefined;
     captured = [];
-    submitError = undefined;
-    submitDelay = undefined;
     exchangeFails = false;
     sessionReadRefusal = undefined;
     sessionReadDelay = undefined;
     sessionReadNetworkError = false;
     signOutNetworkError = false;
     signOutRefusal = undefined;
-    authn.clear();
-    // Links too: a caller asking for a clean mock must not inherit an email
-    // that a previous test signed up through a provider, which would turn the
-    // next first-time sign-in into a straight sign-in.
-    ssoIdentities.clear();
-    authRequests.clear();
-    answering = null;
+    signIns.reset();
     clearSession();
     clearTerminalResume();
   }
 
-  /**
-   * A new walk; a step error parked on the previous one does not carry over.
-   * `request` is the authorization request the walk answers, whose client is
-   * asked for consent unless it is the project's own.
-   */
-  function startFlow(purpose: CreateFlowBodyPurpose, request: MockAuthRequest | null = null): void {
-    actor = startFlowActor();
-    pendingStepError = null;
-    answering = request;
-    actor.send({
-      type: "START",
-      purpose,
-      consent: request !== null && !request.client.first_party,
-    });
-  }
-
-  function registerCredential(userHandle: string, credentialId: string): void {
-    authn.register(userHandle, credentialId);
-  }
-
-  /**
-   * The provider's return, as the engine's callback processes it
-   * (`flow_sso_callback.go`). An OAuth error response is stored as a step
-   * error, `error.sso_cancelled` for `access_denied` (the person said no) and
-   * `error.sso_failed` for anything else, and the flow goes back to the step
-   * the provider was chosen on. Otherwise the identity decides the branch.
-   *
-   * Registering through a provider is what creates the link, and the submit
-   * handler records it on the `register-sso` submit rather than here, so a
-   * caller returning twice with the same email gets a new identity both times,
-   * which is what not having finished the registration means.
-   */
-  function completeProviderReturn(input: { email?: string; error?: string | null }): void {
-    if (input.error) {
-      pendingStepError =
-        input.error === "access_denied" ? "error.sso_cancelled" : "error.sso_failed";
-      actor.send({ type: "PROVIDER_RETURN", fields: {}, outcome: "error" });
-      return;
-    }
-    const { context } = actor.getSnapshot();
-    const email = input.email ?? context.capturedFields.email;
-    actor.send({
-      type: "PROVIDER_RETURN",
-      fields: email ? { email } : {},
-      outcome: resolveSsoOutcome(context.ssoProviderId, email),
-    });
-  }
-
-  function returnFromProvider(input: {
-    provider: string;
-    email: string;
-    purpose?: CreateFlowBodyPurpose;
-    error?: string;
-  }): string {
-    startFlow(input.purpose ?? "login");
-    actor.send({
-      type: "SUBMIT",
-      action: "sso",
-      fields: {},
-      sso_provider_id: input.provider,
-    });
-    completeProviderReturn({ email: input.email, error: input.error });
-    return FLOW_ID;
-  }
-
-  /**
-   * `GET /__nextgen/idp/callback`, the route the provider redirects to.
-   *
-   * The engine reads `state`, `code` and the OAuth error response from the
-   * query; the mock has a single flow, so it needs no state. A mock provider
-   * has no `id_token` either, so an `email` query parameter stands in for its
-   * email claim, falling back to the address the flow already captured.
-   * Either way the browser goes back with `303` to the `return_target` of the
-   * `sso` submission, where `GET /flows/{flow_id}` shows the result.
-   */
-  function idpCallback({ request }: { request: Request }): Response {
-    const noStore = { "Cache-Control": "private, no-store" };
-    const target = returnTarget;
-    // Every return leaves `sso-redirect`, so a replay lands here too, as an
-    // unknown or consumed state does on the engine.
-    if (actor.getSnapshot().value !== "sso-redirect" || !target) {
-      return new HttpResponse(IDP_CALLBACK_ERROR_PAGE, {
-        status: 400,
-        headers: { ...noStore, "Content-Type": "text/html; charset=utf-8" },
-      });
-    }
-    const query = new URL(request.url).searchParams;
-    const error = query.get("error");
-    completeProviderReturn({
-      email: query.get("email") ?? undefined,
-      // A return with neither a code nor an error is a failed callback in the
-      // engine, not a sign-in.
-      error: error ?? (query.get("code") ? null : "invalid_request"),
-    });
-    return new HttpResponse(null, { status: 303, headers: { ...noStore, Location: target } });
-  }
-
-  function getCaptured(): readonly CapturedRequest[] {
-    return captured;
-  }
-
-  /**
-   * The non-branding overlays: identity providers and the passkey offer on the
-   * steps that can start a sign-in. Branding is applied per-step inside
-   * `renderCurrentStep`; these are applied to every outgoing response. An error
-   * early-return below builds its step directly, so it must run through this too
-   * — otherwise an enabled SSO or passkey offer vanishes from the error
-   * response even though project enablement has not changed.
-   */
-  function withOverlays(step: CreateFlow201): CreateFlow201 {
-    return withLoginHint(withClient(withPurpose(withPasskey(withSsoProviders(step)))));
-  }
-
-  /**
-   * `value` on the email field of a step that asks for an identifier, from `hint.login_name`, as
-   * the engine pre-fills it. A field that already carries a value keeps it.
-   */
-  function withLoginHint(response: CreateFlow201): CreateFlow201 {
-    if (!loginHint || !["identifier", "register"].includes(response.step.name)) {
-      return response;
-    }
-    const fields = response.step.fields?.map((field) => {
-      return field.name === "email" && field.value === undefined
-        ? { ...field, value: loginHint }
-        : field;
-    });
-    return { ...response, step: { ...response.step, fields } };
-  }
-
-  /**
-   * `client`, as the server puts it on every response of a flow that answers
-   * an authorization request, and on no other.
-   */
-  function withClient(response: CreateFlow201): CreateFlow201 {
-    return answering ? { ...response, client: flowClient(answering) } : response;
-  }
-
-  /**
-   * `step.purpose`, as the server reports it: the default flow fixes it on the
-   * steps that sign in or sign up, and the others keep the purpose the flow
-   * currently serves. Automatic email switches attach their notice only to
-   * the submit response, as the engine does, not to later reads of that step.
-   */
-  function withPurpose(response: CreateFlow201): CreateFlow201 {
-    const purpose =
-      STEP_PURPOSES[response.step.name as FlowStepName] ??
-      actor.getSnapshot().context.purpose ??
-      "login";
-    return { ...response, step: { ...response.step, purpose } };
-  }
-
-  /**
-   * Attaches a parked step error to a response and consumes it, so the next response does not
-   * carry it again. Every path that answers a caller goes through it exactly once.
-   */
-  function takeStepError(response: CreateFlow201): CreateFlow201 {
-    const error = pendingStepError;
-    if (!error) {
-      return response;
-    }
-    pendingStepError = null;
-    return { ...response, step: { ...response.step, error } };
-  }
-
-  /**
-   * The current step as a wire response, with the module-level overlays
-   * applied: branding on every response, identity providers on the steps that
-   * can start a sign-in. Both are off unless a caller opted in.
-   */
-  async function currentResponse(): Promise<CreateFlow201> {
-    return takeStepError(withOverlays(await renderCurrentStep()));
-  }
-
-  /**
-   * The response a read of a flow answers with while {@link resumesTerminal} holds: the `done`
-   * step, branded like every other response and through the same parked-error handling, so a
-   * terminal read cannot leave an error behind for the next one. The overlays that offer a way to
-   * start a sign-in are not applied: the flow it would start has already finished.
-   */
-  async function terminalResponse(): Promise<CreateFlow201> {
-    return takeStepError(withClient(withBranding(await doneStep(stepFixtureInput()))));
-  }
-
-  /**
-   * The input every step fixture renders from: the flow id, the session token and whatever the
-   * walk has captured so far.
-   *
-   * @param snapshot - The machine state to read; defaults to the actor's current one, so a caller
-   *   that has not taken a snapshot sees the state as it is now.
-   * @returns The fixture input for that state.
-   */
-  function stepFixtureInput(snapshot = actor.getSnapshot()) {
-    const userHandle = snapshot.context.capturedFields.email ?? "";
-    return {
-      flowId: FLOW_ID,
-      sessionToken: snapshot.context.sessionToken,
-      capturedEmail: snapshot.context.capturedFields.email,
-      registeredCredentials: authn.getByUser(userHandle),
-      iss,
-    };
-  }
-
-  /**
-   * Build the response shape for the current machine state.
-   *
-   * Reads `capturedFields.email` from the actor snapshot to look up the user's
-   * registered credentials in `authn`, then selects and renders the matching
-   * step fixture. Called after every state transition and on `GET /flows/{flow_id}`.
-   */
-  async function renderCurrentStep(): Promise<CreateFlow201> {
-    const snapshot = actor.getSnapshot();
-    const input = stepFixtureInput(snapshot);
-    const step = snapshot.value as FlowStepName | "idle";
-    switch (step) {
-      case "register":
-        return withBranding(
-          snapshot.context.passkeyRegistration ? registerPasskeyStep(input) : registerStep(input),
-        );
-      case "register-password":
-        return withBranding(registerPasswordStep(input));
-      case "recover":
-        return withBranding(recoverStep(input));
-      case "password":
-        return withBranding(passwordStep(input));
-      case "passkey-upsell":
-        return withBranding(passkeyUpsellStep(input));
-      case "passkey-setup":
-        return withBranding(passkeySetupStep(input));
-      case "passkey-login":
-        return withBranding(passkeyLoginStep(input));
-      case "sso-redirect":
-        return withBranding(ssoRedirectStep(input));
-      case "register-sso":
-        return withBranding(registerSsoStep(input));
-      case "sso-conflict":
-        return withBranding(ssoConflictStep(input));
-      case "consent":
-        // The machine enters it only for a flow that answers a request.
-        return withBranding(answering ? consentStep(input, answering) : await doneStep(input));
-      case "done":
-        return withBranding(
-          answering
-            ? await answeredStep(input, answering, snapshot.context.consent === "denied")
-            : await doneStep(input),
-        );
-      default:
-        return withBranding(identifierStep(input));
-    }
-  }
-
   const handlers: RequestHandler[] = [
-    // Hand-written rather than the generated wrapper: that one answers 201
-    // with whatever it is given, and the refusal below is a 400.
-    http.post("*/projects/:project_id/flows", async ({ params, request }) => {
-      const body = (await request.clone().json()) as CreateFlowBody;
-      captured.push({ kind: "createFlow", projectId: String(params.project_id), body });
-      const refusal = redirectUriRefusal(request, body);
-      if (refusal !== null) {
-        return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
-      }
-      // As on the engine: a handle that names no open request starts nothing.
-      const answered = body.auth_request_id ? authRequests.get(body.auth_request_id) : null;
-      if (answered === undefined) {
-        return HttpResponse.json(
-          {
-            code: "flow.auth_request_invalid",
-            message: "The authorization request has ended or was opened in another browser.",
-          },
-          { status: 400 },
-        );
-      }
-      // As on the engine: the request decoder refuses a value that is no purpose at all with
-      // `req.invalid` naming the field, and a purpose that no active flow definition serves
-      // starts nothing.
-      if (!Object.values(CreateFlowBodyPurpose).includes(body.purpose)) {
-        return HttpResponse.json(
-          {
-            code: "req.invalid",
-            message:
-              "The request is invalid and fails base validation (missing required fields, wrong types, failed regex, etc.). Check the details for more information.",
-            details: { details: { fields: ["purpose"] } },
-          },
-          { status: 400 },
-        );
-      }
-      if (!SERVED_PURPOSES.includes(body.purpose)) {
-        return HttpResponse.json(
-          { code: "flowdef.not_found", message: "flow definition: not found" },
-          { status: 404 },
-        );
-      }
-      startFlow(body.purpose, answered);
-      loginHint = body.hint?.login_name;
-      return HttpResponse.json(await currentResponse(), { status: 201 });
-    }),
-    // Hand-written rather than the generated wrapper: that one answers 200
-    // with whatever it is given, and the refusal below is a 400.
-    http.post("*/projects/:project_id/flows/:flow_id/submit", async ({ params, request }) => {
-      const ok = (step: CreateFlow201) => HttpResponse.json(step, { status: 200 });
-      const flowId = String(params.flow_id);
-      const body = (await request.clone().json()) as SubmitFlowStepBody;
-      captured.push({ kind: "submitFlowStep", projectId: String(params.project_id), flowId, body });
-      const delayed = submitDelay;
-      const rejected = submitError;
-      submitDelay = undefined;
-      submitError = undefined;
-      if (delayed) await delayed;
-      if (rejected) {
-        const response = await currentResponse();
-        return HttpResponse.json(
-          { ...response, step: { ...response.step, error: rejected } },
-          { status: 400 },
-        );
-      }
-      // The engine refuses an sso submission without `return_target`, the
-      // page the callback sends the browser back to, before anything else.
-      let acceptedTarget: string | null = null;
-      if (body.action === "sso") {
-        const checked =
-          body.return_target === undefined || body.return_target === null
-            ? { refusal: "return_target is required for action sso" }
-            : returnTargetRefusal(request, body.return_target);
-        if ("refusal" in checked) {
-          return HttpResponse.json(
-            { code: "req.invalid", message: checked.refusal },
-            { status: 400 },
-          );
-        }
-        acceptedTarget = checked.target;
-      }
-      const before = actor.getSnapshot().value as FlowStepName | "idle";
-      // Only the provider's return to the callback route leaves for the
-      // provider's result; no client action stands in for it. The consent
-      // step has its two answers and no other action, as the engine has it.
-      if (
-        before === "sso-redirect" ||
-        (before === "consent" && body.action !== "accept" && body.action !== "deny")
-      ) {
-        return HttpResponse.json(
-          { code: "flow.invalid_action", message: "action is not allowed on the current step" },
-          { status: 400 },
-        );
-      }
-      // The engine refuses an allow that grants a scope the request did not
-      // ask for, or no API scope of one that asked for some.
-      if (
-        before === "consent" &&
-        body.action === "accept" &&
-        answering !== null &&
-        !consentGrantAccepted(answering.scopes ?? [], (body.fields ?? {}).scopes)
-      ) {
-        return HttpResponse.json(
-          {
-            code: "flow.consent_scopes_invalid",
-            message:
-              "the granted scopes must be some of the requested ones, with at least one API scope",
-          },
-          { status: 400 },
-        );
-      }
-      if (body.action === "sso") {
-        returnTarget = acceptedTarget;
-      }
-      const fields = (body.fields ?? {}) as Record<string, string>;
-      const declared = (await renderCurrentStep()).step.fields ?? [];
-      const missing = declared
-        .filter((field) => field.required === true && (fields[field.name] ?? "") === "")
-        .map((field) => `error.${field.name}_required`);
-      if (body.action === "submit" && missing.length > 0) {
-        const response = withOverlays(await renderCurrentStep());
-        return HttpResponse.json(
-          { ...response, step: { ...response.step, error: missing.join("; ") } },
-          { status: 400 },
-        );
-      }
-      const email = fields.email;
-      const snapshot = actor.getSnapshot();
-      const fixtureInput = {
-        flowId: FLOW_ID,
-        sessionToken: snapshot.context.sessionToken,
-        capturedEmail: email,
-        iss,
-      };
-
-      // A sign-up spends the proof where the user is created: the password
-      // submit, or the attestation of a passkey registration.
-      const signingUp =
-        (before === "register-password" && body.action === "submit") ||
-        (before === "register" &&
-          body.action === "passkey_register" &&
-          Boolean(body.challenge_response) &&
-          snapshot.context.passkeyRegistration);
-      if (
-        signingUp &&
-        !validSignupProof(body.gate_proofs?.signup_pow, snapshot.context.sessionToken)
-      ) {
-        return HttpResponse.json(
-          { code: "flow.proof_invalid", message: "signup proof is missing or invalid" },
-          { status: 403 },
-        );
-      }
-      const outcome = accountOutcome(before, body.action, email);
-
-      // With account routing the collision is the switch to sign-in, as the
-      // default flow wires `user_already_exists`, not this error.
-      const registrationErrorKey =
-        !routesByAccount && before === "register" && body.action === "submit" && email
-          ? authn.registrationError(email)
-          : null;
-      if (registrationErrorKey) {
-        const base = withBranding(registerStep(fixtureInput));
-        return ok(withOverlays({ ...base, step: { ...base.step, error: registrationErrorKey } }));
-      }
-
-      const contextEmail = snapshot.context.capturedFields.email;
-
-      // Invalid credentials surface on the **password** step, not the
-      // identifier: in the split flow the identifier submit only resolves the
-      // user, and the password submit is the first request that can fail
-      // authentication. The address therefore comes from the flow context (the
-      // password submit body carries no email).
-      const loginErrorKey =
-        before === "password" && body.action === "submit" && contextEmail
-          ? authn.loginError(contextEmail)
-          : null;
-      if (loginErrorKey) {
-        const base = withBranding(passwordStep({ ...fixtureInput, capturedEmail: contextEmail }));
-        return ok(withOverlays({ ...base, step: { ...base.step, error: loginErrorKey } }));
-      }
-
-      const passkeyUpsellInput = { ...fixtureInput, capturedEmail: contextEmail };
-
-      const upsellErrorKey =
-        before === "passkey-upsell" && body.action !== "skip" && contextEmail
-          ? authn.passkeyUpsellError(contextEmail)
-          : null;
-      if (upsellErrorKey) {
-        const base = withBranding(passkeyUpsellStep(passkeyUpsellInput));
-        return ok(withOverlays({ ...base, step: { ...base.step, error: upsellErrorKey } }));
-      }
-
-      const proof = body.challenge_response?.proof as PasskeyProof | undefined;
-
-      const setupCred =
-        before === "passkey-setup" && proof
-          ? authn.registerFromProof(contextEmail ?? "mock-user@example.com", proof)
-          : null;
-      const setupErrorKey =
-        before === "passkey-setup" && !setupCred ? "error.passkey_setup_failed" : null;
-      if (setupErrorKey) {
-        const base = withBranding(passkeySetupStep(passkeyUpsellInput));
-        const { challenge: _c, ...step } = base.step;
-        return ok(withOverlays({ ...base, step: { ...step, error: setupErrorKey } }));
-      }
-
-      const loginCred =
-        before === "passkey-login" && body.action !== "cancel" && proof
-          ? authn.authenticateFromProof(proof)
-          : null;
-      const passkeyLoginErrorKey =
-        before === "passkey-login" && body.action !== "cancel" && !loginCred
-          ? "error.passkey_not_registered"
-          : null;
-      if (passkeyLoginErrorKey) {
-        const registeredCredentials = authn.getByUser(contextEmail ?? "");
-        const loginInput = {
-          flowId: FLOW_ID,
-          sessionToken: snapshot.context.sessionToken,
-          capturedEmail: contextEmail,
-          registeredCredentials,
-          iss,
-        };
-        const base = withBranding(passkeyLoginStep(loginInput));
-        const { challenge: _c, ...step } = base.step;
-        return ok(withOverlays({ ...base, step: { ...step, error: passkeyLoginErrorKey } }));
-      }
-
-      const submitted = loginCred ? { ...fields, email: loginCred.userHandle } : fields;
-      const provider = snapshot.context.ssoProviderId;
-      // Registering through a provider is what creates the link, so it is
-      // recorded when the step that mints the account submits.
-      if (before === "register-sso" && body.action !== "sign_in") {
-        const linkEmail = submitted.email ?? snapshot.context.capturedFields.email;
-        if (provider && linkEmail) {
-          ssoIdentities.link(provider, linkEmail);
-        }
-      }
-      // The caller typed an identifier, so the hint no longer pre-fills it, as on the engine.
-      if (submitted.email) {
-        loginHint = undefined;
-      }
-      actor.send({
-        type: "SUBMIT",
-        action: body.action,
-        fields: submitted,
-        sso_provider_id: body.sso_provider_id ?? null,
-        outcome,
-        attested: Boolean(body.challenge_response),
-      });
-      const after = actor.getSnapshot();
-      const createdEmail = after.context.capturedFields.email;
-      if (
-        routesByAccount &&
-        (before === "register" || before === "register-password" || before === "register-sso") &&
-        after.value === "done" &&
-        createdEmail
-      ) {
-        authn.addAccount(createdEmail);
-      }
-      const response = await currentResponse();
-      return ok(
-        outcome
-          ? { ...response, step: { ...response.step, notice: `notice.${outcome}` } }
-          : response,
-      );
-    }),
-    getGetFlowStepMockHandler(async ({ params }) => {
-      captured.push({
-        kind: "getFlowStep",
-        projectId: String(params.projectId),
-        flowId: String(params.flowId),
-      });
-      const response = resumesTerminal() ? await terminalResponse() : await currentResponse();
-      // As on the server, only GET prepares the announced signup challenge.
-      if (response.step.gates.signup_pow) {
-        response.step.gates = {
-          ...response.step.gates,
-          ...signupGate(actor.getSnapshot().context.sessionToken),
-        };
-      }
-      return response;
-    }),
-    // Both mounts the engine serves (`internal/api/flow_sso.go`): the
-    // published path, and the one an SDK proxy forwards after stripping its
-    // prefix.
-    http.get("*/__nextgen/idp/callback", idpCallback),
-    http.get("*/idp/callback", idpCallback),
+    ...signIns.handlers,
     http.post("*/projects/:project_id/sessions/exchange", async ({ params, request }) => {
       const body = (await request.clone().json()) as ExchangeHandoffBody;
       const projectId = String(params.project_id);
@@ -1087,18 +301,12 @@ export function setupMockHandlers(
   return {
     handlers,
     reset,
-    getCaptured,
-    registerCredential,
-    returnFromProvider,
-    openAuthRequest: (request) => {
-      authRequests.set(request.id, request);
-    },
-    rejectNextSubmit: (errorKey) => {
-      submitError = errorKey;
-    },
-    delayNextSubmitUntil: (released) => {
-      submitDelay = released;
-    },
+    getCaptured: () => captured,
+    registerCredential: signIns.registerCredential,
+    returnFromProvider: signIns.returnFromProvider,
+    openAuthRequest: signIns.openAuthRequest,
+    refuseNextSignInCall: signIns.refuseNextCall,
+    delayNextSignInCallUntil: signIns.delayNextCallUntil,
     refuseNextSessionRead: (status, body) => {
       sessionReadRefusal = { status, body };
     },

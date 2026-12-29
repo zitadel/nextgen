@@ -8,6 +8,13 @@
 > proof of work, a native browser solver, database-backed single-use proofs and
 > fixed per-flow retry limits. See the [implementation](../design/flowengine/bot-protection-implementation.md).
 > The broader provider/CEL/signal design below remains proposed.
+>
+> **Amendment (2026-12-24):** stored flows are retired
+> ([ADR 104](104-sign-in-calls-from-a-browser.md) §10), and with them the
+> `gates` and `gate_proofs` of a step. `createSignUp` answers the puzzle under
+> `captcha` and takes its solution there, with the limits counted per sign-up
+> ([ADR 103](103-sign-in-calls-for-an-app-drawn-login.md) §4). Read "flow" below
+> as one sign-up.
 
 ## Minimal signup decision
 

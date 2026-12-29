@@ -6,9 +6,9 @@ import type {
 } from "@zitadel/api/generated/model";
 
 import { api } from "@/api/zitadel";
-import { flowDisplayName, humanise } from "@/features/flow-definitions/model";
 import { type PolicySetting, policyDisplayName, policyDocument, policySettings } from "./policy";
 import { type UserSchema, schemaDisplayName } from "@/features/schemas/model";
+import { humanise } from "@/lib/text";
 
 /**
  * Display helpers for the release screens.
@@ -40,7 +40,6 @@ export function releaseStatus(release: { revoked_at: string | null }): ReleaseSt
  */
 const POINTER_KIND_LABELS: Record<ReleasePointerKind, { label: string; noun: string }> = {
   schema: { label: "User schemas", noun: "schema" },
-  flow_definition: { label: "Login flows", noun: "definition" },
   branding: { label: "Branding", noun: "branding" },
   idp: { label: "Connections", noun: "connection" },
   application: { label: "Applications", noun: "application" },
@@ -79,8 +78,8 @@ export interface ResolvedPointer {
  * still says which resource the pointer pins.
  *
  * Schema, identity provider, application and policy ids are unique per
- * project only, so those reads name the selected project; the flow, branding
- * and OAuth settings reads take the revision id alone.
+ * project only, so those reads name the selected project; the branding and
+ * OAuth settings reads take the revision id alone.
  */
 export async function resolvePointer(
   pointer: ReleasePointer,
@@ -93,14 +92,6 @@ export async function resolvePointer(
         const body = await api.getSchema(projectId, pointer.revision_id);
         const schema = body.schema as UserSchema;
         return { ...base, name: schemaDisplayName(schema, pointer.handle), document: schema };
-      }
-      case "flow_definition": {
-        const entry = await api.getFlowDefinition(projectId, pointer.revision_id);
-        return {
-          ...base,
-          name: flowDisplayName(entry.flow_definition),
-          document: entry.flow_definition,
-        };
       }
       case "branding": {
         const body = await api.getBranding(projectId, pointer.revision_id);
@@ -137,8 +128,8 @@ export async function resolvePointer(
 /**
  * The name a pointer takes from its handle. Branding, identity providers,
  * OAuth settings and policies are always named this way, so their rows read
- * the same whether or not the revision could be read; schemas, flows and
- * applications fall back to it.
+ * the same whether or not the revision could be read; schemas and applications
+ * fall back to it.
  */
 function handleName(pointer: ReleasePointer): string {
   return pointer.kind === "policy" ? policyDisplayName(pointer.handle) : humanise(pointer.handle);

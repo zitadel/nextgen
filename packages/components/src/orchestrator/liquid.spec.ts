@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createLiquidEngine, localiseFlowErrorKeys, stepTexts } from "./liquid.js";
+import { createLiquidEngine, localiseErrorKeys, stepTexts } from "./liquid.js";
 import { en as fullLocale } from "./locales/en.js";
 import { builtinLocales } from "../locales.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
@@ -57,73 +57,29 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("Sign in");
   });
 
-  it("the | t filter names the consent step's client, whatever argument the template passes", async () => {
+  it("the | t filter names the client a sign-in answers, whatever argument the template passes", async () => {
     const engine = await createLiquidEngine({
       locale: { ...locale, "consent.title": "Authorize {client}", "password.title": "Hi {0}" },
     });
-    const title = "{{ key | t: identity.display_name }}";
-    const consent = { client: { name: "Acme <Reports>" } };
-
-    // A template written before the consent step greets the visitor in every title.
-    expect(
-      engine.parseAndRenderSync(title, {
-        key: "consent.title",
+    const render = (key: string, client: { name: string } | null) =>
+      engine.parseAndRenderSync("{{ key | t: identity.display_name }}", {
+        key,
         identity: { display_name: "Alice" },
-        consent,
-      }),
-    ).toBe("Authorize Acme &lt;Reports&gt;");
+        client,
+      });
+
+    // A template may greet the visitor in every title.
+    expect(render("consent.title", { name: "Acme <Reports>" })).toBe(
+      "Authorize Acme &lt;Reports&gt;",
+    );
     // Every other text keeps its positional argument.
-    expect(
-      engine.parseAndRenderSync(title, {
-        key: "password.title",
-        identity: { display_name: "Alice" },
-        consent,
-      }),
-    ).toBe("Hi Alice");
-    // On a step that asks for no consent the placeholder is nobody's to fill.
-    expect(engine.parseAndRenderSync(title, { key: "consent.title", consent: null })).toBe(
-      "Authorize {client}",
-    );
+    expect(render("password.title", { name: "Acme <Reports>" })).toBe("Hi Alice");
     // A client cannot name itself into another placeholder.
-    expect(
-      engine.parseAndRenderSync(title, {
-        key: "consent.title",
-        identity: { display_name: "Alice" },
-        consent: { client: { name: "{0}" } },
-      }),
-    ).toBe("Authorize {0}");
-  });
-
-  it("the | t filter names the client the flow answers, on a step that asks for no consent", async () => {
-    const engine = await createLiquidEngine({
-      locale: { ...locale, "identifier.description.client": "to continue to {client}" },
-    });
-    const subtitle = "{{ key | t: identity.display_name }}";
-    const key = "identifier.description.client";
-
-    expect(
-      engine.parseAndRenderSync(subtitle, {
-        key,
-        consent: null,
-        client: { name: "Acme <Reports>" },
-      }),
-    ).toBe("to continue to Acme &lt;Reports&gt;");
-    // The consent step's own client is the one it names.
-    expect(
-      engine.parseAndRenderSync(subtitle, {
-        key,
-        consent: { client: { name: "Acme Reports" } },
-        client: { name: "Another name" },
-      }),
-    ).toBe("to continue to Acme Reports");
+    expect(render("consent.title", { name: "{0}" })).toBe("Authorize {0}");
     // A name is text, not a replacement pattern.
-    expect(
-      engine.parseAndRenderSync(subtitle, { key, consent: null, client: { name: "Cash$$ & $&" } }),
-    ).toBe("to continue to Cash$$ &amp; $&amp;");
-    // A flow that answers no client has nobody to name.
-    expect(engine.parseAndRenderSync(subtitle, { key, consent: null, client: null })).toBe(
-      "to continue to {client}",
-    );
+    expect(render("consent.title", { name: "Cash$$ & $&" })).toBe("Authorize Cash$$ &amp; $&amp;");
+    // A sign-in that answers no client has nobody to name.
+    expect(render("consent.title", null)).toBe("Authorize {client}");
   });
 
   it("consentChoices words and groups each scope, as the server ticks it", async () => {
@@ -239,9 +195,7 @@ describe("LiquidJS engine", () => {
     }
   });
 
-  it("the | t filter falls back to the generic action.back for custom step names", async () => {
-    // The engine injects `<step>.action.back` from tenant-chosen step names
-    // (flow_state_machine.go buildStep) — no dictionary can enumerate them.
+  it("the | t filter falls back to the generic action.back for a step without its own", async () => {
     const engine = await createLiquidEngine({ locale: { ...locale, "action.back": "Back" } });
     const result = engine.parseAndRenderSync("{{ key | t }}", {
       key: "passkey-first.action.back",
@@ -272,8 +226,8 @@ describe("LiquidJS engine", () => {
   });
 
   it("the | t filter falls back from a step's SSO description to its plain one", async () => {
-    // The engine asks for `<step>.description.sso` once the step offers providers
-    // (flow_state_machine.go buildStep); only some steps need their own wording.
+    // Every step that offers providers asks for `<step>.description.sso`
+    // (sign-in-driver.ts); only some steps need their own wording.
     const engine = await createLiquidEngine({
       locale: { ...locale, "identifier.description": "Email" },
     });
@@ -346,16 +300,6 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("Team");
   });
 
-  it("splits on the last .field. for step names that contain the marker", async () => {
-    // Step names are tenant-chosen: "signup.field.v2" is a legal step
-    // name, and the property name always follows the final ".field.".
-    const engine = await createLiquidEngine({ locale });
-    const result = engine.parseAndRenderSync("{{ key | t }}", {
-      key: "signup.field.v2.field.department",
-    });
-    expect(result).toBe("Department");
-  });
-
   it("field sub-keys (placeholder/help) do not take the humanised fallback", async () => {
     // `.placeholder`/`.help` resolve through their own filters, which stay
     // empty on a miss; `| t` keeps returning the raw key for them.
@@ -417,7 +361,6 @@ describe("LiquidJS engine", () => {
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
@@ -433,36 +376,6 @@ describe("LiquidJS engine", () => {
     expect(result).toContain(mandatoryGatesMarkerComment);
   });
 
-  it("normalises auth-method credential names in testids but not in name", async () => {
-    // The real flow engine names the credential field
-    // `x-auth-methods#password`; the documented hook is method-named.
-    const engine = await createLiquidEngine({ locale });
-    const f = toArray({
-      "x-auth-methods#password": {
-        type: "password",
-        text_key: "password.field.password",
-        required: true,
-      },
-    });
-    const a = toArray({ submit: { text_key: "submit.continue", primary: true } });
-    const context = {
-      step: { name: "password", type: "password", texts: { title_key: "password.title" } },
-      fields: f,
-      actions: a,
-      branding: {},
-      loading: false,
-      errors: [],
-      gates: {},
-      sso_providers: [],
-      messages: [],
-      identity: null,
-    };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
-    expect(result).toContain('data-testid="zitadel-field-password"');
-    expect(result).not.toContain('data-testid="zitadel-field-x-auth-methods#password"');
-    expect(result).toContain('name="x-auth-methods#password"');
-  });
-
   it("renders step title from locale via default template", async () => {
     const engine = await createLiquidEngine({ locale });
     const a = toArray({ submit: { text_key: "submit.continue", primary: true } });
@@ -473,7 +386,6 @@ describe("LiquidJS engine", () => {
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: { display_name: "Alice" },
@@ -482,47 +394,45 @@ describe("LiquidJS engine", () => {
     expect(result).toContain("Sign in");
   });
 
-  it("renders passkey upsell: card, primary + secondary CTAs", async () => {
+  it("renders the offer of a passkey: card, primary + secondary CTAs", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const a = toArray({
-      setup: { text_key: "passkey-upsell.action.setup", primary: true },
-      skip: { text_key: "passkey-upsell.action.skip" },
+      passkey_register: { text_key: "register-passkey.action.passkey_register", primary: true },
+      skip: { text_key: "register-passkey.action.skip" },
     });
     const context = {
-      step: { name: "passkey-upsell", texts: { title_key: "passkey-upsell.title" } },
+      step: { name: "register-passkey", texts: { title_key: "register-passkey.title" } },
       fields: [],
       actions: a,
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
     };
     const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
-    expect(result).toContain("Sign in faster next time");
-    expect(result).toContain('action="setup"');
+    expect(result).toContain("Set up a passkey");
+    expect(result).toContain('action="passkey_register"');
     expect(result).toContain('action="skip"');
     expect(result).toContain('hierarchy="primary"');
     expect(result).toContain('hierarchy="secondary"');
     expect(result).not.toContain("<zl-field");
   });
 
-  it("renders passkey upsell setup error: form-level alert, retry allowed", async () => {
+  it("renders a cancelled passkey on that offer: form-level alert, retry allowed", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const a = toArray({
-      setup: { text_key: "passkey-upsell.action.setup", primary: true },
-      skip: { text_key: "passkey-upsell.action.skip" },
+      passkey_register: { text_key: "register-passkey.action.passkey_register", primary: true },
+      skip: { text_key: "register-passkey.action.skip" },
     });
     const context = {
-      step: { name: "passkey-upsell", texts: { title_key: "passkey-upsell.title" } },
+      step: { name: "register-passkey", texts: { title_key: "register-passkey.title" } },
       fields: [],
       actions: a,
       branding: {},
       loading: false,
       errors: [{ text_key: "error.passkey_cancelled" }],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
@@ -530,33 +440,32 @@ describe("LiquidJS engine", () => {
     const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
     expect(result).toContain("<zl-alert data-zl-step-error");
     expect(result).toContain("Passkey authentication failed.");
-    expect(result).toContain('action="setup"');
+    expect(result).toContain('action="passkey_register"');
     expect(result).not.toContain("invalid");
   });
 
   it("opens the card with a notice, as information rather than an error", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const context = {
-      step: { name: "register", texts: { title_key: "register.title" } },
+      step: { name: "password", texts: { title_key: "password.title" } },
       fields: [],
-      actions: toArray({ submit: { text_key: "register.action.password", primary: true } }),
+      actions: toArray({ submit: { text_key: "password.action.signin", primary: true } }),
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       // <zitadel-login> lifts the step's `notice` into `messages`.
-      messages: [{ level: "info", text_key: "notice.user_not_found" }],
+      messages: [{ level: "info", text_key: "notice.user_already_exists" }],
       identity: null,
     };
     const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
     expect(result).toContain('<zl-alert severity="info" data-zl-step-message>');
-    expect(result).toContain("We couldn&#39;t find an account for that email");
+    expect(result).toContain("An account with these details already exists");
     expect(result.indexOf("data-zl-step-message")).toBeLessThan(result.indexOf('action="submit"'));
     expect(result).not.toContain("data-zl-step-error");
   });
 
-  it("renders the engine's passkey proof rejection as a localized alert", async () => {
+  it("renders a refused passkey as a localized alert", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const a = toArray({
       submit: { text_key: "identifier.action.continue", primary: true },
@@ -567,10 +476,7 @@ describe("LiquidJS engine", () => {
       actions: a,
       branding: {},
       loading: false,
-      // The state machine re-renders the step with this key when the server
-      // rejects a passkey assertion (flow_state_machine.go processPasskey).
       errors: [{ text_key: "error.passkey_invalid" }],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
@@ -579,32 +485,6 @@ describe("LiquidJS engine", () => {
     expect(result).toContain("<zl-alert data-zl-step-error");
     expect(result).toContain("This passkey could not be verified");
     expect(result).not.toContain("error.passkey_invalid");
-  });
-
-  it("renders the engine's passkey registration rejection as a localized alert", async () => {
-    const engine = await createLiquidEngine({ locale: fullLocale });
-    const a = toArray({
-      setup: { text_key: "passkey-upsell.action.setup", primary: true },
-      skip: { text_key: "passkey-upsell.action.skip" },
-    });
-    const context = {
-      step: { name: "passkey-upsell", texts: { title_key: "passkey-upsell.title" } },
-      fields: [],
-      actions: a,
-      branding: {},
-      loading: false,
-      // The state machine re-renders the step with this key when the server
-      // rejects a registration attestation (flow_state_machine.go processPasskey).
-      errors: [{ text_key: "error.passkey_registration_invalid" }],
-      gates: {},
-      sso_providers: [],
-      messages: [],
-      identity: null,
-    };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
-    expect(result).toContain("<zl-alert data-zl-step-error");
-    expect(result).toContain("The new passkey could not be verified");
-    expect(result).not.toContain("error.passkey_registration_invalid");
   });
 
   it("renders passkey registration challenges with registration ceremony", async () => {
@@ -616,7 +496,6 @@ describe("LiquidJS engine", () => {
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
@@ -648,7 +527,6 @@ describe("LiquidJS engine", () => {
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
@@ -675,7 +553,6 @@ describe("LiquidJS engine", () => {
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: { display_name: "Alice", email_address: "alice@acme.com" },
@@ -684,10 +561,7 @@ describe("LiquidJS engine", () => {
     expect(result).toContain("zl-card-title");
   });
 
-  // A template-capability test, not the default flow: the default flow splits
-  // email and credential across two steps. The template must still render
-  // whatever field set a tenant's flow definition declares on one step,
-  // including an email+password pair.
+  // With `steps="one"` the login asks for the email and the password at once.
   it("renders an email+password step on one card: autocomplete, forgot link, sign-in CTA", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const f = toArray({
@@ -717,7 +591,6 @@ describe("LiquidJS engine", () => {
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
@@ -736,7 +609,7 @@ describe("LiquidJS engine", () => {
     expect(passkeyButtons[0]).toContain('hierarchy="secondary"');
   });
 
-  it("renders a primary passkey action as exactly one button (passkey-first flow)", async () => {
+  it("renders a primary passkey action as exactly one button (passkey first)", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const a = toArray({
       passkey: { text_key: "identifier.action.passkey", primary: true },
@@ -749,7 +622,6 @@ describe("LiquidJS engine", () => {
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
@@ -788,14 +660,13 @@ describe("LiquidJS engine", () => {
       actions: a,
       branding: {},
       loading: false,
-      errors: [{ field: "password", text_key: "error.invalid_credentials" }],
-      gates: {},
+      errors: [{ field: "password", text_key: "error.sign_in_refused" }],
       sso_providers: [],
       messages: [],
       identity: null,
     };
     const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
-    expect(result).toContain("Wrong password.");
+    expect(result).toContain("These details don&#39;t match an account.");
     expect(result).toContain('name="password"');
     expect(result).toContain("invalid");
     expect(result).not.toContain("<zl-alert data-zl-step-error");
@@ -828,7 +699,6 @@ describe("LiquidJS engine", () => {
       branding: {},
       loading: false,
       errors: [{ text_key: "error.sign_in_server" }],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
@@ -841,7 +711,7 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("Wrong password.");
   });
 
-  it("renders sign-up field annotations: autocomplete, help, inline email error", async () => {
+  it("renders sign-up field annotations: autocomplete, help, inline error", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const f = toArray({
       email: {
@@ -867,8 +737,7 @@ describe("LiquidJS engine", () => {
       actions: a,
       branding: {},
       loading: false,
-      errors: [{ field: "email", text_key: "error.email_exists" }],
-      gates: {},
+      errors: [{ field: "email", text_key: "error.email_invalid" }],
       sso_providers: [],
       messages: [],
       identity: null,
@@ -883,7 +752,7 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("At least 8 characters");
     expect(result).not.toContain('placeholder="YYYY-MM-DD"');
     expect(result).not.toContain("Use YYYY-MM-DD.");
-    expect(result).toContain("An account with this email already exists");
+    expect(result).toContain("Please enter a valid email");
     expect(result).not.toContain("forgot-password-href");
     expect(result).not.toContain("<zl-alert data-zl-step-error");
     expect(result).not.toContain("forgot-password-href");
@@ -935,7 +804,7 @@ describe("LiquidJS engine", () => {
     ) => {
       const engine = await createLiquidEngine({ locale });
       const f = toArray({
-        "x-auth-methods#password": {
+        password: {
           type: "password",
           text_key: "register-password.field.password",
           autocomplete: "new-password",
@@ -951,7 +820,6 @@ describe("LiquidJS engine", () => {
         branding: {},
         loading: false,
         errors,
-        gates: {},
         sso_providers: [],
         messages: [],
         identity: null,
@@ -966,7 +834,7 @@ describe("LiquidJS engine", () => {
 
     it("keeps the help text beside an error, for the field to show once the error clears", async () => {
       const result = await renderRegisterPassword(fullLocale, [
-        { field: "x-auth-methods#password", message: "Password must be at least 15 characters." },
+        { field: "password", message: "Password must be at least 15 characters." },
       ]);
       expect(result).toContain('error="Password must be at least 15 characters."');
       expect(result).toContain('slot="help"');
@@ -991,7 +859,6 @@ describe("LiquidJS engine", () => {
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: { email_address: "qwertz@acme.com" },
@@ -1010,15 +877,32 @@ describe("stepTexts", () => {
   };
   const texts = { texts: locale, isHidden: () => false };
   const email = [
-    { name: "email", type: "email", text_key: "identifier.field.email", autocomplete: "username" },
+    {
+      name: "email",
+      type: "email",
+      text_key: "identifier.field.email",
+      autocomplete: "username",
+      required: true,
+    },
   ] as const;
   const employeeNumber = [
-    { name: "number", type: "text", text_key: "identifier.field.number", autocomplete: "username" },
+    {
+      name: "number",
+      type: "text",
+      text_key: "identifier.field.number",
+      autocomplete: "username",
+      required: true,
+    },
   ] as const;
 
-  it("describes a step by the application, in a flow that answers a client", () => {
+  const described = (description_key: string) => ({
+    title_key: "identifier.title",
+    description_key,
+  });
+
+  it("describes a step by the application, in a sign-in that answers a client", () => {
     for (const description_key of ["identifier.description", "identifier.description.sso"]) {
-      expect(stepTexts({ description_key }, email, texts, true).description_key).toBe(
+      expect(stepTexts(described(description_key), email, texts, true).description_key).toBe(
         "identifier.description.client",
       );
     }
@@ -1027,28 +911,28 @@ describe("stepTexts", () => {
   it("puts the application before the wording for an identifier that is not an email", () => {
     const description_key = "identifier.description";
 
-    expect(stepTexts({ description_key }, employeeNumber, texts, true).description_key).toBe(
+    expect(stepTexts(described(description_key), employeeNumber, texts, true).description_key).toBe(
       "identifier.description.client",
     );
-    expect(stepTexts({ description_key }, employeeNumber, texts).description_key).toBe(
+    expect(stepTexts(described(description_key), employeeNumber, texts).description_key).toBe(
       "identifier.description.custom_identifier",
     );
   });
 
   it("keeps the step's own description where the locale names no application for it", () => {
-    expect(
-      stepTexts({ description_key: "password.description" }, [], texts, true).description_key,
-    ).toBe("password.description");
-    expect(
-      stepTexts({ description_key: "identifier.description" }, email, texts).description_key,
-    ).toBe("identifier.description");
+    expect(stepTexts(described("password.description"), [], texts, true).description_key).toBe(
+      "password.description",
+    );
+    expect(stepTexts(described("identifier.description"), email, texts).description_key).toBe(
+      "identifier.description",
+    );
   });
 
   it("keeps the step's own description where the app hid the application's", () => {
     const hidden = { texts: locale, isHidden: (key: string) => key.endsWith(".client") };
 
     expect(
-      stepTexts({ description_key: "identifier.description" }, email, hidden, true).description_key,
+      stepTexts(described("identifier.description"), email, hidden, true).description_key,
     ).toBe("identifier.description");
   });
 });
@@ -1068,7 +952,6 @@ describe("provider names are server data", () => {
       branding: {},
       loading: false,
       errors: [],
-      gates: {},
       sso_providers: [{ id: "oreilly", name: "O'Reilly", template: "oidc" }],
       messages: [],
       identity: null,
@@ -1111,7 +994,6 @@ describe("provider error renders in the alert", () => {
       branding: {},
       loading: false,
       errors,
-      gates: {},
       sso_providers: [],
       messages: [],
       identity: null,
@@ -1145,24 +1027,21 @@ describe("provider error renders in the alert", () => {
 });
 
 /**
- * Pure-function matrix for localising the server's `step.error` validation
- * keys (`error.<field>_<rule>`, "; "-joined — see
- * `FlowFieldValidationErrors.StepError()` in
- * `internal/domain/flow_field_resolver.go`).
+ * Pure-function matrix for localising a step's `error`: keys of the form
+ * `error.<field>_<rule>`, joined with "; " (`typedValueErrors` in
+ * sign-in-driver.ts).
  */
-describe("localiseFlowErrorKeys", () => {
+describe("localiseErrorKeys", () => {
   const ctx = { locale: fullLocale, stepName: "register" };
 
   it("passes catalog-known field-specific keys through as text keys, tagged with their field", () => {
-    expect(localiseFlowErrorKeys("error.email_required", ctx)).toEqual([
+    expect(localiseErrorKeys("error.email_required", ctx)).toEqual([
       { field: "email", text_key: "error.email_required" },
     ]);
-    // The server spells format violations `_invalid` — the catalog's
-    // existing convention, which fieldErrorKeys routes inline.
-    expect(localiseFlowErrorKeys("error.email_invalid", ctx)).toEqual([
+    expect(localiseErrorKeys("error.email_invalid", ctx)).toEqual([
       { field: "email", text_key: "error.email_invalid" },
     ]);
-    expect(localiseFlowErrorKeys("error.password_required", ctx)).toEqual([
+    expect(localiseErrorKeys("error.password_required", ctx)).toEqual([
       { field: "password", text_key: "error.password_required" },
     ]);
   });
@@ -1170,39 +1049,36 @@ describe("localiseFlowErrorKeys", () => {
   it("falls back to a localised generic message with the step's field label", () => {
     // No `error.email_min_length` key exists; the label comes from
     // `register.field.email` when present, else the humanised name.
-    const result = localiseFlowErrorKeys("error.email_min_length", {
+    const result = localiseErrorKeys("error.email_min_length", {
       locale: { ...fullLocale, "register.field.email": "Work email" },
       stepName: "register",
     });
     expect(result).toEqual([{ message: "Work email is too short." }]);
   });
 
-  it("humanises unknown field names (camelCase, snake_case, x-auth-methods#…)", () => {
-    expect(localiseFlowErrorKeys("error.givenName_required", ctx)).toEqual([
+  it("humanises unknown field names (camelCase, snake_case)", () => {
+    expect(localiseErrorKeys("error.givenName_required", ctx)).toEqual([
       { message: "Given name is required." },
     ]);
-    expect(localiseFlowErrorKeys("error.date_of_birth_invalid", ctx)).toEqual([
+    expect(localiseErrorKeys("error.date_of_birth_invalid", ctx)).toEqual([
       { message: "Please enter a valid date of birth." },
-    ]);
-    expect(localiseFlowErrorKeys("error.x-auth-methods#password_min_length", ctx)).toEqual([
-      { message: "Password is too short." },
     ]);
   });
 
   it("names the bound a length error's field carries", () => {
-    const validations = { "x-auth-methods#password": { min_length: 12, max_length: 64 } };
-    expect(
-      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", { ...ctx, validations }),
-    ).toEqual([{ message: "Password must be at least 12 characters." }]);
-    expect(
-      localiseFlowErrorKeys("error.x-auth-methods#password_max_length", { ...ctx, validations }),
-    ).toEqual([{ message: "Password must be at most 64 characters." }]);
+    const validations = { password: { min_length: 12, max_length: 64 } };
+    expect(localiseErrorKeys("error.password_min_length", { ...ctx, validations })).toEqual([
+      { message: "Password must be at least 12 characters." },
+    ]);
+    expect(localiseErrorKeys("error.password_max_length", { ...ctx, validations })).toEqual([
+      { message: "Password must be at most 64 characters." },
+    ]);
   });
 
   it("says singular when the bound is one, in a language whose plural rules do", () => {
-    const validations = { "x-auth-methods#password": { min_length: 1 } };
+    const validations = { password: { min_length: 1 } };
     expect(
-      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", {
+      localiseErrorKeys("error.password_min_length", {
         ...ctx,
         language: "en",
         validations,
@@ -1211,9 +1087,9 @@ describe("localiseFlowErrorKeys", () => {
   });
 
   it("keeps the plural wording for any bound but one", () => {
-    const validations = { "x-auth-methods#password": { min_length: 2 } };
+    const validations = { password: { min_length: 2 } };
     expect(
-      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", {
+      localiseErrorKeys("error.password_min_length", {
         ...ctx,
         language: "en",
         validations,
@@ -1222,9 +1098,9 @@ describe("localiseFlowErrorKeys", () => {
   });
 
   it("falls back to the host's rules for a malformed language tag instead of throwing", () => {
-    const validations = { "x-auth-methods#password": { min_length: 1 } };
+    const validations = { password: { min_length: 1 } };
     expect(
-      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", {
+      localiseErrorKeys("error.password_min_length", {
         ...ctx,
         language: "en_US",
         validations,
@@ -1233,36 +1109,39 @@ describe("localiseFlowErrorKeys", () => {
   });
 
   it("upper-cases the sentence's first letter in the language's rules", () => {
-    expect(localiseFlowErrorKeys("error.isim_required", { ...ctx, language: "tr" })).toEqual([
+    expect(localiseErrorKeys("error.isim_required", { ...ctx, language: "tr" })).toEqual([
       { message: "İsim is required." },
     ]);
   });
 
   it("keeps the generic length message when the field carries no such bound", () => {
     // A max_length bound does not name a min_length violation.
-    const validations = { "x-auth-methods#password": { max_length: 64 } };
+    const validations = { password: { max_length: 64 } };
+    expect(localiseErrorKeys("error.password_min_length", { ...ctx, validations })).toEqual([
+      { message: "Password is too short." },
+    ]);
     expect(
-      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", { ...ctx, validations }),
-    ).toEqual([{ message: "Password is too short." }]);
-    expect(
-      localiseFlowErrorKeys("error.x-auth-methods#password_min_length", {
+      localiseErrorKeys("error.password_min_length", {
         ...ctx,
         validations: {},
       }),
     ).toEqual([{ message: "Password is too short." }]);
   });
 
-  it("covers every rule suffix's generic fallback, including unknown_field", () => {
-    expect(localiseFlowErrorKeys("error.nickname_max_length", ctx)).toEqual([
+  it("covers every rule suffix's generic fallback", () => {
+    expect(localiseErrorKeys("error.nickname_max_length", ctx)).toEqual([
       { message: "Nickname is too long." },
     ]);
-    expect(localiseFlowErrorKeys("error.nickname_unknown_field", ctx)).toEqual([
-      { message: "Please check nickname." },
+    expect(localiseErrorKeys("error.nickname_min_length", ctx)).toEqual([
+      { message: "Nickname is too short." },
+    ]);
+    expect(localiseErrorKeys("error.nickname_invalid", ctx)).toEqual([
+      { message: "Please enter a valid nickname." },
     ]);
   });
 
   it("splits '; '-joined violations into one error per key", () => {
-    const result = localiseFlowErrorKeys("error.email_invalid; error.password_min_length", {
+    const result = localiseErrorKeys("error.email_invalid; error.password_min_length", {
       locale: { ...fullLocale, "register.field.password": "Password" },
       stepName: "register",
     });
@@ -1275,34 +1154,30 @@ describe("localiseFlowErrorKeys", () => {
   it("passes non-validation error keys through for the template's key lookups", () => {
     // `error.sign_in_server` localises via its `.title`/`.body` sub-keys
     // in the alert filters; no rule suffix must not mean a lost error.
-    expect(localiseFlowErrorKeys("error.sign_in_server", ctx)).toEqual([
+    expect(localiseErrorKeys("error.sign_in_server", ctx)).toEqual([
       { text_key: "error.sign_in_server" },
     ]);
   });
 
-  it("localises the engine's credential rejections via the catalog", () => {
-    // SubmitPassword / SubmitPasskey rejections re-render the step with
-    // these catalog keys (flow_state_machine.go) — invalid_credentials
-    // routes inline to the password field via fieldErrorKeys; passkey_invalid
-    // has no field mapping, so it stays a form-level (banner) text key.
-    expect(localiseFlowErrorKeys("error.invalid_credentials", ctx)).toEqual([
-      { field: "password", text_key: "error.invalid_credentials" },
-    ]);
-    expect(localiseFlowErrorKeys("error.passkey_invalid", ctx)).toEqual([
+  it("puts a refused password on its field and a refused passkey in the banner", () => {
+    for (const key of ["error.sign_in_refused", "error.password_incorrect"]) {
+      expect(localiseErrorKeys(key, ctx)).toEqual([{ field: "password", text_key: key }]);
+    }
+    expect(localiseErrorKeys("error.passkey_invalid", ctx)).toEqual([
       { text_key: "error.passkey_invalid" },
     ]);
   });
 
   it("returns null for anything that is not an error.* key payload", () => {
     // Any other payload stays verbatim with the caller.
-    expect(localiseFlowErrorKeys("not_a_key", ctx)).toBeNull();
-    expect(localiseFlowErrorKeys("", ctx)).toBeNull();
+    expect(localiseErrorKeys("not_a_key", ctx)).toBeNull();
+    expect(localiseErrorKeys("", ctx)).toBeNull();
     // A single non-key segment rejects the whole payload.
-    expect(localiseFlowErrorKeys("error.email_required; not_a_key", ctx)).toBeNull();
+    expect(localiseErrorKeys("error.email_required; not_a_key", ctx)).toBeNull();
   });
 
   it("survives a locale without the generic keys via the hardcoded fallback", () => {
-    const result = localiseFlowErrorKeys("error.nickname_required", {
+    const result = localiseErrorKeys("error.nickname_required", {
       locale: {},
       stepName: "register",
     });
@@ -1316,34 +1191,24 @@ describe("localiseFlowErrorKeys", () => {
     // error would render nowhere.
     // The label resolves through the step's catalog entry
     // (`register.field.email` → "Email"), not the bare field name.
-    expect(localiseFlowErrorKeys("error.email_required", { ...ctx, fields: ["password"] })).toEqual(
-      [{ message: "Email is required." }],
-    );
+    expect(localiseErrorKeys("error.email_required", { ...ctx, fields: ["password"] })).toEqual([
+      { message: "Email is required." },
+    ]);
     // Inline key without a recognised rule suffix: its catalog copy
     // becomes the banner message verbatim.
-    expect(localiseFlowErrorKeys("error.email_exists", { ...ctx, fields: ["password"] })).toEqual([
-      { message: "An account with this email already exists." },
+    expect(localiseErrorKeys("error.sign_in_refused", { ...ctx, fields: ["email"] })).toEqual([
+      { message: "These details don't match an account. Please try again." },
     ]);
   });
 
   it("keeps inline routing when the step carries the field", () => {
     expect(
-      localiseFlowErrorKeys("error.email_required", { ...ctx, fields: ["email", "password"] }),
+      localiseErrorKeys("error.email_required", { ...ctx, fields: ["email", "password"] }),
     ).toEqual([{ field: "email", text_key: "error.email_required" }]);
     // Without a fields list (pure lookups) the check is skipped entirely.
-    expect(localiseFlowErrorKeys("error.email_required", ctx)).toEqual([
+    expect(localiseErrorKeys("error.email_required", ctx)).toEqual([
       { field: "email", text_key: "error.email_required" },
     ]);
-  });
-
-  it("routes the password credential errors onto a sign-in method's pointer field", () => {
-    // The server keys the password field by its schema pointer, so a step
-    // has `x-auth-methods#password`, never a plain `password`.
-    for (const key of ["error.invalid_credentials", "error.password_required"]) {
-      expect(localiseFlowErrorKeys(key, { ...ctx, fields: ["x-auth-methods#password"] })).toEqual([
-        { field: "x-auth-methods#password", text_key: key },
-      ]);
-    }
   });
 
   it("routes a generic (non-catalog) field error inline when the step renders that field", () => {
@@ -1351,21 +1216,21 @@ describe("localiseFlowErrorKeys", () => {
     // message is tagged with its field so the template renders it inline under
     // the control (the select/checkbox/text field) instead of the banner.
     expect(
-      localiseFlowErrorKeys("error.country_required", {
+      localiseErrorKeys("error.country_required", {
         ...ctx,
         fields: ["email", "country"],
       }),
     ).toEqual([{ field: "country", message: "Country is required." }]);
     // A rule-suffixed key without a catalog entry, label from the step catalog.
     expect(
-      localiseFlowErrorKeys("error.email_min_length", {
+      localiseErrorKeys("error.email_min_length", {
         locale: { ...fullLocale, "register.field.email": "Work email" },
         stepName: "register",
         fields: ["email"],
       }),
     ).toEqual([{ field: "email", message: "Work email is too short." }]);
     // The same key with the field absent stays a fieldless banner message.
-    expect(localiseFlowErrorKeys("error.country_required", { ...ctx, fields: ["email"] })).toEqual([
+    expect(localiseErrorKeys("error.country_required", { ...ctx, fields: ["email"] })).toEqual([
       { message: "Country is required." },
     ]);
   });

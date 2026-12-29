@@ -71,7 +71,7 @@ func TestGreaterAndLessThanFilterRestricts(t *testing.T) {
 func TestStringFilterConstructors(t *testing.T) {
 	t.Parallel()
 
-	col := database.Col(domain.FlowDefinitionFieldName)
+	col := database.Col(domain.TeamFieldName)
 
 	equal := database.StringEqual(col, "login")
 	assert.Equal(t, database.StringMatchEqual, equal.Match)
@@ -81,7 +81,7 @@ func TestStringFilterConstructors(t *testing.T) {
 	assert.Equal(t, database.StringMatchStartsWith, starts.Match)
 	assert.False(t, starts.IgnoreCase)
 
-	contains := database.StringContains(col, "flow")
+	contains := database.StringContains(col, "corp")
 	assert.Equal(t, database.StringMatchContains, contains.Match)
 
 	ends := database.StringEndsWith(col, "suffix")
@@ -91,7 +91,7 @@ func TestStringFilterConstructors(t *testing.T) {
 	assert.Equal(t, database.StringMatchEqual, fold.Match)
 	assert.True(t, fold.IgnoreCase)
 
-	foldContains := database.StringContainsFold(col, "flow")
+	foldContains := database.StringContainsFold(col, "corp")
 	assert.Equal(t, database.StringMatchContains, foldContains.Match)
 	assert.True(t, foldContains.IgnoreCase)
 }
@@ -99,21 +99,10 @@ func TestStringFilterConstructors(t *testing.T) {
 func TestStringFilterRestricts(t *testing.T) {
 	t.Parallel()
 
-	col := database.Col(domain.FlowDefinitionFieldName)
+	col := database.Col(domain.TeamFieldName)
 	filter := database.StringContains(col, "login")
 	assert.True(t, filter.Restricts(col))
-	assert.False(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldID)))
-}
-
-func TestArrayContainsFilter(t *testing.T) {
-	t.Parallel()
-
-	col := database.Col(domain.FlowDefinitionFieldPurposes)
-	filter := database.ArrayContains(col, "login")
-	assert.Equal(t, col, filter.Column)
-	assert.Equal(t, "login", filter.Value)
-	assert.True(t, filter.Restricts(col))
-	assert.False(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldID)))
+	assert.False(t, filter.Restricts(database.Col(domain.TeamFieldID)))
 }
 
 func TestCorrelatedEqualFilter(t *testing.T) {

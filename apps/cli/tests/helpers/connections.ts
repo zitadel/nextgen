@@ -1,10 +1,8 @@
 import { CustomOidcProvider, type CustomOidcInput, DEFAULT_SCOPES } from "@zitadel/config/idp";
 
-import { isJsonObject, type JsonObject, UserSchema, type ZitadelConfig } from "@/lib/zitadel";
-import { listAt } from "@/lib/zitadel/utils/json";
+import { type JsonObject, UserSchema } from "@/lib/zitadel";
 import {
   aFile,
-  aLoginFlow,
   anOidcConnection,
   authMethods,
   aUserSchema,
@@ -36,12 +34,10 @@ export const CUSTOMERS_SCHEMA: UserSchema = UserSchema.of(
 );
 
 /**
- * A project holding the `customers` schema and the default login flow run
- * against it, at `.zitadel/flows/customers-login.json`.
+ * A project holding the `customers` schema.
  */
 export const CUSTOMERS_PROJECT: ConfigDocuments = {
   schemas: { "customers.json": aCustomersSchema() },
-  flows: { "customers-login.json": aLoginFlow({ userSchema: "customers" }) },
 };
 
 /**
@@ -81,42 +77,4 @@ export function anAcmeSsoProvider(overrides: Partial<CustomOidcInput> = {}): Cus
     scopes: DEFAULT_SCOPES,
     ...overrides,
   });
-}
-
-/**
- * The body of the one flow a configuration holds, such as the flow an edit
- * generated.
- *
- * @param config - The configuration.
- * @returns The flow document.
- * @throws {@link Error} When the configuration holds no flow or several.
- */
-export function onlyFlowOf(config: ZitadelConfig): JsonObject {
-  const [flow, ...others] = config.flows.all;
-  if (flow === undefined || others.length > 0) {
-    throw new Error("The configuration does not hold exactly one flow");
-  }
-  return flow.body;
-}
-
-/**
- * A flow document with keys of one step set, as a developer editing the file
- * by hand would.
- *
- * @param flow - The flow document.
- * @param name - The step's name.
- * @param changes - The keys to set on that step.
- * @returns The flow document, with every other step as it was.
- */
-export function withStepChanged(flow: JsonObject, name: string, changes: JsonObject): JsonObject {
-  const steps = listAt(flow, "steps");
-  return {
-    ...flow,
-    steps: steps.map((step) => {
-      if (isJsonObject(step) && step.name === name) {
-        return { ...step, ...changes };
-      }
-      return step;
-    }),
-  };
 }

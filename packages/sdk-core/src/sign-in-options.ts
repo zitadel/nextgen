@@ -2,16 +2,13 @@ import type { LocalPath } from "@zitadel/api/runtime/localpath";
 import { SIGN_IN_PARAMS, signInOptionsProblem } from "@zitadel/api/runtime/sign-in-options";
 
 import { ZitadelRuntimeError } from "./runtime-error.js";
-import type { ZitadelFlowPurpose } from "./types.js";
+import type { ZitadelSignInPurpose } from "./types.js";
 
 /**
  * The options that shape the login page a visitor is sent to. They are shared by `signIn()`, by the
  * server `ensureAuthenticated()` and by the `signedIn()` route guard, which put them on the URL of
  * the login page, where `<zitadel-login>` reads them. They shape only the redirect of a signed-out
  * visitor: a signed-in visitor is never checked against them.
- *
- * Only `login` and `register` run on the default flow. The other purposes are reserved, so a
- * project needs a flow definition that serves one before `flowPurpose` can open it.
  *
  * The account name is visible in the URL, in server logs and in the browser history. It carries no
  * secret, and the server never trusts it: the login page only pre-fills the field and never submits
@@ -23,8 +20,7 @@ import type { ZitadelFlowPurpose } from "./types.js";
  *
  * const options: ZitadelLoginPageOptions = {
  *   accountName: "ada@example.com",
- *   flowPurpose: "register",
- *   teamId: "team-1",
+ *   purpose: "register",
  * };
  * ```
  */
@@ -43,21 +39,13 @@ export interface ZitadelLoginPageOptions {
   /**
    * The screen to open, such as `"register"` for the sign-up screen.
    *
-   * It must be one of the known purposes. The server may add purposes, so a purpose it does not
-   * know is refused here and ignored on the login page.
+   * It must be one of the known purposes: another one is refused here and ignored on the login
+   * page.
    *
    * @defaultValue unset, nothing is sent and the login page's own purpose applies
    * @example "register"
    */
-  readonly flowPurpose?: ZitadelFlowPurpose;
-
-  /**
-   * The team to scope the sign-in to. At most 128 characters and no control or bidirectional control character.
-   *
-   * @defaultValue unset, the sign-in is not scoped to a team
-   * @example "team-1"
-   */
-  readonly teamId?: string;
+  readonly purpose?: ZitadelSignInPurpose;
 }
 
 /**
@@ -70,15 +58,14 @@ export interface ZitadelLoginPageOptions {
  * @param options - The sign-in options.
  * @param caller - The name of the function that refuses a bad option, such as `"signIn()"`.
  * @returns The login page with the options set.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- * purpose, `accountName` is longer than 254 characters or holds a control or bidirectional control character, or `teamId`
- * is longer than 128 characters or holds a control or bidirectional control character. The message
- * never holds the value.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `purpose` is not a known
+ * purpose, or `accountName` is longer than 254 characters or holds a control or bidirectional
+ * control character. The message never holds the value.
  *
  * @example
  * ```ts
- * withLoginPageOptions(login, { flowPurpose: "register" }, "signIn()").toString();
- * // "/login?flow_purpose=register"
+ * withLoginPageOptions(login, { purpose: "register" }, "signIn()").toString();
+ * // "/login?purpose=register"
  * ```
  *
  * @internal
@@ -97,8 +84,7 @@ export function withLoginPageOptions(
   }
   return login.withParams({
     [SIGN_IN_PARAMS.accountName]: options.accountName,
-    [SIGN_IN_PARAMS.flowPurpose]: options.flowPurpose,
-    [SIGN_IN_PARAMS.teamId]: options.teamId,
+    [SIGN_IN_PARAMS.purpose]: options.purpose,
   });
 }
 
@@ -111,13 +97,13 @@ export function withLoginPageOptions(
  * when it is built.
  *
  * @param options - The sign-in options of the middleware, or `undefined` when none are set.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- * purpose, or `accountName` or `teamId` is too long or holds a control character. The message never
- * holds the value.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `purpose` is not a known
+ * purpose, or `accountName` is too long or holds a control character. The message never holds the
+ * value.
  *
  * @example
  * ```ts
- * assertSignInOptions({ teamId: "team-1" });
+ * assertSignInOptions({ purpose: "register" });
  * ```
  *
  * @internal
@@ -127,7 +113,7 @@ export function assertSignInOptions(options?: ZitadelLoginPageOptions): void {
   if (problem !== undefined) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
-      `protectedRoutes refused to navigate: ${problem}`,
+      `protectedRoutes refused to navigate: ${problem.message}`,
     );
   }
 }

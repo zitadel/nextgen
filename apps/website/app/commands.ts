@@ -21,8 +21,8 @@ export const firstDeployCommand =
 
 export const commands = [startCommand, projectCreateCommand, firstDeployCommand];
 
-// What publishes a change to the user model or the login flow, as steps 3
-// and 4 run it and /llms.txt tells agents.
+// What publishes a change to the user model or the policies, as step 3 runs
+// it and /llms.txt tells agents.
 export const dryRunCommand = "npx @zitadel/cli@latest deploy --dry-run";
 export const deployCommand = "npx @zitadel/cli@latest deploy";
 

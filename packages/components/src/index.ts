@@ -66,7 +66,7 @@ export { manifestRegistry, findManifest, listKnownTags, type AtomManifest } from
 /**
  * The "Secured with Zitadel" trustmark markup. Exported because the orchestrator
  * injects it into the page shell's footer rather than the shell rendering it, so
- * a shell shown outside a flow (Storybook, a tenant preview) has no other way to
+ * a shell shown outside a login (Storybook, a tenant preview) has no other way to
  * paint the real chrome.
  */
 export {
@@ -98,9 +98,6 @@ export {
   TEMPLATE_NAMES,
   en,
   businessLocales,
-  startFlow,
-  submitStep,
-  getCurrentStep,
   solveSignupPow,
   publishedSides,
   resolveLogoUrl,
@@ -112,10 +109,12 @@ export {
   type BrandingThemeSide,
   type BrandingTypography,
   type BrandingValidationResult,
-  type FlowError,
-  type FlowIdentity,
-  type FlowLayout,
-  type FlowMessage,
+  type LoginError,
+  type LoginIdentity,
+  type LoginLayout,
+  type LoginMessage,
+  type LoginPurpose,
+  type LoginStep,
   type LiquidContext,
   type Locale,
   type ResolvedTheme,

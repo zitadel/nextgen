@@ -10,7 +10,7 @@ import (
 type requestContextKey struct{}
 
 // RequestContext carries the request's ID. What a request learns inside its
-// handler, its login flow and its chain, is in its [Correlation].
+// handler and its chain, is in its [Correlation].
 type RequestContext struct {
 	RequestID string
 }

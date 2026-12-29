@@ -18,18 +18,17 @@ import (
 )
 
 type dialectOpener struct {
-	name                   string
-	open                   func(ctx context.Context) (dbtest.Pool, func(), error)
-	seed                   func(ctx context.Context, pool dbtest.Pool, ids []string, createdAt time.Time) error
-	hardDeleteTeam         func(ctx context.Context, pool dbtest.Pool, projectID, teamID string) error
-	insertJSONSchemaAt     func(ctx context.Context, pool dbtest.Pool, projectID, url string, objectType *string, createdAt time.Time) error
-	insertFlowDefinitionAt func(ctx context.Context, pool dbtest.Pool, projectID, id, name string, createdAt time.Time) error
-	insertUserPasswordAt   func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error
-	reactivateUser         func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error
-	setCatalogStatus       func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error
-	getJob                 func(ctx context.Context, pool dbtest.Pool, id string) (*domain.Job, error)
-	schemaNullability      []schematest.ColumnNullability
-	liveNullability        func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error)
+	name                 string
+	open                 func(ctx context.Context) (dbtest.Pool, func(), error)
+	seed                 func(ctx context.Context, pool dbtest.Pool, ids []string, createdAt time.Time) error
+	hardDeleteTeam       func(ctx context.Context, pool dbtest.Pool, projectID, teamID string) error
+	insertJSONSchemaAt   func(ctx context.Context, pool dbtest.Pool, projectID, url string, objectType *string, createdAt time.Time) error
+	insertUserPasswordAt func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error
+	reactivateUser       func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error
+	setCatalogStatus     func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error
+	getJob               func(ctx context.Context, pool dbtest.Pool, id string) (*domain.Job, error)
+	schemaNullability    []schematest.ColumnNullability
+	liveNullability      func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error)
 }
 
 // dialectOpeners is filled by build-tagged register files (postgres and/or sqlite).
@@ -41,7 +40,6 @@ func registerDialect(
 	seed func(ctx context.Context, pool dbtest.Pool, ids []string, createdAt time.Time) error,
 	hardDeleteTeam func(ctx context.Context, pool dbtest.Pool, projectID, teamID string) error,
 	insertJSONSchemaAt func(ctx context.Context, pool dbtest.Pool, projectID, url string, objectType *string, createdAt time.Time) error,
-	insertFlowDefinitionAt func(ctx context.Context, pool dbtest.Pool, projectID, id, name string, createdAt time.Time) error,
 	insertUserPasswordAt func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error,
 	reactivateUser func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error,
 	setCatalogStatus func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error,
@@ -51,13 +49,12 @@ func registerDialect(
 ) {
 	dialectOpeners = append(dialectOpeners, dialectOpener{
 		name: name, open: open, seed: seed, hardDeleteTeam: hardDeleteTeam,
-		insertJSONSchemaAt:     insertJSONSchemaAt,
-		insertFlowDefinitionAt: insertFlowDefinitionAt,
-		insertUserPasswordAt:   insertUserPasswordAt,
-		reactivateUser:         reactivateUser,
-		setCatalogStatus:       setCatalogStatus,
-		getJob:                 getJob,
-		schemaNullability:      schemaNullability, liveNullability: liveNullability,
+		insertJSONSchemaAt:   insertJSONSchemaAt,
+		insertUserPasswordAt: insertUserPasswordAt,
+		reactivateUser:       reactivateUser,
+		setCatalogStatus:     setCatalogStatus,
+		getJob:               getJob,
+		schemaNullability:    schemaNullability, liveNullability: liveNullability,
 	})
 }
 
@@ -73,9 +70,6 @@ type dialect struct {
 	// CreateJSONSchema never accepts from a caller: Postgres and Spanner default
 	// the column in the database, SQLite stamps it in Go.
 	insertJSONSchemaAt func(ctx context.Context, projectID, url string, objectType *string, createdAt time.Time) error
-	// insertFlowDefinitionAt is the flow_definitions equivalent, for the same
-	// reason: tied created_at collisions can only be staged with a raw write.
-	insertFlowDefinitionAt func(ctx context.Context, projectID, id, name string, createdAt time.Time) error
 	// insertUserPasswordAt writes a user_passwords row at an exact created_at,
 	// which SetUserPassword never accepts from a caller: it stages a newest
 	// password the clock has not reached yet.
@@ -129,7 +123,6 @@ func run(m *testing.M) int {
 		seed := opener.seed
 		hardDeleteTeam := opener.hardDeleteTeam
 		insertJSONSchemaAt := opener.insertJSONSchemaAt
-		insertFlowDefinitionAt := opener.insertFlowDefinitionAt
 		insertUserPasswordAt := opener.insertUserPasswordAt
 		reactivateUser := opener.reactivateUser
 		setCatalogStatus := opener.setCatalogStatus
@@ -147,9 +140,6 @@ func run(m *testing.M) int {
 			},
 			insertJSONSchemaAt: func(ctx context.Context, projectID, url string, objectType *string, createdAt time.Time) error {
 				return insertJSONSchemaAt(ctx, pool, projectID, url, objectType, createdAt)
-			},
-			insertFlowDefinitionAt: func(ctx context.Context, projectID, id, name string, createdAt time.Time) error {
-				return insertFlowDefinitionAt(ctx, pool, projectID, id, name, createdAt)
 			},
 			insertUserPasswordAt: func(ctx context.Context, projectID, id, userID, encodedHash string, createdAt time.Time) error {
 				return insertUserPasswordAt(ctx, pool, projectID, id, userID, encodedHash, createdAt)

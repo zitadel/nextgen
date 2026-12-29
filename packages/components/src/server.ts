@@ -33,7 +33,6 @@ export {
   type Locale,
 } from "./orchestrator/locales/index.js";
 export { patchMandatoryGates } from "./orchestrator/mandatory-gates.js";
-export { startFlow, submitStep, getCurrentStep } from "./orchestrator/api-client.js";
 export { solveSignupPow } from "./orchestrator/signup-pow.js";
 export {
   validateBranding,
@@ -48,12 +47,12 @@ export type {
   BrandingTheme,
   BrandingThemeSide,
   BrandingTypography,
-  FlowLayout,
+  LoginLayout,
 } from "./orchestrator/branding.js";
 export type {
-  FlowError,
-  FlowIdentity,
-  FlowMessage,
+  LoginError,
+  LoginIdentity,
+  LoginMessage,
   LiquidContext,
 } from "./orchestrator/template-context.js";
 export type { ResolvedTheme, ThemeMode } from "./orchestrator/theme-controller.js";

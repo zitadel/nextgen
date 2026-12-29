@@ -4,7 +4,7 @@
  *
  * It covers the people, teams and projects of Zitadel itself, the ones Console shows. The users of
  * your own app live inside one of those projects: `signup` sets what they are asked for when they
- * sign up to it.
+ * sign up to it, and `signIn` signs them in from a login page of your own.
  *
  * @module
  */
@@ -17,6 +17,7 @@ import {
 import { TeamNotFirstError } from "@zitadel/api/generated/errors";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
 
+import { type SignInInput, type SignInResult, signInOnServer } from "./app-sign-in.js";
 import {
   getSignupRules,
   type SignupChange,
@@ -24,6 +25,7 @@ import {
   updateSignupRules,
 } from "./signup-rules.js";
 
+export type { SignInInput, SignInNextAction, SignInResult } from "./app-sign-in.js";
 export type { SignupChange, SignupField, SignupRules } from "./signup-rules.js";
 
 /**
@@ -168,6 +170,25 @@ export interface Zitadel {
      */
     update(project: Pick<ZitadelOwnedProject, "id">, change: SignupChange): Promise<void>;
   };
+  /**
+   * Signs a person in to a project from a login page you draw yourself. Call it on your server, with
+   * the project secret as `token`.
+   *
+   * A wrong password and an unknown person are both refused with the code `sign_in.refused`.
+   *
+   * @param project - The project whose users sign in.
+   * @param input - What the person entered.
+   * @returns The session, or what the project asks for next.
+   *
+   * @example
+   * ```ts
+   * const result = await zitadel.signIn(project, { origin, identifier: email, password });
+   * if (result.done) {
+   *   setSessionCookie(result.sessionToken);
+   * }
+   * ```
+   */
+  signIn(project: Pick<ZitadelOwnedProject, "id">, input: SignInInput): Promise<SignInResult>;
 }
 
 /**
@@ -220,6 +241,7 @@ export function createZitadel(options: ZitadelOptions): Zitadel {
       get: ({ id }) => getSignupRules(client, id, init),
       update: ({ id }, change) => updateSignupRules(client, id, change, init),
     },
+    signIn: ({ id }, input) => signInOnServer(client, id, input, init),
   };
 }
 

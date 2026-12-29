@@ -68,7 +68,7 @@ A value that belongs to the design system goes into Figma and is re-synced.
 
 ## Branding at runtime
 
-The orchestrator paints a flow's branding, which arrives in the flow response,
-by writing the same `--zl-*` variables on its own shadow root
+The orchestrator paints a login's branding, which arrives in the answer that
+opens a sign-in, by writing the same `--zl-*` variables on its own shadow root
 (`packages/components/src/orchestrator/branding-to-tokens.ts`). There is no
 `branding` attribute; never add a separate branding-token surface.

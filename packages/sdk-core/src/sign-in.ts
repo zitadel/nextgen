@@ -22,8 +22,7 @@ const DEFAULT_LOGIN_PATH = "/login";
  *   redirectTo: "/reports?tab=open",
  *   loginPath: "/login",
  *   accountName: "ada@example.com",
- *   flowPurpose: "register",
- *   teamId: "team-1",
+ *   purpose: "register",
  * };
  * ```
  */
@@ -70,13 +69,13 @@ function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRu
  *
  * It runs in the browser only. On a server, redirect with the framework's own response instead.
  *
- * @param options - Where the login page is, where to return to afterwards, and the account name,
- * screen and team to open it with. They travel to the login page in the `account_name`,
- * `flow_purpose` and `team_id` query parameters, next to `next`; an omitted one adds nothing.
+ * @param options - Where the login page is, where to return to afterwards, and the account name and
+ * screen to open it with. They travel to the login page in the `account_name` and `purpose` query
+ * parameters, next to `next`; an omitted one adds nothing.
  * @throws `ZitadelRuntimeError` with the code `E_ZITADEL_NO_BROWSER` when called on a server, or
  * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` or `redirectTo` is not a path on this origin,
- * `flowPurpose` is not a known purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
- * has more than 128 characters or a control or bidirectional control character. Nothing is navigated then.
+ * `purpose` is not a known purpose, or `accountName` has more than 254 characters or a control or
+ * bidirectional control character. Nothing is navigated then.
  *
  * @example
  * ```ts
@@ -85,8 +84,8 @@ function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRu
  * signIn({ redirectTo: "/reports?tab=open" });
  * // the browser goes to /login?next=%2Freports%3Ftab%3Dopen
  *
- * signIn({ accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" });
- * // the browser goes to /login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1
+ * signIn({ accountName: "ada@example.com", purpose: "register" });
+ * // the browser goes to /login?account_name=ada%40example.com&purpose=register
  * ```
  */
 export function signIn(options: ZitadelSignInOptions = {}): void {

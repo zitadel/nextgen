@@ -79,19 +79,22 @@ export const landing: SignupAttribution | undefined =
   typeof location === "undefined" ? undefined : attributionOf(new URL(location.href));
 
 /**
- * The platform flow's steps whose submit creates the user: those
- * `packages/config/defaults/default-login.json` gives `on_success:
- * create_user`, which `attribution.spec.ts` checks. The add-on cannot read the
- * file itself, since `@zitadel/config/defaults` reads it with `node:fs`.
+ * The steps of `<zitadel-login>` whose submit creates the user: with a passkey
+ * or on one page, after the password, and for somebody new a provider sent.
+ * `attribution.spec.ts` checks that the login still has them.
  */
-export const CREATE_USER_STEPS: ReadonlySet<string> = new Set(["register-password"]);
+export const CREATE_USER_STEPS: ReadonlySet<string> = new Set([
+  "register",
+  "register-password",
+  "register-sso",
+]);
 
 type StepDetail = { step?: { name?: string; complete?: unknown } };
 type CompleteDetail = { waitUntil?: (work: Promise<unknown>) => void };
 
 /**
- * Calls `onSignUp` when a `<zitadel-login>` beneath `target` finishes a flow
- * whose last step before the end created the user: a sign-up, never a
+ * Calls `onSignUp` when a `<zitadel-login>` beneath `target` signs a person
+ * in whose last step before the end created the user: a sign-up, never a
  * sign-in, and not a sign-up that fell back to signing in an address that
  * exists already. The widget waits for what `onSignUp` answers, briefly,
  * before it leaves the page. Answers the function that stops watching.
@@ -100,7 +103,7 @@ export function watchSignUps(target: EventTarget, onSignUp: () => Promise<unknow
   const lastStep = new WeakMap<EventTarget, string>();
   const onStep = (event: Event) => {
     const step = (event as CustomEvent<StepDetail>).detail?.step;
-    // The end is a step of its own, which comes before the flow says it ended.
+    // The end is a step of its own, which comes before the login says it is done.
     if (event.target && step?.name && !step.complete) lastStep.set(event.target, step.name);
   };
   const onComplete = (event: Event) => {
@@ -109,10 +112,10 @@ export function watchSignUps(target: EventTarget, onSignUp: () => Promise<unknow
     const sent = onSignUp();
     (event as CustomEvent<CompleteDetail>).detail?.waitUntil?.(sent);
   };
-  target.addEventListener("zitadel-flow-step", onStep);
-  target.addEventListener("zitadel-flow-complete", onComplete);
+  target.addEventListener("zitadel-login-step", onStep);
+  target.addEventListener("zitadel-login-complete", onComplete);
   return () => {
-    target.removeEventListener("zitadel-flow-step", onStep);
-    target.removeEventListener("zitadel-flow-complete", onComplete);
+    target.removeEventListener("zitadel-login-step", onStep);
+    target.removeEventListener("zitadel-login-complete", onComplete);
   };
 }

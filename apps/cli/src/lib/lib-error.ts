@@ -9,7 +9,6 @@ import type { PublishReason } from "./publish/errors";
 import type { LocalServerErrorKind } from "./server/local/local-server-error";
 import type { ServerUrlReason } from "./server/url-error";
 import type { SignInReason } from "./sign-in/errors";
-import type { SyncStateReason } from "./sync/errors";
 import type { TtlReason } from "./ttl";
 import type { QuestionReason } from "./ui/errors";
 import type { UpgradeReason } from "./upgrade/errors";
@@ -38,7 +37,6 @@ export type LibReason =
   | QuestionReason
   | ServerUrlReason
   | SignInReason
-  | SyncStateReason
   | TtlReason
   | UpgradeReason
   | VariableViewReason

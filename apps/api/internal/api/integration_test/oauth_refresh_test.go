@@ -78,34 +78,14 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 	require.NotEmpty(t, handle, location.String())
 	require.Len(t, resp.Cookies(), 1)
 
-	step := func(path string, body map[string]any, cookie *http.Cookie) (flowAnswer, *http.Cookie) {
-		t.Helper()
-		raw, err := json.Marshal(body)
-		require.NoError(t, err)
-		resp, answered := browser(t, http.MethodPost, "/api/v1/projects/"+r.f.project.ID+path, raw, cookie)
-		require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, string(answered))
-		var answer flowAnswer
-		require.NoError(t, json.Unmarshal(answered, &answer))
-		if answer.Step.Complete != "" {
-			return answer, nil
-		}
-		return answer, flowCookieFrom(t, resp)
-	}
-	flow, cookie := step("/flows", map[string]any{"purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
-	submit := "/flows/" + flow.ID + "/submit"
-	flow, cookie = step(submit, map[string]any{"action": "submit", "fields": map[string]string{"email": r.f.email}}, cookie)
-	flow, cookie = step(submit, map[string]any{"action": "submit", "fields": map[string]string{"x-auth-methods#password": r.f.password}}, cookie)
-	require.Equal(t, "consent", flow.Step.Name)
-	require.NotNil(t, flow.Step.Consent)
-	for _, scope := range flow.Step.Consent.Scopes {
+	asked := r.f.open(t, handle, resp.Cookies()[0]).signIn(t, r.f)
+	asked.asksConsent(t)
+	for _, scope := range asked.Actions[0].Scopes {
 		consented = append(consented, scope.Name)
 	}
-	done, _ := step(submit, map[string]any{"action": "accept"}, cookie)
-	require.Equal(t, "redirect", done.Step.Complete)
-	r.f.exchange(t, signedIn{flowAnswer: done})
-	answer, err := url.Parse(done.RedirectURI)
-	require.NoError(t, err)
-	code := answer.Query().Get("code")
+	done := asked.allow(t, nil)
+	r.f.exchange(t, done)
+	code := done.backTo(t, redirectOf(r.clientID)).Get("code")
 	require.NotEmpty(t, code)
 
 	exchanged, tokens := r.tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirectOf(r.clientID)}})

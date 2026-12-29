@@ -1,7 +1,7 @@
-# Flow Engine — Template Security Model
+# Login Template Security Model
 
 > **Status:** Draft
-> **See also:** [Flow Engine Guide](flow-engine-guide.md) · [Step Response Shape](flow-engine-nodes.md)
+> **See also:** [Overview](README.md) · [Templates](../branding/templates.md)
 
 Rendering user-controlled or admin-controlled LiquidJS templates via `innerHTML` introduces a critical attack surface. This document covers the known vectors and the defense-in-depth mitigations.
 

@@ -318,19 +318,14 @@ export class Operation {
    * Why the CLI cannot call this operation, or `undefined` when it can. It holds
    * a project secret, and the token issued for the person who signed in with
    * `zitadel login`, which reads that person: an operation only an end user's
-   * session cookie authenticates is theirs, and a cookie the operation reads
-   * (the login flow's `_zflow_{flow_id}`) is state only a browser carries.
+   * session cookie authenticates is theirs.
    *
    * @returns The reason, or undefined when it can be called.
    */
   get uncallable(): string | undefined {
-    if (this.auth === "session") {
-      return `${this.id} is authenticated by an end user's session cookie, and the CLI holds a project secret or a token issued for you`;
-    }
-    if (this.record.cookie === null) {
-      return undefined;
-    }
-    return `${this.id} reads the ${this.record.cookie} cookie, which only a browser carries`;
+    return this.auth === "session"
+      ? `${this.id} is authenticated by an end user's session cookie, and the CLI holds a project secret or a token issued for you`
+      : undefined;
   }
 
   /**

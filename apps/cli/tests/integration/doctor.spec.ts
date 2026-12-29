@@ -165,6 +165,14 @@ function bindAMissingProject(app: ScaffoldedApp): Promise<void> {
   });
 }
 
+/**
+ * Credentials for the Google connection a spec enables.
+ */
+const GOOGLE = {
+  clientId: "1234-abc.apps.googleusercontent.com",
+  secret: "the-client-secret",
+};
+
 describe("doctor", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
@@ -275,9 +283,12 @@ describe("doctor", () => {
         });
       });
 
-      it("warns about a route mfa_enforced would refuse", async () => {
+      it("warns about a connection whose subject is a claim the user can change", async () => {
         const app = await aSetUpApp();
-        await app.requireMfa();
+        await app.hasEnabledSso("google", GOOGLE);
+        await app.editConnection("google", (connection) => {
+          connection.subject_claim = "email";
+        });
 
         const result = await app.doctor();
 
@@ -288,7 +299,7 @@ describe("doctor", () => {
               expect.objectContaining({
                 name: "schema",
                 status: "warn",
-                message: expect.stringContaining("without a passkey action"),
+                message: expect.stringContaining('subject_claim is "email"'),
               }),
             ]),
           },

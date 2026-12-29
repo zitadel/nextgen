@@ -63,7 +63,7 @@ func TestRouterRoutesTheRepositoryVercelJSONAsVercelDoes(t *testing.T) {
 		{"/console/projects", "console /console/projects"},
 		{"/docs", "docs /docs"},
 		{"/docs/guides/start", "docs /docs/guides/start"},
-		{"/cloud/zitadel/api/v1/flows", "cloud-functions /cloud/zitadel/api/v1/flows"},
+		{"/cloud/zitadel/api/v1/sign_ins", "cloud-functions /cloud/zitadel/api/v1/sign_ins"},
 		{"/telemetry/mixpanel/track", "cloud-functions /telemetry/mixpanel/track"},
 		{"/oauth/token", "server /oauth/token"},
 		{"/.well-known/oauth-authorization-server/p/abc", "server /.well-known/oauth-authorization-server/p/abc"},

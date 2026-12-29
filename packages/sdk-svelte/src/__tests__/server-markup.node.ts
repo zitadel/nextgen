@@ -10,7 +10,7 @@ import type ZitadelLogin from "../lib/ZitadelLogin.svelte";
 export type ServerLoginProps = {
   readonly project: { readonly projectId: string; readonly proxyPath: string };
   readonly purpose?: "login" | "register";
-  readonly resumeFlowId?: string;
+  readonly resumeAttemptId?: string;
 };
 
 let server: Promise<ViteDevServer> | undefined;

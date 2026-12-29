@@ -1,13 +1,16 @@
 # Bot Detection & Captcha
 
 > **Status:** Contract decided in [ADR 019](../../adrs/019-captcha-gate-and-bot-signals.md); risk-based activation still depends on policy engine design
-> **See also:** [Overview](README.md) · [Flow Engine](flow-engine.md) · [Session API](session-api.md) · [ADR 019](../../adrs/019-captcha-gate-and-bot-signals.md)
+> **See also:** [Overview](README.md) · [What is built](bot-protection-implementation.md) · [Session API](session-api.md) · [ADR 019](../../adrs/019-captcha-gate-and-bot-signals.md)
 > **POC ADRs:** [021](https://github.com/zitadel/oxidel/blob/main/docs/adr/021-login-flow-schema.md) Bot Detection & Telemetry, [024](https://github.com/zitadel/oxidel/blob/main/docs/adr/024-risk-evaluation-policy-consumers.md) Risk Evaluation
 
-> **Runtime status:** CAPTCHA is not implemented. Flow definitions can store a
-> gate, but the engine emits `gates: {}`, does not require a proof, and rejects
-> non-empty `gate_proofs` with `flow.unsupported`. The provider, risk, and
-> `auth_attempts` ceremonies below describe the intended contract.
+> **Runtime status:** a sign-up is protected. The project's `sign_up` policy
+> names its challenge: the built-in
+> [proof of work](bot-protection-implementation.md) (the default) or the
+> project's own Cloudflare Turnstile
+> ([ADR 103 §4](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md#4-a-sign-up-asks-first-then-creates)).
+> A sign-in has no captcha. The other providers, the risk evaluator and the
+> `auth_attempts` captcha below describe the intended contract.
 
 Bot detection is a **first-class, composable subsystem** — not an afterthought bolted onto login.
 
@@ -17,7 +20,7 @@ Bot detection is a **first-class, composable subsystem** — not an afterthought
 2. **Pluggable providers.** Admins can configure third-party captcha services (reCAPTCHA, hCaptcha, Cloudflare Turnstile) via `x-captcha.provider`. The captcha interface is provider-agnostic.
 3. **Composable signals.** Captcha is one of several signals. The risk evaluator fuses them into a single `RiskResult`.
 4. **Risk-based activation.** Captcha is not always-on. The policy engine decides when to require it.
-5. **Works in both paths.** Flow engine injects captcha steps dynamically. Direct clients drive the same captcha challenge through `auth_attempts` when risk evaluation demands it.
+5. **Works in both paths.** The sign-in calls answer with the captcha a page has to show. Direct clients drive the same captcha challenge through `auth_attempts` when risk evaluation demands it.
 
 ## Signal Architecture
 
@@ -57,7 +60,7 @@ producing a **server-side verdict with no widget**. The provider list is open; t
 contract is provider-agnostic. That verdict is a first-class signal:
 
 - **Capture:** the SDK Edge proxy (`/__nextgen`, running in the customer's deployment)
-  reads the platform verdict server-side and stamps it on the proxied flow request as the
+  reads the platform verdict server-side and stamps it on the proxied sign-in call as the
   reserved header `X-Zitadel-Risk-Signal` (structured-field: `provider`, `level`, optional
   `score`/`reasons`).
 - **Trust:** Zitadel honors the header only when the request also carries a valid
@@ -71,7 +74,7 @@ Full contract and trust model: [ADR 019](../../adrs/019-captcha-gate-and-bot-sig
 
 ## Captcha Providers
 
-The captcha subsystem is **provider-agnostic**. The flow definition or schema annotation specifies which provider to use. The server generates challenges and verifies solutions using a provider-specific adapter.
+The captcha subsystem is **provider-agnostic**. A policy specifies which provider to use. The server generates challenges and verifies solutions using a provider-specific adapter.
 
 ### Built-in: Altcha (Proof-of-Work)
 
@@ -113,10 +116,10 @@ Admins can configure external captcha services when they need ML-based detection
 | Provider | `x-captcha.provider` value | How it works |
 |---|---|---|
 | **reCAPTCHA** (Google) | `recaptcha` | Server sends site key → browser renders widget → token submitted → server verifies via Google API |
-| **hCaptcha** | `hcaptcha` | Same flow as reCAPTCHA, verified via hCaptcha API |
+| **hCaptcha** | `hcaptcha` | Same steps as reCAPTCHA, verified via hCaptcha API |
 | **Cloudflare Turnstile** | `turnstile` | Invisible or managed challenge → token submitted → server verifies via Cloudflare API |
 
-Third-party providers require configuration (site key, secret key) at the project or team level. The captcha step in the flow response includes provider-specific config so the frontend knows which widget to render:
+Third-party providers require configuration (site key, secret key) at the project or team level. The answer's `captcha` includes provider-specific config so the frontend knows which widget to render:
 
 ```json
 {
@@ -143,11 +146,11 @@ vs. the built-in Altcha:
 }
 ```
 
-The frontend dispatches on the gate's `provider` to render the right widget. The submit payload varies by provider (Altcha sends `{ salt, number }`, reCAPTCHA/hCaptcha/Turnstile send `{ token }`).
+The frontend dispatches on the captcha's `provider` to render the right widget. The submit payload varies by provider (Altcha sends `{ salt, number }`, reCAPTCHA/hCaptcha/Turnstile send `{ token }`).
 
-### Schema Annotation
+### Settings (proposal)
 
-Captcha is configured per flow via `x-captcha` in the flow definition or schema:
+Beyond the `sign_up` policy's `challenge`, a captcha could carry a mode and a difficulty:
 
 ```json
 {
@@ -170,7 +173,7 @@ Captcha is configured per flow via `x-captcha` in the flow definition or schema:
 Browser fingerprinting collects device signals for risk correlation. It does not block — it feeds the risk evaluator.
 
 - **Provider:** ThumbmarkJS (open-source, self-hosted) with fallback to a minimal built-in collector.
-- **Collection:** Flow engine emits a fingerprint collection action. Frontend submits via `POST /flows/{flow_id}/event` (direction — the event endpoint is not in the shipped spec).
+- **Collection:** The login collects it and submits it to an event endpoint of the sign-in (direction, not in the shipped spec).
 - **Persistence:** Fingerprint hash stored on the session. Repeat visitors with the same fingerprint on the same user are lower risk.
 
 ## Behavioral Telemetry
@@ -182,7 +185,7 @@ Browser fingerprinting collects device signals for risk correlation. It does not
 | Time on step | Step transition timestamps | Bots complete forms in <100ms |
 | Copy/paste of credentials | Event endpoint | Unusual for real users on password fields |
 
-Signals are submitted via `POST /flows/{flow_id}/event` (direction — the event endpoint is not in the shipped spec). They are **observation-only** — never blocking on their own.
+Signals are submitted to the same event endpoint (direction, not in the shipped spec). They are **observation-only** — never blocking on their own.
 
 ## Rate Limiting
 
@@ -194,34 +197,14 @@ Signals are submitted via `POST /flows/{flow_id}/event` (direction — the event
 
 Exceeding soft limits elevates risk (triggering captcha). Exceeding hard limits blocks.
 
-## Integration: Flow Engine
+## Integration: Sign-In Calls
 
-Three modes:
-
-1. **Step-level gate** — for flows that always want captcha (e.g., public registration):
-
-```json
-   {
-     "name": "profile",
-     "fields": ["email", "given_name", "family_name"],
-     "gates": {
-       "captcha": { "kind": "captcha", "provider": "altcha" }
-     },
-     "actions": [
-       { "name": "submit", "kind": "submit", "primary": true }
-     ],
-     "transitions": {
-       "submit": { "target": "set-password" }
-     }
-   }
-```
-   
-The intended contract makes the frontend solve the configured CAPTCHA before
-submission. Today's runtime does not emit or enforce the declaration.
-
-2. **Dynamic injection (planned)** — policy evaluates risk and injects a captcha gate on any step dynamically, even if the definition doesn't declare it.
-
-3. **Risk-based activation (planned)** — the engine evaluates risk after every submit. Low score → proceed. High score → inject captcha gate on the current or next step.
+1. **Sign-up (built).** `createSignUp` without `attributes` answers the captcha
+   the page has to show. With them, the server checks the solved captcha before
+   it looks up an account or creates one.
+2. **Risk-based activation (planned).** A sign-in evaluates the risk after every
+   proof. A low score proceeds. A high score answers with a captcha, and the
+   next `verifySignIn` has to carry the solution.
 
 ## Integration: Auth Attempts
 
@@ -230,7 +213,7 @@ captcha challenge. The captcha proof does not affect the session's
 `assurance_levels[]` — it is a bot-detection gate, not an authentication factor.
 
 The client:
-1. Receives a flow step or policy response requiring `"captcha"`
+1. Receives a response requiring `"captcha"`
 2. Requests a challenge: `POST /auth_attempts/{id}/challenges { "method": "captcha" }`
 3. Solves the challenge client-side (widget or PoW depending on configured provider)
 4. Submits the proof: `POST /auth_attempts/{id}/challenges/{cid}/verify { "captcha": { ... } }`

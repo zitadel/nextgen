@@ -21,15 +21,13 @@ import (
 // the transport, the tracer, the per-VU cookie jar, the http_req_* samples
 // and the failure classification; this type only chooses the tags.
 type doer struct {
-	st     *lib.State
-	ctx    func() contextT
-	origin string
-	lane   string
+	st   *lib.State
+	ctx  func() contextT
+	lane string
 }
 
 func (d *doer) Do(r *http.Request) (*http.Response, error) {
 	op := harness.OpFromRequest(r)
-	r.Header.Set("Origin", d.origin)
 
 	var body *bytes.Buffer
 	if r.Body != nil {
@@ -46,11 +44,7 @@ func (d *doer) Do(r *http.Request) (*http.Response, error) {
 	}
 	// MakeRequest stores response cookies in the jar and consults it on
 	// redirects, but leaves the first request as given; k6/http merges the
-	// jar in before calling it, and so does this. The flow cookie the journey
-	// attached wins over the jar.
-	if cookie, ok := harness.FlowCookieFromRequest(r); ok {
-		r.AddCookie(cookie)
-	}
+	// jar in before calling it, and so does this.
 	addJarCookies(r, d.st.CookieJar)
 	// Tag cardinality is bounded here, by construction: the name tag is set
 	// to the operation id, and with a manually set name httpext sets the url
@@ -82,20 +76,13 @@ func (d *doer) Do(r *http.Request) (*http.Response, error) {
 	return toHTTPResponse(resp)
 }
 
-// addJarCookies adds the jar's cookies for the request URL that the request
-// does not already carry by name.
+// addJarCookies adds the jar's cookies for the request URL.
 func addJarCookies(r *http.Request, jar http.CookieJar) {
 	if jar == nil {
 		return
 	}
-	explicit := map[string]struct{}{}
-	for _, c := range r.Cookies() {
-		explicit[c.Name] = struct{}{}
-	}
 	for _, c := range jar.Cookies(r.URL) {
-		if _, ok := explicit[c.Name]; !ok {
-			r.AddCookie(c)
-		}
+		r.AddCookie(c)
 	}
 }
 

@@ -2,11 +2,9 @@
  * Canonical-form normalizers for the repo-config resource kinds.
  *
  * The sync engine compares `.zitadel/**` files against server responses;
- * the server echoes fields the author never wrote (an empty `audience`
- * on flows, a connection's `pkce_enabled`) and leaves out others it holds
- * as defaults (an action's `primary: false`), and the meta-schemas declare
- * defaults an author may or may not spell out (`x-audit` on schema
- * properties). Normalizing both sides before hashing or diffing keeps a
+ * the server echoes fields the author never wrote (a connection's
+ * `pkce_enabled`), and the meta-schemas declare defaults an author may or may
+ * not spell out (`x-audit` on schema properties). Normalizing both sides before hashing or diffing keeps a
  * one-field edit rendering as a one-field diff, and reads a field the file
  * leaves out as the server's default rather than as a change.
  *
@@ -31,23 +29,6 @@ export const USER_PROPERTY_DEFAULTS: Readonly<Record<string, boolean>> = {
 };
 
 /**
- * Step-level defaults declared by the flow-definition meta-schema
- * (`$defs.FlowDefinitionStep` in `api/openapi/endpoints/schemas/flow-definition.json`).
- * The server leaves them out of the definitions it returns.
- */
-export const FLOW_STEP_DEFAULTS: Readonly<Record<string, unknown>> = {
-  fields: [],
-  actions: [],
-  gates: {},
-  sso_providers: [],
-};
-
-/** Action-level defaults declared by the flow-definition meta-schema (`$defs.StepAction`). */
-export const STEP_ACTION_DEFAULTS: Readonly<Record<string, unknown>> = {
-  primary: false,
-};
-
-/**
  * Field defaults declared by the connection meta-schema
  * (`api/openapi/endpoints/schemas/connection.json`), by block. The server
  * stores a connection with the `oidc` ones spelled out, so the stored body and
@@ -63,64 +44,8 @@ export const CONNECTION_DEFAULTS: Readonly<Record<string, Readonly<Record<string
   provisioning: { creation: "auto" },
 };
 
-/**
- * Keys of the flow-definition response envelope. `fetch` in the flow syncer
- * already unwraps the envelope; stripping them here as well makes the
- * normalizer safe on raw detail responses.
- */
-const FLOW_ENVELOPE_KEYS = ["id", "project_id", "created_at", "updated_at"];
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * An `audience` counts as empty when it scopes nothing: no keys, or only
- * `team_ids`/`app_ids` that are null or empty arrays. Unknown keys keep
- * the audience — better a noisy diff than a silently dropped scope.
- */
-function isEmptyAudience(value: unknown): boolean {
-  if (!isPlainObject(value)) {
-    return false;
-  }
-  return Object.entries(value).every(
-    ([key, entry]) =>
-      (key === "team_ids" || key === "app_ids") &&
-      (entry === null || entry === undefined || (Array.isArray(entry) && entry.length === 0)),
-  );
-}
-
-/**
- * Return a deep copy of a bare flow-definition body with server-echoed
- * noise removed: an empty `audience` and any detail-envelope keys. A
- * top-level `$schema` is stripped too — it is a local editor affordance
- * (scaffolded flow files point it at `.zitadel/meta/flow-definition.json`),
- * never part of the resource: the server skips it on decode and omits it
- * from responses, so comparing with it would read every scaffolded file
- * as permanently diverged. Steps and actions lose the
- * {@link FLOW_STEP_DEFAULTS} and {@link STEP_ACTION_DEFAULTS} they spell out,
- * which the server leaves out when it answers.
- */
-export function normalizeFlowBody(body: object): object {
-  const result = structuredClone(body) as Record<string, unknown>;
-  for (const key of FLOW_ENVELOPE_KEYS) {
-    delete result[key];
-  }
-  delete result.$schema;
-  if ("audience" in result && isEmptyAudience(result.audience)) {
-    delete result.audience;
-  }
-  if (Array.isArray(result.steps)) {
-    for (const step of result.steps.filter(isPlainObject)) {
-      stripDefaults(step, FLOW_STEP_DEFAULTS);
-      if (Array.isArray(step.actions)) {
-        for (const action of step.actions.filter(isPlainObject)) {
-          stripDefaults(action, STEP_ACTION_DEFAULTS);
-        }
-      }
-    }
-  }
-  return result;
 }
 
 /**

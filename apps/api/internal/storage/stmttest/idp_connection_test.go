@@ -126,7 +126,7 @@ func TestIDPConnectionStatements_CreateAndGet(t *testing.T) {
 	})
 }
 
-// Schemas and flow definitions reference a connection by slug, so a second
+// Schemas reference a connection by slug, so a second
 // connection cannot take it. Storage reports the collision as a
 // *database.UniqueError and leaves the service to decide what to do.
 func TestIDPConnectionStatements_SlugUniquePerProject(t *testing.T) {
@@ -625,8 +625,8 @@ func TestIDPConnectionStatements_ListIsProjectScopedOldestFirst(t *testing.T) {
 			assert.Equal(t, projectID, item.ProjectID)
 			got = append(got, item.ID)
 		}
-		// The default order is created_at + id ascending, unlike flow
-		// definitions and releases, which default to newest first.
+		// The default order is created_at + id ascending, unlike
+		// releases, which default to newest first.
 		assert.Equal(t, want, got)
 	})
 }

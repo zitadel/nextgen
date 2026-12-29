@@ -95,8 +95,8 @@ func TestEnsureSQLiteIdempotent(t *testing.T) {
 }
 
 // TestEnsureSQLiteCreatesTheProjectWithUsableKeys: the keys are what a
-// session exchange needs before it can mint a token. The user schema and the
-// login flows are not seeded here: they are the release EnsureDeployed builds.
+// session exchange needs before it can mint a token. The user schema is not
+// seeded here: it is in the release EnsureDeployed builds.
 func TestEnsureSQLiteCreatesTheProjectWithUsableKeys(t *testing.T) {
 	ctx := t.Context()
 
@@ -122,13 +122,13 @@ func TestEnsureSQLiteCreatesTheProjectWithUsableKeys(t *testing.T) {
 		assert.NoError(t, err, "missing or unusable %s encryption key", purpose)
 	}
 
-	flows, err := pool.Statements().ListFlowDefinitions(
+	schemas, err := pool.Statements().ListJSONSchemas(
 		service.WithAuthzListUnrestricted(ctx),
-		&database.ListOptions[domain.FlowDefinitionField]{
-			Filter: database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), projectID),
-		}, service.FlowDefinitionQueryOptions{})
+		&database.ListOptions[domain.JSONSchemaField]{
+			Filter: database.Equal(database.Col(domain.JSONSchemaFieldProjectID), projectID),
+		}, service.JSONSchemaQueryOptions{})
 	require.NoError(t, err)
-	assert.Empty(t, flows.Items, "the login flows arrive with the release, not with the project")
+	assert.Empty(t, schemas.Items, "the user schema arrives with the release, not with the project")
 }
 
 // TestEnsureSQLiteDisabledCreatesNothing pins the default: no deployment gets a

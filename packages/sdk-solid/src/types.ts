@@ -2,7 +2,7 @@ import type { ZitadelStandardAttributeProps } from "@zitadel/sdk-core/types";
 import type { JSX } from "solid-js";
 
 /**
- * The shared widget event and flow types from `@zitadel/sdk-core`, re-exported by name.
+ * The shared widget event types from `@zitadel/sdk-core`, re-exported by name.
  *
  * The list is explicit so that the public surface is exactly what is documented: the internal
  * helpers of the core (widget tag names, standard-attribute tables, event-name constants) are
@@ -10,14 +10,14 @@ import type { JSX } from "solid-js";
  * the browser SDK surface.
  */
 export type {
-  ZitadelFlowPurpose,
-  ZitadelFlowStep,
-  ZitadelFlowBehavior,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowStepDetail,
+  ZitadelSignInPurpose,
+  ZitadelLoginStep,
+  ZitadelLoginBehavior,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";

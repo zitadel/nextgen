@@ -51,7 +51,7 @@ func TestConsentGrant(t *testing.T) {
 			t.Parallel()
 			got, err := domain.ConsentGrant(tt.requested, tt.chosen)
 			if tt.refused {
-				require.ErrorIs(t, err, domain.ErrFlowConsentScopesInvalid())
+				require.ErrorIs(t, err, domain.ErrSignInConsentScopesInvalid())
 				return
 			}
 			require.NoError(t, err)
@@ -66,7 +66,7 @@ func TestConsentGrant(t *testing.T) {
 func TestConsentGrantUnnamed(t *testing.T) {
 	t.Parallel()
 	_, err := domain.ConsentGrantUnnamed([]string{"user.read", "offline_access"})
-	require.ErrorIs(t, err, domain.ErrFlowConsentScopesInvalid())
+	require.ErrorIs(t, err, domain.ErrSignInConsentScopesInvalid())
 
 	granted, err := domain.ConsentGrantUnnamed([]string{"offline_access"})
 	require.NoError(t, err)

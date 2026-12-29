@@ -47,7 +47,7 @@ properties:
       - type: 'null'
   user_id:
     description: |
-      The user ID, if known at this point in the flow.
+      The user ID, if known at this point.
       Null until an identifier challenge has been verified.
     oneOf:
       - $ref: ../../components/schemas/user-id.yaml
@@ -70,7 +70,7 @@ properties:
       for user verification as `required`, and a passkey check with it completes the
       attempt. An empty list on an `in_progress` attempt with a verified `password`,
       `passkey` or `sso` factor means no enrolled method can complete it: the user has
-      to enroll one, which starts from a login flow.
+      to enroll one, which `createSignIn` (`POST /sign_ins`) asks for.
     items:
       $ref: ../../components/schemas/factor-method.yaml
     example: [passkey]

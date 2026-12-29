@@ -16,14 +16,7 @@ import { Page } from "@/components/layout";
 import { SECONDARY_LINK, SUBSECTION_HEADING } from "@/components/typography";
 import { CopyableValue } from "@/components/copyable-value";
 import { formatDate } from "@/lib/date";
-import { fetchAllFlows } from "@/features/flow-definitions/api";
-import { flowDisplayName } from "@/features/flow-definitions/model";
-import {
-  flowsUsingIdp,
-  type IdpReference,
-  idpClientId,
-  schemasUsingIdp,
-} from "@/features/authentication/model";
+import { type IdpReference, idpClientId, schemasUsingIdp } from "@/features/authentication/model";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { fetchAllSchemas } from "@/features/schemas/api";
 
@@ -32,20 +25,13 @@ export const Route = createFileRoute("/_authed/authentication/connections/$conne
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);
-    // "Used by" has no API: it is every schema and flow whose latest revision
-    // names the slug, read from the full lists.
-    const [idp, schemas, flows] = await Promise.all([
+    // "Used by" has no API: it is every schema whose latest revision names the
+    // slug, read from the full list.
+    const [idp, schemas] = await Promise.all([
       api.getConnection(projectId, params.connectionId),
       fetchAllSchemas(projectId),
-      fetchAllFlows(projectId),
     ]);
-    return {
-      idp,
-      schemas: schemasUsingIdp(idp.slug, schemas),
-      flows: flowsUsingIdp(idp.slug, flows).map(
-        (entry): IdpReference => ({ id: entry.id, name: flowDisplayName(entry.flow_definition) }),
-      ),
-    };
+    return { idp, schemas: schemasUsingIdp(idp.slug, schemas) };
   },
   component: IdpDetail,
 });
@@ -56,7 +42,7 @@ export const Route = createFileRoute("/_authed/authentication/connections/$conne
  * through the CLI (#998), which the document viewer's footer names.
  */
 function IdpDetail() {
-  const { idp, schemas, flows } = Route.useLoaderData();
+  const { idp, schemas } = Route.useLoaderData();
   const clientId = idpClientId(idp.definition);
 
   return (
@@ -101,10 +87,7 @@ function IdpDetail() {
               </h3>
               <DetailRows>
                 <DetailRow label="User schemas">
-                  <References items={schemas} to="schema" />
-                </DetailRow>
-                <DetailRow label="Login flows">
-                  <References items={flows} to="flow" />
+                  <References items={schemas} />
                 </DetailRow>
               </DetailRows>
             </section>
@@ -120,27 +103,17 @@ function IdpDetail() {
   );
 }
 
-/** Comma-separated links to what references the connection, or `Not used`. */
-function References({ items, to }: { items: IdpReference[]; to: "schema" | "flow" }) {
+/** Comma-separated links to the schemas that list the connection, or `Not used`. */
+function References({ items }: { items: IdpReference[] }) {
   if (items.length === 0) return <span className={DETAIL_VALUE_EMPTY}>Not used</span>;
   return (
     <span className={`flex flex-wrap ${DETAIL_VALUE}`}>
       {items.map((item, index) => (
         <Fragment key={item.id}>
           {index > 0 && <span className="mr-1">,</span>}
-          {to === "schema" ? (
-            <Link to="/schemas/$schemaId" params={{ schemaId: item.id }} className={SECONDARY_LINK}>
-              {item.name}
-            </Link>
-          ) : (
-            <Link
-              to="/flow-definitions/$definitionId"
-              params={{ definitionId: item.id }}
-              className={SECONDARY_LINK}
-            >
-              {item.name}
-            </Link>
-          )}
+          <Link to="/schemas/$schemaId" params={{ schemaId: item.id }} className={SECONDARY_LINK}>
+            {item.name}
+          </Link>
         </Fragment>
       ))}
     </span>

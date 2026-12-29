@@ -14,17 +14,13 @@ const (
 	PrefixRelease ResourcePrefix = "rel"
 )
 
-// ReleasePointerKind is the kind of resource a release pointer pins. The wire
-// value is flow_definition rather than flow: the API serves runtime flows at
-// /flows and their definitions at /flow_definitions, and a release pins the
-// latter (ADR 035, amended 2026-09-02).
+// ReleasePointerKind is the kind of resource a release pointer pins.
 //
 //go:generate go tool enumer -type ReleasePointerKind -transform snake -trimprefix ReleasePointerKind -sql
 type ReleasePointerKind uint8
 
 const (
 	ReleasePointerKindSchema ReleasePointerKind = iota
-	ReleasePointerKindFlowDefinition
 	ReleasePointerKindBranding
 	ReleasePointerKindIDP
 	ReleasePointerKindPolicy
@@ -190,13 +186,12 @@ const (
 // ReleaseContent is the revisions a release references, loaded. A release
 // keeps only their pointers; [ValidateRelease] reads the content.
 type ReleaseContent struct {
-	Schemas         []*JSONSchema
-	FlowDefinitions []*FlowDefinition
-	IDPConnections  []*IDPConnection
-	Applications    []*Application
-	Policies        []*Policy
-	Branding        *Branding
-	OAuth           *OAuthSettings
+	Schemas        []*JSONSchema
+	IDPConnections []*IDPConnection
+	Applications   []*Application
+	Policies       []*Policy
+	Branding       *Branding
+	OAuth          *OAuthSettings
 }
 
 // Pointers returns one pointer per revision, under the handle it declares,
@@ -219,9 +214,6 @@ func (c ReleaseContent) pointers() ([]ReleasePointer, error) {
 			return nil, ErrReleaseRevisionUnpinnable(fmt.Sprintf("schema %q declares no objectType", schema.URL))
 		}
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindSchema, Handle: *schema.ObjectType, RevisionID: schema.URL})
-	}
-	for _, flow := range c.FlowDefinitions {
-		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindFlowDefinition, Handle: flow.Name, RevisionID: flow.ID})
 	}
 	for _, idp := range c.IDPConnections {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindIDP, Handle: idp.Slug, RevisionID: idp.RevisionID})

@@ -156,8 +156,6 @@ func compileFilter[F ~uint8, T any](c *statementCompiler, filter database.Filter
 		compileCompareFilter(c, f, schema)
 	case *database.StringFilter[F]:
 		compileStringFilter(c, f, schema)
-	case *database.ArrayContainsFilter[F]:
-		compileArrayContainsFilter(c, f, schema)
 	case *database.CorrelatedFilter[F]:
 		compileCorrelatedFilter(c, f, schema)
 	default:
@@ -253,16 +251,6 @@ func compileCorrelatedFilter[F ~uint8, T any](c *statementCompiler, filter *data
 	compare.CompileCorrelated(c, filter, schema, func(_ compare.Writer, arg any, _ database.Column[F]) {
 		writeArg(c, arg)
 	})
-}
-
-// compileArrayContainsFilter for SQLite uses json_each on the stored JSON TEXT column.
-// Arrays are stored as JSON TEXT (e.g., ["a","b","c"]).
-func compileArrayContainsFilter[F ~uint8, T any](c *statementCompiler, filter *database.ArrayContainsFilter[F], schema database.Schema[F, T]) {
-	c.WriteString("EXISTS (SELECT 1 FROM json_each(")
-	c.WriteString(schema.SQLName(filter.Column))
-	c.WriteString(") WHERE value = ")
-	writeArg(c, filter.Value)
-	c.WriteString(")")
 }
 
 func compareOpSQL(op database.CompareOp) string {

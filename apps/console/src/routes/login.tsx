@@ -39,8 +39,7 @@ export const Route = createFileRoute("/login")({
     }
     // An authorization request is answered by a sign-in on this page, also
     // for someone the console already knows: the client waits for a redirect
-    // that only the flow gives it, and the server does not answer a request
-    // from a live session yet.
+    // that only the login on this page gives it.
     if (search.auth_request) return;
     const session = await fetchSession();
     if (session) {

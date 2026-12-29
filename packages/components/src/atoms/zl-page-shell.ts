@@ -9,7 +9,7 @@ import { baseHostStyles, surfaceStyles } from "../styles/index.js";
 
 /**
  * Atom: `<zl-page-shell>` — the full-bleed auth-page chrome the
- * orchestrator injects around every flow template. Responsible for the
+ * orchestrator injects around every login template. Responsible for the
  * dark background, vertical centring, responsive padding, and footer
  * attribution slot.
  *

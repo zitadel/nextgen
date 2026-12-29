@@ -96,7 +96,7 @@ describe("Prose", () => {
   });
 
   it("leaves a row whole when the caller says it is building columns", () => {
-    const row = "Wrote    .zitadel/schemas/default-human-user.json and .zitadel/flows/login.json";
+    const row = "Wrote    .zitadel/schemas/default-human-user.json and .zitadel/policies/a.json";
 
     expect(new Prose(row, 20, true).render()).toBe(row);
   });

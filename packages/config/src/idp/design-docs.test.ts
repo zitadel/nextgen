@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 
 // Verification receipt for the IdP design docs (docs/design/idp/): loads the
 // shipped connection and sso-auth-method schemas from
-// api/openapi/endpoints/schemas/, the example connection files and the
-// scaffolded flow from docs/design/idp/schemas/, and runs the accept/reject
+// api/openapi/endpoints/schemas/, the example connection files
+// from docs/design/idp/schemas/, and runs the accept/reject
 // matrix the docs claim was "mechanically verified". The docs lean on these
 // results for security-relevant rules (verified_claims value classes, the
 // single oidc protocol, scope requirements), so the receipt must be checkable
@@ -458,139 +458,6 @@ describe("x-auth-methods snippets (2-auth-method-selection.md · Decision)", () 
     for (const snippet of snippets) {
       expect(composite(snippet["x-auth-methods"])).toBe(true);
     }
-  });
-});
-
-describe("scaffolded flow (schemas/default-login.scaffold.json)", () => {
-  type ScaffoldStep = {
-    name: string;
-    fields?: string[];
-    actions?: Array<{ kind: string }>;
-    on_success?: string;
-    sso_providers?: string[];
-    transitions?: Record<string, { target: string; action?: string; purpose?: string }>;
-  };
-  const flow = loadJson(schemasDir, "default-login.scaffold.json") as unknown as {
-    purposes: Record<string, string>;
-    steps: ScaffoldStep[];
-  };
-  const flowMeta = loadJson(metaSchemaDir, "flow-definition.json");
-
-  it("validates against the shipped meta-schema", () => {
-    // This used to allow one delta: the on_success enum lacked
-    // create_user_with_sso until #1037 added the value and its engine handler
-    // together. It has landed, so the scaffold must now validate outright —
-    // tolerating an error class here would let a real one through unseen.
-    const validate = new Ajv2020({
-      strict: false,
-      validateFormats: false,
-      allErrors: true,
-    }).compile(flowMeta);
-
-    const valid = validate(flow);
-
-    expect((validate.errors ?? []).map((err) => `${err.instancePath} ${err.keyword}`)).toEqual([]);
-    expect(valid).toBe(true);
-  });
-
-  it("uses the on_success value the meta-schema ships, not one it has to be taught", () => {
-    const enumValues = (
-      flowMeta as {
-        $defs: { FlowDefinitionStep: { properties: { on_success: { enum: string[] } } } };
-      }
-    ).$defs.FlowDefinitionStep.properties.on_success.enum;
-
-    expect(enumValues).toContain("create_user_with_sso");
-    // Unique, because the previous form of this test pushed the value in a
-    // second time and an enum with a repeat is not a valid JSON Schema.
-    expect(new Set(enumValues).size).toBe(enumValues.length);
-  });
-
-  it("every step carrying sso_providers routes all three outcomes", () => {
-    const ssoSteps = flow.steps.filter((s) => s.sso_providers);
-    expect(ssoSteps.map((s) => s.name)).toEqual([
-      "identifier",
-      "password",
-      "register",
-      "sso-conflict",
-    ]);
-    for (const step of ssoSteps) {
-      for (const outcome of ["sso_authenticated", "sso_user_not_found", "user_already_exists"]) {
-        expect(step.transitions?.[outcome], `${step.name} routes ${outcome}`).toBeDefined();
-      }
-      expect(step.transitions!.sso_user_not_found!.target).toBe("register-sso");
-    }
-    // user_not_found stays the typed-email outcome with the shipped target.
-    const byName = new Map(ssoSteps.map((s) => [s.name, s]));
-    expect(byName.get("identifier")!.transitions!.user_not_found).toEqual({ target: "register" });
-    expect(byName.get("register")!.transitions!.user_not_found).toBeUndefined();
-  });
-
-  it("the password step offers the providers, for a user who typed their email and has no password", () => {
-    const password = flow.steps.find((s) => s.name === "password")!;
-
-    expect(password.sso_providers).toEqual(["google"]);
-    expect(password.transitions!.user_already_exists).toEqual({ target: "sso-conflict" });
-    expect(password.transitions!.sso_authenticated).toEqual({ target: "done" });
-  });
-
-  it("both firing points reach sso-conflict, whose sign-in re-purposes to login's entry; no pivot anywhere", () => {
-    const byName = new Map(flow.steps.map((s) => [s.name, s]));
-    for (const name of ["identifier", "register", "register-password", "register-sso"]) {
-      expect(byName.get(name)!.transitions!.user_already_exists!.target).toBe("sso-conflict");
-    }
-    expect(byName.get("register-sso")!.on_success).toBe("create_user_with_sso");
-    expect(byName.get("sso-conflict")!.transitions!.sign_in).toEqual({
-      target: flow.purposes.login,
-      purpose: "login",
-    });
-    // One-step recovery for every account type: password field, passkey
-    // action, and the provider buttons all sit on the conflict step itself.
-    expect(byName.get("sso-conflict")!.fields).toEqual(["x-auth-methods#password"]);
-    expect(byName.get("sso-conflict")!.actions?.map((a) => a.kind)).toEqual([
-      "submit",
-      "passkey",
-      "navigate",
-    ]);
-    expect(byName.get("sso-conflict")!.transitions!.user_already_exists!.target).toBe(
-      "sso-conflict",
-    );
-    for (const step of flow.steps) {
-      for (const t of Object.values(step.transitions ?? {})) {
-        expect(t.action).not.toBe("pivot");
-      }
-    }
-  });
-
-  it("provider ids reference area 1's connection slug", () => {
-    const ids = flow.steps.flatMap((s) => s.sso_providers ?? []);
-    // Every step offers the same one connection, whichever steps carry it.
-    expect(new Set(ids)).toEqual(new Set(["google"]));
-    expect((googleExample as { slug: string }).slug).toBe("google");
-  });
-
-  it("reversing the SSO deltas yields the shipped default exactly", () => {
-    // Reversing the deltas area 4 documents must reproduce
-    // packages/config/defaults/default-login.json, so any other drift from
-    // the shipped default goes red.
-    const stripped = JSON.parse(JSON.stringify(flow)) as typeof flow;
-    stripped.steps = stripped.steps.filter(
-      (s) => s.name !== "register-sso" && s.name !== "sso-conflict",
-    );
-    for (const step of stripped.steps) delete step.sso_providers;
-    const byName = new Map(stripped.steps.map((s) => [s.name, s]));
-    for (const name of ["identifier", "password", "register"]) {
-      for (const outcome of ["sso_authenticated", "sso_user_not_found", "user_already_exists"]) {
-        delete byName.get(name)!.transitions![outcome];
-      }
-    }
-    for (const name of ["register", "register-password"]) {
-      byName.get(name)!.transitions!.user_already_exists = { target: "password" };
-    }
-    const shipped = JSON.parse(
-      readFileSync(join(repoRoot, "packages/config/defaults/default-login.json"), "utf8"),
-    ) as unknown;
-    expect(stripped).toEqual(shipped);
   });
 });
 

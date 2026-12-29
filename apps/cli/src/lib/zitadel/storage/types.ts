@@ -111,6 +111,14 @@ export interface FileSystem {
   readFileSync(path: string, encoding: "utf8"): string | Buffer;
 
   /**
+   * List the names in a directory, waiting for nothing.
+   *
+   * @param path - The absolute path.
+   * @returns The names.
+   */
+  readdirSync(path: string): readonly unknown[];
+
+  /**
    * Check whether a path exists.
    *
    * @param path - The absolute path.
@@ -163,6 +171,16 @@ export interface ConfigStore {
    * @throws {@link ConfigError} When a file cannot be read at all.
    */
   read(kind: ConfigKind): Promise<readonly StoredFile[]>;
+
+  /**
+   * List the `*.json` files in a directory without reading them, for one the
+   * configuration no longer has a kind for.
+   *
+   * @param directory - The project-relative directory.
+   * @returns The files' names, in order; none when the directory is not there.
+   * @throws {@link ConfigError} When the directory cannot be read.
+   */
+  listJsonFiles(directory: string): readonly string[];
 
   /**
    * Check whether a file is there, without reading it: a file that does not

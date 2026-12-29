@@ -82,12 +82,12 @@ func ConsentRequired(scope string) bool {
 func ConsentGrant(requested, chosen []string) ([]string, error) {
 	for _, scope := range chosen {
 		if !slices.Contains(requested, scope) {
-			return nil, ErrFlowConsentScopesInvalid()
+			return nil, ErrSignInConsentScopesInvalid()
 		}
 	}
 	granted := slices.DeleteFunc(slices.Clone(requested), func(scope string) bool { return !slices.Contains(chosen, scope) })
 	if len(APIScopes(requested)) > 0 && len(APIScopes(granted)) == 0 {
-		return nil, ErrFlowConsentScopesInvalid()
+		return nil, ErrSignInConsentScopesInvalid()
 	}
 	return granted, nil
 }
@@ -98,7 +98,7 @@ func ConsentGrant(requested, chosen []string) ([]string, error) {
 // request for no API scope grants what starts ticked, `offline_access`.
 func ConsentGrantUnnamed(requested []string) ([]string, error) {
 	if len(APIScopes(requested)) > 0 {
-		return nil, ErrFlowConsentScopesInvalid()
+		return nil, ErrSignInConsentScopesInvalid()
 	}
 	return slices.DeleteFunc(slices.Clone(requested), func(scope string) bool { return !ConsentPreselected(scope) }), nil
 }

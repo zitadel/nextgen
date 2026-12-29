@@ -98,8 +98,9 @@ consumer-agent contract is the CLI's
 - **UI surface**: decide whether a component is console or login UI before
   building it; never copy a flattened app mock ([styling](apps/console/docs/styling.md)).
   - Add or change a login atom by the [Storybook recipe](apps/storybook/AGENTS.md).
-- **Login flow**: [default-login.json](packages/config/defaults/default-login.json)
-  owns step shape; diff a mock fixture against it before changing the fixture.
+- **Login**: the sign-in calls own what a login shows next
+  ([ADR 103](docs/adrs/103-sign-in-calls-for-an-app-drawn-login.md), [ADR 104](docs/adrs/104-sign-in-calls-from-a-browser.md));
+  settings change it, never a file of steps.
 - **Console**: develop it with `turbo run dev:real --filter=@zitadel/console`;
   list screens are only honest against real data ([console](apps/console/AGENTS.md)).
 - **Testing layers**: test at the lowest layer that proves the property, and

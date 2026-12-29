@@ -50,7 +50,7 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 	defer h.testServer.mutex.Unlock()
 
 	if h.testServer.value == nil {
-		callback := h.withServerLog(api.NewIDPCallbackHandler(service.NewFlowSSOCallback(
+		callback := h.withServerLog(api.NewIDPCallbackHandler(service.NewSSOCallback(
 			h.EnsureIDPConnectionService(t),
 			h.EnsureAuthAttemptService(t),
 			h.EnsureKeyService(t),
@@ -68,7 +68,7 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 		servers := h.EnsureAPIServers(t)
 		servers.Proofs = func(next http.Handler) http.Handler { return WithProofs(t, next) }
 		api.MountAPI(mux, func(next http.Handler) http.Handler {
-			return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithFlowCookies(api.WithBrowserSessionCookie(next)))))))
+			return h.SpecChecked(t, h.withServerLog(middleware.WithUserAgentMiddleware(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithSignInCookies(api.WithBrowserSessionCookie(next))))))))
 		}, h.withServerLog, servers)
 		// The OAuth authorization server as oauth.enabled mounts it, with
 		// ConsoleOrigin as the server's public base: a forwarded request to
@@ -186,8 +186,8 @@ func (h *Harness) EnsureAPIServers(t testing.TB) api.Servers {
 }
 
 // ConsoleOrigin is the test server's own origin, the one its
-// server.public_base would name: claim URLs point at its console, and the flow
-// gate admits it to open any project's flow.
+// server.public_base would name: claim URLs point at its console, and the origin
+// rules let it open any project's sign-in, as the branding preview does.
 const ConsoleOrigin = "https://console.invalid"
 
 func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
@@ -200,7 +200,6 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 		db := h.EnsureServiceDB(t)
 		releaseService := h.EnsureReleaseService(t)
 		h.handler.value = api.NewHandler(
-			h.EnsureFlowService(t),
 			h.EnsureAuthAttemptService(t),
 			h.EnsureSessionService(t),
 			// Unwrapped: the handler is cached for the whole run, so a wrapper
@@ -210,7 +209,6 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			h.ensureProjectService(t),
 			h.EnsureUserService(t),
 			h.EnsureSchemaService(t),
-			h.EnsureFlowDefinitionService(t),
 			h.EnsureTeamService(t),
 			h.EnsureBrandingService(t),
 			releaseService,

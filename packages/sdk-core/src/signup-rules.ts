@@ -1,18 +1,15 @@
 import {
   createDeployment,
   createRelease,
-  getFlowDefinition,
   getPolicyRevision,
   getSchema,
   listDeployments,
-  publishFlowDefinition,
   publishPolicy,
   publishSchema,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import { DepConflictError } from "@zitadel/api/generated/errors";
 import type {
   ListDeployments200DeploymentsItemReleasePointersItem as Pointer,
-  PublishFlowDefinitionBody,
   PublishSchemaBody,
 } from "@zitadel/api/generated/model";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
@@ -49,8 +46,7 @@ export interface SignupField {
  */
 export interface SignupRules {
   /**
-   * What the sign-up form asks for, by the name the value has on the user. Empty when the project
-   * lets nobody sign up.
+   * What the sign-up form asks for, by the name the value has on the user.
    */
   ask: Record<string, SignupField>;
   /**
@@ -88,10 +84,17 @@ export interface SignupChange {
  */
 const FIELD_KEYWORDS = ["type", "title", "format", "enum"] as const;
 
-type Flow = PublishFlowDefinitionBody["flow_definition"];
 type UserSchema = Record<string, unknown> & {
   properties: Record<string, Record<string, unknown>>;
   required: string[];
+  /**
+   * What sign-up asks for, in this order. What else is required follows.
+   */
+  "x-sign-up"?: string[];
+  /**
+   * What people sign in with.
+   */
+  "x-identifier"?: string;
 };
 
 /**
@@ -104,16 +107,9 @@ interface LiveSignup {
    */
   pointers: readonly Pointer[];
   /**
-   * Left out when no flow of the project signs people up.
+   * The user schema. Left out when none is deployed.
    */
-  form?: {
-    flow: Flow;
-    /**
-     * The first step of signing up, which holds the fields.
-     */
-    step: Flow["steps"][number];
-    schema: UserSchema;
-  };
+  schema?: { handle: string; document: UserSchema };
   password: { min_length?: number; history_depth?: number; [setting: string]: unknown };
 }
 
@@ -125,15 +121,16 @@ export async function getSignupRules(
   projectId: string,
   init: RequestInit,
 ): Promise<SignupRules> {
-  const { form, password } = await readLive(client, projectId, init);
+  const { schema, password } = await readLive(client, projectId, init);
   const ask: SignupRules["ask"] = {};
-  for (const name of form?.step.fields ?? []) {
-    const property = form?.schema.properties[name];
+  const { properties, required } = schema?.document ?? { properties: {}, required: [] };
+  for (const name of new Set([...asked(schema?.document), ...required])) {
+    const property = properties[name];
     if (property) {
       const shown = FIELD_KEYWORDS.filter((keyword) => property[keyword] !== undefined);
       ask[name] = {
         ...(Object.fromEntries(shown.map((k) => [k, property[k]])) as unknown as SignupField),
-        required: form?.schema.required.includes(name),
+        required: required.includes(name),
       };
     }
   }
@@ -180,16 +177,16 @@ async function update(
    */
   const changed: Pointer[] = [];
 
-  const asked = Object.entries(change.ask ?? {});
-  if (asked.length > 0) {
-    if (!live.form) {
-      throw new Error(`Nobody can sign up to project ${projectId}: no login flow of it registers.`);
+  const changes = Object.entries(change.ask ?? {});
+  if (changes.length > 0) {
+    if (!live.schema) {
+      throw new Error(`Project ${projectId} has no user schema deployed.`);
     }
-    const { flow, step, schema } = live.form;
-    const fields = new Set(step.fields);
-    const required = new Set(schema.required);
-    for (const [name, field] of asked) {
-      const signsIn = name === schema["x-identifier"];
+    const { handle, document } = live.schema;
+    const fields = new Set(asked(document));
+    const required = new Set(document.required);
+    for (const [name, field] of changes) {
+      const signsIn = name === document["x-identifier"];
       if (field === null && signsIn) {
         throw new Error(`Sign-up has to ask for ${name}, because people sign in with it.`);
       }
@@ -199,29 +196,21 @@ async function update(
         continue;
       }
       const { required: isRequired, ...keywords } = field;
-      const property = { ...schema.properties[name] };
+      const property = { ...document.properties[name] };
       for (const keyword of FIELD_KEYWORDS) {
         delete property[keyword];
       }
       fields.add(name);
-      schema.properties[name] = { ...property, ...keywords };
+      document.properties[name] = { ...property, ...keywords };
       if (isRequired || signsIn) {
         required.add(name);
       }
     }
-    step.fields = [...fields];
-    schema.required = [...required];
-    // The schema first: a flow is checked against it.
-    const newSchema = await publishSchema(
-      client,
-      projectId,
-      schema as unknown as PublishSchemaBody,
-      undefined,
-      init,
-    );
-    changed.push({ kind: "schema", handle: flow.user_schema, revision_id: newSchema.id });
-    const newFlow = await publishFlowDefinition(client, projectId, { flow_definition: flow }, init);
-    changed.push({ kind: "flow_definition", handle: flow.name, revision_id: newFlow.id });
+    document.required = [...required];
+    document["x-sign-up"] = [...fields];
+    const body = document as unknown as PublishSchemaBody;
+    const { id } = await publishSchema(client, projectId, body, undefined, init);
+    changed.push({ kind: "schema", handle, revision_id: id });
   }
   const { minLength, historyDepth } = change.password ?? {};
   if (minLength !== undefined || historyDepth !== undefined) {
@@ -250,6 +239,14 @@ async function update(
   );
 }
 
+/**
+ * The names a schema lists for sign-up, before what else it requires.
+ */
+function asked(schema: UserSchema | undefined): string[] {
+  const identifier = schema?.["x-identifier"];
+  return schema?.["x-sign-up"] ?? (identifier ? [identifier] : []);
+}
+
 async function readLive(
   client: ZitadelClient,
   projectId: string,
@@ -258,26 +255,31 @@ async function readLive(
   const { id: deploymentId, release } = await livePrimary(client, projectId, init);
   const pinned = (kind: string) => release.pointers.filter((pointer) => pointer.kind === kind);
 
-  const flows = await Promise.all(
-    pinned("flow_definition").map(({ revision_id }) =>
-      getFlowDefinition(client, projectId, revision_id, init),
-    ),
-  );
-  const flow = flows.find(({ flow_definition }) => flow_definition.purposes.register)
-    ?.flow_definition as Flow | undefined;
-  const step = flow?.steps.find(({ name }) => name === flow.purposes.register);
-  const schemaPin = pinned("schema").find(({ handle }) => handle === flow?.user_schema);
   const passwordPin = pinned("policy").find(({ handle }) => handle === "password");
-  const [read, policy] = await Promise.all([
-    schemaPin && getSchema(client, projectId, schemaPin.revision_id, undefined, init),
+  const [schemas, policy] = await Promise.all([
+    Promise.all(
+      pinned("schema").map(async ({ handle, revision_id }) => ({
+        handle,
+        ...(await getSchema(client, projectId, revision_id, undefined, init)),
+      })),
+    ),
     passwordPin && getPolicyRevision(client, projectId, passwordPin.revision_id, init),
   ]);
+  const [read, second] = schemas.filter(({ schema }) => schema.kind === "user-schema");
+  if (second) {
+    throw new Error(
+      `Project ${projectId} has several user schemas. Change them with \`zitadel deploy\`.`,
+    );
+  }
   // A changed schema is a new revision, so it can't keep the `$id` of the one it was read from.
   const { $id: _, ...document } = { ...read?.schema } as Record<string, unknown>;
   return {
     deploymentId,
     pointers: release.pointers,
-    form: flow && step && { flow, step, schema: { properties: {}, required: [], ...document } },
+    schema: read && {
+      handle: read.handle,
+      document: { properties: {}, required: [], ...document },
+    },
     password: { ...policy?.config },
   };
 }

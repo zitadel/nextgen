@@ -2131,7 +2131,7 @@ describe("other resources", () => {
 
 describe("configuration resources are read-only", () => {
   it("exposes only list and get for every configuration topic", () => {
-    for (const topic of ["schema", "release", "flow-definition", "branding"]) {
+    for (const topic of ["schema", "release", "branding"]) {
       const resource = RESOURCES[topic as keyof typeof RESOURCES];
       expect(resource, topic).toBeDefined();
       expect(Object.keys(resource!), topic).toEqual(
@@ -2412,61 +2412,6 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     const json = parseJson(res.stdout) as { code: string };
     expect(json.code).not.toBe("E_NOT_FOUND");
   });
-
-  it("resolves a flow name to its newest revision", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
-    const urls: URL[] = [];
-    server.use(
-      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
-        urls.push(new URL(request.url));
-        return HttpResponse.json({
-          flow_definitions: [{ id: "flowdef_9", flow_definition: { name: "default-login" } }],
-        });
-      }),
-    );
-
-    const res = await run(cwd, ["flow-definition", "get", "default-login"]);
-
-    expect(res.exitCode).toBe(0);
-    expect(urls.at(-1)?.searchParams.get("name")).toBe("default-login");
-    const json = parseJson(res.stdout) as { data: { id: string } };
-    expect(json.data.id).toBe("flowdef_9");
-  });
-});
-
-describe("flow definitions list the current flows", () => {
-  // #1246 added `revisions` to GET /flow_definitions, so flows now behave like
-  // schemas: a bare list is the current flows, not every revision of each.
-  it("sends revisions=latest when the caller does not say", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
-    const urls: URL[] = [];
-    server.use(
-      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
-        urls.push(new URL(request.url));
-        return HttpResponse.json({ flow_definitions: [] });
-      }),
-    );
-
-    const res = await run(cwd, ["flow-definition", "list"]);
-
-    expect(res.exitCode).toBe(0);
-    expect(urls.at(-1)?.searchParams.get("revisions")).toBe("latest");
-  });
-
-  it("still gives the full history when asked", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
-    const urls: URL[] = [];
-    server.use(
-      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
-        urls.push(new URL(request.url));
-        return HttpResponse.json({ flow_definitions: [] });
-      }),
-    );
-
-    await run(cwd, ["flow-definition", "list", "--filter", "revisions=all"]);
-
-    expect(urls.at(-1)?.searchParams.get("revisions")).toBe("all");
-  });
 });
 
 describe("the release resource", () => {
@@ -2491,7 +2436,7 @@ describe("the release resource", () => {
       revoked_at: null,
       pointers: [
         { kind: "schema", handle: "human-user", revision_id: "sch_1" },
-        { kind: "flow_definition", handle: "default-login", revision_id: "fd_1" },
+        { kind: "policy", handle: "password", revision_id: "pol_1" },
       ],
     };
 
@@ -2501,10 +2446,10 @@ describe("the release resource", () => {
     expect(await releasePointers(release, tabulate)).toBe(
       [
         "resources",
-        "    kind              handle          revision_id",
-        "   ───────────────────────────────────────────────",
-        "    schema            human-user      sch_1",
-        "    flow_definition   default-login   fd_1",
+        "    kind     handle       revision_id",
+        "   ───────────────────────────────────",
+        "    schema   human-user   sch_1",
+        "    policy   password     pol_1",
       ].join("\n"),
     );
   });

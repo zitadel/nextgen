@@ -1,6 +1,4 @@
-import type { CreateFlow201Step } from "@zitadel/api/generated/model";
-
-type Challenge = NonNullable<CreateFlow201Step["gates"][string]["challenge"]>;
+import type { CreateSignUp200CaptchaChallenge } from "@zitadel/api/generated/model";
 
 /**
  * Throws an `AbortError` once `signal` is aborted. `AbortSignal.throwIfAborted`
@@ -11,15 +9,16 @@ export function stopIfAborted(signal: AbortSignal | undefined): void {
 }
 
 /**
- * Solve the `signup_pow` gate of a sign-up step, as `<zitadel-login>` does, for
- * a client of your own: GET the step, pass `step.gates.signup_pow.challenge`,
- * and submit the result as `gate_proofs.signup_pow`, with the password or with
- * the attestation of a passkey registration that creates the user. For a
- * sign-up through `createSignUp`, pass `captcha.challenge` of its answer and
- * send the result as `captcha`. Needs `crypto.subtle`, which browsers offer only on `https://` and `localhost`
- * pages.
+ * Solve Zitadel's own captcha of a sign-up, as `<zitadel-login>` does, for a
+ * login page of your own: pass `captcha.challenge` of what `createSignUp`
+ * answers without `attributes`, and send the result as `captcha` with them.
+ * Needs `crypto.subtle`, which browsers offer only on `https://` and
+ * `localhost` pages.
  */
-export async function solveSignupPow(challenge: Challenge, signal?: AbortSignal): Promise<string> {
+export async function solveSignupPow(
+  challenge: CreateSignUp200CaptchaChallenge,
+  signal?: AbortSignal,
+): Promise<string> {
   // Web Crypto runs PBKDF2 asynchronously. No worker bundle, WASM, provider
   // script or main-thread password hashing is needed for this fixed profile.
   if (

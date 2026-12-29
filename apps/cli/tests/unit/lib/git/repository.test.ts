@@ -605,7 +605,7 @@ describe("Repository.diffSince", () => {
 describe("Repository.diffFilesSince", () => {
   it("joins back into exactly the uncoloured diff", async () => {
     const { cwd, sha } = await base();
-    await write(cwd, { ".zitadel/schemas/a.json": "[]\n", ".zitadel/flows/b c.json": "{}\n" });
+    await write(cwd, { ".zitadel/schemas/a.json": "[]\n", ".zitadel/policies/b c.json": "{}\n" });
 
     const files = await (await open(cwd)).diffFilesSince(sha, [".zitadel/"]);
 

@@ -4,6 +4,8 @@
 > **Area:** 4 of 4 (see [`README.md`](README.md))
 >
 > **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
+>
+> **Amended 2026-12-24:** stored login flows are retired ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)). A login offers a provider as soon as its user schema lists the slug, and [ADR 104 §4](../../adrs/104-sign-in-calls-from-a-browser.md#4-the-actions-that-are-missing) says how a sign-in goes there and back. The CLI writes the connection and the user schema. The changes to `.zitadel/flows/default-login.json` below are history.
 
 This CLI journey turns a selected provider (e.g., "Google") into configuration
 files.
@@ -454,7 +456,7 @@ collisions ([decision 5](#5-retargeting-registration-collisions)).
     The `register` step needs no `user_not_found` route of its own.
     It runs under register purpose, where finding no user is the normal case,
     and a typed submission can only fire `user_already_exists`
-    ([`capabilities.md`](../flowengine/capabilities.md#steps--state-machine)).
+    ([`capabilities.md`](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/capabilities.md#steps--state-machine)).
 
 #### 3. The SSO Collection Step (`register-sso`)
 Modeled after `register-password`, this step creates the user from the external
@@ -494,7 +496,7 @@ The engine binds the attempt to the colliding account.
         provider returns a different, unknown subject (the user switched
         provider accounts mid-loop).
     *   A wrong password re-renders the step with an error and no transition
-        ([`capabilities.md`](../flowengine/capabilities.md#steps--state-machine));
+        ([`capabilities.md`](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/capabilities.md#steps--state-machine));
         `user_already_exists` comes from identifier resolution.
 *   **Navigation Fallback:** Includes a secondary `sign_in` action targeting
     `identifier` (`{ "target": "identifier", "purpose": "login" }`) so the user
@@ -519,7 +521,7 @@ step.
 
 The complete target, the shipped default plus `google`; diff it against
 `packages/config/defaults/default-login.json` for the delta:
-[`schemas/default-login.scaffold.json`](schemas/default-login.scaffold.json).
+[`schemas/default-login.scaffold.json`](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/idp/schemas/default-login.scaffold.json).
 
 ## Preview and Apply
 

@@ -1,10 +1,10 @@
-import type { CreateFlow201Branding } from "@zitadel/api/generated/model";
+import type { CreateSignIn200Branding } from "@zitadel/api/generated/model";
 
 /**
  * A branding revision as the wire carries it. The panel reads one; nothing in
  * the console writes one yet, so there is no second shape to drift from.
  */
-export type BrandingRevision = CreateFlow201Branding;
+export type BrandingRevision = CreateSignIn200Branding;
 
 export type ThemeSide = "light" | "dark";
 

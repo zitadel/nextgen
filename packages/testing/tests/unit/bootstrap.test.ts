@@ -2,8 +2,6 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 
-import { DEFAULT_FLOW_SCHEMA_URI } from "@zitadel/config/defaults";
-
 import { type BootstrappedProject, bootstrapProject } from "../../src/bootstrap";
 
 // Never resolved on the network: msw intercepts everything, and unhandled
@@ -14,8 +12,6 @@ interface Captured {
   projectBody?: Record<string, unknown>;
   schemaBody?: Record<string, unknown>;
   schemaAuth?: string | null;
-  flowBody?: Record<string, unknown>;
-  flowAuth?: string | null;
   releaseBody?: Record<string, unknown>;
   deploymentBody?: Record<string, unknown>;
 }
@@ -42,11 +38,6 @@ const server = setupServer(
     captured.schemaAuth = request.headers.get("authorization");
     return HttpResponse.json({ id: "sch_1" }, { status: 201 });
   }),
-  http.post(`${BASE}/api/v1/projects/:projectId/flow_definitions`, async ({ request }) => {
-    captured.flowBody = (await request.json()) as Record<string, unknown>;
-    captured.flowAuth = request.headers.get("authorization");
-    return HttpResponse.json({ id: "flowdef_1" }, { status: 201 });
-  }),
   http.post(`${BASE}/api/v1/projects/:projectId/releases`, async ({ request }) => {
     captured.releaseBody = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ id: "rel_1" }, { status: 201 });
@@ -67,7 +58,7 @@ afterEach(() => {
 afterAll(() => server.close());
 
 describe("bootstrapProject", () => {
-  it("creates project, schema, and flow in setup order", async () => {
+  it("creates project, schema, release and deployment in setup order", async () => {
     const result = await bootstrapProject({
       baseUrl: BASE,
       appOrigins: ["http://localhost:3002"],
@@ -78,7 +69,6 @@ describe("bootstrapProject", () => {
       projectSecret: "secret_1",
       previewSecret: "preview_1",
       schemaId: "sch_1",
-      flowId: "flowdef_1",
     });
 
     expect(captured.projectBody).toMatchObject({
@@ -93,17 +83,8 @@ describe("bootstrapProject", () => {
     expect(captured.schemaBody).toMatchObject({ objectType: "human-user" });
     expect(captured.schemaAuth).toBe("Bearer secret_1");
 
-    const flowDefinition = captured.flowBody?.flow_definition as Record<string, unknown>;
-    expect(captured.flowBody).toMatchObject({
-      schema_uri: DEFAULT_FLOW_SCHEMA_URI,
-    });
-    expect(flowDefinition.user_schema).toBe("human-user");
-    expect(captured.flowAuth).toBe("Bearer secret_1");
-    expect(captured.releaseBody).toMatchObject({
-      pointers: [
-        { kind: "schema", revision_id: "sch_1" },
-        { kind: "flow_definition", revision_id: "flowdef_1" },
-      ],
+    expect(captured.releaseBody).toEqual({
+      pointers: [{ kind: "schema", revision_id: "sch_1" }],
     });
     expect(captured.deploymentBody).toMatchObject({
       release_id: "rel_1",

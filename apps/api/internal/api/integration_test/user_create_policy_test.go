@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	api "go.zitadel.com/zitadel/v5/api"
@@ -65,29 +64,9 @@ func TestUserCreatePolicy(t *testing.T) {
 	})
 
 	t.Run("a sign-up under the policy solves the built-in proof of work", func(t *testing.T) {
-		def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: combinedPasswordFlowDefinition(defaultSchemaURL())}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, def)
-		// The release pins the flow and the published policy, so the sign-up
-		// resolves the policy rather than none.
 		deployPrimary(t, project.ID)
-		started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowResponseHeaders{}, started)
-		start := started.(*api.FlowResponseHeaders)
-		email := api.FlowSubmitRequestFields{"email": jx.Raw(`"policy-signup@example.com"`)}
-		switched := mustSubmitOK(t, client, start.Response.ID, mustExtractZflow(t, start.SetCookie), "register", email)
-		step := mustSubmitOK(t, client, start.Response.ID, mustExtractZflow(t, switched.SetCookie), "submit", email)
-		require.Equal(t, "register-password", step.Response.Step.Name)
-		cookie := mustExtractZflow(t, step.SetCookie)
-		done, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), cookie), &api.FlowSubmitRequest{
-			Action:     "submit",
-			Fields:     api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"correct-horse-battery-staple"`)}),
-			GateProofs: currentSignupProofs(t, client, start.Response.ID, cookie),
-		}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: start.Response.ID})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowResponseHeaders{}, done, helpers.MustMarshal(t, done))
-		assert.Equal(t, "done", done.(*api.FlowResponseHeaders).Response.Step.Name)
+		app := &loginApp{client: client, project: project, origin: primaryOriginForTests}
+		app.done(t, app.signUpWithPassword(t, "policy-signup@example.com", "correct-horse-battery-staple"))
 	})
 }
 

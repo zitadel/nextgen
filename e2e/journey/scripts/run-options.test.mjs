@@ -32,7 +32,7 @@ test("local journey defaults to the full framework matrix", () => {
     keep: false,
     matrix: "full",
     only: "",
-    preset: "",
+    first: "",
     remote: false,
     runtime: "binary",
     packed: false,
@@ -64,7 +64,7 @@ test("local journey can select one framework and tune concurrency", () => {
       keep: true,
       matrix: "full",
       only: "",
-      preset: "",
+      first: "",
       remote: false,
       runtime: "docker",
       packed: false,
@@ -74,8 +74,8 @@ test("local journey can select one framework and tune concurrency", () => {
   );
 });
 
-test("local journey can create the project with a sign-in preset", () => {
-  assert.deepEqual(parseLocalJourneyArgs(["--framework", "next", "--preset", "passkey-first"]), {
+test("local journey can offer a method first on the login", () => {
+  assert.deepEqual(parseLocalJourneyArgs(["--framework", "next", "--first", "passkey"]), {
     ci: false,
     concurrency: 5,
     frameworkIds: ["next"],
@@ -83,14 +83,18 @@ test("local journey can create the project with a sign-in preset", () => {
     keep: false,
     matrix: "full",
     only: "",
-    preset: "passkey-first",
+    first: "passkey",
     remote: false,
     runtime: "binary",
     packed: false,
     tarballsDir: "",
     workDir: "",
   });
-  assert.throws(() => parseLocalJourneyArgs(["--preset"]), /requires a value/);
+  assert.throws(() => parseLocalJourneyArgs(["--first"]), /requires a value/);
+  assert.throws(
+    () => parseLocalJourneyArgs(["--first", "passkey-first"]),
+    /--first must be "password" or "passkey", got "passkey-first"/,
+  );
 });
 
 test("local journey can request the binary runtime explicitly", () => {
@@ -102,7 +106,7 @@ test("local journey can request the binary runtime explicitly", () => {
     keep: false,
     matrix: "full",
     only: "",
-    preset: "",
+    first: "",
     remote: false,
     runtime: "binary",
     packed: false,
@@ -147,7 +151,7 @@ test("--ci rejects the flags that pick a single variant's shape", () => {
     /--ci runs the full CI journey set/,
   );
   assert.throws(
-    () => parseLocalJourneyArgs(["--ci", "--preset", "passkey-first"]),
+    () => parseLocalJourneyArgs(["--ci", "--first", "passkey"]),
     /--ci runs the full CI journey set/,
   );
   assert.throws(
@@ -157,16 +161,10 @@ test("--ci rejects the flags that pick a single variant's shape", () => {
 });
 
 test("--remote creates the project on the https edge", () => {
-  const parsed = parseLocalJourneyArgs([
-    "--framework",
-    "vue",
-    "--preset",
-    "passkey-first",
-    "--remote",
-  ]);
+  const parsed = parseLocalJourneyArgs(["--framework", "vue", "--first", "passkey", "--remote"]);
   assert.equal(parsed.remote, true);
   assert.deepEqual(parsed.frameworkIds, ["vue"]);
-  assert.equal(parsed.preset, "passkey-first");
+  assert.equal(parsed.first, "passkey");
 });
 
 test("the JOURNEY_* variables stand for the options CI sets", () => {

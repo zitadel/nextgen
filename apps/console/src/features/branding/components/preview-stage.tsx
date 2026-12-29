@@ -14,8 +14,8 @@ export type Ground = { background: string; foreground: string };
  * console's dark card or the other way round.
  *
  * The colours are read from the element (`getComputedStyle`) whenever it
- * changes side or style, or serves a step, since the revision arrives with
- * the flow. Until then the stage keeps its card colour.
+ * changes side or style, or shows a step, since the revision arrives with
+ * the first one. Until then the stage keeps its card colour.
  *
  * Paint containment makes the stage the page of the previewed template: what
  * the template fixes to the window is placed and clipped inside the stage,

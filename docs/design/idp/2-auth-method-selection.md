@@ -4,6 +4,8 @@
 > **Area:** 2 of 4 (see [`README.md`](README.md))
 >
 > **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
+>
+> **Amended 2026-12-24:** stored login flows are retired ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)). A login offers a provider as soon as its user schema lists the slug, and [ADR 104 §4](../../adrs/104-sign-in-calls-from-a-browser.md#4-the-actions-that-are-missing) says how a sign-in goes there and back. So two artifacts have to line up, not three: the user schema and the connection. Everything below about the flow step, its `sso_providers` and the cross-checks with a flow is history.
 
 This document defines how a user schema declares which external identity
 providers (like Google or a company's own OIDC provider) its users are permitted to sign in with, and

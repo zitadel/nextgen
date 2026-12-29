@@ -5,18 +5,12 @@ import {
   aSetUpApp,
   type Credentials,
   type CustomConnection,
-  type FlowDocument,
   MOCK_SERVER_URL,
   type ScaffoldedApp,
 } from "@tests/helpers/project";
 import { cliVersion, expectedPublicCliCommand, pressCtrlC } from "@tests/helpers/run-cli";
 
 const platform = usePlatformMock();
-
-/**
- * A step of the committed login flow.
- */
-type Step = FlowDocument["steps"][number];
 
 /**
  * The catalog provider the specs enable.
@@ -69,11 +63,6 @@ const STAFF_CREDENTIALS: Credentials = {
 const CORP: CustomConnection = { ...ACME, slug: "corp", issuer: "https://accounts.google.com" };
 
 /**
- * The presets whose login has a password step to offer providers on.
- */
-const PRESETS = ["passkey-first", "password-first", "password-passkey"] as const;
-
-/**
  * What a project's files look like after a command that wrote nothing.
  */
 const NO_CHANGES = { added: [], modified: [], removed: [] };
@@ -111,7 +100,6 @@ const ACME_FLAGS = [
  */
 const SCHEMA = "default-human-user";
 const SCHEMA_FILE = ".zitadel/schemas/default-human-user.json";
-const FLOW_FILE = ".zitadel/flows/default-login.json";
 
 /**
  * What the connection of a catalog provider or a custom one maps, which both
@@ -124,11 +112,6 @@ const DEFAULT_CONNECTION = {
   unmapped: [],
   used_by: [SCHEMA],
 };
-
-/**
- * What the command warns when it leaves a hand-edited password step alone.
- */
-const HAND_EDITED_WARNING = "steps.password has been edited by hand";
 
 /**
  * What the command warns when a flag differs from the connection it keeps.
@@ -187,50 +170,6 @@ const CUSTOM: Provider = {
  * what makes one custom.
  */
 const PROVIDERS: readonly Provider[] = [CATALOG, CUSTOM];
-
-/**
- * Leaves a password step saying something of its own.
- *
- * @param step - The password step.
- */
-function withOwnCopy(step: Step): void {
-  const [action] = step.actions ?? [];
-  if (action !== undefined) {
-    action.text_key = "my.own.copy";
-  }
-}
-
-/**
- * Leaves a hand-edited password step offering Google with every route back
- * from it, as a developer who added them would.
- *
- * @param step - The password step.
- */
-function withOwnCopyAndGoogle(step: Step): void {
-  withOwnCopy(step);
-  step.sso_providers = [GOOGLE];
-  step.transitions = {
-    submit: { target: "done" },
-    sso_authenticated: { target: "done" },
-    sso_user_not_found: { target: "register-sso" },
-    user_already_exists: { target: "sso-conflict" },
-  };
-}
-
-/**
- * Takes a password step back to before it offered providers: no providers and
- * no route back from one.
- *
- * @param step - The password step.
- */
-function withoutProviders(step: Step): void {
-  delete step.sso_providers;
-  step.transitions = Object.fromEntries(
-    Object.entries(step.transitions ?? {}).filter(([outcome]) => {
-      return !outcome.startsWith("sso_") && outcome !== "user_already_exists";
-    }),
-  );
-}
 
 /**
  * A set-up project with the provider enabled but not yet deployed.
@@ -405,7 +344,7 @@ describe("connection add", () => {
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: `http://localhost:3000/__nextgen/idp/${provider.slug}/callback`,
-              changed: [SCHEMA_FILE, FLOW_FILE, `.zitadel/connections/${provider.slug}.json`],
+              changed: [SCHEMA_FILE, `.zitadel/connections/${provider.slug}.json`],
               notices: [],
               client_id: { variable: `${provider.variables}_CLIENT_ID`, published: "stored" },
               secret: { variable: `${provider.variables}_CLIENT_SECRET`, published: "stored" },
@@ -562,257 +501,12 @@ describe("connection add", () => {
             });
           });
 
-          it.each(["identifier", "register"])(
-            "offers the provider on the %s step a sign-in starts from",
-            async (name) => {
-              const app = await aSetUpApp();
-
-              await app.enableSsoWith(provider.flags, provider.credentials.secret);
-
-              expect(await app.stepsOfferingSsoOnceDeployed()).toContainEqual(
-                expect.objectContaining({ name }),
-              );
-            },
-          );
-
-          it("offers only the provider on every step that offers one", async () => {
-            const app = await aSetUpApp();
-
-            await app.enableSsoWith(provider.flags, provider.credentials.secret);
-
-            expect(await app.providerListsOfferedOnceDeployed()).toEqual([[provider.slug]]);
-          });
-
-          it("says where each offering step returns from the provider", async () => {
-            const app = await aSetUpApp();
-
-            await app.enableSsoWith(provider.flags, provider.credentials.secret);
-
-            expect(await app.stepsOfferingSsoWithoutOnceDeployed("sso_authenticated")).toEqual([]);
-          });
-
           it("leaves nothing to reconcile", async () => {
             const app = await aSetUpApp();
 
             await app.enableSsoWith(provider.flags, provider.credentials.secret);
 
             expect(await app.deployDryRunOnceDeployed()).toSucceed();
-          });
-        });
-      });
-
-      describe("on a preset that asks for a passkey after the password", () => {
-        it("sends a provider sign-in to the passkey step", async () => {
-          const app = await aSetUpApp(["--preset", "password-passkey"]);
-
-          await app.enableSso(GOOGLE, CREDENTIALS);
-
-          expect(await app.stepsOfferingSsoOnceDeployed()).toContainEqual(
-            expect.objectContaining({
-              name: "password",
-              transitions: expect.objectContaining({ sso_authenticated: { target: "passkey" } }),
-            }),
-          );
-        });
-      });
-
-      describe.each(PRESETS)("on the %s preset", (preset) => {
-        it("offers the provider on the password step", async () => {
-          const app = await aSetUpApp(["--preset", preset]);
-
-          await app.enableSso(GOOGLE, CREDENTIALS);
-
-          expect(await app.stepsOfferingSsoOnceDeployed()).toContainEqual(
-            expect.objectContaining({ name: "password" }),
-          );
-        });
-
-        it("leaves nothing to reconcile once deployed", async () => {
-          const app = await aSetUpApp(["--preset", preset]);
-
-          await app.enableSso(GOOGLE, CREDENTIALS);
-
-          expect(await app.deployDryRunOnceDeployed()).toSucceed();
-        });
-
-        it("reports no step as edited when enabled again after a deploy", async () => {
-          const app = await aSetUpApp(["--preset", preset]);
-          await app.hasEnabledSso(GOOGLE, CREDENTIALS);
-          await app.publishData();
-
-          const result = await app.enableSso(GOOGLE, CREDENTIALS);
-
-          expect(JSON.parse(result.stdout)).toEqual({
-            cli_version: cliVersion.version,
-            command: "connection:add",
-            source: MOCK_SERVER_URL,
-            status: "ok",
-            data: {
-              title: "Google sign-in is already configured locally",
-              project_id: expect.stringMatching(/^proj-/),
-              provider: GOOGLE,
-              schema: SCHEMA,
-              connection: {
-                action: "reuse",
-                slug: GOOGLE,
-                file: ".zitadel/connections/google.json",
-                ...DEFAULT_CONNECTION,
-              },
-              callback_uri: "http://localhost:3000/__nextgen/idp/google/callback",
-              changed: [],
-              notices: [],
-              client_id: { variable: "GOOGLE_CLIENT_ID", published: "stored" },
-              secret: { variable: "GOOGLE_CLIENT_SECRET", published: "stored" },
-              next_args: [],
-              next_commands: [],
-            },
-            warnings: [],
-          });
-        });
-
-        it("catches a password step from before it offered providers up", async () => {
-          const app = await aSetUpApp(["--preset", preset]);
-          await app.hasEnabledSso(GOOGLE, CREDENTIALS);
-          await app.editPasswordStep(withoutProviders);
-
-          await app.enableSso(GOOGLE, CREDENTIALS);
-
-          expect(await app.stepsOfferingSsoOnceDeployed()).toContainEqual(
-            expect.objectContaining({ name: "password" }),
-          );
-        });
-      });
-
-      describe("a password step the developer edited by hand", () => {
-        it("does not get the provider", async () => {
-          const app = await aSetUpApp();
-          await app.editPasswordStep(withOwnCopy);
-
-          await app.enableSso(GOOGLE, CREDENTIALS);
-
-          expect(await app.stepsOfferingSsoOnceDeployed()).not.toContainEqual(
-            expect.objectContaining({ name: "password" }),
-          );
-        });
-
-        it("is reported as left alone, once in the envelope", async () => {
-          const app = await aSetUpApp();
-          await app.editPasswordStep(withOwnCopy);
-
-          const result = await app.enableSso(GOOGLE, CREDENTIALS);
-
-          expect(JSON.parse(result.stdout)).toEqual({
-            cli_version: cliVersion.version,
-            command: "connection:add",
-            source: MOCK_SERVER_URL,
-            status: "ok",
-            data: {
-              title: "Google sign-in is configured locally",
-              project_id: expect.stringMatching(/^proj-/),
-              provider: GOOGLE,
-              schema: SCHEMA,
-              connection: {
-                action: "create",
-                slug: GOOGLE,
-                file: ".zitadel/connections/google.json",
-                ...DEFAULT_CONNECTION,
-              },
-              callback_uri: "http://localhost:3000/__nextgen/idp/google/callback",
-              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/connections/google.json"],
-              notices: [
-                { severity: "warning", message: expect.stringContaining(HAND_EDITED_WARNING) },
-              ],
-              client_id: { variable: "GOOGLE_CLIENT_ID", published: "stored" },
-              secret: { variable: "GOOGLE_CLIENT_SECRET", published: "stored" },
-              next_args: [
-                ["deploy", "--dry-run", "--server", MOCK_SERVER_URL, "--cwd", app.path],
-                [
-                  "deploy",
-                  "--message",
-                  "<what changed>",
-                  "--server",
-                  MOCK_SERVER_URL,
-                  "--cwd",
-                  app.path,
-                ],
-              ],
-              next_actions: [
-                "Deploy it to make Google sign-in available in your app, then reload the app and test it",
-              ],
-              next_commands: [
-                expectedPublicCliCommand(
-                  `deploy --dry-run --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
-                ),
-                expectedPublicCliCommand(
-                  `deploy --message '<what changed>' --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
-                ),
-              ],
-            },
-            warnings: [expect.stringContaining(HAND_EDITED_WARNING)],
-          });
-        });
-
-        it("is reported as left alone, once on screen", async () => {
-          const app = await aSetUpApp();
-          await app.editPasswordStep(withOwnCopy);
-
-          const result = await app.enableSsoRendered(GOOGLE, CREDENTIALS);
-
-          expect(result).toSayOnce(HAND_EDITED_WARNING);
-        });
-
-        it("is not reported again once the developer has added the provider and its routes", async () => {
-          const app = await aSetUpApp();
-          await app.editPasswordStep(withOwnCopyAndGoogle);
-
-          const result = await app.enableSso(GOOGLE, CREDENTIALS);
-
-          expect(JSON.parse(result.stdout)).toEqual({
-            cli_version: cliVersion.version,
-            command: "connection:add",
-            source: MOCK_SERVER_URL,
-            status: "ok",
-            data: {
-              title: "Google sign-in is configured locally",
-              project_id: expect.stringMatching(/^proj-/),
-              provider: GOOGLE,
-              schema: SCHEMA,
-              connection: {
-                action: "create",
-                slug: GOOGLE,
-                file: ".zitadel/connections/google.json",
-                ...DEFAULT_CONNECTION,
-              },
-              callback_uri: "http://localhost:3000/__nextgen/idp/google/callback",
-              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/connections/google.json"],
-              notices: [],
-              client_id: { variable: "GOOGLE_CLIENT_ID", published: "stored" },
-              secret: { variable: "GOOGLE_CLIENT_SECRET", published: "stored" },
-              next_args: [
-                ["deploy", "--dry-run", "--server", MOCK_SERVER_URL, "--cwd", app.path],
-                [
-                  "deploy",
-                  "--message",
-                  "<what changed>",
-                  "--server",
-                  MOCK_SERVER_URL,
-                  "--cwd",
-                  app.path,
-                ],
-              ],
-              next_actions: [
-                "Deploy it to make Google sign-in available in your app, then reload the app and test it",
-              ],
-              next_commands: [
-                expectedPublicCliCommand(
-                  `deploy --dry-run --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
-                ),
-                expectedPublicCliCommand(
-                  `deploy --message '<what changed>' --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
-                ),
-              ],
-            },
-            warnings: [],
           });
         });
       });
@@ -836,36 +530,18 @@ describe("connection add", () => {
             STAFF.slug,
           ]);
         });
-
-        it("offers both on every step that offers either", async () => {
-          const app = await anAppServing(CUSTOM);
-
-          await app.enableCustomSso(STAFF, STAFF_CREDENTIALS);
-
-          expect(await app.providerListsOfferedOnceDeployed()).toEqual([[ACME.slug, STAFF.slug]]);
-        });
-
-        it("offers both on the conflict step too", async () => {
-          const app = await anAppServing(CUSTOM);
-
-          await app.enableCustomSso(STAFF, STAFF_CREDENTIALS);
-
-          expect(await app.stepsOfferingSsoOnceDeployed()).toContainEqual(
-            expect.objectContaining({
-              name: "sso-conflict",
-              sso_providers: [ACME.slug, STAFF.slug],
-            }),
-          );
-        });
       });
 
       describe("a custom connection beside Google", () => {
-        it("offers both on every step that offers either", async () => {
+        it("lists both among the published auth methods", async () => {
           const app = await anAppServing(CATALOG);
 
           await app.enableCustomSso(ACME, ACME_CREDENTIALS);
 
-          expect(await app.providerListsOfferedOnceDeployed()).toEqual([[GOOGLE, ACME.slug]]);
+          expect(await app.authMethodsOnceDeployed()).toHaveProperty("sso.providers", [
+            GOOGLE,
+            ACME.slug,
+          ]);
         });
 
         it("is not claimed by Google when it points at Google's issuer", async () => {
@@ -1064,7 +740,7 @@ describe("connection add", () => {
             code: "E_CONFLICT",
             message:
               ".zitadel/connections/acme-sso.json is already named acme-sso and connects to https://sso.acme.example, not https://sso.other.example",
-            hint: "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
+            hint: "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. Choose another slug for this connection, then move the schemas that name the old one to it.",
             details: {
               file: ".zitadel/connections/acme-sso.json",
               slug: "acme-sso",
@@ -1165,7 +841,7 @@ describe("connection add", () => {
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/acme-sso/callback",
-              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/connections/acme-sso.json"],
+              changed: [SCHEMA_FILE, ".zitadel/connections/acme-sso.json"],
               notices: [],
               client_id: { variable: "ACME_SSO_CLIENT_ID", published: "stored" },
               secret: { variable: "ACME_SSO_CLIENT_SECRET", published: "stored" },
@@ -1345,7 +1021,7 @@ describe("connection add", () => {
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/google/callback",
-              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/connections/google.json"],
+              changed: [SCHEMA_FILE, ".zitadel/connections/google.json"],
               notices: [],
               client_id: null,
               secret: null,

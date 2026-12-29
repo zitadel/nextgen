@@ -9,7 +9,7 @@ export interface ZitadelConfig {
   /** Proxy path for API requests (e.g. `"/__nextgen"`). Optional — defaults to `"/__nextgen"`. */
   proxyPath?: string;
 
-  /** Project ID passed to flow creation. */
+  /** Project ID named in every sign-in call. */
   projectId: string;
 
   /**
@@ -21,7 +21,7 @@ export interface ZitadelConfig {
 
   /**
    * The project's **publishable key** (ADR 036): an origin-scoped,
-   * browser-safe bearer sent on public-plane calls (flow operations and the
+   * browser-safe bearer sent on public-plane calls (the sign-in calls and the
    * body-delivered handoff exchange). Safe to ship in client bundles and
    * committed config by construction — never put a project secret
    * (`sk_proj_…`) here. Optional — omitted, requests carry no bearer and
@@ -39,7 +39,7 @@ export interface ZitadelProject {
   /** Proxy path for API requests. */
   readonly proxyPath: string;
 
-  /** Project ID passed to flow creation. */
+  /** Project ID named in every sign-in call. */
   readonly projectId: string;
 
   /** Full URL of the Zitadel auth backend. */

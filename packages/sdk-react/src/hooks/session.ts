@@ -24,7 +24,7 @@ import type { ZitadelSessionResult } from "./types.js";
  * the session again. Sign-out can refresh the UI in place: the sign-out handler of the stock
  * session card runs after the session cookie is cleared, so calling refresh there updates every
  * component. The stock login widget sets the session cookie only when post-sign-in-url is set,
- * after its flow-complete event, so a refresh inside the flow-complete handler reads the previous
+ * after its `zitadel-login-complete` event, so a refresh inside that handler reads the previous
  * state; read the session after the next page load instead.
  *
  * The project and proxy path come from `configureZitadel()`. Without a project id the snapshot is an

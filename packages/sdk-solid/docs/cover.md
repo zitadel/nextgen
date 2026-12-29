@@ -2,13 +2,13 @@
 
 Solid components for the Zitadel sign-in UI, for client-side Solid apps (Vite
 SPAs and similar). Each component wraps one of the Zitadel web components, so
-you get the full login flow, the signed-in session card and the sign-out
+you get the whole login, the signed-in session card and the sign-out
 button without building any of the screens yourself.
 
 ## Main components
 
-- {@link ZitadelLogin} renders the sign-in flow (`<zitadel-login>`). Use it on
-  your login page; it starts a flow for the given `purpose`, or resumes one.
+- {@link ZitadelLogin} renders the sign-in screens (`<zitadel-login>`). Use it on
+  your login page; it starts a sign-in or a sign-up, or resumes one.
 - {@link ZitadelLogout} renders the sign-out widget (`<zitadel-logout>`). Use it
   where a visitor ends their session.
 - {@link ZitadelSession} renders the "signed in as" card (`<zitadel-session>`)
@@ -39,20 +39,19 @@ Server-rendered markup contains the tag and its attributes only. The project
 coordinates are written as the `project-id` and `proxy-path` attributes (and
 `url` and `publishable-key` when the handle has them), so they are present before any script runs;
 an empty proxy path is written as `/`, because the widget treats an empty
-attribute as unset. `flowPurpose`, `accountName` and `teamId` are written as the
-`flow-purpose`, `account-name` and `team-id` attributes, and no attribute is written
-when one is unset. The `project` handle is also bound as a DOM property,
+attribute as unset. `purpose`, `steps`, `first`, `accountName` and `userSchema` are attributes too
+(`account-name` and `user-schema` in markup), and an unset one writes none. The `project` handle is also bound as a DOM property,
 which carries the publishable key and is what the element prefers once Solid
 hydrates, and its fields win over the discrete `projectId` and `proxyPath`
 props. The custom element definitions themselves exist only in the browser:
 importing the package registers them there, and the widget upgrades and starts
-its flow after hydration.
+after hydration.
 
 The widgets call the Zitadel API through a same-origin proxy path, `/__nextgen`
 by default. Your app's host or dev proxy must forward that path to the
-backend. Widget events (`zitadel-flow-complete`, `zitadel-signout` and the
+backend. Widget events (`zitadel-login-complete`, `zitadel-signout` and the
 others) reach your optional callbacks as the event `detail`; when a callback
-for `zitadel-flow-complete` or `zitadel-flow-redirect` returns a promise, the widget waits for it (up to two seconds) before it navigates. Nothing waits for an `onSignout` callback.
+for `zitadel-login-complete` or `zitadel-login-redirect` returns a promise, the widget waits for it (up to two seconds) before it navigates. Nothing waits for an `onSignout` callback.
 
 ## Edge runtimes
 
@@ -66,7 +65,7 @@ Vercel's `edge-runtime` VM, renders all three widgets and checks the locale
 data is intact. If your app renders on the server, mount the widget on the
 client after hydration, or pass `projectId` and `proxyPath` as strings so the
 attributes are in the markup, because a widget that starts before its
-configuration arrives shows an error instead of the flow.
+configuration arrives shows an error instead of the login.
 
 ## Where to go next
 

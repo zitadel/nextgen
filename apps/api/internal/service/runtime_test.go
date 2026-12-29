@@ -450,7 +450,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 }
 
 // Gate is what the steps of an attempt answer to, not only its opening. The
-// deployment's own origin opens a flow (Resolve above) but passes no Gate of
+// deployment's own origin opens a sign-in (Resolve above) but passes no Gate of
 // a project that lists its origins.
 func TestRuntimeResolver_Gate(t *testing.T) {
 	resolver, _ := newMockedRuntimeResolver(t)

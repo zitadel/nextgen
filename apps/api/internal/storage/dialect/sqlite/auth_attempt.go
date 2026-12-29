@@ -17,12 +17,12 @@ import (
 
 const (
 	authAttemptGetSelect = `SELECT aa.project_id, aa.id, aa.handoff_token, aa.handed_off_at, aa.session_id,` +
-		` aa.required_checks, aa.created_at, c.type, aa.time_to_live, aa.internal, aa.deployment_id, aa.release_id, aa.flow_id, aa.correlation_id,` +
+		` aa.required_checks, aa.created_at, c.type, aa.time_to_live, aa.internal, aa.deployment_id, aa.release_id, aa.correlation_id, aa.sign_in,` +
 		` c.id, c.last_challenged_at, c.last_verified_at, c.last_failed_at, c.failure_count, c.challenge_payload, c.factor_payload` +
 		` FROM auth_attempts aa` +
 		` LEFT JOIN checks c ON aa.project_id = c.project_id AND aa.id = c.auth_attempt_id`
 
-	createAuthAttemptStmt = `INSERT INTO auth_attempts (project_id, id, required_checks, time_to_live, session_id, created_at, internal, deployment_id, release_id, flow_id, correlation_id)
+	createAuthAttemptStmt = `INSERT INTO auth_attempts (project_id, id, required_checks, time_to_live, session_id, created_at, internal, deployment_id, release_id, correlation_id, sign_in)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	createAuthCheckStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_challenged_at, last_verified_at, challenge_payload, factor_payload, failure_count)
@@ -35,7 +35,10 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 		`SELECT auth_attempt_id FROM checks` +
 		` WHERE project_id = ?1 AND type = ?3 AND auth_attempt_id IS NOT NULL AND json_extract(factor_payload, '$.UserID') = ?2)`
 
-	handoffAuthAttemptStmt = `UPDATE auth_attempts SET handoff_token = ?, handed_off_at = ? WHERE project_id = ? AND id = ? AND handed_off_at IS NULL RETURNING handed_off_at`
+	deleteAuthAttemptsCreatedBeforeStmt = `DELETE FROM auth_attempts WHERE (project_id, id) IN (` +
+		`SELECT project_id, id FROM auth_attempts WHERE created_at < ? ORDER BY created_at LIMIT ?)`
+
+	handoffAuthAttemptStmt = `UPDATE auth_attempts SET handoff_token = ?, handed_off_at = ?, sign_in = ? WHERE project_id = ? AND id = ? AND handed_off_at IS NULL RETURNING handed_off_at`
 
 	setAuthAttemptChallengeStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_challenged_at, challenge_payload, failure_count, last_failed_at)` +
 		` VALUES (?, ?, ?, ?, ?, ?, 0, NULL) ON CONFLICT (project_id, auth_attempt_id, type)` +
@@ -124,6 +127,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 	markSSOCallbackCollisionStmt = `UPDATE checks SET factor_payload = ?` +
 		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ?`
 
+	setAuthAttemptSignInStmt = `UPDATE auth_attempts SET sign_in = ? WHERE project_id = ? AND id = ? AND sign_in IS NOT NULL`
+
 	authAttemptChallengeFailedStmt = `UPDATE checks SET last_failed_at = ?, failure_count = failure_count + 1` +
 		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ?` +
 		` RETURNING failure_count, last_failed_at`
@@ -163,6 +168,11 @@ func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, attempt *
 		sessionID = *attempt.SessionID
 	}
 
+	signIn, err := authattempt.MarshalSignIn(attempt.SignIn)
+	if err != nil {
+		return err
+	}
+
 	checkIDs := make([]string, len(attempt.Checks))
 	for i := range attempt.Checks {
 		if err := ensureManagedID(&checkIDs[i], domain.PrefixChallenge); err != nil {
@@ -174,7 +184,7 @@ func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, attempt *
 		if _, err := tx.Exec(ctx, createAuthAttemptStmt,
 			attempt.ProjectID, attempt.ID, string(req), ttlNanos, sessionID, now.UnixNano(), attempt.Internal,
 			authattempt.EmptyStringArg(attempt.DeploymentID), authattempt.EmptyStringArg(attempt.ReleaseID),
-			authattempt.EmptyStringArg(attempt.FlowID), authattempt.EmptyStringArg(attempt.CorrelationID),
+			authattempt.EmptyStringArg(attempt.CorrelationID), signIn,
 		); err != nil {
 			return fmt.Errorf("failed to create auth attempt: %w", wrapError(err))
 		}
@@ -293,8 +303,8 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) ([]v2sessi
 			timeToLiveNano     sql.NullInt64
 			deploymentIDVal    sql.NullString
 			releaseIDVal       sql.NullString
-			flowIDVal          sql.NullString
 			correlationIDVal   sql.NullString
+			signIn             []byte
 			checkID            sql.NullString
 			lastChallengedNano sql.NullInt64
 			verifiedAtNano     sql.NullInt64
@@ -308,7 +318,7 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) ([]v2sessi
 		if err := rows.Scan(
 			&attempt.ProjectID, &attemptID, &handoffToken, &handedOffAtNano, &sessionIDVal,
 			&requiredChecksJSON, &createdNano, &checkType, &timeToLiveNano, &internalInt,
-			&deploymentIDVal, &releaseIDVal, &flowIDVal, &correlationIDVal,
+			&deploymentIDVal, &releaseIDVal, &correlationIDVal, &signIn,
 			&checkID, &lastChallengedNano, &verifiedAtNano, &lastFailedAtNano, &failureCount,
 			&challengePayload, &factorPayload,
 		); err != nil {
@@ -323,12 +333,14 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) ([]v2sessi
 		if releaseIDVal.Valid {
 			attempt.ReleaseID = releaseIDVal.String
 		}
-		if flowIDVal.Valid {
-			attempt.FlowID = flowIDVal.String
-		}
 		if correlationIDVal.Valid {
 			attempt.CorrelationID = correlationIDVal.String
 		}
+		signInState, err := authattempt.UnmarshalSignIn(signIn)
+		if err != nil {
+			return nil, err
+		}
+		attempt.SignIn = signInState
 
 		if attempt.RequiredChecks == nil && requiredChecksJSON.Valid {
 			var reqInts []int64
@@ -422,15 +434,28 @@ func (as authAttemptStatements) DeleteUserAuthAttempts(ctx context.Context, proj
 	return wrapError(err)
 }
 
+// DeleteAuthAttemptsCreatedBefore implements [service.AuthAttemptStatements].
+func (as authAttemptStatements) DeleteAuthAttemptsCreatedBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	result, err := as.client.Exec(ctx, deleteAuthAttemptsCreatedBeforeStmt, before.UnixNano(), limit)
+	if err != nil {
+		return 0, wrapError(err)
+	}
+	return result.RowsAffected()
+}
+
 // HandoffAuthAttempt implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) HandoffAuthAttempt(ctx context.Context, attempt *domain.AuthAttempt) error {
 	if attempt.HandoffToken == nil {
 		return fmt.Errorf("failed to handoff auth attempt: handoff token is required")
 	}
+	signIn, err := authattempt.MarshalSignIn(attempt.SignIn)
+	if err != nil {
+		return err
+	}
 	now := time.Now().UTC()
 	var handedOffNano int64
-	err := as.client.QueryRow(ctx, handoffAuthAttemptStmt,
-		attempt.HandoffToken.TokenHash, now.UnixNano(), attempt.ProjectID, attempt.ID,
+	err = as.client.QueryRow(ctx, handoffAuthAttemptStmt,
+		attempt.HandoffToken.TokenHash, now.UnixNano(), signIn, attempt.ProjectID, attempt.ID,
 	).Scan(&handedOffNano)
 	if errors.Is(err, sql.ErrNoRows) {
 		return as.handoffRefused(ctx, attempt, fmt.Errorf("failed to handoff auth attempt: %w", wrapError(err)))
@@ -702,9 +727,9 @@ func (as authAttemptStatements) DeleteSSOCallback(ctx context.Context, projectID
 	return nil
 }
 
-func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID, userID string) error {
+func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID string, marker domain.SSOCallbackResult) error {
 	// The marker replaces the result: the provider's subject and claims go.
-	payload, err := authattempt.MarshalPayloadString(&domain.SSOCallbackResult{CollisionUserID: userID})
+	payload, err := authattempt.MarshalPayloadString(&marker)
 	if err != nil {
 		return fmt.Errorf("failed to marshal sso collision marker: %w", err)
 	}
@@ -715,6 +740,21 @@ func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, pr
 	}
 	if n == 0 {
 		return domain.ErrSSOStateInvalid()
+	}
+	return nil
+}
+
+func (as authAttemptStatements) SetAuthAttemptSignIn(ctx context.Context, projectID, authAttemptID string, signIn *domain.AttemptSignIn) error {
+	encoded, err := authattempt.MarshalSignIn(signIn)
+	if err != nil {
+		return err
+	}
+	n, err := execAffected(ctx, as.client, setAuthAttemptSignInStmt, encoded, projectID, authAttemptID)
+	if err != nil {
+		return fmt.Errorf("failed to set the sign-in of an auth attempt: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrAuthAttemptNotFound()
 	}
 	return nil
 }

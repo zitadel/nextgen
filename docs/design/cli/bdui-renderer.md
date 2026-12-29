@@ -12,7 +12,12 @@
 > the `lit/` placeholder spec reserves the integration shape for a future
 > standalone `@zitadel/ui-lit` renderer). What follows is the concept; shipped
 > deviations are noted inline.
-> **See also:** [CLI Plan](PLAN.md) · [Flow Engine](../flowengine/flow-engine.md) · [Flow Engine — Step Response Shape](../flowengine/flow-engine-nodes.md)
+> **Amended 2026-12-24:** the flow engine this concept renders is retired
+> ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)).
+> `<zitadel-login>` now asks the sign-in calls what can happen next and draws the
+> step itself. The server no longer sends screens, and the Liquid template still
+> decides the layout. The `/flows` requests and step payloads below are history.
+> **See also:** [CLI Plan](PLAN.md) · [Templates](../branding/templates.md)
 
 ## Problem
 
@@ -27,9 +32,9 @@ export default function LoginPage() {
 }
 ```
 
-This framing is wrong in two ways, and reading the [flow engine](../flowengine/flow-engine.md) makes it clear why:
+This framing is wrong in two ways, and reading the flow engine makes it clear why:
 
-1. **There is no "login component" that owns its own logic.** The flow engine produces [BDUI](../flowengine/flow-engine.md) — server-driven step trees. The frontend's only job is to render what the server sends, collect input, and post it back. A component that hardcodes "email → password → submit" is a lie; the server decides.
+1. **There is no "login component" that owns its own logic.** The flow engine produces BDUI — server-driven step trees. The frontend's only job is to render what the server sends, collect input, and post it back. A component that hardcodes "email → password → submit" is a lie; the server decides.
 2. **Lit isn't a framework. It's a renderer.** Lit ships web components. Web components work in React, Vue, Svelte, Angular, and vanilla HTML. The decision isn't "pick a framework"; it's "the renderer is a web component, and every framework adapter hosts it."
 
 Re-framing: **the CLI scaffolds framework-native routes; those routes mount a BDUI renderer; the target renderer is a web component.** React consumers use a temporary `ZitadelFlow` shim until the web component package ships.
@@ -58,7 +63,7 @@ Under the hood the component:
 7. On submit, collects field values from `<zl-field>` and gate proofs from `<zl-captcha>` / `<zl-passkey>`; POSTs `{ action, fields, gate_proofs?, sso_provider_id? }` to `/flows/{flow_id}/submit` — note `fields` (object), not `data`.
 8. Applies the response: next step, or redirect on completion.
 
-Step rendering is the whole job, but rendering is now **Liquid execution**, not array iteration. The capability contract is defined by [flow-engine-nodes.md](../flowengine/flow-engine-nodes.md); the renderer implements that contract and nothing else.
+Step rendering is the whole job, but rendering is now **Liquid execution**, not array iteration. The capability contract was defined by [flow-engine-nodes.md](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/flow-engine-nodes.md); the renderer implements that contract and nothing else.
 
 ## Why web components
 
@@ -179,7 +184,7 @@ Missing keys fall through to the raw key at render time — useful for debugging
 
 ## Template security
 
-The renderer consumes a tenant-editable Liquid template via `innerHTML`. Security is defense-in-depth; see [flow-engine/template-security.md](../flowengine/template-security.md) for the full model. CLI-side invariants enforced on `zitadel apply`:
+The renderer consumes a tenant-editable Liquid template via `innerHTML`. Security is defense-in-depth; see [template-security.md](../flowengine/template-security.md) for the full model. CLI-side invariants enforced on `zitadel apply`:
 
 | Check | Rule |
 |---|---|

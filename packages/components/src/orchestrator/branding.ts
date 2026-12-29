@@ -2,7 +2,7 @@
  * Client-side branding shape consumed by the orchestrator.
  *
  * The appearance blocks (`theme`, `typography`, `shape`) are wire fields: a
- * branding revision stores them and flow responses project them, so they are
+ * branding revision stores them and the sign-in answers carry them, so they are
  * re-exported from the generated model rather than redeclared. Aliasing keeps
  * the orchestrator's vocabulary (`BrandingPalette`, `BrandingShape`) without a
  * second definition that can drift from the revision it paints.
@@ -11,30 +11,30 @@
  * field.
  */
 import type {
-  CreateFlow201Branding,
-  CreateFlow201BrandingLayout,
-  CreateFlow201BrandingShape,
-  CreateFlow201BrandingTheme,
-  CreateFlow201BrandingThemeLight,
-  CreateFlow201BrandingThemeLightPalette,
-  CreateFlow201BrandingTypography,
+  CreateSignIn200Branding,
+  CreateSignIn200BrandingLayout,
+  CreateSignIn200BrandingShape,
+  CreateSignIn200BrandingTheme,
+  CreateSignIn200BrandingThemeLight,
+  CreateSignIn200BrandingThemeLightPalette,
+  CreateSignIn200BrandingTypography,
 } from "@zitadel/api/generated/model";
 
-export type FlowLayout = CreateFlow201BrandingLayout;
+export type LoginLayout = CreateSignIn200BrandingLayout;
 
-export type BrandingPalette = CreateFlow201BrandingThemeLightPalette;
+export type BrandingPalette = CreateSignIn200BrandingThemeLightPalette;
 
 /**
  * One complete surface. Light and dark carry the same fields and neither
  * inherits from the other, so the two sides share one type.
  */
-export type BrandingThemeSide = CreateFlow201BrandingThemeLight;
+export type BrandingThemeSide = CreateSignIn200BrandingThemeLight;
 
-export type BrandingTheme = CreateFlow201BrandingTheme;
+export type BrandingTheme = CreateSignIn200BrandingTheme;
 
-export type BrandingTypography = CreateFlow201BrandingTypography;
+export type BrandingTypography = CreateSignIn200BrandingTypography;
 
-export type BrandingShape = CreateFlow201BrandingShape;
+export type BrandingShape = CreateSignIn200BrandingShape;
 
 /** The published sides a revision offers, in the order the surface prefers them. */
 export type PublishedSides = readonly ResolvableSide[];
@@ -76,10 +76,10 @@ export function resolveLogoUrl(
  * Wire shape plus the embedding-owned attribution block.
  *
  * `attribution.show_zitadel` controls the "Secured with Zitadel" mark in
- * the orchestrator footer. The wire contract has no such field, so a flow
+ * the orchestrator footer. The wire contract has no such field, so a sign-in
  * response never carries it and the mark always renders.
  */
-export type Branding = CreateFlow201Branding & {
+export type Branding = CreateSignIn200Branding & {
   attribution?: BrandingAttribution;
 };
 

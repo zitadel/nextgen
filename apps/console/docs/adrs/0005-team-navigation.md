@@ -36,14 +36,17 @@ Which model fits depends on what a team owns. On the API today:
 | Team settings (name) | `GET/PATCH/DELETE /teams/{team_id}` | yes |
 | Members | `POST /users/query` filtered on `team_id` | yes, via membership |
 | Access | `/role_assignments` filtered on the team; team-scoped role assignments | yes |
-| Login flows | `/flow_definitions` with `audience.team_ids` (app > team > project) | override, implemented |
 | Branding | `/branding`, latest revision per project | no; the team audience is future work in root ADR 040 |
 | IdPs | `/idps`, no audience | no |
 | Operation policies | root ADR 066, Draft; the audience is #1264 | no |
 | Domains | none | not modelled |
 
-The only configuration a team can override is a login flow, and the console
-has no screen for flow definitions yet.
+A team can override no configuration today.
+
+> **Amendment (2026-12-24):** the one override this table listed was a login flow
+> for a team. Stored login flows are retired
+> ([root ADR 104 §10](../../../../docs/adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)),
+> and the "Login flows" page named below with them.
 
 ## Decision
 

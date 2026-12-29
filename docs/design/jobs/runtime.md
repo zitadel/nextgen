@@ -130,6 +130,10 @@ The same run then deletes authorization requests and refresh grants a day after
 they expired, in the same batches and without an event. Delegations stay: they
 record who gave which app access.
 
+The same run then deletes auth attempts created more than an hour ago, finished
+or not, with their checks and in the same batches. They expire after 15 minutes
+and leave no event.
+
 **Local check:** short TTL exchange (or insert already-expired row) → wait →
 `RunDueOnce` → session gone + event present.
 

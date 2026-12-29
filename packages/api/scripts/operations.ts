@@ -30,7 +30,6 @@ type Operation = {
   "x-zitadel-read-only"?: unknown;
   "x-zitadel-plane"?: unknown;
   "x-zitadel-returns-secret"?: unknown;
-  "x-zitadel-cookie"?: unknown;
   "x-zitadel-self"?: unknown;
   "x-zitadel-platform-of"?: unknown;
 };
@@ -73,7 +72,7 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
     tag: operation.tags?.[0] ?? "",
     // The spec declares no document-wide requirement: every operation says how
     // it is authenticated, and one that says nothing needs nothing.
-    auth: authentication(operation.security ?? [], operation["x-zitadel-self"] === true),
+    auth: authentication(operation),
     parameters,
     body: body ? (body.required === true ? "required" : "optional") : null,
     paging: paging(
@@ -88,30 +87,11 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
     readOnly: method === "get" || operation["x-zitadel-read-only"] === true,
     plane: plane(operation),
     returnsSecret: operation["x-zitadel-returns-secret"] === true,
-    cookie: cookie(parameters, operation),
     platformOf:
       typeof operation["x-zitadel-platform-of"] === "string"
         ? operation["x-zitadel-platform-of"]
         : null,
   };
-}
-
-/**
- * The cookie only a browser carries that an operation reads: a cookie
- * parameter, or one whose name depends on the request and so is no parameter
- * (`x-zitadel-cookie`, such as `_zflow_{flow_id}`).
- */
-function cookie(
-  parameters: readonly { name: string; in: string }[],
-  operation: Operation,
-): string | null {
-  const named = operation["x-zitadel-cookie"];
-  if (named !== undefined && typeof named !== "string") {
-    throw new Error(
-      `${operation.operationId} sets x-zitadel-cookie to ${JSON.stringify(named)}; it names a cookie`,
-    );
-  }
-  return named ?? parameters.find((parameter) => parameter.in === "cookie")?.name ?? null;
 }
 
 /**
@@ -136,16 +116,24 @@ function plane(operation: Operation): "app" | null {
  * How an operation is authenticated, in the docs' vocabulary
  * (apps/docs/lib/sdk-sample.ts). A person's own operation (`x-zitadel-self`)
  * that takes a bearer takes a token issued for the person, never a project
- * secret, which is no person.
+ * secret, which is no person. A call a login page makes without a credential
+ * and its application's server with the project secret (`createSignIn`) is
+ * described as the server's: what reads this holds a secret and has no page.
  */
-function authentication(requirements: Record<string, unknown>[], self: boolean) {
-  if (requirements.length === 0 || requirements.some((item) => Object.keys(item).length === 0)) {
-    return "none";
+function authentication(operation: Operation) {
+  const requirements = operation.security ?? [];
+  const bearer = requirements.some((item) => "oauth2" in item);
+  const open =
+    requirements.length === 0 || requirements.some((item) => Object.keys(item).length === 0);
+  if (open) {
+    const servers =
+      operation["x-zitadel-plane"] === "app" && operation["x-zitadel-platform-of"] === undefined;
+    return bearer && servers ? "secret" : "none";
   }
-  if (!requirements.some((item) => "oauth2" in item)) {
+  if (!bearer) {
     return "session";
   }
-  return self ? "person" : "secret";
+  return operation["x-zitadel-self"] === true ? "person" : "secret";
 }
 
 /** The JSON schema of the first 2xx response, if it has one. */
@@ -355,11 +343,6 @@ export type ApiOperation = Readonly<{
    * signs a caller in (\`x-zitadel-returns-secret\`).
    */
   returnsSecret: boolean;
-  /**
-   * The cookie only a browser carries that it reads, a cookie parameter or
-   * one \`x-zitadel-cookie\` names, or \`null\` when it reads none.
-   */
-  cookie: string | null;
   /**
    * The project operation this is the platform's own of, the same request on
    * \`/platform\` (\`x-zitadel-platform-of\`): \`queryUsers\` for

@@ -46,9 +46,6 @@ func (h *Handler) ListEvents(ctx context.Context, params api.ListEventsParams) (
 	if v, ok := params.SessionID.Get(); ok {
 		req.SessionID = v
 	}
-	if v, ok := params.FlowID.Get(); ok {
-		req.FlowID = v
-	}
 	if v, ok := params.CorrelationID.Get(); ok {
 		req.CorrelationID = v
 	}

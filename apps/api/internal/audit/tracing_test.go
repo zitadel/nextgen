@@ -317,7 +317,7 @@ func TestJoinCorrelation_namesTheChainOnTheServerSpan(t *testing.T) {
 		middleware.WithRequestContextMiddleware(fixedRequestID{}, "", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 			JoinCorrelation(r.Context(), "chain_1")
 		})))
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/flows", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/sign_ins", nil))
 
 	spans := spanExporter.GetSpans()
 	require.Len(t, spans, 1)

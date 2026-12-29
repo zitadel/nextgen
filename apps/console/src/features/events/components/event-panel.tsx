@@ -16,9 +16,9 @@ import {
   around,
   eventFields,
   eventFilterValues,
-  type FlowSummary,
-  flowPlaces,
-  flowSummary,
+  type SignInSummary,
+  chainPlaces,
+  signInSummary,
   formatSpan,
   isFailure,
   type ProjectEvent,
@@ -116,8 +116,8 @@ function typing(target: EventTarget | null): boolean {
 
 /**
  * One event in the drawer: its type over its time and id, then what it was
- * about, the events it belongs with in the order they happened (its login
- * flow's, or else its request's), the values its envelope carries, where it
+ * about, the events it belongs with in the order they happened (its
+ * chain's, or else its request's), the values its envelope carries, where it
  * leads on to, and the event as the API returns it.
  *
  * The arrows in its header, and ↑ and ↓ (or k and j) anywhere but a field,
@@ -127,13 +127,13 @@ function typing(target: EventTarget | null): boolean {
 export function EventPanel({
   event,
   request,
-  flow,
+  chain,
 }: {
   event: ProjectEvent;
   /** Its request's events, oldest first, when it was made by one. */
   request?: EventTimeline;
-  /** Its login flow's events, oldest first, when it is part of one; drawn in place of the request's. */
-  flow?: EventTimeline;
+  /** Its chain's events, oldest first, when it is part of one; drawn in place of the request's. */
+  chain?: EventTimeline;
 }) {
   const { rows, search } = useContext(EventRowsContext);
   const navigate = useNavigate();
@@ -167,11 +167,12 @@ export function EventPanel({
 
   const fields = eventFields(event);
   const related = eventFilterValues(event);
-  // The flow told as one sign-in, as Vercel heads a trace with its outcome
+  // The chain told as one sign-in, as Vercel heads a trace with its outcome
   // and duration. Its events say all of it only when the drawer holds them all.
   const summary = useMemo(
-    () => (flow ? flowSummary(flow.items, { complete: !flow.more, now: new Date() }) : undefined),
-    [flow],
+    () =>
+      chain ? signInSummary(chain.items, { complete: !chain.more, now: new Date() }) : undefined,
+    [chain],
   );
 
   return (
@@ -226,15 +227,15 @@ export function EventPanel({
           </dd>
         </dl>
 
-        {flow && flow.items.length > 0 && event.flow_id ? (
+        {chain && chain.items.length > 0 && event.correlation_id ? (
           <Timeline
-            title={summary?.title ?? "This login flow"}
+            title={summary?.title ?? "This chain"}
             summary={summary}
-            timeline={flow}
+            timeline={chain}
             current={event.id}
             all={{
-              search: sharing("flow", event.flow_id),
-              label: "List all of this login flow’s events",
+              search: sharing("chain", event.correlation_id),
+              label: "List all of this chain’s events",
             }}
           />
         ) : (
@@ -332,14 +333,14 @@ function PanelSection({ title, children }: { title: string; children: ReactNode 
 
 /**
  * The events the open one belongs with, oldest first, and a way to the rest
- * when the drawer does not hold them all. A login flow is headed by what it
+ * when the drawer does not hold them all. A sign-in is headed by what it
  * came to: whose account, when it started and how long it took.
  *
- * In a login flow each step says how long after the first it happened, and a
+ * In a sign-in each step says how long after the first it happened, and a
  * dot on a track places it in the whole, as a trace's waterfall does: a
  * sign-up through an identity provider spends most of its time at the
  * provider, and the gap shows it. The events of one request share its offset
- * (`flowPlaces`). A request's own events keep their clock time.
+ * (`chainPlaces`). A request's own events keep their clock time.
  */
 function Timeline({
   title,
@@ -349,7 +350,7 @@ function Timeline({
   all,
 }: {
   title: string;
-  summary?: FlowSummary;
+  summary?: SignInSummary;
   timeline: EventTimeline;
   /** The open event's id. */
   current: string;
@@ -357,7 +358,7 @@ function Timeline({
   all?: { search: EventsSearch; label: string };
 }) {
   const names = useNamesOf(summary?.userId ? [summary.userId] : []);
-  const { offsets, spanMs } = useMemo(() => flowPlaces(timeline.items), [timeline.items]);
+  const { offsets, spanMs } = useMemo(() => chainPlaces(timeline.items), [timeline.items]);
   return (
     <PanelSection title={title}>
       {summary && (
@@ -424,7 +425,7 @@ function TimelineStep({
   event: ProjectEvent;
   current: boolean;
   /**
-   * In a login flow: milliseconds after its first event, and where it falls
+   * In a sign-in: milliseconds after its first event, and where it falls
    * between the first and the last, from 0 to 1. Without it the step shows
    * its clock time and no track.
    */

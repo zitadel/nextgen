@@ -8,6 +8,14 @@
 > **Decisions:** [ADR 102](../../adrs/102-team-connections.md). This page
 > explains the model and the reasons. The ADR holds the rules. If the two
 > disagree, the ADR is right.
+>
+> **Amended 2026-12-24:** stored login flows are retired
+> ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)).
+> There is no step to switch on and no `hint.team_id` any more. The switch in
+> the user schema stays, and the app has to name the Team when it starts a
+> sign-in ([ADR 102, amendment](../../adrs/102-team-connections.md#amendment-2026-12-24-no-stored-flows)).
+> Read "flow" below as one sign-in or sign-up. The table of today's code at the
+> end describes the server before that change.
 
 A developer builds an app with Zitadel and sells it to companies. Each
 company wants its employees to sign in with their work account. Team
@@ -374,7 +382,7 @@ click. This is why `deploy` warns about such a step.
 The hint comes from the app's page. Anybody can send any Team id. So the hint
 only chooses what the page shows. It proves nothing about the person, and it
 gives nobody access. The
-[flow engine guide](../flowengine/flow-engine-guide.md) says the same about
+[flow engine guide](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/flow-engine-guide.md) says the same about
 all audience hints: they are routing suggestions, not a security boundary.
 
 Two things decide what a person can reach. The first is the provider: only

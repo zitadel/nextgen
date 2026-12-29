@@ -6,22 +6,17 @@ import {
   ConfigError,
   ConflictError,
   Connection,
-  isJsonObject,
-  type JsonObject,
   NoSignInLeftError,
   NotFoundError,
   UserSchema,
 } from "@/lib/zitadel";
-import { listAt } from "@/lib/zitadel/utils/json";
 import {
   aConfig,
   aFile,
   aGoogleConnection,
-  aLoginFlow,
   anOidcConnection,
   authMethods,
   aUserSchema,
-  type ConfigDocuments,
   type ConnectionOverrides,
 } from "@tests/helpers/config";
 import {
@@ -30,8 +25,6 @@ import {
   anAcmeSsoProvider,
   CUSTOMERS_PROJECT,
   CUSTOMERS_SCHEMA,
-  onlyFlowOf,
-  withStepChanged,
 } from "@tests/helpers/connections";
 import { clientId, issuer } from "@tests/helpers/idp-values";
 import { thrownBy } from "@tests/helpers/thrown-value";
@@ -45,11 +38,6 @@ const IDPS = ".zitadel/connections";
  * The file of the `customers` schema.
  */
 const SCHEMA_FILE = ".zitadel/schemas/customers.json";
-
-/**
- * The file of the login flow run against the `customers` schema.
- */
-const FLOW_FILE = ".zitadel/flows/customers-login.json";
 
 /**
  * The file a Google connection is written to.
@@ -96,35 +84,6 @@ const GOOGLE_ON_FILE = aGoogleConnection(ON_FILE);
 const WITH_GOOGLE = aConfig(CUSTOMERS_PROJECT).connections.enable(CUSTOMERS_SCHEMA, GOOGLE).after;
 
 /**
- * A step changed by hand.
- */
-const HAND_EDIT = { title: "Hand-written" };
-
-/**
- * The `customers` login flow with Google enabled and its identifier step's
- * provider sign-in routed through an `mfa` step, as a developer who wants a
- * second factor after every provider return would write it.
- */
-const WITH_MFA_AFTER_SSO: JsonObject = (() => {
-  const flow = onlyFlowOf(WITH_GOOGLE);
-  const identifier = listAt(flow, "steps").find((step) => {
-    return isJsonObject(step) && step.name === "identifier";
-  });
-  const transitions =
-    isJsonObject(identifier) && isJsonObject(identifier.transitions) ? identifier.transitions : {};
-  const routed = withStepChanged(flow, "identifier", {
-    transitions: { ...transitions, sso_authenticated: { target: "mfa" } },
-  });
-  const mfa = {
-    name: "mfa",
-    fields: [],
-    actions: [{ name: "submit", kind: "submit", primary: true, text_key: "mfa.action.submit" }],
-    transitions: { submit: { target: "done" } },
-  };
-  return { ...routed, steps: [...listAt(routed, "steps"), mfa] };
-})();
-
-/**
  * A connection of the developer's own, `okta`, whose client secret is the
  * `${{ GOOGLE_CLIENT_SECRET }}` variable the catalog Google connection derives.
  */
@@ -166,18 +125,6 @@ describe("Connections.enable", () => {
       expect(change.after.schemas.get(SCHEMA_FILE)?.providers).toEqual(["google"]);
     });
 
-    it("offers the provider on every flow that runs against the schema", () => {
-      const config = aConfig(CUSTOMERS_PROJECT);
-
-      const change = config.connections.enable(CUSTOMERS_SCHEMA, GOOGLE);
-
-      expect(
-        change.after.flows.all.map((flow) => {
-          return flow.offers("google");
-        }),
-      ).toEqual([true]);
-    });
-
     it("says nothing more for a catalog connection that maps the schema", () => {
       const config = aConfig(CUSTOMERS_PROJECT);
 
@@ -188,7 +135,7 @@ describe("Connections.enable", () => {
   });
 
   describe("when the project already has the connection", () => {
-    it("reuses it, changing only the schema and the flow", () => {
+    it("reuses it, changing only the schema", () => {
       const config = aConfig({
         ...CUSTOMERS_PROJECT,
         connections: { "google.json": GOOGLE_ON_FILE },
@@ -196,7 +143,7 @@ describe("Connections.enable", () => {
 
       const change = config.connections.enable(CUSTOMERS_SCHEMA, GOOGLE);
 
-      expect(change.changedPaths).toEqual([SCHEMA_FILE, FLOW_FILE]);
+      expect(change.changedPaths).toEqual([SCHEMA_FILE]);
     });
 
     it("is about the connection it reuses, which it does not create", () => {
@@ -302,19 +249,6 @@ describe("Connections.enable", () => {
     });
   });
 
-  describe("when no login flow runs against the schema", () => {
-    it("refuses the schema", () => {
-      const config = aConfig({ schemas: CUSTOMERS_PROJECT.schemas });
-
-      const error = thrownBy(() => {
-        return config.connections.enable(CUSTOMERS_SCHEMA, GOOGLE);
-      });
-
-      expect(error).toBeInstanceOf(NotFoundError);
-      expect(error).toMatchObject({ message: "No login flow runs against customers" });
-    });
-  });
-
   describe("with a catalog connection the schema gives nothing to map", () => {
     it("warns that the connection fills no user", () => {
       const config = aConfig(CUSTOMERS_PROJECT);
@@ -347,68 +281,6 @@ describe("Connections.enable", () => {
       const change = config.connections.enable(CUSTOMERS_SCHEMA, ACME_SSO);
 
       expect(change.notices).toEqual([]);
-    });
-  });
-
-  describe("with a step edited by hand", () => {
-    it.each([
-      [
-        "password",
-        withStepChanged(aLoginFlow({ userSchema: "customers" }), "password", HAND_EDIT),
-        "Add google to its sso_providers, and route sso_authenticated to done, sso_user_not_found to register-sso and user_already_exists to sso-conflict.",
-      ],
-      [
-        "sso-conflict",
-        withStepChanged(onlyFlowOf(WITH_GOOGLE), "sso-conflict", HAND_EDIT),
-        "Add google to its sso_providers.",
-      ],
-      [
-        "register-sso",
-        withStepChanged(onlyFlowOf(WITH_GOOGLE), "register-sso", HAND_EDIT),
-        "Update it yourself.",
-      ],
-    ])("leaves the %s step alone and says what to do with it", (step, flow, todo) => {
-      const config = aConfig({
-        ...CUSTOMERS_PROJECT,
-        flows: { "customers-login.json": flow },
-      });
-
-      const change = config.connections.enable(CUSTOMERS_SCHEMA, GOOGLE);
-
-      expect(change.notices).toContainEqual({
-        severity: "warning",
-        message: `${FLOW_FILE} steps.${step} has been edited by hand, so it was left alone. ${todo}`,
-      });
-    });
-  });
-  describe("with a provider route of the developer's own", () => {
-    it("says the step offers the provider and kept its own routes", () => {
-      const config = aConfig({
-        ...CUSTOMERS_PROJECT,
-        flows: { "customers-login.json": WITH_MFA_AFTER_SSO },
-      });
-
-      const change = config.connections.enable(CUSTOMERS_SCHEMA, ACME_SSO);
-
-      expect(change.notices).toContainEqual({
-        severity: "info",
-        message: `${FLOW_FILE} steps.identifier offers acme-sso; its own routes for sso_authenticated were kept, so a sign-in with acme-sso follows them.`,
-      });
-    });
-
-    it("does not say the step was left alone", () => {
-      const config = aConfig({
-        ...CUSTOMERS_PROJECT,
-        flows: { "customers-login.json": WITH_MFA_AFTER_SSO },
-      });
-
-      const change = config.connections.enable(CUSTOMERS_SCHEMA, ACME_SSO);
-
-      expect(change.notices).not.toContainEqual(
-        expect.objectContaining({
-          message: expect.stringContaining("steps.identifier has been edited by hand"),
-        }),
-      );
     });
   });
 });
@@ -567,38 +439,6 @@ describe("Connections.summarize", () => {
   });
 });
 
-describe("Connections.enable for a preview", () => {
-  it("says a region edited by hand would be left alone", () => {
-    const config = aConfig({
-      ...CUSTOMERS_PROJECT,
-      flows: {
-        "customers-login.json": withStepChanged(onlyFlowOf(WITH_GOOGLE), "register-sso", HAND_EDIT),
-      },
-    });
-
-    const change = config.connections.enable(CUSTOMERS_SCHEMA, GOOGLE, { dryRun: true });
-
-    expect(change.notices).toContainEqual({
-      severity: "warning",
-      message: `${FLOW_FILE} steps.register-sso has been edited by hand, so it would be left alone. Update it yourself.`,
-    });
-  });
-
-  it("says a step would keep its own provider routes", () => {
-    const config = aConfig({
-      ...CUSTOMERS_PROJECT,
-      flows: { "customers-login.json": WITH_MFA_AFTER_SSO },
-    });
-
-    const change = config.connections.enable(CUSTOMERS_SCHEMA, ACME_SSO, { dryRun: true });
-
-    expect(change.notices).toContainEqual({
-      severity: "info",
-      message: `${FLOW_FILE} steps.identifier would offer acme-sso; its own routes for sso_authenticated would be kept, so a sign-in with acme-sso follows them.`,
-    });
-  });
-});
-
 describe("Connections.findUnused", () => {
   describe("when nothing offers the provider any more", () => {
     it("is the connection, with the variables only it reads", () => {
@@ -647,7 +487,7 @@ describe("Connections.findUnused", () => {
     });
   });
 
-  describe("when a schema or flow still offers the provider", () => {
+  describe("when a schema still offers the provider", () => {
     it("is nothing", () => {
       const unused = WITH_GOOGLE.connections.findUnused("google");
 
@@ -667,8 +507,8 @@ describe("Connections.findUnused", () => {
 });
 
 describe("Connections.disable", () => {
-  describe("when the schema and its flow offer the provider", () => {
-    it("takes the provider out of the schema and every flow that offers it", () => {
+  describe("when the schema offers the provider", () => {
+    it("takes the provider out of the schema", () => {
       const schema = WITH_GOOGLE.schemas.resolve();
 
       const change = WITH_GOOGLE.connections.disable(schema, "google");
@@ -687,17 +527,6 @@ describe("Connections.disable", () => {
       expect(change.after.connections.find("google")?.path).toBe(GOOGLE_FILE);
     });
 
-    it("says the steps the provider's sign-in used stay for the next provider", () => {
-      const schema = WITH_GOOGLE.schemas.resolve();
-
-      const change = WITH_GOOGLE.connections.disable(schema, "google");
-
-      expect(change.notices).toContainEqual({
-        severity: "info",
-        message: `The steps register-sso and sso-conflict stay in ${FLOW_FILE} for the next provider you add.`,
-      });
-    });
-
     it("says the connection and its variables stay, so enabling it again asks for nothing", () => {
       const schema = WITH_GOOGLE.schemas.resolve();
 
@@ -710,102 +539,6 @@ describe("Connections.disable", () => {
           "Deploys publish the connection until you delete the file; the server keeps it either way, " +
           "as deleting a connection is not supported yet.",
       });
-    });
-  });
-
-  describe("when no generated step stays behind", () => {
-    const STEPS_STAY = "for the next provider you add.";
-
-    /**
-     * The messages the disabling of `google` gives.
-     *
-     * @param config - The project to disable it in.
-     * @returns The messages, in order.
-     */
-    function messagesOfDisabling(config: ReturnType<typeof aConfig>): readonly string[] {
-      const change = config.connections.disable(config.schemas.resolve(), "google");
-      return change.notices.map((notice) => {
-        return notice.message;
-      });
-    }
-
-    /**
-     * The `customers` project with Google enabled, but for its flow.
-     *
-     * @param flow - The flow to hold in place of the one enabling wrote.
-     * @returns The documents.
-     */
-    function withGoogleAnd(flow: JsonObject): ConfigDocuments {
-      return {
-        schemas: { "customers.json": WITH_GOOGLE.schemas.resolve().body },
-        flows: { "customers-login.json": flow },
-        connections: { "google.json": WITH_GOOGLE.connections.all[0]?.body ?? {} },
-      };
-    }
-
-    it("says nothing about steps while a flow still offers another provider", () => {
-      const both = WITH_GOOGLE.connections.enable(WITH_GOOGLE.schemas.resolve(), ACME_SSO).after;
-
-      const messages = messagesOfDisabling(both);
-
-      expect(
-        messages.filter((message) => {
-          return message.endsWith(STEPS_STAY);
-        }),
-      ).toEqual([]);
-    });
-
-    it("says nothing about steps a flow does not carry", () => {
-      const generated = ["register-sso", "sso-conflict"];
-      const flow = onlyFlowOf(WITH_GOOGLE);
-      const steps = listAt(flow, "steps")
-        .filter((step) => {
-          return !(isJsonObject(step) && generated.includes(String(step.name)));
-        })
-        .map((step) => {
-          if (!isJsonObject(step) || !isJsonObject(step.transitions)) {
-            return step;
-          }
-          const transitions = Object.entries(step.transitions).filter((entry) => {
-            return !(isJsonObject(entry[1]) && generated.includes(String(entry[1].target)));
-          });
-          return { ...step, transitions: Object.fromEntries(transitions) };
-        });
-      const config = aConfig({
-        ...withGoogleAnd({ ...flow, steps }),
-      });
-
-      const messages = messagesOfDisabling(config);
-
-      expect(
-        messages.filter((message) => {
-          return message.endsWith(STEPS_STAY);
-        }),
-      ).toEqual([]);
-    });
-
-    it("says nothing about steps in a flow the change leaves as it was", () => {
-      const flow = onlyFlowOf(WITH_GOOGLE);
-      const steps = listAt(flow, "steps").map((step) => {
-        if (!isJsonObject(step)) {
-          return step;
-        }
-        const kept = Object.entries(step).filter((entry) => {
-          return entry[0] !== "sso_providers";
-        });
-        return Object.fromEntries(kept);
-      });
-      const config = aConfig({
-        ...withGoogleAnd({ ...flow, steps }),
-      });
-
-      const messages = messagesOfDisabling(config);
-
-      expect(
-        messages.filter((message) => {
-          return message.endsWith(STEPS_STAY);
-        }),
-      ).toEqual([]);
     });
   });
 

@@ -184,8 +184,8 @@ const checks = {
     return listOperations(spec).flatMap(({ op, resource, body }) => {
       const field = deref(spec, body?.properties?.sorting)?.properties?.field;
       if (!field) return [];
-      // Component names are kebab-case file names: `flow_definitions` sorts by
-      // `flow-definition-sort-field`.
+      // Component names are kebab-case file names: `role_assignments` sorts by
+      // `role-assignment-sort-field`.
       const wanted = `${singular(resource.replaceAll("_", "-"))}-sort-field`;
       const actual = refName(field);
       if (actual === wanted) return [];
@@ -243,8 +243,8 @@ test("compliant lists, singletons, actions and endpoints are left alone", async 
   // of the rest is a collection.
   assert.deepEqual([...collections(spec)].sort(), [
     "/categories",
-    "/flow_definitions",
     "/oauth_settings",
+    "/role_assignments",
     "/things",
     "/things/me/parts",
     "/things/revisions",
@@ -259,7 +259,7 @@ test("compliant lists, singletons, actions and endpoints are left alone", async 
       "listThingRevisions",
       "listThings",
       "queryCategories",
-      "queryFlowDefinitions",
+      "queryRoleAssignments",
       "queryThings",
     ],
   );

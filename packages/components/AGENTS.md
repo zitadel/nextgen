@@ -12,9 +12,15 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
   `theme.mode`, the variant's default (amended ADR 014 §5). Orchestrator CSS
   uses the semantic tokens, never a mode-specific colour.
 - Wire shapes come from `@zitadel/api/generated/model`, and the orchestrator
-  stores them as they are. Never add a shadow type that mirrors orval
-  (`FlowResponse`, `FlowStep`, …); if the wire shape is unusable, fix
-  `packages/api/orval.config.ts`.
+  stores them as they are. Never add a shadow type that mirrors orval; if the
+  wire shape is unusable, fix `packages/api/orval.config.ts`.
+- The server knows no screens: it answers what the person can do next.
+  `src/orchestrator/sign-in-driver.ts` alone turns an answer into a screen
+  (`LoginStep` in `step.ts`), and the element and the templates only render
+  steps. A new screen or a new action starts there, with its outline in
+  `sign-in-driver.spec.ts`.
+- An option of `<zitadel-login>` changes how the login looks, never what a
+  person has to prove: that is a setting of the project.
 - `src/orchestrator/branding.ts` aliases the generated branding model;
   `attribution` is its one client extension. A new appearance key goes into
   `apps/api/api/openapi/` first.
@@ -80,7 +86,7 @@ and the accessibility tree, not ARIA widgets hand-rolled in shadow DOM.
 
 ## Secrets and events
 
-The widget never broadcasts a password or one-time-code value through its own events: `zitadel-flow-input` is not dispatched for a field whose type is `password` or whose autocomplete is `current-password`, `new-password` or `one-time-code`, and the internal `zl-input`, `zl-change` and `zl-passkey-result` events are emitted `{ composed: false }` so they stay inside the widget. It does not, and cannot, hide the input from other scripts on the same page.
+The widget never broadcasts a password or one-time-code value through its own events: `zitadel-login-input` is not dispatched for a field whose type is `password` or whose autocomplete is `current-password`, `new-password` or `one-time-code`, and the internal `zl-input`, `zl-change` and `zl-passkey-result` events are emitted `{ composed: false }` so they stay inside the widget. It does not, and cannot, hide the input from other scripts on the same page.
 
 ## Tests
 
@@ -95,10 +101,10 @@ The widget never broadcasts a password or one-time-code value through its own ev
   form association and focus in `browser`, markup and ARIA in `unit`.
 - A new atom ships with a manifest entry, a unit spec, a browser spec if it
   takes input, and a spec that the sanitiser keeps it.
-- Mock the Flow API with `setupMockHandlers()` from `@zitadel/api-mock`, never
+- Mock the sign-in calls with `setupMockHandlers()` from `@zitadel/api-mock`, never
   hand-rolled handlers.
 - The sign-in handover (exchange, `Set-Cookie`, navigation) is covered by the
-  demo e2e lanes. After touching `maybeCompleteFlow` or `postSignInUrl`, run
+  demo e2e lanes. After touching `maybeCompleteSignIn` or `postSignInUrl`, run
   both: each exercises a different SDK middleware.
 - The demos load this package's `dist/`: in a manual loop, run
   `turbo run build --filter=@zitadel/components` after an orchestrator change.

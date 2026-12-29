@@ -12,7 +12,7 @@ building your own middleware or need the types without a framework wrapper.
 | Import | What it carries |
 | --- | --- |
 | `@zitadel/sdk-core` | The middleware, JWT, and runtime-resolution exports in one namespace. The `/types` widget contract is **not** re-exported from the root — import it from `@zitadel/sdk-core/types` |
-| `@zitadel/sdk-core/types` | The SPA widget contract (`ZitadelFlowStepDetail` and the other widget event/config/handler/props types the SPA SDKs re-export) |
+| `@zitadel/sdk-core/types` | The SPA widget contract (`ZitadelLoginStepDetail` and the other widget event/config/handler/props types the SPA SDKs re-export) |
 | `@zitadel/sdk-core/jwt` | `verifyJwt`, `decodeJwt`, `isJwtShaped`, `JWKS_TTL_MS` |
 | `@zitadel/sdk-core/session` | The browser's view of the session: `sessionStore()`, the shared, subscribable read of `GET /projects/{project_id}/sessions/me` that the SPA SDKs bind their hooks to, plus the `signIn()` and `signOut()` functions every SDK re-exports |
 | `@zitadel/sdk-core/zitadel` | Zitadel as a person signed in to it: `createZitadel()`, and `onSignup()` for [what happens when they sign up](#when-someone-signs-up) |
@@ -102,14 +102,60 @@ change, so both stay, and for the same field the later one does. After three
 tries it gives up with `dep.conflict`.
 
 `token` is an access token of an admin of the project, or the project secret. An
-access token needs the scopes `deployment.read`, `flow_definition.read`,
-`schema.read` and `policy.read`, and to change something `release.write`,
-`deployment.write` and the `write` scope of what changes: `schema.write` and
-`flow_definition.write` for fields, `policy.write` for the password.
+access token needs the scopes `deployment.read`, `schema.read` and `policy.read`,
+and to change something `release.write`, `deployment.write`, and `schema.write`
+for fields or `policy.write` for the password.
 
-The project needs a first `zitadel deploy`. When its configuration is kept as
+The project needs a first `zitadel deploy`, with one user schema. When its configuration is kept as
 files in `.zitadel/`, change the files instead: the next `zitadel deploy` puts
 back what they say.
+
+## Your own login page
+
+[`<ZitadelLogin/>`](../components) is a finished login for your app. To draw the
+page yourself, call `signIn` on your server with what the person typed. It
+checks the password and the project's rules, and answers with a session or with
+what is still missing.
+
+```ts
+import { createZitadel } from "@zitadel/sdk-core/zitadel";
+
+const zitadel = createZitadel({ url: "https://zitadel.example.com", token: projectSecret });
+const project = { id: "proj_123" };
+const origin = "https://shop.example.com"; // where your login page runs
+
+const result = await zitadel.signIn(project, { origin, identifier: email, password });
+if (result.done) {
+  setSessionCookie(result.sessionToken); // HttpOnly, Secure
+}
+```
+
+`done` is `false` when the project asks for more, such as a second factor. Then
+`actions` lists what the person can do, and any one of them is enough. Send the
+answer with the `attempt` of the last result, until `done` is `true`:
+
+```ts
+const next = await zitadel.signIn(project, { origin, attempt: result.attempt, passkey });
+```
+
+| `type` of an action | What your page does |
+| --- | --- |
+| `password` | Asks for the identifier and the password |
+| `passkey` | Asks for a passkey: `navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })` |
+| `passkey_register` | Sets up a new passkey: `navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })` |
+
+`passkey` in your call is what the browser returned, as `credential.toJSON()`.
+To sign in with a passkey alone, start with `signIn(project, { origin })`: the
+`passkey` action has the `options`. Passkeys work on `localhost` and over HTTPS.
+
+A refused call rejects with an error whose `code` says why. A wrong password and
+an unknown person are both `sign_in.refused`, so your page can't tell strangers
+who has an account. Keep `attempt` on your server or in an `HttpOnly` cookie.
+
+`origin` has to be one of the project's origins. The project secret stays on your
+server. The project needs a first `zitadel deploy`. For providers such as Google,
+use `<ZitadelLogin/>` or the
+[sign-in calls](https://zitadel.com/docs/reference/api/sign-in).
 
 ## How JWT verification works
 

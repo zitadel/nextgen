@@ -3,11 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   defaultHumanUserSchemaUrl,
-  SETUP_PRESETS,
   SETUP_USE_CASES,
   getDefaultHumanUserSchema,
   getDefaultHumanUserSchemaBody,
-  getDefaultLoginFlow,
 } from "./defaults";
 
 describe("default config rendering", () => {
@@ -17,11 +15,8 @@ describe("default config rendering", () => {
     );
   });
 
-  it("substitutes the builtin base and names the schema by objectType in the flow", () => {
+  it("substitutes the builtin base", () => {
     const schema = getDefaultHumanUserSchema({
-      builtinSchemaBase: "https://example.test/api/schemas/",
-    });
-    const flow = getDefaultLoginFlow({
       builtinSchemaBase: "https://example.test/api/schemas/",
     });
 
@@ -31,7 +26,6 @@ describe("default config rendering", () => {
       $id: "https://example.test/api/schemas/default-human-user.json",
       objectType: "human-user",
     });
-    expect(flow.user_schema).toBe("human-user");
   });
 
   it("leaves the template's $id out of the schema's create body", () => {
@@ -47,10 +41,10 @@ describe("default config rendering", () => {
     expect(getDefaultHumanUserSchemaBody()).toEqual(template);
   });
 
-  it.each(SETUP_PRESETS.flatMap((preset) => SETUP_USE_CASES.map((useCase) => [preset, useCase])))(
-    "renders the %s %s schema as a user schema document the create body takes",
-    (preset, useCase) => {
-      const schema = getDefaultHumanUserSchema({ preset, useCase });
+  it.each([...SETUP_USE_CASES])(
+    "renders the %s schema as a user schema document the create body takes",
+    (useCase) => {
+      const schema = getDefaultHumanUserSchema({ useCase });
 
       expect(PublishSchemaBody.safeParse(schema).success).toBe(true);
       expect(schema).toMatchObject({ kind: "user-schema", $id: expect.any(String) });

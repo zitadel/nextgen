@@ -20,8 +20,8 @@ import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
 import { PRIMARY_ORIGIN } from "@tests/helpers/records";
 
-/** The object type of the schema the scaffolded login flow serves, read from the scaffold's own default. */
-const SERVED_OBJECT_TYPE = String(getDefaultHumanUserSchema().objectType);
+/** The object type of the scaffolded user schema, read from the scaffold's own default. */
+const SCAFFOLDED_OBJECT_TYPE = String(getDefaultHumanUserSchema().objectType);
 
 /** The part of a request to store an origin these handlers read: its kind. */
 const OriginRequest = z.object({
@@ -65,20 +65,17 @@ interface Captured<T> {
  * HTTP it takes to arrange that stays in here.
  */
 export interface PlatformMock {
-  /** Holds a user of the login flow's schema that carries no email, the identifier the scaffold signs in with. */
-  holdsAUserWithoutAnEmail(): void;
+  /** Holds a user of the scaffolded schema whose only way in is a passkey. */
+  holdsAUserWithOnlyAPasskey(): void;
 
-  /** Holds a deactivated user of the login flow's schema that carries no email. */
-  holdsADeactivatedUserWithoutAnEmail(): void;
+  /** Holds a deactivated user of the scaffolded schema whose only way in is a passkey. */
+  holdsADeactivatedUserWithOnlyAPasskey(): void;
 
-  /** Holds a user of the login flow's schema that carries an email. */
-  holdsAUserWithAnEmail(): void;
+  /** Holds a user of the scaffolded schema who has a passkey and a password. */
+  holdsAUserWithAPasskeyAndAPassword(): void;
 
-  /** Holds a user with a linked sign-in provider on a schema no flow serves. */
-  holdsASsoUserOnAnotherSchema(): void;
-
-  /** Holds a user on a schema no flow serves whose provider links cannot be read. */
-  holdsAUserWhoseLinksCannotBeRead(): void;
+  /** Holds a user of the scaffolded schema whose passkeys cannot be read. */
+  holdsAUserWhosePasskeysCannotBeRead(): void;
 
   /** Makes the project's users unreadable while everything else answers. */
   cannotQueryUsers(): void;
@@ -89,13 +86,6 @@ export interface PlatformMock {
    * `details.resources`.
    */
   rejectsASchema(): void;
-
-  /**
-   * Refuses every release build as a server does a bundle whose flow fails
-   * against its schema: `rel.invalid`, with the reason under the resource's
-   * own `details`.
-   */
-  rejectsAFlow(): void;
 
   /**
    * Answers as a server from before the sign-up policy: an evaluation of one,
@@ -374,7 +364,17 @@ export function usePlatformMock(): PlatformMock {
     resetPlatformStore();
   });
 
-  const holdUsers = (matching: Record<string, unknown>[], elsewhere: Record<string, unknown>[]) => {
+  /** Holds one user of the scaffolded schema, with what a read of their credentials answers. */
+  const holdAUser = ({
+    status = "active",
+    password = false,
+    passkeys = () =>
+      HttpResponse.json({ passkeys: [{ id: "pk_1", created_at: "2026-01-01T00:00:00Z" }] }),
+  }: {
+    readonly status?: "active" | "deactivated";
+    readonly password?: boolean;
+    readonly passkeys?: () => Response;
+  } = {}) => {
     server.use(
       http.post("*/projects/:project_id/users/query", async ({ request }) => {
         // Held to the API's own request schema, as the real server holds it, so a
@@ -386,25 +386,21 @@ export function usePlatformMock(): PlatformMock {
             { status: 400 },
           );
         }
-        const { filter = [] } = query.data;
-        const status = filter.find((entry) => entry.field === "status")?.value;
-        const alive = (users: Record<string, unknown>[]) =>
-          users.filter((user) => status === undefined || (user.status ?? "active") === status);
-        const equals = filter.find(
-          (entry) => entry.field === "schema_object_type" && entry.operation === "equals",
-        );
-        if (equals !== undefined) {
-          return HttpResponse.json({
-            users: equals.value === SERVED_OBJECT_TYPE ? alive(matching) : [],
-          });
-        }
-        const excluded = filter
-          .filter((entry) => entry.operation === "not_equals")
-          .map((entry) => entry.value);
+        const held: Record<string, unknown> = {
+          schema_object_type: SCAFFOLDED_OBJECT_TYPE,
+          status,
+        };
+        const matches = (query.data.filter ?? []).every((entry) => {
+          return held[entry.field] === entry.value;
+        });
         return HttpResponse.json({
-          users: excluded.includes(SERVED_OBJECT_TYPE) ? alive(elsewhere) : [],
+          users: matches ? [{ id: "user_1", schema: "sch_1", status, attributes: {} }] : [],
         });
       }),
+      http.get("*/projects/:project_id/users/:user_id/passkeys", passkeys),
+      http.get("*/projects/:project_id/users/:user_id/password", () =>
+        HttpResponse.json(password ? { set_at: "2026-01-01T00:00:00Z" } : {}),
+      ),
     );
   };
 
@@ -420,41 +416,22 @@ export function usePlatformMock(): PlatformMock {
   };
 
   return {
-    holdsAUserWithoutAnEmail() {
-      holdUsers([{ id: "user_1", schema: "sch_1", attributes: {} }], []);
+    holdsAUserWithOnlyAPasskey() {
+      holdAUser();
     },
 
-    holdsADeactivatedUserWithoutAnEmail() {
-      holdUsers([{ id: "user_1", schema: "sch_1", status: "deactivated", attributes: {} }], []);
+    holdsADeactivatedUserWithOnlyAPasskey() {
+      holdAUser({ status: "deactivated" });
     },
 
-    holdsAUserWithAnEmail() {
-      holdUsers([{ id: "user_1", schema: "sch_1", attributes: { email: "ada@example.com" } }], []);
+    holdsAUserWithAPasskeyAndAPassword() {
+      holdAUser({ password: true });
     },
 
-    holdsASsoUserOnAnotherSchema() {
-      holdUsers(
-        [],
-        [{ id: "user_2", schema: "https://schemas.test/employee.json", attributes: {} }],
-      );
-      server.use(
-        http.get("*/projects/:project_id/users/:id/identity_links", () =>
-          HttpResponse.json({
-            identity_links: [
-              { id: "link_1", connection_id: "idp_1", created_at: "2026-01-01T00:00:00Z" },
-            ],
-          }),
-        ),
-      );
-    },
-
-    holdsAUserWhoseLinksCannotBeRead() {
-      holdUsers([], [{ id: "user_2", schema: "sch_2", attributes: {} }]);
-      server.use(
-        http.get("*/projects/:project_id/users/:id/identity_links", () =>
-          HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
-        ),
-      );
+    holdsAUserWhosePasskeysCannotBeRead() {
+      holdAUser({
+        passkeys: () => HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
+      });
     },
 
     cannotQueryUsers() {
@@ -500,20 +477,6 @@ export function usePlatformMock(): PlatformMock {
           return carriesOne ? unknownOperation() : undefined;
         }),
       );
-    },
-
-    rejectsAFlow() {
-      refuseReleases([
-        {
-          kind: "flow",
-          handle: "default-login",
-          code: "flowdef.invalid",
-          message: "flow definition: invalid",
-          details: {
-            details: 'step "register-password": on_success create_user requires "identifier"',
-          },
-        },
-      ]);
     },
 
     rejectsAConnection() {

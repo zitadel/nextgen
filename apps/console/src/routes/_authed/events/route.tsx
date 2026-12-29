@@ -107,9 +107,9 @@ import { cn } from "@/lib/utils";
  * server knows rather than by the rows a page holds. The **Sign-ins** view
  * lists one row per sign-in, read as the event it ended in: how it ended,
  * whose account, its session. In the other views the rows stay one per event;
- * while one is open, the loaded rows of its login flow (or else its request)
- * are marked, and the drawer tells the whole flow. An authentication attempt
- * whose flow never finished reads Abandoned. Users are named, not IDs.
+ * while one is open, the loaded rows of its chain (or else its request)
+ * are marked, and the drawer tells the whole chain. An authentication attempt
+ * whose sign-in never finished reads Abandoned. Users are named, not IDs.
  *
  * The search, on a row of its own under the title, holds the filters set by a pasted value, as
  * chips: an id, an event type, an operation, or a filter named before its
@@ -195,7 +195,7 @@ function EventsScreen() {
   );
   const added = useMemo(() => new Set(live.events.map((event) => event.id)), [live.events]);
   const names = useUserNames(events);
-  // The open event's login flow, or its request, among the rows: marked, so
+  // The open event's chain, or its request, among the rows: marked, so
   // what belongs together reads together while the drawer tells it.
   const open = events.find((event) => event.id === eventId);
   const together = useMemo(() => belongingWith(events, open), [events, open]);
@@ -443,11 +443,11 @@ function EventRow({
   signins: boolean;
   /** Drawn as an API request: its method and operation, its status and how long it took. */
   requests: boolean;
-  /** Of the open event's login flow or request: marked, and named for a screen reader. */
-  together?: "login flow" | "request";
-  /** Open, with other rows of its flow or request loaded: it heads their rail. */
+  /** Of the open event's chain or request: marked, and named for a screen reader. */
+  together?: "chain" | "request";
+  /** Open, with other rows of its chain or request loaded: it heads their rail. */
   grouped: boolean;
-  /** An authentication attempt whose flow never finished: marked so. */
+  /** An authentication attempt whose sign-in never finished: marked so. */
   abandoned: boolean;
 }) {
   const navigate = useNavigate();
@@ -512,10 +512,7 @@ function EventRow({
             )}
           </Link>
           {abandoned && (
-            <Badge
-              variant="outline"
-              title="Its login flow never finished before the attempt expired"
-            >
+            <Badge variant="outline" title="Its sign-in never finished before the attempt expired">
               Abandoned
             </Badge>
           )}

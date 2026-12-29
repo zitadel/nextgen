@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Branding, type Brandings, CONFIG_DIRECTORIES } from "@/lib/zitadel";
-import { aBranding, aConfig, aFile, aLoginFlow } from "@tests/helpers/config";
+import { aBranding, aConfig, aFile } from "@tests/helpers/config";
 
 /**
  * The descriptor's file name under `.zitadel/branding/`.
@@ -19,10 +19,10 @@ const PATH = `${CONFIG_DIRECTORIES.branding}/${NAME}`;
 const OTHER_PATH = `${CONFIG_DIRECTORIES.branding}/other.json`;
 
 /**
- * Where a flow sits, for the test that checks a collection leaves another
+ * Where a schema sits, for the test that checks a collection leaves another
  * kind of file alone.
  */
-const FLOW_PATH = `${CONFIG_DIRECTORIES.flows}/login.json`;
+const SCHEMA_PATH = `${CONFIG_DIRECTORIES.schemas}/user.json`;
 
 /**
  * The branding collection of a configuration holding one descriptor the
@@ -49,12 +49,6 @@ describe("Brandings.kinds", () => {
     const branding = brandings();
 
     expect(branding.kinds).toEqual(["branding"]);
-  });
-
-  it("does not own the flow kind", () => {
-    const branding = brandings();
-
-    expect(branding.kinds).not.toContain("flow");
   });
 });
 
@@ -175,11 +169,9 @@ describe("Brandings.remove", () => {
   });
 
   it("leaves a broken file of another kind at the path alone", () => {
-    const branding = aConfig({
-      flows: { "login.json": { ...aLoginFlow(), steps: "none" } },
-    }).branding;
+    const branding = aConfig({ schemas: { "user.json": {} } }).branding;
 
-    const change = branding.remove(FLOW_PATH);
+    const change = branding.remove(SCHEMA_PATH);
 
     expect(change.changed).toBe(false);
   });

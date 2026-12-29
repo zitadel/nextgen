@@ -32,7 +32,7 @@ import "./zl-icon.js";
  * `delegatesFocus` ensures Tab lands on it and `<zl-field>`'s
  * Enter-to-submit pipe still fires the host form.
  *
- * @fires {CustomEvent<ZlSubmitDetail>} zl-submit - A non-submit or form-less button was activated; carries the flow `action`.
+ * @fires {CustomEvent<ZlSubmitDetail>} zl-submit - A non-submit or form-less button was activated; carries the `action`.
  */
 @customElement("zl-button")
 export class ZlButton extends LitElement {

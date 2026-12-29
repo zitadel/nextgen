@@ -3,7 +3,7 @@
 package integration_test
 
 import (
-	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -22,13 +22,14 @@ import (
 )
 
 // releaseFixture is a project plus one pinnable revision of each kind. A
-// seeded project already holds the default human-user schema and the default
-// login flow definitions, so only branding has to be published.
+// seeded project already holds the default human-user schema, so only the others
+// have to be published.
 type releaseFixture struct {
+	owner      *domain.Project
 	project    string
 	client     *helpers.ApiClient
 	schemaURL  string
-	flowdefID  string
+	policyID   string
 	brandingID string
 }
 
@@ -42,19 +43,14 @@ func newReleaseFixture(t *testing.T) releaseFixture {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	listResp, err := client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{
-		ProjectID: api.ProjectID(project.ID),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionListResponse{}, listResp, helpers.MustMarshal(t, listResp))
-	definitions := listResp.(*api.FlowDefinitionListResponse).FlowDefinitions
-	require.NotEmpty(t, definitions, "a seeded project should hold at least one flow definition")
+	published := publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(8)})
 
 	return releaseFixture{
+		owner:      project,
 		project:    project.ID,
 		client:     client,
 		schemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-		flowdefID:  definitions[0].ID,
+		policyID:   string(passwordSetPolicy(t, published).RevisionID),
 		brandingID: publishBranding(t, client, project.ID, `<zl-page-shell>{% mandatory_gates %}</zl-page-shell>`),
 	}
 }
@@ -87,7 +83,7 @@ func oauthRevision(t *testing.T, projectID string, enabled bool) string {
 func (f releaseFixture) pointers() []api.CreateReleasePointer {
 	return []api.CreateReleasePointer{
 		{Kind: api.ReleasePointerKindSchema, RevisionID: f.schemaURL},
-		{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: f.flowdefID},
+		{Kind: api.ReleasePointerKindPolicy, RevisionID: f.policyID},
 		{Kind: api.ReleasePointerKindBranding, RevisionID: f.brandingID},
 	}
 }
@@ -125,10 +121,9 @@ func TestCreateRelease(t *testing.T) {
 		// order the pointers were submitted in.
 		assert.Equal(t, []api.ReleasePointer{
 			{Kind: api.ReleasePointerKindBranding, Handle: "default", RevisionID: fixture.brandingID},
-			{Kind: api.ReleasePointerKindFlowDefinition, Handle: created.Pointers[1].Handle, RevisionID: fixture.flowdefID},
+			{Kind: api.ReleasePointerKindPolicy, Handle: passwordPolicyName, RevisionID: fixture.policyID},
 			{Kind: api.ReleasePointerKindSchema, Handle: "human-user", RevisionID: fixture.schemaURL},
 		}, created.Pointers)
-		assert.NotEmpty(t, created.Pointers[1].Handle, "a flow definition's handle is its name")
 	})
 
 	t.Run("metadata carries what the caller supplied and who they were", func(t *testing.T) {
@@ -174,7 +169,7 @@ func TestCreateRelease(t *testing.T) {
 		resp := fixture.create(t, &api.CreateReleaseRequest{
 			Pointers: []api.CreateReleasePointer{
 				{Kind: api.ReleasePointerKindSchema, RevisionID: fixture.schemaURL},
-				{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: fixture.flowdefID},
+				{Kind: api.ReleasePointerKindPolicy, RevisionID: fixture.policyID},
 				{Kind: api.ReleasePointerKindBranding, RevisionID: next},
 			},
 		})
@@ -187,7 +182,7 @@ func TestCreateRelease(t *testing.T) {
 	t.Run("pinning a revision that does not exist is rejected", func(t *testing.T) {
 		resp := fixture.create(t, &api.CreateReleaseRequest{
 			Pointers: []api.CreateReleasePointer{
-				{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: "flowdef_does_not_exist"},
+				{Kind: api.ReleasePointerKindBranding, RevisionID: "brnd_does_not_exist"},
 			},
 		})
 		status, code, message, ok := errorResponseParts(t, resp)
@@ -197,18 +192,26 @@ func TestCreateRelease(t *testing.T) {
 		assert.NotEmpty(t, message)
 	})
 
-	t.Run("referencing a flow without its user schema is rejected", func(t *testing.T) {
+	t.Run("a user schema without the provider it names is rejected", func(t *testing.T) {
+		withProvider := harness.CreateUserSchema(t, fixture.owner, fmt.Sprintf(`{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"kind": "user-schema",
+			"metaSchema": "%s/user-schema.json",
+			"objectType": "release-provider-user",
+			"type": "object",
+			"x-auth-methods": {"sso": {"enabled": true, "providers": ["acme"]}},
+			"properties": {"email": {"type": "string", "x-unique": "project"}}
+		}`, helpers.BuiltinSchemaBaseURL))
 		resp := fixture.create(t, &api.CreateReleaseRequest{
 			Pointers: []api.CreateReleasePointer{
-				{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: fixture.flowdefID},
-				{Kind: api.ReleasePointerKindBranding, RevisionID: fixture.brandingID},
+				{Kind: api.ReleasePointerKindSchema, RevisionID: withProvider},
 			},
 		})
 		status, code, message, ok := errorResponseParts(t, resp)
 		require.True(t, ok, "unexpected response shape: %s", helpers.MustMarshal(t, resp))
 		assert.Equal(t, http.StatusBadRequest, status)
 		assert.Equal(t, domain.ErrReleaseUnresolvedReference().Code, code)
-		assert.Contains(t, message, "user_schema human-user not found")
+		assert.Contains(t, message, "x-auth-methods.sso.providers acme not found")
 	})
 
 	// A release describes one state of the project, so it cannot hold two
@@ -360,52 +363,4 @@ func TestCreateReleaseUnauthenticated(t *testing.T) {
 	require.True(t, ok, "unexpected response shape: %s", helpers.MustMarshal(t, resp))
 	assert.Equal(t, http.StatusUnauthorized, status)
 	assert.Equal(t, domain.ErrAuthUnauthorized(nil).Code, code)
-}
-
-// v2 drops firstName, which the flow collects.
-func TestCreateReleaseChecksFlowAgainstItsSchemaRevision(t *testing.T) {
-	t.Parallel()
-
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-	require.NoError(t, err)
-	base := harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema
-	v1 := harness.CreateUserSchema(t, project, base)
-
-	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-	require.NoError(t, err)
-	harness.SetProjectSecretOnApiClient(t, client, project)
-
-	definition := newFlowDefinitionFixture("release-fit-flow", "example-user")
-	definition.Steps[0].Fields = []string{"email", "firstName"}
-	created, err := client.PublishFlowDefinition(t.Context(),
-		newCreateFlowDefinitionRequest(definition), api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, created, helpers.MustMarshal(t, created))
-	flowID := created.(*api.FlowDefinitionResponse).ID
-
-	var doc map[string]any
-	require.NoError(t, json.Unmarshal([]byte(base), &doc))
-	doc["$id"] = "https://example.com/schemas/example-user-v2.json"
-	delete(doc["properties"].(map[string]any), "firstName")
-	v2doc, err := json.Marshal(doc)
-	require.NoError(t, err)
-	v2 := harness.CreateUserSchema(t, project, string(v2doc))
-
-	fixture := releaseFixture{project: project.ID, client: client}
-	release := func(schemaID string) api.CreateReleaseRes {
-		return fixture.create(t, &api.CreateReleaseRequest{Pointers: []api.CreateReleasePointer{
-			{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: flowID},
-			{Kind: api.ReleasePointerKindSchema, RevisionID: schemaID},
-		}})
-	}
-
-	resp := release(v2)
-	status, code, message, ok := errorResponseParts(t, resp)
-	require.True(t, ok, "unexpected response shape: %s", helpers.MustMarshal(t, resp))
-	assert.Equal(t, http.StatusBadRequest, status)
-	assert.Equal(t, domain.ErrReleaseInvalid(nil, nil).Code, code)
-	assert.Contains(t, message, "flow_definition release-fit-flow: invalid")
-
-	resp = release(v1)
-	require.IsType(t, &api.CreateReleaseCreated{}, resp, "create release: %s", helpers.MustMarshal(t, resp))
 }

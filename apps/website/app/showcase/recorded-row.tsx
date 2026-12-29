@@ -21,7 +21,9 @@ const RUN_MS = 700;
  *   that, and without script, it shows the change made): the visitor runs
  *   them, and the page shows the change once the last has run. The page's
  *   Before / After switch sets how many have run, so the two always agree.
- * - The visitor walks the page's flow with its action; the flow's steps above
+ * - A step without commands, a change the app makes, shows the change and has
+ *   only the switch.
+ * - The visitor walks the page's screens with its action; the steps above
  *   the diff follow, and a switch or a new page starts it over.
  * - Setup's pages open from the file list.
  */
@@ -36,17 +38,21 @@ export function RecordedRow({
 }) {
   const { artifact, recording, scaffold, result } = session;
   const commands = artifact?.commands ?? [];
-  const [ran, setRan] = useState(commands.length);
+  // How far the switch goes: every command, or the change alone.
+  const last = Math.max(commands.length, 1);
+  const [ran, setRan] = useState(last);
   const [running, setRunning] = useState<number>();
   const [screen, setScreen] = useState(0);
   const [open, setOpen] = useState(scaffold?.entries.find((entry) => entry.page)?.path);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const showResult = ran === commands.length;
+  const showResult = ran === last;
 
   useEffect(() => {
-    setRan(0);
+    if (commands.length > 0) {
+      setRan(0);
+    }
     return () => clearTimeout(timer.current);
-  }, []);
+  }, [commands.length]);
 
   const runTo = (count: number) => {
     clearTimeout(timer.current);
@@ -67,7 +73,7 @@ export function RecordedRow({
   const page = scaffold?.entries.find((entry) => entry.path === open)?.page ?? result;
   const screens = page?.screens ?? [];
   const before = result?.before;
-  const flowLength = showResult || !before ? screens.length : before.length;
+  const screenCount = showResult || !before ? screens.length : before.length;
 
   return (
     <Step
@@ -103,14 +109,14 @@ export function RecordedRow({
           <BrowserFrame
             url={page.url}
             showResult={showResult}
-            onToggle={before ? (after) => runTo(after ? commands.length : 0) : undefined}
+            onToggle={before ? (after) => runTo(after ? last : 0) : undefined}
           >
             <LoginPreview
               screens={screens}
               before={before}
               showResult={showResult}
               index={screen}
-              onAdvance={() => setScreen((current) => (current + 1) % flowLength)}
+              onAdvance={() => setScreen((current) => (current + 1) % screenCount)}
             />
           </BrowserFrame>
         )

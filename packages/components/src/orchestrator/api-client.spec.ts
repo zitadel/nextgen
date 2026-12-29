@@ -3,14 +3,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import {
-  exchangeSession,
-  getSession,
-  startFlow,
-  submitStep,
-  getCurrentStep,
-  revokeSession,
-} from "./api-client.js";
+import { getSession, revokeSession, signInCalls } from "./api-client.js";
 import { resolveApi } from "./resolve-api.js";
 
 const API_BASE = "https://api-client.test.invalid";
@@ -63,13 +56,16 @@ const server = setupServer(
     return new HttpResponse(null, { status: 204 });
   }),
   http.all(`${API_BASE}/api/v1/*`, ({ request }) => {
-    flowRequests.push(`${request.method} ${new URL(request.url).pathname}`);
-    return HttpResponse.json({ id: "flow_1", step: { id: "identify" } });
+    signInRequests.push({
+      call: `${request.method} ${new URL(request.url).pathname}`,
+      credentials: request.credentials,
+    });
+    return HttpResponse.json({ attempt_id: "att_1", state: "in_progress", actions: [] });
   }),
 );
 
-/** The method and path of each flow request, for the platform's flow paths. */
-const flowRequests: string[] = [];
+/** The method, path and credentials mode of each sign-in call. */
+const signInRequests: { call: string; credentials: RequestCredentials }[] = [];
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });
@@ -78,21 +74,12 @@ beforeAll(() => {
 afterEach(() => {
   server.resetHandlers();
   sessionRequests.splice(0);
-  flowRequests.splice(0);
+  signInRequests.splice(0);
   _resetConfigForTesting();
 });
 
 afterAll(() => {
   server.close();
-});
-
-describe("api-client exports", () => {
-  it("exports the four expected wrapper functions", () => {
-    expect(typeof startFlow).toBe("function");
-    expect(typeof submitStep).toBe("function");
-    expect(typeof getCurrentStep).toBe("function");
-    expect(typeof exchangeSession).toBe("function");
-  });
 });
 
 describe("revokeSession", () => {
@@ -149,29 +136,35 @@ describe("revokeSession", () => {
   });
 });
 
-describe("flows", () => {
-  it("start, read and submit at the project's paths, or the platform's for a platform handle", async () => {
-    const { client } = resolveApi(
-      configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
-      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
-      "test",
-    );
+describe("signInCalls", () => {
+  it.each([
+    ["the project's paths", { projectId: PROJECT_ID }, `/api/v1/projects/${PROJECT_ID}`],
+    [
+      "the platform's paths for a platform handle",
+      { projectId: PROJECT_ID, platform: true },
+      "/api/v1/platform",
+    ],
+  ])(
+    "sends every call to %s, with the cookie that holds the sign-in",
+    async (_label, project, at) => {
+      const { client } = resolveApi(
+        configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
+        { projectId: "", proxyPath: "", url: "", publishableKey: "" },
+        "test",
+      );
+      const calls = signInCalls(client, project);
 
-    for (const project of [PROJECT_ID, { projectId: PROJECT_ID, platform: true }]) {
-      await startFlow(client, project, { purpose: "login" });
-      await getCurrentStep(client, project, "flow_1");
-      await submitStep(client, project, "flow_1", { action: "submit" });
-    }
+      await calls.signIn({ identifier: "alice@example.com" });
+      await calls.verify("att_1", { password: "a long passphrase" });
+      await calls.signUp({ attributes: { email: "alice@example.com" } });
 
-    expect(flowRequests).toStrictEqual([
-      `POST /api/v1/projects/${PROJECT_ID}/flows`,
-      `GET /api/v1/projects/${PROJECT_ID}/flows/flow_1`,
-      `POST /api/v1/projects/${PROJECT_ID}/flows/flow_1/submit`,
-      "POST /api/v1/platform/flows",
-      "GET /api/v1/platform/flows/flow_1",
-      "POST /api/v1/platform/flows/flow_1/submit",
-    ]);
-  });
+      expect(signInRequests).toStrictEqual([
+        { call: `POST ${at}/sign_ins`, credentials: "include" },
+        { call: `POST ${at}/sign_ins/att_1/verify`, credentials: "include" },
+        { call: `POST ${at}/sign_ups`, credentials: "include" },
+      ]);
+    },
+  );
 });
 
 describe("getSession on the platform", () => {

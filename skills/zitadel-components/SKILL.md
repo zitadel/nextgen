@@ -5,7 +5,7 @@ description: >-
   the framework-agnostic `<zitadel-login>` / `<zitadel-logout>` Lit elements
   from `@zitadel/components`. Use when dropping the login widget onto a plain
   HTML page, styling it with `--zl-*` design tokens or `::part(...)` hooks,
-  pinning its theme/variant/locale, wiring its flow events, or automating it in
+  pinning its theme/variant/locale, wiring its login events, or automating it in
   a browser via its shadow-DOM hooks — i.e. using the Zitadel login widget
   itself, outside any framework SDK wrapper.
 ---
@@ -13,7 +13,7 @@ description: >-
 # @zitadel/components
 
 Lit web components for the Zitadel auth UI: the `<zitadel-login>` orchestrator
-(a drop-in element that calls the flow API and renders every step),
+(a drop-in element that calls the sign-in API and renders every step),
 `<zitadel-logout>` / `<zitadel-session>`, and the `<zl-*>` atoms.
 
 ## When to use
@@ -56,20 +56,23 @@ handle from `configureZitadel()` via `getZitadelConfig()`:
 TS types — discover, don't assume): `variant` (`widget` default: content-sized,
 transparent, no font injection, no focus grab / `page`: full-page chrome),
 `theme` (`light`/`dark`/`auto`, resolved value lands on `data-theme`), `purpose`
-(`login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`),
-`flow-purpose` (the newer name of `purpose`, wins when both are set, and falls
-back to the `flow_purpose` query parameter), `account-name` (pre-fills the
-identifier field; also read from `account_name`), `team-id` (also read from
-`team_id`), `flow-name`, `project` (object property,
-not an attribute — assign via `ref`/JS, not markup), `lang` + `locales`,
-`post-sign-in-url` (`force-post-sign-in-url`: see below), `resume-flow-id`,
-`preview-state` / `preview-success-step`.
+(`login` or `register`; unset reads the page's `purpose` query parameter),
+`account-name` (pre-fills the login name; also read from `account_name`),
+`steps` (`two` default / `one`: login name and password on one screen), `first`
+(`password` default / `passkey`: what is offered first where the project allows
+both), `offer-passkey` (asks people without a passkey to add one, they can skip),
+`user-schema` (needed only in a project with several), `solveCaptcha` and
+`project` (properties, not attributes: assign via `ref`/JS, not markup), `lang` +
+`locales`, `post-sign-in-url` (`force-post-sign-in-url`: see below),
+`resume-attempt-id`, `preview-state`. These options decide how the login looks.
+What it takes to sign in (methods, second factor, who may sign up, which fields)
+comes from the project's settings in `.zitadel/`, never from an attribute.
 After sign-in the widget returns to the path in the page's `next` query
 parameter, which every server SDK's middleware sets when it sends a signed-out
 visit to a protected route to the login page, and goes to `post-sign-in-url`
 when there is none or it is not a path on the page's origin. A page that uses
 `next` for something of its own sets `force-post-sign-in-url`.
-It emits `zitadel-flow-input`, `-step`, `-complete`, `-error`, `-redirect`
+It emits `zitadel-login-input`, `-step`, `-complete`, `-error`, `-redirect`
 events (`-step` fires for every step including the first; `-redirect` is a
 non-cancelable notification — the widget navigates to the IdP itself).
 
@@ -95,7 +98,7 @@ Theming levers (strongest-first resolution, documented in the README):
 - **`suppress-header`** (boolean attribute, reflected) hides the widget's own
   heading — use it when the host page already shows a title and you want to
   avoid a duplicate. The login moves between sign-in and sign-up by itself, so
-  that title must follow its `zitadel-flow-step` event: `step.purpose` is
+  that title must follow its `zitadel-login-step` event: `step.purpose` is
   `login` or `register`.
   Otherwise control chrome through `variant` and tokens.
 - **`suppress-password-toggle`** (boolean attribute) hides the show/hide button
@@ -105,10 +108,7 @@ Theming levers (strongest-first resolution, documented in the README):
 Automation hooks (stable `data-testid`s the default template emits): host atoms
 `zitadel-field-email` / `zitadel-field-password` / `zitadel-action-submit`;
 native shadow controls `zitadel-input-email` / `zitadel-input-password` /
-`zitadel-action-submit-button`. Hooks are method-named even when the flow engine
-names a credential field `x-auth-methods#<method>` — the `name` attribute keeps
-the raw wire key; only the hook is normalised (`hookName` in
-`src/internal/hook-name.ts`). For sign-out, the button inside `<zitadel-session>`
+`zitadel-action-submit-button`. For sign-out, the button inside `<zitadel-session>`
 (the signed-in card setup's profile pages render) carries
 `zitadel-session-logout`, and its native button `zitadel-session-logout-button`.
 `<zitadel-logout>` has no hook: open its avatar menu ("Open user menu"), then
@@ -135,15 +135,16 @@ these before writing it — don't reproduce a catalogue from memory.
 
 ## Gotchas
 
-- **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or give a raw `<zitadel-login>` element `project-id` and `proxy-path` as attributes, because a widget that starts before its configuration arrives shows an error instead of the flow.
+- **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or give a raw `<zitadel-login>` element `project-id` and `proxy-path` as attributes, because a widget that starts before its configuration arrives shows an error instead of the login.
 - **Open shadow roots, nested.** The automation hooks sit inside nested shadow
   roots, so a flat `document.querySelector('[data-testid="zitadel-input-email"]')`
   misses them. Use a shadow-aware locator (Playwright) or recurse through
   `el.shadowRoot`. Enter submits the step only for key events carrying
   `key: "Enter"`; CDP wrappers that omit it should click `zitadel-action-submit`.
 - **Same-origin proxy.** The element calls the typed `@zitadel/api` fetch client
-  directly with `credentials: "include"`; the stateless server's `_zflow`
-  HttpOnly cookie is the source of truth between requests. There is no transport
+  directly with `credentials: "include"`; the server's HttpOnly
+  `__Host-_zsignin_<attempt id>` cookie ties each sign-in to the browser that
+  started it. There is no transport
   to swap — mock at the network layer (`@zitadel/api-mock` MSW handlers) for
   offline/test.
 - **Theming through shadow DOM.** `--zl-*` custom properties inherit across

@@ -19,7 +19,6 @@ type ListEventsRequest struct {
 	UserID     string
 	ClientID   string
 	SessionID  string
-	FlowID     string
 	RequestID  string
 	// CorrelationID matches the events of one chain: the requests one piece
 	// of work took (domain.Event.CorrelationID).
@@ -235,7 +234,7 @@ type eventRead struct {
 // Every index starts with the project and ends in (created_at, id), so the
 // time bounds and the page token narrow any of them:
 //
-//   - A request, a login flow or a chain holds few events and has an index by
+//   - A request or a chain holds few events and has an index by
 //     time.
 //   - A session, a resource, a user, an actor and a resource type can each
 //     hold as many events as the project, most of them of one category, so
@@ -266,7 +265,6 @@ func planEventRead(req ListEventsRequest) eventRead {
 		byCategory bool
 	}{
 		{domain.EventFieldRequestID, req.RequestID, false},
-		{domain.EventFieldFlowID, req.FlowID, false},
 		{domain.EventFieldCorrelationID, req.CorrelationID, false},
 		{domain.EventFieldSessionID, req.SessionID, true},
 		{domain.EventFieldEntityID, req.EntityID, true},

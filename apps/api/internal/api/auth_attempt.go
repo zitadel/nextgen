@@ -80,10 +80,11 @@ func (h Handler) visibleAuthAttempt(ctx context.Context, projectID, attemptID st
 	if err != nil {
 		return nil, err
 	}
-	if attempt.Internal || attempt.FlowID != "" {
-		// The attempt of a server-orchestrated ceremony or of a login flow is
+	if attempt.Internal || attempt.SignIn != nil {
+		// The attempt of a server-orchestrated ceremony or of a sign-in call is
 		// a state carrier, not an attempt-surface resource: it stays invisible
-		// here. A flow hands its attempt off itself.
+		// here. The sign-in calls hold it to its browser and hand it off
+		// themselves (ADR 104 §2).
 		return nil, domain.ErrAuthAttemptNotFound()
 	}
 	return attempt, nil
@@ -280,8 +281,8 @@ func challengePayloadToAPI(check domain.AuthChallenge) api.OptChallengeResponseP
 		// A pending enrollment renders in the passkey payload shape with the
 		// fields both ceremonies share (challenge, rp id). The full creation
 		// options are not modeled here: the payload union discriminates by
-		// method and `passkey` is taken by the assertion shape — the flow
-		// step and the management begin endpoint carry the real options.
+		// method and `passkey` is taken by the assertion shape: the sign-in
+		// calls and the management begin endpoint carry the real options.
 		return api.NewOptChallengeResponsePayload(api.ChallengeResponsePayload{
 			Type: api.PasskeyChallengePayloadChallengeResponsePayload,
 			PasskeyChallengePayload: api.PasskeyChallengePayload{

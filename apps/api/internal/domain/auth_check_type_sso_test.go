@@ -15,7 +15,6 @@ import (
 
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 )
 
 func TestAuthCheckTypeSSOCallback_NameAndClass(t *testing.T) {
@@ -295,12 +294,6 @@ func TestSSOCallbackResult_NoTokenFields(t *testing.T) {
 	for field := range typ.Fields() {
 		assert.NotRegexp(t, forbidden, field.Name)
 	}
-}
-
-func TestSSOCallbackResult_IsError(t *testing.T) {
-	t.Parallel()
-	assert.False(t, domain.SSOCallbackResult{Subject: "sub-1"}.IsError())
-	assert.True(t, domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOCancelled}.IsError())
 }
 
 func TestErrSSOStateInvalid(t *testing.T) {

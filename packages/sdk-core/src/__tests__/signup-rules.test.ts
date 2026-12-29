@@ -8,16 +8,6 @@ import { createZitadel } from "../zitadel.js";
 const SERVER = "http://zitadel.test";
 const PROJECT = `${SERVER}/api/v1/projects/proj_1`;
 
-const FLOW = {
-  name: "default-login",
-  user_schema: "human-user",
-  purposes: { login: "identifier", register: "register" },
-  steps: [
-    { name: "identifier", fields: ["email"] },
-    { name: "register", fields: ["email"] },
-    { name: "done", complete: "show" },
-  ],
-};
 const SCHEMA = {
   $id: "https://zitadel.test/human-user.json",
   objectType: "human-user",
@@ -28,7 +18,7 @@ const SCHEMA = {
 };
 
 /** A server with one deployed project, recording every write it takes. */
-function serve({ deployed = true, conflicts = 0 } = {}) {
+function serve({ deployed = true, conflicts = 0, schema = {} } = {}) {
   const writes: { path: string; body: unknown }[] = [];
   const write = (path: string, answer: object) =>
     http.post(`${PROJECT}/${path}`, async ({ request }) => {
@@ -36,7 +26,6 @@ function serve({ deployed = true, conflicts = 0 } = {}) {
       return HttpResponse.json(answer, { status: 201 });
     });
   const pointers = [
-    { kind: "flow_definition", handle: "default-login", revision_id: "flow_1" },
     { kind: "schema", handle: "human-user", revision_id: "sch_1" },
     { kind: "policy", handle: "password", revision_id: "polrev_1" },
     { kind: "branding", handle: "default", revision_id: "brnd_1" },
@@ -54,17 +43,13 @@ function serve({ deployed = true, conflicts = 0 } = {}) {
             : { deployments: [preview], next_page_token: "2" },
         );
       }),
-      http.get(`${PROJECT}/flow_definitions/flow_1`, () =>
-        HttpResponse.json({ id: "flow_1", flow_definition: FLOW }),
-      ),
       http.get(`${PROJECT}/schemas/sch_1`, () =>
-        HttpResponse.json({ id: "sch_1", schema: SCHEMA, metadata: {} }),
+        HttpResponse.json({ id: "sch_1", schema: { ...SCHEMA, ...schema }, metadata: {} }),
       ),
       http.get(`${PROJECT}/policies/revisions/polrev_1`, () =>
         HttpResponse.json({ policy: "password", config: { min_length: 15, history_depth: 4 } }),
       ),
       write("schemas", { id: "sch_2" }),
-      write("flow_definitions", { id: "flow_2" }),
       write("policies", { revision_id: "polrev_2" }),
       write("releases", { id: "rel_2" }),
       http.post(`${PROJECT}/deployments`, async ({ request }) => {
@@ -90,6 +75,23 @@ describe("signup", () => {
     });
   });
 
+  mockIt("reads the listed fields first, then what else is required", async ({ server }) => {
+    const properties = {
+      ...SCHEMA.properties,
+      nickname: { type: "string" },
+      age: { type: "integer" },
+    };
+    server.use(
+      ...serve({
+        schema: { properties, required: ["age", "email"], "x-sign-up": ["nickname", "email"] },
+      }).handlers,
+    );
+
+    const { ask } = await zitadel.signup.get(project);
+    expect(Object.keys(ask)).toEqual(["nickname", "email", "age"]);
+    expect(ask.nickname).toEqual({ type: "string", required: false });
+  });
+
   mockIt("sends only what a change touches, on top of what is live", async ({ server }) => {
     const { handlers, writes } = serve();
     server.use(...handlers);
@@ -107,19 +109,7 @@ describe("signup", () => {
           ...schema,
           properties: { ...schema.properties, company_name: { type: "string" } },
           required: ["email", "company_name"],
-        },
-      },
-      {
-        path: "flow_definitions",
-        body: {
-          flow_definition: {
-            ...FLOW,
-            steps: [
-              FLOW.steps[0],
-              { name: "register", fields: ["email", "company_name"] },
-              FLOW.steps[2],
-            ],
-          },
+          "x-sign-up": ["email", "company_name"],
         },
       },
       {
@@ -131,7 +121,6 @@ describe("signup", () => {
         body: {
           pointers: [
             { kind: "schema", revision_id: "sch_2" },
-            { kind: "flow_definition", revision_id: "flow_2" },
             { kind: "policy", revision_id: "polrev_2" },
             { kind: "branding", revision_id: "brnd_1" },
           ],

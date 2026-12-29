@@ -8,7 +8,7 @@ import (
 // EnsureListOptions returns opts with the default created_at + id ascending
 // order when OrderBy is unset. A nil opts becomes an empty ListOptions.
 //
-// Connections sort oldest first, unlike flow definitions and releases: a login
+// Connections sort oldest first, unlike releases: a login
 // screen shows them in the order they were added.
 func EnsureListOptions(opts *database.ListOptions[domain.IDPConnectionField]) *database.ListOptions[domain.IDPConnectionField] {
 	if opts == nil {

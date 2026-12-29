@@ -45,7 +45,6 @@ each route's `staticData.nav` ([`src/nav.ts`](src/nav.ts)).
 - **Applications** (`/applications`).
 - **User schemas** (`/schemas`, `/schemas/$schemaId`).
 - **Authentication** (`/authentication`).
-- **Login flows** (`/flow-definitions`, `/flow-definitions/$definitionId`).
 - **Branding** (`/branding`).
 - **Deployments** (`/deployments`).
 - **Events** (`/events`, `/events/$eventId`): the project's events.
@@ -95,7 +94,7 @@ variables below.
 ### Console sign-in (Console ADR 0003)
 
 Console users sign in through the embedded `<zitadel-login>` widget on
-`/login` (via `@zitadel/sdk-react`). Completing the flow exchanges the
+`/login` (via `@zitadel/sdk-react`). Completing the sign-in exchanges the
 widget's handoff token for the HttpOnly session cookie; the
 pathless `_authed` layout guards every screen by confirming that cookie
 against `GET /sessions/me` and redirects unauthenticated visitors to
@@ -126,8 +125,8 @@ seed transport ships the reserved platform project end to end.
 
 A deployment can opt out of the fallback today by setting
 `platform.bootstrap_project` (`NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT`), which
-provisions the reserved platform project itself at startup (keys, default
-schema, default login flow) and is what makes `zitadel claim` and
+provisions the reserved platform project itself at startup (keys and default
+schema) and is what makes `zitadel claim` and
 self-registration work. It still lacks §2's server-discovered seed transport
 for membership and owner assignment, but it is no longer only a manual
 opt-in: `zitadel start` sets the flag and hands the server an initial
@@ -156,7 +155,7 @@ production build.
 
 The runtime document also carries the default project's **publishable key**
 (root ADR 036): a browser-safe, origin-scoped bearer the login widget sends
-on flow calls and the handoff exchange. Sign-in therefore needs no server-side
+on the sign-in calls and the handoff exchange. Sign-in therefore needs no server-side
 credential either. The server serves the document whether or not it embeds the
 console.
 
@@ -174,7 +173,7 @@ turbo run dev:real --filter=@zitadel/console
 
 One command: boots an ephemeral real instance (binary runtime + SQLite by
 default, no Docker) via `@zitadel/testing`, bootstraps a project with the
-default schema and login flow, seeds users, then starts the dev server with the
+default schema, seeds users, then starts the dev server with the
 proxy bound to that instance. It prints the sign-in credentials
 (`dev@zitadel.local` / `Console-dev-1` by default). HMR is the normal Vite loop.
 
@@ -200,7 +199,7 @@ turbo run dev --filter=@zitadel/console      # terminal 2
 
 Fast and offline, and the full sign-in loop works (the mock serves
 `/sessions/exchange` and `/sessions/me`), with the same split
-`identifier` → `password` flow the real server emits. Use it only for chrome that
+`identifier` → `password` screens as against the real server. Use it only for chrome that
 needs no real data: it has **no user store**, so list screens cannot be
 meaningful and nothing about authorization can be proven there. It serves its
 own `/console/runtime.json`, naming the mock's platform project as the one the

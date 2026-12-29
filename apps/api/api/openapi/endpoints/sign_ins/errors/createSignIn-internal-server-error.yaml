@@ -12,6 +12,7 @@ content:
         - $ref: '../../../components/schemas/errors/tkn-invalid_tknid.yaml'
         - $ref: '../../../components/schemas/errors/sess-token_creation_failed.yaml'
         - $ref: '../../../components/schemas/errors/enc_key-unknown_alg.yaml'
+        - $ref: '../../../components/schemas/errors/tkn-revoked.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -23,6 +24,7 @@ content:
           tkn.invalid_tknid: '../../../components/schemas/errors/tkn-invalid_tknid.yaml'
           sess.token_creation_failed: '../../../components/schemas/errors/sess-token_creation_failed.yaml'
           enc_key.unknown_alg: '../../../components/schemas/errors/enc_key-unknown_alg.yaml'
+          tkn.revoked: '../../../components/schemas/errors/tkn-revoked.yaml'
     examples:
       enc_key.decrypt_failed:
         $ref: '../../../components/examples/errors/enc_key-decrypt_failed.yaml'
@@ -40,3 +42,5 @@ content:
         $ref: '../../../components/examples/errors/sess-token_creation_failed.yaml'
       enc_key.unknown_alg:
         $ref: '../../../components/examples/errors/enc_key-unknown_alg.yaml'
+      tkn.revoked:
+        $ref: '../../../components/examples/errors/tkn-revoked.yaml'

@@ -30,10 +30,6 @@ type removedSignInMethod struct {
 // took LockUserSignInMethods. The check counts a passkey whatever domain it was
 // made for. A passkey made for another domain can let someone remove their only
 // method that works here. This is accepted, because an admin can restore access.
-// A known limit: the linked accounts counted are those of the providers the
-// user schema lists, while the sign-in page offers those the flow step lists. A
-// hand-edited flow where the two differ can lock a user out until an admin
-// restores access. A release check that the two agree is future work.
 func hasAnotherWayIn(ctx context.Context, stmts AllStatements, methods signInMethods, removing removedSignInMethod) (bool, error) {
 	linked, err := hasAnotherLinkedAccount(ctx, stmts, methods, removing)
 	if err != nil || linked {

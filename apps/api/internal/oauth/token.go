@@ -136,7 +136,7 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 		if grantType == oidc.GrantTypeRefreshToken && refreshing != nil && refreshing.ClientID == r.Data.ClientID && shutOut(r.Data.ClientID, err) {
 			// The request changes the project's data, so its request.api is
 			// written to the project, as an authenticated client's is.
-			audit.BindPublicRequest(ctx, projectID, "", "")
+			audit.BindPublicRequest(ctx, projectID, "")
 			audit.BindPublicClient(ctx, r.Data.ClientID)
 			if err := s.endGrant(ctx, refreshing, domain.AuthTokenRevokedReasonClientNotAdmitted); err != nil {
 				return nil, err
@@ -149,7 +149,7 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	// A back-channel request derives no issuer, so the authenticated client
 	// is what names the project its request.api belongs to, and the client
 	// itself is what names client_id on that event.
-	audit.BindPublicRequest(ctx, projectID, "", "")
+	audit.BindPublicRequest(ctx, projectID, "")
 	audit.BindPublicClient(ctx, r.Data.ClientID)
 	c.refreshing = refreshing
 	return c, nil

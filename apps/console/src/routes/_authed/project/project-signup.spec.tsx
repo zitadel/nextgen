@@ -55,21 +55,13 @@ function serveSignup(password: Record<string, unknown> = { min_length: 15, histo
       writes[path] = await request.json();
       return HttpResponse.json(answer, { status: 201 });
     });
-  const flow = {
-    name: "default-login",
-    user_schema: "human-user",
-    purposes: { login: "identifier", register: "register" },
-    steps: [
-      { name: "identifier", fields: ["email"] },
-      { name: "register", fields: ["email", "nickname"] },
-    ],
-  };
   const schema = {
     objectType: "human-user",
     kind: "user-schema",
     "x-identifier": "email",
     properties: { email: { type: "string" }, nickname: { type: "string", title: "Nickname" } },
     required: ["email"],
+    "x-sign-up": ["email", "nickname"],
   };
   server.use(
     http.get(`${PROJECT}/deployments`, () =>
@@ -91,7 +83,6 @@ function serveSignup(password: Record<string, unknown> = { min_length: 15, histo
               metadata: { created_at: "2026-10-20T10:00:00Z" },
               revoked_at: null,
               pointers: [
-                { kind: "flow_definition", handle: "default-login", revision_id: "flow_1" },
                 { kind: "schema", handle: "human-user", revision_id: "sch_1" },
                 { kind: "policy", handle: "password", revision_id: "polrev_1" },
               ],
@@ -101,9 +92,6 @@ function serveSignup(password: Record<string, unknown> = { min_length: 15, histo
         next_page_token: null,
       }),
     ),
-    http.get(`${PROJECT}/flow_definitions/flow_1`, () =>
-      HttpResponse.json({ id: "flow_1", flow_definition: flow }),
-    ),
     http.get(`${PROJECT}/schemas/sch_1`, () =>
       HttpResponse.json({ id: "sch_1", schema, metadata: {} }),
     ),
@@ -111,7 +99,6 @@ function serveSignup(password: Record<string, unknown> = { min_length: 15, histo
       HttpResponse.json({ revision_id: "polrev_1", policy: "password", config: password }),
     ),
     write("schemas", { id: "sch_2" }),
-    write("flow_definitions", { id: "flow_2" }),
     write("policies", { revision_id: "polrev_2" }),
     write("releases", { id: "rel_2" }),
     write("deployments", { id: "dep_2" }),
@@ -149,12 +136,10 @@ describe("project sign-up", () => {
     await user.click(card.getByRole("button", { name: "Add field" }));
 
     await waitFor(() => expect(writes.deployments).toBeDefined());
-    expect(writes.flow_definitions).toMatchObject({
-      flow_definition: {
-        steps: [{ fields: ["email"] }, { fields: ["email", "nickname", "company_name"] }],
-      },
+    expect(writes.schemas).toMatchObject({
+      required: ["email", "company_name"],
+      "x-sign-up": ["email", "nickname", "company_name"],
     });
-    expect(writes.schemas).toMatchObject({ required: ["email", "company_name"] });
     expect(writes.deployments).toMatchObject({
       release_id: "rel_2",
       expected_deployment_id: "dep_1",
@@ -190,9 +175,7 @@ describe("project sign-up", () => {
 
     await user.click(card.getByRole("button", { name: "Stop asking for Nickname" }));
     await waitFor(() => expect(writes.deployments).toBeDefined());
-    expect(writes.flow_definitions).toMatchObject({
-      flow_definition: { steps: [{}, { fields: ["email"] }] },
-    });
+    expect(writes.schemas).toMatchObject({ "x-sign-up": ["email"] });
   });
 
   it("shows no rule as what is then allowed", async () => {

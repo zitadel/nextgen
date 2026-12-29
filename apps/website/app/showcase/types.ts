@@ -19,19 +19,20 @@ export type FileLine = { type: "context" | "added" | "removed"; text: string };
 export type ArtifactFile = { path: string; lines: FileLine[] };
 
 /**
- * A step of a flow in the editor card's strip: its name, or its name and the
+ * A step of the login in the editor card's strip: its name, or its name and the
  * field it takes over from a step the change removed.
  */
-export type FlowStep = string | { name: string; adds: string };
+export type LoginStep = string | { name: string; adds: string };
 
 /**
- * The changed files of a row as an editor card: the recorded diff, for a flow
- * the graph of its steps before and after, and the commands that publish the
- * change with the one line of their output that matters.
+ * The changed files of a row as an editor card: the diff, for a
+ * change of the login's screens the graph of its steps before and after, and
+ * the commands that publish the change with the one line of their output that
+ * matters.
  */
 export type Artifact = {
   files: ArtifactFile[];
-  graph?: { before: FlowStep[]; after: FlowStep[] };
+  graph?: { before: LoginStep[]; after: LoginStep[] };
   commands?: { command: string; output?: string }[];
 };
 
@@ -49,7 +50,7 @@ export type Screen = {
 };
 
 /**
- * A page of the app at `url`: the screens of its flow in order. The action of
+ * A page of the app at `url`: its screens in order. The action of
  * each leads to the next, and the last one's back to the first.
  */
 export type Page = { url: string; screens: Screen[] };

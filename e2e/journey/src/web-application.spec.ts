@@ -21,7 +21,7 @@ import {
  * ships both, turning the project's authorization server on. The backend is
  * a plain Node server that uses `oauth4webapi` alone: it sends the browser to
  * the authorization endpoint on the login app's origin, the login app signs
- * the user in with the project's flow and returns the browser to the backend's
+ * the user in and returns the browser to the backend's
  * callback, and the backend redeems the code with the client secret and
  * verifies the access token against the issuer's JWKS. One sign-in uses PKCE
  * and one does not; both name the same user in `sub`. The browser never sees
@@ -151,9 +151,9 @@ test("the user signs in again without PKCE, under the same sub", async ({ page }
 
 /**
  * Starts a sign-in at the backend, checks the browser reaches the login app's
- * login page through the authorization endpoint on that app's origin, takes
- * the flow's steps with `authenticate`, and checks the browser comes back to
- * the backend signed in.
+ * login page through the authorization endpoint on that app's origin, signs in
+ * there with `authenticate`, and checks the browser comes back to the backend
+ * signed in.
  */
 async function signInThroughLoginApp(
   page: Page,

@@ -269,16 +269,16 @@ describe("diffStep", () => {
 
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
 
-      expect(result?.learned?.schemasOrFlowsChanged).toBe(true);
+      expect(result?.learned?.schemasChanged).toBe(true);
     });
 
-    it("records that no schema or flow changed when only branding did", async ({ dir, server }) => {
+    it("records that no schema changed when only branding did", async ({ dir, server }) => {
       const sha = await aLiveCommit(dir);
       await write(dir, { ".zitadel/branding/brand.json": "{}\n" });
 
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
 
-      expect(result?.learned?.schemasOrFlowsChanged).toBe(false);
+      expect(result?.learned?.schemasChanged).toBe(false);
     });
 
     it("records which kinds of configuration changed, and only those", async ({ dir, server }) => {
@@ -293,17 +293,14 @@ describe("diffStep", () => {
       expect(result?.learned?.changedConfiguration).toEqual(["user_schema", "branding"]);
     });
 
-    it("records a changed application, which changes no schema or flow", async ({
-      dir,
-      server,
-    }) => {
+    it("records a changed application, which changes no schema", async ({ dir, server }) => {
       const sha = await aLiveCommit(dir);
       await write(dir, { ".zitadel/applications/shop.json": "{}\n" });
 
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
 
       expect(result?.learned?.changedConfiguration).toEqual(["application"]);
-      expect(result?.learned?.schemasOrFlowsChanged).toBe(false);
+      expect(result?.learned?.schemasChanged).toBe(false);
     });
 
     it("counts the OAuth settings as their own kind of configuration", async ({ dir, server }) => {
@@ -328,7 +325,7 @@ describe("diffStep", () => {
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
 
       expect(result?.learned?.changedConfiguration).toEqual(["application", "oauth"]);
-      expect(result?.learned?.schemasOrFlowsChanged).toBe(false);
+      expect(result?.learned?.schemasChanged).toBe(false);
     });
 
     it("does not count a README or a policy's test file as a changed policy", async ({
@@ -373,13 +370,13 @@ describe("diffStep", () => {
 
       const result = await diffStep.run(aRunIn(server, dir, live));
 
-      expect(result?.learned?.schemasOrFlowsChanged).toBeUndefined();
+      expect(result?.learned?.schemasChanged).toBeUndefined();
     });
 
     it("records nothing when there is no diff to read", async ({ dir, server }) => {
       const result = await diffStep.run(aRunIn(server, dir, []));
 
-      expect(result?.learned?.schemasOrFlowsChanged).toBeUndefined();
+      expect(result?.learned?.schemasChanged).toBeUndefined();
     });
   });
 

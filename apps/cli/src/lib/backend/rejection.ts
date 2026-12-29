@@ -100,7 +100,7 @@ function rejectedResources(body: unknown, depth = 0): readonly string[] {
 }
 
 /**
- * One refused resource as a line. A flow keeps its reason in the resource's own
+ * One refused resource as a line. A resource may keep its reason in its own
  * `details.details`, and a connection lists fields or endpoints there.
  *
  * @param item - The resource as the body lists it.

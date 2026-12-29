@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -19,43 +20,41 @@ func TestIsBundleResourceFailure(t *testing.T) {
 	t.Parallel()
 
 	assert.True(t, isBundleResourceFailure(domain.ErrApplicationInvalid(nil, nil)))
-	assert.True(t, isBundleResourceFailure(domain.ErrSchemaFetchFailed("failed to fetch user schema", nil)),
-		"a flow whose schema cannot be fetched is the bundle's entry, not a 500")
+	assert.True(t, isBundleResourceFailure(domain.ErrIDPDiscoveryFailed(nil)),
+		"a provider that does not answer is the bundle's entry, not a 500")
 	assert.False(t, isBundleResourceFailure(domain.ErrInternal(nil)))
 	assert.False(t, isBundleResourceFailure(domain.ErrUnavailable()))
 	assert.False(t, isBundleResourceFailure(errors.New("raw storage error")))
 }
 
-// ValidateRelease reports the first failing schema, so the pin order decides
-// which schema a refused build names.
-func TestAutoPinReferences_PinsSchemasInHandleOrder(t *testing.T) {
+// ValidateRelease reports the first failing connection, so the pin order
+// decides which one a refused build names.
+func TestAutoPinReferences_PinsConnectionsInSlugOrder(t *testing.T) {
 	t.Parallel()
 
-	handles := []string{"a", "b", "c", "d", "e", "f", "g", "h"}
-	content := domain.ReleaseContent{}
-	for _, handle := range handles {
-		content.FlowDefinitions = append(content.FlowDefinitions, &domain.FlowDefinition{ID: "flow_" + handle, Name: handle, UserSchema: handle})
-	}
+	slugs := []string{"a", "b", "c", "d", "e", "f", "g", "h"}
+	document, err := json.Marshal(map[string]any{
+		"type":           "object",
+		"x-auth-methods": map[string]any{"sso": map[string]any{"enabled": true, "providers": slugs}},
+	})
+	require.NoError(t, err)
+	content := domain.ReleaseContent{Schemas: []*domain.JSONSchema{{ObjectType: new("human-user"), Schema: document}}}
 
-	err := new(releaseService).autoPinReferences(t.Context(), latestSchemaStatements{}, "proj_1", &content)
+	err = new(releaseService).autoPinReferences(t.Context(), connectionStatements{}, "proj_1", &content)
 	require.NoError(t, err)
 
 	var pinned []string
-	for _, schema := range content.Schemas {
-		pinned = append(pinned, *schema.ObjectType)
+	for _, connection := range content.IDPConnections {
+		pinned = append(pinned, connection.Slug)
 	}
-	assert.Equal(t, handles, pinned)
+	assert.Equal(t, slugs, pinned)
 }
 
-// latestSchemaStatements holds a schema for every object type asked for. Any
-// other statement panics on the nil interface.
-type latestSchemaStatements struct{ AllStatements }
+// connectionStatements holds a connection for every slug asked for. Any other
+// statement panics on the nil interface.
+type connectionStatements struct{ AllStatements }
 
-func (latestSchemaStatements) ListJSONSchemas(_ context.Context, opts *database.ListOptions[domain.JSONSchemaField], _ JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error) {
-	objectType := opts.Filter.(database.AndFilter[domain.JSONSchemaField]).Filters[1].(*database.CompareFilter[domain.JSONSchemaField]).Terms[0].Value.(string)
-	return &database.ListResult[*domain.JSONSchema]{Items: []*domain.JSONSchema{{
-		URL:        "https://example.com/" + objectType,
-		ObjectType: &objectType,
-		Schema:     []byte(`{}`),
-	}}}, nil
+func (connectionStatements) GetIDPConnection(_ context.Context, filter database.Filter[domain.IDPConnectionField]) (*domain.IDPConnection, error) {
+	slug := filter.(database.AndFilter[domain.IDPConnectionField]).Filters[1].(*database.CompareFilter[domain.IDPConnectionField]).Terms[0].Value.(string)
+	return &domain.IDPConnection{Slug: slug}, nil
 }

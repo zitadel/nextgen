@@ -9,7 +9,7 @@ import { expect, type Page, test } from "@playwright/test";
  * halves agree across a real Next middleware and full-page navigation.
  */
 
-/** The two-step sign-in of the default flow, as in `auth.spec.ts`. */
+/** The two-step sign-in, as in `auth.spec.ts`. */
 async function signIn(page: Page): Promise<void> {
   await page.getByLabel(/email/i).fill("alice@acme.com");
   await page.getByRole("button", { name: "Continue", exact: true }).click();

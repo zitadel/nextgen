@@ -14,7 +14,7 @@ import { getConsoleProjectId, getPlatformProjectId, getPublishableKey } from "@/
  * from the app-wide `configureZitadel()` handle: that one is configured before
  * discovery and carries no project id, and the element's own `project`
  * property wins over the global config — so passing the app-wide handle would
- * make the element refuse to start a flow. The
+ * make the element refuse to start a sign-in. The
  * runtime-discovered publishable key (root ADR 036) lets the element send the
  * public-plane bearer itself.
  *
@@ -23,7 +23,7 @@ import { getConsoleProjectId, getPlatformProjectId, getPublishableKey } from "@/
  * in front of the server there.
  *
  * Signing in to the platform project, as the console does wherever the server
- * hosts one, the handle says so (`platform`): its flows and sessions are its
+ * hosts one, the handle says so (`platform`): its sign-ins and sessions are its
  * own, under `/platform` (ADR 101), never a project's path.
  *
  * Stable per config tuple: a fresh object every render would re-set the

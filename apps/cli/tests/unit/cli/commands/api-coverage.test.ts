@@ -47,7 +47,6 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   livez: "liveness probe, not a resource",
   origins: "a project's origins, served by the hand-written `zitadel origin` commands (STANDALONE)",
   readyz: "readiness probe, not a resource",
-  flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
   sign_ins: "the runtime sign-in of a login the app draws, called by the app's own server",
   sign_ups: "the runtime sign-up of a login the app draws, called by the app's own server",
@@ -108,8 +107,6 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // `createRelease` is not a CLI flow.
   createRelease:
     "the CLI builds from a bundle via buildRelease, not by pinning revision ids (ADR 035)",
-  publishFlowDefinition:
-    "configuration is written from .zitadel/ as a release bundle (deploy, ADR 035)",
 
   // Replacing a leaked client secret has no command of its own yet; `zitadel api
   // rotateApplicationClientSecret` sends it, asking first as it is destructive.
@@ -136,8 +133,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   revokeMyConsent: "the end user's own consent, revoked on their own session only",
   revokeMyConsents: "the end user's own consents, all revoked on their own session only",
 
-  // Session and passkey protocol, driven by the SDKs and the login flow.
-  createSession: "a session is minted for an end user by the SDKs and the login flow",
+  // Session and passkey protocol, driven by the SDKs and the login.
+  createSession: "a session is minted for an end user by the SDKs and the login",
   exchangeHandoff: "part of the login handoff protocol",
   createUserPasskeyRegistration:
     "WebAuthn registration needs an authenticator, which a terminal is not",
@@ -229,7 +226,7 @@ const clientOperations = (): ClientOperations => {
  * Placeholder arguments covering the shapes a positional can take: a plain
  * name, a prefixed resource id, and a URI id.
  */
-const REFS = ["ID", "sch_1", "flowdef_1", "pol_1", "https://example.com/schema.json"] as const;
+const REFS = ["ID", "sch_1", "pol_1", "https://example.com/schema.json"] as const;
 
 /**
  * Collections served by hand-written commands rather than the registry, with

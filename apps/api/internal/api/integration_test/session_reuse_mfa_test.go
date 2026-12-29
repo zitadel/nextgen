@@ -5,23 +5,25 @@ package integration_test
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/descope/virtualwebauthn"
-	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
+	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // A session signed in before mfa_enforced was deployed is reused: its checks
 // count toward the policy, the missing ones are completed in the same
-// session, and an enrollment takes a check completed afresh in the flow
-// (#3483, ADR 097 §4.1 and §4.3).
+// session, and adding a passkey takes a check completed afresh (#3483, ADR 097
+// §4.1 and §4.3).
 
 const (
 	reuseEmail    = "reuse@example.com"
@@ -78,15 +80,10 @@ func newReuseFixture(t *testing.T, withPasskey bool) *reuseFixture {
 	return f
 }
 
-// deployMFAEnforced deploys mfa_enforced and the flow that serves a session.
+// deployMFAEnforced deploys mfa_enforced.
 func (f *reuseFixture) deployMFAEnforced(t *testing.T) {
 	t.Helper()
-	publishMFAEnforced(t, f.project)
-	def, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		FlowDefinition: sessionEnrollFlowDefinition(defaultSchemaURL()),
-	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(f.project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
+	publishMFAPolicies(t, f.project)
 	deployPrimary(t, f.project.ID)
 }
 
@@ -244,246 +241,101 @@ func TestSessionReuseMFA_SessionReadKeepsWorking(t *testing.T) {
 	assert.Equal(t, session.id, mine.(*api.SessionResponseHeaders).Response.SessionID)
 }
 
-// An enrollment in a flow started for a session takes a check completed in
-// that flow: the checks the session brings do not count (ADR 097 §4.3, rule
-// 1).
-func TestSessionReuseMFA_EnrollmentInFlow(t *testing.T) {
+// A passkey is added in an attempt that proved the user, and for a user who has
+// one only after a passkey check with user verification in the same attempt: what
+// a session brought along does not count (ADR 097 §4.3, rule 1).
+func TestPasskeyEnrollmentCheck(t *testing.T) {
+	type proof struct {
+		method     api.ChallengeMethod
+		unverified bool
+	}
+	password, passkey := proof{method: api.ChallengeMethodPassword}, proof{method: api.ChallengeMethodPasskey}
+	unverified := proof{method: api.ChallengeMethodPasskey, unverified: true}
 	for name, tc := range map[string]struct {
 		withPasskey bool
-		// signIn is how the session was signed in before mfa_enforced.
-		signIn api.ChallengeMethod
-		// check is what the user completes in the flow before the enrollment:
-		// "registration" enters the password with the registration itself.
-		check string
+		// session is how the user signed in to the session the attempt is for;
+		// without one the attempt names its user.
+		session api.ChallengeMethod
+		checks  []proof
+		// refused is the reason of the refusal, empty when the passkey is added.
+		refused string
 	}{
-		"a password sign-in enters the password again":                 {signIn: api.ChallengeMethodPassword, check: "submit"},
-		"a password sign-in enters the password with the registration": {signIn: api.ChallengeMethodPassword, check: "registration"},
-		"a passkey sign-in completes a passkey check again":            {withPasskey: true, signIn: api.ChallengeMethodPasskey, check: "passkey"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			f := newReuseFixture(t, tc.withPasskey)
-			session := f.signIn(t, tc.signIn)
-			other := f.signIn(t, tc.signIn)
-			f.deployMFAEnforced(t)
-			before, err := harness.EnsureUserPasskeyFixture(t).ListByUser(t.Context(), f.project.ID, f.userID)
-			require.NoError(t, err)
-
-			flow := f.startSessionFlow(t, session)
-			enroll := flow.submit(t, &api.FlowSubmitRequest{Action: "enroll"})
-			require.Equal(t, "enroll", enroll.Step.Name, helpers.MustMarshal(t, enroll))
-
-			refused := flow.submit(t, &api.FlowSubmitRequest{Action: "passkey_register"})
-			assert.Equal(t, "enroll", refused.Step.Name)
-			assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, refused.Step.Error.Or(""))
-			assert.False(t, refused.Step.Challenge.Set, "no registration challenge is issued")
-			assert.False(t, refused.HandoffToken.Set)
-			shown, err := f.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow),
-				api.GetFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flow.id})
-			require.NoError(t, err)
-			require.IsType(t, &api.FlowResponseHeaders{}, shown, helpers.MustMarshal(t, shown))
-			assert.Equal(t, "enroll", shown.(*api.FlowResponseHeaders).Response.Step.Name)
-			afterRefusal, err := harness.EnsureUserPasskeyFixture(t).ListByUser(t.Context(), f.project.ID, f.userID)
-			require.NoError(t, err)
-			assert.Len(t, afterRefusal, len(before), "a refused enrollment stores no passkey")
-
-			verifyStep := flow.submit(t, &api.FlowSubmitRequest{Action: "verify"})
-			require.Equal(t, "verify", verifyStep.Step.Name, helpers.MustMarshal(t, verifyStep))
-			password := api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"` + reusePassword + `"`)}
-			var done *api.FlowResponse
-			switch tc.check {
-			case "registration":
-				// The entry step asks for the password next to the
-				// registration, which checks it first.
-				done = flow.registerPasskey(t, f, password)
-			case "passkey":
-				enroll = flow.assertPasskey(t, f)
-			default:
-				enroll = flow.submit(t, &api.FlowSubmitRequest{Action: "submit", Fields: api.NewOptFlowSubmitRequestFields(password)})
-			}
-			if done == nil {
-				require.Equal(t, "enroll", enroll.Step.Name, helpers.MustMarshal(t, enroll))
-				require.False(t, enroll.Step.Error.Set, helpers.MustMarshal(t, enroll))
-				done = flow.registerPasskey(t, f, nil)
-			}
-			require.Equal(t, "done", done.Step.Name, helpers.MustMarshal(t, done))
-			require.True(t, done.HandoffToken.Set, "the flow hands off")
-
-			exchanged, err := f.client.ExchangeHandoff(t.Context(), &api.ExchangeRequest{HandoffToken: done.HandoffToken.Value},
-				api.ExchangeHandoffParams{ProjectID: api.ProjectID(f.project.ID)})
-			require.NoError(t, err)
-			require.IsType(t, &api.SessionWithTokenResponseHeaders{}, exchanged, helpers.MustMarshal(t, exchanged))
-			assert.Equal(t, session.id, exchanged.(*api.SessionWithTokenResponseHeaders).Response.Session.SessionID, "the session keeps its ID")
-
-			mine, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-			require.NoError(t, err)
-			mine.SetSessionToken(exchanged.(*api.SessionWithTokenResponseHeaders).Response.SessionToken)
-			listed, err := mine.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{ProjectID: api.ProjectID(f.project.ID)})
-			require.NoError(t, err)
-			require.IsType(t, &api.ListUserPasskeysResponseHeaders{}, listed, helpers.MustMarshal(t, listed))
-			assert.Len(t, listed.(*api.ListUserPasskeysResponseHeaders).Response.Passkeys, len(before)+1, "the new passkey is stored")
-
-			// The enrollment ends none of the user's other sessions.
-			assert.NotEmpty(t, f.sessionMethods(t, other))
-		})
-	}
-}
-
-// sessionFlow is a flow started for a session, driven step by step.
-type sessionFlow struct {
-	client  *helpers.ApiClient
-	project api.ProjectID
-	origin  *url.URL
-	id      string
-	zflow   string
-}
-
-func (f *reuseFixture) startSessionFlow(t *testing.T, session reusedSession) *sessionFlow {
-	t.Helper()
-	created, err := f.client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		Purpose:            api.CreateFlowRequestPurposeLogin,
-		FlowDefinitionName: api.NewOptString("session-enroll"),
-		SessionID:          api.NewOptString(string(session.id)),
-		SessionToken:       api.NewOptSessionProofToken(api.SessionProofToken(session.token)),
-	}, api.CreateFlowParams{ProjectID: api.ProjectID(f.project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowResponseHeaders{}, created, helpers.MustMarshal(t, created))
-	headers := created.(*api.FlowResponseHeaders)
-	require.Equal(t, "verify", headers.Response.Step.Name)
-	return &sessionFlow{
-		client:  f.client,
-		project: api.ProjectID(f.project.ID),
-		origin:  f.origin,
-		id:      headers.Response.ID,
-		zflow:   mustExtractZflow(t, headers.SetCookie),
-	}
-}
-
-// submit sends one submission and returns the step, also a step error's.
-func (s *sessionFlow) submit(t *testing.T, req *api.FlowSubmitRequest) *api.FlowResponse {
-	t.Helper()
-	resp, err := s.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), s.zflow), req,
-		api.SubmitFlowStepParams{ProjectID: s.project, FlowID: s.id, Origin: api.NewOptURI(*s.origin)})
-	require.NoError(t, err)
-	if bad, ok := resp.(*api.SubmitFlowStepBadRequestHeaders); ok {
-		s.zflow = mustExtractZflow(t, bad.SetCookie)
-		step := badRequestStep(t, resp)
-		return &step
-	}
-	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
-	ok := resp.(*api.FlowResponseHeaders)
-	// The terminal response clears the cookie.
-	if !ok.Response.HandoffToken.Set {
-		s.zflow = mustExtractZflow(t, ok.SetCookie)
-	}
-	return &ok.Response
-}
-
-// assertPasskey completes the passkey check of the current step.
-func (s *sessionFlow) assertPasskey(t *testing.T, f *reuseFixture) *api.FlowResponse {
-	t.Helper()
-	issued := s.submit(t, &api.FlowSubmitRequest{Action: "passkey"})
-	challenge, ok := issued.Step.Challenge.Get()
-	require.True(t, ok, "the passkey action issues a challenge: %s", helpers.MustMarshal(t, issued))
-	optionsJSON, err := json.Marshal(challenge.Options.Value)
-	require.NoError(t, err)
-	options, err := virtualwebauthn.ParseAssertionOptions(string(optionsJSON))
-	require.NoError(t, err)
-	var proof api.FlowSubmitRequestChallengeResponseProof
-	require.NoError(t, json.Unmarshal([]byte(virtualwebauthn.CreateAssertionResponse(f.rp, *f.authenticator, f.credential, *options)), &proof))
-	return s.submit(t, &api.FlowSubmitRequest{
-		Action: "passkey",
-		ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
-			ChallengeID: challenge.ChallengeID,
-			Method:      api.NewOptString("passkey"),
-			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
-		}),
-	})
-}
-
-// registerPasskey enrolls a passkey on a new authenticator, sending fields
-// with the request that starts the ceremony.
-func (s *sessionFlow) registerPasskey(t *testing.T, f *reuseFixture, fields api.FlowSubmitRequestFields) *api.FlowResponse {
-	t.Helper()
-	start := &api.FlowSubmitRequest{Action: "passkey_register"}
-	if fields != nil {
-		start.Fields = api.NewOptFlowSubmitRequestFields(fields)
-	}
-	issued := s.submit(t, start)
-	challenge, ok := issued.Step.Challenge.Get()
-	require.True(t, ok, "the registration issues a challenge: %s", helpers.MustMarshal(t, issued))
-	optionsJSON, err := json.Marshal(challenge.Options.Value)
-	require.NoError(t, err)
-	options, err := virtualwebauthn.ParseAttestationOptions(string(optionsJSON))
-	require.NoError(t, err)
-	attestation := virtualwebauthn.CreateAttestationResponse(f.rp, virtualwebauthn.NewAuthenticator(),
-		virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *options)
-	var proof api.FlowSubmitRequestChallengeResponseProof
-	require.NoError(t, json.Unmarshal([]byte(attestation), &proof))
-	return s.submit(t, &api.FlowSubmitRequest{
-		Action: "passkey_register",
-		ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
-			ChallengeID: challenge.ChallengeID,
-			Method:      api.NewOptString("passkey_register"),
-			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
-		}),
-	})
-}
-
-// sessionEnrollFlowDefinition serves a session that enrolls a passkey: its
-// entry step takes the password, a passkey, or the password with a passkey
-// registration, or goes to an enrollment step without the password. A shipped
-// login flow starts with the identifier, which an attempt for a signed-in
-// session refuses. The identify step collects the email, which a definition
-// on the default schema must.
-func sessionEnrollFlowDefinition(userSchema string) api.FlowDefinition {
-	target := func(step string) api.FlowDefinitionStepTransitionsItem {
-		return api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString(step)}
-	}
-	return api.FlowDefinition{
-		Name:       "session-enroll",
-		UserSchema: userSchema,
-		Purposes:   api.FlowDefinitionPurposes{"login": "verify"},
-		Steps: []api.FlowDefinitionStep{
-			{
-				Name:   "verify",
-				Fields: []string{"x-auth-methods#password"},
-				Actions: []api.StepAction{
-					{Name: "submit", Kind: api.StepActionKindSubmit, Primary: api.NewOptBool(true)},
-					{Name: "passkey", Kind: api.StepActionKindPasskey},
-					{Name: "passkey_register", Kind: api.StepActionKindPasskeyRegister},
-					{Name: "enroll", Kind: api.StepActionKindNavigate},
-					{Name: "other_account", Kind: api.StepActionKindNavigate},
-				},
-				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-					"submit":           target("enroll"),
-					"passkey":          target("enroll"),
-					"passkey_register": target("done"),
-					"enroll":           target("enroll"),
-					"other_account":    target("identify"),
-				}),
-			},
-			{
-				Name: "enroll",
-				Actions: []api.StepAction{
-					{Name: "passkey_register", Kind: api.StepActionKindPasskeyRegister, Primary: api.NewOptBool(true)},
-					{Name: "verify", Kind: api.StepActionKindNavigate},
-				},
-				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-					"passkey_register": target("done"),
-					"verify":           target("verify"),
-				}),
-			},
-			{
-				Name:   "identify",
-				Fields: []string{"email"},
-				Actions: []api.StepAction{
-					{Name: "submit", Kind: api.StepActionKindSubmit, Primary: api.NewOptBool(true)},
-				},
-				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-					"submit": target("verify"),
-				}),
-			},
-			{Name: "done", Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow)},
+		"a login name alone": {refused: domain.PasskeyEnrollmentRefusedNoCheck},
+		"a password":         {checks: []proof{password}},
+		"a password of a user with a passkey": {
+			withPasskey: true, checks: []proof{password}, refused: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
 		},
+		"a passkey that did not verify its user": {
+			withPasskey: true, checks: []proof{unverified}, refused: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		"a password and a passkey that did not verify its user": {
+			withPasskey: true, checks: []proof{password, unverified}, refused: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		"a passkey": {withPasskey: true, checks: []proof{passkey}},
+		"the password of the session": {
+			session: api.ChallengeMethodPassword, refused: domain.PasskeyEnrollmentRefusedNoCheck,
+		},
+		"the password of the session, entered again": {session: api.ChallengeMethodPassword, checks: []proof{password}},
+		"the passkey of the session": {
+			withPasskey: true, session: api.ChallengeMethodPasskey, refused: domain.PasskeyEnrollmentRefusedNoCheck,
+		},
+		"the passkey of the session, used again": {withPasskey: true, session: api.ChallengeMethodPasskey, checks: []proof{passkey}},
+	} {
+		for _, mfa := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, mfa_enforced %t", name, mfa), func(t *testing.T) {
+				f := newReuseFixture(t, tc.withPasskey)
+				var session reusedSession
+				if tc.session != "" {
+					session = f.signIn(t, tc.session)
+				}
+				if mfa {
+					f.deployMFAEnforced(t)
+				}
+				var attempt api.AttemptID
+				if tc.session != "" {
+					attempt = f.attemptFor(t, session).AttemptID
+				} else {
+					attempt = newAttempt(t, f.client, f.project)
+					verifyAttemptProof(t, f.client, attempt, api.ChallengeMethodIdentifier, identifierProof(reuseEmail))
+				}
+				for _, check := range tc.checks {
+					if f.authenticator != nil {
+						f.authenticator.Options.UserNotVerified = check.unverified
+					}
+					f.verify(t, attempt, check.method)
+				}
+
+				_, err := harness.EnsureAuthAttemptService(t).IssueChallenge(t.Context(), service.IssueChallengeInput{
+					ProjectID: f.project.ID,
+					AttemptID: string(attempt),
+					Challenge: service.PasskeyRegistrationChallenge{RPID: f.rp.ID, RPOrigins: []url.URL{*f.origin}},
+				})
+
+				refusals := enrollmentRefusals(t, f.project.ID)
+				if tc.refused == "" {
+					require.NoError(t, err)
+					assert.Empty(t, refusals)
+					return
+				}
+				require.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+				require.Len(t, refusals, 1)
+				assert.Equal(t, new(f.userID), refusals[0].UserID)
+				assert.Equal(t, new(f.userID), refusals[0].EntityID)
+				var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
+				require.NoError(t, json.Unmarshal(refusals[0].Payload, &payload))
+				assert.Equal(t, tc.refused, payload.Reason)
+			})
+		}
 	}
+}
+
+// enrollmentRefusals returns the project's
+// auth.factor.passkey.enrollment_refused events.
+func enrollmentRefusals(t *testing.T, projectID string) []*domain.Event {
+	t.Helper()
+	listed, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), events.ListOptions(projectID, 100))
+	require.NoError(t, err)
+	return slices.DeleteFunc(listed.Items, func(ev *domain.Event) bool {
+		return ev.EventType != domain.EventTypeAuthFactorPasskeyEnrollmentRefused
+	})
 }

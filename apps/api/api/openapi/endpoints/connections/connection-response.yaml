@@ -27,8 +27,7 @@ properties:
   slug:
     type: string
     description: |
-      The identifier by which user schemas and flow definitions reference the
-      connection. Fixed for the life of the connection.
+      The identifier by which user schemas reference the connection. Fixed for the life of the connection.
     example: google
   created_at:
     type: string

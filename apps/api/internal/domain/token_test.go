@@ -64,7 +64,7 @@ func TestToken_ValidatePersisted(t *testing.T) {
 
 	t.Run("not_persistable", func(t *testing.T) {
 		t.Parallel()
-		require.ErrorIs(t, (&domain.Token{Type: domain.TokenTypeFlow}).ValidatePersisted(), domain.ErrInvalidTokenType)
+		require.ErrorIs(t, (&domain.Token{Type: domain.TokenTypeJWTProfile}).ValidatePersisted(), domain.ErrInvalidTokenType)
 	})
 }
 
