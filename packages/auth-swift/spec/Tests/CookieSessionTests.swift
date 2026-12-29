@@ -36,7 +36,9 @@ private func outlive(_ app: App, _ clock: ZitadelFixedClock) async throws {
     try app.protect()
     _ = try await app.get("/orders")
     try await outlive(app, clock)
-    #expect(try await app.send("/orders", jar: app.jar).status == 302)
+    let ended = try await app.send("/orders", jar: app.jar)
+    #expect(ended.status == 302)
+    #expect(ended.headers.values("set-cookie").contains { $0.contains("session=; Path=/; Max-Age=0") })
 }
 
 @Test("ends after the idle limit") private func EndsAfterTheIdleLimit() async throws {
