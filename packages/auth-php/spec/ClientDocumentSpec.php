@@ -46,7 +46,7 @@ it('serves the document only for reading', function (): void {
     expect($response->getStatusCode())->toBe(405);
 });
 
-it('refuses an address that cannot be a client ID', function (string $url): void {
+it('cannot use %s as client ID', function (string $url): void {
     expect(SpecFixture::watch(fn() => zitadelDocument($url)))->toThrow(ZitadelConfigInvalidException::class);
 })->with(['http://app.example.com/client.json', 'https://app.example.com', 'https://app.example.com/a/../client.json']);
 
