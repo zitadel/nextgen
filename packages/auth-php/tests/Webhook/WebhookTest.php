@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Tests\Webhook;
 
+use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelWebhookInvalidException;
 use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Jose\ZitadelPemDecrypter;
+use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
+use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Webhook\ZitadelWebhookVerifier;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 final class WebhookTest extends AuthTestCase
 {
@@ -104,6 +110,8 @@ final class WebhookTest extends AuthTestCase
             'too large' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{"a":"' . str_repeat('x', 1_048_576) . '"}', $now),
             'not JSON' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('nonsense', $now),
             'not an object' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('[]', $now),
+            'encrypted without a decrypter' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('a.b.c.d.e', $now),
+            'no signature of many matches' => static fn(self $t, ZitadelWebhookVerifier $v, int $now): ServerRequest => $t->signed('{}', $now)->withHeader('ZITADEL-Signature', "t={$now},v1=00,v1=01"),
         ];
         foreach ($refused as $name => $make) {
             yield 'refuses: ' . $name => [static function (self $t) use ($make): void {
@@ -128,6 +136,10 @@ final class WebhookTest extends AuthTestCase
         yield 'an empty key' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelWebhookVerifier(new ZitadelSecret(''), $t->clock, $t->cache);
+        }];
+        yield 'a tolerance below one second' => [static function (self $t): void {
+            $t->expectException(ZitadelConfigInvalidException::class);
+            new ZitadelWebhookVerifier(new ZitadelSecret('key'), $t->clock, $t->cache, toleranceSeconds: 0);
         }];
     }
 
@@ -183,6 +195,25 @@ final class WebhookTest extends AuthTestCase
                 $t->encryptingVerifier()->verify($t->signed($body, $now));
             }];
         }
+        yield 'a key set that cannot be read stays a server failure' => [static function (self $t): void {
+            $now = $t->clock->now()->getTimestamp();
+            $token = $t->issuer->sign(['sub' => 'u'], $now, 'JWT');
+            $down = new ZitadelAuth(
+                $t->config(),
+                ZitadelHttpClient::from(new ZitadelScriptedTransport(static fn(): Response => new Response(503)), $t->factory),
+                new ZitadelMemoryCache(clock: $t->clock),
+                new ZitadelAuthOptions(clock: $t->clock),
+            );
+            $verifier = new ZitadelWebhookVerifier(
+                new ZitadelSecret('key'),
+                $t->clock,
+                new ZitadelMemoryCache(clock: $t->clock),
+                decrypter: ZitadelPemDecrypter::fromPem(self::pem()),
+                issuerKeys: $down->keys,
+            );
+            $t->expectException(ZitadelServerUnavailableException::class);
+            $verifier->verify($t->signed($t->encrypted($token), $now));
+        }];
         yield 'refuses: not encrypted' => [static function (self $t): void {
             $now = $t->clock->now()->getTimestamp();
             $t->expectException(ZitadelWebhookInvalidException::class);
