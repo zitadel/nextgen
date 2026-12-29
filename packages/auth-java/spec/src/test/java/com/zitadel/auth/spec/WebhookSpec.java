@@ -44,24 +44,30 @@ class WebhookSpec {
         var verifier = replayed();
         var good = call(Instant.now(), BODY);
         assertEquals(BODY, new String(verifier.verify(good)));
-        assertThrows(ZitadelAuthException.class, () -> verifier.verify(good));
+        var error = assertThrows(ZitadelAuthException.class, () -> verifier.verify(good));
+        assertEquals(ZitadelErrorCode.WEBHOOK_INVALID, error.code());
     }
 
     @Test
     void refusesABodyThatWasChanged() throws Exception {
         var verifier = replayed();
-        assertThrows(ZitadelAuthException.class, () -> verifier.verify(call(Instant.now(), BODY + " ")));
+        var error = assertThrows(ZitadelAuthException.class,
+                () -> verifier.verify(call(Instant.now(), BODY + " ")));
+        assertEquals(ZitadelErrorCode.WEBHOOK_INVALID, error.code());
     }
 
     @Test
     void refusesAnOldCall() throws Exception {
         var verifier = replayed();
-        assertThrows(ZitadelAuthException.class, () -> verifier.verify(call(Instant.now().minusSeconds(3600), BODY)));
+        var error = assertThrows(ZitadelAuthException.class,
+                () -> verifier.verify(call(Instant.now().minusSeconds(3600), BODY)));
+        assertEquals(ZitadelErrorCode.WEBHOOK_INVALID, error.code());
     }
 
     @Test
     void refusesACallWithoutASignature() throws Exception {
         var verifier = replayed();
-        assertThrows(ZitadelAuthException.class, () -> verifier.verify(call(null, BODY)));
+        var error = assertThrows(ZitadelAuthException.class, () -> verifier.verify(call(null, BODY)));
+        assertEquals(ZitadelErrorCode.WEBHOOK_INVALID, error.code());
     }
 }
