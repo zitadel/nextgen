@@ -91,11 +91,11 @@ final class AddressTest extends TestCase
         foreach ($cases as $address => $public) {
             yield $address => [$address, $public];
         }
-        foreach (self::PRIVATE_ADDRESSES as $index => $address) {
-            yield 'private-' . $index => [$address, false];
+        foreach (self::PRIVATE_ADDRESSES as $address) {
+            yield 'refuses the shared address ' . $address => [$address, false];
         }
-        foreach (self::PUBLIC_ADDRESSES as $index => $address) {
-            yield 'public-' . $index => [$address, true];
+        foreach (self::PUBLIC_ADDRESSES as $address) {
+            yield 'allows the shared address ' . $address => [$address, true];
         }
     }
 }

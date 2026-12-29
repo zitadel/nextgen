@@ -64,7 +64,7 @@ final class TransportTest extends TestCase
         yield [500, ZitadelServerUnavailableException::class];
     }
 
-    public function testSendsTheRequestAndKeepsTheStatusHeadersAndBody(): void
+    public function testSendsTheBodyAndGivesTheAnswer(): void
     {
         $client = new ZitadelScriptedTransport(static fn(RequestInterface $request): Response => new Response(
             201,
