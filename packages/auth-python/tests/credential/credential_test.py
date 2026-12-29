@@ -18,31 +18,37 @@ _REQUEST = ZitadelTokenRequest(
 )
 
 
-def test_PublicCredential() -> None:
+def test_AddsOnlyTheClientIDWithoutASecret() -> None:
     out = ZitadelPublicCredential("app").authenticate(_REQUEST)
     assert out.value("client_id") == "app" and not out.headers
+    assert _REQUEST.value("client_id") is None
 
 
-def test_SecretCredential() -> None:
-    secret = ZitadelSecret("s e:c")
-    header = ZitadelSecretCredential("app", secret).authenticate(_REQUEST)
+def test_FormEncodesTheBasicHeader() -> None:
+    header = ZitadelSecretCredential("app", ZitadelSecret("s e:c")).authenticate(_REQUEST)
     scheme, value = header.headers["authorization"].split()
     assert scheme == "Basic" and base64.b64decode(value) == b"app:s+e%3Ac"
-    assert header.value("client_secret") is None
-    body = ZitadelSecretCredential("app", secret, "body").authenticate(_REQUEST)
+
+
+def test_PutsTheSecretIntoTheBodyOnRequest() -> None:
+    body = ZitadelSecretCredential("app", ZitadelSecret("s e:c"), "body").authenticate(_REQUEST)
     assert body.value("client_secret") == "s e:c" and not body.headers
 
 
-def test_SignedCredential() -> None:
+def test_SendsNoSecretInTheBodyByDefault() -> None:
+    header = ZitadelSecretCredential("app", ZitadelSecret("s e:c")).authenticate(_REQUEST)
+    assert header.value("client_secret") is None
+
+
+def test_SignsAnAssertionForTheServer() -> None:
     signer = fake_signer()
-    out = ZitadelSignedCredential(signer, client_id="app").authenticate(_REQUEST)
-    claims = ZitadelJwt().verify(
-        out.value("client_assertion") or "", lambda kid: [signer.public_key()]
-    )
-    assert claims["iss"] == claims["sub"] == "app" and claims["jti"]
+    request = ZitadelTokenRequest("https://a.example/token")
+    assertion = ZitadelSignedCredential(signer, client_id="app").authenticate(request)
+    claims = ZitadelJwt().verify(assertion.value("client_assertion") or "", lambda kid: [signer.public_key()])
+    assert (claims["iss"], claims["sub"], claims["aud"]) == ("app", "app", "https://a.example")
 
 
-def test_SignedCredentialUsesTheClientIDAndTheIssuerOfTheRequest() -> None:
+def test_UsesTheClientIDAndTheIssuerOfTheRequest() -> None:
     signer = fake_signer()
     request = ZitadelTokenRequest(
         "https://issuer.example.com/oauth/token",
@@ -61,8 +67,17 @@ def test_SignedCredentialUsesTheClientIDAndTheIssuerOfTheRequest() -> None:
     assert claims["sub"] == "app" and claims["iss"] == "app"
 
 
-def test_SignedCredentialIsRefusedWithoutAnyClientID() -> None:
+def test_IsRefusedWithoutAnyClientID() -> None:
     request = ZitadelTokenRequest("https://a.example")
     with pytest.raises(ZitadelAuthError) as raised:
         ZitadelSignedCredential(fake_signer()).authenticate(request)
     assert raised.value.code == "config_invalid" and raised.value.setting == "clientId"
+
+
+def test_TheAssertionVerifies() -> None:
+    signer = fake_signer()
+    out = ZitadelSignedCredential(signer, client_id="app").authenticate(_REQUEST)
+    claims = ZitadelJwt().verify(
+        out.value("client_assertion") or "", lambda kid: [signer.public_key()]
+    )
+    assert claims["iss"] == claims["sub"] == "app" and claims["jti"]
