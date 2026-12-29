@@ -441,6 +441,38 @@ public class SignatureTest
             var (_, refusal) = await Binding.CheckAsync(moved, "https://api.example.com:443", "Bearer", Claims(), [Checker()], default);
             Assert.Null(refusal);
         }
+
+        private static async Task<HttpRequestMessage> CreatedAsync(Func<string, string> change)
+        {
+            var input = Header(await ProveAsync(), "signature-input");
+            return await SignedWithAsync([], ("signature-input", System.Text.RegularExpressions.Regex.Replace(input, "created=(\\d+)",
+                match => $"created={change(match.Groups[1].Value)}")));
+        }
+
+        public class TheCreatedTimeIsDigitsOnly
+        {
+            [Fact]
+            public async Task AcceptsDigits() => await CheckAsync(Checker(), await CreatedAsync(created => created));
+
+            [Theory]
+            [InlineData("a fraction")]
+            [InlineData("an exponent")]
+            [InlineData("a sign")]
+            [InlineData("a hex number")]
+            [InlineData("a quoted number")]
+            public async Task Refuses(string change)
+            {
+                var request = await CreatedAsync(change switch
+                {
+                    "a fraction" => created => $"{created}.0",
+                    "an exponent" => created => $"{created}e0",
+                    "a sign" => created => $"+{created}",
+                    "a hex number" => created => $"0x{Convert.ToString(long.Parse(created, System.Globalization.CultureInfo.InvariantCulture), 16)}",
+                    _ => created => $"\"{created}\"",
+                });
+                await RefusedAsync("proof_invalid", Checker(), request);
+            }
+        }
     }
 
     public class SignatureVectors
