@@ -18,7 +18,7 @@ use crate::login::{
 use crate::permission::{Deciders, ZitadelObjectRef, ZitadelQuestion, ZitadelSubject};
 use crate::port::ZitadelClock;
 use crate::proof::ZitadelProofChecker;
-use crate::proof::binding::{self, Scheme, Unreadable};
+use crate::proof::dpop::{self, Scheme, Unreadable};
 use crate::session::{Checked, Entry, ZitadelSessions, ZitadelUserSession};
 use async_trait::async_trait;
 use http::{HeaderMap, HeaderValue, StatusCode};
@@ -90,7 +90,7 @@ impl ZitadelGuard for ZitadelAllGuards {
                         found_by = guard.owner();
                     }
                     proceed.cookies.extend(next.cookies);
-                    crate::proof::binding::append(&mut proceed.headers, next.headers);
+                    crate::proof::dpop::append(&mut proceed.headers, next.headers);
                     if let Some(principal) = proceed.principal.clone() {
                         request.parts.extensions.insert(CheckedCaller {
                             owner: found_by,
@@ -242,7 +242,7 @@ async fn session_of(
     sessions: &ZitadelSessions,
     parts: &http::request::Parts,
 ) -> Result<(Option<ZitadelUserSession>, Vec<HeaderValue>)> {
-    if crate::proof::binding::carries_token(parts) {
+    if crate::proof::dpop::carries_token(parts) {
         return Ok((None, Vec::new()));
     }
     let own = sessions.identity();
@@ -846,9 +846,9 @@ impl ZitadelRejectGuard {
             refuse.status = StatusCode::BAD_REQUEST;
         }
         let challenge = ZitadelChallenge::bearer().with("error", name);
-        binding::write(
+        dpop::write(
             &mut refuse.headers,
-            &binding::challenges(challenge, Some(scheme), &self.proofs),
+            &dpop::challenges(challenge, Some(scheme), &self.proofs),
         );
         refuse
     }
@@ -875,7 +875,7 @@ impl ZitadelRejectGuard {
                 ));
             }
         };
-        let (headers, refusal) = binding::check(
+        let (headers, refusal) = dpop::check(
             &request.parts,
             &request.body.clone().unwrap_or_default(),
             self.address.as_ref().map(ZitadelResourceUrl::as_str),
@@ -895,7 +895,7 @@ impl ZitadelRejectGuard {
             return ZitadelGuardResult::refuse(refusal.error);
         }
         let mut refuse = self.unauthorized(refusal.error, scheme, &refusal.name);
-        binding::append(&mut refuse.headers, headers);
+        dpop::append(&mut refuse.headers, headers);
         ZitadelGuardResult::Refuse(refuse)
     }
 
@@ -934,7 +934,7 @@ impl ZitadelGuard for ZitadelRejectGuard {
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
         if let Some((verifier, expectation)) = &self.tokens {
-            match binding::token(&request.parts) {
+            match dpop::token(&request.parts) {
                 Err(Unreadable { scheme, error }) => {
                     let refuse = self.unauthorized(error, scheme, "invalid_request");
                     return ZitadelGuardResult::Refuse(refuse);
@@ -988,9 +988,9 @@ impl ZitadelGuard for ZitadelRejectGuard {
             },
             Ok((None, cleared)) => {
                 let mut refuse = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
-                binding::write(
+                dpop::write(
                     &mut refuse.headers,
-                    &binding::challenges(ZitadelChallenge::bearer(), None, &self.proofs),
+                    &dpop::challenges(ZitadelChallenge::bearer(), None, &self.proofs),
                 );
                 refused(refuse, cleared)
             }

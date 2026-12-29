@@ -297,7 +297,7 @@ impl ZitadelMcpEndpoint {
         if self.auth().services().unix_now() >= record.expires {
             return Err(invalid());
         }
-        if crate::proof::binding::carries_token(parts) {
+        if crate::proof::dpop::carries_token(parts) {
             return Err(ZitadelAuthError::login_required(None));
         }
         let session = self

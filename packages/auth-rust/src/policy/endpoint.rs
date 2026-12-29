@@ -34,7 +34,7 @@ use crate::guard::{ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult};
 use crate::identifier::{ZitadelAudience, ZitadelResourceUrl, ZitadelRole, ZitadelScope};
 use crate::port::{BoxError, ZitadelBody};
 use crate::proof::ZitadelProofChecker;
-use crate::proof::binding::{self, Scheme};
+use crate::proof::dpop::{self, Scheme};
 use crate::resource::{ZitadelProtectedResource, ZitadelResourceDocument};
 use crate::telemetry::{self, Operation};
 
@@ -822,8 +822,8 @@ impl ZitadelMcpEndpointBuilder {
         }
         // Without bearer tokens nothing is served to a caller without one.
         if self.anonymous
-            && binding::dpop(&self.proofs).is_some()
-            && !binding::allows_bearer(&self.proofs)
+            && dpop::dpop(&self.proofs).is_some()
+            && !dpop::allows_bearer(&self.proofs)
         {
             return Err(ZitadelAuthError::config_invalid("anonymous_listing"));
         }
@@ -1343,8 +1343,8 @@ impl ZitadelMcpEndpoint {
     /// A rule that the proofs of the endpoint cannot serve.
     fn provable(&self, rule: &ZitadelPolicy) -> Result<()> {
         let proofs = &self.inner.resource.proofs;
-        if rule.proof == Some(ZitadelProof::DPoP) && binding::dpop(proofs).is_none()
-            || rule.public && !binding::allows_bearer(proofs)
+        if rule.proof == Some(ZitadelProof::DPoP) && dpop::dpop(proofs).is_none()
+            || rule.public && !dpop::allows_bearer(proofs)
         {
             return Err(ZitadelAuthError::config_invalid(ZitadelPolicy::KEY));
         }
@@ -1378,12 +1378,12 @@ impl ZitadelMcpEndpoint {
         };
         // The one `DPoP` challenge of a bound entry carries the error.
         let scheme = if bound { Some(Scheme::DPoP) } else { scheme };
-        let mut all = binding::challenges(challenge, scheme, &self.inner.resource.proofs);
+        let mut all = dpop::challenges(challenge, scheme, &self.inner.resource.proofs);
         if bound {
             all.truncate(1);
         }
         let mut response = status(code);
-        binding::write(response.headers_mut(), &all);
+        dpop::write(response.headers_mut(), &all);
         response
     }
 
@@ -2107,10 +2107,7 @@ impl ZitadelMcpEndpoint {
     ) -> std::result::Result<(), Response> {
         // A `GET` and a `DELETE` carry no message: they read the stream of a session and end it.
         let stream = matches!(parts.method, Method::GET | Method::DELETE);
-        let scheme = binding::token(parts)
-            .ok()
-            .flatten()
-            .map(|(scheme, _)| scheme);
+        let scheme = dpop::token(parts).ok().flatten().map(|(scheme, _)| scheme);
         if principal.is_none() {
             self.authorize(None, message, stream, server, scheme)
                 .await?;
@@ -2159,7 +2156,7 @@ impl ZitadelMcpEndpoint {
         copy.uri = parts.uri.clone();
         copy.headers = parts.headers.clone();
         // The `htu` of a proof is the resource address, wherever the endpoint is mounted.
-        if binding::dpop(&self.inner.resource.proofs).is_some() {
+        if dpop::dpop(&self.inner.resource.proofs).is_some() {
             let path = self.inner.address.path();
             let path = match parts.uri.query() {
                 Some(query) => format!("{path}?{query}"),
@@ -2293,7 +2290,7 @@ impl ZitadelMcpEndpoint {
                     .admit(&parts, principal.as_ref(), &message, &server, id.as_deref())
                     .await
                 {
-                    binding::append(answer.headers_mut(), headers);
+                    dpop::append(answer.headers_mut(), headers);
                     return Err(answer);
                 }
                 Ok::<_, Response>((principal, server, headers))
@@ -2453,7 +2450,7 @@ where
                     ),
                 };
             }
-            binding::append(response.headers_mut(), headers);
+            dpop::append(response.headers_mut(), headers);
             ZitadelMcpEndpoint::expose(origin, &mut response);
             Ok(response)
         })

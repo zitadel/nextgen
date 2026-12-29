@@ -11,7 +11,7 @@ use crate::identifier::{
     ZitadelAudience, ZitadelIssuer, ZitadelResourceUrl, ZitadelRole, ZitadelScope,
 };
 use crate::port::ZitadelBody;
-use crate::proof::binding::{self, Scheme, Unreadable};
+use crate::proof::dpop::{self, Scheme, Unreadable};
 use crate::proof::{ZitadelDPoPChecker, ZitadelProofChecker};
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -204,9 +204,9 @@ impl ZitadelProtectedResource {
             authorization_servers: vec![self.issuer.clone()],
             scopes_supported: self.scopes.clone(),
             bearer_methods_supported: vec!["header"],
-            dpop_signing_alg_values_supported: binding::dpop(&self.proofs)
+            dpop_signing_alg_values_supported: dpop::dpop(&self.proofs)
                 .map_or_else(Vec::new, ZitadelDPoPChecker::accepted_algorithms),
-            dpop_bound_access_tokens_required: !binding::allows_bearer(&self.proofs),
+            dpop_bound_access_tokens_required: !dpop::allows_bearer(&self.proofs),
         }
     }
 
@@ -230,7 +230,7 @@ impl ZitadelProtectedResource {
     /// needs DPoP refuses every token here.
     pub async fn check(&self, token: &ZitadelAccessToken) -> Result<ZitadelPrincipal> {
         let principal = self.verify(token).await?;
-        if principal.claims.get("cnf").is_some() || !binding::allows_bearer(&self.proofs) {
+        if principal.claims.get("cnf").is_some() || !dpop::allows_bearer(&self.proofs) {
             return Err(ZitadelAuthError::ProofInvalid);
         }
         self.permitted(&principal).map_err(|(_, error)| error)?;
@@ -286,9 +286,9 @@ impl ZitadelProtectedResource {
         }
         let mut refuse = ZitadelRefuse::from(error);
         refuse.status = status;
-        binding::write(
+        dpop::write(
             &mut refuse.headers,
-            &binding::challenges(challenge, scheme, &self.proofs),
+            &dpop::challenges(challenge, scheme, &self.proofs),
         );
         if self.problem_details {
             refuse = refuse.with_problem();
@@ -300,7 +300,7 @@ impl ZitadelProtectedResource {
         &self,
         request: &ZitadelGuardRequest,
     ) -> std::result::Result<(ZitadelPrincipal, HeaderMap), Box<ZitadelRefuse>> {
-        let (scheme, token) = match binding::token(&request.parts) {
+        let (scheme, token) = match dpop::token(&request.parts) {
             Ok(Some(found)) => found,
             Ok(None) => {
                 let error = ZitadelAuthError::login_required(None);
@@ -342,7 +342,7 @@ impl ZitadelProtectedResource {
             Err(error) => return Err(Box::new(ZitadelRefuse::from(error))),
         };
         let body = request.body.clone().unwrap_or_default();
-        let (headers, refusal) = binding::check(
+        let (headers, refusal) = dpop::check(
             &request.parts,
             &body,
             Some(self.address.as_str()),
@@ -369,7 +369,7 @@ impl ZitadelProtectedResource {
                 }
             }
         };
-        binding::append(&mut refuse.headers, headers);
+        dpop::append(&mut refuse.headers, headers);
         Err(Box::new(refuse))
     }
 }

@@ -434,7 +434,7 @@ impl ZitadelSessions {
         &self,
         parts: &Parts,
     ) -> Result<(Option<ZitadelRenewedSession>, Vec<HeaderValue>)> {
-        if crate::proof::binding::carries_token(parts) {
+        if crate::proof::dpop::carries_token(parts) {
             return Ok((None, Vec::new()));
         }
         // ZITADEL renews its own sessions, so there is only the question whether it is live.

@@ -502,7 +502,7 @@ where
                     }
                     let request = http::Request::from_parts(seen.parts, body);
                     let mut response = inner.call(request).await.map_err(Into::into)?;
-                    crate::proof::binding::append(response.headers_mut(), proceed.headers);
+                    crate::proof::dpop::append(response.headers_mut(), proceed.headers);
                     if !proceed.cookies.is_empty() {
                         crate::proxy::private(response.headers_mut());
                     }
