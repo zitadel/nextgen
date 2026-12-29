@@ -536,6 +536,114 @@ func TestSharedPolicyVisibilityVectors(t *testing.T) {
 	}
 }
 
+func TestAnEntryWithABrokenRuleIsLeftOutOfItsLists(t *testing.T) {
+	t.Parallel()
+	w := guardedEntries(t, map[string]mcp.Meta{
+		"open":   policy.Create(policy.ZitadelPolicy{Public: true}),
+		"plain":  {},
+		"broken": {policy.AccessKey: nil},
+	}, policy.WithVisibleToEveryone(false))
+	expectLists(t, w, "", []string{"open", "plain"})
+}
+
+func TestAResourceIsUnderTheRulesOfItsTemplates(t *testing.T) {
+	t.Parallel()
+	yes, no := true, false
+	for i, c := range []struct {
+		gate          bool
+		own, template *bool
+		shown         bool
+	}{
+		{gate: false, own: &yes, template: &yes, shown: true},
+		{gate: false, own: &yes, template: &no, shown: false},
+		{gate: false, own: &yes, shown: false},
+		{gate: false, template: &yes, shown: false},
+		{gate: false, shown: false},
+		{gate: true, template: &no, shown: false},
+		{gate: true, own: &no, shown: false},
+		{gate: true, shown: true},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			t.Parallel()
+			issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+			a, err := auth.New(issuer.Config())
+			if err != nil {
+				t.Fatal(err)
+			}
+			read := func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+				return &mcp.ReadResourceResult{}, nil
+			}
+			server := mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil)
+			server.AddResource(&mcp.Resource{Name: "one", URI: "note://one", Meta: ruledBy(c.own)}, read)
+			server.AddResourceTemplate(&mcp.ResourceTemplate{Name: "all", URITemplate: "note://{id}", Meta: ruledBy(c.template)}, read)
+			mux := http.NewServeMux()
+			web := httptest.NewServer(mux)
+			t.Cleanup(web.Close)
+			endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
+				policy.WithResourceURL(identifier.ZitadelResourceURL(web.URL+"/mcp")),
+				policy.WithVisibleToEveryone(c.gate),
+				policy.WithStreamableHTTPOptions(&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			mux.Handle("/mcp", endpoint)
+			w := world{url: web.URL, api: web.URL + "/mcp", issuer: issuer}
+			if _, out := w.send(t, "", rpc("resources/list", `{}`)); strings.Contains(out, `"uri":"note://one"`) != c.shown {
+				t.Error(out)
+			}
+		})
+	}
+}
+
+func ruledBy(everyone *bool) mcp.Meta {
+	return policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}, VisibleToEveryone: everyone})
+}
+
+func TestAMappingWithoutADecisionPointIsNotListed(t *testing.T) {
+	t.Parallel()
+	mapping := policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
+		Action: "use", Resource: policy.ZitadelCoazResource{Type: "entry", ID: "mapped"},
+	}}})
+	w := guardedEntries(t, map[string]mcp.Meta{
+		"plain":     {},
+		"mapped":    mapping,
+		"pubmapped": joined(policy.Create(policy.ZitadelPolicy{Public: true}), mapping),
+	}, policy.WithVisibleToEveryone(true))
+	_, out := w.send(t, "", rpc("tools/list", `{}`))
+	if !strings.Contains(out, `"name":"plain"`) || strings.Contains(out, `"name":"mapped"`) || strings.Contains(out, `"name":"pubmapped"`) {
+		t.Error(out)
+	}
+}
+
+func TestAVisibleEntryNeverRunsWithoutItsRule(t *testing.T) {
+	t.Parallel()
+	yes := true
+	w := guardedEntries(t, map[string]mcp.Meta{
+		"shown": policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}, VisibleToEveryone: &yes}),
+	}, policy.WithVisibleToEveryone(true))
+	for _, body := range []string{
+		call("shown", ""),
+		rpc("prompts/get", `{"name":"shown"}`),
+		rpc("resources/read", `{"uri":"item://shown"}`),
+	} {
+		if res, out := w.send(t, "", body); res.StatusCode != http.StatusUnauthorized {
+			t.Error(body, res.StatusCode, out)
+		}
+		if res, out := w.send(t, w.token("ada"), body); res.StatusCode != http.StatusForbidden {
+			t.Error(body, res.StatusCode, out)
+		}
+	}
+}
+
+func TestTheCursorOfAClientIsNotPassedToTheServer(t *testing.T) {
+	t.Parallel()
+	endpoint := paged(t)
+	out := post(endpoint, rpc("tools/list", `{"cursor":"1"}`))
+	if !strings.Contains(out, "a_open") || !strings.Contains(out, "c_open") {
+		t.Error(out)
+	}
+}
+
 // joined puts the keys of several _meta values into one.
 func joined(parts ...mcp.Meta) mcp.Meta {
 	out := mcp.Meta{}
