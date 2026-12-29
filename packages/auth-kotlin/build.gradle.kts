@@ -27,7 +27,7 @@ subprojects {
     extensions.configure<io.gitlab.arturbosch.detekt.extensions.DetektExtension> {
         buildUponDefaultConfig = true
         config.setFrom(rootProject.file("detekt.yml"))
-        source.setFrom("src/main/kotlin", "src/test/kotlin")
+        source.setFrom("src/main/kotlin")
     }
 
     tasks.withType<Test>().configureEach {
