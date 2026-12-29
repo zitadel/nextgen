@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Proxy;
 
 use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
+use Zitadel\Auth\Proxy\ZitadelProxyHeaders;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\HostedFixture;
 use Zitadel\Auth\ZitadelAuth;
@@ -44,6 +46,9 @@ final class ProxyTest extends AuthTestCase
             '/__nextgen/oauth/abc/../abcd/token',
             '/__nextgen/oauth/abc%2F..%2Fabcd',
             '/__nextgen/admin',
+            '/other',
+            '/__nextgen',
+            '/__nextgen/api%2fv1/x',
         ],
     ];
 
@@ -111,6 +116,7 @@ final class ProxyTest extends AuthTestCase
             ['POST', self::EXCHANGE, ['Origin' => 'https://evil.example.com']],
             ['GET', self::EXCHANGE, []],
             ['POST', '/__nextgen/api/v1/projects/abcd/sessions/exchange', []],
+            ['POST', self::PROBE, []],
         ] as [$method, $target, $headers]) {
             $this->pass($method, $target, headers: $headers);
             self::assertSame('', $this->sent()->getHeaderLine('Authorization'), $method . ' ' . $target);
@@ -122,6 +128,14 @@ final class ProxyTest extends AuthTestCase
         $this->pass('POST', self::EXCHANGE, headers: ['Authorization' => 'Bearer mine', 'Sec-Fetch-Site' => 'same-origin']);
 
         self::assertSame('Bearer mine', $this->sent()->getHeaderLine('Authorization'));
+    }
+
+    public function testTheAuthorizationOfTheCallerPassesOnTheTokenPath(): void
+    {
+        $this->pass('POST', '/__nextgen/oauth/abc/token', headers: ['Authorization' => 'Bearer mine', 'Proxy-Authorization' => 'Basic eA==']);
+
+        self::assertSame('Bearer mine', $this->sent()->getHeaderLine('Authorization'));
+        self::assertFalse($this->sent()->hasHeader('Proxy-Authorization'));
     }
 
     public function testOnlyTheOwnSessionCookieGoesUp(): void
@@ -244,6 +258,32 @@ final class ProxyTest extends AuthTestCase
 
         self::assertSame('localhost:3000', $this->sent()->getHeaderLine('X-Forwarded-Host'));
         self::assertSame('http', $this->sent()->getHeaderLine('X-Forwarded-Proto'));
+    }
+
+    #[TestWith(['app.internal', 'http', false], 'not trusted')]
+    #[TestWith(['app.example.com', 'https', true], 'trusted')]
+    public function testReadsTheForwardedHeadersOnlyWhenTrusted(string $host, string $proto, bool $trust): void
+    {
+        $this->pass('GET', 'http://app.internal/__nextgen/api/v1/x', headers: ['X-Forwarded-Host' => 'app.example.com', 'X-Forwarded-Proto' => 'https'], config: $this->hostedConfig(trust: $trust));
+
+        self::assertSame([$host, $proto], [$this->sent()->getHeaderLine('X-Forwarded-Host'), $this->sent()->getHeaderLine('X-Forwarded-Proto')]);
+    }
+
+    public function testALargeBodyIsRefusedBeforeItIsSent(): void
+    {
+        $request = new ServerRequest('POST', 'https://app.example.com/__nextgen/api/v1/x', [], str_repeat('x', (1 << 20) + 1));
+
+        self::assertSame(413, $this->hostedAuth()->routes()->handle($request)->getStatusCode());
+        self::assertCount(0, $this->server()->requests);
+    }
+
+    public function testARedirectOfTheHeadersAloneIsMoved(): void
+    {
+        $headers = new ZitadelProxyHeaders(self::OWN, new \Uri\Rfc3986\Uri('https://a.example'), '/__nextgen');
+
+        $moved = $headers->response(new Response(302, ['Location' => 'https://evil.example/ui/login?a=1']), '/__nextgen/api/v1/x');
+
+        self::assertSame('/ui/login?a=1', $moved->getHeaderLine('Location'));
     }
 
     /** @param array<string, mixed> $case */
