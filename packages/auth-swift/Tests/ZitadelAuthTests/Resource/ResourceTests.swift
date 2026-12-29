@@ -78,7 +78,7 @@ private func options(
 
 @Suite private struct ABoundTokenNeedsACheckOfItsKey {
     @Test(arguments: [(false, 401), (true, 200)])
-    func answersABoundToken(_ binds: Bool, _ status: Int) async throws {
+    func answersABoundTokenWithAChecker(_ binds: Bool, _ status: Int) async throws {
         let app = try App(try options(proofs: [Checker(bindsKey: binds)]))
         #expect(await app.call(try await app.bearer(bound)).status == status)
     }
@@ -114,7 +114,7 @@ private struct Holding: ZitadelTokenVerifier {
         #expect(await app.call("Bearer t").status == 403)
     }
 
-    @Test func needsEveryListedRoleInTheActiveTeam() async throws {
+    @Test func needsEveryRoleOfTheListInTheActiveTeam() async throws {
         let one = try App(try options(roles: ["admin", "owner"]), verifier: Holding(roles: ["admin"]))
         #expect(await one.call("Bearer t").status == 403)
         let both = try App(try options(roles: ["admin", "owner"]), verifier: Holding(roles: ["admin", "owner"]))
@@ -156,7 +156,7 @@ private struct Holding: ZitadelTokenVerifier {
 
 @Suite private struct EveryChallengeNamesTheScopes {
     @Test(arguments: [false, true])
-    func namesTheScopesInThe401(_ sendsToken: Bool) async throws {
+    func namesTheScopesInThe401Of(_ sendsToken: Bool) async throws {
         let app = try App(try options(scopes: ["orders:read"]))
         let token = try await app.bearer(ZitadelJSONObject([("aud", "x")]))
         let response = await app.call(sendsToken ? token : nil)
@@ -164,12 +164,19 @@ private struct Holding: ZitadelTokenVerifier {
     }
 }
 
+private let invalidTokenCases: [(String, ZitadelJSONObject, String)] = [
+    ("another audience", ZitadelJSONObject([("aud", "x")]), "at+jwt"),
+    ("an expired token", ZitadelJSONObject([("exp", ZitadelJSON(1))]), "at+jwt"),
+    ("an ID token", ZitadelJSONObject(), "JWT"), ("a bound token without a checker", bound, "at+jwt"),
+]
+
+private let v4AccessTokenClaims: [(ZitadelJSONObject, Int)] = [
+    (ZitadelJSONObject([("jti", "1"), ("sid", .null), ("auth_time", .null)]), 200),
+    (ZitadelJSONObject([("jti", "1")]), 401), (ZitadelJSONObject([("sid", .null)]), 401),
+]
+
 @Suite private struct ExpiredAndBoundAndForgedTokens {
-    @Test(arguments: [
-        ("another audience", ZitadelJSONObject([("aud", "x")]), "at+jwt"),
-        ("an expired token", ZitadelJSONObject([("exp", ZitadelJSON(1))]), "at+jwt"),
-        ("an ID token", ZitadelJSONObject(), "JWT"), ("a bound token without a checker", bound, "at+jwt"),
-    ])
+    @Test(arguments: invalidTokenCases)
     func refusesWithInvalidToken(_ name: String, _ claims: ZitadelJSONObject, _ type: String) async throws {
         let app = try App()
         let response = await app.call(try await app.bearer(claims, type: type))
@@ -177,10 +184,7 @@ private struct Holding: ZitadelTokenVerifier {
         #expect(challenges(response).contains("error=\"invalid_token\""), "\(name)")
     }
 
-    @Test(arguments: [
-        (ZitadelJSONObject([("jti", "1"), ("sid", .null), ("auth_time", .null)]), 200),
-        (ZitadelJSONObject([("jti", "1")]), 401), (ZitadelJSONObject([("sid", .null)]), 401),
-    ])
+    @Test(arguments: v4AccessTokenClaims)
     func acceptsTheJWTAccessTokenOfZitadelV4ByItsClaims(_ claims: ZitadelJSONObject, _ status: Int) async throws {
         let app = try App(try options(callers: [.user, .service]))
         #expect(await app.call(try await app.bearer(claims, type: "JWT")).status == status)
@@ -353,7 +357,7 @@ private enum Sent: Sendable {
     }
 
     @Test(arguments: [true, false])
-    func refusesTheDPoPSchemeOnAnAPIWithoutAChecker(_ isBound: Bool) async throws {
+    func refusesTheDPoPSchemeWithTheTokenOnAnAPIWithoutAChecker(_ isBound: Bool) async throws {
         let app = try await DpopApp(checks: false)
         let response = try await app.send("DPoP", isBound ? app.token : app.unbound, for: orders)
         #expect(response.status == 401)
@@ -422,7 +426,7 @@ private let algorithms = ["RS256", "PS256", "ES256", "ES384", "EdDSA"]
 
 @Suite private struct TheDocumentOfADPoPAPI {
     @Test(arguments: [(false, false, false), (true, false, true), (true, true, false)])
-    func describesTheAPI(_ checks: Bool, _ allowBearer: Bool, _ required: Bool) async throws {
+    func describesTheAPIWithItsChecks(_ checks: Bool, _ allowBearer: Bool, _ required: Bool) async throws {
         let document = try await DpopApp(allowBearer: allowBearer, checks: checks).app.resource.document.json
         #expect(document["dpop_signing_alg_values_supported"]?.strings == (checks ? algorithms : nil))
         #expect(document["dpop_bound_access_tokens_required"]?.bool == (required ? true : nil))
@@ -462,7 +466,7 @@ private func aCustomListOfAudiencesReplacesTheAddress(
     #expect(response.status == status)
 }
 
-@Test func aResourceOfAnotherIssuerReadsTheKeysOfThatIssuer() async throws {
+@Test func readsTheKeysOfThatIssuerAndAsksNoOther() async throws {
     let named = ZitadelFakeIssuer()
     var config = try named.config()
     config.issuer = try ZitadelIssuer("https://app.example.net")
