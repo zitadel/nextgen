@@ -512,11 +512,11 @@ class ClientTest {
         void refusesTheSharedPrivateAddresses() {
             for (var one : Json.list(Json.parse(ADDRESSES_PRIVATE))) {
                 String address = (String) one;
-                assertTrue(PrivateAddresses.isPrivate(address), address);
+                assertTrue(Address.isPrivate(address), address);
             }
             for (var one : Json.list(Json.parse(ADDRESSES_PUBLIC))) {
                 String address = (String) one;
-                assertFalse(PrivateAddresses.isPrivate(address), address);
+                assertFalse(Address.isPrivate(address), address);
             }
         }
 

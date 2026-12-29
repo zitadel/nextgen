@@ -1,5 +1,4 @@
 package com.zitadel.auth.client;
-
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.internal.Deadline;
@@ -11,6 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -29,22 +29,70 @@ import java.util.function.BiConsumer;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
-
 /**
  * One HTTPS request to the address that was checked, so that a second DNS answer cannot move the
  * connection to a private network. It follows no redirect and uses no proxy.
  */
-final class CheckedHttp implements ZitadelHttpClient {
+final class Address implements ZitadelHttpClient {
+    // IPv4 ranges from the special-purpose registry of IANA, as address and prefix length.
+    private static final String[] SPECIAL = {"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
+        "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16",
+        "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3"};
+    private static long ipv4(String text) {
+        String[] parts = text.split("\\.", -1);
+        if (parts.length != 4) {
+            return -1;
+        }
+        long out = 0;
+        for (String part : parts) {
+            if (!part.matches("\\d{1,3}") || Integer.parseInt(part) > 255) {
+                return -1;
+            }
+            out = out * 256 + Integer.parseInt(part);
+        }
+        return out;
+    }
+    /** True also for anything that is not an IP address. It never looks a name up. */
+    static boolean isPrivate(String address) {
+        long four = ipv4(address);
+        if (four >= 0) {
+            for (String range : SPECIAL) {
+                String[] parts = range.split("/");
+                int shift = 32 - Integer.parseInt(parts[1]);
+                if (four >>> shift == ipv4(parts[0]) >>> shift) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (address.indexOf(':') < 0 || !address.matches("[0-9a-fA-F:.]+")) {
+            return true;
+        }
+        InetAddress six;
+        try {
+            six = InetAddress.getByName("[" + address + "]");
+        } catch (UnknownHostException e) {
+            return true;
+        }
+        if (!(six instanceof Inet6Address)) {
+            return true;
+        }
+        byte[] raw = six.getAddress();
+        int first = (raw[0] & 0xff) << 8 | raw[1] & 0xff;
+        int second = (raw[2] & 0xff) << 8 | raw[3] & 0xff;
+        // Only 2000::/3 is public, without protocol assignments, documentation and 6to4.
+        return first < 0x2000 || first > 0x3fff || (first == 0x2001 && (second < 0x200 || second == 0xdb8))
+                || first == 0x2002 || (first == 0x3fff && second < 0x1000);
+    }
     private static ZitadelAuthException refused() {
         return new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
     }
-
     /** The address of a host whose every address is public. */
     static InetAddress publicAddress(String host) {
         try {
             InetAddress[] found = InetAddress.getAllByName(host);
             for (InetAddress one : found) {
-                if (PrivateAddresses.isPrivate(one.getHostAddress().replaceFirst("%.*$", ""))) {
+                if (isPrivate(one.getHostAddress().replaceFirst("%.*$", ""))) {
                     throw refused();
                 }
             }
@@ -56,7 +104,6 @@ final class CheckedHttp implements ZitadelHttpClient {
             throw refused();
         }
     }
-
     @Override
     public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
         long deadline = System.nanoTime() + timeout.toNanos();
@@ -64,7 +111,6 @@ final class CheckedHttp implements ZitadelHttpClient {
         return Deadline.within(timeout, plain,
                 () -> read(exchange(plain, request, timeout), request.method(), deadline));
     }
-
     @Override
     public ZitadelHttpResponse stream(ZitadelHttpRequest request, Duration timeout,
             BiConsumer<ZitadelHttpResponse, InputStream> reader) throws IOException {
@@ -94,7 +140,6 @@ final class CheckedHttp implements ZitadelHttpClient {
             return found;
         }
     }
-
     /** Connects to the checked address, sends the request and gives the stream of the answer. */
     private static InputStream exchange(Socket plain, ZitadelHttpRequest request, Duration timeout)
             throws IOException {
@@ -136,7 +181,6 @@ final class CheckedHttp implements ZitadelHttpClient {
         socket.getOutputStream().flush();
         return socket.getInputStream();
     }
-
     /** The body of an answer without a limit; closing it closes the connection. */
     static InputStream body(InputStream in, Map<String, List<String>> headers, Closeable connection) {
         boolean chunked = chunked(headers);
@@ -144,13 +188,11 @@ final class CheckedHttp implements ZitadelHttpClient {
             private int left;
             private boolean started;
             private boolean ended;
-
             @Override
             public int read() throws IOException {
                 byte[] one = new byte[1];
                 return read(one, 0, 1) < 0 ? -1 : one[0] & 0xff;
             }
-
             @Override
             public int read(byte[] buffer, int offset, int length) throws IOException {
                 if (!chunked) {
@@ -177,19 +219,16 @@ final class CheckedHttp implements ZitadelHttpClient {
                 left -= read;
                 return read;
             }
-
             @Override
             public void close() throws IOException {
                 connection.close();
             }
         };
     }
-
     private static boolean chunked(Map<String, List<String>> headers) {
         return String.join(",", headers.getOrDefault("transfer-encoding", List.of())).toLowerCase(Locale.ROOT)
                 .contains("chunked");
     }
-
     private static int chunk(InputStream in) throws IOException {
         String size = line(in).split(";", 2)[0].strip();
         if (!size.matches("[0-9a-fA-F]{1,7}")) {
@@ -197,7 +236,6 @@ final class CheckedHttp implements ZitadelHttpClient {
         }
         return Integer.parseInt(size, 16);
     }
-
     private static String line(InputStream in) throws IOException {
         StringBuilder out = new StringBuilder();
         for (int c = in.read(); c != '\n'; c = in.read()) {
@@ -210,7 +248,6 @@ final class CheckedHttp implements ZitadelHttpClient {
         }
         return out.toString();
     }
-
     private static void copy(InputStream in, ByteArrayOutputStream out, long length, long deadline)
             throws IOException {
         byte[] buffer = new byte[8192];
@@ -230,14 +267,11 @@ final class CheckedHttp implements ZitadelHttpClient {
             }
         }
     }
-
     private record Head(int status, Map<String, List<String>> headers) {
     }
-
     static ZitadelHttpResponse read(InputStream in, String method, long deadline) throws IOException {
         return rest(in, method, head(in), deadline);
     }
-
     private static Head head(InputStream in) throws IOException {
         int status;
         Map<String, List<String>> headers = new LinkedHashMap<>();
@@ -260,7 +294,6 @@ final class CheckedHttp implements ZitadelHttpClient {
         } while (status < 200);
         return new Head(status, headers);
     }
-
     private static ZitadelHttpResponse rest(InputStream in, String method, Head head, long deadline)
             throws IOException {
         int status = head.status();

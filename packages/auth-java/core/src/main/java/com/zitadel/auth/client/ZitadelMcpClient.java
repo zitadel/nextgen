@@ -178,7 +178,7 @@ public final class ZitadelMcpClient {
 
     /** The transport for addresses that a remote document named. */
     private ZitadelHttpClient guarded() {
-        ZitadelHttpClient checked = new CheckedHttp();
+        ZitadelHttpClient checked = new Address();
         return new ZitadelHttpClient() {
             @Override
             public ZitadelHttpResponse send(ZitadelHttpRequest request, Duration timeout) throws IOException {
@@ -207,14 +207,14 @@ public final class ZitadelMcpClient {
         String bare = host.replaceAll("^\\[|]$", "").toLowerCase(Locale.ROOT);
         boolean literal = bare.matches("[\\d.]+") || bare.contains(":");
         if (!"https".equalsIgnoreCase(url.getScheme()) || bare.isEmpty() || bare.equals("localhost")
-                || (literal && PrivateAddresses.isPrivate(bare))) {
+                || (literal && Address.isPrivate(bare))) {
             throw new ZitadelAuthException(ZitadelErrorCode.SERVER_REFUSED);
         }
         if (auth.options().http() == null) {
             return new Route(checked, request);
         }
         // A transport of the application connects on its own, so it gets the checked address.
-        String address = CheckedHttp.publicAddress(bare).getHostAddress();
+        String address = Address.publicAddress(bare).getHostAddress();
         return new Route(auth.services().http(), request.withPinnedAddress(address));
     }
 
