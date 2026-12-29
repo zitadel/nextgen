@@ -42,7 +42,7 @@ class HostedSessionSpec {
     }
 
     @Test
-    void aSessionThatTheServerHoldsIsRead() throws Exception {
+    void asksTheServerWhoTheUserIs() throws Exception {
         assertEquals("ada", load("p1").userId().value());
     }
 
