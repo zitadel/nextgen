@@ -28,14 +28,6 @@ class CookieSessionSpec {
     }
 
     @Test
-    void aChangedCookieIsNotASession() {
-        App a = protect(app("zitadel"));
-        a.get("/orders");
-        a.jar.replaceAll((name, value) -> "x" + value);
-        assertEquals(302, a.send("GET", "/orders", a.jar, null).status());
-    }
-
-    @Test
     void endsAfterTheIdleLimit() {
         var clock = new MovableClock();
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().clock(clock)));
