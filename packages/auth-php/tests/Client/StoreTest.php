@@ -11,14 +11,14 @@ use Zitadel\Auth\Tests\McpTestCase;
 
 final class StoreTest extends McpTestCase
 {
-    #[DataProvider('memoryTokenStoreCases')]
+    #[DataProvider('memoryTokenStoreProvider')]
     public function testMemoryTokenStore(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function memoryTokenStoreCases(): iterable
+    public static function memoryTokenStoreProvider(): iterable
     {
         yield 'gives a value once and not after its life' => [static fn(self $t) => $t->takesAValueOnceAndForgetsOldOnes()];
         yield 'an expired value' => [static fn(self $t) => $t->neverReturnsAnExpiredValue()];
