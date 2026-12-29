@@ -49,7 +49,18 @@ func TestV4Principal(t *testing.T) {
 	}
 }
 
-func TestServiceIsNeverTakenForAUser(t *testing.T) {
+func TestKnowsAServiceTokenAndRefusesATokenWithoutASubject(t *testing.T) {
+	t.Parallel()
+	p, err := dialect.NewV4().Principal(claims(t, `{"sub":"s","client_id":"s"}`), credential.ZitadelAccessToken{})
+	if err != nil || p.Kind() != dialect.ServiceKind() {
+		t.Fatal(p, err)
+	}
+	if _, err := dialect.NewV4().Principal(claims(t, `{}`), credential.ZitadelAccessToken{}); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Error(err)
+	}
+}
+
+func TestTakesForAService(t *testing.T) {
 	t.Parallel()
 	for _, in := range []string{`{"sub":"job","client_id":"job","auth_time":1}`, `{"sub":"123","client_id":"job"}`} {
 		p, err := dialect.NewV4().Principal(claims(t, in), credential.ZitadelAccessToken{})
@@ -57,12 +68,34 @@ func TestServiceIsNeverTakenForAUser(t *testing.T) {
 			t.Error(in, p.Kind(), err)
 		}
 	}
-	if _, err := dialect.NewV4().Principal(claims(t, `{}`), credential.ZitadelAccessToken{}); !errors.Is(err, failure.CodeTokenInvalid) {
-		t.Error(err)
+}
+
+func TestReadsRolesWithTheirOrganizations(t *testing.T) {
+	t.Parallel()
+	p, err := dialect.NewV4().Principal(claims(t, `{"sub":"u","auth_time":10,"scope":"a b","act":{"sub":"boss"},
+		"urn:zitadel:iam:user:resourceowner:id":"t1","urn:zitadel:iam:org:project:roles":{"admin":{"t2":"x"}}}`), credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Kind() != dialect.UserKind() || p.Team() != "t1" || p.Actor() != "boss" || !p.HasRole("admin", "t2") || p.HasRole("admin", "t1") || !p.HasScope("b") {
+		t.Fatal(p)
 	}
 }
 
-func TestScopes(t *testing.T) {
+func TestReadsNoRoleOfAnotherProjectAndKeepsTheTokenOutOfTheJSON(t *testing.T) {
+	t.Parallel()
+	token, _ := credential.NewAccessToken("secret-token")
+	p, err := dialect.NewV4().Principal(claims(t, `{"sub":"u","urn:zitadel:iam:org:project:999:roles":{"owner":{"t1":"x"}}}`), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(p)
+	if p.HasRole("owner", "") || strings.Contains(string(raw), "secret-token") {
+		t.Fatal(p)
+	}
+}
+
+func TestBuildsTheScopesOfATeamAProviderAndAProject(t *testing.T) {
 	t.Parallel()
 	got := ids.Strings(dialect.NewV4().Scopes("acme", "entra", []identifier.ZitadelProjectID{"7"}))
 	for _, want := range []string{"urn:zitadel:iam:org:id:acme", "urn:zitadel:iam:org:idp:id:entra", "urn:zitadel:iam:org:project:id:7:aud"} {
@@ -70,15 +103,23 @@ func TestScopes(t *testing.T) {
 			t.Error(want, got)
 		}
 	}
+}
+
+func TestAddsNoScopeOnV5WithoutATeam(t *testing.T) {
+	t.Parallel()
 	if len(dialect.NewV5().Scopes("", "", nil)) != 0 {
 		t.Error("v5 adds nothing")
 	}
 }
 
-func TestV5ScopeIsTheTeam(t *testing.T) {
+func TestUsesTeamClaimsAndScopes(t *testing.T) {
 	t.Parallel()
 	if got := ids.Strings(dialect.NewV5().Scopes("t", "", nil)); !slices.Equal(got, []string{"team:t"}) {
 		t.Fatal(got)
+	}
+	p, err := dialect.NewV5().Principal(claims(t, `{"sub":"u","sid":"s","team_id":"t","roles":["r"]}`), credential.ZitadelAccessToken{})
+	if err != nil || !p.HasRole("r", "t") {
+		t.Fatal(p, err)
 	}
 }
 
@@ -90,7 +131,14 @@ func TestV5Principal(t *testing.T) {
 	}
 }
 
-func TestExpectation(t *testing.T) {
+func TestNeedsAnIssuerAndAnAudience(t *testing.T) {
+	t.Parallel()
+	if err := (dialect.ZitadelExpectation{Issuer: "i"}).Validate(); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error(err)
+	}
+}
+
+func TestMatches(t *testing.T) {
 	t.Parallel()
 	want := dialect.ZitadelExpectation{Issuer: "i", Audiences: []identifier.ZitadelAudience{"a"}}
 	for in, ok := range map[string]bool{
@@ -104,14 +152,11 @@ func TestExpectation(t *testing.T) {
 			t.Error(in, err)
 		}
 	}
-	if err := (dialect.ZitadelExpectation{Issuer: "i"}).Validate(); !errors.Is(err, failure.CodeConfigInvalid) {
-		t.Error(err)
-	}
 }
 
 // The claims of signed access tokens of ZITADEL v4.2.0: no claim of the login.
 // Only the audience tells a person from a machine.
-func TestASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience(t *testing.T) {
+func TestReads(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		claims jose.ZitadelClaims
@@ -130,14 +175,22 @@ func TestASignedV4TokenIsAUserOnlyWithTheApplicationInItsAudience(t *testing.T) 
 	}
 }
 
-func TestAnIntrospectedMachineIsNotAUser(t *testing.T) {
+func TestReadsAnIntrospectedMachine(t *testing.T) {
 	t.Parallel()
-	machine := jose.ZitadelClaims{"sub": "3", "client_id": "job", "username": "job", "amr": []any{"pwd"}, "auth_time": 1700000000.0}
-	person := jose.ZitadelClaims{"sub": "1", "client_id": "2@shop", "username": "ada", "amr": []any{"pwd"}, "auth_time": 1700000000.0}
-	for want, claims := range map[dialect.ZitadelPrincipalKind]jose.ZitadelClaims{dialect.ServiceKind(): machine, dialect.UserKind(): person} {
-		p, err := dialect.NewV4().Principal(claims, credential.ZitadelAccessToken{})
-		if err != nil || p.Kind() != want {
-			t.Error(claims["username"], p.Kind(), err)
+	login := []any{"pwd"}
+	for _, c := range []struct {
+		name   string
+		claims jose.ZitadelClaims
+		want   dialect.ZitadelPrincipalKind
+	}{
+		{"a machine", jose.ZitadelClaims{"sub": "3", "client_id": "job", "username": "job", "amr": login, "auth_time": 1700000000.0}, dialect.ServiceKind()},
+		{"a person", jose.ZitadelClaims{"sub": "1", "client_id": "2@shop", "username": "ada", "amr": login, "auth_time": 1700000000.0}, dialect.UserKind()},
+		{"a session", jose.ZitadelClaims{"sub": "1", "client_id": "ada", "username": "ada", "sid": "s", "amr": login, "auth_time": 1700000000.0}, dialect.UserKind()},
+		{"a subject with a session", jose.ZitadelClaims{"sub": "job", "client_id": "job", "sid": "s", "amr": login, "auth_time": 1700000000.0}, dialect.ServiceKind()},
+	} {
+		p, err := dialect.NewV4().Principal(c.claims, credential.ZitadelAccessToken{})
+		if err != nil || p.Kind() != c.want {
+			t.Error(c.name, p.Kind(), err)
 		}
 	}
 }

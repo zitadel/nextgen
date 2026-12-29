@@ -7,7 +7,7 @@ import (
 	"go.zitadel.com/auth/telemetry"
 )
 
-func TestMetricNames(t *testing.T) {
+func TestNamesSevenDifferentMetricsOfTheLibrary(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
 	for _, name := range []string{telemetry.MetricDuration, telemetry.MetricTokenRequests, telemetry.MetricSessionRenewals,
@@ -16,5 +16,8 @@ func TestMetricNames(t *testing.T) {
 			t.Error(name)
 		}
 		seen[name] = true
+	}
+	if len(seen) != 7 {
+		t.Error(len(seen))
 	}
 }

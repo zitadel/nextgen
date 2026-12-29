@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
 )
 
-func TestFixedClockMovesOnlyOnAdvance(t *testing.T) {
+func TestMovesOnlyOnAdvance(t *testing.T) {
 	t.Parallel()
 	c := testkit.NewFixedClock(time.Unix(10, 0))
 	first := c.Now()
@@ -25,7 +26,7 @@ func TestFixedClockMovesOnlyOnAdvance(t *testing.T) {
 	}
 }
 
-func TestFixedRandomRepeats(t *testing.T) {
+func TestRepeatsTheBytes(t *testing.T) {
 	t.Parallel()
 	got := make([]byte, 5)
 	if _, err := io.ReadFull(testkit.NewFixedRandom([]byte("ab")), got); err != nil || string(got) != "ababa" {
@@ -33,20 +34,21 @@ func TestFixedRandomRepeats(t *testing.T) {
 	}
 }
 
-func TestScriptedTransportFailsAsAsked(t *testing.T) {
+func TestFailsAsAsked(t *testing.T) {
 	t.Parallel()
 	transport := testkit.NewScriptedTransport(t)
 	transport.FailNext(1)
 	res, err := transport.Client().Get("https://id.example.com/")
-	if err == nil && res.StatusCode < http.StatusInternalServerError {
-		t.Fatal(res.StatusCode)
+	if err == nil {
+		_ = res.Body.Close()
+		t.Fatal("the next call did not fail", res.StatusCode)
 	}
-	if errors.Is(err, io.EOF) {
+	if !errors.Is(err, failure.CodeServerUnavailable) {
 		t.Fatal(err)
 	}
 }
 
-func TestFakeUserIsInTheContextOfItsRequest(t *testing.T) {
+func TestPutsTheUserInItsRequest(t *testing.T) {
 	t.Parallel()
 	user := testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithMFA())
 	s, ok := session.From(user.Request(http.MethodGet, "/").Context())
@@ -68,12 +70,21 @@ func TestAServiceIsAPrincipalWithoutASession(t *testing.T) {
 	}
 }
 
-func TestClockAndRandom(t *testing.T) {
+func TestMovesTheClock(t *testing.T) {
 	t.Parallel()
-	c := testkit.NewFixedClock(time.Unix(10, 0))
-	c.Advance(time.Second)
-	if c.Now().Unix() != 11 {
+	c := testkit.NewFixedClock(time.Unix(0, 0))
+	c.Advance(5 * time.Second)
+	if c.Now().UnixMilli() != 5000 {
 		t.Fatal(c.Now())
+	}
+}
+
+func TestBreaksTheNextCallsAndRepeatsKnownBytes(t *testing.T) {
+	t.Parallel()
+	transport := testkit.NewScriptedTransport(t)
+	transport.FailNext(1)
+	if _, err := transport.Client().Get("https://id.example.com/"); err == nil {
+		t.Fatal("the next call did not fail")
 	}
 	got := make([]byte, 3)
 	if _, err := io.ReadFull(testkit.NewFixedRandom([]byte("ab")), got); err != nil || string(got) != "aba" {
@@ -81,7 +92,7 @@ func TestClockAndRandom(t *testing.T) {
 	}
 }
 
-func TestFakeUserRequest(t *testing.T) {
+func TestGivesTheRequestOfAUser(t *testing.T) {
 	t.Parallel()
 	r := testkit.NewFakeUser("ada", testkit.WithMFA()).Request(http.MethodGet, "/x")
 	s, ok := session.From(r.Context())
@@ -90,10 +101,14 @@ func TestFakeUserRequest(t *testing.T) {
 	}
 }
 
-func TestAFakeUserTokenCarriesItsScopeAndAudience(t *testing.T) {
+func TestGivesAFakeUserASessionAndAToken(t *testing.T) {
 	t.Parallel()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
-	parsed, err := jose.Parse(issuer.Token(testkit.NewFakeUser("ada", testkit.WithScope("s")), "a"))
+	ada := testkit.NewFakeUser("ada", testkit.WithScope("s"))
+	if s, ok := session.From(ada.Request(http.MethodGet, "/").Context()); !ok || s.UserID != "ada" {
+		t.Fatal(ok, s.UserID)
+	}
+	parsed, err := jose.Parse(issuer.Token(ada, "a"))
 	if err != nil || parsed.Claims.String("sub") != "ada" || parsed.Claims.String("scope") != "s" || !slices.Equal(parsed.Claims.Strings("aud"), []string{"a"}) {
 		t.Fatal(err, parsed.Claims)
 	}

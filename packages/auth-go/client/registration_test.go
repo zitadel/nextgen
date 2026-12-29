@@ -15,14 +15,19 @@ import (
 	"go.zitadel.com/auth/metadata"
 )
 
-func TestClientDocument(t *testing.T) {
+func TestRefusesClientDocument(t *testing.T) {
 	t.Parallel()
 	info := client.ZitadelClientInfo{Name: "Agent", RedirectURLs: []string{"https://a.example.com/cb"}}
-	for _, bad := range []string{"http://a.example.com/c.json", "https://a.example.com", "https://a.example.com/../c", "https://u@a.example.com/c", "https://a.example.com/c.json#x"} {
+	for _, bad := range []string{"https://agent.example.com", "http://agent.example.com/c.json", "https://u@agent.example.com/c.json", "https://agent.example.com/c.json#x", "https://a.example.com/../c"} {
 		if _, err := client.NewClientDocument(bad, info); err == nil {
 			t.Error(bad)
 		}
 	}
+}
+
+func TestClientDocument(t *testing.T) {
+	t.Parallel()
+	info := client.ZitadelClientInfo{Name: "Agent", RedirectURLs: []string{"https://a.example.com/cb"}}
 	d, err := client.NewClientDocument("https://a.example.com/oauth/client.json", info, client.WithCacheFor(time.Minute))
 	if err != nil {
 		t.Fatal(err)
@@ -34,11 +39,11 @@ func TestClientDocument(t *testing.T) {
 	}
 }
 
-func TestClientDocumentServesItself(t *testing.T) {
+func TestServesItselfWithALifetime(t *testing.T) {
 	t.Parallel()
 	const address = "https://a.example.com/oauth/client.json"
 	info := client.ZitadelClientInfo{Name: "Agent", RedirectURLs: []string{"https://a.example.com/cb"}}
-	d, err := client.NewClientDocument(address, info)
+	d, err := client.NewClientDocument(address, info, client.WithCacheFor(10*time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,6 +54,9 @@ func TestClientDocumentServesItself(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	d.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/oauth/client.json", nil))
+	if rec.Header().Get("Cache-Control") != "public, max-age=600" {
+		t.Fatal(rec.Header())
+	}
 	var document map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &document); err != nil {
 		t.Fatal(err)
@@ -58,7 +66,7 @@ func TestClientDocumentServesItself(t *testing.T) {
 	}
 }
 
-func TestClientDocumentListsThePublicKeyOfASigner(t *testing.T) {
+func TestListsThePublicKeyOfASigner(t *testing.T) {
 	t.Parallel()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -92,7 +100,7 @@ func TestClientDocumentListsThePublicKeyOfASigner(t *testing.T) {
 	}
 }
 
-func TestClientDocumentAppliesWhereTheServerReadsDocuments(t *testing.T) {
+func TestAppliesWhereTheServerReadsDocuments(t *testing.T) {
 	t.Parallel()
 	const address = "https://a.example.com/oauth/client.json"
 	info := client.ZitadelClientInfo{Name: "Agent", RedirectURLs: []string{"https://a.example.com/cb"}}

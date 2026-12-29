@@ -26,7 +26,14 @@ func (s static) Token(context.Context) (credential.ZitadelAccessToken, error) {
 	return credential.NewAccessToken(string(s))
 }
 
-func TestClientSendsTheTokenToOneOriginOnly(t *testing.T) {
+type bound struct {
+	static
+	resource identifier.ZitadelResourceURL
+}
+
+func (b bound) Resource() identifier.ZitadelResourceURL { return b.resource }
+
+func TestAddsTheTokenAndRefusesRedirects(t *testing.T) {
 	t.Parallel()
 	echo := func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Header.Get("Authorization")) }
 	other := httptest.NewServer(http.HandlerFunc(echo))
@@ -40,20 +47,63 @@ func TestClientSendsTheTokenToOneOriginOnly(t *testing.T) {
 	}))
 	defer api.Close()
 	client := token.Client(static("at"))
-	for i, url := range []string{api.URL, api.URL + "/away", other.URL} {
+	res, err := client.Get(api.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	_ = res.Body.Close()
+	if string(body) != "Bearer at" {
+		t.Error(string(body))
+	}
+	res, err = client.Get(api.URL + "/away")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusFound {
+		t.Error("a redirect was followed", res.StatusCode)
+	}
+}
+
+func TestNeverSendsTheTokenToAnotherOrigin(t *testing.T) {
+	t.Parallel()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Header.Get("Authorization"))
+	}))
+	defer api.Close()
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Header.Get("Authorization"))
+	}))
+	defer other.Close()
+	client := token.Client(bound{static: "at", resource: identifier.ZitadelResourceURL(api.URL)})
+	res, err := client.Get(other.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	_ = res.Body.Close()
+	if string(body) != "" {
+		t.Error(string(body))
+	}
+}
+
+func TestRefusesPlainHTTPAndKeepsOtherOriginsWithoutAToken(t *testing.T) {
+	t.Parallel()
+	echo := func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Header.Get("Authorization")) }
+	api := httptest.NewServer(http.HandlerFunc(echo))
+	defer api.Close()
+	other := httptest.NewServer(http.HandlerFunc(echo))
+	defer other.Close()
+	client := token.Client(static("at"))
+	for url, want := range map[string]string{api.URL: "Bearer at", other.URL: ""} {
 		res, err := client.Get(url)
 		if err != nil {
 			t.Fatal(err)
 		}
 		body, _ := io.ReadAll(res.Body)
 		_ = res.Body.Close()
-		if i == 1 {
-			if res.StatusCode != http.StatusFound {
-				t.Error("a redirect was followed", res.StatusCode)
-			}
-			continue
-		}
-		if want := []string{"Bearer at", "", ""}[i]; string(body) != want {
+		if string(body) != want {
 			t.Error(url, string(body))
 		}
 	}
@@ -86,10 +136,8 @@ func dpopSender(t *testing.T) *proof.ZitadelDPoPSender {
 	return sender
 }
 
-func TestClientSendsAProofAndTheNonce(t *testing.T) {
-	t.Parallel()
-	var mu sync.Mutex
-	var seen []string
+func proofAPI(t *testing.T, mu *sync.Mutex, seen *[]string) *httptest.Server {
+	t.Helper()
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		signed, err := jose.Parse(r.Header.Get("DPoP"))
 		if err != nil || r.Header.Get("Authorization") != "DPoP at" || signed.Claims.String("ath") == "" {
@@ -98,7 +146,7 @@ func TestClientSendsAProofAndTheNonce(t *testing.T) {
 		}
 		body, _ := io.ReadAll(r.Body)
 		mu.Lock()
-		seen = append(seen, signed.Claims.String("jti"))
+		*seen = append(*seen, signed.Claims.String("jti"))
 		mu.Unlock()
 		if signed.Claims.String("nonce") != "n-1" || r.URL.Path == "/always" {
 			w.Header().Set("DPoP-Nonce", "n-1")
@@ -108,36 +156,92 @@ func TestClientSendsAProofAndTheNonce(t *testing.T) {
 		}
 		_, _ = w.Write(body)
 	}))
-	defer api.Close()
-	source := proven{static: "at", sender: dpopSender(t)}
-	send := func(client *http.Client, path string, body io.Reader) (int, string, int) {
-		before := len(seen)
-		res, err := client.Post(api.URL+path, "text/plain", body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() { _ = res.Body.Close() }()
-		got, _ := io.ReadAll(res.Body)
-		return res.StatusCode, string(got), len(seen) - before
+	t.Cleanup(api.Close)
+	return api
+}
+
+func sendCounted(t *testing.T, mu *sync.Mutex, seen *[]string, client *http.Client, url string, body io.Reader) (int, string, int) {
+	t.Helper()
+	mu.Lock()
+	before := len(*seen)
+	mu.Unlock()
+	res, err := client.Post(url, "text/plain", body)
+	if err != nil {
+		t.Fatal(err)
 	}
-	client := token.Client(source)
+	defer func() { _ = res.Body.Close() }()
+	got, _ := io.ReadAll(res.Body)
+	mu.Lock()
+	calls := len(*seen) - before
+	mu.Unlock()
+	return res.StatusCode, string(got), calls
+}
+
+func TestAppliesAProof(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var seen []string
+	api := proofAPI(t, &mu, &seen)
+	client := token.Client(proven{static: "at", sender: dpopSender(t)})
+	status, body, _ := sendCounted(t, &mu, &seen, client, api.URL, strings.NewReader("order"))
+	if status != 200 || body != "order" {
+		t.Fatal(status, body)
+	}
+}
+
+func TestAddsTheProofOfTheApplicationToAnAuthorizedFetch(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var seen []string
+	api := proofAPI(t, &mu, &seen)
+	client := token.Client(proven{static: "at", sender: dpopSender(t)})
+	status, _, calls := sendCounted(t, &mu, &seen, client, api.URL, strings.NewReader("order"))
+	if status != 200 || calls != 2 {
+		t.Fatal(status, calls)
+	}
+}
+
+func TestLearnsTheNonceSendsTheBodyAgainAndKeepsTheNonce(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var seen []string
+	api := proofAPI(t, &mu, &seen)
+	client := token.Client(proven{static: "at", sender: dpopSender(t)})
 	// The first call learns the nonce and sends the body again.
-	if status, body, calls := send(client, "/", strings.NewReader("order")); status != 200 || body != "order" || calls != 2 {
+	if status, body, calls := sendCounted(t, &mu, &seen, client, api.URL+"/", strings.NewReader("order")); status != 200 || body != "order" || calls != 2 {
 		t.Fatal(status, body, calls)
 	}
-	if status, _, calls := send(client, "/", strings.NewReader("order")); status != 200 || calls != 1 {
+	if status, _, calls := sendCounted(t, &mu, &seen, client, api.URL+"/", strings.NewReader("order")); status != 200 || calls != 1 {
 		t.Fatal(status, calls)
 	}
-	if status, _, calls := send(client, "/always", strings.NewReader("order")); status != 401 || calls != 2 {
-		t.Fatal("retried more than once", status, calls)
-	}
-	// A body that cannot be read again is sent once.
-	stream := struct{ io.Reader }{strings.NewReader("order")}
-	if status, _, calls := send(token.Client(source), "/", stream); status != 401 || calls != 1 {
-		t.Fatal(status, calls)
-	}
+	mu.Lock()
+	defer mu.Unlock()
 	if len(slices.Compact(slices.Sorted(slices.Values(seen)))) != len(seen) {
 		t.Error("a proof was used twice", seen)
+	}
+}
+
+func TestTriesOnlyOnceMore(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var seen []string
+	api := proofAPI(t, &mu, &seen)
+	client := token.Client(proven{static: "at", sender: dpopSender(t)})
+	if status, _, calls := sendCounted(t, &mu, &seen, client, api.URL+"/always", strings.NewReader("order")); status != 401 || calls != 2 {
+		t.Fatal("retried more than once", status, calls)
+	}
+}
+
+func TestSendsOnlyOnce(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var seen []string
+	api := proofAPI(t, &mu, &seen)
+	client := token.Client(proven{static: "at", sender: dpopSender(t)})
+	// A body that cannot be read again is sent once.
+	stream := struct{ io.Reader }{strings.NewReader("order")}
+	if status, _, calls := sendCounted(t, &mu, &seen, client, api.URL+"/", stream); status != 401 || calls != 1 {
+		t.Fatal(status, calls)
 	}
 }
 
@@ -168,7 +272,7 @@ type resourced struct {
 
 func (r resourced) Resource() identifier.ZitadelResourceURL { return r.resource }
 
-func TestAProofIsNotSentToAnotherOriginThanTheResource(t *testing.T) {
+func TestSendsNeitherTheTokenNorAProofThere(t *testing.T) {
 	t.Parallel()
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, r.Header.Get("Authorization")+r.Header.Get("DPoP"))
