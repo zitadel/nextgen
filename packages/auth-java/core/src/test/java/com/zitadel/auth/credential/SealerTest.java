@@ -72,13 +72,17 @@ class SealerTest {
     }
 
     @Test
-    void openSharedCases() {
+    void opensTheValueSealedForPurpose() {
         var file = Json.object(COOKIE);
         ZitadelSealer sealer = sealer(file.get("secret"));
         for (var one : Json.list(file.get("cases"))) {
             Map<String, Object> c = Json.map(one);
             assertEquals(c.get("plaintext"), sealer.open(Json.text(c.get("purpose")), Json.text(c.get("sealed"))));
         }
+    }
+
+    @Test
+    void opensTheSharedPayloads() {
         Map<String, String> files = Map.of("cookie", COOKIE, "resources", RESOURCES);
         for (var name : List.of("cookie", "resources")) {
             var payloads = Json.object(files.get(name));
@@ -92,23 +96,35 @@ class SealerTest {
     }
 
     @Test
-    void sealerRotationAndPurpose() {
-        var value = sealer("a".repeat(32)).seal("session", "data");
+    void refusesTheSecrets() {
+        var field = (java.util.function.Function<java.util.function.Executable, String>) run ->
+                assertThrows(ZitadelAuthException.class, run).field();
+        assertEquals("secrets", field.apply(() -> new ZitadelSealer(List.of())));
+        assertEquals("secrets", field.apply(() -> new ZitadelSealer(List.of(ZitadelSecret.of("short")))));
+        assertEquals("secrets", field.apply(() -> new ZitadelSealer(null)));
+    }
+
+    @Test
+    void opensWhatItSealedAlsoAfterANewFirstSecret() {
+        var value = sealer("a".repeat(32)).seal("session", "text");
         var rotated = new ZitadelSealer(List.of(ZitadelSecret.of("b".repeat(32)), ZitadelSecret.of("a".repeat(32))));
-        assertEquals("data", rotated.open("session", value));
+        assertEquals("text", rotated.open("session", value));
+    }
+
+    @Test
+    void refusesAChangeAnotherPurposeAnotherSecretAndJunk() {
+        var sealer = sealer("a".repeat(32));
+        var value = sealer.seal("session", "text");
+        var rotated = new ZitadelSealer(List.of(ZitadelSecret.of("b".repeat(32)), ZitadelSecret.of("a".repeat(32))));
+        var changed = value.substring(0, value.length() - 2) + (value.endsWith("AA") ? "BB" : "AA");
+        assertNull(sealer.open("session", changed));
         assertNull(rotated.open("attempt", value));
         assertNull(sealer("b".repeat(32)).open("session", value));
+        assertNull(sealer.open("session", "%%"));
         var tampered = value.toCharArray();
         tampered[tampered.length / 2] = tampered[tampered.length / 2] == 'A' ? 'B' : 'A';
         for (var bad : List.of(new String(tampered), "", "!!", "AQ")) {
             assertNull(rotated.open("session", bad), bad);
         }
-    }
-
-    @Test
-    void sealerNeedsLongSecrets() {
-        assertThrows(ZitadelAuthException.class, () -> new ZitadelSealer(null));
-        assertThrows(ZitadelAuthException.class, () -> new ZitadelSealer(List.of()));
-        assertThrows(ZitadelAuthException.class, () -> sealer("short"));
     }
 }
