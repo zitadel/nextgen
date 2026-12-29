@@ -3,6 +3,8 @@ package port_test
 import (
 	"context"
 	"errors"
+	"net/http"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -53,6 +55,20 @@ func TestMemoryCacheRefusesWhenFull(t *testing.T) {
 	}
 	now = now.Add(time.Hour)
 	if added, err := c.AddIfAbsent(t.Context(), "b", time.Minute); !added || err != nil {
+		t.Fatal(added, err)
+	}
+}
+
+func TestMemoryCacheNeverEvictsAMarker(t *testing.T) {
+	t.Parallel()
+	c := port.NewMemoryCache(time.Now, 1)
+	if added, err := c.AddIfAbsent(t.Context(), "used", time.Minute); !added || err != nil {
+		t.Fatal(added, err)
+	}
+	if err := c.Put(t.Context(), "b", []byte("2"), time.Minute); !errors.Is(err, failure.CodeStoreUnavailable) {
+		t.Fatal(err)
+	}
+	if added, err := c.AddIfAbsent(t.Context(), "used", time.Minute); added || err != nil {
 		t.Fatal(added, err)
 	}
 }
@@ -121,6 +137,53 @@ func TestMemoryLockerRunsOneAtATime(t *testing.T) {
 	}
 }
 
+func TestMemoryLockerRunsJobsOfOneKeyInTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := port.NewMemoryLocker()
+		var order []string
+		gate := make(chan struct{})
+		job := func(name string, hold bool) func(context.Context) error {
+			return func(context.Context) error {
+				order = append(order, "start "+name)
+				if hold {
+					<-gate
+				}
+				order = append(order, "end "+name)
+				return nil
+			}
+		}
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			_ = l.WithLock(context.Background(), "k", time.Hour, job("a", true))
+		})
+		synctest.Wait()
+		wg.Go(func() {
+			_ = l.WithLock(context.Background(), "k", time.Hour, job("b", false))
+		})
+		synctest.Wait()
+		if want := []string{"start a"}; !slices.Equal(order, want) {
+			t.Fatal(order)
+		}
+		close(gate)
+		wg.Wait()
+		if want := []string{"start a", "end a", "start b", "end b"}; !slices.Equal(order, want) {
+			t.Fatal(order)
+		}
+	})
+}
+
+func TestMemoryLockerReleasesWhenJobFails(t *testing.T) {
+	t.Parallel()
+	l := port.NewMemoryLocker()
+	boom := errors.New("boom")
+	if err := l.WithLock(t.Context(), "k", time.Second, func(context.Context) error { return boom }); !errors.Is(err, boom) {
+		t.Fatal(err)
+	}
+	if err := l.WithLock(t.Context(), "k", time.Second, func(context.Context) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestMemoryLockerWaiterGivesUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := port.NewMemoryLocker()
@@ -139,11 +202,67 @@ func TestMemoryLockerWaiterGivesUp(t *testing.T) {
 	})
 }
 
+func TestMemoryLockerKeepsTheLockAfterAWaiterGivesUp(t *testing.T) {
+	for _, how := range []string{"timeout", "cancel"} {
+		t.Run(how, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				l := port.NewMemoryLocker()
+				release := make(chan struct{})
+				var holder sync.WaitGroup
+				holder.Go(func() {
+					_ = l.WithLock(context.Background(), "k", time.Hour, func(context.Context) error { <-release; return nil })
+				})
+				synctest.Wait()
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				if how == "timeout" {
+					ctx, cancel = context.WithTimeout(t.Context(), time.Second)
+					defer cancel()
+				}
+				quitErr := make(chan error, 1)
+				go func() {
+					quitErr <- l.WithLock(ctx, "k", time.Hour, func(context.Context) error { return nil })
+				}()
+				if how == "cancel" {
+					cancel()
+				}
+				if err := <-quitErr; !errors.Is(err, failure.CodeTryAgain) {
+					t.Fatal(err)
+				}
+				var started bool
+				var later sync.WaitGroup
+				later.Go(func() {
+					_ = l.WithLock(context.Background(), "k", time.Hour, func(context.Context) error { started = true; return nil })
+				})
+				synctest.Wait()
+				if started {
+					t.Fatal("a waiter that gave up let a later caller in")
+				}
+				close(release)
+				holder.Wait()
+				later.Wait()
+				if !started {
+					t.Fatal("later caller never ran")
+				}
+			})
+		})
+	}
+}
+
 func TestWithDefaults(t *testing.T) {
 	t.Parallel()
 	s := port.ZitadelServices{}.WithDefaults()
 	if s.HTTPClient == nil || s.Cache == nil || s.Locker == nil || s.Timeout != port.DefaultTimeout || s.Logger == nil {
 		t.Fatal("missing default")
+	}
+}
+
+func TestWithDefaultsKeepsWhatWasPassed(t *testing.T) {
+	t.Parallel()
+	client := &http.Client{}
+	s := port.ZitadelServices{HTTPClient: client, Timeout: time.Millisecond}.WithDefaults()
+	if s.HTTPClient != client || s.Timeout != time.Millisecond {
+		t.Fatal(s.HTTPClient, s.Timeout)
 	}
 }
 
