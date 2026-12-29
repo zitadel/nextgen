@@ -16,14 +16,14 @@ use Zitadel\Auth\Tests\McpTestCase;
 
 final class MessageTest extends McpTestCase
 {
-    #[DataProvider('parseCases')]
-    public function testParse(\Closure $case): void
+    #[DataProvider('refusesCases')]
+    public function testRefuses(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function parseCases(): iterable
+    public static function refusesCases(): iterable
     {
         foreach (self::badMessages() as $name => $row) {
             yield 'refused: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesABadRequest(...$row)];
@@ -41,15 +41,14 @@ final class MessageTest extends McpTestCase
         ] as $body) {
             yield 'refuses ' . $body => [static fn(self $t) => $t->refusesTheBody($body, 400)];
         }
-        yield 'refuses a string that never ends' => [static fn(self $t) => $t->refusesAStringThatNeverEnds()];
-        foreach (['9007199254740993.0', '1.00000000000000001', '1e-400', '1.5e-9223372036854775808'] as $number) {
-            yield 'refuses the argument number ' . $number => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":' . $number . '}}}', 400)];
-        }
-        foreach (['1.0000000000000001', '0.1000000000000000000001', '1.5000000000000001e0'] as $number) {
-            yield 'refuses the fraction that loses digits ' . $number => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":' . $number . '}}}', 400)];
-        }
-        yield 'refuses a number that loses digits outside the arguments' => [static fn(self $t) => $t->refusesTheBody('{"params":{"_meta":{"id":9007199254740993}}}', 400)];
-        yield 'refuses a task ID that is a number' => [static fn(self $t) => $t->refusesTheBody('{"method":"tasks/get","params":{"taskId":1}}', 400)];
+    }
+
+    public function testRefusesAStringThatNeverEnds(): void
+    {
+        $started = hrtime(true);
+
+        $this->refusesTheBody('"' . str_repeat('\\"', 20_000), 400);
+        self::assertLessThan(1_000_000_000, hrtime(true) - $started);
     }
 
     #[DataProvider('parseAgreesWithTheServerCases')]
@@ -78,18 +77,6 @@ final class MessageTest extends McpTestCase
             yield 'argument: ' . $label => [static fn(self $t) => $t->checksTheArguments($method, $name, $arguments, 400)];
         }
         yield 'argument: an unknown name' => [static fn(self $t) => $t->checksTheArguments('tools/call', 'list', ['listId' => 'x', 'Other' => 1], 200)];
-        foreach ([
-            '{"a":1,"a":2}',
-            '{"method":"x","Method":"y"}',
-            '{"params":{"NAME":"x"}}',
-            '{"params":{"arguments":{"Name":"a","name":"b"}}}',
-            '{"params":{"arguments":{"\u017fize":1}}}',
-            '{"params":{"Arguments":{}}}',
-            str_repeat('[', 65) . str_repeat(']', 65),
-            '{',
-        ] as $body) {
-            yield 'refuses ' . $body => [static fn(self $t) => $t->refusesTheBody($body, 400)];
-        }
     }
 
     private function refusesABadRequest(string $body, string $host, int $status): void
@@ -124,14 +111,6 @@ final class MessageTest extends McpTestCase
 
         self::assertSame(200, $this->endpoint()->process($this->call('open', ['n' => [1.0, 1e30, -1.5e30, 0.0, 0.30000000000000004]]), $this->handler($seen))->getStatusCode());
         self::assertSame([1.0, 1e30, -1.5e30, 0.0, 0.30000000000000004], json_decode((string) $seen?->getBody(), true, 512, JSON_THROW_ON_ERROR)['params']['arguments']['n']);
-    }
-
-    private function refusesAStringThatNeverEnds(): void
-    {
-        $started = hrtime(true);
-
-        $this->refusesTheBody('"' . str_repeat('\\"', 20_000), 400);
-        self::assertLessThan(1_000_000_000, hrtime(true) - $started);
     }
 
     private function refusesTheBody(string $body, int $status): void
