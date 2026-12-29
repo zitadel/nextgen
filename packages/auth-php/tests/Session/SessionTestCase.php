@@ -44,8 +44,9 @@ abstract class SessionTestCase extends AuthTestCase
      *
      * @param list<non-empty-string> $scopes
      * @param array<string, mixed> $claims
+     * @param list<string> $amr
      */
-    protected function session(array $scopes = [], array $claims = []): ZitadelUserSession
+    protected function session(array $scopes = [], array $claims = [], array $amr = [], ?ZitadelUserId $actor = null): ZitadelUserSession
     {
         $now = $this->clock->now()->getTimestamp();
 
@@ -63,6 +64,8 @@ abstract class SessionTestCase extends AuthTestCase
             clock: $this->clock,
             serverSessionId: new ZitadelServerSessionId('z1'),
             claims: new ZitadelClaims($claims === [] ? ['auth_time' => $now] : $claims),
+            amr: $amr,
+            actor: $actor,
         );
     }
 }
