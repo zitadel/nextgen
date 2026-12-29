@@ -1,4 +1,10 @@
+import json
+
+import pytest
+from helpers import code_of
+
 from zitadel_auth.credential.token import ZitadelAccessToken
+from zitadel_auth.internal.text import from_b64url
 from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPSender
 from zitadel_auth.testkit.issuer import fake_signer
@@ -50,3 +56,45 @@ def test_AProofNeverGoesToAnotherOrigin() -> None:
     )
     client.send(Request("https://evil.example.com/x"))
     assert "dpop" not in sent[0].headers and "authorization" not in sent[0].headers
+
+
+def test_ClientRefusesARedirectSoTheTokenDoesNotFollowIt() -> None:
+    def reply(count: int) -> Response:
+        return Response(302, Headers({"location": "https://evil.example.com/"}))
+
+    client, sent = _client(_Source(), reply)
+    with pytest.raises(OSError):
+        client.send(Request(_API))
+    assert len(sent) == 1 and sent[0].headers.get("authorization") == "Bearer tok"
+
+
+def test_ClientRefusesPlainHttp() -> None:
+    client, sent = _client(_Source())
+    assert code_of(lambda: client.send(Request("http://api.example.com/x"))) == "config_invalid"
+    assert sent == []
+
+
+def test_ClientSendsTheBodyAgainAndKeepsTheNonce() -> None:
+    def reply(count: int) -> Response:
+        if count > 1:
+            return Response(200)
+        headers = {"www-authenticate": 'DPoP error="use_dpop_nonce"', "dpop-nonce": "n"}
+        return Response(401, Headers(headers))
+
+    client, sent = _client(_Source(ZitadelDPoPSender(fake_signer())), reply)
+    client.send(Request(_API, "POST", body=b"order"))
+    assert [request.body for request in sent] == [b"order", b"order"]
+    client.send(Request(_API))
+    assert len(sent) == 3
+    proof = sent[2].headers.get("dpop") or ""
+    assert json.loads(from_b64url(proof.split(".")[1]))["nonce"] == "n"
+
+
+def test_ClientTriesTheNonceOnlyOnce() -> None:
+    def reply(count: int) -> Response:
+        headers = {"www-authenticate": 'DPoP error="use_dpop_nonce"', "dpop-nonce": "n"}
+        return Response(401, Headers(headers))
+
+    client, sent = _client(_Source(ZitadelDPoPSender(fake_signer())), reply)
+    assert client.send(Request(_API)).status == 401
+    assert len(sent) == 2
