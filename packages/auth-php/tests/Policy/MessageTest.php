@@ -16,14 +16,14 @@ use Zitadel\Auth\Tests\McpTestCase;
 
 final class MessageTest extends McpTestCase
 {
-    #[DataProvider('refusesCases')]
+    #[DataProvider('refusesProvider')]
     public function testRefuses(\Closure $case): void
     {
         $case($this);
     }
 
     /** @return iterable<string, array{\Closure(self): void}> */
-    public static function refusesCases(): iterable
+    public static function refusesProvider(): iterable
     {
         foreach (self::badMessages() as $name => $row) {
             yield 'refused: ' . self::named($name, $row) => [static fn(self $t) => $t->refusesABadRequest(...$row)];
@@ -41,6 +41,15 @@ final class MessageTest extends McpTestCase
         ] as $body) {
             yield 'refuses ' . $body => [static fn(self $t) => $t->refusesTheBody($body, 400)];
         }
+        yield 'refuses the argument number 9007199254740993.0' => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":9007199254740993.0}}}', 400)];
+        yield 'refuses the argument number 1.00000000000000001' => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":1.00000000000000001}}}', 400)];
+        yield 'refuses the argument number 1e-400' => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":1e-400}}}', 400)];
+        yield 'refuses the argument number 1.5e-9223372036854775808' => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":1.5e-9223372036854775808}}}', 400)];
+        yield 'refuses the fraction that loses digits 1.0000000000000001' => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":1.0000000000000001}}}', 400)];
+        yield 'refuses the fraction that loses digits 0.1000000000000000000001' => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":0.1000000000000000000001}}}', 400)];
+        yield 'refuses the fraction that loses digits 1.5000000000000001e0' => [static fn(self $t) => $t->refusesTheBody('{"params":{"arguments":{"n":1.5000000000000001e0}}}', 400)];
+        yield 'refuses a number that loses digits outside the arguments' => [static fn(self $t) => $t->refusesTheBody('{"params":{"_meta":{"id":9007199254740993}}}', 400)];
+        yield 'refuses a task ID that is a number' => [static fn(self $t) => $t->refusesTheBody('{"method":"tasks/get","params":{"taskId":1}}', 400)];
     }
 
     public function testRefusesAStringThatNeverEnds(): void

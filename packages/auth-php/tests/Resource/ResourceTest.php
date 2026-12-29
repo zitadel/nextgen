@@ -57,7 +57,7 @@ final class ResourceTest extends AuthTestCase
         $this->issuer = new ZitadelFakeIssuer($this->factory, $this->factory, clock: $this->clock);
     }
 
-    public function testAResourceOfAnotherIssuerReadsTheKeysOfThatIssuer(): void
+    public function testReadsTheKeysOfThatIssuerAndAsksNoOther(): void
     {
         $auth = new ZitadelAuth(
             new ZitadelAuthConfig(new ZitadelIssuer('https://app.example.net'), new ZitadelClientId('app')),
@@ -247,7 +247,7 @@ final class ResourceTest extends AuthTestCase
         yield 'ignores last' => [['signature', 'ignores']];
     }
 
-    public function testARoleNeedsAnActiveTeam(): void
+    public function testRefusesARoleOfACallerWithoutAnActiveTeam(): void
     {
         $token = $this->issuer->user('ada')->withRole(new ZitadelRole('admin'))->token(self::API);
         $result = $this->resource(roles: ['admin'])->decide($this->call(['Bearer ' . $token->reveal()]));
@@ -266,7 +266,7 @@ final class ResourceTest extends AuthTestCase
         $auth->serviceTokens();
     }
 
-    public function testEveryRoleIsNeededInOneTeam(): void
+    public function testNeedsEveryRoleOfTheListInTheActiveTeam(): void
     {
         $team = new ZitadelTeamId('acme');
         $both = $this->issuer->user('ada')->inTeam($team)->withRole(new ZitadelRole('admin'))->withRole(new ZitadelRole('reader'))->token(self::API);
@@ -305,7 +305,7 @@ final class ResourceTest extends AuthTestCase
     }
 
     #[DataProvider('refusedTokens')]
-    public function testARefusedTokenIsAnInvalidToken(string $who): void
+    public function testRefusesATokenWithInvalidToken(string $who): void
     {
         $now = $this->clock->now()->getTimestamp();
         $claims = ['aud' => self::API, 'sub' => 'ada', 'auth_time' => $now, 'jti' => '1', 'exp' => $now + 60];
@@ -332,7 +332,7 @@ final class ResourceTest extends AuthTestCase
     }
 
     #[DataProvider('malformedAuthorizations')]
-    public function testAMalformedAuthorizationIsRefused(string $authorization): void
+    public function testAnswersAMalformedAuthorizationWith400(string $authorization): void
     {
         $result = $this->resource()->decide($this->call([$authorization]));
 
@@ -348,7 +348,7 @@ final class ResourceTest extends AuthTestCase
         yield 'a DPoP scheme without a token' => ['DPoP'];
     }
 
-    public function testAnotherSchemeGetsAChallengeWithoutAnError(): void
+    public function testTakesAnotherSchemeForNoToken(): void
     {
         $result = $this->resource()->decide($this->call(['Basic abc']));
 
@@ -366,7 +366,7 @@ final class ResourceTest extends AuthTestCase
         self::assertInstanceOf(ZitadelProceed::class, $resource->decide($this->call([$token])));
     }
 
-    public function testAV4JwtWithoutALoginTraceIsNotTakenForAUser(): void
+    public function testDoesNotTakeAV4JwtWithoutALoginTraceForAUser(): void
     {
         $now = $this->clock->now()->getTimestamp();
         $token = $this->bearer(['aud' => self::API, 'sub' => 'ada', 'jti' => '1', 'exp' => $now + 60], ['sid' => null, 'auth_time' => null], $now, 'JWT');
@@ -489,7 +489,7 @@ final class ResourceTest extends AuthTestCase
         self::assertStringContainsString('DPoP error="insufficient_scope", scope="x"', $response->getHeaderLine('WWW-Authenticate'));
     }
 
-    public function testADPoPNonceReachesTheClient(): void
+    public function testAsksForANonceTakesItAndSendsTheNextOne(): void
     {
         $sender = $this->sender();
         $bound = $this->boundToken($sender);
@@ -556,7 +556,7 @@ final class ResourceTest extends AuthTestCase
         self::assertSame('order', $request->getBody()->getContents());
     }
 
-    public function testDPoPAnswers429ToAUserWithTooManyUnexpiredProofs(): void
+    public function testAnswers429ToAUserWithTooManyUnexpiredProofs(): void
     {
         $sender = $this->sender();
         $bound = $this->boundToken($sender);
