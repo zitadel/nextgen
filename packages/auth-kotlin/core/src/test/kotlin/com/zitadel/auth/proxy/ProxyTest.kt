@@ -495,6 +495,7 @@ class ProxyTest {
                         false,
                         Duration.ofSeconds(5),
                     )
+            val now = Instant.ofEpochSecond(1_800_000_000L)
             val session =
                 ZitadelUserSession.builder()
                     .id("s")
@@ -508,6 +509,8 @@ class ProxyTest {
                             emptyList(),
                         ),
                     )
+                    .createdAt(now)
+                    .lastUsed(now)
                     .build()
             val actions = readsOf(checkNotNull(hosted.me(session)))
             for ((name, path) in reads) {
