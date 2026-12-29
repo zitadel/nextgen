@@ -70,7 +70,7 @@ func TestDecide(t *testing.T) {
 }
 
 // A role belongs to a team. Without an active team, no role counts.
-func TestARoleNeedsATeam(t *testing.T) {
+func TestNeverCountsARoleOfSomeTeamWhenTheCallerHasNoTeam(t *testing.T) {
 	t.Parallel()
 	p, err := dialect.NewV4().Principal(jose.ZitadelClaims{
 		"sub": "ada", "auth_time": float64(1),
@@ -85,19 +85,67 @@ func TestARoleNeedsATeam(t *testing.T) {
 	}
 }
 
-func TestRolesAndScopesAreKeptApart(t *testing.T) {
+func TestKeepsRolesAndScopesApart(t *testing.T) {
 	t.Parallel()
 	p := principal(t)
 	got, err := permission.Decide(t.Context(), allow{1}, []permission.ZitadelQuestion{
+		{Principal: p, Subject: permission.Role("admin")},
 		{Principal: p, Subject: permission.Scope("admin")},
 		{Principal: p, Subject: permission.Role("root")},
 	})
-	if err != nil || got[0].Allowed || got[1].Allowed {
+	if err != nil || !got[0].Allowed || got[1].Allowed || got[2].Allowed {
 		t.Error(got, err)
 	}
 }
 
-func TestARoleOfNoTeamIsRefused(t *testing.T) {
+func TestLooksAtTheNamedTeam(t *testing.T) {
+	t.Parallel()
+	got, err := permission.Decide(t.Context(), nil, []permission.ZitadelQuestion{{Principal: principal(t), Subject: permission.Role("admin"), Team: "other"}})
+	if err != nil || got[0].Allowed {
+		t.Error(got, err)
+	}
+}
+
+func TestGivesAnActionToTheOwnDecider(t *testing.T) {
+	t.Parallel()
+	got, err := permission.Decide(t.Context(), allow{1}, []permission.ZitadelQuestion{
+		{Principal: principal(t), Subject: permission.Action("edit"), Object: &permission.ZitadelObjectRef{Type: "document", ID: "42"}},
+	})
+	if err != nil || len(got) != 1 || !got[0].Allowed {
+		t.Error(got, err)
+	}
+}
+
+func TestGivesConfigInvalidForAQuestionThatNothingCanAnswer(t *testing.T) {
+	t.Parallel()
+	p := principal(t)
+	for _, q := range []permission.ZitadelQuestion{
+		{Principal: p, Subject: permission.Action("read")},
+		{Principal: p, Subject: permission.Role("a"), Object: &permission.ZitadelObjectRef{Type: "document", ID: "1"}},
+	} {
+		if _, err := permission.Decide(t.Context(), nil, []permission.ZitadelQuestion{q}); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error(err)
+		}
+	}
+}
+
+func TestDeniesWhenADeciderAnswersNothing(t *testing.T) {
+	t.Parallel()
+	_, err := permission.Decide(t.Context(), allow{0}, []permission.ZitadelQuestion{{Principal: principal(t), Subject: permission.Action("read")}})
+	if !errors.Is(err, failure.CodeServerRefused) {
+		t.Error(err)
+	}
+}
+
+func TestRefusesARoleQuestionToTheScopeDecider(t *testing.T) {
+	t.Parallel()
+	_, err := permission.ZitadelScopeDecider{}.Decide(t.Context(), []permission.ZitadelQuestion{{Principal: principal(t), Subject: permission.Role("admin")}})
+	if !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Error(err)
+	}
+}
+
+func TestRefusesARoleThatBelongsToNoTeam(t *testing.T) {
 	t.Parallel()
 	p, err := dialect.NewV4().Principal(jose.ZitadelClaims{
 		"sub": "ada", "auth_time": float64(1),
