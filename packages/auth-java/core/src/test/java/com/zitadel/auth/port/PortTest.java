@@ -43,6 +43,40 @@ class PortTest {
         assertTrue(cache.addIfAbsent("b", 60));
     }
 
+    @Test
+    void memoryCacheDropsAValueOnPutButFailsClosedOnAdd() {
+        var cache = new ZitadelMemoryCache(1, clock);
+        cache.put("a", "1", 60);
+        assertEquals(ZitadelErrorCode.STORE_UNAVAILABLE,
+                assertThrows(ZitadelAuthException.class, () -> cache.addIfAbsent("b", 60)).code());
+        cache.put("b", "2", 60);
+        assertNull(cache.get("a"));
+        assertEquals("2", cache.get("b"));
+    }
+
+    @Test
+    void memoryCacheNeverEvictsAMarkerToMakeRoomForAValue() {
+        var cache = new ZitadelMemoryCache(1, clock);
+        cache.addIfAbsent("used", 60);
+        assertEquals(ZitadelErrorCode.STORE_UNAVAILABLE,
+                assertThrows(ZitadelAuthException.class, () -> cache.put("b", "2", 60)).code());
+        assertFalse(cache.addIfAbsent("used", 60));
+    }
+
+    @Test
+    void memoryCacheFreesExpiredEntriesBeforeItRefuses() {
+        var cache = new ZitadelMemoryCache(1, clock);
+        cache.addIfAbsent("a", 1);
+        clock.advance(java.time.Duration.ofSeconds(2));
+        assertTrue(cache.addIfAbsent("b", 1));
+    }
+
+    @Test
+    void memoryCacheRefusesABadSize() {
+        var error = assertThrows(ZitadelAuthException.class, () -> new ZitadelMemoryCache(0, clock));
+        assertEquals("maxEntries", error.field());
+    }
+
     @Nested
     class MemoryCacheLimitsAnOwner {
         private final ZitadelQuota quota = new ZitadelQuota("alice", 2);
@@ -110,6 +144,96 @@ class PortTest {
         assertEquals(ZitadelErrorCode.TRY_AGAIN, error.code());
         release.countDown();
         holder.join();
+    }
+
+    @Test
+    void memoryLockerRunsTheJobsOfOneKeyOneAfterTheOther() throws InterruptedException {
+        var locker = new ZitadelMemoryLocker();
+        var order = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+        var first = new Thread(() -> locker.withLock("k", 30, 1, () -> {
+            order.add("start a");
+            sleepQuietly();
+            order.add("end a");
+            return null;
+        }));
+        var second = new Thread(() -> locker.withLock("k", 30, 1, () -> {
+            order.add("start b");
+            sleepQuietly();
+            order.add("end b");
+            return null;
+        }));
+        first.start();
+        second.start();
+        first.join();
+        second.join();
+        assertEquals(4, order.size());
+        assertEquals(order.get(0).replace("start", "end"), order.get(1));
+        assertEquals(order.get(2).replace("start", "end"), order.get(3));
+    }
+
+    @Test
+    void memoryLockerReleasesTheLockWhenAJobFails() {
+        var locker = new ZitadelMemoryLocker();
+        assertThrows(IllegalStateException.class,
+                () -> locker.withLock("k", 3600, 1, () -> {
+                    throw new IllegalStateException("boom");
+                }));
+        assertEquals(1, locker.withLock("k", 3600, 1, () -> 1));
+    }
+
+    @Test
+    void memoryLockerKeepsTheLockAfterAWaiterGivesUp() throws InterruptedException {
+        var locker = new ZitadelMemoryLocker();
+        var held = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var holder = new Thread(() -> locker.withLock("k", 3600, 1, () -> {
+            held.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return null;
+        }));
+        holder.start();
+        held.await();
+        assertEquals(ZitadelErrorCode.TRY_AGAIN,
+                assertThrows(ZitadelAuthException.class, () -> locker.withLock("k", 3600, 0, () -> null)).code());
+        release.countDown();
+        holder.join();
+        assertEquals(2, locker.withLock("k", 3600, 1, () -> 2));
+    }
+
+    @Test
+    void memoryLockerStopsWaitingWhenTheCallerIsInterrupted() throws InterruptedException {
+        var locker = new ZitadelMemoryLocker();
+        var held = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var holder = new Thread(() -> locker.withLock("k", 3600, 1, () -> {
+            held.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return null;
+        }));
+        holder.start();
+        held.await();
+        Thread.currentThread().interrupt();
+        assertEquals(ZitadelErrorCode.TRY_AGAIN,
+                assertThrows(ZitadelAuthException.class, () -> locker.withLock("k", 3600, 5, () -> null)).code());
+        assertTrue(Thread.interrupted());
+        release.countDown();
+        holder.join();
+    }
+
+    private static void sleepQuietly() {
+        try {
+            Thread.sleep(5);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Nested
