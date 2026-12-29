@@ -24,7 +24,7 @@ class StoredSessionSpec {
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().sessionSource(stored(store))));
         a.get("/orders");
         store.down = true;
-        assertEquals(503, a.send("GET", "/orders", a.jar, null).status());
+        assertEquals(503, a.step("GET", "/orders", null).status());
         assertFalse(a.jar.isEmpty());
     }
 
