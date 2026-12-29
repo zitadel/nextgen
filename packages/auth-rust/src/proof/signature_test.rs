@@ -104,27 +104,27 @@ mod signature {
     }
 
     #[tokio::test]
-    async fn another_method() {
+    async fn refuses_another_method() {
         changed(|r| r.parts.method = http::Method::PUT).await;
     }
 
     #[tokio::test]
-    async fn another_host() {
+    async fn refuses_another_host() {
         changed(|r| r.set("host", "evil.example.com")).await;
     }
 
     #[tokio::test]
-    async fn another_query() {
+    async fn refuses_another_query() {
         changed(|r| r.parts.uri = "/orders?a=2".parse().unwrap()).await;
     }
 
     #[tokio::test]
-    async fn another_token() {
+    async fn refuses_another_token() {
         changed(|r| r.set("authorization", "Bearer other")).await;
     }
 
     #[tokio::test]
-    async fn another_body() {
+    async fn refuses_another_body() {
         changed(|r| r.body = Bytes::from_static(br#"{"n":2}"#)).await;
     }
 
@@ -137,7 +137,7 @@ mod signature {
     }
 
     #[tokio::test]
-    async fn too_old() {
+    async fn refuses_an_old_signature() {
         let pair = pair(ec_signer());
         let late = served(&pair.sender).await;
         pair.clock.advance(Duration::from_secs(120));
@@ -189,7 +189,7 @@ mod signature {
     }
 
     #[tokio::test]
-    async fn the_sender_signs_the_host_without_a_default_port() {
+    async fn signs_a_configured_address_without_its_default_port() {
         let it = pair(ec_signer());
         let request = http::Request::get("https://shop.example.com:443/orders")
             .body(Bytes::new())
@@ -244,7 +244,7 @@ async fn signature_vectors() {
 }
 
 #[tokio::test]
-async fn a_second_form_of_the_signature_is_still_a_replay() {
+async fn refuses_a_used_request_that_has_the_second_form_of_its_signature() {
     let pair = pair(ec_signer());
     let token = ZitadelAccessToken::new("at");
     let mut request = signed(&pair.sender, "GET", "", None, Some(&token)).await;
@@ -274,7 +274,7 @@ mod replay_protection_is_on_by_default {
     use super::*;
 
     #[tokio::test]
-    async fn the_same_proof_is_refused() {
+    async fn refuses_a_signature_that_was_used_before() {
         let pair = pair(ec_signer());
         let first = signed(&pair.sender, "GET", "", None, None).await;
         assert_eq!(first.check(&pair.checker).await, None);
@@ -282,7 +282,7 @@ mod replay_protection_is_on_by_default {
     }
 
     #[tokio::test]
-    async fn two_requests_of_one_second_pass() {
+    async fn accepts_two_equal_requests_of_the_same_second() {
         let pair = pair(ec_signer());
         for _ in 0..2 {
             let request = signed(&pair.sender, "GET", "", None, None).await;
@@ -383,17 +383,17 @@ mod an_empty_body_has_a_digest {
     use super::*;
 
     #[tokio::test]
-    async fn post() {
+    async fn signs_the_digest_of_an_empty_post() {
         signs_the_empty_body("POST").await;
     }
 
     #[tokio::test]
-    async fn put() {
+    async fn signs_the_digest_of_an_empty_put() {
         signs_the_empty_body("PUT").await;
     }
 
     #[tokio::test]
-    async fn patch() {
+    async fn signs_the_digest_of_an_empty_patch() {
         signs_the_empty_body("PATCH").await;
     }
 
@@ -406,17 +406,17 @@ mod an_empty_body_has_a_digest {
     }
 
     #[tokio::test]
-    async fn a_signed_body_taken_away() {
+    async fn refuses_a_signed_request_whose_body_was_removed() {
         refused("DELETE", r#"{"a":1}"#, None, |r| r.body = Bytes::new()).await;
     }
 
     #[tokio::test]
-    async fn a_body_added_to_a_signed_empty_body() {
+    async fn refuses_a_body_that_was_added_to_a_signed_request() {
         refused("DELETE", "", None, |r| r.body = Bytes::from_static(b"x")).await;
     }
 
     #[tokio::test]
-    async fn multipart() {
+    async fn refuses_a_multipart_body() {
         let kind = Some("multipart/form-data; boundary=x");
         refused("POST", "--x--", kind, |_| {}).await;
     }
@@ -434,7 +434,7 @@ mod an_empty_body_has_a_digest {
 }
 
 #[tokio::test]
-async fn a_created_value_that_is_not_plain_digits_is_refused() {
+async fn refuses_a_created_value_that_is_not_plain_digits() {
     let pair = pair(ec_signer());
     let mut request = served(&pair.sender).await;
     let input = request.parts.headers["signature-input"]
