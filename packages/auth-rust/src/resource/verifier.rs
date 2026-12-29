@@ -187,7 +187,10 @@ pub(super) fn access_type(token: &ZitadelJwt, want: Option<&str>) -> bool {
     ["nonce", "at_hash", "sid", "azp", "events"]
         .iter()
         .all(|c| claims.get(c).is_none())
-        && claims.get("jti").is_some_and(Value::is_string)
+        && claims
+            .get("jti")
+            .and_then(Value::as_str)
+            .is_some_and(|id| !id.is_empty())
 }
 
 /// Asks the server about each token (RFC 7662). For opaque tokens.

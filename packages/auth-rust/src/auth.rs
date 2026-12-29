@@ -363,6 +363,7 @@ impl ZitadelAuthBuilder {
                 services,
                 running,
                 discovery,
+                keys: Arc::clone(&keys),
                 client,
                 renewer,
                 sealer,
@@ -635,6 +636,7 @@ struct Inner {
     services: ZitadelServices,
     running: Arc<AtomicUsize>,
     discovery: ZitadelDiscovery,
+    keys: Arc<Keys>,
     client: ZitadelTokenClient,
     renewer: ZitadelTokenRenewer,
     sealer: Option<ZitadelSealer>,
@@ -706,6 +708,9 @@ impl ZitadelGuards<'_> {
     pub fn step_up(&self, assurance: ZitadelAssurance) -> Result<ZitadelAssuranceGuard> {
         if assurance == ZitadelAssurance::new() {
             return Err(ZitadelAuthError::config_invalid("assurance"));
+        }
+        if assurance.max_age_seconds == Some(0) {
+            return Err(ZitadelAuthError::config_invalid("maxAgeSeconds"));
         }
         Ok(self.auth.assurance_guard(assurance))
     }
@@ -1100,7 +1105,12 @@ impl ZitadelAuth {
         {
             return Ok(());
         }
-        self.metadata().await.map(|_| ())
+        self.metadata().await?;
+        self.inner
+            .keys
+            .get(&self.inner.discovery, &self.inner.services)
+            .await
+            .map(|_| ())
     }
 
     /// Waits for running background work, such as a started renewal.

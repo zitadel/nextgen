@@ -32,25 +32,33 @@ pub(crate) fn is_session_cookie(name: &str) -> bool {
     name == SERVER_COOKIE || name.starts_with("zitadel_session_")
 }
 
-/// The percent escapes of a path, as the characters that they stand for.
-fn decoded(path: &str) -> String {
+/// The percent escapes of a path, as the characters that they stand for. A bad escape or a
+/// result that is not UTF-8 is none, as `decodeURIComponent` refuses it.
+fn decoded(path: &str) -> Option<String> {
     let bytes = path.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
     while at < bytes.len() {
-        let escaped = (bytes[at] == b'%')
-            .then(|| path.get(at + 1..at + 3))
-            .flatten()
-            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
-        out.push(escaped.unwrap_or(bytes[at]));
-        at += if escaped.is_some() { 3 } else { 1 };
+        if bytes[at] == b'%' {
+            let hex = path.get(at + 1..at + 3)?;
+            if !hex.bytes().all(|digit| digit.is_ascii_hexdigit()) {
+                return None;
+            }
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            at += 3;
+        } else {
+            out.push(bytes[at]);
+            at += 1;
+        }
     }
-    String::from_utf8_lossy(&out).into_owned()
+    String::from_utf8(out).ok()
 }
 
 /// True for a path that a server reads the way that it is written.
 fn plain(path: &str) -> bool {
-    let read = decoded(path);
+    let Some(read) = decoded(path) else {
+        return false;
+    };
     let segments = read.strip_prefix('/').unwrap_or(&read);
     let segments = segments.strip_suffix('/').unwrap_or(segments);
     !path.to_ascii_lowercase().contains("%2f")
@@ -166,7 +174,7 @@ impl ZitadelHostedProxy {
     fn target<'a>(&self, path: &'a str) -> Target<'a> {
         let project = self.hosted.project_id.as_str();
         if let Some(rest) = path.strip_prefix(WELL_KNOWN_PATH) {
-            return if plain(path) && decoded(rest) == project {
+            return if plain(path) && decoded(rest).as_deref() == Some(project) {
                 Target::Metadata(rest)
             } else {
                 Target::Foreign
@@ -184,15 +192,15 @@ impl ZitadelHostedProxy {
         .unwrap_or(rest);
         let first = issuer.trim_start_matches('/').split('/').next();
         let first = first.unwrap_or_default();
-        let read = decoded(first);
-        if read != first
+        if let Some(read) = decoded(first)
+            && read != first
             && ["oauth", ".well-known"]
                 .iter()
                 .any(|name| read.eq_ignore_ascii_case(name))
         {
             return Target::Foreign;
         }
-        let issuer = decoded(issuer);
+        let issuer = decoded(issuer).unwrap_or_default();
         let good = if issuer == "/oauth" || issuer.starts_with("/oauth/") {
             let own = format!("/oauth/{project}");
             issuer == own || issuer.starts_with(&format!("{own}/"))

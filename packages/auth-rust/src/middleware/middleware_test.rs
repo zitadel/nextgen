@@ -633,7 +633,9 @@ mod route_configuration {
         let refused = app
             .route(
                 Method::GET,
-                &format!("/auth/callback?error=access_denied&state={state}"),
+                &format!(
+                    "/auth/callback?error=access_denied&iss=https%3A%2F%2Fissuer.test&state={state}"
+                ),
                 String::new(),
             )
             .await;

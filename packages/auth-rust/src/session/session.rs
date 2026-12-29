@@ -283,6 +283,8 @@ impl ZitadelSessions {
     const WINDOW: u64 = 30;
     /// How often the idle time is written.
     const TOUCH: u64 = 60;
+    /// How long a renewal holds its lock, and how long another request waits for it.
+    const LOCK: std::time::Duration = std::time::Duration::from_secs(30);
 
     /// The source, the renewer and the address of the login route.
     pub fn new(
@@ -446,9 +448,42 @@ impl ZitadelSessions {
                 (None, cookies) => (None, cookies),
             });
         }
-        let Some(mut session) = self.source.load(parts).await? else {
+        let Some(session) = self.source.load(parts).await? else {
             return Ok((None, Vec::new()));
         };
+        if self.source.keeps_sessions() && self.renewal_due(&session) {
+            // Read, renew and save under one lock, so that another request of the same session
+            // renews it once and a rotated refresh token is never lost.
+            let key = format!("zitadel:session:{}", session.id.as_str());
+            let lease = self
+                .services
+                .locker
+                .lock(&key, Self::LOCK, Self::LOCK)
+                .await?;
+            let renewed = match self.source.load(parts).await {
+                Ok(Some(current)) => self.renewed(parts, current).await,
+                Ok(None) => Ok((None, Vec::new())),
+                Err(error) => Err(error),
+            };
+            lease.release().await;
+            return renewed;
+        }
+        self.renewed(parts, session).await
+    }
+
+    /// Whether the token of a session is about to expire and a refresh token can renew it.
+    fn renewal_due(&self, session: &ZitadelUserSession) -> bool {
+        let expires_at = session.tokens.expires_at;
+        let now = self.services.unix_now();
+        expires_at != 0 && expires_at < now + Self::WINDOW && session.tokens.refresh_token.is_some()
+    }
+
+    /// Renews the token of a loaded session when it is due, and saves the session.
+    async fn renewed(
+        &self,
+        parts: &Parts,
+        mut session: ZitadelUserSession,
+    ) -> Result<(Option<ZitadelRenewedSession>, Vec<HeaderValue>)> {
         let now = self.services.unix_now();
         // Nothing can renew it, so the login ends with its token.
         let expires_at = session.tokens.expires_at;
@@ -456,8 +491,7 @@ impl ZitadelSessions {
             return Ok((None, Vec::new()));
         }
         let mut changed = now.saturating_sub(session.last_used) >= Self::TOUCH;
-        if session.tokens.expires_at != 0
-            && session.tokens.expires_at < now + Self::WINDOW
+        if self.renewal_due(&session)
             && let Some(refresh_token) = session.tokens.refresh_token.clone()
         {
             match self

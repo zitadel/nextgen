@@ -477,7 +477,10 @@ mod built_in_guards {
 
     #[tokio::test]
     async fn answers_with() {
-        let without_team = ZitadelFakeUser::new("ada").role("admin", "acme");
+        let without_team = ZitadelFakeUser::new("ada").claim(
+            "urn:zitadel:iam:org:project:roles",
+            json!({"admin": {"acme": "acme.example.com"}}),
+        );
         answers(admin_of("acme"), Some(ada()), 200).await;
         answers(admin_of("other"), Some(ada()), 403).await;
         answers(role("admin"), Some(ZitadelFakeUser::new("ada")), 403).await;

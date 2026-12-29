@@ -162,12 +162,66 @@ identifier!(
     text
 );
 
-identifier!(
-    /// The public address of a protected API or MCP server.
-    ZitadelResourceUrl,
-    "address",
-    resource
-);
+/// The public address of a protected API or MCP server. Its text is kept as written, except
+/// that a default port (`:443` of `https`, `:80` of `http`) is taken out, as the Node library does.
+#[derive(
+    Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "String", into = "String")]
+pub struct ZitadelResourceUrl(String);
+
+impl ZitadelResourceUrl {
+    /// The text exactly as it is kept, without a default port.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for ZitadelResourceUrl {
+    type Err = ZitadelAuthError;
+
+    fn from_str(value: &str) -> Result<Self> {
+        resource(value, "address")?;
+        Ok(Self(without_default_port(value)))
+    }
+}
+
+impl TryFrom<String> for ZitadelResourceUrl {
+    type Error = ZitadelAuthError;
+
+    fn try_from(value: String) -> Result<Self> {
+        value.parse()
+    }
+}
+
+impl From<ZitadelResourceUrl> for String {
+    fn from(value: ZitadelResourceUrl) -> Self {
+        value.0
+    }
+}
+
+impl fmt::Display for ZitadelResourceUrl {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Takes out a `:443` of `https` or a `:80` of `http` that directly follows the host.
+fn without_default_port(value: &str) -> String {
+    let lower = value.to_ascii_lowercase();
+    for (scheme, port) in [("https://", ":443"), ("http://", ":80")] {
+        if lower.starts_with(scheme) {
+            let rest = &value[scheme.len()..];
+            let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+            let (host, tail) = rest.split_at(end);
+            return match host.strip_suffix(port) {
+                Some(bare) => format!("{}{bare}{tail}", &value[..scheme.len()]),
+                None => value.to_owned(),
+            };
+        }
+    }
+    value.to_owned()
+}
 
 identifier!(
     /// The name of a role.

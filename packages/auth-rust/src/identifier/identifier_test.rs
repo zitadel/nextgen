@@ -20,6 +20,27 @@ mod resource_url_audience_keeps_text {
         }
 
         #[test]
+        fn takes_out_only_the_default_port() {
+            for (value, want) in [
+                (
+                    "https://acme.zitadel.cloud:443",
+                    "https://acme.zitadel.cloud",
+                ),
+                (
+                    "https://acme.zitadel.cloud:443/api",
+                    "https://acme.zitadel.cloud/api",
+                ),
+                ("http://localhost:80/", "http://localhost/"),
+                (
+                    "https://acme.zitadel.cloud:8443",
+                    "https://acme.zitadel.cloud:8443",
+                ),
+            ] {
+                assert_eq!(value.parse::<ZitadelResourceUrl>().unwrap().as_str(), want);
+            }
+        }
+
+        #[test]
         fn refuses_each_invalid_value() {
             for value in [
                 "",

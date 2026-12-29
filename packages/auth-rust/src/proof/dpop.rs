@@ -592,13 +592,26 @@ pub(crate) fn carries_token(parts: &Parts) -> bool {
         .get_all(header::AUTHORIZATION)
         .iter()
         .any(|value| {
-            let name = value
+            value
                 .as_bytes()
-                .split(u8::is_ascii_whitespace)
-                .find(|part| !part.is_empty())
-                .unwrap_or_default();
-            name.eq_ignore_ascii_case(b"bearer") || name.eq_ignore_ascii_case(b"dpop")
+                .split(|byte| *byte == b',')
+                .any(|one| scheme_of(one).is_some())
         })
+}
+
+/// The Bearer or DPoP scheme that starts one part of an `Authorization` value, if it names one.
+fn scheme_of(part: &[u8]) -> Option<Scheme> {
+    let name = part
+        .split(u8::is_ascii_whitespace)
+        .find(|word| !word.is_empty())
+        .unwrap_or_default();
+    if name.eq_ignore_ascii_case(b"bearer") {
+        Some(Scheme::Bearer)
+    } else if name.eq_ignore_ascii_case(b"dpop") {
+        Some(Scheme::DPoP)
+    } else {
+        None
+    }
 }
 
 /// The one token of the request, and how it came. A token in the address (FR-065) and two
@@ -626,6 +639,13 @@ pub(crate) fn token(
     let value = value
         .to_str()
         .map_err(|_| unreadable(Scheme::Bearer, "scheme"))?;
+    if value
+        .split(',')
+        .skip(1)
+        .any(|one| scheme_of(one.as_bytes()).is_some())
+    {
+        return Err(unreadable(Scheme::Bearer, "two tokens"));
+    }
     let (name, token) = value.split_once(' ').unwrap_or((value, ""));
     let scheme = if name.eq_ignore_ascii_case("bearer") {
         Scheme::Bearer
