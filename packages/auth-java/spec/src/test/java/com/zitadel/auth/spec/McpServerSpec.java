@@ -61,7 +61,7 @@ class McpServerSpec {
     }
 
     @Test
-    void anMcpServerRefusesATokenThatIsNotOne() {
+    void refusesATokenThatIsNotOne() {
         App a = app("zitadel");
         serve(a);
         assertThrows(RuntimeException.class,
@@ -71,10 +71,20 @@ class McpServerSpec {
     }
 
     @Test
-    void anMcpServerRefusesACallWithoutAToken() {
+    void refusesACallWithoutATokenAndNamesItsLoginServer() throws Exception {
         App a = app("zitadel");
         serve(a);
         assertThrows(RuntimeException.class,
                 () -> call(a, HttpClientStreamableHttpTransport.builder(a.url).endpoint("/mcp").build()));
+        var response = java.net.http.HttpClient.newHttpClient().send(
+                java.net.http.HttpRequest.newBuilder(java.net.URI.create(a.url + "/mcp"))
+                        .header("content-type", "application/json")
+                        .header("accept", "application/json, text/event-stream")
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString(
+                                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"list\"}}"))
+                        .build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(401, response.statusCode());
+        assertTrue(response.headers().firstValue("www-authenticate").orElse("").contains("resource_metadata="));
     }
 }
