@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.config.config import ZitadelAuthConfig
 from zitadel_auth.options import ZitadelAuthOptions
@@ -14,3 +16,14 @@ def test_PartsHaveDefaultsAndADecoratorSeesThem() -> None:
     assert parts.credential is not None and parts.dialect is not None
     auth = ZitadelAuth(_CONFIG)
     assert auth.cache is not None and auth.clock.now() > 0
+
+
+class _Credential:
+    def authenticate(self, request: Any) -> Any:
+        return request
+
+
+def test_PartsUseTheCredentialThatAnOptionNames() -> None:
+    credential = _Credential()
+    auth = ZitadelAuth(_CONFIG, ZitadelAuthOptions(credential=credential))
+    assert auth.credential is credential

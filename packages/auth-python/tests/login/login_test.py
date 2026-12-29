@@ -4,9 +4,12 @@ from dataclasses import replace
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from helpers import code_of, cookie_header, query, world
+import pytest
+from helpers import answer, code_of, cookie_header, query, world
 
+import zitadel_auth.login as login_package
 from zitadel_auth.authorize.authorize import ZitadelAssurance
+from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.identifier.identifier import ZitadelScope
 from zitadel_auth.login.login import ZitadelLoginStartOptions
 from zitadel_auth.port.transport import Headers, Request, Response
@@ -35,6 +38,40 @@ def test_Login() -> None:
     assert "nonce" not in session.claims and session.tokens.refresh_token is not None
     # The server names no scope in its answer, so the asked ones are granted.
     assert "orders:read" in [str(s) for s in session.tokens.scopes]
+
+
+def test_TheInternalPartsStayOutOfThePublicModule() -> None:
+    assert not hasattr(login_package, "ZitadelAttemptCookie")
+
+
+def test_StartSendsTheScopesAndTheHints() -> None:
+    _, auth = world()
+    redirect = auth.login.start(
+        ZitadelLoginStartOptions(team="t1", login_hint="a@b.c", prompt="login")
+    )
+    sent = query(redirect.location)
+    assert "openid offline_access" in sent["scope"]
+    assert "urn:zitadel:iam:org:id:t1" in sent["scope"].split(" ")
+    assert (sent["login_hint"], sent["prompt"]) == ("a@b.c", "login")
+    assert redirect.cookies[0].startswith("__Host-zitadel-attempt=")
+    assert sent["state"] not in redirect.cookies[0]
+
+
+@pytest.mark.parametrize(
+    ("scopes", "expected"),
+    [
+        (None, "openid offline_access"),
+        (["email"], "openid email"),
+        (["offline_access"], "openid offline_access"),
+        ([], "openid offline_access"),
+    ],
+)
+def test_StartAsksForTheConfiguredScopes(scopes: list[str] | None, expected: str) -> None:
+    config = {} if scopes is None else {"scopes": [ZitadelScope(s) for s in scopes]}
+    _, auth = world(config)
+    sent = query(auth.login.start().location)
+    asked = [s for s in sent["scope"].split(" ") if not s.startswith("urn:")]
+    assert " ".join(asked) == expected
 
 
 def test_FinishRefusals() -> None:
@@ -78,9 +115,78 @@ class _Refusing:
         raise RuntimeError("no")
 
 
+class _Raising:
+    def __init__(self, cause: Exception) -> None:
+        self.cause = cause
+
+    def after_login(self, session: Any) -> Any:
+        raise self.cause
+
+
+class _OtherUser:
+    def after_login(self, session: Any) -> Any:
+        return session.replace(user_id="mallory")
+
+
+class _Appending:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def prepare(self, request: Any) -> Any:
+        return replace(request, params=(*request.params, (self.name, "mine")))
+
+    def accept(self, answer: Any) -> Any:
+        return answer
+
+
 def test_HookRefuses() -> None:
     issuer, auth = world(login_hooks=[_Refusing()])
     callback = _browse(issuer, auth.login.start())
+    assert code_of(lambda: auth.login.finish(callback)) == "login_refused"
+
+
+def test_HookRefusesKeepsTheCause() -> None:
+    cause = RuntimeError("blocked")
+    issuer, auth = world(login_hooks=[_Raising(cause)])
+    callback = _browse(issuer, auth.login.start())
+    with pytest.raises(ZitadelAuthError) as error:
+        auth.login.finish(callback)
+    assert error.value.cause is cause
+
+
+def test_HookCannotChangeTheUser() -> None:
+    issuer, auth = world(login_hooks=[_OtherUser()])
+    callback = _browse(issuer, auth.login.start())
+    assert code_of(lambda: auth.login.finish(callback)) == "config_invalid"
+
+
+def test_FinishRefusesAnExpiredAttempt() -> None:
+    issuer, auth = world()
+    callback = _browse(issuer, auth.login.start())
+    issuer.clock.advance(601)
+    assert code_of(lambda: auth.login.finish(callback)) == "callback_invalid"
+
+
+def test_FinishRefusesAnIDTokenWithAnotherNonce() -> None:
+    issuer, auth = world()
+    callback = _browse(issuer, auth.login.start())
+    other = issuer.token({"aud": issuer.client_id, "nonce": "other"}, {"typ": "JWT"})
+    issuer.answers["/token"] = lambda: answer(
+        {
+            "access_token": issuer.token(),
+            "id_token": other,
+            "refresh_token": "refresh-1",
+            "token_type": "Bearer",
+            "expires_in": 300,
+        }
+    )
+    assert code_of(lambda: auth.login.finish(callback)) == "token_invalid"
+
+
+def test_FinishRefusesAnotherTeamThanTheRequestedOne() -> None:
+    issuer, auth = world()
+    issuer.log_in(ZitadelFakeUser("ada", team="acme"))
+    callback = _browse(issuer, auth.login.start(ZitadelLoginStartOptions(team="t1")))
     assert code_of(lambda: auth.login.finish(callback)) == "login_refused"
 
 
@@ -118,6 +224,12 @@ def test_OwnStepCannotReplaceSecurityValues() -> None:
         assert code_of(auth.login.start) == "config_invalid", name
 
 
+@pytest.mark.parametrize("name", ["scope", "state"])
+def test_OwnStepCannotAppendASecurityValue(name: str) -> None:
+    _, auth = world(authorize_steps=[_Appending(name)])
+    assert code_of(auth.login.start) == "config_invalid"
+
+
 def test_SecondTabStaysValid() -> None:
     issuer, auth = world()
     first = auth.login.start()
@@ -138,3 +250,19 @@ def test_TheSessionKeepsTheResourcesOfTheLogin() -> None:
     assert exchange.body["resource"] == [payroll, calendar]
     assert not result.session.resource_tokens
     assert result.session.requested_resources[payroll] == "287456"
+
+
+def test_TheStartAsksForTheAudienceOfTheProjectOfEachResource() -> None:
+    payroll = "https://payroll.example.com"
+    _, auth = world()
+    redirect = auth.login.start(
+        ZitadelLoginStartOptions(resources=[payroll], projects={payroll: "287456"})
+    )
+    assert "urn:zitadel:iam:org:project:id:287456:aud" in query(redirect.location)["scope"]
+
+
+def test_StartRefusesAProjectOfAResourceThatTheLoginDoesNotAsk() -> None:
+    payroll = "https://payroll.example.com"
+    _, auth = world()
+    start = ZitadelLoginStartOptions(projects={payroll: "287456"})
+    assert code_of(lambda: auth.login.start(start)) == "config_invalid"

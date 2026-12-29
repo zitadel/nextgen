@@ -1,3 +1,5 @@
+from typing import Any
+
 from helpers import code_of
 
 from zitadel_auth.dialect.dialect import ZitadelPrincipal
@@ -8,6 +10,7 @@ from zitadel_auth.permission.permission import (
     ZitadelObjectRef,
     ZitadelPermissions,
     ZitadelQuestion,
+    ZitadelScopeDecider,
 )
 
 _ADA = ZitadelPrincipal(
@@ -39,3 +42,42 @@ def test_ARoleNeedsATeam() -> None:
     assert not answer[0].allowed
     named = ZitadelQuestion(nobody, ZitadelRole("admin"), team="t")
     assert ZitadelPermissions().decide([named])[0].allowed
+
+
+class _Allowing:
+    def decide(self, questions: Any) -> list[ZitadelAnswer]:
+        return [ZitadelAnswer(True) for _ in questions]
+
+
+class _Silent:
+    def decide(self, questions: Any) -> list[ZitadelAnswer]:
+        return []
+
+
+def test_DecideGivesAnActionToTheOwnDecider() -> None:
+    question = ZitadelQuestion(_ADA, ZitadelAction("edit"), ZitadelObjectRef("document", "42"))
+    assert ZitadelPermissions([_Allowing()]).decide([question]) == [ZitadelAnswer(True)]
+
+
+def test_DecideRefusesWhenADeciderAnswersNothing() -> None:
+    question = ZitadelQuestion(_ADA, ZitadelAction("read"))
+    assert code_of(lambda: ZitadelPermissions([_Silent()]).decide([question])) == "server_refused"
+
+
+def test_ScopeDeciderRefusesARoleQuestion() -> None:
+    question = ZitadelQuestion(_ADA, ZitadelRole("admin"))
+    assert code_of(lambda: ZitadelScopeDecider().decide([question])) == "config_invalid"
+
+
+def test_ActionRefusesAnEmptyName() -> None:
+    assert code_of(lambda: ZitadelAction.from_string("")) == "config_invalid"
+
+
+def test_ObjectRefRefusesAnEmptyType() -> None:
+    assert code_of(lambda: ZitadelObjectRef("", "1")) == "config_invalid"
+
+
+def test_ARoleOfNoTeamIsDenied() -> None:
+    nobody = ZitadelPrincipal(kind="user", id="bo", roles={"admin": []})
+    answer = ZitadelPermissions().decide([ZitadelQuestion(nobody, ZitadelRole("admin"))])
+    assert not answer[0].allowed

@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from typing import Any
 from urllib.parse import urlencode, urlsplit
@@ -5,6 +6,7 @@ from urllib.parse import urlencode, urlsplit
 import pytest
 from helpers import Clock, code_of, get, json_response, query
 
+import zitadel_auth.logout as logout_package
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.config.config import ZitadelAuthConfig, ZitadelLifetime
 from zitadel_auth.credential.sealer import ZitadelSealer
@@ -206,6 +208,62 @@ def test_StartAndFinish() -> None:
     assert code_of(lambda: auth.logout.finish(wrong)) == "callback_invalid"
 
 
+def test_TheInternalPartsStayOutOfThePublicModule() -> None:
+    assert not hasattr(logout_package, "ZitadelBackChannelReceiver")
+
+
+def test_FinishKeepsADotInTheReturnAddress() -> None:
+    issuer, auth, _, source = _app()
+    cookies = _log_in(issuer, source)
+    redirect = auth.logout.start(
+        get("/", cookies), ZitadelLogoutStartOptions(return_to="/bye.html")
+    )
+    state = query(redirect.location)["state"]
+    back = auth.logout.finish(get(f"/auth/logout/callback?state={state}", redirect.cookies))
+    assert back.location == "/bye.html"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [lambda state: state[1:], lambda state: f"{state}x", lambda state: state.upper()],
+    ids=["shorter", "longer", "in_another_case"],
+)
+def test_FinishRefusesAStateThatIsChanged(change: Any) -> None:
+    issuer, auth, _, source = _app()
+    cookies = _log_in(issuer, source)
+    redirect = auth.logout.start(get("/", cookies), ZitadelLogoutStartOptions(return_to="/bye"))
+    state = query(redirect.location)["state"]
+    back = get(f"/auth/logout/callback?state={change(state)}", redirect.cookies)
+    assert code_of(lambda: auth.logout.finish(back)) == "callback_invalid"
+
+
+def test_FinishRefusesACookieThatTheApplicationDidNotSeal() -> None:
+    _, auth, _, _ = _app()
+    back = get("/auth/logout/callback?state=x", ["__Host-zitadel-logout=x./bye"])
+    assert code_of(lambda: auth.logout.finish(back)) == "callback_invalid"
+
+
+def test_StartEndsTheLocalSessionWhenATokenCannotBeCancelled() -> None:
+    issuer, auth, store, source = _app()
+    cookies = _log_in(issuer, source)
+    issuer.answers["/revoke"] = lambda: Response(500, Headers(), b"")
+    auth.logout.start(get("/", cookies), ZitadelLogoutStartOptions(revoke_tokens=True))
+    assert store.read("session-ada") is None
+
+
+def test_RevocationRevokesTheAccessTokenOfEachResource() -> None:
+    issuer, auth, _, source = _app()
+    cookies = _log_in(issuer, source)
+    session = source.load(get("/", cookies))
+    assert session is not None
+    orders = ZitadelTokenSet(
+        access_token=ZitadelAccessToken("orders-token"), expires_at=issuer.clock.now() + 600
+    )
+    source.save(session.replace(resource_tokens={"https://orders.example.com": orders}))
+    auth.logout.start(get("/", cookies), ZitadelLogoutStartOptions(revoke_tokens=True))
+    assert "orders-token" in issuer.revoked
+
+
 def test_RevocationSkipsAResourceWithoutAToken() -> None:
     issuer, auth, _, source = _app()
     cookies = _log_in(issuer, source)
@@ -336,6 +394,78 @@ def test_OneJtiUnderTwoIssuersIsAcceptedOnceForEach() -> None:
     assert receiver.receive(_message(_logout_under(issuer, "shared"))).status == 200
     assert other_receiver.receive(_message(_logout_under(other_issuer, "shared"))).status == 200
     assert receiver.receive(_message(_logout_under(issuer, "shared"))).status == 400
+
+
+@pytest.mark.parametrize("typ", ["JWT", "logout+jwt"])
+def test_BackChannelEndsTheSessionForAToken(typ: str) -> None:
+    issuer, auth, store, source = _app()
+    _log_in(issuer, source)
+    claims = ZitadelJwt.peek(issuer.logout_token(session_id="sid-ada"))
+    issuer.claims = {}
+    token = issuer.token({**claims, "jti": "typed"}, {"typ": typ})
+    assert auth.logout.back_channel().receive(_message(token)).status == 200
+    assert store.read("session-ada") is None
+
+
+@pytest.mark.parametrize(
+    ("typ", "jti", "status"),
+    [
+        ("application/logout+jwt", "prefixed", 200),
+        ("", "empty_type", 400),
+        (5, "numeric_type", 400),
+        (None, "null_type", 400),
+    ],
+)
+def test_BackChannelReadsTheTypeAndTheTokenID(typ: Any, jti: str, status: int) -> None:
+    issuer, auth, _, source = _app()
+    receiver = auth.logout.back_channel()
+    _log_in(issuer, source)
+    claims = ZitadelJwt.peek(issuer.logout_token(session_id="sid-ada"))
+    issuer.claims = {}
+    token = issuer.token({**claims, "jti": jti}, {"typ": typ})
+    assert receiver.receive(_message(token)).status == status
+
+
+@pytest.mark.parametrize("value", [[], "yes"], ids=["a_list", "a_string"])
+def test_BackChannelRefusesAnEventThatIsNotAnObject(value: Any) -> None:
+    issuer, auth, store, source = _app()
+    _log_in(issuer, source)
+    claims = ZitadelJwt.peek(issuer.logout_token(session_id="sid-ada"))
+    issuer.claims = {}
+    event = "http://schemas.openid.net/event/backchannel-logout"
+    token = issuer.token({**claims, "jti": "event", "events": {event: value}}, {"typ": "logout+jwt"})
+    assert auth.logout.back_channel().receive(_message(token)).status == 400
+    assert store.read("session-ada") is not None
+
+
+def test_BackChannelAcceptsOneOfTwoEqualMessagesAtTheSameMoment() -> None:
+    issuer, auth, store, source = _app()
+    receiver = auth.logout.back_channel()
+    _log_in(issuer, source)
+    message = _message(issuer.logout_token(session_id="sid-ada"))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses = list(pool.map(lambda _: receiver.receive(message).status, range(2)))
+    assert sorted(statuses) == [200, 400]
+
+
+def test_BackChannelMarksAMessageInTheSharedCache() -> None:
+    issuer = ZitadelFakeIssuer()
+    cache = ZitadelMemoryCache(clock=issuer.clock)
+    _, first, _, _ = _app(issuer=issuer, cache=cache)
+    _, second, _, _ = _app(issuer=issuer, cache=cache)
+    message = _message(_logout_under(issuer, "marked"))
+    assert first.logout.back_channel().receive(message).status == 200
+    assert second.logout.back_channel().receive(message).status == 400
+
+
+def test_BackChannelRefusesABodyOfMoreThanOneMiB() -> None:
+    issuer, auth, store, source = _app()
+    _log_in(issuer, source)
+    headers = Headers({"content-type": "application/x-www-form-urlencoded"})
+    body = b"a" * (1024 * 1024 + 1)
+    request = Request("https://app.example.com/auth/backchannel-logout", "POST", headers, body)
+    assert auth.logout.back_channel().receive(request).status == 400
+    assert store.read("session-ada") is not None
 
 
 def test_BackChannelNeedsAnIndex() -> None:

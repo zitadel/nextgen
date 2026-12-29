@@ -21,3 +21,14 @@ def test_Loopback() -> None:
     assert loopback.login(open_browser, timeout=10).refresh_token is not None
     with pytest.raises(ZitadelAuthError, match="try_again"):
         loopback.login(lambda address: None, timeout=0.01)
+
+
+def test_LoginIsRefusedWhenTheBrowserCannotBeOpened() -> None:
+    _, auth = world()
+
+    def open_browser(address: str) -> None:
+        raise RuntimeError("no browser")
+
+    loopback = ZitadelLoopbackLogin(auth.login)
+    with pytest.raises(ZitadelAuthError, match="login_refused"):
+        loopback.login(open_browser, timeout=0.01)

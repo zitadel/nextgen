@@ -571,3 +571,13 @@ def test_ResourceVectorAttempt() -> None:
     found = jar.read(Request("http://localhost/", "GET", headers))
     assert len(found) == 1 and len(found[0].resources or ()) == 2
     assert (found[0].projects or {})["https://payroll.example.com"] == "287456"
+
+
+def test_AttemptWithoutAssuranceHasNone() -> None:
+    wire = {"state": "s", "nonce": "n", "verifier": "v", "created_at": 1}
+    assert ZitadelLoginAttempt.from_wire(wire).assurance is None
+
+
+def test_LoginPageNeverNamesAnotherHostInNext() -> None:
+    page = login_page_url("/login", "https://app.example.com//evil.example")
+    assert page == "/login?next=%2Fevil.example"

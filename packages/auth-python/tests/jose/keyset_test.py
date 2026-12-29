@@ -57,6 +57,13 @@ def test_KeySetFetchesARotatedKeyAfterTheSharedCache() -> None:
     assert [k.key_id for k in second.keys("b")] == ["a", "b"] and len(calls) == 1
 
 
+def test_KeySetStartsFromTheSharedCacheWithoutARequest() -> None:
+    first, _, (clock, services) = _setup([_jwks("a")])
+    first.keys("a")
+    second, calls, _ = _setup([_jwks("a")], services.cache)
+    assert [k.key_id for k in second.keys("a")] == ["a"] and calls == []
+
+
 def test_KeySetLoad() -> None:
     entries = [1, {"kty": "oct"}, {**fake_signer("e").public_key().jwk, "use": "enc"}]
     good = {**fake_signer("g").public_key().jwk, "kid": "g"}
