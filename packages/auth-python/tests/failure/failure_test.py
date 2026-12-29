@@ -1,4 +1,5 @@
 import json
+import time
 
 import pytest
 
@@ -289,12 +290,40 @@ def test_ChallengeRoundTrip() -> None:
     assert ZitadelChallenge.parse(str(one)) == one
 
 
+def test_ChallengeReadsEveryMember() -> None:
+    made = ZitadelChallenge(
+        error="insufficient_user_authentication",
+        error_description='say "hi"',
+        scope=("a", "b"),
+        acr_values=("mfa",),
+        max_age_seconds=300,
+        resource_metadata="https://x/.well-known/oauth-protected-resource",
+        algs=("ES256",),
+    )
+    assert ZitadelChallenge.parse(["Basic x", str(made)]) == made
+
+
 def test_ADPoPChallengeNamesTheAlgorithms() -> None:
     assert str(ZitadelChallenge(scheme="DPoP", algs=("ES256",))) == 'DPoP algs="ES256"'
 
 
+def test_ADPoPChallengeWritesTheMetadataBeforeTheAlgorithms() -> None:
+    challenge = ZitadelChallenge(
+        scheme="DPoP", resource_metadata="https://a.example/m", algs=("ES256", "EdDSA")
+    )
+    header = str(challenge)
+    assert header == 'DPoP resource_metadata="https://a.example/m", algs="ES256 EdDSA"'
+    found = ZitadelChallenge.parse([header])
+    assert found is not None and found.algs == ("ES256", "EdDSA")
+
+
 def test_ChallengeCannotInjectHeaderLines() -> None:
     text = str(ZitadelChallenge(error_description="a\r\nSet-Cookie: x"))
+    assert "\r" not in text and "\n" not in text
+
+
+def test_ChallengeCannotInjectHeaderLinesThroughTheRealm() -> None:
+    text = str(ZitadelChallenge(realm="a\r\nX: y"))
     assert "\r" not in text and "\n" not in text
 
 
@@ -305,3 +334,25 @@ def test_ProblemWrite() -> None:
     assert response.headers.get("content-type") == "application/problem+json"
     with pytest.raises(ZitadelAuthError):
         ZitadelProblem(title="No", status=200)
+
+
+@pytest.mark.parametrize("status", [600, 400.5])
+def test_ProblemRefusesAStatusOutsideErrors(status: float) -> None:
+    with pytest.raises(ZitadelAuthError) as refused:
+        ZitadelProblem(title="No", status=status)
+    assert str(refused.value) == "config_invalid (status)"
+
+
+_DASHES = "-" * 200_000
+_OPEN_QUOTES = 'a="\\' * 50_000
+
+
+@pytest.mark.parametrize(
+    "header", [f"Bearer {_DASHES}", f"Bearer {_OPEN_QUOTES}"], ids=["dashes", "quotes"]
+)
+def test_ParseChallengeIsQuick(header: str) -> None:
+    started = time.perf_counter()
+    found = ZitadelChallenge.parse(header)
+    elapsed = time.perf_counter() - started
+    assert found is not None and found.error is None
+    assert elapsed < 1

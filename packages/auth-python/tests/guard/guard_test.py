@@ -9,7 +9,7 @@ from helpers import bearer, get
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.authorize.authorize import ZitadelAssurance
 from zitadel_auth.dialect.dialect import ZitadelExpectation, ZitadelV4Dialect
-from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelProblem
+from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge, ZitadelProblem
 from zitadel_auth.guard.guard import (
     ZitadelProceed,
     ZitadelRefuse,
@@ -319,6 +319,14 @@ def test_BearerToken() -> None:
     assert read("Basic abc") is None
 
 
+def test_BearerTokenRefusesATokenInTheQuery() -> None:
+    request = Request(
+        "https://a.example.com/?access_token=x", "GET", Headers({"authorization": "Bearer abc"})
+    )
+    with pytest.raises(ZitadelAuthError, match="token_invalid"):
+        bearer_token(request)
+
+
 def test_RejectConfiguration() -> None:
     for options in (
         {"callers": ("service",)},
@@ -341,6 +349,12 @@ def test_ARefusalHasNoBodyWithoutProblemDetails() -> None:
 def test_ABearerTokenIsNotADPoPToken() -> None:
     request = Request("https://a.example.com/", "GET", Headers({"authorization": "DPoP at"}))
     assert bearer_token(request) is None
+
+
+def test_ARefusalWritesEachChallengeOfTheRefusal() -> None:
+    challenges = [ZitadelChallenge(), ZitadelChallenge(scheme="DPoP")]
+    refused = refuse(401, "login_required", challenge=challenges)
+    assert refused.to_response().headers.get_all("www-authenticate") == ["Bearer", "DPoP"]
 
 
 def test_AResultThatPassesCanAddHeaders() -> None:
@@ -369,6 +383,11 @@ def test_CookiesAreSecureExceptOnTheOwnMachine(host: str, secure: bool) -> None:
     given = ["a=1"]
     found = secured(Request(f"http://{host}/"), given)
     assert found == ["a=1; Secure" if secure else "a=1"] and given == ["a=1"]
+
+
+def test_ACookieKeepsItsSecureAttributeOnce() -> None:
+    cookie = "a=1; Path=/; secure"
+    assert secured(Request("https://app.example.com/"), [cookie]) == [cookie]
 
 
 class _CountingSource:
