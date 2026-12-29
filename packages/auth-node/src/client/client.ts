@@ -31,7 +31,7 @@ import {
   type ZitadelRegisteredClient,
   type ZitadelRegistration,
 } from "./registration.ts";
-import { ZitadelMemoryTokenStore, putOwned, type ZitadelTokenStore } from "./store.ts";
+import { ZitadelMemoryTokenStore, type ZitadelTokenStore } from "./store.ts";
 
 /**
  * What is stored for one owner and server, and for one login attempt. All
@@ -774,12 +774,7 @@ export class ZitadelMcpClient {
   }
 
   async #keep(owner: string, key: string, record: Stored, lifeSeconds: number): Promise<void> {
-    const sealed = await this.#seal(record);
-    if (this.#store instanceof ZitadelMemoryTokenStore) {
-      putOwned(this.#store, owner, key, sealed, lifeSeconds);
-      return;
-    }
-    await this.#store.put(key, sealed, lifeSeconds);
+    await this.#store.put(key, await this.#seal(record), lifeSeconds, { owner });
   }
 
   async #save(record: Stored, tokens: ZitadelTokenSet): Promise<Stored> {
