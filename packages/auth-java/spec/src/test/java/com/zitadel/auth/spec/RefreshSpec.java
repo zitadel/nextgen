@@ -27,7 +27,7 @@ class RefreshSpec {
     }
 
     @Test
-    void requestsAtTheSameTimeRenewOnce() {
+    void renewsOnceForParallelRequests() {
         var e = expiring(ZitadelAuthOptions.builder());
         var old = Map.copyOf(e.app.jar);
         e.faults.renewals.set(0);
@@ -37,26 +37,13 @@ class RefreshSpec {
     }
 
     @Test
-    void aRefusedRenewalEndsAStoredSession() {
-        var e = expiring(ZitadelAuthOptions.builder().sessionSource(stored()));
-        e.faults.refuse = true;
-        assertEquals(302, orders(e.app, e.app.jar));
-    }
-
-    @Test
-    void aRefusedRenewalKeepsACookieSessionWhileItsTokenLasts() {
-        var e = expiring(ZitadelAuthOptions.builder());
-        e.faults.refuse = true;
-        assertEquals(200, orders(e.app, e.app.jar));
-    }
-
-    @Test
-    void aRefusedRenewalEndsACookieSessionAfterItsTokenExpired() {
+    void renewsATokenThatIsDue() {
         var clock = new MovableClock();
         var e = expiring(ZitadelAuthOptions.builder().clock(clock));
-        e.faults.refuse = true;
-        clock.advance(120);
-        assertEquals(302, orders(e.app, e.app.jar));
+        e.faults.renewals.set(0);
+        clock.advance(15);
+        assertEquals(200, orders(e.app, e.app.jar));
+        assertEquals(1, e.faults.renewals.get());
     }
 
     @Test
@@ -65,6 +52,17 @@ class RefreshSpec {
         e.faults.renewals.set(0);
         assertEquals(200, orders(e.app, e.app.jar));
         assertEquals(0, e.faults.renewals.get());
+    }
+
+    @Test
+    void keepsTheSessionWhenTheServerCannotBeReached() {
+        var clock = new MovableClock();
+        var e = expiring(ZitadelAuthOptions.builder().clock(clock));
+        clock.advance(15);
+        e.faults.down = true;
+        assertEquals(200, orders(e.app, e.app.jar));
+        e.faults.down = false;
+        assertEquals("ada", e.app.get("/orders").body());
     }
 
     @Test
@@ -77,11 +75,36 @@ class RefreshSpec {
     }
 
     @Test
-    void aServerOutageKeepsTheSession() {
-        var e = expiring(ZitadelAuthOptions.builder());
-        e.faults.down = true;
+    void keepsACookieSessionWhileItsRefusedTokenStillLasts() {
+        var clock = new MovableClock();
+        var e = expiring(ZitadelAuthOptions.builder().clock(clock));
+        clock.advance(15);
+        e.faults.refuse = true;
         assertEquals(200, orders(e.app, e.app.jar));
-        e.faults.down = false;
-        assertEquals("ada", e.app.get("/orders").body());
+    }
+
+    @Test
+    void asksToTryAgainInTheMinuteAfterARefusedTokenExpired() {
+        var clock = new MovableClock();
+        var e = expiring(ZitadelAuthOptions.builder().clock(clock));
+        clock.advance(25);
+        e.faults.refuse = true;
+        assertEquals(503, orders(e.app, e.app.jar));
+    }
+
+    @Test
+    void endsACookieSessionThatCannotBeRenewedAMinuteAfterItsTokenExpired() {
+        var clock = new MovableClock();
+        var e = expiring(ZitadelAuthOptions.builder().clock(clock));
+        e.faults.refuse = true;
+        clock.advance(120);
+        assertEquals(302, orders(e.app, e.app.jar));
+    }
+
+    @Test
+    void aRefusedRenewalEndsAStoredSession() {
+        var e = expiring(ZitadelAuthOptions.builder().sessionSource(stored()));
+        e.faults.refuse = true;
+        assertEquals(302, orders(e.app, e.app.jar));
     }
 }
