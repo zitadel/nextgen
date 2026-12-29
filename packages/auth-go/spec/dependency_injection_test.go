@@ -28,11 +28,11 @@ func (c cache) Get(ctx context.Context, key string) ([]byte, bool, error) {
 	return c.ZitadelCache.Get(ctx, key)
 }
 
-// renaming is a login hook that gives the session of the login another user.
-type renaming struct{}
+// observing is a login hook that sees the session of the login and keeps it.
+type observing struct{ logins *atomic.Int32 }
 
-func (renaming) AfterLogin(_ context.Context, s session.ZitadelUserSession) (session.ZitadelUserSession, error) {
-	s.UserID = "grace"
+func (o observing) AfterLogin(_ context.Context, s session.ZitadelUserSession) (session.ZitadelUserSession, error) {
+	o.logins.Add(1)
 	return s, nil
 }
 
@@ -45,16 +45,16 @@ func (refusing) AfterLogin(context.Context, session.ZitadelUserSession) (session
 
 func TestUsesTheCacheAndTheLoginHookOfTheApplication(t *testing.T) {
 	t.Parallel()
-	var reads atomic.Int32
+	var reads, logins atomic.Int32
 	a := newApp(t, "zitadel",
 		auth.WithCache(cache{port.NewMemoryCache(time.Now, port.DefaultMaxEntries), &reads}),
-		auth.WithLoginHooks(renaming{}))
+		auth.WithLoginHooks(observing{&logins}))
 	if err := a.auth.Ready(t.Context()); err != nil || reads.Load() == 0 {
 		t.Fatal(reads.Load(), err)
 	}
 	a.protect()
-	if _, body := a.get(t, "/orders"); body != "grace" {
-		t.Fatal(body)
+	if _, body := a.get(t, "/orders"); body != "ada" || logins.Load() != 1 {
+		t.Fatal(body, logins.Load())
 	}
 }
 

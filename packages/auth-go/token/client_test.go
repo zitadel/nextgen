@@ -96,15 +96,15 @@ func TestRefusesPlainHTTPAndKeepsOtherOriginsWithoutAToken(t *testing.T) {
 	other := httptest.NewServer(http.HandlerFunc(echo))
 	defer other.Close()
 	client := token.Client(static("at"))
-	for url, want := range map[string]string{api.URL: "Bearer at", other.URL: ""} {
-		res, err := client.Get(url)
+	for _, c := range []struct{ url, want string }{{api.URL, "Bearer at"}, {other.URL, ""}} {
+		res, err := client.Get(c.url)
 		if err != nil {
 			t.Fatal(err)
 		}
 		body, _ := io.ReadAll(res.Body)
 		_ = res.Body.Close()
-		if string(body) != want {
-			t.Error(url, string(body))
+		if string(body) != c.want {
+			t.Error(c.url, string(body))
 		}
 	}
 	if _, err := token.Client(static("at")).Get("http://api.example.com"); err == nil {

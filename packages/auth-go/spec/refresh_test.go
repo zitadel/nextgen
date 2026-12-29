@@ -2,6 +2,7 @@ package authspec_test
 
 import (
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -114,11 +115,20 @@ func TestKeepsTheSessionWhenTheServerCannotBeReached(t *testing.T) {
 
 func TestKeepsATokenThatIsNotDue(t *testing.T) {
 	t.Parallel()
-	a, f := expiring(t)
+	f := &faults{}
+	a := newApp(t, "zitadel", f.option())
+	a.protect()
+	if _, body := a.get(t, "/orders"); body != "ada" {
+		t.Fatal(body)
+	}
+	before := a.cookies(t)
 	f.renewals.Store(0)
 	a.get(t, "/orders")
 	if got := f.renewals.Load(); got != 0 {
 		t.Fatal("renewals", got)
+	}
+	if after := a.cookies(t); !slices.EqualFunc(before, after, func(x, y *http.Cookie) bool { return x.Name == y.Name && x.Value == y.Value }) {
+		t.Fatal("cookies changed")
 	}
 }
 
