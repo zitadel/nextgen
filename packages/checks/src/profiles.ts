@@ -170,6 +170,8 @@ export interface ProfileBefore {
   failure?: string;
   /** How the walk stopped when it did not get them in; `broken` says nothing about them. */
   stopped?: "refused" | "stuck" | "broken";
+  /** They were turned away for a reason that says nothing about them either. */
+  inconclusive?: true;
   /** Whether they got a session at all. */
   signedIn?: boolean;
   /** The step the walk could not get past. */
@@ -186,6 +188,7 @@ export interface ProfileAfter {
   outcome?: {
     signedIn: boolean;
     stopped?: "refused" | "stuck" | "broken";
+    inconclusive?: true;
     stuck?: { step: string };
   };
 }
@@ -207,6 +210,11 @@ function lockout(walk: {
   return `${walk.stopped} at ${walk.stuck?.step ?? walk.refusal?.step ?? "the start"}`;
 }
 
+/** Whether a walk that got nobody in leaves open whether they are locked out. */
+const provesNothing = (
+  walk: Pick<ProfileBefore, "stopped" | "inconclusive"> | undefined,
+): boolean => walk?.stopped === "broken" || walk?.inconclusive === true;
+
 /**
  * What a profile's check comes to once the same kind of person has also
  * tried under the configuration before the change. The check is about the
@@ -217,8 +225,9 @@ function lockout(walk: {
  * check passes and says so in a warning, under a title that does not claim
  * they get in. Nothing else is read as "as before":
  *
- * - a walk that broke on a server error, before or after, proves no lockout,
- *   so the check cannot say whether the change caused one: unverified;
+ * - a walk that broke on a server error, before or after, or that ended for
+ *   a reason that is not about them, such as too many requests, proves no
+ *   lockout, so the check cannot say whether the change caused one: unverified;
  * - someone who gets a session that is wrong for them (another account,
  *   another factor) is not locked out, and fails as the walk did;
  * - someone stopped somewhere else than before is stopped by the change.
@@ -253,10 +262,10 @@ export function comparedWithBefore(
   const earlier = `before the change: ${before.failure ?? "no reason given"}`;
   const now = after.outcome ? lockout(after.outcome) : undefined;
   const then = lockout(before);
-  if (after.outcome?.stopped === "broken" || before.stopped === "broken") {
+  if (!after.outcome?.signedIn && [after.outcome, before].some(provesNothing)) {
     return {
       status: "unverified",
-      reason: `a walk broke, so whether the change locks them out is not known (now: ${after.reason ?? "no reason given"}; ${earlier})`,
+      reason: `a walk broke or ended for a reason that is not about them, so whether the change locks them out is not known (now: ${after.reason ?? "no reason given"}; ${earlier})`,
     };
   }
   if (now === undefined || then === undefined) {

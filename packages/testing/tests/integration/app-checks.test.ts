@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -66,7 +66,12 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
     { id: "3a", change: "a new required field and a box to tick" },
     { id: "22a", change: "sign-up closed, as promised" },
   ])("passes when the app copes with the change: $change", async ({ id }) => {
-    const dirs = await prepare(id, appWith());
+    const { configDir, baselineDir } = await prepare(id, appWith());
+    // Read from where the tests run, as `configDir: "."` is.
+    const dirs = {
+      configDir: relative(process.cwd(), configDir),
+      baselineDir: baselineDir && relative(process.cwd(), baselineDir),
+    };
 
     const report = await runChecks({ ...dirs, baseUrl: server.baseUrl });
 
