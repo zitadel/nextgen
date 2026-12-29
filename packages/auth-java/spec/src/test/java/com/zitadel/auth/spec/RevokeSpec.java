@@ -15,6 +15,16 @@ class RevokeSpec {
     }
 
     @Test
+    void tellsTheServerToDropTheToken() {
+        var faults = new Faults();
+        var auth = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth;
+        var token = serviceToken(auth);
+        int before = faults.calls.get();
+        auth.tokens().revoke(token);
+        assertEquals(before + 1, faults.calls.get());
+    }
+
+    @Test
     void aTokenThatCannotBeRevokedIsReported() {
         var faults = new Faults();
         var auth = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth;

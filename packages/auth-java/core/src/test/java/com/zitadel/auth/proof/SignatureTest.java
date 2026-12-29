@@ -241,4 +241,55 @@ class SignatureTest {
             assertThrows(ZitadelAuthException.class, () -> checker.check(request, NONE));
         }
     }
+
+    @Test
+    void refusesABodyThatWasAddedToASignedRequest() {
+        var signed = sender().prove(ZitadelHttpRequest.get(ORDERS), null, null);
+        var added = method(signed.withBody("x"), "POST");
+        assertEquals(ZitadelErrorCode.PROOF_INVALID, code(() -> checker().check(added, NONE)));
+    }
+
+    @Test
+    void acceptsARepeatedRequestWhenTheReplayCheckIsOff() {
+        var checker = new ZitadelHttpSignatureChecker(List.of(key.publicKey()), clock, 60, null);
+        var request = sender().prove(ZitadelHttpRequest.get(ORDERS), null, null);
+        assertDoesNotThrow(() -> checker.check(request, NONE));
+        assertDoesNotThrow(() -> checker.check(request, NONE));
+    }
+
+    @Test
+    void refusesABodyOver1MiB() {
+        var big = ZitadelHttpRequest.of("POST", ORDERS).withBody(new byte[(1 << 20) + 1]);
+        assertEquals(ZitadelErrorCode.PROOF_INVALID, code(() -> sender().prove(big, null, null)));
+    }
+
+    @Test
+    void needsAKey() {
+        var error = assertThrows(ZitadelAuthException.class, () -> new ZitadelHttpSignatureChecker(List.of()));
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID, error.code());
+        assertEquals("keys", error.field());
+    }
+
+    @Test
+    void doesNotSignMoreThan64KiB() {
+        var huge = ZitadelHttpRequest.get("https://api.example.com/" + "a".repeat(65_536));
+        assertEquals(ZitadelErrorCode.CREDENTIAL_FAILED, code(() -> sender().prove(huge, null, null)));
+    }
+
+    @Test
+    void acceptsDigits() {
+        var signed = sender().prove(ZitadelHttpRequest.get(ORDERS), null, null);
+        assertDoesNotThrow(() -> checker().check(signed, NONE));
+    }
+
+    @Test
+    void refusesAnythingButDigitsInTheCreatedTime() {
+        var signed = sender().prove(ZitadelHttpRequest.get(ORDERS), null, null);
+        var input = signed.header("signature-input");
+        for (var change : List.of("%s.0", "%se0", "+%s", "0x3e8", "\"%s\"")) {
+            var altered = signed.withHeader("signature-input",
+                    input.replaceFirst("created=(\\d+)", "created=" + String.format(change, "1000")));
+            assertEquals(ZitadelErrorCode.PROOF_INVALID, code(() -> checker().check(altered, NONE)), change);
+        }
+    }
 }

@@ -17,6 +17,19 @@ import java.time.Duration;
 
 class LoginSpec {
     @Test
+    void sendsTheBrowserToTheLoginServerWithPKCE() {
+        var found = protect(app("zitadel")).step("GET", "/orders", null);
+        assertTrue(found.header("location").contains("code_challenge_method=S256"), found.header("location"));
+    }
+
+    @Test
+    void neverReturnsToAnotherSite() {
+        App a = app("zitadel");
+        var found = a.get("/auth/login?return_to=https://evil.example.com/");
+        assertTrue(found.url().toString().startsWith(a.url), found.url().toString());
+    }
+
+    @Test
     void aUserWithoutASessionLogsIn() {
         var found = protect(app("zitadel")).get("/orders");
         assertEquals(200, found.status());

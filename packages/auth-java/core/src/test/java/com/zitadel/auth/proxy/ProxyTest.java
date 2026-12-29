@@ -499,6 +499,15 @@ class ProxyTest {
         }
 
         @Test
+        void answers502WhenZitadelCannotBeReached() {
+            var world = new World();
+            world.reply = (request, limit) -> {
+                throw new java.io.IOException("down");
+            };
+            assertEquals(502, world.get(PROBE).status());
+        }
+
+        @Test
         void answers413ForALargeBody() {
             var body = "x".repeat((1 << 20) + 1);
             assertEquals(413, new World().call("POST", "/__nextgen/api/v1/x", Map.of(), body).status());

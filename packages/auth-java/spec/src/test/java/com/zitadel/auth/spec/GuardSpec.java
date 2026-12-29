@@ -9,6 +9,7 @@ import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
 import com.zitadel.auth.dialect.ZitadelPrincipalKind;
 import com.zitadel.auth.identifier.ZitadelRole;
+import com.zitadel.auth.identifier.ZitadelScope;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.resource.ZitadelProtectedResource;
 import com.zitadel.auth.resource.ZitadelRemoteVerifier;
@@ -27,6 +28,33 @@ class GuardSpec {
         check(a, "/missing-role", options(List.of(ZitadelRole.of("owner")), null, null), token, 403);
         check(a, "/broken", options(null, null, null), token + "x", 401);
         check(a, "/none", options(null, null, null), null, 401);
+    }
+
+    @Test
+    void refusesAServiceWhereOnlyUsersMayCall() {
+        App a = protect(app("zitadel"));
+        check(a, "/users-only", options(null, List.of(ZitadelPrincipalKind.USER), null),
+                serviceToken(a.auth).reveal(), 403);
+    }
+
+    @Test
+    void namesTheScopeThatIsMissing() {
+        App a = protect(app("zitadel"));
+        String token = a.get("/orders").header("x-token");
+        var scoped = new ZitadelProtectedResource.Options(null, null, List.of(ZitadelScope.of("orders:write")), null,
+                null, null, null, false);
+        a.on("/scope", a.auth.resource(API, scoped).guard(), (request, context) -> ZitadelHttpResponse.of(204));
+        var found = a.send("GET", "/scope", null, null, "authorization", "Bearer " + token);
+        assertTrue(found.header("www-authenticate").contains("orders:write"), found.header("www-authenticate"));
+    }
+
+    @Test
+    void startsNoLoginAtAnApiGuard() {
+        App a = protect(app("zitadel"));
+        a.on("/api", a.auth.resource(API).guard(), (request, context) -> ZitadelHttpResponse.of(204));
+        var found = a.send("GET", "/api", null, null);
+        assertNull(found.header("location"));
+        assertEquals(401, found.status());
     }
 
     private static ZitadelProtectedResource.Options options(List<ZitadelRole> roles,

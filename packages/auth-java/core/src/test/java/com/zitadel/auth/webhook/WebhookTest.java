@@ -150,6 +150,19 @@ class WebhookTest {
     }
 
     @Test
+    void passesOnThatTheKeysCannotBeReadNow() {
+        var inner = new ZitadelJwt().sign(Map.of("user", "ada"), TestKeys.signer());
+        ZitadelDecrypter opens = token -> inner;
+        var verifier = verifier(new ZitadelWebhookVerifier.Options(null, null, opens, null,
+                id -> {
+                    throw new ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE);
+                }));
+        var error = assertThrows(ZitadelAuthException.class,
+                () -> verifier.verify(call("signing", "a.b.c.d.e", 1000)));
+        assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+    }
+
+    @Test
     void aReplayAtTheLastMomentIsRefused() {
         var verifier = verifier(new ZitadelWebhookVerifier.Options(60L, null, null, replay(), null));
         verifier.verify(call("signing", "{}", 1060));

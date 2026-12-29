@@ -22,6 +22,40 @@ class ReplayTest {
     }
 
     @Test
+    void acceptsAValueOnceForEachKind() {
+        var guard = new ZitadelReplayGuard(new ZitadelMemoryCache());
+        assertTrue(guard.first("a", "v", 60));
+        assertFalse(guard.first("a", "v", 60));
+        assertTrue(guard.first("b", "v", 60));
+    }
+
+    @Test
+    void failsClosedWhenTheCacheFails() {
+        ZitadelCache cache = new ZitadelCache() {
+            @Override
+            public String get(String key) {
+                return null;
+            }
+
+            @Override
+            public void put(String key, String value, long lifeSeconds) {
+            }
+
+            @Override
+            public boolean addIfAbsent(String key, long lifeSeconds) {
+                throw new IllegalStateException("down");
+            }
+
+            @Override
+            public ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds, ZitadelQuota quota) {
+                return null;
+            }
+        };
+        var error = assertThrows(ZitadelAuthException.class, () -> new ZitadelReplayGuard(cache).first("a", "v", 60));
+        assertEquals(ZitadelErrorCode.STORE_UNAVAILABLE, error.code());
+    }
+
+    @Test
     void refusesANewValueOfAnOwnerAtTheLimit() {
         var guard = new ZitadelReplayGuard(new ZitadelMemoryCache());
         var quota = new ZitadelQuota("alice", 1);

@@ -60,6 +60,23 @@ class RefreshSpec {
     }
 
     @Test
+    void keepsATokenThatIsNotDue() {
+        var e = expiring(ZitadelAuthOptions.builder());
+        e.faults.renewals.set(0);
+        assertEquals(200, orders(e.app, e.app.jar));
+        assertEquals(0, e.faults.renewals.get());
+    }
+
+    @Test
+    void answers503DuringAnOutageAfterTheTokenExpired() {
+        var clock = new MovableClock();
+        var e = expiring(ZitadelAuthOptions.builder().clock(clock));
+        e.faults.down = true;
+        clock.advance(120);
+        assertEquals(503, orders(e.app, e.app.jar));
+    }
+
+    @Test
     void aServerOutageKeepsTheSession() {
         var e = expiring(ZitadelAuthOptions.builder());
         e.faults.down = true;

@@ -32,6 +32,14 @@ class HttpSignatureSpec {
     }
 
     @Test
+    void refusesARequestWhoseBodyWasChanged() {
+        var key = signer();
+        var checker = new ZitadelHttpSignatureChecker(List.of(key.publicKey()), ZitadelClock.SYSTEM);
+        var signed = new ZitadelHttpSignatureSender(key).prove(UNSIGNED, null, "");
+        assertThrows(RuntimeException.class, () -> checker.check(signed.withBody("[]"), new ZitadelClaims(Map.of())));
+    }
+
+    @Test
     void aRequestWithoutAValidSignatureIsRefused() {
         var key = signer();
         var checker = new ZitadelHttpSignatureChecker(List.of(key.publicKey()), ZitadelClock.SYSTEM);

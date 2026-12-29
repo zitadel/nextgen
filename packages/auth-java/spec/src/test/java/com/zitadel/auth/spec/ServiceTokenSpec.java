@@ -17,6 +17,21 @@ class ServiceTokenSpec {
     }
 
     @Test
+    void reusesTheTokenWhileItLasts() {
+        var auth = app("zitadel").auth;
+        assertEquals(serviceToken(auth).reveal(), serviceToken(auth).reveal());
+    }
+
+    @Test
+    void failsWhenTheServerCannotBeReached() {
+        var faults = new Faults();
+        var auth = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth;
+        faults.down = true;
+        var error = assertThrows(ZitadelAuthException.class, () -> serviceToken(auth));
+        assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());
+    }
+
+    @Test
     void aJobWithARefusedCredentialGetsNoToken() {
         var faults = new Faults();
         faults.refuse = true;

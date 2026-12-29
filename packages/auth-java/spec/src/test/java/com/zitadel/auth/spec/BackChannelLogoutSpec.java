@@ -26,6 +26,12 @@ class BackChannelLogoutSpec {
     }
 
     @Test
+    void isNotServedWhenSessionsCannotBeFoundByUser() {
+        App a = app("zitadel");
+        assertEquals(404, deliver(a, logoutToken(a)));
+    }
+
+    @Test
     void aLogoutMessageThatWasChangedOrIsNoLogoutMessageIsRefused() {
         App a = receiving();
         assertEquals(400, deliver(a, logoutToken(a) + "x"));

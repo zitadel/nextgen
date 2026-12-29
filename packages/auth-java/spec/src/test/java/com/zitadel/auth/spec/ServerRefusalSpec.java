@@ -16,6 +16,16 @@ class ServerRefusalSpec {
     }
 
     @Test
+    void doesNotLogTheUserIn() {
+        var faults = new Faults();
+        App a = protect(app("zitadel", ZitadelAuthOptions.builder().http(faults)));
+        String path = App.pathOf(a.callback("/orders"));
+        faults.refuse = true;
+        assertTrue(a.step("GET", path, null).status() >= 400);
+        assertTrue(a.jar.keySet().stream().noneMatch(name -> name.contains("session")), a.jar.keySet().toString());
+    }
+
+    @Test
     void aRefusedCodeIsSentOnce() {
         var faults = new Faults();
         App a = protect(app("zitadel", ZitadelAuthOptions.builder().http(faults)));
