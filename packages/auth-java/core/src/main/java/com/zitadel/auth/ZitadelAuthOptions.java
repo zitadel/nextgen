@@ -1,4 +1,4 @@
-package com.zitadel.auth.auth;
+package com.zitadel.auth;
 
 import com.zitadel.auth.authorize.ZitadelAuthorizeStep;
 import com.zitadel.auth.credential.ZitadelCredential;

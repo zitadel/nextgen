@@ -1,4 +1,4 @@
-package com.zitadel.auth.auth;
+package com.zitadel.auth;
 
 import static org.junit.jupiter.api.Assertions.*;
 

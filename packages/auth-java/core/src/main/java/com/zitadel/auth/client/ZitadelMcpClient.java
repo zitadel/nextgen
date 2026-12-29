@@ -1,7 +1,7 @@
 package com.zitadel.auth.client;
 
-import com.zitadel.auth.auth.ZitadelAuth;
-import com.zitadel.auth.auth.ZitadelParts;
+import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelParts;
 import com.zitadel.auth.authorize.ZitadelAuthorizeAnswer;
 import com.zitadel.auth.authorize.ZitadelAuthorizeRequest;
 import com.zitadel.auth.authorize.ZitadelIssuerStep;

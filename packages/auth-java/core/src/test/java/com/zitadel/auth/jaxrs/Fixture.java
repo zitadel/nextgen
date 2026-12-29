@@ -1,7 +1,7 @@
 package com.zitadel.auth.jaxrs;
 
-import com.zitadel.auth.auth.ZitadelAuth;
-import com.zitadel.auth.auth.ZitadelAuthOptions;
+import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
 import com.zitadel.auth.testkit.ZitadelFixedClock;
