@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -294,6 +295,11 @@ func TestTheSameMessageOfAnotherIssuerIsAccepted(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatal("the second issuer", w.Code)
 	}
+	w = httptest.NewRecorder()
+	first.ServeHTTP(w, post(message(a)))
+	if w.Code != http.StatusBadRequest {
+		t.Fatal("the first issuer again", w.Code)
+	}
 }
 
 type vectorKeys struct {
@@ -539,4 +545,202 @@ func TestLogoutOnlyReturnsToThisSite(t *testing.T) {
 			t.Error(redirect.Location, err)
 		}
 	})
+}
+
+func TestLogoutKeepsADotInTheReturnAddress(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, true)
+	redirect, err := a.logout.Start(request("/", a.logIn(t)), logout.ZitadelLogoutStartOptions{ReturnTo: "/bye.html"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := redirect.Location.Query().Get("state")
+	back, err := a.logout.Finish(request("/auth/logout/callback?state="+url.QueryEscape(state), redirect.Cookies))
+	if err != nil || back.Location.String() != "/bye.html" {
+		t.Fatal(back.Location, err)
+	}
+}
+
+func TestLogoutRefusesAChangedState(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(string) string{
+		"shorter":         func(state string) string { return state[1:] },
+		"longer":          func(state string) string { return state + "x" },
+		"in another case": strings.ToUpper,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newApp(t, true)
+			redirect, err := a.logout.Start(request("/", a.logIn(t)), logout.ZitadelLogoutStartOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			state := redirect.Location.Query().Get("state")
+			_, err = a.logout.Finish(request("/auth/logout/callback?state="+url.QueryEscape(change(state)), redirect.Cookies))
+			if !errors.Is(err, failure.CodeCallbackInvalid) {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestLogoutRefusesAStateThatTheApplicationDidNotSeal(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, true)
+	redirect, err := a.logout.Start(request("/", a.logIn(t)), logout.ZitadelLogoutStartOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie := *redirect.Cookies[len(redirect.Cookies)-1]
+	cookie.Value = "x./bye"
+	_, err = a.logout.Finish(request("/auth/logout/callback?state=x", []*http.Cookie{&cookie}))
+	if !errors.Is(err, failure.CodeCallbackInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestLogoutGoesToTheReturnPageWithoutASession(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, true)
+	redirect, err := a.logout.Start(request("/", nil), logout.ZitadelLogoutStartOptions{ReturnTo: "/bye"})
+	if err != nil || redirect.Location.String() != "/bye" || len(redirect.Cookies) != 0 {
+		t.Fatal(redirect.Location, redirect.Cookies, err)
+	}
+}
+
+func logoutClaims(a app) jose.ZitadelClaims {
+	now := a.clock.Now()
+	return jose.ZitadelClaims{
+		"iss": a.issuer.URL, "aud": []any{string(a.issuer.Config().ClientID)}, "jti": "message",
+		"iat": float64(now.Unix()), "exp": float64(now.Add(time.Minute).Unix()), "sid": "sid-ada",
+		"events": map[string]any{"http://schemas.openid.net/event/backchannel-logout": map[string]any{}},
+	}
+}
+
+func TestBackChannelEndsTheSessionsForEachTokenType(t *testing.T) {
+	t.Parallel()
+	for _, typ := range []string{"JWT", "logout+jwt"} {
+		t.Run(typ, func(t *testing.T) {
+			t.Parallel()
+			a := newApp(t, true)
+			receiver, err := a.logout.BackChannel()
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.logIn(t)
+			w := httptest.NewRecorder()
+			receiver.ServeHTTP(w, post(a.issuer.Sign(typ, logoutClaims(a))))
+			if w.Code != http.StatusOK {
+				t.Error(typ, w.Code)
+			}
+			if _, found, _ := a.store.Read(t.Context(), "session-ada"); found {
+				t.Error("session kept")
+			}
+		})
+	}
+}
+
+func TestBackChannelRefusesATokenThatIsNoLogoutToken(t *testing.T) {
+	t.Parallel()
+	for name, edit := range map[string]func(jose.ZitadelClaims){
+		"a nonce":                    func(c jose.ZitadelClaims) { c["nonce"] = "n" },
+		"no event":                   func(c jose.ZitadelClaims) { delete(c, "events") },
+		"an event that is no object": func(c jose.ZitadelClaims) { c["events"] = map[string]any{"http://schemas.openid.net/event/backchannel-logout": "yes"} },
+		"an event that is a list":    func(c jose.ZitadelClaims) { c["events"] = map[string]any{"http://schemas.openid.net/event/backchannel-logout": []any{}} },
+		"no jti":                     func(c jose.ZitadelClaims) { delete(c, "jti") },
+		"no subject or session":      func(c jose.ZitadelClaims) { delete(c, "sid") },
+		"another audience":           func(c jose.ZitadelClaims) { c["aud"] = []any{"x"} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newApp(t, true)
+			receiver, err := a.logout.BackChannel()
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.logIn(t)
+			c := logoutClaims(a)
+			edit(c)
+			w := httptest.NewRecorder()
+			receiver.ServeHTTP(w, post(a.issuer.Sign("logout+jwt", c)))
+			if w.Code != http.StatusBadRequest {
+				t.Error(name, w.Code)
+			}
+			if _, found, _ := a.store.Read(t.Context(), "session-ada"); !found {
+				t.Error("session ended")
+			}
+		})
+	}
+}
+
+func TestBackChannelAnswersTheTypeOfTheToken(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		typ  string
+		want int
+	}{
+		"a type in another case": {typ: "Logout+JWT", want: http.StatusOK},
+		"another type":           {typ: "at+jwt", want: http.StatusBadRequest},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newApp(t, true)
+			receiver, err := a.logout.BackChannel()
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.logIn(t)
+			w := httptest.NewRecorder()
+			receiver.ServeHTTP(w, post(a.issuer.Sign(c.typ, logoutClaims(a))))
+			if w.Code != c.want {
+				t.Error(name, w.Code)
+			}
+		})
+	}
+}
+
+func TestBackChannelAcceptsOnlyOneOfTwoEqualMessagesAtTheSameMoment(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, true)
+	receiver, err := a.logout.BackChannel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.logIn(t)
+	message := a.issuer.Sign("logout+jwt", logoutClaims(a))
+	codes := make([]int, 2)
+	var wg sync.WaitGroup
+	for i := range codes {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			w := httptest.NewRecorder()
+			receiver.ServeHTTP(w, post(message))
+			codes[i] = w.Code
+		}()
+	}
+	wg.Wait()
+	if !(codes[0] == http.StatusOK && codes[1] == http.StatusBadRequest || codes[0] == http.StatusBadRequest && codes[1] == http.StatusOK) {
+		t.Fatal(codes)
+	}
+}
+
+func TestBackChannelRefusesABodyOfMoreThanAMiB(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, true)
+	receiver, err := a.logout.BackChannel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.logIn(t)
+	r := httptest.NewRequest(http.MethodPost, "/auth/backchannel-logout", strings.NewReader("logout_token="+strings.Repeat("a", 1<<20)))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	receiver.ServeHTTP(w, r)
+	if w.Code != http.StatusBadRequest {
+		t.Error(w.Code)
+	}
+	if _, found, _ := a.store.Read(t.Context(), "session-ada"); !found {
+		t.Error("session ended")
+	}
 }
