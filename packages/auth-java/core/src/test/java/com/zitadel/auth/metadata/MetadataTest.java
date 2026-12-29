@@ -2,6 +2,9 @@ package com.zitadel.auth.metadata;
 
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import com.zitadel.auth.internal.Urls;
 import java.util.Map;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
@@ -74,36 +77,88 @@ class MetadataTest {
             "/.well-known/oauth-authorization-server");
 
     @Test
-    void discoverCachesAndFallsBack() {
-        for (var path : PATHS) {
-            var calls = new AtomicInteger();
-            var discovery = discovery((request, timeout) -> {
-                if (!request.url().getPath().equals(path)) {
-                    return ZitadelHttpResponse.of(404);
-                }
-                calls.incrementAndGet();
-                return ZitadelHttpResponse.json(200, "{\"issuer\":\"" + ISSUER + "\",\"token_endpoint\":\"" + ISSUER
-                        + "/token\",\"authorization_response_iss_parameter_supported\":true}");
-            });
-            for (int i = 0; i < 2; i++) {
-                var found = discovery.discover(ISSUER);
-                assertEquals(ISSUER + "/token", found.tokenEndpoint(), path);
-                assertTrue(found.authorizationResponseIssParameterSupported());
+    void readsTheDocumentOnce() {
+        var calls = new AtomicInteger();
+        var discovery = discovery((request, timeout) -> {
+            if (!request.url().getPath().equals(PATHS.get(0))) {
+                return ZitadelHttpResponse.of(404);
             }
-            assertEquals(1, calls.get(), path);
+            calls.incrementAndGet();
+            return ZitadelHttpResponse.json(200, "{\"issuer\":\"" + ISSUER + "\",\"token_endpoint\":\"" + ISSUER
+                    + "/token\",\"authorization_response_iss_parameter_supported\":true}");
+        });
+        for (int i = 0; i < 2; i++) {
+            var found = discovery.discover(ISSUER);
+            assertEquals(ISSUER, found.issuer());
         }
+        assertEquals(1, calls.get());
     }
 
     @Test
-    void parseRefusals() {
-        Map.of("{\"issuer\":\"https://id.example.com/\"}", ZitadelErrorCode.CONFIG_INVALID,
-                "{\"issuer\":\"https://other.example.com\"}", ZitadelErrorCode.ISSUER_MISMATCH,
-                "{\"issuer\":\"https://id.example.com\",\"token_endpoint\":\"http://evil.example\"}",
+    void fallsBackToTheRFC8414Address() {
+        var discovery = discovery((request, timeout) -> {
+            if (!request.url().getPath().equals(PATHS.get(1))) {
+                return ZitadelHttpResponse.of(404);
+            }
+            return ZitadelHttpResponse.json(200, "{\"issuer\":\"" + ISSUER + "\",\"token_endpoint\":\"" + ISSUER
+                    + "/token\"}");
+        });
+        assertEquals(ISSUER + "/token", discovery.discover(ISSUER).tokenEndpoint());
+    }
+
+    @Test
+    void refusesAnotherIssuerAndAMissingTokenAddress() {
+        assertEquals(ZitadelErrorCode.ISSUER_MISMATCH, assertThrows(ZitadelAuthException.class,
+                () -> ZitadelServerMetadata.parse(Json.parse("{\"issuer\":\"https://other.example.com\"}"), ISSUER))
+                .code());
+        assertEquals(ZitadelErrorCode.SERVER_REFUSED, assertThrows(ZitadelAuthException.class,
+                () -> ZitadelServerMetadata.parse(Json.parse("{\"issuer\":\"" + ISSUER + "\"}"), ISSUER)).code());
+    }
+
+    @Test
+    void refusesTheDocument() {
+        Map.of("{\"issuer\":\"" + ISSUER + "\",\"token_endpoint\":\"http://evil.example\"}",
                 ZitadelErrorCode.SERVER_REFUSED).forEach((body, want) -> assertEquals(want,
                         assertThrows(ZitadelAuthException.class,
                                 () -> ZitadelServerMetadata.parse(Json.parse(body), ISSUER)).code(), body));
-        var discovery = discovery((request, timeout) -> ZitadelHttpResponse.of(200, "nope"));
-        assertThrows(ZitadelAuthException.class, () -> discovery.discover(ISSUER));
+        assertEquals(ZitadelErrorCode.SERVER_REFUSED, assertThrows(ZitadelAuthException.class,
+                () -> ZitadelServerMetadata.parse("nope", ISSUER)).code());
+    }
+
+    @Test
+    void reportsATrailingSlashInTheConfiguredIssuerAsAConfigurationError() {
+        assertEquals("issuer", assertThrows(ZitadelAuthException.class,
+                () -> ZitadelServerMetadata.parse(Json.parse("{\"issuer\":\"" + ISSUER + "\"}"), ISSUER + "/"))
+                .field());
+    }
+
+    @Test
+    void refusesADocumentWhoseIssuerHasASlashAsConfigurationError() {
+        var error = assertThrows(ZitadelAuthException.class, () -> ZitadelServerMetadata.parse(
+                Json.parse("{\"issuer\":\"" + ISSUER + "/\"}"), ISSUER));
+        assertEquals(ZitadelErrorCode.CONFIG_INVALID, error.code());
+    }
+
+    @Test
+    void allowsHttpOnlyOnLoopback() {
+        assertTrue(Urls.isSecure("http://localhost:1"));
+        assertFalse(Urls.isSecure("http://a.example"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"localhost,true", "127.0.0.1,true", "[::1],true", "127.0.0.2,false", "app.localhost,false"})
+    void takesHttpOn(String host, boolean accepted) {
+        assertEquals(accepted, Urls.isSecure("http://" + host + "/"));
+    }
+
+    @Test
+    void mapsTheStatus() {
+        Map.of(500, ZitadelErrorCode.SERVER_UNAVAILABLE, 404, ZitadelErrorCode.SERVER_REFUSED)
+                .forEach((status, want) -> {
+                    var discovery = discovery((request, timeout) -> ZitadelHttpResponse.of(status));
+                    assertEquals(want, assertThrows(ZitadelAuthException.class,
+                            () -> discovery.discover(ISSUER)).code(), String.valueOf(status));
+                });
     }
 
     @Test
@@ -118,7 +173,7 @@ class MetadataTest {
     }
 
     @Test
-    void aServerThatIsDownIsNotARefusal() {
+    void reportsAnOutageAlthoughTheSecondAddressIsUnknown() {
         for (var down : PATHS) {
             var discovery = discovery((request, timeout) -> ZitadelHttpResponse
                     .of(request.url().getPath().equals(down) ? 503 : 404));
@@ -157,7 +212,7 @@ class MetadataTest {
     }
 
     @Test
-    void oldCopyOnATemporaryFailure() {
+    void isUsedOnAndTheServerIsAskedAgainAfter30Seconds() {
         List<ZitadelHttpClient> failures = List.of((request, timeout) -> ZitadelHttpResponse.of(503),
                 (request, timeout) -> ZitadelHttpResponse.of(429),
                 (request, timeout) -> {
@@ -179,7 +234,7 @@ class MetadataTest {
     }
 
     @Test
-    void oldCopyIsNotWaitedFor() throws Exception {
+    void isNotWaitedForWhileAnotherCallerRefreshes() throws Exception {
         var server = expired();
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -201,7 +256,7 @@ class MetadataTest {
     }
 
     @Test
-    void oldCopyIsDroppedOnAnInvalidAnswer() {
+    void isDroppedOn() {
         var invalid = Map.of(
                 ZitadelHttpResponse.of(200, "{\"issuer\":\"x\"}"), ZitadelErrorCode.ISSUER_MISMATCH,
                 ZitadelHttpResponse.of(200, "{\"issuer\":\"" + ISSUER + "\"}"), ZitadelErrorCode.SERVER_REFUSED,
@@ -217,13 +272,18 @@ class MetadataTest {
     }
 
     @Test
-    void noOldCopyAfterADayOrAtTheFirstLoad() {
+    void isNotUsedAfter24Hours() {
         var late = expired();
         late.clock.advance(Duration.ofSeconds(86_400 - 3601));
-        for (var server : List.of(late, new Server())) {
-            server.answer = (request, timeout) -> ZitadelHttpResponse.of(503);
-            assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, code(server));
-        }
+        late.answer = (request, timeout) -> ZitadelHttpResponse.of(503);
+        assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, code(late));
+    }
+
+    @Test
+    void isAbsentAtTheFirstLoadSoTheFailureIsAnError() {
+        var server = new Server();
+        server.answer = (request, timeout) -> ZitadelHttpResponse.of(503);
+        assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, code(server));
     }
 
     private static final class FailingCache implements ZitadelCache {
@@ -249,7 +309,7 @@ class MetadataTest {
     }
 
     @Test
-    void aFailingCacheCountsAsEmptyAndTakesNothing() {
+    void countsAsEmptyAndTakesNothing() {
         var requests = new AtomicInteger();
         var discovery = new ZitadelDiscovery(ZitadelServices.builder()
                 .cache(new FailingCache())
@@ -264,7 +324,7 @@ class MetadataTest {
     }
 
     @Test
-    void anUnreadableCacheEntryIsReadAgain() {
+    void isReadAgainFromTheServer() {
         for (var entry : List.of("not JSON", "{\"until\":9999999999,\"document\":{\"issuer\":\"x\"}}")) {
             var requests = new AtomicInteger();
             var services = ZitadelServices.builder()

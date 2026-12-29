@@ -32,18 +32,25 @@ class FakesTest {
     }
 
     @Test
-    void clockAndRandom() throws IOException {
+    void movesTheClock() {
         var moved = new ZitadelFixedClock(0);
         moved.advance(Duration.ofSeconds(5));
         assertEquals(5, moved.now().getEpochSecond());
-        var transport = new ZitadelScriptedTransport();
-        assertThrows(IOException.class, () -> transport.send(any(), Duration.ofSeconds(1)));
-        transport.answer(ZitadelHttpResponse.of(200));
-        assertEquals(200, transport.send(any(), Duration.ofSeconds(1)).status());
     }
 
     @Test
-    void fakeUserIsInTheContextOfItsRequest() {
+    void breaksTheNextCallsAndRepeatsKnownBytes() throws IOException {
+        var transport = new ZitadelScriptedTransport((request, timeout) -> ZitadelHttpResponse.of(200));
+        transport.failNext(1);
+        assertThrows(IOException.class, () -> transport.send(any(), Duration.ofSeconds(1)));
+        assertEquals(200, transport.send(any(), Duration.ofSeconds(1)).status());
+        var bytes = new byte[3];
+        new ZitadelFixedRandom(new byte[] {1, 2}).nextBytes(bytes);
+        assertArrayEquals(new byte[] {1, 2, 1}, bytes);
+    }
+
+    @Test
+    void putsTheUserInItsRequest() {
         var session = sessionOf(ZitadelFakeUser.named("ada").inTeam("acme").withMfa());
         assertEquals("ada", session.userId().value());
         assertEquals("acme", session.team().value());
@@ -51,7 +58,7 @@ class FakesTest {
     }
 
     @Test
-    void fakeUserRequest() {
+    void givesAFakeUserASessionAndAToken() {
         assertEquals("fake-access-token", ZitadelFakeUser.session(clock).build().accessToken().reveal());
         var ada = ZitadelFakeUser.named("ada").withRole("admin").withScope("s");
         assertEquals("ada", sessionOf(ada.inTeam("t")).userId().value());
@@ -64,6 +71,13 @@ class FakesTest {
     }
 
     @Test
+    void givesTheRequestOfAUser() {
+        var session = sessionOf(ZitadelFakeUser.named("ada").withMfa());
+        assertEquals("ada", session.userId().value());
+        assertEquals(List.of("mfa"), session.claims().texts("amr"));
+    }
+
+    @Test
     void aServiceIsAPrincipalWithoutASession() {
         var service = ZitadelFakeUser.named("job").asService();
         var principal = new ZitadelV4Dialect()
@@ -73,7 +87,7 @@ class FakesTest {
     }
 
     @Test
-    void fixedClockMovesOnlyOnAdvance() {
+    void movesOnlyOnAdvance() {
         var moved = new ZitadelFixedClock(10);
         var first = moved.now();
         moved.advance(Duration.ofSeconds(60));
@@ -82,14 +96,14 @@ class FakesTest {
     }
 
     @Test
-    void fixedRandomRepeats() {
+    void repeatsTheBytes() {
         var bytes = new byte[5];
         new ZitadelFixedRandom(new byte[] {1, 2}).nextBytes(bytes);
         assertArrayEquals(new byte[] {1, 2, 1, 2, 1}, bytes);
     }
 
     @Test
-    void scriptedTransportFailsAsAsked() throws IOException {
+    void failsAsAsked() throws IOException {
         var wrapped = new ZitadelScriptedTransport((request, timeout) -> ZitadelHttpResponse.of(200));
         wrapped.failNext(1);
         assertThrows(IOException.class, () -> wrapped.send(any(), Duration.ofSeconds(1)));

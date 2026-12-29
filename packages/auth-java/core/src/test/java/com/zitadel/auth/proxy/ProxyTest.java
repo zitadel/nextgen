@@ -23,27 +23,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ProxyTest {
-    private static final String PROXY_PATHS_FORWARDED =
-            "[\"/__nextgen/api/v1/projects/abc/sessions/me\",\"/__nextgen/idp/google/callback\",\"/__nextgen/oaut" +
-            "h/abc\",\"/__nextgen/oauth/abc/token\",\"/__nextgen/oauth/abc/.well-known/openid-configuration\",\"/" +
-            "__nextgen/.well-known/oauth-authorization-server/oauth/abc\",\"/__nextgen/.well-known/openid-configu" +
-            "ration/oauth/abc\",\"/.well-known/oauth-authorization-server/__nextgen/oauth/abc\"]";
-
-    private static final String PROXY_PATHS_REFUSED =
-            "[\"/__nextgen/oauth\",\"/__nextgen/oauth/abcd\",\"/__nextgen/oauth/abcd/token\",\"/__nextgen/oauth/a" +
-            "b\",\"/__nextgen/.well-known/oauth-authorization-server/oauth/abcd\",\"/__nextgen/.well-known/openid" +
-            "-configuration/oauth/abcd\",\"/__nextgen/.well-known/oauth-authorization-server/oauth\",\"/.well-kno" +
-            "wn/oauth-authorization-server/__nextgen/oauth/abcd\",\"/.well-known/oauth-authorization-server/__nex" +
-            "tgen/oauth/abc/x\",\"/.well-known/oauth-authorization-server/__nextgen/oauth\",\"/__nextgen/%6Fauth/" +
-            "abc/token\",\"/__nextgen/oauth/abc/../abcd/token\",\"/__nextgen/oauth/abc%2F..%2Fabcd\",\"/__nextgen" +
-            "/admin\"]";
-
-    private static final String FORWARDED_FOR =
-            "[{\"name\":\"not trusted\",\"trust\":false,\"peer\":\"192.0.2.1\",\"sent\":\"203.0.113.9\",\"forward" +
-            "ed\":\"192.0.2.1\"},{\"name\":\"trusted\",\"trust\":true,\"peer\":\"192.0.2.1\",\"sent\":\"203.0.113" +
-            ".9\",\"forwarded\":\"203.0.113.9, 192.0.2.1\"},{\"name\":\"trusted without a chain\",\"trust\":true," +
-            "\"peer\":\"192.0.2.1\",\"sent\":\"\",\"forwarded\":\"192.0.2.1\"}]";
-
     private static final String ME_READS =
             "{\"profile\":\"/api/v1/projects/abc/users/me\",\"userSchema\":\"/api/v1/projects/abc/users/me/schema" +
             "\",\"sessionDetails\":\"/api/v1/projects/abc/sessions/me\",\"sessions\":\"/api/v1/projects/abc/users" +
@@ -155,27 +134,36 @@ class ProxyTest {
 
     @Nested
     class ProxyPathCases {
-        @Test
-        void forwardsOnlyTheSharedPaths() {
-            var proxy = proxy(false, "192.0.2.1");
-            for (var one : Json.list(Json.parse(PROXY_PATHS_FORWARDED))) {
-                String path = (String) one;
-                int before = http.requests().size();
-                http.answer(ZitadelHttpResponse.of(200));
-                proxy.handle(ZitadelHttpRequest.get("https://app.example.com" + path));
-                assertEquals(before + 1, http.requests().size(), path);
-            }
-            for (var one : Json.list(Json.parse(PROXY_PATHS_REFUSED))) {
-                String path = (String) one;
-                int before = http.requests().size();
-                proxy.handle(ZitadelHttpRequest.get("https://app.example.com" + path));
-                assertEquals(before, http.requests().size(), path);
-            }
+        @ParameterizedTest
+        @ValueSource(strings = {"/__nextgen/api/v1/projects/abc/sessions/me", "/__nextgen/idp/google/callback",
+            "/__nextgen/oauth/abc", "/__nextgen/oauth/abc/token", "/__nextgen/oauth/abc/.well-known/openid-configuration",
+            "/__nextgen/.well-known/oauth-authorization-server/oauth/abc",
+            "/__nextgen/.well-known/openid-configuration/oauth/abc",
+            "/.well-known/oauth-authorization-server/__nextgen/oauth/abc"})
+        void passesPathOn(String path) {
+            var world = new World();
+            assertEquals(200, world.get(path).status());
+            assertEquals(1, world.got.size());
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"/other", "/__nextgen", "/__nextgen/api%2fv1/x"})
-        void answersWith404(String path) {
+        @ValueSource(strings = {"/__nextgen/oauth", "/__nextgen/oauth/abcd", "/__nextgen/oauth/abcd/token",
+            "/__nextgen/oauth/ab", "/__nextgen/.well-known/oauth-authorization-server/oauth/abcd",
+            "/__nextgen/.well-known/openid-configuration/oauth/abcd",
+            "/__nextgen/.well-known/oauth-authorization-server/oauth",
+            "/.well-known/oauth-authorization-server/__nextgen/oauth/abcd",
+            "/.well-known/oauth-authorization-server/__nextgen/oauth/abc/x",
+            "/.well-known/oauth-authorization-server/__nextgen/oauth", "/__nextgen/%6Fauth/abc/token",
+            "/__nextgen/oauth/abc/../abcd/token", "/__nextgen/oauth/abc%2F..%2Fabcd", "/__nextgen/admin"})
+        void answersPathWith404AndCallsNothing(String path) {
+            var world = new World();
+            assertEquals(404, world.get(path).status());
+            assertEquals(0, world.got.size());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/other", "/__nextgen", "/__nextgen/api%2fv1/x", "/__nextgen/api/v1/%zz"})
+        void answersPathWith404(String path) {
             assertEquals(404, new World().get(path).status());
         }
     }
@@ -231,8 +219,8 @@ class ProxyTest {
     @Nested
     class WithoutAFixedAddressTheRequestNamesIt {
         @ParameterizedTest
-        @CsvSource({"false,app.internal,http", "true,app.example.com,https"})
-        void readsTheHeadersOnlyWhenTheyAreTrusted(boolean trust, String host, String proto) {
+        @CsvSource({"not trusted,false,app.internal,http", "trusted,true,app.example.com,https"})
+        void readsHeadersThatAre(String name, boolean trust, String host, String proto) {
             var world = new World();
             world.app = null;
             world.trust = trust;
@@ -244,19 +232,16 @@ class ProxyTest {
 
     @Nested
     class ForwardedForCases {
-        @Test
-        void setsTheSharedForwardedForChain() {
-            for (var one : Json.list(Json.parse(FORWARDED_FOR))) {
-                Map<String, Object> c = Json.map(one);
-                http.answer(ZitadelHttpResponse.of(200));
-                var request = ZitadelHttpRequest.get("https://app.example.com/__nextgen/oauth/abc/token");
-                if (!((String) c.get("sent")).isEmpty()) {
-                    request = request.withHeader("x-forwarded-for", (String) c.get("sent"));
-                }
-                proxy(Boolean.TRUE.equals(c.get("trust")), (String) c.get("peer")).handle(request);
-                var sent = http.requests().get(http.requests().size() - 1);
-                assertEquals(c.get("forwarded"), sent.header("x-forwarded-for"), (String) c.get("name"));
-            }
+        @ParameterizedTest
+        @CsvSource({"not trusted,false,192.0.2.1,203.0.113.9,192.0.2.1",
+            "trusted,true,192.0.2.1,203.0.113.9,'203.0.113.9, 192.0.2.1'",
+            "trusted without a chain,true,192.0.2.1,'',192.0.2.1"})
+        void sendsTheChain(String name, boolean trust, String peer, String sent, String forwarded) {
+            var world = new World();
+            world.trust = trust;
+            world.peer = peer;
+            world.call("GET", PROBE, sent.isEmpty() ? Map.of() : Map.of("x-forwarded-for", sent));
+            assertEquals(forwarded, world.sent("x-forwarded-for"));
         }
 
         @Test
@@ -312,7 +297,7 @@ class ProxyTest {
     class TheAuthorizationOfTheCallerPasses {
         @ParameterizedTest
         @ValueSource(strings = {EXCHANGE, "/__nextgen/oauth/abc/token"})
-        void keepsIt(String path) {
+        void keepsItOn(String path) {
             var world = new World();
             world.call("POST", path, Map.of("authorization", "Bearer mine", "proxy-authorization", "Basic eA=="));
             assertEquals("Bearer mine", world.sent("authorization"));
@@ -499,16 +484,12 @@ class ProxyTest {
         }
 
         @Test
-        void answers502WhenZitadelCannotBeReached() {
+        void answers502WhenZitadelCannotBeReachedAnd413ForALargeBody() {
             var world = new World();
             world.reply = (request, limit) -> {
                 throw new java.io.IOException("down");
             };
             assertEquals(502, world.get(PROBE).status());
-        }
-
-        @Test
-        void answers413ForALargeBody() {
             var body = "x".repeat((1 << 20) + 1);
             assertEquals(413, new World().call("POST", "/__nextgen/api/v1/x", Map.of(), body).status());
         }

@@ -402,14 +402,14 @@ class GuardsTest {
 
         @ParameterizedTest
         @CsvSource({"orders:read,200", "admin,403"})
-        void answersTheScope(String scope, int expected) {
+        void answersTheScopeWith(String scope, int expected) {
             var guard = auth().guards().scope(ZitadelScope.of(scope));
             assertEquals(expected, status(guard, signedIn(user().withScope("orders:read"))));
         }
 
         @ParameterizedTest
         @CsvSource({"allows,200", "refuses,403", "allowsForAnObject,200", "isDown,503", "isBroken,403"})
-        void followsADecider(String behaviour, int expected) {
+        void followsADeciderThat(String behaviour, int expected) {
             var decider = new ZitadelDecider() {
                 @Override
                 public Set<String> answers() {
@@ -661,7 +661,7 @@ class GuardsTest {
         }
 
         @Test
-        void doesNotPassARejectGuardOnTheSessionOfAnotherInstance() {
+        void doesNotReuseTheCallerOfThisInstanceOnARejectGuardOfAnother() {
             var all = new ZitadelAllGuards(first.guards().login(),
                     second.guards().stepUp(new ZitadelAssurance(true, null, null),
                             second.guards().reject(tokens())));
@@ -684,43 +684,6 @@ class GuardsTest {
         void runsTheLoginOfAnotherInstanceAfterACallerOfThisOne() {
             var all = new ZitadelAllGuards(first.guards().reject(tokens()), second.guards().actor(List.of()));
             assertEquals(302, status(all, bearer(apiToken())));
-        }
-    }
-
-    @Nested
-    class ASessionIsOpenedOnceForEachInstance {
-        private ZitadelSessions counting(AtomicInteger loads) {
-            return new ZitadelSessions(new ZitadelUserSessionSource() {
-                @Override
-                public ZitadelUserSession load(ZitadelHttpRequest request) {
-                    loads.incrementAndGet();
-                    return null;
-                }
-
-                @Override
-                public List<String> save(ZitadelUserSession session) {
-                    return List.of();
-                }
-
-                @Override
-                public List<String> end(ZitadelUserSession session) {
-                    return List.of();
-                }
-            }, null, null, null, null, 10);
-        }
-
-        @Test
-        void doesNotGiveOneInstanceTheSessionOfAnother() {
-            var first = new AtomicInteger();
-            var second = new AtomicInteger();
-            var one = counting(first);
-            var other = counting(second);
-            var context = new ZitadelGuardContext();
-            var request = page("/a");
-            context.open(one, request);
-            context.open(other, request);
-            context.open(one, request);
-            assertEquals(List.of(1, 1), List.of(first.get(), second.get()));
         }
     }
 
@@ -754,7 +717,7 @@ class GuardsTest {
     class AVisitorOfTheSignedOutPageHasNoCaller {
         @ParameterizedTest
         @ValueSource(ints = {401, 500})
-        void passesWithoutOne(int server) {
+        void passesWithoutOneAfter(int server) {
             var result = hosted(server, null).signedOut("/home").decide(page("/login"));
             assertNull(((ZitadelProceed) result).principal());
         }

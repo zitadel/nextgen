@@ -4,25 +4,31 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.zitadel.auth.failure.ZitadelAuthException;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class TokenTest {
     @Test
-    void secretsNeverPrint() {
-        var token = ZitadelAccessToken.of("topsecret");
-        record Wrapper(ZitadelAccessToken token) {
+    void hidesTheValueOnEveryPath() {
+        record Wrapper(Object value) {
         }
-        for (var out : List.of(token.toString(), String.valueOf(new Wrapper(token)), String.format("%s %s", token,
-                new Wrapper(token)))) {
-            assertFalse(out.contains("topsecret"), out);
+        for (var value : List.of(ZitadelSecret.of("s3cret"), ZitadelAccessToken.of("s3cret"))) {
+            for (var out : List.of(value.toString(), String.valueOf(new Wrapper(value)),
+                    String.format("%s %s", value, new Wrapper(value)))) {
+                assertFalse(out.contains("s3cret"), out);
+            }
+            assertEquals("s3cret", value.reveal());
         }
-        assertEquals("topsecret", token.reveal());
     }
 
     @Test
-    void emptyValuesAreRefused() {
-        assertThrows(ZitadelAuthException.class, () -> ZitadelSecret.of(""));
+    void refusesAnEmptyValue() {
+        var error = assertThrows(ZitadelAuthException.class, () -> ZitadelSecret.of(""));
+        assertEquals("secret", error.field());
+    }
+
+    @Test
+    void refusesEmptyTokens() {
+        assertThrows(ZitadelAuthException.class, () -> ZitadelAccessToken.of(""));
         assertThrows(ZitadelAuthException.class, () -> ZitadelRefreshToken.of(""));
         assertThrows(ZitadelAuthException.class, () -> ZitadelIdToken.of(""));
     }

@@ -155,16 +155,44 @@ class ContractsTest {
         return Stream.of(
                 of("cache", () -> ZitadelCacheContract.verify(new ZitadelMemoryCache())),
                 of("locker", () -> ZitadelLockerContract.verify(new ZitadelMemoryLocker())),
-                of("clock", () -> ZitadelClockContract.verify(com.zitadel.auth.port.ZitadelClock.SYSTEM)),
-                of("a broken guard fails", () -> assertThrows(AssertionError.class,
-                        () -> ZitadelGuardContract.verify((request, context) -> com.zitadel.auth.guard.ZitadelProceed
-                                .anonymous()))));
+                of("clock", () -> ZitadelClockContract.verify(com.zitadel.auth.port.ZitadelClock.SYSTEM)));
     }
 
     @ParameterizedTest
     @MethodSource
     void portContracts(Executable contract) {
         assertDoesNotThrow(contract);
+    }
+
+    @Test
+    void failsForAnImplementationThatBreaksARule() {
+        com.zitadel.auth.port.ZitadelCache broken = new com.zitadel.auth.port.ZitadelCache() {
+            private final com.zitadel.auth.port.ZitadelCache inner = new ZitadelMemoryCache();
+
+            @Override
+            public String get(String key) {
+                return inner.get(key);
+            }
+
+            @Override
+            public void put(String key, String value, long lifeSeconds) {
+                inner.put(key, value, lifeSeconds);
+            }
+
+            @Override
+            public boolean addIfAbsent(String key, long lifeSeconds) {
+                return true;
+            }
+
+            @Override
+            public com.zitadel.auth.port.ZitadelAddOutcome addWithinLimit(String key, long lifeSeconds,
+                    com.zitadel.auth.port.ZitadelQuota quota) {
+                return inner.addWithinLimit(key, lifeSeconds, quota);
+            }
+        };
+        assertThrows(AssertionError.class, () -> ZitadelCacheContract.verify(broken));
+        assertThrows(AssertionError.class, () -> ZitadelGuardContract.verify((request, context) -> com.zitadel.auth.guard.ZitadelProceed
+                .anonymous()));
     }
 
     static Stream<Named<Executable>> proofAndStepContracts() {
