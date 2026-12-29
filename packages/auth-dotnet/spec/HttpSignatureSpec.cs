@@ -9,6 +9,8 @@ public class HttpSignatureSpec
 
     private static HttpRequestMessage Request() => new(HttpMethod.Get, "https://orders.example.com/x");
 
+    private static HttpRequestMessage Posted() => new(HttpMethod.Post, "https://orders.example.com/x") { Content = new StringContent("{}") };
+
     [Fact]
     public async Task ASignedRequestIsAcceptedOnce()
     {
