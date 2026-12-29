@@ -1694,6 +1694,8 @@ func TestShouldRecreatePreviewOnMigrateError(t *testing.T) {
 		`launcher: unknown database error: ERROR: column "deployment_id" of relation "auth_attempts" already exists (SQLSTATE 42701)`)))
 	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
 		`launcher: unknown database error: ERROR: relation "jobs" already exists (SQLSTATE 42P07)`)))
+	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
+		`launcher: unknown database error: ERROR: index "uq_teams_project_name" does not exist (SQLSTATE 42704)`)))
 }
 
 func TestRunMigrateRecreatesPreviewOnOutOfOrder(t *testing.T) {
