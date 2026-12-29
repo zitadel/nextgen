@@ -3,7 +3,7 @@ import Testing
 import ZitadelAuth
 import ZitadelAuthTestKit
 
-@Test private func AnExpiringTokenIsRenewed() async throws {
+@Test("renews an expiring token") private func RenewsAnExpiringToken() async throws {
     let app = try await App.start("short")
     try app.protect()
     let first = try await app.get("/orders").headers["x-token"]
@@ -13,7 +13,7 @@ import ZitadelAuthTestKit
     #expect(answer.headers["x-token"] != first)
 }
 
-@Test private func AStoredSessionKeepsTheTokensOnTheServer() async throws {
+@Test("keeps the tokens of a stored session on the server") private func KeepsTheTokensOfAStoredSessionOnTheServer() async throws {
     let app = try await stored()
     try app.protect()
     _ = try await app.get("/orders")
@@ -38,7 +38,7 @@ private func outlive(_ app: App, _ clock: ZitadelFixedClock) async throws {
     }
 }
 
-@Test private func ASessionEndsAtItsMaximumLifeEvenWhenItIsUsed() async throws {
+@Test("ends after its maximum life although it was used") private func EndsAfterItsMaximumLifeAlthoughItWasUsed() async throws {
     let clock = ZitadelFixedClock(Date())
     let app = try await App.start(options: ZitadelAuthOptions(services: ZitadelServices(clock: clock)))
     try app.protect()
@@ -47,7 +47,7 @@ private func outlive(_ app: App, _ clock: ZitadelFixedClock) async throws {
     #expect(try await app.send("/orders", jar: app.jar).status == 302)
 }
 
-@Test private func AnIdleSessionEnds() async throws {
+@Test("ends after the idle limit") private func EndsAfterTheIdleLimit() async throws {
     let clock = ZitadelFixedClock(Date())
     let app = try await App.start(options: ZitadelAuthOptions(services: ZitadelServices(clock: clock)))
     try app.protect()
