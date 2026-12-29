@@ -19,12 +19,34 @@ public class MiddlewareSpec
         Assert.Equal("user=ada", (await app.GetAsync("/who")).Body);
     }
 
+    private sealed class Reads : IZitadelGuard
+    {
+        public string Name => "reads";
+
+        public async Task<ZitadelGuardResult> DecideAsync(HttpRequestMessage request, ZitadelGuardContext? context = null, CancellationToken cancellationToken = default)
+        {
+            await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new ZitadelProceed();
+        }
+    }
+
     private static Task<App> Echo() => App.StartAsync(map: (web, auth, url) =>
     {
         Protect(web, auth, url);
         web.MapPost("/api", async (HttpRequest request) => await new StreamReader(request.Body).ReadToEndAsync())
             .RequireZitadel(auth.Resource(ZitadelResourceUrl.From(App.Api)).Guard());
+        web.MapPost("/signed", async (HttpRequest request) => await new StreamReader(request.Body).ReadToEndAsync())
+            .RequireZitadel(new Reads());
     });
+
+    [Fact]
+    public async Task AGuardThatReadsTheBodyLeavesItToTheHandler()
+    {
+        await using var app = await Echo();
+        using var client = new HttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, app.Url + "/signed") { Content = new StringContent("hello") };
+        Assert.Equal("hello", await (await client.SendAsync(request)).Content.ReadAsStringAsync());
+    }
 
     [Fact]
     public async Task AnApiGuardLeavesTheBodyToTheHandler()
