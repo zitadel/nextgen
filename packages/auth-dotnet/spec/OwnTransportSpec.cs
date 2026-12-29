@@ -5,7 +5,7 @@ namespace Zitadel.Auth.Spec;
 public class OwnTransportSpec
 {
     [Fact]
-    public async Task EveryCallUsesTheTransportOfTheApplication()
+    public async Task CarriesEveryCallToTheServer()
     {
         var transport = new Faults();
         await using var app = await App.StartAsync(options: new() { Http = transport });
