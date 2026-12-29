@@ -113,19 +113,23 @@ public class MiddlewareTest
     }
 
     [Fact]
-    public async Task RefusesASessionOfAnotherUserBehindAResourceGuard()
+    public async Task ReadsNoSessionCookieBehindAResourceGuard()
     {
         var world = await World.StartAsync();
         var request = await BesideATokenAsync(world, world.Cookie);
         Assert.IsType<ZitadelProceed>(await Resource(world.Auth).DecideAsync(request, cancellationToken: TestContext.Current.CancellationToken));
 
-        var response = await world.Auth.Middleware().HandleAsync(request, (_, _, _) => Task.FromResult(Text("ran")), TestContext.Current.CancellationToken);
+        ZitadelGuardContext? seen = null;
 
-        Assert.Equal(403, (int)response.StatusCode);
+        var response = await world.Auth.Middleware().HandleAsync(request, (_, c, _) => { seen = c; return Task.FromResult(Text("ran")); }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        Assert.Null(seen!.Session);
+        Assert.Null(seen.Principal);
     }
 
     [Fact]
-    public async Task RefusesATokenOfAnotherUserBehindASessionWithoutAPrincipal()
+    public async Task HandsTheHandlerTheTokenCallerNextToAnExpiredSession()
     {
         var world = await World.StartAsync();
         world.Issuer.Answers["/token"] = () => Stub.Json("""{"error":"invalid_grant"}""", 400);
@@ -147,7 +151,7 @@ public class MiddlewareTest
             return Text("");
         }, TestContext.Current.CancellationToken);
 
-        Assert.Equal(403, Assert.IsType<ZitadelRefuse>(decided).Status);
+        Assert.Equal("bob", Assert.IsType<ZitadelProceed>(decided).Principal?.Id.Value);
     }
 
     [Fact]
