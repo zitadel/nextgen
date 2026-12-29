@@ -21,7 +21,7 @@ fn challenge(verifier: &str) -> String {
 }
 
 #[test]
-fn pkce_vector_of_rfc7636() {
+fn gives_the_challenge_of_the_rfc() {
     assert_eq!(
         challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
         "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
@@ -29,7 +29,7 @@ fn pkce_vector_of_rfc7636() {
 }
 
 #[test]
-fn pkce_vectors() {
+fn gives_the_challenge_of_each_verifier() {
     for case in json_pkce()
         .pointer("/cases")
         .expect("a section")
@@ -75,7 +75,7 @@ mod state_step {
     }
 
     #[tokio::test]
-    async fn puts_state_and_nonce_into_the_request() {
+    async fn adds_a_new_state_and_nonce_without_changing_the_request() {
         let (step, state, nonce) = step_and_values();
         let prepared = step.prepare(request()).await.unwrap();
         assert_eq!(prepared.get("state"), Some(state.as_str()));
@@ -97,7 +97,7 @@ mod state_step {
     }
 
     #[tokio::test]
-    async fn accepts_its_own_state() {
+    async fn accepts_the_state_of_the_attempt() {
         let (step, state, _) = step_and_values();
         assert!(step.accept(answer(&[("state", &state)])).await.is_ok());
     }
@@ -121,7 +121,7 @@ mod state_step {
     }
 
     #[test]
-    fn fails_without_random_values() {
+    fn fails_without_random_bytes() {
         let mut services = services(
             ZitadelScriptedTransport::default(),
             ZitadelFixedClock::at(0),
@@ -318,7 +318,7 @@ mod assurance_met {
 }
 
 #[test]
-fn assurance_reads_back_every_member() {
+fn reads_what_it_wrote() {
     let assurance = ZitadelAssurance::new()
         .mfa()
         .max_age(Duration::from_secs(300))
