@@ -175,7 +175,7 @@ mod permission_guard {
     }
 
     #[test]
-    fn action_without_decider() {
+    fn refuses_to_build_for_an_action_without_a_decider() {
         let got = permission(edit(), None);
         assert_eq!(code(got), Some("config_invalid"));
     }
@@ -223,7 +223,7 @@ mod actor_guard {
     use super::*;
 
     #[tokio::test]
-    async fn nobody_acts() {
+    async fn lets_a_caller_that_acts_for_nobody_pass() {
         acting(nobody(), None, 200).await;
     }
 
@@ -238,7 +238,7 @@ mod actor_guard {
     }
 
     #[tokio::test]
-    async fn another_actor() {
+    async fn refuses_an_actor_that_is_not_allowed() {
         acting(supporters(), Some("eve"), 403).await;
     }
 
@@ -294,7 +294,7 @@ impl Subscriber for Recorder {
 }
 
 #[tokio::test]
-async fn a_refusal_without_a_cause_is_recorded() {
+async fn records_the_code_on_the_span_of_the_guard() {
     let recorder = Recorder::default();
     // With two dispatchers, a thread without one cannot turn a span off for this thread.
     let _second = tracing::Dispatch::new(Recorder::default());
@@ -426,12 +426,12 @@ mod built_in_guards {
     use super::*;
 
     #[tokio::test]
-    async fn login() {
+    async fn lets_a_session_through() {
         answers(login_guard(&App::new(false)), Some(ada()), 200).await;
     }
 
     #[tokio::test]
-    async fn login_with_a_session_of_another_instance() {
+    async fn does_not_pass_the_login_of_another_instance_on_the_caller_of_this_one() {
         let mut parts = ada().request(Method::POST, "/admin").into_parts().0;
         parts
             .extensions
@@ -461,7 +461,7 @@ mod built_in_guards {
     }
 
     #[tokio::test]
-    async fn login_without_session() {
+    async fn sends_a_user_without_a_session_to_the_login() {
         let mut posted = request(None);
         posted.parts.method = Method::POST;
         let result = login_guard(&App::new(false)).decide(posted).await;
@@ -495,7 +495,7 @@ mod built_in_guards {
     }
 
     #[tokio::test]
-    async fn all_of_them() {
+    async fn passes_a_request_that_every_guard_passes() {
         login_and_admin_of("acme", 200).await;
     }
 
@@ -604,7 +604,7 @@ mod built_in_guards {
     }
 
     #[tokio::test]
-    async fn a_principal_of_the_request_skips_no_inner_guard() {
+    async fn runs_the_inner_guard_also_with_a_caller_that_a_middleware_found() {
         let app = App::new(false);
         // Without a session the inner login guard must say no, whatever the request holds.
         let mut claimed = request(None);
@@ -773,7 +773,7 @@ fn hosted_guard(status: u16) -> Arc<dyn ZitadelGuard> {
 }
 
 #[tokio::test]
-async fn a_hosted_user_passes_the_login_guard() {
+async fn names_the_caller() {
     let found = asked(hosted_guard(200).as_ref(), Method::GET, "/reports").await;
     let ZitadelGuardResult::Proceed(proceed) = found else {
         panic!("{found:?}");
@@ -818,14 +818,14 @@ async fn a_hosted_guard_refuses_a_write() {
 }
 
 #[tokio::test]
-async fn a_login_page_behind_its_guard_is_an_error() {
+async fn answers_500_instead_of_a_loop() {
     let (status, ..) = answer(hosted_guard(401).as_ref(), Method::GET, "/login/").await;
 
     assert_eq!(status, 500);
 }
 
 #[tokio::test]
-async fn a_hosted_guard_answers_503_without_a_verdict() {
+async fn keeps_the_cookie() {
     let (status, _, cookies) = answer(hosted_guard(500).as_ref(), Method::GET, "/a").await;
 
     assert_eq!(status, 503);
@@ -869,7 +869,7 @@ async fn signed_out_guard() {
 }
 
 #[tokio::test]
-async fn a_visitor_of_the_signed_out_page_has_no_caller() {
+async fn passes_without_one_after_each_status() {
     for status in [401, 500] {
         let auth = Zitadel::answering(status, "{}").auth();
         let guard = auth.guards().signed_out("").unwrap();
@@ -884,7 +884,7 @@ async fn a_visitor_of_the_signed_out_page_has_no_caller() {
 }
 
 #[test]
-fn a_signed_out_guard_needs_a_local_target() {
+fn refuses_another_site() {
     let auth = Zitadel::live().auth();
     let error = auth.guards().signed_out("//evil.example").err().unwrap();
 
@@ -995,7 +995,7 @@ async fn a_reject_guard_checks_proofs() {
 }
 
 #[tokio::test]
-async fn guard_options_that_the_guard_does_not_use_are_refused() {
+async fn refuses_each_option_on_each_guard() {
     let own = App::new(false);
     let options = ZitadelSignInOptions::new().team_id("acme");
     let refused = own.auth.guards().login_with(options.clone());
@@ -1037,7 +1037,7 @@ fn adding(name: &'static str, value: &'static str) -> Arc<dyn ZitadelGuard> {
 }
 
 #[tokio::test]
-async fn all_keeps_the_headers_of_every_guard() {
+async fn adds_the_headers_of_both_guards() {
     let guards = [
         adding("dpop-nonce", "n"),
         adding("x-other", "o"),
@@ -1341,7 +1341,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn an_api_caller_gets_the_step_up_challenge_after_the_api_guard() {
+    async fn answers_an_api_caller_with_a_challenge_after_the_guard_of_the_api() {
         let app = App::new(false);
         let guard = ZitadelAllGuards::new([
             api_verifier(&app, json!({"sub": "bob", "sid": "s"})),
@@ -1361,7 +1361,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn the_api_guard_checks_the_caller_before_the_step_up_challenge() {
+    async fn checks_the_caller_of_the_guard_before_it() {
         let app = App::new(false);
         let guard = ZitadelAllGuards::new([
             api_verifier(&app, json!({"sub": "bob", "sid": "s", "amr": ["pwd"]})),
@@ -1380,7 +1380,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_weak_web_session_starts_a_login_with_acr_values() {
+    async fn starts_a_new_login_for_a_web_session_that_is_too_weak() {
         let mut app = App::new(false);
         app.log_in().await;
         let guard = app
@@ -1396,7 +1396,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_session_with_a_second_factor_passes_the_step_up() {
+    async fn lets_a_strong_enough_login_pass() {
         answers(
             assured(ZitadelAssurance::new().mfa()),
             Some(ada().mfa()),
@@ -1406,7 +1406,7 @@ mod node_parity {
     }
 
     #[test]
-    fn a_step_up_with_a_maximum_age_of_zero_is_refused() {
+    fn refuses_to_build_a_step_up_with_a_maximum_age_of_0() {
         let app = App::new(false);
         let guard = app
             .auth
@@ -1441,7 +1441,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_bad_bearer_token_is_named_in_the_challenge() {
+    async fn names_a_bad_bearer_token_in_the_challenge() {
         let refuse = refused_bearer("Bearer bad", "/").await;
         assert_eq!(
             refuse.headers["www-authenticate"],
@@ -1450,7 +1450,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn an_ambiguous_bearer_is_answered_with_invalid_request() {
+    async fn answers_an_ambiguous_bearer_with_400() {
         let refuse = refused_bearer("Bearer a b", "/").await;
         assert_eq!(refuse.status, 400);
         assert_eq!(
@@ -1460,7 +1460,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_token_write_from_another_site_passes() {
+    async fn lets_a_token_write_from_another_site() {
         let guard = ZitadelRejectGuard::new(dialect()).tokens(Arc::new(Fixed), api_expectation());
         let (parts, ()) = http::Request::post("/")
             .header("authorization", "Bearer user")
@@ -1475,7 +1475,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_login_guard_inside_all_takes_the_checked_token_caller() {
+    async fn lets_a_login_guard_inside_all_take_the_checked_token_caller() {
         let app = App::new(false);
         let guard = ZitadelAllGuards::new([
             api_verifier(&app, json!({"sub": "ada", "sid": "s"})),
@@ -1505,7 +1505,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_hosted_login_guard_keeps_the_requested_page_and_clears_the_refused_cookie() {
+    async fn keeps_the_requested_page_and_clears_the_refused_cookie() {
         let auth = Zitadel::answering(401, "{}").auth();
         let guard = auth
             .guards()
@@ -1523,7 +1523,7 @@ mod node_parity {
     }
 
     #[tokio::test]
-    async fn a_guard_used_twice_inside_all_adds_its_headers() {
+    async fn adds_the_headers_of_a_guard_that_is_used_again_once() {
         let once = adding("dpop-nonce", "n");
         let all = ZitadelAllGuards::new([Arc::clone(&once), once]).unwrap();
         let ZitadelGuardResult::Proceed(proceed) = all.decide(request(None)).await else {
