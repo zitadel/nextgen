@@ -436,10 +436,10 @@ func TestNamesTheCookieFor(t *testing.T) {
 		trust       bool
 		want        string
 	}{
-		"loopback http":         {"localhost:3000", "", false, "zitadel_session_abc"},
-		"public host":           {"app.example.com", "", false, ownCookie},
-		"forwarded not trusted": {"localhost:3000", "https", false, "zitadel_session_abc"},
-		"forwarded trusted":     {"localhost:3000", "https", true, ownCookie},
+		"loopback http":            {"localhost:3000", "", false, "zitadel_session_abc"},
+		"public host":              {"app.example.com", "", false, ownCookie},
+		"forwarded not trusted":    {"localhost:3000", "https", false, "zitadel_session_abc"},
+		"forwarded trusted":        {"localhost:3000", "https", true, ownCookie},
 		"another loopback address": {"127.0.0.2:3000", "", false, ownCookie},
 	} {
 		opts := []session.ZitadelHostedOption{session.PerRequestOrigin()}
