@@ -724,16 +724,6 @@ public class SourcesTest
         ZitadelSessionId.From(Guid.NewGuid().ToString()), ZitadelUserId.From(user), null, "sealed", expiresAt);
 
     [Fact]
-    public async Task MemoryStoreRemovesExpiredRecordsOnCreate()
-    {
-        var store = new ZitadelMemoryStore();
-        var expired = MemoryRecord("ada", DateTimeOffset.UtcNow.AddMinutes(-1));
-        await store.CreateAsync(expired, TestContext.Current.CancellationToken);
-        await store.CreateAsync(MemoryRecord("grace", DateTimeOffset.UtcNow.AddHours(1)), TestContext.Current.CancellationToken);
-        Assert.Null(await store.ReadAsync(expired.Id, TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
     public async Task MemoryStoreDropsTheOldestRecordOfAFullUser()
     {
         var store = new ZitadelMemoryStore();
@@ -748,16 +738,17 @@ public class SourcesTest
     }
 
     [Fact]
-    public async Task MemoryStoreRefusesACreateOverTheTotalLimit()
+    public async Task MemoryStoreDropsTheOldestRecordAtTheTotalLimit()
     {
         var store = new ZitadelMemoryStore();
         var expires = DateTimeOffset.UtcNow.AddHours(1);
         var records = Enumerable.Range(0, 100_000).Select(index => MemoryRecord($"user-{index}", expires)).ToList();
         foreach (var record in records) await store.CreateAsync(record, TestContext.Current.CancellationToken);
-        var refused = MemoryRecord("user-overflow", expires);
-        await Support.CodeAsync("store_unavailable", () => store.CreateAsync(refused, TestContext.Current.CancellationToken));
-        Assert.Null(await store.ReadAsync(refused.Id, TestContext.Current.CancellationToken));
-        foreach (var record in records)
+        var newest = MemoryRecord("user-overflow", expires);
+        await store.CreateAsync(newest, TestContext.Current.CancellationToken);
+        Assert.Null(await store.ReadAsync(records[0].Id, TestContext.Current.CancellationToken));
+        Assert.NotNull(await store.ReadAsync(newest.Id, TestContext.Current.CancellationToken));
+        foreach (var record in records.Skip(1))
         {
             Assert.NotNull(await store.ReadAsync(record.Id, TestContext.Current.CancellationToken));
         }

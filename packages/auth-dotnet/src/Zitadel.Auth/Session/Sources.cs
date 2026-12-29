@@ -133,17 +133,11 @@ public sealed class ZitadelMemoryStore : IZitadelIndexedStore
 
     private sealed record Entry(ZitadelUserSessionRecord Record, long Sequence);
 
-    private static readonly IComparer<Entry> ByExpiry = Comparer<Entry>.Create(static (a, b) =>
-    {
-        var order = a.Record.ExpiresAt.CompareTo(b.Record.ExpiresAt);
-        return order != 0 ? order : a.Sequence.CompareTo(b.Sequence);
-    });
-
     private static readonly IComparer<Entry> BySequence = Comparer<Entry>.Create(static (a, b) => a.Sequence.CompareTo(b.Sequence));
 
     private readonly object _gate = new();
     private readonly Dictionary<ZitadelSessionId, Entry> _records = new();
-    private readonly SortedSet<Entry> _byExpiry = new(ByExpiry);
+    private readonly SortedSet<Entry> _bySequence = new(BySequence);
     private readonly Dictionary<ZitadelUserId, SortedSet<Entry>> _byUser = new();
     private long _sequence;
 
@@ -152,12 +146,11 @@ public sealed class ZitadelMemoryStore : IZitadelIndexedStore
         lock (_gate)
         {
             if (_records.TryGetValue(record.Id, out var same)) Remove(same);
-            Expire(SystemClock.Instance.Now());
-            if (_records.Count >= MaxRecords) return Task.FromException(new ZitadelAuthException(ZitadelErrorCode.StoreUnavailable));
             if (_byUser.TryGetValue(record.UserId, out var owned))
             {
                 while (owned.Count >= MaxRecordsPerUser) Remove(owned.Min!);
             }
+            if (_records.Count >= MaxRecords) Remove(_bySequence.Min!);
             Add(record, ++_sequence);
             return Task.CompletedTask;
         }
@@ -203,16 +196,11 @@ public sealed class ZitadelMemoryStore : IZitadelIndexedStore
         }
     }
 
-    private void Expire(DateTimeOffset now)
-    {
-        while (_byExpiry.Count > 0 && _byExpiry.Min!.Record.ExpiresAt <= now) Remove(_byExpiry.Min!);
-    }
-
     private void Add(ZitadelUserSessionRecord record, long sequence)
     {
         var entry = new Entry(record, sequence);
         _records[record.Id] = entry;
-        _byExpiry.Add(entry);
+        _bySequence.Add(entry);
         if (!_byUser.TryGetValue(record.UserId, out var owned))
         {
             owned = new SortedSet<Entry>(BySequence);
@@ -224,7 +212,7 @@ public sealed class ZitadelMemoryStore : IZitadelIndexedStore
     private void Remove(Entry entry)
     {
         _records.Remove(entry.Record.Id);
-        _byExpiry.Remove(entry);
+        _bySequence.Remove(entry);
         if (_byUser.TryGetValue(entry.Record.UserId, out var owned))
         {
             owned.Remove(entry);
