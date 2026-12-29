@@ -59,7 +59,7 @@ public class McpServerSpec
     }
 
     [Fact]
-    public async Task AnMcpServerRefusesACallWithoutAToken()
+    public async Task RefusesACallWithoutATokenAndNamesItsLoginServer()
     {
         await using var app = await ServeAsync();
         using var client = new HttpClient();
