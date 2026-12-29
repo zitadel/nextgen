@@ -74,7 +74,7 @@ mod cookie_round_trip {
     }
 
     #[tokio::test]
-    async fn the_cookie_is_protected_and_sealed() {
+    async fn keeps_the_session_in_one_protected_cookie() {
         let (_, cookies) = saved().await;
 
         let first = cookies[0].to_str().unwrap();
@@ -113,7 +113,7 @@ mod cookie_round_trip {
     }
 
     #[test]
-    fn a_cookie_over_http_has_no_prefix() {
+    fn has_no_prefix_over_http() {
         let http = url::Url::parse("http://localhost:3000/").unwrap();
         assert_eq!(
             Cookies::for_address(&http).name(SESSION_COOKIE),
@@ -190,7 +190,7 @@ mod cookie_chunks_and_limit {
     }
 
     #[tokio::test]
-    async fn a_new_login_clears_all_nine_parts_of_an_earlier_login() {
+    async fn clears_the_parts_of_an_earlier_login() {
         let source = World::new().cookie_source();
         let cookies = source.save(&login()).await.unwrap();
 
@@ -214,7 +214,7 @@ mod cookie_chunks_and_limit {
     }
 
     #[tokio::test]
-    async fn a_session_that_is_too_large_is_refused() {
+    async fn refuses_a_session_that_is_too_large() {
         let source = World::new().cookie_source();
         let mut big = login();
         big.claims = claims("x", 40_000);
@@ -247,7 +247,7 @@ mod cookie_ends {
     }
 
     #[tokio::test]
-    async fn when_the_value_is_changed() {
+    async fn treats_a_changed_cookie_as_no_session() {
         let source = World::new().cookie_source();
         let cookies = source.save(&login()).await.unwrap();
         let tampered = format!("{SESSION_COOKIE}=AQAB{}", &value(&cookies[0])[4..]);
@@ -316,7 +316,7 @@ mod stored_session {
     }
 
     #[tokio::test]
-    async fn a_failing_store_is_store_unavailable() {
+    async fn maps_a_failing_store() {
         let world = World::new();
         let source =
             ZitadelStoredSession::new(Down, sealer(), LIFETIME, &url(), world.services.clone());
@@ -334,7 +334,7 @@ mod stored_session {
     }
 
     #[tokio::test]
-    async fn the_end_deletes_the_record() {
+    async fn deletes_the_record_at_the_end() {
         let stored = stored().await;
         let session = stored.load().await.unwrap();
 
@@ -398,7 +398,7 @@ mod memory_store {
     }
 
     #[tokio::test]
-    async fn the_oldest_record_of_a_user_is_dropped_beyond_one_hundred() {
+    async fn drops_the_oldest_record_of_a_user_who_holds_one_hundred() {
         let store = ZitadelMemoryStore::default();
         for index in 0..=100 {
             let id = format!("r{index}");
@@ -413,7 +413,7 @@ mod memory_store {
     }
 
     #[tokio::test]
-    async fn the_oldest_record_is_dropped_at_the_total_limit() {
+    async fn drops_the_oldest_record_overall_when_the_store_is_full() {
         let store = ZitadelMemoryStore::default();
         for index in 0..100_000 {
             let id = format!("s{index}");
@@ -563,7 +563,7 @@ fn clears(cookie: &HeaderValue) -> bool {
 }
 
 #[tokio::test]
-async fn a_hosted_session_names_its_user() {
+async fn reads_the_identity_of_the_user() {
     let (session, cookies) = fresh(Zitadel::live().hosted(), OWN, "tok").await.unwrap();
     let session = session.unwrap();
 
@@ -575,7 +575,7 @@ async fn a_hosted_session_names_its_user() {
 }
 
 #[tokio::test]
-async fn probe_vectors() {
+async fn judges_each_probe() {
     for case in json_hosted()
         .pointer("/probe")
         .expect("a section")
@@ -626,7 +626,7 @@ async fn a_server_that_is_not_reached_decides_nothing() {
 }
 
 #[tokio::test]
-async fn a_session_of_another_project_is_asked_once() {
+async fn remembers_the_answer_in_every_copy() {
     let zitadel = Zitadel::answering(403, r#"{"code":"sess.project_mismatch"}"#);
     let hosted = zitadel.hosted();
     for _ in 0..3 {
@@ -650,7 +650,7 @@ async fn a_shared_session_is_copied_to_the_cookie_of_the_application() {
 }
 
 #[tokio::test]
-async fn a_shared_session_without_an_end_is_a_browser_cookie() {
+async fn is_a_cookie_of_the_browser_session_without_an_end() {
     let endless = r#"{"session_id":"s","project_id":"abc","user_id":"ada","user":{"identifier":"ada@example.com","identifier_property":"email","display":"Ada"}}"#;
 
     let (session, cookies) = fresh(Zitadel::answering(200, endless).hosted(), SHARED, "tok")
@@ -666,7 +666,7 @@ async fn a_shared_session_without_an_end_is_a_browser_cookie() {
 }
 
 #[tokio::test]
-async fn only_a_refused_shared_cookie_is_cleared() {
+async fn clears_a_dead_cookie_of_the_server() {
     let (_, cookies) = fresh(Zitadel::answering(401, "{}").hosted(), SHARED, "dead")
         .await
         .unwrap();
@@ -682,7 +682,7 @@ async fn only_a_refused_shared_cookie_is_cleared() {
 }
 
 #[test]
-fn cookie_name_vectors() {
+fn names_the_cookies_of_each_project() {
     for case in json_hosted()
         .pointer("/cookieNames")
         .expect("a section")
@@ -766,7 +766,7 @@ async fn sign_out_retires_the_shared_session_of_the_project() {
 }
 
 #[test]
-fn a_hosted_session_needs_its_settings() {
+fn needs_its_settings() {
     assert!("".parse::<ZitadelProjectId>().is_err());
     let hosted = |project: &str, secret: &str| {
         ZitadelHostedSession::new(
@@ -784,7 +784,7 @@ fn a_hosted_session_needs_its_settings() {
 
 /// The sealed session of the shared vectors opens with the shared secret.
 #[tokio::test]
-async fn cookie_vectors() {
+async fn opens_the_shared_session_cookie() {
     let vectors = json_cookie();
     let payload = json_cookie()
         .pointer("/payloads")
@@ -899,7 +899,7 @@ mod cookie_vector_payloads_and_chunks {
 
 /// A session lists each resource of its login, with or without a token.
 #[tokio::test]
-async fn resource_vector_session() {
+async fn keeps_each_entry_of_another_library() {
     let vectors = json_resources();
     let payload = json_resources()
         .pointer("/payloads")
