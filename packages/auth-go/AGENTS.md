@@ -5,7 +5,6 @@ The Go auth library of Zitadel, module `go.zitadel.com/auth`.
 - `gin/`, `gin/spec/`, `spec/` and `examples/` are modules of their own. A test run in this folder does not enter them, so run `GOWORK=off go vet ./... && GOWORK=off go test ./...` in each.
 - `spec/` and `gin/spec/` need Docker. It runs the mock OAuth 2 server with the settings in `testdata/config.json` of each module.
 - Related types share one file, with one test file beside it.
-- Public names are listed in `parity_test.go`. Change them with every new name.
 - One main module holds login, API protection, MCP (`policy/` for the policy of an MCP server, `client/` for connecting to MCP servers), monitoring (`otelauth/`) and the `net/http` middleware. It depends on the official MCP Go SDK and OpenTelemetry. Tokens and keys are read by our own code (`jose/`, `internal/jwk/`), with the same steps as the other libraries.
 - A framework gets a module of its own, such as `gin/`, so that only its users depend on it. Do not add a module for anything else, and do not add a framework to the main module.
 
@@ -15,7 +14,7 @@ The Go auth library of Zitadel, module `go.zitadel.com/auth`.
 - Gin is in `gin/` (module `go.zitadel.com/auth/gin`, package `ginauth`): `ginauth.Register` and `ginauth.Require`. Its example is `gin/examples/web`.
 - A new framework module also needs a place in `MODULES` of the `Makefile`, in the `docs` target of the `Makefile`, and a row in the README table. The modules are outside `go.work`, so run Go with `GOWORK=off`.
 
-Run `golangci-lint run` with `.golangci.yml`. After a change of an exported name, update the list in `parity_test.go`. When a feature changes, change `docs/` and `SKILL.md` too.
+Run `golangci-lint run` with `.golangci.yml`. When a feature changes, change `docs/` and `SKILL.md` too.
 
 ## Dev container
 
