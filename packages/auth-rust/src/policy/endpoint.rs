@@ -667,7 +667,6 @@ struct Inner {
     address: Url,
     resource_url: ZitadelResourceUrl,
     metadata_url: Option<Url>,
-    audiences: Vec<String>,
     scopes: Vec<String>,
     hosts: Vec<String>,
     mfa_values: Vec<String>,
@@ -867,7 +866,6 @@ impl ZitadelMcpEndpointBuilder {
                 address,
                 resource_url,
                 metadata_url: self.metadata_url,
-                audiences: self.audiences.iter().map(ToString::to_string).collect(),
                 scopes: self.scopes.iter().map(ToString::to_string).collect(),
                 hosts,
                 mfa_values,
@@ -934,14 +932,6 @@ fn json_answer(content_type: &'static str, value: &Value) -> Response {
 fn because(mut response: Response, reason: ZitadelErrorCode) -> Response {
     response.extensions_mut().insert(reason);
     response
-}
-
-fn rpc_error(id: Option<&Value>, code: i64, reason: ZitadelErrorCode) -> Response {
-    let answer = json_answer(
-        "application/json",
-        &json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": reason.as_str()}}),
-    );
-    because(answer, reason)
 }
 
 /// The reason of a refusal, also of one that only its status names.
@@ -1401,7 +1391,7 @@ impl ZitadelMcpEndpoint {
             }
             ("resources/read" | "resources/subscribe" | "resources/unsubscribe", _)
             | ("completion/complete", "ref/resource") => {
-                return self.resource_entry(&message.uri, server);
+                return Self::resource_entry(&message.uri, server);
             }
             ("completion/complete", _) => return Err(RuleError::Unknown),
             // A method that the endpoint does not know, and that names an entry, cannot be
@@ -1430,7 +1420,7 @@ impl ZitadelMcpEndpoint {
     /// Every matching rule must pass, also one that matches the plain form of the URI, with or
     /// without a slash at the end. A URI that is no key of a table must be in normal form, and
     /// must not be another spelling of a single resource.
-    fn resource_entry(&self, uri: &str, server: &Backend) -> std::result::Result<Found, RuleError> {
+    fn resource_entry(uri: &str, server: &Backend) -> std::result::Result<Found, RuleError> {
         let hit = |template: &str, uri: &str| template == uri || matches(template, uri);
         let rules = server.resources();
         let known = rules.iter().any(|(t, _)| hit(t, uri));

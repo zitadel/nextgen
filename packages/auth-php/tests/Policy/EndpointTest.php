@@ -1977,7 +1977,6 @@ final class EndpointTest extends McpTestCase
         }
     }
 
-    /** @return iterable<string, array{string, string, string}> */
     private function namesTheScopesWhenItAsksForALogin(): void
     {
         $response = $this->send($this->guard(), null, 'tools/call', ['name' => 'plain']);
