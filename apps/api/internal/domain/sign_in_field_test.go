@@ -48,12 +48,14 @@ func TestSignUpFieldsDescribeTheProperty(t *testing.T) {
 		},
 		{
 			name: "each format and type has its input",
-			schema: `{"x-sign-up": ["website", "birthday", "created", "gender", "newsletter"], "properties": {
+			schema: `{"x-sign-up": ["website", "birthday", "created", "gender", "newsletter", "age", "height"], "properties": {
 				"website":    {"type": "string", "format": "uri"},
 				"birthday":   {"type": "string", "format": "date"},
 				"created":    {"type": "string", "format": "date-time"},
 				"gender":     {"type": "string", "enum": ["female", "male", "non_binary"]},
-				"newsletter": {"type": "boolean"}
+				"newsletter": {"type": "boolean"},
+				"age":        {"type": "integer", "minimum": 18},
+				"height":     {"type": "number"}
 			}}`,
 			want: []domain.SignInField{
 				{Name: "website", Type: domain.SignInFieldTypeURL, Validation: &domain.SignInFieldValidation{Format: "uri"}},
@@ -61,6 +63,8 @@ func TestSignUpFieldsDescribeTheProperty(t *testing.T) {
 				{Name: "created", Type: domain.SignInFieldTypeDateTime, Validation: &domain.SignInFieldValidation{Format: "date-time"}},
 				{Name: "gender", Type: domain.SignInFieldTypeSelect, Validation: &domain.SignInFieldValidation{Enum: []string{"female", "male", "non_binary"}}},
 				{Name: "newsletter", Type: domain.SignInFieldTypeCheckbox},
+				{Name: "age", Type: domain.SignInFieldTypeNumber},
+				{Name: "height", Type: domain.SignInFieldTypeNumber},
 			},
 		},
 		{

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  embeddedServerSurfaces,
+  embeddedSurfaces,
   gitChangedEntries,
   isTestFile,
   publicPackages,
@@ -12,9 +12,9 @@ import {
 import { forwardedArgs, isDirectRun, runCapture } from "./dev-process.mjs";
 
 // Roots whose contents reach a customer: the published npm packages plus the
-// UIs built into the server container. Derived from the release manifest so this
+// workspaces built into one of them or into the server container. Derived from the release manifest so this
 // list cannot drift from what actually ships.
-const PUBLISHED_ROOTS = [...publicPackages, ...embeddedServerSurfaces].map((pkg) => pkg.root);
+const PUBLISHED_ROOTS = [...publicPackages, ...embeddedSurfaces].map((pkg) => pkg.root);
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 

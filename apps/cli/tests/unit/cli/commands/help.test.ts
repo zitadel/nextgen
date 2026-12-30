@@ -49,6 +49,7 @@ Users and access
   logout                 Forget your sign-in at a Zitadel server on this machine
 
 Sign-in
+  check                  Check that people can still sign up and sign in under your local configuration
   connection             Connect sign-in providers such as Google or Claude
   sign-in                Turn password and passkey sign-in on or off
   schema                 View user schemas

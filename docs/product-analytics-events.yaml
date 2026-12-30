@@ -401,7 +401,7 @@ properties:
     description: The local server runtime.
   checks_total:
     type: number
-    description: How many checks `doctor` ran.
+    description: How many checks `doctor` or `check` ran.
   checks_failed:
     type: number
     description: How many checks failed.
@@ -433,6 +433,33 @@ properties:
   failed_count:
     type: number
     description: How many of those cases did not hold.
+  check_verdict:
+    type: string
+    values: [passed, failed, unverified]
+    description: What a run of `check` came to; never a check's name or what it found.
+  checks_unverified:
+    type: number
+    description: How many of those checks could not be verified.
+  checks_accepted:
+    type: number
+    description: How many of those checks `--accept` let through; never which.
+  baseline_source:
+    type: string
+    values: [none, commit, folder]
+    description: What `check` compared the configuration with; never the commit or the folder.
+  is_revert_checked:
+    type: boolean
+    description: Whether `check` also checked the way back to the baseline.
+  walked_login:
+    type: string
+    values: [calls, app]
+    description: Which login `check` walked, the sign-in calls or an app's own pages; never the app or a page.
+  is_throwaway_server:
+    type: boolean
+    description: Whether `check` ran on a server it started for the run; never an address.
+  is_listed:
+    type: boolean
+    description: Whether `check` only listed its checks, without running any; never a check.
   is_secret:
     type: boolean
     description: Whether a variable is secret; never its name or value.
@@ -596,6 +623,7 @@ components:
       deploy: [resources, origin_count, stage, changed_configuration_types]
       doctor: [runtime, checks_total, checks_failed, checks_warn, failed_checks]
       policy:test: [policy_source, case_count, failed_count]
+      check: [check_verdict, checks_total, checks_failed, checks_unverified, checks_accepted, baseline_source, is_revert_checked, walked_login, is_throwaway_server, is_listed]
       start: [runtime]
       variable:get: [is_secret]
       variable:list: [variable_count]
@@ -631,13 +659,12 @@ components:
       signup_completed:
         status: emitted
         trigger: >-
-          The sign-in widget finished a flow whose last step before the end
-          created the user (the platform flow's `on_success: create_user`), on
-          `/signup`, `/login` or the CLI's `/claim`; `page` names which, so a
-          claim is a sign-up that started in the CLI. Only the cloud build
-          sends it, from the browser like the page views, with the source the
-          page's address carries (root ADR 084 §3). Its 8 properties are Web
-          Analytics Plus's limit.
+          The sign-in widget signed a person in whose last step created the
+          user, on `/signup`, `/login` or the CLI's `/claim`; `page` names
+          which, so a claim is a sign-up that started in the CLI. Only the
+          cloud build sends it, from the browser like the page views, with the
+          source the page's address carries (root ADR 084 §3). Its 8 properties
+          are Web Analytics Plus's limit.
         destinations: [vercel]
         properties: [page, utm_source, utm_medium, utm_campaign, referrer_host]
       invitation_created:

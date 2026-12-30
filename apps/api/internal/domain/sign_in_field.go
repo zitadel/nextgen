@@ -75,6 +75,7 @@ type SignInFieldType string
 const (
 	SignInFieldTypeText     SignInFieldType = "text"
 	SignInFieldTypeEmail    SignInFieldType = "email"
+	SignInFieldTypeNumber   SignInFieldType = "number"
 	SignInFieldTypeURL      SignInFieldType = "url"
 	SignInFieldTypeDate     SignInFieldType = "date"
 	SignInFieldTypeDateTime SignInFieldType = "date_time"
@@ -132,7 +133,7 @@ func walkUserProperty(root SchemaReader, path string) (SchemaReader, bool, error
 
 // fieldTypeOf maps a property's `enum`, `format` and JSON `type` keywords to an
 // input kind. A closed `enum` surfaces as `select`, `type: boolean` as
-// `checkbox`.
+// `checkbox`, `type: integer` as `number`.
 func fieldTypeOf(prop SchemaReader) (SignInFieldType, error) {
 	jsonType, err := prop.JSONType()
 	if err != nil {
@@ -158,8 +159,11 @@ func fieldTypeOf(prop SchemaReader) (SignInFieldType, error) {
 	case "date-time":
 		return SignInFieldTypeDateTime, nil
 	}
-	if jsonType == "boolean" {
+	switch jsonType {
+	case "boolean":
 		return SignInFieldTypeCheckbox, nil
+	case "integer", "number":
+		return SignInFieldTypeNumber, nil
 	}
 	return SignInFieldTypeText, nil
 }

@@ -13,9 +13,13 @@ import { scratchDir } from "@tests/fixtures/scratch";
  * exits at once (the child is detached from it, or the launcher would wait for
  * it), which leaves the server running with nothing to answer for the pid the CLI
  * recorded, as when a launcher is killed. `logging` is the server, writing
- * {@link LOGGED_LINES} to its log as it starts.
+ * {@link LOGGED_LINES} to its log as it starts. `dying` is a server that says
+ * {@link DYING_WORDS} and exits before it listens.
  */
-export type ServerShape = "plain" | "orphaned" | "logging";
+export type ServerShape = "plain" | "orphaned" | "logging" | "dying";
+
+/** What the `dying` server logs as the reason it does not start. */
+export const DYING_WORDS = "no database";
 
 /** What the `logging` server logs, in the real one's format: a sign-in provider it could not reach, and a failed request. */
 export const LOGGED_LINES = {
@@ -30,6 +34,11 @@ export const LOGGED_LINES = {
 
 /** The `logging` server's first statement: it writes {@link LOGGED_LINES} to its log. */
 const WRITE_LOGGED_LINES = `process.stderr.write(${JSON.stringify(`${Object.values(LOGGED_LINES).join("\n")}\n`)});
+`;
+
+/** The `dying` server, after its `#!` line. */
+const DYING_SERVER = `console.error(${JSON.stringify(DYING_WORDS)});
+process.exit(1);
 `;
 
 /** The stand-in server, after its `#!` line. */
@@ -48,17 +57,26 @@ process.on("SIGINT", () => server.close(() => process.exit(0)));
  * Its directory is removed when the test ends.
  *
  * @param shape - How the stand-in behaves.
+ * @param pidLog - The file it appends its process id to: a `daemon` fixture's `pidLog()`, for a
+ *   server the code under test starts in a folder of its own, where no record can be read to end
+ *   it with the test. It is written into the stand-in, since such a server gets none of the test's
+ *   variables.
  * @returns The path of the executable to start.
  */
-export async function aFakeServerBinary(shape: ServerShape): Promise<string> {
+export async function aFakeServerBinary(shape: ServerShape, pidLog?: string): Promise<string> {
   const dir = await scratchDir("zitadel-fake-server-");
   // The run that made this server, so a later run can tell it from one left behind.
   await writeFile(join(dir, "owner"), String(process.pid));
   const server = join(dir, "nextgen");
-  await writeFile(
-    server,
-    `#!/usr/bin/env node\n${shape === "logging" ? WRITE_LOGGED_LINES : ""}${PLAIN_SERVER}`,
-  );
+  const report =
+    pidLog === undefined
+      ? ""
+      : `require("node:fs").appendFileSync(${JSON.stringify(pidLog)}, String(process.pid) + "\\n");\n`;
+  const body =
+    shape === "dying"
+      ? DYING_SERVER
+      : `${report}${shape === "logging" ? WRITE_LOGGED_LINES : ""}${PLAIN_SERVER}`;
+  await writeFile(server, `#!/usr/bin/env node\n${body}`);
   await chmod(server, 0o755);
   if (shape !== "orphaned") {
     return server;
