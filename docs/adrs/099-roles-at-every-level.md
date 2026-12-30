@@ -185,7 +185,7 @@ this record. The three here decide what a person may do in Zitadel. Those on a
 customer project's team decide what a person may do in the customer's app, live
 in another store, and give nothing in Zitadel. An app may also share a single
 thing with everyone in a team (`team#member`). Being in a team still gives
-nothing by itself.
+nothing in Zitadel, and in the app only what the app shares with that team.
 
 ### 6. Order of work
 

@@ -112,10 +112,10 @@
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
 >
-> **Amended 2026-12-30, Proposed** (§5, §6, §7, §11, Non-goals): in a customer
-> project, an access token for a first-party client carries the person's team
-> and their roles there, as `team_id` and `roles`, and lives for five minutes
-> at most
+> **Amended 2026-12-30, Proposed** (§5, §6, §7, §11, Non-goals, and what ends no
+> grant): in a customer project, an access token for a first-party client
+> carries the person's team and their roles there, as `team_id` and `roles`,
+> and then lives for five minutes at most
 > ([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 >
 > **Amended 2026-12-22** (§2, §7, §10, §11):
@@ -369,8 +369,9 @@ are in the release (§3), and the flow it opens seals that deployment.
 
 - The OpenID Connect scopes `openid`, `profile`, `email`, `address`, `phone`
   and `offline_access` are built in. So is `team:<id>`, with which a
-  first-party client names the person's team. It is no choice on the consent
-  step (Amended 2026-12-30, Proposed,
+  first-party client of a customer project names the person's team. The consent
+  step does not offer it, a consent does not remember it, and it is never a
+  reason to show the step again (Amended 2026-12-30, Proposed,
   [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 - A **protected API** is a config inside its application's document (§3), an
   entry of its `apis`, not a file of its own. It names the API's identifier
@@ -433,8 +434,8 @@ Rules and the hook cannot set reserved claims (`iss`, `sub`, `aud`, `exp`,
 in an access token, from the person's team and their roles there. No rule is
 needed for them. A property's `x-claim` cannot name a reserved claim either: a
 person may fill in that property themselves, and an API trusts `roles`. An
-access token with roles lives for five minutes at most, whatever lifetime its
-API or its application names
+access token that carries `team_id` lives for five minutes at most, whatever
+lifetime its API or its application names
 ([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 ### 7. Tokens
@@ -847,8 +848,8 @@ protocol spans the server, the SDK proxy and the widget.
 ## Non-goals
 
 - SAML and SCIM.
-- Single permissions in tokens, and organizations inside a project. Roles come
-  later (§11).
+- Single permissions in tokens, and organizations inside a project. Roles are
+  in §6 and come later (§11).
 - Agent identity beyond token exchange (#375).
 - OpenID certification, though the conformance suite runs in an e2e lane
   ([Recommended sequence](#recommended-sequence)), and the FAPI profiles.

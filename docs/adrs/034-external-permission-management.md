@@ -17,6 +17,7 @@
 > [ADR 037](037-token-lifecycle.md),
 > [ADR 060](060-session-team-lifecycle-join.md),
 > [ADR 068](068-project-is-the-data-boundary.md),
+> [ADR 081](081-customer-hosted-login-and-oidc-provider.md),
 > [ADR 102](102-team-connections.md),
 > [ADR 103](103-sign-in-calls-for-an-app-drawn-login.md)
 
@@ -182,9 +183,15 @@ type list
   ([ADR 068](068-project-is-the-data-boundary.md)). OpenFGA keeps every
   version under an ID, and takes the newest when a call names none. With that,
   a preview would change production's answers. So our server always names one:
-  for a token, the version of the deployment that issues it, and for every
-  other call that of the newest primary deployment. A preview's backend can
-  name its own.
+  the version of the deployment that serves the call (ADR 036). For a token
+  that is the deployment that issues it, and for a call from a browser the one
+  of the request's origin. A call without an origin, from a backend or over
+  AuthZEN, gets the newest primary deployment.
+- **A backend can name another version** by its ID, as
+  `authorization_model_id`. A preview's backend tests its own file that way.
+  A project with a second primary origin, for example for staging (ADR 081
+  §10), needs it in production too. Otherwise a deploy to staging changes what
+  production's backend is answered.
 - OpenFGA's own parser reads the file. A deploy refuses what OpenFGA refuses,
   and also:
 
@@ -193,7 +200,7 @@ type list
 | `member` on `team` as anything but `[user]` | Only Zitadel says who is in a team. |
 | Everyone (`user:*`) on `team` | People who are not in the team would have the role. |
 | A role on `team` for a type `identity` of the app's own | An AuthZEN question may use that word for a person (§1). The check in §3 looks for `user`, so such a role would count for a person who is not in the team. |
-| A rule that says "but not" and then a role on a team, also through another name | Leaving the team removes the role, and would lift the block. A block list belongs on a type of the app's own. |
+| A rule that says "but not" and then a role on a team, directly or through another name that stands for it | Leaving the team removes the role, and would lift the block. A block list belongs on a type of the app's own. |
 
 ### 6. Roles in the access token
 
@@ -209,12 +216,13 @@ type list
   given it directly.
 - **`roles` also lists the roles that a role includes,** so an app compares
   one name. The server asks the engine about each role, so the token says what
-  AuthZEN would answer. A role under a condition that needs a value from the
-  app is left out. If the engine gives no answer, there is no token.
+  AuthZEN answers for the same version of the file. A role under a condition
+  that needs a value from the app is left out. If the engine fails, the token
+  request fails.
 - **`roles` means nothing without `team_id`.** The person can choose the team.
   Somebody who is viewer at Globex and admin of a team of their own can get a
-  token that says admin. So an API first compares `team_id` with the team that
-  the list belongs to, and only then reads `roles`.
+  token that says admin, for their own team. So an API first compares `team_id`
+  with the team that the list belongs to, and only then reads `roles`.
 - **These roles give nothing in Zitadel.** They share their names with
   ADR 099's roles, which belong to the platform's teams and live in another
   store. A mistake in a permissions file makes nobody an admin of the project.
@@ -227,9 +235,12 @@ type list
 
 - **One team per token.** The app names it with the scope `team:<id>`. Without
   that scope it is the person's only team, or the one they pick on a step after
-  sign-in. A person without a team gets neither claim.
-- The scope is not a choice on the consent step, and a refresh cannot drop it.
-  The token's `scope` names the team also when the person picked it.
+  sign-in. Somebody in the team without a role gets `team_id` and an empty
+  `roles`. Somebody without a team gets neither claim.
+- A third-party client's request has no team. It shows no such step.
+- The scope is not a choice on the consent step and never a reason to show it,
+  and a refresh cannot drop it. The token's `scope` names the team also when
+  the person picked it.
 - **The team belongs to the authorization request, not to the session,** which
   still carries no team (ADR 060). The code and a refresh grant keep it.
   Another team is another request, which needs no new sign-in. An app without
@@ -240,19 +251,21 @@ type list
 |---|---|
 | names two teams | `invalid_scope` |
 | names a team the person is not an active member of, or one that does not exist | `access_denied` |
-| needs the choice of a team but may show no page (`prompt=none`) | `interaction_required` |
-| names a team and comes from a third-party client (open question 1) | `invalid_scope` |
+| needs the choice of a team but may show no page (`prompt=none`) | `interaction_required`, beside ADR 081's `login_required` and `consent_required` |
+| names a team, and comes from a third-party client (open question 1) or goes to the platform's issuer | `invalid_scope` |
 
 **How long it counts**
 
 - **A token is not taken back.** A role that was taken away, and a team that
-  the person has left, still count until the token expires. So a token with
-  roles lives for five minutes at most, also when its API or its application
-  sets a longer lifetime (ADR 082 §3, §5). An app that cannot wait asks
-  instead (§1).
-- **A refresh reads the roles again** and never changes the team. While the
-  person is not an active member of it, the refresh is refused with
-  `invalid_grant`. The grant stays, and works again if they come back.
+  the person has left, still count until the token expires. So a token that
+  names a team lives for five minutes at most, also when its API or its
+  application sets a longer lifetime (ADR 082 §3, §5). An app that cannot wait
+  asks instead (§1).
+- **The roles are read whenever a token is issued,** at the code and at every
+  refresh. A refresh never changes the team, and a grant without a team stays
+  without one. While the person is not an active member of the team, a refresh
+  is refused with `invalid_grant`. The grant stays, and works again if they
+  come back.
 
 **Who gets the claims**
 
@@ -262,12 +275,12 @@ type list
   token that a client gets for itself carries neither claim.
 - **Only the server sets them.** Claim rules, the claims hook and a user
   property's `x-claim` cannot, also in a project without teams (ADR 082 §6).
-- **An app on our own SDKs has no such token.** Its session token is opaque
-  and checked at our server (ADR 037). It reads the roles where it reads the
-  person's teams: `listMyTeams` and `listUserTeams` name the role on each of
-  the platform's teams today, and will name the `roles` on each team of a
-  customer project. They are current at every read. A third-party client does
-  not see them there either.
+- **An app that signs people in with our SDKs holds no access token.** It has a
+  session token, which is opaque and checked at our server (ADR 037). It reads
+  the roles where it reads the person's teams: `listMyTeams` and
+  `listUserTeams` name the role on each of the platform's teams today and, from
+  step 2 (§9), the `roles` on each team of a customer project. They are current
+  at every read. A third-party client does not see them there either.
 - An app without teams defines a type of its own, for example `type app` with a
   `moderator`, and asks.
 
@@ -279,7 +292,7 @@ engine is not asked for them, and its tables hold none of them.
 
 ### 8. We follow OpenFGA's releases
 
-- Eight of its releases in 2026 fixed a wrong answer, not counting its
+- At least eight of its releases in 2026 fixed a wrong answer, not counting its
   experimental parts. Three of the faults were in its caches, one was in
   `streamed-list-objects` and one in its storage for MySQL. The other three
   would have been ours too: 1.11.3, 1.14.0 and 1.20.0. Such a fix ships like a
@@ -308,8 +321,9 @@ engine is not asked for them, and its tables hold none of them.
 - "Is she an admin of the team in this token?" needs no call.
 - A gateway or an MCP server that speaks AuthZEN can ask Zitadel directly.
 - When a person leaves a team, their roles there and the team's shares end in
-  the same transaction, without the app doing anything. Only a token that is
-  already out still counts, until it expires (§6).
+  the same transaction, without the app doing anything. Two things stay: a
+  token that is already out, until it expires (§6), and a share given to that
+  person by name (see the risks).
 
 ### Negative / Risks
 
@@ -325,6 +339,9 @@ engine is not asked for them, and its tables hold none of them.
   app takes such a share back itself.
 - Every token for a person in a team asks the engine about each role, so a
   slow engine slows down sign-ins too.
+- An app whose users are in several teams has to name the team, or those users
+  pick one at every new request. An app that never looks at roles gains nothing
+  from that step. Step 2 (§9) decides whether an application can turn it off.
 - Each instance opens more database connections, and the server's binary grows
   from 85 to 93 MB.
 
