@@ -15,9 +15,7 @@ import (
 // the purpose (applyOutcomeFlip in the flow engine). Under login, only an SSO
 // collision or a passkey registration raises user_already_exists, so a typed
 // sign-in never takes it. The engine never raises user_not_found under
-// register (dispatchChallenges). sso_authenticated also changes register to
-// login, but the register walk follows it: a user the provider's sign-in just
-// created can still add a passkey behind it.
+// register (dispatchChallenges).
 //
 // entered are the outcomes that change the other purpose to this one. The
 // engine changes the purpose whether or not the flow has an entry step for

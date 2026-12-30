@@ -696,6 +696,7 @@ func (r *Runtime) redirectToSSOProvider(pc *processCtx, slug string, ssoReturn d
 	// Leaving for the provider abandons any pending ceremony; without this
 	// the stale challenge re-attaches on the next render (the mismatch
 	// cleanup in [takeInputs] never runs on this path).
+	pc.state.DropProvisionalUser()
 	pc.state.ClearPendingChallenge()
 	out, err := r.ssoRedirects.Issue(pc.ctx, IssueSSORedirectInput{
 		ProjectID:      pc.state.ProjectID,

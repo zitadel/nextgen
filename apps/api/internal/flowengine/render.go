@@ -143,7 +143,12 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 			TextKey: step.Name + ".action." + domain.FlowBackActionName,
 		})
 	}
-	applyAutocomplete(resolved.Fields, state.CurrentPurpose)
+	autocompletePurpose := state.CurrentPurpose
+	if state.verifiesPassword() {
+		// The password the user has, also on a sign-up.
+		autocompletePurpose = domain.FlowDefinitionPurposeLogin
+	}
+	applyAutocomplete(resolved.Fields, autocompletePurpose)
 	// A step that offers providers reaches users who have no password, and the
 	// text cannot depend on the user without revealing how the account signs in.
 	// It gets its own key; a client without that key falls back to the plain one.

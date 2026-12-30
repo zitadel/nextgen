@@ -31,6 +31,7 @@ func (backHandler) process(r *Runtime, pc *processCtx) (StepResult, error) {
 	pc.state.PopBackStack()
 	pc.state.CurrentStep = prev.StepName
 	pc.state.CurrentPurpose = prev.Purpose
+	provisional := pc.state.PendingChallenge != nil && pc.state.PendingChallenge.Provisional
 	pc.state.ClearPendingChallenge()
 	// The trip the engine sent the user on belongs to the step they left: a
 	// return after this is handled as one of a trip the user chose.
@@ -49,6 +50,7 @@ func (backHandler) process(r *Runtime, pc *processCtx) (StepResult, error) {
 	// attempt without a user factor on it; keeping the resolved user would
 	// also bind the next passkey ceremony to whoever the abandoned leg
 	// resolved.
+	hadUser := pc.state.CollectedData.UserID != ""
 	collectsIdentifier := slices.ContainsFunc(resolved.Fields, func(f domain.FlowField) bool {
 		return f.Challenge == domain.FlowFieldChallengeIdentifier
 	})
@@ -62,6 +64,16 @@ func (backHandler) process(r *Runtime, pc *processCtx) (StepResult, error) {
 		// flow resolves next. A password field always renders empty, so
 		// clearing it costs the user nothing.
 		delete(pc.state.CollectedData.AuthMethods, domain.AuthMethodPassword)
+	} else if provisional {
+		// The ceremony that would have created this user is gone.
+		pc.state.CollectedData.UserID = ""
+	}
+	// The fields resolved while the flow still had the user: without one, a
+	// sign-up's password is chosen again.
+	if hadUser && pc.state.CollectedData.UserID == "" {
+		if err := r.applyPasswordPolicy(pc.ctx, pc.state, prevStep, resolved.Fields); err != nil {
+			return StepResult{}, err
+		}
 	}
 
 	// Prefill and build after the drop, so the step reflects the state the

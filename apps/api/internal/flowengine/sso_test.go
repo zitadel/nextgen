@@ -869,9 +869,9 @@ func ssoPasswordWorld(t *testing.T) (*flowTestWorld, *domain.FlowDefinition, *fl
 	return w, def, state
 }
 
-// A provider sign-in that authenticates a user on a sign-up continues as a
-// sign-in, so the password step after it checks the password of that user,
-// linked before or just created. A created user has no password, which the
+// The password step after a provider sign-in checks the password of the user
+// the provider signed in, linked before or just created, and a sign-up stays
+// a sign-up to the end. A created user has no password, which the
 // attempt service answers as a rejected proof, like a wrong one.
 func TestFlowStateMachine_Process_SSOAuthenticatedPasswordStepVerifies(t *testing.T) {
 	t.Parallel()
@@ -906,11 +906,11 @@ func TestFlowStateMachine_Process_SSOAuthenticatedPasswordStepVerifies(t *testin
 			password, err := w.sm.Render(t.Context(), served(def), state)
 			require.NoError(t, err)
 			require.Equal(t, "sso-password", password.Step.Name)
-			assert.Equal(t, domain.FlowDefinitionPurposeLogin, password.Step.Purpose)
-			assert.Equal(t, tt.purpose, password.State.Purpose, "the purpose the flow was started for stays")
+			assert.Equal(t, tt.purpose, password.Step.Purpose)
 			assert.Nil(t, password.Step.Notice)
 			require.Len(t, password.Step.Fields, 1)
 			assert.Equal(t, domain.AutocompleteCurrentPassword, password.Step.Fields[0].Autocomplete)
+			assert.Zero(t, passwordMaxLength(t, password.Step), "the policy bounds a chosen password only")
 			if tt.wantBack {
 				assert.Equal(t, []flowengine.BackEntry{{StepName: "credentials", Purpose: tt.purpose}}, password.State.BackStack)
 			} else {
@@ -939,14 +939,114 @@ func TestFlowStateMachine_Process_SSOAuthenticatedPasswordStepVerifies(t *testin
 				return
 			}
 			assert.Equal(t, "done", result.Step.Name)
+			assert.Equal(t, tt.purpose, result.Step.Purpose)
 			assert.Equal(t, "handoff-1", result.HandoffToken)
 		})
 	}
 }
 
-// Back from the password step is signing up again, and the user the provider
-// signed in goes with the attempt that carries them.
-func TestFlowStateMachine_Process_BackAfterSSOAuthenticatedRestoresRegister(t *testing.T) {
+// passwordMaxLength is the length limit step's password field carries, zero
+// for none.
+func passwordMaxLength(t *testing.T, step *flowengine.Step) int {
+	t.Helper()
+	for _, f := range step.Fields {
+		if f.Challenge == domain.FlowFieldChallengePassword {
+			if f.Validation == nil {
+				return 0
+			}
+			return f.Validation.MaxLength
+		}
+	}
+	require.Fail(t, "the step has no password field")
+	return 0
+}
+
+// The collection step created the user, so the password step after it checks
+// that user's password instead of accepting any.
+func TestFlowStateMachine_Process_SSOCollectionPasswordStepVerifies(t *testing.T) {
+	t.Parallel()
+	w, def, state := submittableCollectionStepWorld(t)
+	def.Steps[len(def.Steps)-1].Transitions[flowengine.ActionSubmit] = domain.FlowStepTransition{Target: "sso-password"}
+	def.Steps = append(def.Steps, domain.FlowDefinitionStep{
+		Name:        "sso-password",
+		Fields:      []domain.Field{"x-auth-methods#password"},
+		Actions:     []domain.FlowStepAction{{Name: flowengine.ActionSubmit, Kind: domain.FlowActionKindSubmit, Primary: true}},
+		Transitions: map[string]domain.FlowStepTransition{flowengine.ActionSubmit: {Target: "done"}},
+	})
+	w.expectCollected(unlinkedParked(completeClaims()), nil).AnyTimes()
+	w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).AnyTimes()
+	w.ssoIdentities.EXPECT().CreateLinked(gomock.Any(), gomock.Any()).Return("user-1", nil)
+	w.authAttemptService.EXPECT().
+		SubmitPassword(gomock.Any(), flowengine.SubmitPasswordInput{ProjectID: testProjectID, AttemptID: "att-1", Plain: "correct-horse-battery-staple"}).
+		Return(domain.ErrAuthAttemptProofRejected(nil))
+
+	password, err := w.sm.Process(t.Context(), served(def), state, collectionSubmit(func(map[string]any) {}))
+	require.NoError(t, err)
+	require.Equal(t, "sso-password", password.Step.Name)
+	assert.Equal(t, domain.FlowDefinitionPurposeRegister, password.Step.Purpose)
+	assert.Equal(t, domain.AutocompleteCurrentPassword, password.Step.Fields[0].Autocomplete)
+
+	result, err := w.sm.Process(t.Context(), served(def), password.State, flowengine.SubmitInput{
+		Action: flowengine.ActionSubmit,
+		Fields: map[string]any{"x-auth-methods#password": "correct-horse-battery-staple"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "sso-password", result.Step.Name)
+	require.NotNil(t, result.Step.Error)
+	assert.Equal(t, flowengine.StepErrorInvalidCredentials, *result.Step.Error)
+	assert.Empty(t, result.HandoffToken)
+}
+
+// Leaving a provisional passkey registration drops the user it would have
+// created, so the password step after it asks for a new password.
+func TestFlowStateMachine_Process_AbandonedProvisionalUserHasNoPassword(t *testing.T) {
+	t.Parallel()
+	for _, action := range []string{"use-password", domain.FlowBackActionName, domain.FlowActionSSO} {
+		t.Run(action, func(t *testing.T) {
+			t.Parallel()
+			w, def, state := ssoPasswordWorld(t)
+			def.Steps = append(def.Steps, domain.FlowDefinitionStep{
+				Name:         "enroll",
+				SSOProviders: []string{"google", "github"},
+				Actions: []domain.FlowStepAction{
+					{Name: flowengine.ActionPasskeyRegister, Kind: domain.FlowActionKindPasskeyRegister},
+					{Name: "use-password", Kind: domain.FlowActionKindNavigate},
+				},
+				Transitions: map[string]domain.FlowStepTransition{
+					flowengine.ActionPasskeyRegister:           {Target: "done"},
+					"use-password":                             {Target: "sso-password"},
+					domain.FlowImplicitOutcomeSSOAuthenticated: {Target: "done"},
+				},
+			})
+			state.CurrentStep = "enroll"
+			state.BackStack = []flowengine.BackEntry{{StepName: "sso-password", Purpose: domain.FlowDefinitionPurposeRegister}}
+			state.CollectedData.UserID = "user_new"
+			state.PendingChallenge = &flowengine.PendingChallenge{ID: "reg-1", Method: flowengine.ChallengeMethodPasskeyRegister, Options: []byte(`{}`), Provisional: true}
+			in := flowengine.SubmitInput{Action: action}
+			if action == domain.FlowActionSSO {
+				w.ssoRedirects.EXPECT().Issue(gomock.Any(), gomock.Any()).Return(flowengine.SSORedirectOutput{RedirectURL: "https://idp.example.com"}, nil)
+				in.SSOProvider = &flowengine.SSOProviderRef{ID: "google"}
+				in.SSOReturn = &domain.FlowSSOReturn{}
+			}
+
+			result, err := w.sm.Process(t.Context(), served(def), state, in)
+			require.NoError(t, err)
+			assert.Empty(t, result.State.CollectedData.UserID)
+			assert.Nil(t, result.State.PendingChallenge)
+			if action == domain.FlowActionSSO {
+				return
+			}
+			require.Equal(t, "sso-password", result.Step.Name)
+			assert.Equal(t, domain.AutocompleteNewPassword, result.Step.Fields[0].Autocomplete)
+			assert.NotZero(t, passwordMaxLength(t, result.Step))
+		})
+	}
+}
+
+// Back from the password step is signing up again: the user the provider
+// signed in goes with the attempt that carries them, and the password is one
+// to choose.
+func TestFlowStateMachine_Process_BackAfterSSOAuthenticatedChoosesPassword(t *testing.T) {
 	t.Parallel()
 	w, def, state := ssoPasswordWorld(t)
 	w.expectParked(linkedParked(), nil)
@@ -955,10 +1055,12 @@ func TestFlowStateMachine_Process_BackAfterSSOAuthenticatedRestoresRegister(t *t
 
 	password, err := w.sm.Render(t.Context(), served(def), state)
 	require.NoError(t, err)
+	require.Equal(t, domain.AutocompleteCurrentPassword, password.Step.Fields[0].Autocomplete)
 	back, err := w.sm.Process(t.Context(), served(def), password.State, flowengine.SubmitInput{Action: domain.FlowBackActionName})
 	require.NoError(t, err)
 	assert.Equal(t, "credentials", back.Step.Name)
 	assert.Equal(t, domain.FlowDefinitionPurposeRegister, back.Step.Purpose)
+	assert.NotZero(t, passwordMaxLength(t, back.Step))
 	assert.Empty(t, back.State.CollectedData.UserID)
 	assert.Equal(t, "att-2", back.State.AuthAttemptID)
 }

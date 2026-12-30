@@ -174,9 +174,7 @@ func (r *Runtime) verifyChallenge(pc *processCtx, resolved, fields domain.FlowRe
 		// retry mints a fresh challenge. A provisional ceremony's user does
 		// not exist: the flow drops it, so the retry is provisional again
 		// and is not taken for a user whose password the step checks.
-		if state.PendingChallenge != nil && state.PendingChallenge.Provisional {
-			state.CollectedData.UserID = ""
-		}
+		state.DropProvisionalUser()
 		state.ClearPendingChallenge()
 		return r.renderStepError(pc, resolved, domain.FlowStepFailed(declared.invalidError, err))
 	}

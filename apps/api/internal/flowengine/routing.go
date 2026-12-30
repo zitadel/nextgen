@@ -49,7 +49,7 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 	before := *pc.state
 	// Snapshot purpose before the flip so back can restore it.
 	prevPurpose := pc.state.CurrentPurpose
-	applyOutcomeFlip(pc.state, outcome, nextStep)
+	applyOutcomeFlip(pc.state, outcome)
 	// A declared transition purpose wins over the implicit outcome flip.
 	// Only CurrentPurpose moves; the pinned Purpose stays for telemetry/ACR.
 	// Unlike the implicit flips (which continue an in-flight resolution,
@@ -114,6 +114,9 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 				if err := r.dropResolvedUser(pc, "unmet authentication requirements"); err != nil {
 					return StepResult{}, err
 				}
+				if err := r.applyPasswordPolicy(pc.ctx, pc.state, pc.currentStep, resolved.Fields); err != nil {
+					return StepResult{}, err
+				}
 			}
 			return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorUnmetAuthenticationRequirements, nil))
 		}
@@ -137,6 +140,9 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		}
 		// The password goes with the identity, as on back.
 		delete(pc.state.CollectedData.AuthMethods, domain.AuthMethodPassword)
+		if err := r.applyPasswordPolicy(pc.ctx, pc.state, nextStep, nextResolved.Fields); err != nil {
+			return StepResult{}, err
+		}
 	}
 	if err := r.prefillStep(pc.ctx, pc.state, nextStep, &nextResolved); err != nil {
 		return StepResult{}, err
@@ -236,28 +242,24 @@ func identifierFieldsOnly(resolved domain.FlowResolvedFields, values map[string]
 
 // applyOutcomeFlip flips CurrentPurpose on resolution outcomes:
 // login + user_not_found → register; login + sso_user_not_found → register;
-// register + user_already_exists → login, typed or SSO;
-// register + sso_authenticated → login, unless next is terminal: a flow that
-// ends there still reports the sign-up it was. Recovery never flips.
-func applyOutcomeFlip(state *State, outcome string, next *domain.FlowDefinitionStep) {
+// register + user_already_exists → login, typed or SSO. Recovery never flips.
+// sso_authenticated does not flip: a client tells a sign-up from a sign-in by
+// the purpose, and [State.verifiesPassword] covers a password step after it.
+func applyOutcomeFlip(state *State, outcome string) {
 	switch {
 	case state.CurrentPurpose == domain.FlowDefinitionPurposeLogin &&
 		(outcome == domain.FlowImplicitOutcomeUserNotFound || outcome == domain.FlowImplicitOutcomeSSOUserNotFound):
 		state.CurrentPurpose = domain.FlowDefinitionPurposeRegister
 	case state.CurrentPurpose == domain.FlowDefinitionPurposeRegister && outcome == domain.FlowImplicitOutcomeUserAlreadyExists:
 		state.CurrentPurpose = domain.FlowDefinitionPurposeLogin
-	case state.CurrentPurpose == domain.FlowDefinitionPurposeRegister &&
-		outcome == domain.FlowImplicitOutcomeSSOAuthenticated && next.Complete == nil:
-		// The user exists now, linked before or just created, so a password
-		// step that follows verifies their password.
-		state.CurrentPurpose = domain.FlowDefinitionPurposeLogin
 	}
 }
 
 // dispatchChallenges submits field-shaped challenges in
-// [challengeDispatchOrder]. CurrentPurpose decides verify-vs-skip. What
-// reaches it is what the action submitted, so a leg that consumes a subset
-// (see [identifierFieldsOnly]) dispatches a subset.
+// [challengeDispatchOrder]. CurrentPurpose decides verify-vs-skip, for a
+// password with the flow's user ([State.verifiesPassword]). What reaches it is
+// what the action submitted, so a leg that consumes a subset (see
+// [identifierFieldsOnly]) dispatches a subset.
 func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolvedFields) (dispatchResult, error) {
 	ctx, state, fields := pc.ctx, pc.state, pc.in.Fields
 	for _, challenge := range challengeDispatchOrder {
@@ -297,7 +299,7 @@ func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolve
 				return dispatchResult{Outcome: domain.FlowImplicitOutcomeUserAlreadyExists}, nil
 			}
 		case domain.FlowFieldChallengePassword:
-			if state.CurrentPurpose != domain.FlowDefinitionPurposeLogin {
+			if !state.verifiesPassword() {
 				continue
 			}
 			failure, err := r.verifySignInPassword(pc, value)

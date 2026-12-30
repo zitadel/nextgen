@@ -58,6 +58,7 @@ func (r *Runtime) takeInputs(pc *processCtx, inputs stepInputs) (domain.FlowReso
 	pending := pc.state.PendingChallenge
 	if pending != nil && pc.in.ChallengeResponse == nil &&
 		(inputs.challengeMethod == "" || pending.Method != inputs.challengeMethod) {
+		pc.state.DropProvisionalUser()
 		pc.state.ClearPendingChallenge()
 	}
 	return resolved, nil, nil
