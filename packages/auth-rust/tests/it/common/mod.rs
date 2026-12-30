@@ -8,7 +8,6 @@ use testcontainers::runners::AsyncRunner;
 use testcontainers::{ContainerAsync, GenericImage, ImageExt};
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
-use zitadel_auth::port::ZitadelHttpClient;
 
 const IMAGE: &str = "ghcr.io/zitadel/mock-oauth2-server";
 const TAG: &str = "8.1.0-zitadel.5";
@@ -64,14 +63,6 @@ impl Server {
     /// The application with web login.
     pub fn auth(&self) -> ZitadelAuth {
         ZitadelAuth::builder(self.config()).build().unwrap()
-    }
-
-    /// The application with another transport.
-    pub fn auth_with_transport(&self, transport: impl ZitadelHttpClient + 'static) -> ZitadelAuth {
-        ZitadelAuth::builder(self.config())
-            .http_client(transport)
-            .build()
-            .unwrap()
     }
 
     fn config(&self) -> ZitadelAuthConfig {
