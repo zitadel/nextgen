@@ -164,6 +164,29 @@ func TestHostedLoginGrantsLiveAsLongAsTheDomain(t *testing.T) {
 	requireInvalidGrant(t, resp, body)
 }
 
+// A deleted project's rows wait for the purge. Its hostnames do not: they stop
+// serving with the delete, and the next project can have them.
+func TestHostedLoginEndsWithTheProject(t *testing.T) {
+	t.Parallel()
+	hosted, domains := newHostedLogin(t)
+	projects := harness.EnsureProjectService(t)
+	project, err := projects.Create(t.Context(), helpers.ProjectName(), nil, false, nil)
+	require.NoError(t, err)
+	next, err := projects.Create(t.Context(), helpers.ProjectName(), nil, false, nil)
+	require.NoError(t, err)
+	hostname := newHostname()
+	verifyHostname(t, domains, project.ID, hostname)
+	require.Equal(t, http.StatusOK, onHostname(hosted, hostname, http.MethodGet, "/login", "").StatusCode)
+
+	require.NoError(t, projects.Delete(t.Context(), project.ID))
+
+	assert.Equal(t, http.StatusNotFound, onHostname(hosted, hostname, http.MethodGet, "/login", "").StatusCode)
+	_, err = domains.Add(t.Context(), project.ID, newHostname())
+	require.ErrorIs(t, err, domain.ErrProjectNotFound())
+	verifyHostname(t, domains, next.ID, hostname)
+	assert.Equal(t, http.StatusOK, onHostname(hosted, hostname, http.MethodGet, "/login", "").StatusCode)
+}
+
 // newHostedLogin is the test server behind the router of hosted logins, with
 // the domains it serves, which need no DNS record.
 func newHostedLogin(t *testing.T) (http.Handler, service.ProjectDomainService) {

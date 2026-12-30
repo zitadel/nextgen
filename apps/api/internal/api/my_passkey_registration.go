@@ -89,14 +89,21 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Co
 // ownPasskeyOrigin is the origin a ceremony on the user's own account runs
 // on: the Origin header, which a browser sends on every POST. It is held to the
 // project's origins as a flow's is, and the caller never names it in the body,
-// so an attestation made elsewhere does not verify. The project is the one
-// admitOrigin read, nil where it read none.
+// so an attestation made elsewhere does not verify. The project comes with it,
+// nil where unit tests wire no runtime.
 func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header url.URL) (*domain.Project, url.URL, error) {
 	if header.Hostname() == "" {
 		return nil, url.URL{}, domain.ErrRequestInvalid().WithMessage("The Origin header must have a host.")
 	}
-	project, err := h.admitOrigin(ctx, projectID, header.String())
+	// Unwired in unit tests only, as for resolveRuntime.
+	if h.runtime == nil {
+		return nil, header, nil
+	}
+	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
 	if err != nil {
+		return nil, url.URL{}, domain.ErrInternal(err)
+	}
+	if err := h.admitOrigin(ctx, project, header.String()); err != nil {
 		return nil, url.URL{}, err
 	}
 	return project, header, nil

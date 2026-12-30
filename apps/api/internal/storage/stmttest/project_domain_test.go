@@ -108,9 +108,11 @@ func TestProjectDomainStatements_VerifiedHostnameHasOneProject(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, verified, "a removed domain frees its hostname")
 
-		// So does a deleted project.
-		_, err = d.stmts.DeleteProjectByID(t.Context(), secondProject)
-		require.NoError(t, err)
+		// So does a deleted project, which keeps none of its domains.
+		pending := createProjectDomain(t, d.stmts, secondProject, uniqueHostname(t))
+		require.NoError(t, d.stmts.DeleteDomainsOfProject(t.Context(), secondProject))
+		_, err = d.stmts.GetProjectDomain(t.Context(), secondProject, pending.ID)
+		assertNoRow(t, err)
 		third := createProjectDomain(t, d.stmts, firstProject, hostname)
 		_, verified, err = d.stmts.VerifyProjectDomain(t.Context(), firstProject, third.ID, now)
 		require.NoError(t, err)

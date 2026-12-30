@@ -2243,6 +2243,31 @@ export class ScaffoldedApp {
     return this.run(["policy", "test", "--non-interactive", ...args]);
   }
 
+  /** Runs `zitadel check` with `args`, on the server every run is given. */
+  checkLogin(args: string[] = []): Promise<CliResult> {
+    return this.run(["check", ...args]);
+  }
+
+  /**
+   * Runs `zitadel check` with no server named, so the run starts one of its
+   * own, from a stand-in for the server binary.
+   *
+   * @param shape - How the stand-in behaves.
+   * @param started - A `daemon` fixture's `pidLog()`, which ends the stand-in
+   *   with the test should the run leave it running.
+   * @param args - What else the run is given.
+   * @returns The finished run.
+   */
+  async checkLoginOnItsOwnServer(
+    shape: ServerShape,
+    started: string,
+    args: string[] = [],
+  ): Promise<CliResult> {
+    return this.runWithoutServer(["check", ...args], {
+      ZITADEL_SERVER_BINARY: await aFakeServerBinary(shape, started),
+    });
+  }
+
   /** Removes the committed password policy file, as the developer owning it would. */
   removePasswordPolicy(): Promise<void> {
     return this.deleteProjectFile(this.policyFile(PASSWORD_POLICY));

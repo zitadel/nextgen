@@ -234,7 +234,7 @@ tracked below.
 |----------------------|--------------|------------|---------------|--------------------|
 | `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]`, `link_target` (when the request sent `link_target`: its URL) |
 | `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default), `passkey_domain` (when it changed; empty when cleared), `link_target` (when the request sent `link_target`: its URL; empty when it was removed) |
-| `DeleteProjectByID` (when a row was deleted) | `project.deleted` | `entity` | `project` | _(empty)_ |
+| `MarkProjectDeleted` (when a project was marked; the background purge of its rows writes no event) | `project.deleted` | `entity` | `project` | _(empty)_ |
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |
 | `CreateProjectDomain` | `domain.added` | `entity` | `domain` | `hostname` |
@@ -317,6 +317,7 @@ tracked below.
 | RoleAssignmentService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `role_assignment.created` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | RoleAssignmentService revoke (`RevokeAuthzAssignment`) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | `DeleteUserByID` revoking the user's assignments (`RevokeAuthzAssignmentsByPrincipal`; one event per assignment, on its own project) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| `deleteProject` revoking the roles that the project's users and teams hold on other projects (`RevokeAuthzAssignment`; one event per assignment, on its own project) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | `deleteTeamMembership` revoking the user's assignments limited to the team (`RevokeAuthzAssignment`; one event per assignment) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | Startup reconcile of the platform admins configuration (`CreateAuthzAssignment` / `RevokeAuthzAssignment` on the platform admin relation, [ADR 075](../../adrs/075-platform-operators.md)); actor type `system` | `role_assignment.created`, `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | PlatformAdminService create and delete (`POST /platform/admins`, `DELETE /platform/admins/{user_id}`, [ADR 098](../../adrs/098-root-account-and-platform-admins.md) §3), on the platform project, on the platform admin authorization path with the acting person as actor | `role_assignment.created`, `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |

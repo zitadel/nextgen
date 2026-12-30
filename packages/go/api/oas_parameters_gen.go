@@ -429,6 +429,13 @@ type DeletePlatformVariableParams struct {
 	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
+// DeleteProjectParams is parameters of deleteProject operation.
+type DeleteProjectParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // DeleteRoleAssignmentParams is parameters of deleteRoleAssignment operation.
 type DeleteRoleAssignmentParams struct {
 	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`

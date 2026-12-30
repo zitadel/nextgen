@@ -93,6 +93,7 @@ type claimStatements interface {
 	CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error
 	GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error)
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
+	LockProject(ctx context.Context, id string) error
 	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
 	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
 	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
@@ -299,6 +300,14 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 	var result *ClaimCompleteResult
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		var stmts claimStatements = tx.Statements()
+		// Waits out a delete of the project, which ends every role on it: an
+		// owning team written after that would outlive the delete.
+		if err := stmts.LockProject(ctx, projectID); err != nil {
+			if isNoRowFound(err) {
+				return domain.ErrClaimChallengeNotFound()
+			}
+			return err
+		}
 		challenge, err := stmts.GetChallengeByID(ctx, projectID, challengeIDHash)
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -313,11 +322,11 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		// with the owning team rather than 410 (matching the OpenAPI contract
 		// and the api-mock).
 		//
-		// Two different pending challenges racing on one project cannot
-		// double-write the grant: authz_assignments_one_owning_team keeps at
-		// most one active owning-team row per project (ADR 054 §2), so the
-		// losing insert conflicts and Complete's caller-side handler below
-		// turns it into the same 409.
+		// Two completes racing on one project take turns on the lock above, so
+		// the second one ends here. authz_assignments_one_owning_team keeps at
+		// most one active owning-team row per project (ADR 054 §2) whoever
+		// writes it, and Complete's caller-side handler below turns that
+		// conflict into the same 409.
 		project, grant, err := claimedProjectState(ctx, stmts, projectID)
 		if err != nil {
 			return err

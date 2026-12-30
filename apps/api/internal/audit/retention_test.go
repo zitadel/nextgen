@@ -14,7 +14,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// noSinkCursors is a purger's side without an export: no cursor to delete.
+type noSinkCursors struct{}
+
+func (noSinkCursors) DeleteOrphanedEventSinkCursors(context.Context) error { return nil }
+
 type fakePurger struct {
+	noSinkCursors
 	mu    sync.Mutex
 	calls []time.Time
 	n     int64
@@ -52,8 +58,10 @@ func TestRetentionJob_RunOnce(t *testing.T) {
 // and fails its failAt-th call.
 type batchPurger struct {
 	stored int64
-	failAt int
-	before []time.Time
+	// cursorsAfter holds, per deletion of orphaned cursors, the batches before it.
+	cursorsAfter []int
+	failAt       int
+	before       []time.Time
 }
 
 func (p *batchPurger) DeleteEventsOlderThan(_ context.Context, createdBefore time.Time, limit int) (int64, error) {
@@ -64,6 +72,25 @@ func (p *batchPurger) DeleteEventsOlderThan(_ context.Context, createdBefore tim
 	n := min(p.stored, int64(limit))
 	p.stored -= n
 	return n, nil
+}
+
+func (p *batchPurger) DeleteOrphanedEventSinkCursors(context.Context) error {
+	p.cursorsAfter = append(p.cursorsAfter, len(p.before))
+	return nil
+}
+
+// A cursor is orphaned once its project's last event is gone, so the cursors
+// go after the events, and stay when the events could not all be deleted.
+func TestRetentionJob_DeletesOrphanedCursorsAfterTheEvents(t *testing.T) {
+	p := &batchPurger{stored: retentionBatchSize + 5}
+	_, err := NewRetentionJob(p, RetentionConfig{}).deleteExpired(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []int{2}, p.cursorsAfter)
+
+	p = &batchPurger{stored: retentionBatchSize + 5, failAt: 2}
+	_, err = NewRetentionJob(p, RetentionConfig{}).deleteExpired(t.Context())
+	require.Error(t, err)
+	assert.Empty(t, p.cursorsAfter)
 }
 
 func TestRetentionJob_DeletesInBatches(t *testing.T) {
@@ -110,6 +137,7 @@ func TestRetentionJob_CloseCancelsInFlightRun(t *testing.T) {
 }
 
 type blockingPurger struct {
+	noSinkCursors
 	started chan struct{}
 }
 
@@ -267,7 +295,10 @@ func TestRetentionJob_TriggerAnswersAFailedPurgeWith500(t *testing.T) {
 
 // slowPurger takes its time, as a purge with a backlog does, unless its
 // context ends first.
-type slowPurger struct{ took time.Duration }
+type slowPurger struct {
+	noSinkCursors
+	took time.Duration
+}
 
 func (p slowPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time, _ int) (int64, error) {
 	select {
@@ -303,6 +334,7 @@ func TestRetentionJob_TriggerOutlastsTheServerTimeouts(t *testing.T) {
 
 // countingPurger counts its calls and blocks each until its context ends.
 type countingPurger struct {
+	noSinkCursors
 	mu      sync.Mutex
 	calls   int
 	started chan struct{}

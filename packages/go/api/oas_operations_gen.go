@@ -62,6 +62,7 @@ const (
 	DeletePlatformUserOperation                      OperationName = "DeletePlatformUser"
 	DeletePlatformUserPasskeyOperation               OperationName = "DeletePlatformUserPasskey"
 	DeletePlatformVariableOperation                  OperationName = "DeletePlatformVariable"
+	DeleteProjectOperation                           OperationName = "DeleteProject"
 	DeleteRoleAssignmentOperation                    OperationName = "DeleteRoleAssignment"
 	DeleteTeamMembershipOperation                    OperationName = "DeleteTeamMembership"
 	DeleteUserOperation                              OperationName = "DeleteUser"

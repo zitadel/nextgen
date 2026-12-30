@@ -22,7 +22,8 @@ const (
 	listProjectDomainsStmt  = `SELECT ` + projectDomainColumns + ` FROM zitadel_nextgen.project_domains`
 	verifyProjectDomainStmt = `UPDATE zitadel_nextgen.project_domains SET verified_at = $3` +
 		` WHERE project_id = $1 AND id = $2 AND verified_at IS NULL RETURNING ` + projectDomainColumns
-	deleteProjectDomainStmt = `DELETE FROM zitadel_nextgen.project_domains WHERE project_id = $1 AND id = $2 RETURNING ` + projectDomainColumns
+	deleteDomainsOfProjectStmt = `DELETE FROM zitadel_nextgen.project_domains WHERE project_id = $1`
+	deleteProjectDomainStmt    = `DELETE FROM zitadel_nextgen.project_domains WHERE project_id = $1 AND id = $2 RETURNING ` + projectDomainColumns
 )
 
 type projectDomainStatements struct{ statement }
@@ -105,6 +106,12 @@ func (s projectDomainStatements) VerifyProjectDomain(ctx context.Context, projec
 // DeleteProjectDomain implements [service.ProjectDomainStatements].
 func (s projectDomainStatements) DeleteProjectDomain(ctx context.Context, projectID, id string) (*domain.ProjectDomain, error) {
 	return s.one(ctx, deleteProjectDomainStmt, projectID, id)
+}
+
+// DeleteDomainsOfProject implements [service.ProjectDomainStatements].
+func (s projectDomainStatements) DeleteDomainsOfProject(ctx context.Context, projectID string) error {
+	_, err := s.client.Exec(ctx, deleteDomainsOfProjectStmt, projectID)
+	return wrapError(err)
 }
 
 func (s projectDomainStatements) one(ctx context.Context, stmt string, args ...any) (*domain.ProjectDomain, error) {

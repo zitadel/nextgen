@@ -112,7 +112,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 		` WHERE c.project_id = ? AND c.lookup_hash = ? AND c.type = ? AND c.last_challenged_at IS NOT NULL`
 
 	consumeSSOStateStmt = `UPDATE checks SET challenge_payload = NULL, last_challenged_at = NULL, factor_payload = NULL` +
-		` WHERE project_id = ? AND lookup_hash = ? AND type = ? AND last_challenged_at IS NOT NULL`
+		` WHERE project_id = ? AND lookup_hash = ? AND type = ? AND last_challenged_at IS NOT NULL` +
+		` AND EXISTS (SELECT 1 FROM projects p WHERE p.id = checks.project_id AND p.deleted_at IS NULL)`
 
 	setSSOCallbackResultStmt = `UPDATE checks SET factor_payload = ?` +
 		` WHERE project_id = ? AND lookup_hash = ? AND type = ? AND last_challenged_at IS NULL` +

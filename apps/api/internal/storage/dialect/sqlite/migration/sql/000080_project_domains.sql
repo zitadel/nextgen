@@ -1,5 +1,5 @@
 -- +goose Up
--- See the postgres peer (000090_project_domains.sql).
+-- See the postgres peer (000093_project_domains.sql).
 -- +goose StatementBegin
 CREATE TABLE project_domains (
     project_id TEXT NOT NULL

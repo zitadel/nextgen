@@ -812,6 +812,68 @@ func TestEventStatements_SinkCursor(t *testing.T) {
 	})
 }
 
+// A deleted project's events and cursor outlive it, so each sink gets the rest
+// of them, project.deleted last, and the cursor goes with the last event.
+func TestEventStatements_DeletedProjectStillShips(t *testing.T) {
+	// The purge deletes the events of every project.
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		projectID, _ := uniqueEventIDs(t)
+		ensureEventProject(t, d.stmts, projectID)
+		newSink := func(name string) string {
+			sink := &domain.EventSink{
+				Type: domain.EventSinkTypeWebhook, Scope: domain.EventSinkScopeDeployment,
+				URL: "https://example.invalid/" + name + uniqueSuffix(t), Enabled: true,
+			}
+			require.NoError(t, d.stmts.EnsureEventSink(t.Context(), sink))
+			return sink.ID
+		}
+		started, fresh := newSink("started-"), newSink("fresh-")
+		shipped := func(sinkID string, ev *domain.Event) {
+			require.NoError(t, d.stmts.UpsertEventSinkCursor(t.Context(), &domain.EventSinkCursor{
+				SinkID: sinkID, ProjectID: projectID, LastCreatedAt: ev.CreatedAt, LastEventID: ev.ID,
+			}))
+		}
+		toShip := func(sinkID string) []string {
+			ids, err := d.stmts.ListDeletedProjectIDsToShip(t.Context(), sinkID)
+			require.NoError(t, err)
+			return ids
+		}
+
+		first := sampleEvent(projectID, "")
+		require.NoError(t, d.stmts.InsertEvent(t.Context(), first))
+		shipped(started, first)
+		assert.NotContains(t, toShip(fresh), projectID, "a live project is not a deleted one")
+
+		_, err := d.stmts.MarkProjectDeleted(t.Context(), projectID)
+		require.NoError(t, err)
+		last := sampleEvent(projectID, "")
+		last.EventType = domain.EventTypeProjectDeleted
+		require.NoError(t, d.stmts.InsertEvent(t.Context(), last))
+
+		assert.Contains(t, toShip(started), projectID, "it ships before its purge")
+		_, err = d.stmts.DeleteProjectByID(t.Context(), projectID)
+		require.NoError(t, err)
+		assert.Contains(t, toShip(started), projectID)
+		assert.Contains(t, toShip(fresh), projectID)
+
+		shipped(started, last)
+		assert.NotContains(t, toShip(started), projectID, "the sink has every event")
+		assert.Contains(t, toShip(fresh), projectID, "each sink has its own cursor")
+
+		require.NoError(t, d.stmts.DeleteOrphanedEventSinkCursors(t.Context()))
+		cursor, err := d.stmts.GetEventSinkCursor(t.Context(), started, projectID)
+		require.NoError(t, err)
+		require.NotNil(t, cursor, "without it the retained events would ship again")
+
+		_, err = d.stmts.DeleteEventsOlderThan(t.Context(), time.Now().UTC().Add(time.Hour), 1_000_000)
+		require.NoError(t, err)
+		require.NoError(t, d.stmts.DeleteOrphanedEventSinkCursors(t.Context()))
+		cursor, err = d.stmts.GetEventSinkCursor(t.Context(), started, projectID)
+		require.NoError(t, err)
+		assert.Nil(t, cursor)
+	})
+}
+
 // eventWriter writes ev in one transaction step and returns the ids of every
 // event it wrote.
 type eventWriter func(ctx context.Context, stmts service.EventStatements, ev *domain.Event) ([]string, error)

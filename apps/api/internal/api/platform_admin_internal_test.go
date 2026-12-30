@@ -113,6 +113,19 @@ func TestCheckProjectAccess_PlatformAdmin(t *testing.T) {
 		assert.JSONEq(t, `{"authorization":{"path":"platform_admin","actor_home_project_id":"proj_platform"}}`, string(ev.Metadata))
 	})
 
+	t.Run("a deleted project is not found, and its events stay readable", func(t *testing.T) {
+		t.Parallel()
+		stmts := stubAuthzStmts{allowCheck: new(false), foothold: new(false), operator: true, deleted: []string{"proj_deleted"}}
+		ctx := request(t, operatorScope)
+
+		assertDomainCode(t, requireProjectAccess(ctx, stmts, "proj_deleted", projectAccess, opRead), domain.ErrProjectNotFound().Code)
+		assertDomainCode(t, requireProjectAccess(ctx, stmts, "proj_deleted", projectAccess, opDelete), domain.ErrProjectNotFound().Code)
+		_, _, err := requireProjectListAccess(ctx, stmts, "proj_deleted", userAccess, domain.ResourceKindUser)
+		assertDomainCode(t, err, userAccess.readMiss().Code)
+		_, err = checkEventsAccess(ctx, stmts, "proj_deleted")
+		require.NoError(t, err)
+	})
+
 	t.Run("the mark reaches events without the request middleware's slot", func(t *testing.T) {
 		t.Parallel()
 		stmts := stubAuthzStmts{allowCheck: new(false), foothold: new(false), operator: true}

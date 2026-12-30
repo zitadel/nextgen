@@ -65,7 +65,7 @@ const (
 		` ORDER BY deployed_at DESC, id DESC LIMIT 1` +
 		` ) d ON d.project_id = p.id` +
 		` LEFT JOIN releases r ON r.project_id = d.project_id AND r.id = d.release_id` +
-		` WHERE p.id = ?1`
+		` WHERE p.id = ?1 AND p.deleted_at IS NULL`
 )
 
 var (

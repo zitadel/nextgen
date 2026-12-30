@@ -77,7 +77,9 @@ must not take a hostname off the login.
   do not own.
 - The first project that proves the hostname gets it. The database holds at
   most one verified row per hostname. Every other project is answered
-  `409 dom.taken` until the owner removes it.
+  `409 dom.taken` until the owner removes it. Deleting the project
+  removes its domains in the same request, so the hostname is free at once
+  and does not wait for the purge of the project's other rows.
 - A project has at most 10 domains.
 
 This is unlike an origin (ADR 036), which two projects may both list: an

@@ -16,6 +16,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // maxClientIDLength is the maxLength of client_id in application.json.
@@ -68,6 +69,17 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	projectID, platform, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled)
 	if err != nil {
 		return nil, refused(err)
+	}
+	// A deleted project's clients, codes and refresh tokens stay stored until
+	// its purge. The platform project is never deleted.
+	if !platform {
+		_, err := s.projects.Get(ctx, projectID, service.ProjectQueryOptions{})
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil, refused(domain.ErrProjectNotFound())
+		}
+		if err != nil {
+			return nil, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+		}
 	}
 	if r.Data.ClientAssertion != "" || r.Data.ClientAssertionType != "" {
 		return nil, op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client assertions are not supported"), http.StatusUnauthorized)

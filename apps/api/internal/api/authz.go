@@ -114,6 +114,9 @@ type resourceAccess struct {
 	// A team's own roles open the team (ADR 099 §1), beside the roles on the
 	// project the team lives in.
 	orObject *objectRelations
+	// outlivesProject marks what stays readable to a platform admin once its
+	// project is deleted.
+	outlivesProject bool
 }
 
 // objectRelations are the relations a resource with relations of its own is
@@ -329,9 +332,10 @@ var domainAccess = resourceAccess{
 // project-scoped (no RSI kind); credential ceiling is project.write like other
 // management resources until #420 mints a fine-grained events relation.
 var eventsAccess = resourceAccess{
-	readMiss:  domain.ErrEventNotFound,
-	writeMiss: domain.ErrEventNotFound,
-	denied:    domain.ErrEventPermissionDenied,
+	readMiss:        domain.ErrEventNotFound,
+	writeMiss:       domain.ErrEventNotFound,
+	denied:          domain.ErrEventPermissionDenied,
+	outlivesProject: true,
 }
 
 // roleAssignmentAccess gates create/get/query/revoke. Role assignments are not in resource_scope_index;
@@ -744,6 +748,16 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 		}
 	}
 	if path == resolver.PathPlatformAdmin {
+		// Every other path is a role on the project, which its deletion ended.
+		if !res.outlivesProject {
+			deleted, err := stmts.IsProjectDeleted(ctx, projectID)
+			if err != nil {
+				return resolver.DecisionUnspecified, domain.ErrInternal(err).WithMessage("authz permission check failed")
+			}
+			if deleted {
+				return resolver.DecisionNotFound, nil
+			}
+		}
 		markPlatformAdmin(ctx, scope)
 	}
 	// A caller answered NotFound is not told that the project exists, so the

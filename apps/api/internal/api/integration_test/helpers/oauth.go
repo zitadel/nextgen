@@ -44,6 +44,7 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			PublicBase:      publicBase,
 			PlatformEnabled: true,
 			Admission:       oauth.NewProjectAdmission(h.ensureProjectService(t), []string{ConsoleOrigin}),
+			Projects:        h.ensureProjectService(t),
 			Settings:        oauth.NewReleaseSettings(h.EnsureRuntimeResolver(t), h.EnsureOAuthSettingsService(t)),
 			Clients:         h.EnsureClientDirectory(t),
 			ClientDocuments: h.EnsureClientDirectory(t),
