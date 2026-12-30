@@ -1,23 +1,31 @@
-# The OpenTofu root in deploy/cloud/base (the hosted cloud's basics on
-# Google Cloud). Pull requests only validate, with no credentials. Main
-# plans with a read-only identity. Applying is a manual run on main, in the
-# `infra` environment, of the plan that same run made. Planning and applying
-# are off until the repository variable GOOGLE_CLOUD is `on`
-# (deploy/cloud/base/README.md, "Turning it on").
+# The hosted cloud's OpenTofu on Google Cloud: deploy/cloud/base, and
+# deploy/cloud/environment for staging and for production, each with a state
+# of its own. Pull requests only validate and test, with no credentials.
+# Main plans with a read-only identity. Applying is a manual run on main, in
+# the `infra` environment, for one of the three: it applies the plan that
+# same run made. Planning and applying are off until the repository variable
+# GOOGLE_CLOUD is `on` (deploy/cloud/base/README.md, "Turning it on").
 name: infra
 
 on:
   pull_request:
     paths:
       - deploy/cloud/base/**
+      - deploy/cloud/environment/**
       - .github/workflows/infra.yml
   push:
     branches: [main]
     paths:
       - deploy/cloud/base/**
+      - deploy/cloud/environment/**
       - .github/workflows/infra.yml
   workflow_dispatch:
     inputs:
+      root:
+        description: What to plan
+        type: choice
+        options: [base, staging, production]
+        default: base
       apply:
         description: Apply the plan this run makes
         type: boolean
@@ -31,7 +39,6 @@ concurrency:
 
 env:
   TOFU_VERSION: 1.13.11
-  WORKDIR: deploy/cloud/base
   # Not secret: Google checks the token, not these names.
   WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
   TF_PLAN_SA: tf-plan@zitadel-cloud-infra.iam.gserviceaccount.com
@@ -52,16 +59,29 @@ jobs:
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
-      - working-directory: ${{ env.WORKDIR }}
-        run: |
-          tofu fmt -check -recursive
-          tofu init -backend=false -input=false
-          tofu validate
+      - run: |
+          tofu fmt -check -recursive deploy/cloud
+          for root in base environment; do
+            tofu -chdir="deploy/cloud/$root" init -backend=false -input=false
+            tofu -chdir="deploy/cloud/$root" validate
+          done
+          # Staging and production, against a stand-in for Google.
+          tofu -chdir=deploy/cloud/environment test
 
   plan:
     if: vars.GOOGLE_CLOUD == 'on' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # A push plans production once it exists.
+        root: ${{ fromJSON(inputs.root && format('["{0}"]', inputs.root) || vars.CLOUD_PRODUCTION == 'on' && '["base", "staging", "production"]' || '["base", "staging"]') }}
+    env:
+      WORKDIR: deploy/cloud/${{ matrix.root == 'base' && 'base' || 'environment' }}
+      # Names the state and the values (deploy/cloud/environment); base has
+      # no such variable.
+      TF_VAR_env: ${{ matrix.root }}
     permissions:
       contents: read
       id-token: write
@@ -88,7 +108,7 @@ jobs:
         working-directory: ${{ env.WORKDIR }}
         run: |
           {
-            echo "## OpenTofu plan"
+            echo "## OpenTofu plan: $TF_VAR_env"
             echo
             risky="$(jq -r '.resource_changes[] | select(.change.actions | index("delete")) | "- **\(.change.actions | join("/"))** `\(.address)`"' plan.json)"
             if [ -n "$risky" ]; then
@@ -108,7 +128,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
-          name: tfplan
+          name: tfplan-${{ matrix.root }}
           path: ${{ env.WORKDIR }}/tfplan
           retention-days: 1
 
@@ -119,6 +139,9 @@ jobs:
     # A first apply of an environment creates its Cloud SQL instance.
     timeout-minutes: 60
     environment: infra
+    env:
+      WORKDIR: deploy/cloud/${{ inputs.root == 'base' && 'base' || 'environment' }}
+      TF_VAR_env: ${{ inputs.root }}
     permissions:
       contents: read
       id-token: write
@@ -136,7 +159,7 @@ jobs:
           tofu_wrapper: false
       - uses: actions/download-artifact@v8
         with:
-          name: tfplan
+          name: tfplan-${{ inputs.root }}
           path: ${{ env.WORKDIR }}
       - name: Apply the reviewed plan
         working-directory: ${{ env.WORKDIR }}

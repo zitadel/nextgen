@@ -8,6 +8,25 @@ resource "google_service_account" "gh_preview_deploy" {
   depends_on = [google_project_service.infra]
 }
 
+# What it may do in staging is staging's own to say
+# (deploy/cloud/environment/project.tf), and likewise in production.
+resource "google_service_account" "gh_staging_deploy" {
+  project      = local.infra.id
+  account_id   = "gh-staging-deploy"
+  display_name = "GitHub: build main and deploy staging"
+
+  depends_on = [google_project_service.infra]
+}
+
+# Builds nothing: it rolls images main's build pushed (release.tf).
+resource "google_service_account" "gh_production_deploy" {
+  project      = local.infra.id
+  account_id   = "gh-production-deploy"
+  display_name = "GitHub: deploy production"
+
+  depends_on = [google_project_service.infra]
+}
+
 resource "google_service_account" "tf_plan" {
   project      = local.infra.id
   account_id   = "tf-plan"
@@ -32,6 +51,20 @@ resource "google_service_account_iam_member" "gh_preview_deploy_wif" {
   member             = "${local.wif_pool}/attribute.repository_id/${local.github_repository_id}"
 }
 
+# cloud-staging.yml on main only.
+resource "google_service_account_iam_member" "gh_staging_deploy_wif" {
+  service_account_id = google_service_account.gh_staging_deploy.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "${local.wif_pool}/attribute.deploy/staging"
+}
+
+# cloud-production.yml on main, inside the production environment only.
+resource "google_service_account_iam_member" "gh_production_deploy_wif" {
+  service_account_id = google_service_account.gh_production_deploy.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "${local.wif_pool}/attribute.deploy/production"
+}
+
 # infra.yml on main only.
 resource "google_service_account_iam_member" "tf_plan_wif" {
   service_account_id = google_service_account.tf_plan.name
@@ -46,10 +79,12 @@ resource "google_service_account_iam_member" "tf_apply_wif" {
   member             = "${local.wif_pool}/attribute.infra/apply"
 }
 
-# tf-plan reads, never writes. Viewer does not read secret values.
+# tf-plan reads, never writes. Viewer does not read secret values. Neither
+# tf-plan nor tf-apply reaches production until someone grants it by hand
+# (deploy/cloud/environment/README.md): this root never touches that project.
 resource "google_project_iam_member" "tf_plan" {
   for_each = {
-    for pair in setproduct([local.infra.id, local.preview.id, local.staging.id, local.production.id], ["roles/viewer", "roles/iam.securityReviewer"]) :
+    for pair in setproduct([local.infra.id, local.preview.id, local.staging], ["roles/viewer", "roles/iam.securityReviewer"]) :
     "${pair[0]}/${pair[1]}" => { project = pair[0], role = pair[1] }
   }
 
@@ -66,11 +101,9 @@ resource "google_storage_bucket_iam_member" "tf_plan_state" {
 
 # An identity that manages access can grant itself anything, so tf-apply is
 # Owner on purpose. The guard is who can use it: infra.yml, on main, in the
-# infra environment. It cannot grant itself a project it has no role on:
-# production's binding was made once by hand before its first apply
-# (README.md), and is kept here so the state knows it.
+# infra environment.
 resource "google_project_iam_member" "tf_apply" {
-  for_each = toset([local.infra.id, local.preview.id, local.staging.id, local.production.id])
+  for_each = toset([local.infra.id, local.preview.id, local.staging])
 
   project = each.value
   role    = "roles/owner"

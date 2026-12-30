@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Fills an environment's secrets (preview.tf, staging.tf, production.tf) in
-# Secret Manager.
+# Fills an environment's secrets (preview.tf here, and staging's and
+# production's in deploy/cloud/environment/project.tf) in Secret Manager.
 # OpenTofu never sees the values, so the state holds none of them.
 #
 #   ADMIN_PASSWORD=... deploy/cloud/base/set-secrets.sh preview|staging|production [--email ADDR] [--only db|app|admin]
 #
 #   db     the `migrator` login on the environment's instance, with a new
-#          password, and its URL (preview-db-migrator-url, staging-db-url,
-#          production-db-url and production-db-migrator-url)
+#          password, and its URL (preview-db-migrator-url; <env>-db-url and
+#          <env>-db-migrator-url in staging and production)
 #   app    a new master key (<env>-master-key, <env>-master-key-id) and the
 #          root admin
 #   admin  the root admin's bootstrap document only (<env>-admin-user, a
@@ -44,8 +44,7 @@ usage() {
 # the instance's own.
 case "${1:-}" in
   preview) database=postgres db_secrets=(preview-db-migrator-url) ;;
-  staging) database=zitadel db_secrets=(staging-db-url) ;;
-  production) database=zitadel db_secrets=(production-db-url production-db-migrator-url) ;;
+  staging | production) database=zitadel db_secrets=("$1-db-url" "$1-db-migrator-url") ;;
   *) usage ;;
 esac
 environment="$1"

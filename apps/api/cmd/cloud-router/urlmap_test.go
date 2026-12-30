@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "rewrite deploy/cloud/base/routes.json")
+var update = flag.Bool("update", false, "rewrite deploy/cloud/environment/routes.json")
 
 // lbBackends is how staging and production run vercel.json's services: one
 // Cloud Run service each, with the console embedded in the server.
@@ -142,7 +142,7 @@ func TestURLMapMatchesTheCommittedRoutes(t *testing.T) {
 	}
 	got = append(got, '\n')
 	_, file, _, _ := runtime.Caller(0)
-	golden := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "deploy", "cloud", "base", "routes.json")
+	golden := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "deploy", "cloud", "environment", "routes.json")
 	if *update {
 		if err := os.WriteFile(golden, got, 0o644); err != nil {
 			t.Fatal(err)

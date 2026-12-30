@@ -26,7 +26,7 @@ spec:
         run.googleapis.com/cpu-throttling: "false"
         run.googleapis.com/startup-cpu-boost: "true"
     spec:
-      serviceAccountName: ${RUN_SA}
+      serviceAccountName: run-server@${PROJECT}.iam.gserviceaccount.com
       timeoutSeconds: 300
       containerConcurrency: 80
       containers:

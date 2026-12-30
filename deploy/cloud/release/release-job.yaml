@@ -24,7 +24,7 @@ spec:
       taskCount: 1
       template:
         spec:
-          serviceAccountName: ${RUN_SA}
+          serviceAccountName: run-release@${PROJECT}.iam.gserviceaccount.com
           # A failed migration is looked at, not retried. Index builds run
           # outside a transaction and can take a while on a large table.
           maxRetries: 0

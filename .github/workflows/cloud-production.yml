@@ -11,8 +11,8 @@
 #
 # Off until production exists: beside GOOGLE_CLOUD, which turns on every
 # workflow here that signs in to Google, the repository variable
-# CLOUD_PRODUCTION turns it on once deploy/cloud/base/production*.tf is applied and its
-# secrets are set (deploy/cloud/base/README.md, "Production").
+# CLOUD_PRODUCTION turns it on once production is applied and its secrets
+# are set (deploy/cloud/environment/README.md, "Production").
 # Merging the pull request that changes the file is the approval. The
 # `production` environment needs no required reviewer; it holds the rule
 # that only main deploys.

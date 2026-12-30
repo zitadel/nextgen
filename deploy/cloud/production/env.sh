@@ -1,7 +1,7 @@
 # Production's values for the release templates (deploy/cloud/release/).
 # Sourced by deploy/cloud/release/deploy.sh. The resources are
-# deploy/cloud/base/production*.tf; cloud-production.yml stays off until
-# the repository variable CLOUD_PRODUCTION is "on".
+# deploy/cloud/environment/; cloud-production.yml stays off until the
+# repository variable CLOUD_PRODUCTION is "on".
 ENV_NAME=production
 PROJECT=zitadel-cloud-production
 REGION=europe-west3
@@ -9,7 +9,6 @@ REGION=europe-west3
 # the environment at CHECK_ADDRESS instead (cloud-production.yml).
 URL=https://preview.zitadel.com
 SQL_INSTANCE=zitadel-cloud-production:europe-west3:production
-RUN_SA=production-run@zitadel-cloud-production.iam.gserviceaccount.com
 
 SERVER_MIN_INSTANCES=2
 SERVER_MAX_INSTANCES=10

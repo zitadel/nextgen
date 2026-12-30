@@ -75,6 +75,10 @@ dry production "$tmp/live.yaml" "$h2" | hashes >/dev/null
 grep -q 'key: "1"' "$tmp/out/server.yaml" || fail "production's server does not pin its secrets"
 grep -q 'production-db-migrator-url' "$tmp/out/release-job.yaml" || fail "the release job lacks the migrator's URL"
 ! grep -q 'db-migrator-url' "$tmp/out/server.yaml" || fail "the serving server holds the migrator's URL"
+for f in release-job server cloud-functions docs website; do
+  grep -q "serviceAccountName: run-${f%-job}@zitadel-cloud-production.iam.gserviceaccount.com" "$tmp/out/$f.yaml" ||
+    fail "$f does not run as its own identity (deploy/cloud/environment/project.tf)"
+done
 
 # Files deploy.sh refuses.
 refuse() { # name, release body [environment]

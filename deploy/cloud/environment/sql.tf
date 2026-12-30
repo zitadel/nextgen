@@ -1,8 +1,9 @@
-# Production's one database: staging's instance, with longer backups.
+# The environment's one database, shaped like the preview instance but with
+# backups: it keeps its data from deploy to deploy.
 
-resource "google_sql_database_instance" "production" {
-  project          = local.production.id
-  name             = "production"
+resource "google_sql_database_instance" "main" {
+  project          = local.project
+  name             = var.env
   region           = local.region
   database_version = "POSTGRES_18"
 
@@ -25,14 +26,14 @@ resource "google_sql_database_instance" "production" {
     connector_enforcement = "NOT_REQUIRED"
 
     user_labels = {
-      env = "production"
+      env = var.env
     }
 
     data_cache_config {
       data_cache_enabled = false
     }
 
-    # Session mode, as in staging: the migrations and the launcher hold
+    # Session mode, as in preview: the migrations and the launcher hold
     # session advisory locks.
     connection_pool_config {
       connection_pooling_enabled = true
@@ -51,15 +52,13 @@ resource "google_sql_database_instance" "production" {
       record_client_address           = false
     }
 
-    # A point in time up to 14 days back; daily backups for 30 days, which
-    # must outlast the log retention.
     backup_configuration {
       enabled                        = true
       point_in_time_recovery_enabled = true
       start_time                     = "02:00"
-      transaction_log_retention_days = 14
+      transaction_log_retention_days = local.env.recovery_days
       backup_retention_settings {
-        retained_backups = 30
+        retained_backups = local.env.backups
       }
     }
 
@@ -73,8 +72,7 @@ resource "google_sql_database_instance" "production" {
       value = "on"
     }
 
-    # Sunday 03:00 UTC on the stable track, as staging: previews meet an
-    # update first.
+    # Sunday 03:00 UTC on the stable track: previews meet an update first.
     maintenance_window {
       day          = 7
       hour         = 3
@@ -82,13 +80,13 @@ resource "google_sql_database_instance" "production" {
     }
   }
 
-  depends_on = [google_project_service.production, google_project_service.infra]
+  depends_on = [google_project_service.apis]
 }
 
-# The server's database. The `migrator` login is made by
-# set-secrets.sh production: a password here would sit in the state.
-resource "google_sql_database" "production" {
-  project  = local.production.id
-  instance = google_sql_database_instance.production.name
+# The server's database. The `migrator` login is made by set-secrets.sh
+# (deploy/cloud/base): a password here would sit in the state.
+resource "google_sql_database" "main" {
+  project  = local.project
+  instance = google_sql_database_instance.main.name
   name     = "zitadel"
 }

@@ -1,4 +1,4 @@
-# Staging of the hosted cloud on Google Cloud (deploy/cloud/base/staging*.tf):
+# Staging of the hosted cloud on Google Cloud (deploy/cloud/environment/):
 # production's shape at minimum size. Every push to main builds the images
 # once and deploys them to zitadel-cloud-staging, one Cloud Run service per
 # component, behind one global load balancer at https://staging.zitadel.io:
@@ -17,7 +17,7 @@
 # cloud-promote.yml promotes from.
 #
 # The load balancer's URL map routes as vercel.json says
-# (deploy/cloud/base/routes.json). No collector runs: the server
+# (deploy/cloud/environment/routes.json). No collector runs: the server
 # sends spans and metrics with its Google exporters, the Next.js apps send
 # spans over OTLP to the Telemetry API, and logs go to Cloud Logging through
 # stdout.
@@ -87,7 +87,7 @@ jobs:
 
       # Before the images are tagged, and so before any environment rolls
       # the build: each load balancer serves the hashed assets from its
-      # environment's bucket (deploy/cloud/base/staging-assets.tf), so a tab
+      # environment's bucket (deploy/cloud/environment/assets.tf), so a tab
       # of an older deploy still finds its chunks. Once production is on,
       # its bucket gets every build too, so a commit promoted later finds its
       # chunks there: promote a run that started after CLOUD_PRODUCTION was
