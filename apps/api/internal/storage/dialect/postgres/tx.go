@@ -23,6 +23,10 @@ func executeTransaction(ctx context.Context, begin beginner, callback func(ctx c
 		return err
 	}
 	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback(ctx)
+			panic(p)
+		}
 		if err != nil {
 			err = errors.Join(err, tx.Rollback(ctx))
 			return
