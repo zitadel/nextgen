@@ -1666,6 +1666,84 @@ func TestRunSeedLeavesALocalRunToItsStart(t *testing.T) {
 	assert.Empty(t, *locked)
 }
 
+// setCellEnv is the environment a service of the cells trial starts with: every
+// cell's variables, whichever cell it serves.
+func setCellEnv(t *testing.T, dataDir string) {
+	t.Helper()
+	setLauncherEnv(t, dataDir)
+	for _, key := range []string{"NEXTGEN_ROLE", "NEXTGEN_CELL_ID", "NEXTGEN_CELL_JURISDICTION", "NEXTGEN_CELL_PLATFORM_URL"} {
+		t.Setenv(key, "")
+		require.NoError(t, os.Unsetenv(key))
+	}
+	t.Setenv("VERCEL_ENV", "production")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", "main")
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "cells.example")
+	t.Setenv("CELL_EU1_NEXTGEN_ROLE", "platform")
+	t.Setenv("CELL_EU1_CLOUD_DATABASE_URL", "postgresql://eu1")
+	t.Setenv("CELL_US1_NEXTGEN_ROLE", "cell")
+	t.Setenv("CELL_US1_CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CELL_US1_CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+	t.Setenv("CELL_US1_NEXTGEN_CELL_PLATFORM_URL", "http://platform.internal")
+}
+
+func TestEnterCellKeepsOnlyTheCellsOwnVariables(t *testing.T) {
+	setCellEnv(t, t.TempDir())
+
+	require.NoError(t, enterCell("us1"))
+
+	assert.Equal(t, "us1", os.Getenv("NEXTGEN_CELL_ID"))
+	assert.Equal(t, "cell", os.Getenv("NEXTGEN_ROLE"))
+	assert.Equal(t, pooledURL, os.Getenv("CLOUD_DATABASE_URL"))
+	assert.Equal(t, "http://platform.internal", os.Getenv("NEXTGEN_CELL_PLATFORM_URL"))
+	for _, entry := range os.Environ() {
+		assert.False(t, strings.HasPrefix(entry, cellVarPrefix), "%s is left", entry)
+		assert.NotContains(t, entry, "postgresql://eu1", "another cell's login")
+	}
+}
+
+func TestEnterCellRefusesACellItHasNoVariablesOf(t *testing.T) {
+	setCellEnv(t, t.TempDir())
+	assert.ErrorContains(t, enterCell("US-1"), "not a cell id")
+	assert.ErrorContains(t, enterCell("jp1"), "no variable of the cell jp1")
+}
+
+func TestPrepareServerGivesACellNoPlatformSettings(t *testing.T) {
+	setCellEnv(t, t.TempDir())
+	require.NoError(t, enterCell("us1"))
+
+	_, err := prepareServer(nil)
+	require.NoError(t, err)
+
+	for _, key := range []string{"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT", "NEXTGEN_PLATFORM_ROOT_USER_ID"} {
+		_, set := os.LookupEnv(key)
+		assert.False(t, set, "the server refuses a cell with %s", key)
+	}
+	assert.Equal(t, "https://cells.example", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
+}
+
+func TestRunSeedSeedsNoCell(t *testing.T) {
+	locked := stubSeedLock(t)
+	executed := stubExecuteServer(t, nil)
+	setCellEnv(t, t.TempDir())
+	require.NoError(t, enterCell("us1"))
+
+	require.NoError(t, runSeed())
+	assert.Empty(t, *executed)
+	assert.Empty(t, *locked)
+}
+
+func TestPrepareMigrationMigratesACellWithoutItsRole(t *testing.T) {
+	setCellEnv(t, t.TempDir())
+	require.NoError(t, enterCell("us1"))
+
+	_, err := prepareMigration(nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, migratorURL, os.Getenv("NEXTGEN_DATABASE_POSTGRES"))
+	_, set := os.LookupEnv("NEXTGEN_ROLE")
+	assert.False(t, set, "a build has no platform URL, which the server requires of a cell")
+}
+
 func TestPrepareMigrationCreatesAndMigratesAPreviewDatabase(t *testing.T) {
 	calls := stubEnsureDatabase(t)
 	setLauncherEnv(t, "")

@@ -206,7 +206,7 @@ async function waitForResidency(id, seconds = 60) {
  * @param {{ email: string, password: string }} [login]
  * @param {{ url?: string, origin?: string }} [where]
  */
-async function signIn(login = readLogin(), { url: at = url, origin: from = origin } = {}) {
+export async function signIn(login = readLogin(), { url: at = url, origin: from = origin } = {}) {
   const call = (method, path, body, headers) => callAt(at, method, path, body, headers);
   const runtime = await call("GET", "/console/runtime.json");
   if (runtime.platform_project_id !== PLATFORM_PROJECT_ID || !runtime.publishable_key) {
