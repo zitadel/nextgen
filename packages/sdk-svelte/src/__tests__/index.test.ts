@@ -625,3 +625,19 @@ describeStandardAttributes<ForwardedAttributes, WidgetProps>({
   accepted: true,
   rejected: true,
 });
+
+describe("a title the page sets on the element itself", () => {
+  it.for(["login", "logout", "session"] as const)(
+    "survives a change of another attribute on the %s widget",
+    async (widget) => {
+      const { ref, update } = await mountWidget(widget, { class: "before" });
+      const element = ref()!;
+      element.setAttribute("title", "set by the page");
+
+      await update({ class: "after" });
+
+      await waitFor(() => expect(element.className).toBe("after"));
+      expect(element.getAttribute("title")).toBe("set by the page");
+    },
+  );
+});

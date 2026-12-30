@@ -47,8 +47,11 @@
   });
 
   // Svelte assigns `title` as a property, which turns a removed one into the text "null".
+  // The effect reads a derived value, so a change of another attribute does not run it and
+  // a title the page set on the element itself stays.
+  const title = $derived(attributes.title);
   $effect(() => {
-    if (el && attributes.title === undefined) {
+    if (el && title === undefined) {
       el.removeAttribute('title');
     }
   });
