@@ -19,6 +19,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zitadel/oidc/v3/pkg/oidc"
+
 	"github.com/zitadel/nextgen/api/client"
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/middleware"
@@ -101,8 +103,7 @@ func New(cfg Config, next http.Handler) http.Handler {
 	mux.Handle("GET "+scriptPath, own(h.script))
 	mux.Handle("/", own(api.OgenNotFound(nil)))
 
-	// The calls the components make, the external sign-in's way back, and the
-	// project's OAuth endpoints.
+	// The calls the components make and the external sign-in's way back.
 	project := client.PathPrefix + "/projects/{project}"
 	for _, pattern := range []string{
 		project + "/flows",
@@ -111,14 +112,20 @@ func New(cfg Config, next http.Handler) http.Handler {
 		project + "/sessions/exchange",
 		project + "/sessions/me",
 		project + "/sessions/me/csrf",
-		"/.well-known/oauth-authorization-server" + oauth.Prefix + "/{project}",
-		oauth.Prefix + "/{project}/{endpoint}",
 	} {
 		mux.HandleFunc(pattern, h.ofThisProject)
 	}
 	mux.Handle(api.IDPCallbackPattern, next)
 	mux.Handle(api.IDPCallbackUpstreamPattern, next)
 	mux.Handle(securityheaders.ReportPath, next)
+
+	// The project's authorization server. No other answers on the hostname, so
+	// the addresses there leave the project out and the issuer is the hostname
+	// itself.
+	mux.HandleFunc(oidc.AuthorizationServerMetadataEndpoint, h.passedOnTo(oidc.AuthorizationServerMetadataEndpoint+oauth.Prefix+"/", ""))
+	for _, endpoint := range oauth.EndpointPaths() {
+		mux.HandleFunc(oauth.Prefix+endpoint, h.passedOnTo(oauth.Prefix+"/", endpoint))
+	}
 
 	ownHosts := hostsOf(cfg.Origins)
 	hosted := securityheaders.Middleware(middleware.WithMuxRoute(mux, "/"))
@@ -197,6 +204,16 @@ func (h *handler) ofThisProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.next.ServeHTTP(w, r)
+}
+
+// passedOnTo passes a call on to where the server serves it for any project,
+// which is before, the project's ID and after.
+func (h *handler) passedOnTo(before, after string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.URL.Path = before + service.HostedDomainFromContext(r.Context()).ProjectID + after
+		r.URL.RawPath = ""
+		h.next.ServeHTTP(w, r)
+	}
 }
 
 func (h *handler) login(w http.ResponseWriter, r *http.Request) { h.page(w, r, "Sign in", false) }

@@ -1,7 +1,6 @@
 package oauth
 
 import (
-	"context"
 	"net/http"
 	"net/url"
 	"time"
@@ -49,11 +48,6 @@ type Config struct {
 	// the server's own (ADR 036, amendment of 2026-11-25). Nil, no request
 	// may name a resource.
 	PlatformAPI *ProtectedAPI
-	// HostedDomain is the verified custom domain a host is, or nil
-	// ([service.ProjectDomainService]'s Serving). Grants given on one are
-	// renewed and revoked by it, under the public base. Nil, the server
-	// serves no login on custom domains.
-	HostedDomain func(ctx context.Context, host string) (*domain.ProjectDomain, error)
 	// Assertions and IssuerKeys serve the jwt-bearer grant with identity
 	// assertions (ID-JAG) of the issuers the platform project's id_jag
 	// connections trust,
@@ -97,7 +91,6 @@ type opServer struct {
 	jwksMaxAge      time.Duration
 	platformAPI     *ProtectedAPI
 	platformLogin   string
-	hostedDomain    func(ctx context.Context, host string) (*domain.ProjectDomain, error)
 	assertions      AssertionGrants
 	issuerKeys      IssuerKeys
 	endpoints       EndpointFactory
@@ -127,7 +120,6 @@ func New(cfg Config) *Handlers {
 		jwksMaxAge:      cfg.JWKSMaxAge,
 		platformAPI:     cfg.PlatformAPI,
 		platformLogin:   cfg.PlatformLoginPath,
-		hostedDomain:    cfg.HostedDomain,
 		assertions:      cfg.Assertions,
 		issuerKeys:      cfg.IssuerKeys,
 		endpoints:       NewEndpointFactory(cfg.PublicBase),
@@ -136,7 +128,7 @@ func New(cfg Config) *Handlers {
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
-		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),
+		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, ops.withCrossSitePostAsGet),
 		op.WithServerCORSOptions(corsOptions()),
 	)
 	handlers := &Handlers{Metadata: metadata, OP: opHandler}
@@ -166,7 +158,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, wrap func(http.Handler) http.Handle
 	// under one route. The OP handler still receives the full path; the
 	// catch-all keeps what no endpoint names.
 	endpoints := wrap(h.OP)
-	for _, path := range opEndpointPaths() {
+	for _, path := range EndpointPaths() {
 		mux.Handle(Prefix+"/{tenant}"+path, endpoints)
 		mux.Handle(Prefix+path, endpoints)
 	}

@@ -36,7 +36,11 @@ func (s opServer) provenKey(ctx context.Context, header http.Header, projectID s
 	}
 	// The endpoint the issuer's metadata names, not the URL of the request,
 	// which a proxy may have changed.
-	endpoint, err := url.Parse(s.endpoints.Token(projectID, platform))
+	token := s.endpoints.Token(projectID, platform)
+	if issuer, ok := IssuerFromContext(ctx); ok {
+		token = s.endpoints.For(issuer).Token
+	}
+	endpoint, err := url.Parse(token)
 	if err != nil {
 		return service.KeyBinding{}, oidc.ErrServerError().WithParent(err)
 	}

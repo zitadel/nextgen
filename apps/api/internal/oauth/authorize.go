@@ -251,7 +251,7 @@ func withIssuerInRefusals(next http.Handler) http.Handler {
 // and none would expire: maxBindingCookies would not hold. The top-level GET
 // that follows the 303 sends them. A POST from the issuer's own site sends
 // them already, and goes on.
-func withCrossSitePostAsGet(next http.Handler) http.Handler {
+func (s opServer) withCrossSitePostAsGet(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		issuer, ok := IssuerFromContext(r.Context())
 		site := r.Header.Get("Sec-Fetch-Site")
@@ -270,7 +270,7 @@ func withCrossSitePostAsGet(next http.Handler) http.Handler {
 		}
 		// Form holds the query and the body, a parameter sent in both twice,
 		// so the GET refuses it as repeatedParameter does the POST.
-		target := strings.TrimSuffix(issuer.URL.String(), "/") + AuthorizePath + "?" + r.Form.Encode()
+		target := s.endpoints.For(issuer).Authorization + "?" + r.Form.Encode()
 		http.Redirect(w, r, target, http.StatusSeeOther)
 	})
 }

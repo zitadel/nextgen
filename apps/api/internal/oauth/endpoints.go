@@ -3,7 +3,7 @@
 // the origin its login app is served from, plus the SDK proxy's prefix when
 // the request came through it, plus "/oauth/{project_id}". The empty tenant,
 // "/oauth" itself, is the platform project's issuer on the server's public
-// base.
+// base. On a project's custom domain the issuer is the domain itself (ADR 104).
 //
 // The package wires the metadata server and the OP handler of
 // github.com/zitadel/oidc/v3/pkg/op. Every endpoint not implemented yet
@@ -44,11 +44,11 @@ func opEndpoints() op.Endpoints {
 	}
 }
 
-// opEndpointPaths are the paths of the endpoints opEndpoints routes, in a
+// EndpointPaths are the paths of the endpoints opEndpoints routes, in a
 // fixed order, which Mount gives patterns of their own. They are read from
 // opEndpoints itself, so an endpoint routed there is never left to the
 // catch-all.
-func opEndpointPaths() []string {
+func EndpointPaths() []string {
 	e := opEndpoints()
 	var paths []string
 	for _, endpoint := range []*op.Endpoint{

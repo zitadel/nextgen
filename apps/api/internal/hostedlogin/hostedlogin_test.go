@@ -53,6 +53,7 @@ func newTestHandler(keyErr error) http.Handler {
 		if hosted := service.HostedDomainFromContext(r.Context()); hosted != nil {
 			w.Header().Set("X-Test-Hosted", hosted.ProjectID+" "+hosted.Hostname)
 			w.Header().Set("X-Test-Host", r.Host+r.Header.Get("X-Forwarded-Host")+r.Header.Get("X-Forwarded-Prefix"))
+			w.Header().Set("X-Test-Path", r.URL.Path+r.URL.RawPath)
 		}
 		w.WriteHeader(http.StatusTeapot)
 	}))
@@ -75,7 +76,7 @@ func serve(h http.Handler, method, host, target string, header map[string]string
 func TestTheHostnameIsTheOnlyAddress(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(nil)
-	const target = "/.well-known/oauth-authorization-server/oauth/proj_1"
+	const target = "/.well-known/oauth-authorization-server"
 	for host, want := range map[string]string{
 		hostname:                hostname,
 		hostname + ":443":       hostname,
@@ -140,9 +141,6 @@ func TestOnlyTheLoginAnswersOnTheHostname(t *testing.T) {
 		"/api/v1/projects/proj_1/sessions/exchange",
 		"/api/v1/projects/proj_1/sessions/me",
 		"/api/v1/projects/proj_1/sessions/me/csrf",
-		"/.well-known/oauth-authorization-server/oauth/proj_1",
-		"/oauth/proj_1/authorize",
-		"/oauth/proj_1/token",
 		"/__nextgen/idp/google/callback",
 		"/idp/google/callback",
 		"/csp-report",
@@ -150,6 +148,7 @@ func TestOnlyTheLoginAnswersOnTheHostname(t *testing.T) {
 		w := serve(h, http.MethodPost, hostname, passed, nil)
 		assert.Equal(t, http.StatusTeapot, w.Code, passed)
 		assert.Equal(t, "proj_1 "+hostname, w.Header().Get("X-Test-Hosted"), passed)
+		assert.Equal(t, passed, w.Header().Get("X-Test-Path"))
 	}
 	for _, refused := range []string{
 		"/ui/console/",
@@ -165,17 +164,40 @@ func TestOnlyTheLoginAnswersOnTheHostname(t *testing.T) {
 		"/api/v1/projects/proj_1/domains",
 		"/projects/proj_1/flows",
 		"/.well-known/oauth-protected-resource/mcp",
-		"/.well-known/oauth-authorization-server/oauth",
-		"/oauth/authorize",
+		"/oauth",
+		"/oauth/cli-client.json",
+		// The project's authorization server has one address here.
+		"/.well-known/oauth-authorization-server/oauth/proj_1",
+		"/oauth/proj_1/authorize",
 		// Another project's login has another hostname.
 		"/api/v1/projects/proj_2/flows",
-		"/oauth/proj_2/authorize",
-		"/.well-known/oauth-authorization-server/oauth/proj_2",
 	} {
 		w := serve(h, http.MethodGet, hostname, refused, nil)
 		assert.Equal(t, http.StatusNotFound, w.Code, refused)
 	}
 	assert.Equal(t, http.StatusTeapot, serve(h, http.MethodGet, hostname, "/livez", nil).Code, "a probe asks about the server")
+}
+
+// The hostname is one project's, so the addresses of its authorization server
+// there leave the project out, and the server is asked for that project's.
+func TestTheHostnameHasOneAuthorizationServer(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+	for target, served := range map[string]string{
+		"/.well-known/oauth-authorization-server": "/.well-known/oauth-authorization-server/oauth/proj_1",
+		"/oauth/authorize?client_id=shop":         "/oauth/proj_1/authorize",
+		"/oauth/token":                            "/oauth/proj_1/token",
+		"/oauth/tok%65n":                          "/oauth/proj_1/token",
+		"/oauth/revoke":                           "/oauth/proj_1/revoke",
+		"/oauth/jwks":                             "/oauth/proj_1/jwks",
+		"/oauth/userinfo":                         "/oauth/proj_1/userinfo",
+		"/oauth/end_session":                      "/oauth/proj_1/end_session",
+	} {
+		w := serve(h, http.MethodPost, hostname, target, nil)
+		assert.Equal(t, http.StatusTeapot, w.Code, target)
+		assert.Equal(t, "proj_1 "+hostname, w.Header().Get("X-Test-Hosted"), target)
+		assert.Equal(t, served, w.Header().Get("X-Test-Path"), target)
+	}
 }
 
 func TestThePages(t *testing.T) {

@@ -20,7 +20,7 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 // The browser-facing endpoints hang off the issuer, wherever it is served
 // from; the back-channel ones are under the server's public base, path
 // included, at the same project ID path, and the platform project's at the
-// prefix itself.
+// prefix itself. On a project's custom domain all of them are on the domain.
 func TestEndpointFactoryFor(t *testing.T) {
 	t.Parallel()
 	factory := NewEndpointFactory(mustParseURL(t, "https://api.example.com/zitadel/"))
@@ -52,6 +52,18 @@ func TestEndpointFactoryFor(t *testing.T) {
 				Revocation:    "https://api.example.com/zitadel/oauth/revoke",
 				JWKS:          "https://api.example.com/zitadel/oauth/jwks",
 				Userinfo:      "https://api.example.com/zitadel/oauth/userinfo",
+			},
+		},
+		{
+			name:   "custom domain",
+			issuer: Issuer{ProjectID: "proj_123", URL: mustParseURL(t, "https://auth.example.com"), Hosted: true},
+			want: EndpointURLs{
+				Authorization: "https://auth.example.com/oauth/authorize",
+				EndSession:    "https://auth.example.com/oauth/end_session",
+				Token:         "https://auth.example.com/oauth/token",
+				Revocation:    "https://auth.example.com/oauth/revoke",
+				JWKS:          "https://auth.example.com/oauth/jwks",
+				Userinfo:      "https://auth.example.com/oauth/userinfo",
 			},
 		},
 		{

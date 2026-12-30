@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,7 @@ import (
 	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop/dpoptest"
 	"github.com/zitadel/nextgen/internal/hostedlogin"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -60,22 +62,33 @@ func TestHostedLogin(t *testing.T) {
 	})
 
 	t.Run("an issuer", func(t *testing.T) {
-		issuerPath := "/oauth/" + project.ID
-		resp := do(t, hosted, http.MethodGet, wellKnown(issuerPath), "")
-		assertMetadata(t, resp, readAll(t, resp), origin+issuerPath, helpers.ConsoleOrigin+issuerPath)
+		// The issuer is the hostname itself, and so are its endpoints.
+		assertIssuer := func(resp *http.Response) {
+			t.Helper()
+			raw := readAll(t, resp)
+			require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
+			var doc map[string]any
+			require.NoError(t, json.Unmarshal(raw, &doc))
+			assert.Equal(t, origin, doc["issuer"])
+			assert.Equal(t, origin+"/oauth/authorize", doc["authorization_endpoint"])
+			assert.Equal(t, origin+"/oauth/token", doc["token_endpoint"])
+			assert.Equal(t, origin+"/oauth/revoke", doc["revocation_endpoint"])
+			assert.Equal(t, origin+"/oauth/jwks", doc["jwks_uri"])
+		}
+		assertIssuer(do(t, hosted, http.MethodGet, wellKnown(""), ""))
 
-		// The issuer is the hostname, whatever way its address is written and
-		// whatever app the caller claims to come through.
-		r := httptest.NewRequest(http.MethodGet, wellKnown(issuerPath), nil)
+		// It stays so whatever way the address is written and whatever app the
+		// caller claims to come through.
+		r := httptest.NewRequest(http.MethodGet, wellKnown(""), nil)
 		r.Host = hostname + ":443"
 		for name, value := range forwarded(t, signInIssuerOrigin, "/__nextgen") {
 			r.Header.Set(name, value)
 		}
 		w := httptest.NewRecorder()
 		hosted.ServeHTTP(w, r)
-		assertMetadata(t, w.Result(), w.Body.Bytes(), origin+issuerPath, helpers.ConsoleOrigin+issuerPath)
+		assertIssuer(w.Result())
 
-		resp = do(t, hosted, http.MethodGet, issuerPath+"/authorize?"+url.Values{
+		resp := do(t, hosted, http.MethodGet, "/oauth/authorize?"+url.Values{
 			"client_id":     {signInPartnerClient},
 			"redirect_uri":  {redirectOf(signInPartnerClient)},
 			"response_type": {"code"},
@@ -121,20 +134,16 @@ func TestHostedLoginSendsAnEndedSessionToTheLogin(t *testing.T) {
 	requireLogin(onHostname(hosted, hostname, http.MethodGet, "/", "", cookie))
 }
 
-// A client that got its grant on the hostname renews and revokes it at the
-// token endpoint, which is under the server's own address, for as long as the
-// project has the hostname.
+// A client that got its grant on the hostname gets, renews and revokes its
+// tokens there, for as long as the project has the hostname, and nowhere else.
 func TestHostedLoginGrantsLiveAsLongAsTheDomain(t *testing.T) {
 	t.Parallel()
 	hosted, domains := newHostedLogin(t)
 	f := newSignInFixture(t)
 	hostname := newHostname()
 	added := verifyHostname(t, domains, f.project.ID, hostname)
-	keeper := refreshRun{f: f, clientID: signInKeeperClient, browse: func(t *testing.T, method, path string, body []byte, cookies ...*http.Cookie) (*http.Response, []byte) {
-		t.Helper()
-		resp := onHostname(hosted, hostname, method, path, string(body), cookies...)
-		return resp, readAll(t, resp)
-	}}
+	keeper := refreshRun{f: f, clientID: signInKeeperClient, hosted: hosted, hostname: hostname}
+	elsewhere := refreshRun{f: f, clientID: signInKeeperClient}
 	refreshed := func(refreshToken string) string {
 		t.Helper()
 		resp, body := keeper.refresh(t, refreshToken)
@@ -144,23 +153,37 @@ func TestHostedLoginGrantsLiveAsLongAsTheDomain(t *testing.T) {
 	granted := func() string {
 		t.Helper()
 		tokens, _ := keeper.grant(t, "offline_access")
+		assert.Equal(t, "https://"+hostname, accessTokenClaimsOf(t, tokens["access_token"].(string))["iss"])
 		return refreshTokenOf(t, tokens)
 	}
+	assert.Contains(t, string(readAll(t, onHostname(hosted, hostname, http.MethodGet, "/oauth/jwks", ""))), `"kid"`)
+
+	proven := granted()
+	endpoint := "https://" + hostname + "/oauth/token"
+	resp, body := keeper.refresh(t, proven, dpoptest.NewKey(t).Proof(t, http.MethodPost, endpoint, ""))
+	require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	assert.Equal(t, "DPoP", body["token_type"], "the proof names the endpoint of the metadata")
 
 	revoked := refreshed(granted())
-	resp, body := keeper.revoke(t, url.Values{"token": {revoked}})
+	resp, body = keeper.revoke(t, url.Values{"token": {revoked}})
 	require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	resp, body = keeper.refresh(t, revoked)
 	requireInvalidGrant(t, resp, body)
 
-	removed, reassigned := refreshed(refreshed(granted())), granted()
+	kept := refreshed(refreshed(granted()))
+	resp, body = elsewhere.refresh(t, kept)
+	requireInvalidGrant(t, resp, body)
+	kept = refreshed(kept)
+
 	require.NoError(t, domains.Remove(t.Context(), f.project.ID, added.ID))
-	resp, body = keeper.refresh(t, removed)
+	resp, _ = keeper.refresh(t, kept)
+	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+	resp, body = elsewhere.refresh(t, kept)
 	requireInvalidGrant(t, resp, body)
 
 	other := newSignInFixture(t)
 	verifyHostname(t, domains, other.project.ID, hostname)
-	resp, body = keeper.refresh(t, reassigned)
+	resp, body = refreshRun{f: other, clientID: signInKeeperClient, hosted: hosted, hostname: hostname}.refresh(t, kept)
 	requireInvalidGrant(t, resp, body)
 }
 

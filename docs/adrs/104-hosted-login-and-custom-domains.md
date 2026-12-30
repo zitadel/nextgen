@@ -6,8 +6,9 @@
 > customer owns, beside the login in the customer's app.
 > **Amends if accepted:** [ADR 057](057-login-customization-categories.md)
 > (its amendment of 2026-10-24 dropped the login Zitadel serves) and
-> [ADR 081](081-customer-hosted-login-and-oidc-provider.md) §1, §3 and the
-> rejected alternative "Zitadel renders the login on a custom domain".
+> [ADR 081](081-customer-hosted-login-and-oidc-provider.md) §1, §3, §5, §6
+> (the issuer and its addresses, on such a hostname) and the rejected
+> alternative "Zitadel renders the login on a custom domain".
 > **Related:** [ADR 036](036-api-credential-planes.md),
 > [ADR 047](047-dialect-id-generation.md),
 > [ADR 048](048-wide-events-internal-audit-primitive.md),
@@ -24,7 +25,8 @@
 - A hostname belongs to one project, the first that proves it with a DNS
   record.
 - On such a hostname only the login answers, so it can be the login-only
-  issuer ADR 082 §9 asks for.
+  issuer ADR 082 §9 asks for. The issuer is the hostname itself,
+  `https://auth.acme.com`.
 - A project can say which domain its passkeys belong to, so that one passkey
   works in the app and on the hosted login.
 - Built so far: adding, proving and removing hostnames (§2 to §4), the hosted
@@ -124,8 +126,19 @@ is served with a strict content security policy and
 The server resolves the project from the hostname, never from a parameter, and
 only from a verified domain. It reads the request's own `Host`. It does not
 read `X-Forwarded-Host`, which any caller can send, so a proxy in front of the
-server has to pass `Host` on. The issuer in the metadata comes from the same
-hostname, and `auth.acme.com:443` is the same address as `auth.acme.com`.
+server has to pass `Host` on. `auth.acme.com:443` is the same address as
+`auth.acme.com`.
+
+The OAuth issuer is the hostname alone, `https://auth.acme.com`. On an app's
+origin it also carries the proxy's path and the project's ID (ADR 081,
+amendment of 2026-11-25). Here one project answers, so there is nothing to tell
+apart, and the forms with the project's ID answer `404`. The metadata is at
+`/.well-known/oauth-authorization-server`, and every endpoint it names is on
+the hostname under `/oauth`. That includes token, revocation and the keys,
+which an app's issuer has on the server's public base. So a client needs one
+address and sees none of ours, and its addresses stay the same when the
+customer moves the hostname to another server. The issuer is in every token
+that an API checks, so it cannot change once customers use it.
 
 A customer points a hostname at the server before it is proved, and may leave
 it there after the domain or the project is gone. The Console and the API must
@@ -144,9 +157,9 @@ primary origin, which a project without an app does not have (open
 question 4).
 
 What a hostname gave out lasts as long as the project holds the hostname. A
-refresh token from a sign-in there is renewed as the issuer that gave it out.
-Once the domain is removed or belongs to another project, its refresh tokens
-are refused, and an external provider's answer is refused when the hostname
+refresh token from a sign-in there is renewed there and nowhere else. Once the
+domain is removed or belongs to another project, its refresh tokens are
+refused, and an external provider's answer is refused when the hostname
 changed hands during the sign-in.
 
 `domains.hosted_login` turns the page on. The default is `false`, and then the
@@ -214,7 +227,11 @@ no token of one.
 In our cloud the server is one of several services behind Vercel's routes,
 which choose by path: `/` is the website's. Before the first customer domain,
 a rule in front of them has to send every hostname that is not ours to the
-server, which then decides as §5 says.
+server, which then decides as §5 says. The deployment also has to name its own
+address in `server.public_base`. Left to itself it takes the one Vercel
+reports, which is the shortest production domain of the project and so can be a
+customer's: the Console and the API would answer there. A production build that
+serves customers' hostnames without the setting fails.
 
 The `CNAME` record a customer needs for our cloud joins `dns_records` with
 that service. The field is a list for this reason.
