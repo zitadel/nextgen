@@ -64,6 +64,13 @@
     }
   });
 
+  // Svelte assigns `title` as a property, which turns a removed one into the text "null".
+  $effect(() => {
+    if (el && attributes.title === undefined) {
+      el.removeAttribute('title');
+    }
+  });
+
   $effect(() => {
     const node = el;
     if (!node) {

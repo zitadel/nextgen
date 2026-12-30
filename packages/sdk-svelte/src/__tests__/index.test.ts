@@ -589,7 +589,7 @@ type WidgetProps = {
   session: ZitadelSessionProps;
 };
 
-const staleOnRemoval: readonly string[] = ["title"];
+const staleOnRemoval: readonly string[] = [];
 
 async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
   const propsOf = ({ style, hidden, ...rest }: Attributes) => {
