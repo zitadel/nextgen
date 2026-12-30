@@ -134,6 +134,28 @@ func TestRouterHonoursAHostCondition(t *testing.T) {
 	}
 }
 
+// A rule that says more than the router reads would take requests that Vercel
+// sends elsewhere. The URL map is built from the same reading.
+func TestRouterAndURLMapRefuseARuleTheyCannotFollow(t *testing.T) {
+	const toServer = `{"source": "/(.*)", "destination": {"service": "server"}}`
+	for name, config := range map[string]string{
+		"a condition on what is missing": `{"rewrites": [{"source": "/(.*)", "missing": [{"type": "host", "value": "example.com"}], "destination": {"service": "server"}}, ` + toServer + `]}`,
+		"a condition on a header":        `{"rewrites": [{"source": "/(.*)", "has": [{"type": "header", "key": "x"}], "destination": {"service": "server"}}, ` + toServer + `]}`,
+		"a pattern of hostnames":         `{"rewrites": [{"source": "/(.*)", "has": [{"type": "host", "value": "(.*).example.com"}], "destination": {"service": "server"}}, ` + toServer + `]}`,
+		"a path inside the service":      `{"rewrites": [{"source": "/a", "destination": {"service": "server", "path": "/b"}}, ` + toServer + `]}`,
+		"a rewrite to no service":        `{"rewrites": [{"source": "/a", "destination": "/b"}, ` + toServer + `]}`,
+		"a redirect of one hostname":     `{"redirects": [{"source": "/a", "destination": "/b", "has": [{"type": "host", "value": "example.com"}]}], "rewrites": [` + toServer + `]}`,
+		"headers of one hostname":        `{"headers": [{"source": "/(.*)", "has": [{"type": "host", "value": "example.com"}], "headers": []}], "rewrites": [` + toServer + `]}`,
+	} {
+		if _, err := newRouter([]byte(config), map[string]*url.URL{"server": backend(t, "server")}); err == nil {
+			t.Errorf("%s: the router starts, want an error", name)
+		}
+		if _, err := buildURLMap([]byte(config), map[string]string{"server": "server"}); err == nil {
+			t.Errorf("%s: the URL map is built, want an error", name)
+		}
+	}
+}
+
 func TestRouterAnswersNotFoundWithoutARoute(t *testing.T) {
 	router, err := newRouter([]byte(`{"rewrites": [{"source": "/api/(.*)", "destination": {"service": "server"}}]}`),
 		map[string]*url.URL{"server": backend(t, "server")})

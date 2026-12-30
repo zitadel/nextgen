@@ -95,13 +95,10 @@ func buildURLMap(data []byte, backends map[string]string) (*URLMap, error) {
 		m.Routes = append(m.Routes, URLMapRoute{Source: d.Source, Matches: matches, Redirect: target})
 	}
 	for _, w := range c.Rewrites {
-		var dest struct {
-			Service string `json:"service"`
+		if w.Destination.Service == "" {
+			return nil, fmt.Errorf("rewrite %s names no service", w.Source)
 		}
-		if err := json.Unmarshal(w.Destination, &dest); err != nil || dest.Service == "" {
-			return nil, fmt.Errorf("rewrite %s: only service destinations are supported", w.Source)
-		}
-		backend, ok := backends[dest.Service]
+		backend, ok := backends[w.Destination.Service]
 		if !ok {
 			continue
 		}

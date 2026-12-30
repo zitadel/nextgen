@@ -15,8 +15,8 @@
 // go.zitadel.com's falls through as it does for any other host. Sources are
 // path-to-regexp patterns as Vercel reads them, the subset vercel.json uses:
 // literals, :name, :name(regex), (regex) and a trailing ? that makes the
-// segment before it optional. A source outside that subset stops the router
-// at start rather than misroute.
+// segment before it optional. A source outside that subset, and any field of
+// a rule the router does not act on, stops it at start rather than misroute.
 //
 // With GOOGLE_CLOUD_PROJECT set (Cloud Run), each request is a server span
 // named after the rule that matched, with the service it went to, and the
@@ -38,6 +38,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -175,30 +176,43 @@ func envOr(key, fallback string) string {
 
 // config is the part of vercel.json the router reads.
 type config struct {
-	Redirects []struct {
+	Redirects rules[struct {
 		Source      string `json:"source"`
 		Destination string `json:"destination"`
 		Permanent   bool   `json:"permanent"`
-	} `json:"redirects"`
-	Rewrites []struct {
-		Source string      `json:"source"`
-		Has    []condition `json:"has"`
-		// Destination is {"service": name} for a service rewrite; any
-		// other destination is no route of this router's.
-		Destination json.RawMessage `json:"destination"`
-	} `json:"rewrites"`
-	Headers []struct {
+	}] `json:"redirects"`
+	Rewrites rules[struct {
+		Source      string      `json:"source"`
+		Has         []condition `json:"has"`
+		Destination struct {
+			Service string `json:"service"`
+		} `json:"destination"`
+	}] `json:"rewrites"`
+	Headers rules[struct {
 		Source  string `json:"source"`
 		Headers []struct {
 			Key   string `json:"key"`
 			Value string `json:"value"`
 		} `json:"headers"`
-	} `json:"headers"`
+	}] `json:"headers"`
 }
 
 type condition struct {
 	Type  string `json:"type"`
 	Value string `json:"value"`
+}
+
+// rules refuses a field its rule type does not have. Without its `missing`
+// condition, say, a rule for customers' hostnames would take every request.
+type rules[T any] []T
+
+func (r *rules[T]) UnmarshalJSON(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode((*[]T)(r)); err != nil {
+		return fmt.Errorf("a rule the router and the load balancer's URL map can't follow: %w", err)
+	}
+	return nil
 }
 
 type redirect struct {
@@ -293,23 +307,23 @@ func newRouter(data []byte, upstreams map[string]*url.URL) (*Router, error) {
 		r.redirects = append(r.redirects, redirect{raw: d.Source, source: re, destination: d.Destination, status: status})
 	}
 	for _, w := range c.Rewrites {
-		var dest struct {
-			Service string `json:"service"`
+		service := w.Destination.Service
+		if service == "" {
+			return nil, fmt.Errorf("rewrite %s names no service", w.Source)
 		}
-		if err := json.Unmarshal(w.Destination, &dest); err != nil || dest.Service == "" {
-			return nil, fmt.Errorf("rewrite %s: only service destinations are supported", w.Source)
-		}
-		if _, ok := upstreams[dest.Service]; !ok {
+		if _, ok := upstreams[service]; !ok {
 			continue
 		}
 		re, err := compile(w.Source)
 		if err != nil {
 			return nil, err
 		}
-		rule := rewrite{raw: w.Source, source: re, service: dest.Service}
+		rule := rewrite{raw: w.Source, source: re, service: service}
 		for _, cond := range w.Has {
-			if cond.Type != "host" || rule.host != "" {
-				return nil, fmt.Errorf("rewrite %s: only one host condition is supported", w.Source)
+			// Vercel reads the value as a regular expression, which a plain
+			// hostname also is; the router compares hostnames.
+			if cond.Type != "host" || rule.host != "" || !hostname.MatchString(cond.Value) {
+				return nil, fmt.Errorf("rewrite %s: only one host condition, a plain hostname, is supported", w.Source)
 			}
 			rule.host = strings.ToLower(cond.Value)
 		}
@@ -423,7 +437,10 @@ func expand(destination string, source *regexp.Regexp, match []string) string {
 	})
 }
 
-var namedParam = regexp.MustCompile(`:[A-Za-z0-9_]+`)
+var (
+	namedParam = regexp.MustCompile(`:[A-Za-z0-9_]+`)
+	hostname   = regexp.MustCompile(`^[A-Za-z0-9.-]+$`)
+)
 
 // compile turns a path-to-regexp source, as vercel.json spells it, into an
 // anchored regular expression that matches the whole path.
