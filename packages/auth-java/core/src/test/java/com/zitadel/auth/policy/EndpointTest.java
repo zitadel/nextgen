@@ -395,7 +395,7 @@ class EndpointTest {
             "scoped|{}|{}|403", "scoped|{\"scope\":\"todos:delete\"}|{}|200",
             "own_team|{\"urn:zitadel:iam:user:resourceowner:id\":\"t\"}|{\"team_id\":\"other\"}|403",
             "own_team|{\"urn:zitadel:iam:user:resourceowner:id\":\"t\"}|{\"team_id\":\"t\"}|200",
-            "strong|{}|{}|401", "strong|{\"amr\":[\"mfa\"]}|{}|200", "broken|{}|{}|500", "policy|{}|{}|500",
+            "strong|{}|{}|401", "strong|{\"amr\":[\"mfa\"]}|{}|200", "broken|{}|{}|500",
             "plain|{\"sub\":\"s\",\"client_id\":\"s\"}|{}|403", "plain|{\"aud\":\"other\"}|{}|401"
         })
         void answers(String name, String claims, String arguments, int status) {

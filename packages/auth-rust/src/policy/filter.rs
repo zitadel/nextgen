@@ -48,9 +48,9 @@ impl Reader {
         if lists_changed(&message) {
             self.endpoint.lists_changed();
         }
-        let changed = self
-            .endpoint
-            .filter_list(self.principal.as_ref(), &mut message, &self.server);
+        let changed =
+            self.endpoint
+                .filter_list(self.principal.as_ref(), &mut message, &self.server);
         changed.then(|| message.to_string().into_bytes())
     }
 

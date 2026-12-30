@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -541,15 +540,6 @@ func TestDoesNotPassTheCursorOfAClientToTheServer(t *testing.T) {
 	if !strings.Contains(out, "a_open") || !strings.Contains(out, "c_open") {
 		t.Error(out)
 	}
-}
-
-// joined puts the keys of several _meta values into one.
-func joined(parts ...mcp.Meta) mcp.Meta {
-	out := mcp.Meta{}
-	for _, part := range parts {
-		maps.Copy(out, part)
-	}
-	return out
 }
 
 // keyed returns the key of every entry of one list field of an answer, sorted.

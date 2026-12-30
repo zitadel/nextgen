@@ -701,7 +701,13 @@ mod gate {
 
     #[tokio::test]
     async fn refuses_another_letter_case_of_an_argument() {
-        check(Caller::Ada, call("open", &json!({"Team_Id": "acme"})), 400, "").await;
+        check(
+            Caller::Ada,
+            call("open", &json!({"Team_Id": "acme"})),
+            400,
+            "",
+        )
+        .await;
     }
 
     #[tokio::test]

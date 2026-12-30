@@ -113,4 +113,3 @@ it('publishes the login server and the scopes of its tools', function (): void {
         'scopes_supported' => ['files:delete'],
     ]);
 });
-

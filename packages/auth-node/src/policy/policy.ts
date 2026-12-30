@@ -190,4 +190,3 @@ export function roles(...names: readonly (ZitadelRole | string)[]): ZitadelPolic
 export function scopes(...names: readonly (ZitadelScope | string)[]): ZitadelPolicyMeta {
   return create({ scopes: names });
 }
-

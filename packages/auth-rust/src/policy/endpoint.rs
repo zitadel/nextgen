@@ -1438,10 +1438,7 @@ impl ZitadelMcpEndpoint {
         // A template can match another spelling of a single resource, whose rule a handler would
         // then not get.
         let other = bare(uri);
-        let mut single = rules
-            .iter()
-            .map(|(t, _)| t)
-            .filter(|t| !t.contains('{'));
+        let mut single = rules.iter().map(|(t, _)| t).filter(|t| !t.contains('{'));
         if !known || !(listed || normal(uri) && !single.any(|t| bare(t) == other)) {
             return Err(RuleError::Unknown);
         }
