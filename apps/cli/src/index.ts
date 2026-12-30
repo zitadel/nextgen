@@ -12,6 +12,7 @@ import ConnectionRemove from "./cli/commands/connection/remove";
 import ConnectionAdd from "./cli/commands/connection/add";
 import BrandingEject from "./cli/commands/branding/eject";
 import PolicyTest from "./cli/commands/policy/test";
+import Check from "./cli/commands/check/index";
 import Claim from "./cli/commands/claim";
 import Console from "./cli/commands/server/console";
 import Deploy from "./cli/commands/deploy";
@@ -81,6 +82,7 @@ export const WORKFLOW_COMMANDS = {
   version: Version,
   which: Which,
   api: Api,
+  check: Check,
   claim: Claim,
   console: Console,
   deploy: Deploy,

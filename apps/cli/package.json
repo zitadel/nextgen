@@ -217,6 +217,7 @@
     "@types/wrap-ansi": "^3.0.0",
     "@vitest/coverage-v8": "catalog:",
     "@zitadel/api-mock": "workspace:*",
+    "@zitadel/checks": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "memfs": "catalog:",
     "msw": "catalog:",

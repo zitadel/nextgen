@@ -24,6 +24,7 @@
     "personal-access-tokens",
     "---Testing---",
     "test-your-app",
-    "test-policies"
+    "test-policies",
+    "check-login-changes"
   ]
 }
