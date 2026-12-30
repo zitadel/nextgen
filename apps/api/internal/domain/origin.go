@@ -44,10 +44,6 @@ func ErrOriginPrimaryNotExact() Error {
 	return newError(PrefixOrigin.ErrorCodePrefix("primary_not_exact"), "a primary origin is an exact URL, no wildcard", nil, nil)
 }
 
-func ErrOriginUnbounded() Error {
-	return newError(PrefixOrigin.ErrorCodePrefix("unbounded"), "origin: a wildcard on a shared host needs a literal label of your own beside the host", nil, nil)
-}
-
 func ErrOriginKindConflict() Error {
 	return newError(PrefixOrigin.ErrorCodePrefix("kind_conflict"), "origin: the pattern is already stored with a different kind", nil, nil)
 }
@@ -99,7 +95,7 @@ func NormalizeOrigins(origins []Origin) []Origin {
 }
 
 // CompactOrigins keeps the first occurrence of each pattern. Call after
-// OriginValidator.ValidateAll so kind conflicts are detected before collapse.
+// ValidateOrigins so kind conflicts are detected before collapse.
 func CompactOrigins(origins []Origin) []Origin {
 	if len(origins) == 0 {
 		return origins

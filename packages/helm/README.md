@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.5.7](https://img.shields.io/badge/Version-0.5.7-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.6.0](https://img.shields.io/badge/Version-0.6.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -626,7 +626,6 @@ Kubernetes: `>= 1.30.0-0`
 | zitadel.oauth.enabled | string | `nil` |  |
 | zitadel.oauth.firstPartyClients | list | `[]` |  |
 | zitadel.oauth.jwksMaxAge | string | `""` |  |
-| zitadel.origins.sharedHosts | object | `{}` |  |
 | zitadel.passwordHasher.concurrency.maxOperations | string | `nil` |  |
 | zitadel.passwordHasher.concurrency.maxWait | string | `""` |  |
 | zitadel.passwordHasher.concurrency.memoryBudget | string | `nil` |  |

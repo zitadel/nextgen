@@ -67,7 +67,6 @@ func createMockedProjectService(t *testing.T) (svc service.ProjectService,
 		schemaValidator,
 		keyService,
 		testHasherFactory(t),
-		domain.DefaultSharedHosts,
 	)
 
 	return
@@ -532,7 +531,7 @@ func TestProjectService_UpdateLinkTarget(t *testing.T) {
 					},
 				)
 			}
-			svc := service.NewProjectService(service.NewPool(pool), "", nil, servicemocks.NewMockKeyService(ctrl), testHasherFactory(t), domain.DefaultSharedHosts)
+			svc := service.NewProjectService(service.NewPool(pool), "", nil, servicemocks.NewMockKeyService(ctrl), testHasherFactory(t))
 
 			got, err := svc.Update(t.Context(), service.UpdateProjectRequest{ID: "proj_aaa", LinkTarget: &tc.linkTarget})
 			if tc.wantErr != nil {

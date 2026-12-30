@@ -59,7 +59,7 @@ func newTestProjects(t *testing.T, pool *service.DB) (service.ProjectService, se
 	require.NoError(t, err)
 
 	keys := service.NewKeyService(pool, *masterKeys, crypters, signingKeys, cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{})
-	return service.NewProjectService(pool, testSchemaBase, schemaValidator, keys, hashers, domain.DefaultSharedHosts), keys
+	return service.NewProjectService(pool, testSchemaBase, schemaValidator, keys, hashers), keys
 }
 
 // TestEnsureSQLiteIdempotent proves the DB-backed idempotency the issue
