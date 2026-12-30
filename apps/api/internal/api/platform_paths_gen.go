@@ -5,7 +5,7 @@ package api
 // platformRoutes are the platform's own paths (under /platform) and the
 // platform project's paths that serve them.
 var platformRoutes = []platformRoute{
-	{Platform: "/platform", Project: ""},
+	{Platform: "/platform", Project: "", ProjectOnly: []string{"DELETE"}},
 	{Platform: "/platform/applications", Project: "/applications"},
 	{Platform: "/platform/applications/query", Project: "/applications/query"},
 	{Platform: "/platform/applications/revisions/{revision_id}", Project: "/applications/revisions/{revision_id}"},

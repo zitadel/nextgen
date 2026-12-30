@@ -414,6 +414,31 @@ func TestInvitationService_Accept(t *testing.T) {
 	})
 }
 
+// A deleted project's invitations stay stored until its purge.
+func TestInvitationService_RedeemInADeletedProject(t *testing.T) {
+	t.Parallel()
+	for name, redeem := range map[string]func(*service.InvitationService, context.Context) error{
+		"accept": func(svc *service.InvitationService, ctx context.Context) error {
+			_, err := svc.Accept(ctx, invitationToken, "user_colleague")
+			return err
+		},
+		"reject": func(svc *service.InvitationService, ctx context.Context) error {
+			_, err := svc.Reject(ctx, invitationToken, "user_colleague")
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			svc, s, _, events := newMockedInvitationService(t, grantPlatformProjID)
+			expectActiveUserPrincipal(s, "user_colleague")
+			expectInvitationByToken(s, pendingInvitation(new("user_admin")))
+			s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(database.NewNoRowFoundError(nil))
+			require.ErrorIs(t, redeem(svc, t.Context()), domain.ErrInvitationNotFound())
+			assert.Empty(t, *events)
+		})
+	}
+}
+
 func TestInvitationService_Reject(t *testing.T) {
 	t.Parallel()
 

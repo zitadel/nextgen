@@ -191,11 +191,13 @@ func TestEventService_operatorAskedOnlyOfUnclaimedProjects(t *testing.T) {
 	require.NoError(t, err)
 
 	stmts.EXPECT().GetProject(gomock.Any(), "proj_gone", service.ProjectQueryOptions{OwningTeam: true}).Return(nil, database.NewNoRowFoundError(nil)).Times(2)
-	resp, err = svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_gone", PlatformAdmin: never})
+	stranger, asked := operatorAnswers(false, nil)
+	resp, err = svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_gone", PlatformAdmin: stranger})
 	require.NoError(t, err)
 	assert.Empty(t, resp.Events)
-	_, err = svc.Get(context.Background(), "proj_gone", "evt_1", never)
+	_, err = svc.Get(context.Background(), "proj_gone", "evt_1", stranger)
 	require.ErrorIs(t, err, domain.ErrEventNotFound())
+	assert.Equal(t, 2, *asked)
 }
 
 // A question that could not be answered fails the request: it is never an

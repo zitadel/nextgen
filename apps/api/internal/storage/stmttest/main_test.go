@@ -29,6 +29,7 @@ type dialectOpener struct {
 	getJob               func(ctx context.Context, pool dbtest.Pool, id string) (*domain.Job, error)
 	schemaNullability    []schematest.ColumnNullability
 	liveNullability      func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error)
+	cascadingParents     func(ctx context.Context, pool dbtest.Pool) (map[string][]string, error)
 }
 
 // dialectOpeners is filled by build-tagged register files (postgres and/or sqlite).
@@ -46,6 +47,7 @@ func registerDialect(
 	getJob func(ctx context.Context, pool dbtest.Pool, id string) (*domain.Job, error),
 	schemaNullability []schematest.ColumnNullability,
 	liveNullability func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error),
+	cascadingParents func(ctx context.Context, pool dbtest.Pool) (map[string][]string, error),
 ) {
 	dialectOpeners = append(dialectOpeners, dialectOpener{
 		name: name, open: open, seed: seed, hardDeleteTeam: hardDeleteTeam,
@@ -55,6 +57,7 @@ func registerDialect(
 		setCatalogStatus:     setCatalogStatus,
 		getJob:               getJob,
 		schemaNullability:    schemaNullability, liveNullability: liveNullability,
+		cascadingParents: cascadingParents,
 	})
 }
 
@@ -85,6 +88,9 @@ type dialect struct {
 	getJob            func(ctx context.Context, id string) (*domain.Job, error)
 	schemaNullability []schematest.ColumnNullability
 	liveNullability   func(ctx context.Context) (map[string]map[string]bool, error)
+	// cascadingParents lists, per table, the tables whose deleted rows delete
+	// its own.
+	cascadingParents func(ctx context.Context) (map[string][]string, error)
 }
 
 // dialects is populated by TestMain for every registered opener.
@@ -128,6 +134,7 @@ func run(m *testing.M) int {
 		setCatalogStatus := opener.setCatalogStatus
 		getJob := opener.getJob
 		liveNullability := opener.liveNullability
+		cascadingParents := opener.cascadingParents
 		dialects = append(dialects, dialect{
 			name:  opener.name,
 			stmts: pool.Statements(),
@@ -156,6 +163,9 @@ func run(m *testing.M) int {
 			schemaNullability: opener.schemaNullability,
 			liveNullability: func(ctx context.Context) (map[string]map[string]bool, error) {
 				return liveNullability(ctx, pool)
+			},
+			cascadingParents: func(ctx context.Context) (map[string][]string, error) {
+				return cascadingParents(ctx, pool)
 			},
 		})
 	}

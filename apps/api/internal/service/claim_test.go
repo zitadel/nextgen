@@ -229,6 +229,7 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 			return fn(ctx, statementer)
 		})
 	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().LockProject(gomock.Any(), "proj_1").Return(nil)
 	stmts.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
@@ -664,11 +665,21 @@ func TestClaimService_Complete(t *testing.T) {
 		},
 	}
 
+	t.Run("deleted project", func(t *testing.T) {
+		t.Parallel()
+		svc := newMockedClaimService(t, func(s *servicemocks.MockAllStatements) {
+			s.EXPECT().LockProject(gomock.Any(), "proj_1").Return(database.NewNoRowFoundError(nil))
+		})
+		_, err := svc.Complete(t.Context(), "proj_1", claimToken, "usr_1")
+		require.ErrorIs(t, err, domain.ErrClaimChallengeNotFound())
+	})
+
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			svc := newMockedClaimService(t, func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().LockProject(gomock.Any(), "proj_1").Return(nil)
 				tc.setupStmt(t, s)
 			})
 

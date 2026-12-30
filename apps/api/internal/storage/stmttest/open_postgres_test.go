@@ -40,5 +40,8 @@ func init() {
 		func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error) {
 			return postgres.LiveColumnNullability(ctx, pool)
 		},
+		func(ctx context.Context, pool dbtest.Pool) (map[string][]string, error) {
+			return postgres.CascadingParents(ctx, pool)
+		},
 	)
 }

@@ -137,6 +137,27 @@ and leave no event.
 **Local check:** short TTL exchange (or insert already-expired row) → wait →
 `RunDueOnce` → session gone + event present.
 
+## `projects.purge`
+
+`deleteProject` marks the project (`projects.deleted_at`) and answers `202`.
+This job looks for marked projects every minute and removes their rows. It
+has no configuration and is always registered: without it a deleted
+project's data would stay.
+
+- A marked project does not exist for the rest of the server. Every statement
+  that reads `projects` leaves it out, its tokens are refused, and the roles on
+  it are deleted with the mark. A way in that asks for none of these has to
+  ask for the project itself, as the sign-in, SSO callback and OAuth token
+  endpoints do.
+- The tables that can hold many rows are emptied first, in batches of 1,000,
+  in the order of `PurgedInBatches`
+  ([`purge.go`](../../../apps/api/internal/storage/project/purge.go)). Then
+  the project's own row goes, and cascades to the rest and to anything a
+  running request wrote meanwhile.
+- It is periodic, not queued, so it never runs out of attempts. A run that
+  fails or is cut off leaves the mark, and the next one goes on from there.
+- It writes no events: `project.deleted` was written with the mark.
+
 ## Coexistence with retention
 
 Until the retention cutover PR: `RetentionJob` and `/cron/events-retention`

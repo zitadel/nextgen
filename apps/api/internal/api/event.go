@@ -137,14 +137,14 @@ func (h *Handler) requireEventsAccess(ctx context.Context, projectID string) (cl
 // need not reach admin.
 func checkEventsAccess(ctx context.Context, stmts service.AuthzResolverStatements, projectID string) (clientVisible bool, err error) {
 	r := resolverFromContext(ctx)
-	dec, err := checkProjectAccess(ctx, r, stmts, projectID, opRead, nil)
+	dec, err := checkAccess(ctx, r, stmts, projectID, eventsAccess, opRead, nil)
 	if err != nil {
 		return false, mapCeilingError(err, eventsAccess, opRead, nil)
 	}
 	if err := mapAuthzDecision(dec, eventsAccess, opRead); err != nil {
 		return false, err
 	}
-	admin, err := checkProjectAccess(ctx, r, stmts, projectID, opAdminRead, nil)
+	admin, err := checkAccess(ctx, r, stmts, projectID, eventsAccess, opAdminRead, nil)
 	if err != nil {
 		return false, err
 	}
@@ -226,7 +226,7 @@ func dropKeys(metadata map[string]json.RawMessage, name string, keys ...string) 
 }
 
 // eventsPlatformAdmin is the events gate's question about a project nobody
-// has claimed: is the caller a platform admin, who reads every project's
+// has claimed, or that is deleted: is the caller a platform admin, who reads every project's
 // events (ADR 049 §4). Only a session homed in the platform project costs a
 // read (platformAdmin). An operator's read is marked on the request's
 // events, as the operator path's Check marks it (ADR 075 §5).

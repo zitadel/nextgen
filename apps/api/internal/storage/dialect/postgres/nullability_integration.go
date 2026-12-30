@@ -55,3 +55,37 @@ func LiveColumnNullability(ctx context.Context, pool database.Pool) (map[string]
 	}
 	return live, rows.Err()
 }
+
+// CascadingParents lists, per table of the live database schema, the tables
+// whose deleted rows delete its own (ON DELETE CASCADE). A table without any
+// is listed with none.
+func CascadingParents(ctx context.Context, pool database.Pool) (map[string][]string, error) {
+	p, ok := pool.(*Pool)
+	if !ok {
+		return nil, fmt.Errorf("postgres.CascadingParents: expected *Pool, got %T", pool)
+	}
+	rows, err := p.pool.Query(ctx, `SELECT child.relname, COALESCE(parent.relname, '')
+FROM pg_class child
+JOIN pg_namespace n ON n.oid = child.relnamespace AND n.nspname = 'zitadel_nextgen'
+LEFT JOIN pg_constraint c ON c.conrelid = child.oid AND c.contype = 'f' AND c.confdeltype = 'c'
+LEFT JOIN pg_class parent ON parent.oid = c.confrelid
+WHERE child.relkind IN ('r', 'p')`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	parents := map[string][]string{}
+	for rows.Next() {
+		var child, parent string
+		if err := rows.Scan(&child, &parent); err != nil {
+			return nil, err
+		}
+		if parent == "" {
+			parents[child] = nil
+			continue
+		}
+		parents[child] = append(parents[child], parent)
+	}
+	return parents, rows.Err()
+}

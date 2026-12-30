@@ -501,6 +501,10 @@ func (s *InvitationService) heldRole(ctx context.Context, stmts AllStatements, e
 // already has access. It returns the time read after the lock, which can wait.
 func (s *InvitationService) lockForRedeem(ctx context.Context, stmts AllStatements, entity *domain.Invitation, userID string) (time.Time, error) {
 	if err := stmts.LockProject(ctx, entity.ProjectID); err != nil {
+		// A deleted project's invitations stay stored until its purge.
+		if isNoRowFound(err) {
+			return time.Time{}, domain.ErrInvitationNotFound()
+		}
 		return time.Time{}, err
 	}
 	held, err := s.heldRole(ctx, stmts, entity, userID)

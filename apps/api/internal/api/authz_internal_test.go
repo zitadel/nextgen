@@ -27,6 +27,8 @@ type stubAuthzStmts struct {
 	// allows there, with a foothold, as the sk_proj admin assignment
 	// CreateProject seeds allows a project secret on its own project.
 	granted []string
+	// deleted lists the projects that wait for their purge.
+	deleted []string
 	// allowCheck overrides CheckAuthz's answer when set.
 	allowCheck *bool
 	// foothold overrides the foothold when set.
@@ -93,6 +95,10 @@ func (s stubAuthzStmts) CheckAuthz(ctx context.Context, params domain.AuthzCheck
 		platformOp = s.operatorFor(params.PlatformCheckParams().Relation)
 	}
 	return allowed, foothold, platformOp, nil
+}
+
+func (s stubAuthzStmts) IsProjectDeleted(_ context.Context, projectID string) (bool, error) {
+	return slices.Contains(s.deleted, projectID), nil
 }
 
 func (s stubAuthzStmts) CheckPlatformAdmin(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {

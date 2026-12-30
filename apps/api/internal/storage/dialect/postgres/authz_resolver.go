@@ -100,6 +100,15 @@ func (s authzResolverStatements) CheckPlatformAdmin(ctx context.Context, params 
 	return ok, nil
 }
 
+// IsProjectDeleted implements [service.AuthzResolverStatements].
+func (s authzResolverStatements) IsProjectDeleted(ctx context.Context, projectID string) (bool, error) {
+	var deleted bool
+	if err := s.client.QueryRow(ctx, isProjectDeletedStmt, projectID).Scan(&deleted); err != nil {
+		return false, wrapError(err)
+	}
+	return deleted, nil
+}
+
 // CheckSessionUser implements [service.AuthzResolverStatements].
 func (s authzResolverStatements) CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error) {
 	var c statementCompiler

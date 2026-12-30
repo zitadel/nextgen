@@ -92,7 +92,13 @@ type ProjectService interface {
 	ListEveryProject(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
 
 	// Delete hard-deletes a project, cascading to its child resources through the
-	// storage delete. Deleting a project that does not exist is a no-op.
+	// storage delete: its secrets and the tokens issued in it stop working with
+	// it. Reports domain.ErrProjectNotFound for a project that does not exist,
+	// and refuses the reserved platform project, which holds every account of
+	// the deployment, with domain.ErrInternal: no caller may ask for that.
+	// Roles its users and teams hold on other projects are revoked; while one
+	// of its teams owns another project, it reports
+	// domain.ErrProjectTeamOwnsProject.
 	Delete(ctx context.Context, id string) error
 }
 
@@ -803,17 +809,54 @@ func (s *projectService) Delete(ctx context.Context, id string) (err error) {
 	if id == "" {
 		return domain.ErrProjectMissingID()
 	}
+	if id == domain.PlatformProjectID {
+		// The API has no operation that deletes the platform project, so only
+		// a bug gets here.
+		return domain.ErrInternal(errors.New("the platform project cannot be deleted"))
+	}
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		changed, err := tx.Statements().DeleteProjectByID(ctx, id)
+		stmts := tx.Statements()
+		held, err := stmts.ListAuthzAssignmentsOnOtherProjects(ctx, id)
 		if err != nil {
 			return err
 		}
-		if !changed {
-			return nil
+		var owned []string
+		for _, asgn := range held {
+			if asgn.ObjectType == "project" && asgn.Relation == "team" {
+				owned = append(owned, asgn.ProjectID)
+			}
 		}
-		// Emit after confirmed delete: events.project_id is not an FK (audit
-		// must outlive the project row).
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+		if len(owned) > 0 {
+			return domain.ErrProjectTeamOwnsProject(owned)
+		}
+		// The mark is what deletes the project: nothing finds it any more and
+		// its tokens are refused. ProjectsPurge deletes its rows.
+		marked, err := stmts.MarkProjectDeleted(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !marked {
+			return domain.ErrProjectNotFound()
+		}
+		// The access check and the last-admin checks read the assignments
+		// alone, so these cannot wait for the purge.
+		if err := stmts.DeleteAuthzAssignmentsOfProject(ctx, id); err != nil {
+			return err
+		}
+		for _, asgn := range held {
+			if err := stmts.RevokeAuthzAssignment(ctx, asgn.ProjectID, asgn.ID); err != nil {
+				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+					continue // revoked, with its event, since the read
+				}
+				return err
+			}
+			if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, asgn, domain.NewRoleAssignmentDeletedPayload(asgn)); err != nil {
+				return err
+			}
+		}
+		// Emitted with the mark, once: events.project_id is not an FK, since
+		// the audit trail outlives the project row.
+		return audit.Emit(ctx, stmts, audit.EmitSpec{
 			Type:       domain.EventTypeProjectDeleted,
 			Category:   domain.EventCategoryEntity,
 			ProjectID:  id,

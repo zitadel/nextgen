@@ -167,6 +167,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	DeletePlatformVariableOperation: []string{
 		"variable.write",
 	},
+	DeleteProjectOperation: []string{
+		"project.delete",
+	},
 	DeleteRoleAssignmentOperation: []string{
 		"role_assignment.delete",
 	},
@@ -716,6 +719,7 @@ var operationRolesSessionCookie = map[string][]string{
 	DeletePlatformTeamRoleOperation:                []string{},
 	DeletePlatformUserOperation:                    []string{},
 	DeletePlatformUserPasskeyOperation:             []string{},
+	DeleteProjectOperation:                         []string{},
 	DeleteRoleAssignmentOperation:                  []string{},
 	DeleteTeamMembershipOperation:                  []string{},
 	DeleteUserOperation:                            []string{},

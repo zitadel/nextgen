@@ -802,6 +802,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			PublicBase:      publicBase,
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
 			Admission:       oauth.NewProjectAdmission(projectService, consoleHosts),
+			Projects:        projectService,
 			Settings:        oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService),
 			Clients:         clientDirectory,
 			ClientDocuments: clientDirectory,
@@ -918,8 +919,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 }
 
 // startJobsEngine builds the shared jobs.Engine, optionally registers
-// sessions.gc and SetPeriodic from config, and Start()s the poll loop when
-// jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
+// sessions.gc and SetPeriodic from config, always registers projects.purge,
+// since deleteProject leaves a project's rows to it, and Start()s the poll
+// loop when jobs.trigger_secret is unset (self-hosted). RetentionJob is
+// separate.
 func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig) (*jobs.Engine, error) {
 	gcCfg = service.ApplySessionsGCDefaults(gcCfg)
 	engine := jobs.New(jobs.PoolTransactor(pool), jobsCfg)
@@ -939,6 +942,23 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 			slog.Warn("jobs: could not SetPeriodic sessions.gc; retrying in background", slogctx.Err(err))
 			go retrySetPeriodicSessionsGC(ctx, pool, gcCfg)
 		}
+	}
+	purge := service.NewProjectsPurge(pool)
+	if err := engine.RegisterWorker("projects-purge", service.JobNameProjectsPurge, func(ctx context.Context, _ jobs.Work) error {
+		return purge.Perform(ctx)
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
+	}
+	setProjectsPurge := func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameProjectsPurge, service.ProjectsPurgePeriod, domain.PeriodicOpts{})
+			return err
+		})
+	}
+	if err := setProjectsPurge(ctx); err != nil {
+		// Soft-fail, as for sessions.gc.
+		slog.Warn("jobs: could not SetPeriodic projects.purge; retrying in background", slogctx.Err(err))
+		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setProjectsPurge)
 	}
 	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
 	if jobsCfg.TriggerSecret != "" {

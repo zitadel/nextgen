@@ -23,6 +23,7 @@ flows:
       platform.read: Permission to read the platform's own settings, such as its admins
       project.read: Permission to read projects
       project.write: Permission to create and manage projects
+      project.delete: Permission to delete projects
       role_assignment.create: Permission to create role assignments
       role_assignment.read: Permission to read role assignments
       role_assignment.delete: Permission to delete role assignments
@@ -87,6 +88,7 @@ flows:
       platform.read: Permission to read the platform's own settings, such as its admins
       project.read: Permission to read projects
       project.write: Permission to create and manage projects
+      project.delete: Permission to delete projects
       role_assignment.create: Permission to create role assignments
       role_assignment.read: Permission to read role assignments
       role_assignment.delete: Permission to delete role assignments

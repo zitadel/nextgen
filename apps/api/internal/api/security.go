@@ -729,6 +729,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.RevokeMyConsentsOperation:              true,
 	api.GetProjectOperation:                    true,
 	api.UpdateProjectOperation:                 true,
+	api.DeleteProjectOperation:                 true,
 	api.ListProjectMembersOperation:            true,
 	api.LookupInvitationOperation:              true,
 	api.AcceptInvitationOperation:              true,

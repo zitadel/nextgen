@@ -23,8 +23,11 @@ type Config struct {
 	// whose issuer is the empty tenant.
 	PlatformEnabled bool
 	Admission       Admission
-	Settings        SettingsSource
-	Clients         ClientResolver
+	// Projects finds the project of a back-channel request, which no
+	// Admission sees.
+	Projects projectReader
+	Settings SettingsSource
+	Clients  ClientResolver
 	// ClientDocuments says whether a project's issuer admits clients that
 	// present a client ID metadata document, which its metadata then says
 	// too. Nil, none does.
@@ -79,6 +82,7 @@ type server struct {
 type opServer struct {
 	op.UnimplementedServer
 	platformEnabled bool
+	projects        projectReader
 	settings        SettingsSource
 	clients         ClientResolver
 	authRequests    AuthRequestStore
@@ -107,6 +111,7 @@ func New(cfg Config) *Handlers {
 	)
 	ops := opServer{
 		platformEnabled: cfg.PlatformEnabled,
+		projects:        cfg.Projects,
 		settings:        cfg.Settings,
 		clients:         cfg.Clients,
 		authRequests:    cfg.AuthRequests,

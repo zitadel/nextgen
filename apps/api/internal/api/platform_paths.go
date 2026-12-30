@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/zitadel/nextgen/api/client"
@@ -21,17 +22,22 @@ import (
 
 // platformRoute is one platform path and the project path that serves it,
 // below /projects/{project_id} ("" for the project's own record).
-type platformRoute struct{ Platform, Project string }
+// ProjectOnly are that path's methods the platform has no operation for:
+// deleting a project never reaches the platform project.
+type platformRoute struct {
+	Platform, Project string
+	ProjectOnly       []string
+}
 
-// platformProjectPath is the platform project's path that serves path, an
-// escaped request path under prefix (client.PathPrefix, or "" for the root
-// path alias), when path is one of the platform's paths that a project path
-// serves (see platformRouteRest).
-func platformProjectPath(path, prefix, platformProjectID string) (string, bool) {
+// platformProjectPath is the platform project's path that serves method on
+// path, an escaped request path under prefix (client.PathPrefix, or "" for
+// the root path alias), when path is one of the platform's paths that a
+// project path serves (see platformRouteRest).
+func platformProjectPath(method, path, prefix, platformProjectID string) (string, bool) {
 	if platformProjectID == "" {
 		return "", false
 	}
-	rest, ok := platformRouteRest(path, prefix)
+	rest, ok := platformRouteRest(method, path, prefix)
 	if !ok {
 		return "", false
 	}
@@ -40,10 +46,10 @@ func platformProjectPath(path, prefix, platformProjectID string) (string, bool) 
 
 // platformRouteRest is what path, an escaped request path under prefix,
 // names below /platform when it is one of the platform's paths that a
-// project path serves. The /platform paths written by hand
+// project path serves for method. The /platform paths written by hand
 // (platformOwnPaths) are their own, and would win over a twin's template
 // that matched them.
-func platformRouteRest(path, prefix string) (string, bool) {
+func platformRouteRest(method, path, prefix string) (string, bool) {
 	rest, ok := strings.CutPrefix(path, prefix)
 	if !ok || (rest != "/platform" && !strings.HasPrefix(rest, "/platform/")) {
 		return "", false
@@ -55,7 +61,7 @@ func platformRouteRest(path, prefix string) (string, bool) {
 		}
 	}
 	for _, r := range platformRoutes {
-		if httputil.TemplateMatches(r.Platform, segs) {
+		if httputil.TemplateMatches(r.Platform, segs) && !slices.Contains(r.ProjectOnly, method) {
 			return strings.TrimPrefix(rest, "/platform"), true
 		}
 	}
@@ -81,17 +87,19 @@ func platformProjectRest(path, prefix, platformProjectID string) (string, bool) 
 // path (/projects/proj_platform/...) and the platform has a path for it:
 // those have only their /platform path, and the project path is refused.
 func PlatformPath(path, platformProjectID string) (string, bool) {
-	return platformPath(path, client.PathPrefix, platformProjectID)
+	return platformPath("", path, client.PathPrefix, platformProjectID)
 }
 
-func platformPath(path, prefix, platformProjectID string) (string, bool) {
+// platformPath is [PlatformPath] for a request with method, which the
+// platform's path may not have; "" asks for the path alone.
+func platformPath(method, path, prefix, platformProjectID string) (string, bool) {
 	rest, ok := platformProjectRest(path, prefix, platformProjectID)
 	if !ok {
 		return "", false
 	}
 	segs := strings.Split(rest, "/")
 	for _, r := range platformRoutes {
-		if !httputil.TemplateMatches(r.Project, segs) {
+		if !httputil.TemplateMatches(r.Project, segs) || slices.Contains(r.ProjectOnly, method) {
 			continue
 		}
 		return prefix + "/platform" + rest, true
@@ -104,13 +112,13 @@ func platformPath(path, prefix, platformProjectID string) (string, bool) {
 // req.not_found: the platform is none of the projects, so every path below
 // /projects/{platform} is refused, naming the /platform path to use where
 // there is one. Operations available on projects only (a claim, role
-// assignments, members, invitations) have none.
+// assignments, members, invitations, deleting the project) have none.
 func refusePlatformProjectPath(w http.ResponseWriter, r *http.Request, path, prefix, platformProjectID string) bool {
 	if _, ok := platformProjectRest(path, prefix, platformProjectID); !ok {
 		return false
 	}
 	message := "The platform is not a project path: its operations are under " + prefix + "/platform."
-	if use, ok := platformPath(path, prefix, platformProjectID); ok {
+	if use, ok := platformPath(r.Method, path, prefix, platformProjectID); ok {
 		message = "The platform is not a project path: use " + use + "."
 	}
 	notFound := domain.ErrRequestNotFound().WithMessage(message)
@@ -126,7 +134,7 @@ func refuseWithoutPlatform(w http.ResponseWriter, r *http.Request, path, prefix,
 	if platformProjectID != "" {
 		return false
 	}
-	if _, ok := platformRouteRest(path, prefix); !ok {
+	if _, ok := platformRouteRest(r.Method, path, prefix); !ok {
 		return false
 	}
 	notFound := domain.ErrRequestNotFound().WithMessage("This server has no platform project.")

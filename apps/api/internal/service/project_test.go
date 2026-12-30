@@ -735,22 +735,53 @@ func TestProjectService_Delete(t *testing.T) {
 			name: "ok",
 			id:   "proj_aaa",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeleteProjectByID(gomock.Any(), "proj_aaa").Return(true, nil)
+				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").Return(nil, nil)
+				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(true, nil)
+				s.EXPECT().DeleteAuthzAssignmentsOfProject(gomock.Any(), "proj_aaa").Return(nil)
 			},
 		},
 		{
 			name: "unknown id skips emit",
 			id:   "proj_aaa",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeleteProjectByID(gomock.Any(), "proj_aaa").Return(false, nil)
+				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").Return(nil, nil)
+				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(false, nil)
 				// InsertEvent must not be required.
+			},
+			wantErr: domain.ErrProjectNotFound(),
+		},
+		{
+			name:      "the platform project is never deleted",
+			id:        domain.PlatformProjectID,
+			setupStmt: func(*servicemocks.MockAllStatements) {},
+			wantErr:   domain.ErrInternal(nil),
+		},
+		{
+			name: "a team that owns another project keeps it",
+			id:   "proj_aaa",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").
+					Return([]*domain.AuthzAssignment{domain.NewClaimTeamAssignment("proj_bbb", "team_a")}, nil)
+			},
+			wantErr: domain.ErrProjectTeamOwnsProject(nil),
+		},
+		{
+			name: "a role revoked meanwhile is skipped",
+			id:   "proj_aaa",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").
+					Return([]*domain.AuthzAssignment{{ProjectID: "proj_bbb", ID: "asgn_1", ObjectType: "project", Relation: "editor"}}, nil)
+				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(true, nil)
+				s.EXPECT().DeleteAuthzAssignmentsOfProject(gomock.Any(), "proj_aaa").Return(nil)
+				s.EXPECT().RevokeAuthzAssignment(gomock.Any(), "proj_bbb", "asgn_1").Return(database.NewNoRowFoundError(nil))
 			},
 		},
 		{
 			name: "delete failed",
 			id:   "proj_aaa",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeleteProjectByID(gomock.Any(), "proj_aaa").Return(false, assert.AnError)
+				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").Return(nil, nil)
+				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(false, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),
 		},

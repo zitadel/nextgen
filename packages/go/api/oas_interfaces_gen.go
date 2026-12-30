@@ -341,6 +341,10 @@ type DeletePlatformVariableRes interface {
 	deletePlatformVariableRes()
 }
 
+type DeleteProjectRes interface {
+	deleteProjectRes()
+}
+
 type DeleteRoleAssignmentRes interface {
 	deleteRoleAssignmentRes()
 }

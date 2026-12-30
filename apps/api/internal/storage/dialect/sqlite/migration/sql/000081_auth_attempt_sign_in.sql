@@ -1,5 +1,5 @@
 -- +goose Up
--- See the postgres peer (000091_auth_attempt_sign_in.sql).
+-- See the postgres peer (000094_auth_attempt_sign_in.sql).
 -- +goose StatementBegin
 ALTER TABLE auth_attempts ADD COLUMN sign_in TEXT;
 -- +goose StatementEnd

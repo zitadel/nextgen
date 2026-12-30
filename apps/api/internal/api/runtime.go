@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"errors"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // resolveRuntime decides which release serves a request from Origin and puts
@@ -30,6 +32,11 @@ func (h *Handler) admitOrigin(ctx context.Context, projectID, origin string) (*d
 		return nil, nil
 	}
 	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		// A page that is open when its project is deleted still goes on with its
+		// sign-in.
+		return nil, domain.ErrProjectNotFound()
+	}
 	if err != nil {
 		return nil, domain.ErrInternal(err)
 	}

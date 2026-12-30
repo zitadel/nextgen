@@ -158,7 +158,8 @@ const selectPendingSSOStateStmt = `SELECT c.id, c.auth_attempt_id, c.challenge_p
 
 const consumeSSOStateStmt = `UPDATE zitadel_nextgen.checks` +
 	` SET challenge_payload = NULL, last_challenged_at = NULL, factor_payload = NULL` +
-	` WHERE project_id = $1 AND lookup_hash = $2 AND type = $3 AND last_challenged_at IS NOT NULL`
+	` WHERE project_id = $1 AND lookup_hash = $2 AND type = $3 AND last_challenged_at IS NOT NULL` +
+	` AND EXISTS (SELECT 1 FROM zitadel_nextgen.projects p WHERE p.id = checks.project_id AND p.deleted_at IS NULL)`
 
 const setSSOCallbackResultStmt = `UPDATE zitadel_nextgen.checks SET factor_payload = $4::JSONB` +
 	` WHERE project_id = $1 AND lookup_hash = $2 AND type = $3 AND last_challenged_at IS NULL` +
