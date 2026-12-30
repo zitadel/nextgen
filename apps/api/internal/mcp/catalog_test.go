@@ -45,6 +45,69 @@ func operationNamed(t *testing.T, c *catalog, id string) operation {
 	return operation{}
 }
 
+// An operation that takes a secret shows its body only where the body says
+// which of its fields holds the secret (writeOnly), and then only the fields
+// beside it. No body says so yet, so every such question hides its body.
+func TestCatalogShowsOnlyTheBodyBesideASecret(t *testing.T) {
+	t.Parallel()
+	shown := map[string][]string{}
+	for _, op := range embeddedCatalog(t).operations {
+		if op.takesSecret {
+			shown[op.id] = op.shownBody
+		}
+	}
+	assert.Equal(t, map[string][]string{
+		"setUserPassword":         nil,
+		"setPlatformUserPassword": nil,
+		"setVariables":            nil,
+		"setPlatformVariables":    nil,
+	}, shown)
+}
+
+// A field holds a secret when it says writeOnly itself, beside a $ref, or in
+// the schema its $ref names: the question hides each of them and shows a
+// plain field.
+func TestCatalogFindsWriteOnlyBesideAndBehindARef(t *testing.T) {
+	t.Parallel()
+	const document = `{"paths":{"/things":{"post":{"operationId":"writeThing","x-zitadel-takes-secret":true,` +
+		`"requestBody":{"content":{"application/json":{"schema":{"type":"object","properties":{` +
+		`"plain":{"type":"string"},` +
+		`"inline":{"type":"string","writeOnly":true},` +
+		`"beside":{"$ref":"#/components/schemas/Text","writeOnly":true},` +
+		`"behind":{"$ref":"#/components/schemas/Secret"}}}}}},` +
+		`"responses":{"204":{"description":"done"}}}}},` +
+		`"components":{"schemas":{"Text":{"type":"string"},"Secret":{"type":"string","writeOnly":true}}}}`
+	c, err := readCatalog(strings.NewReader(document))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"plain"}, operationNamed(t, c, "writeThing").shownBody)
+}
+
+// A field that holds a writeOnly field anywhere inside it is hidden whole:
+// in a member of allOf, oneOf or anyOf, on a nested property, on items, or
+// behind a $ref inside one. A schema that refers to itself, holding no
+// secret, is shown, and reading it ends.
+func TestCatalogFindsWriteOnlyAtAnyDepth(t *testing.T) {
+	t.Parallel()
+	const document = `{"paths":{"/things":{"post":{"operationId":"writeThing","x-zitadel-takes-secret":true,` +
+		`"requestBody":{"content":{"application/json":{"schema":{"type":"object","properties":{` +
+		`"plain":{"type":"string"},` +
+		`"marked":{"type":"string","writeOnly":true},` +
+		`"all":{"allOf":[{"type":"string"},{"writeOnly":true}]},` +
+		`"one":{"oneOf":[{"type":"string","writeOnly":true},{"type":"integer"}]},` +
+		`"any":{"anyOf":[{"type":"integer"},{"type":"string","writeOnly":true}]},` +
+		`"nested":{"type":"object","properties":{"inner":{"type":"string","writeOnly":true}}},` +
+		`"listed":{"type":"array","items":{"type":"string","writeOnly":true}},` +
+		`"mapped":{"type":"object","additionalProperties":{"type":"string","writeOnly":true}},` +
+		`"referred":{"type":"object","properties":{"inner":{"$ref":"#/components/schemas/Secret"}}},` +
+		`"tree":{"$ref":"#/components/schemas/Tree"}}}}}},` +
+		`"responses":{"204":{"description":"done"}}}}},` +
+		`"components":{"schemas":{"Secret":{"type":"string","writeOnly":true},` +
+		`"Tree":{"type":"object","properties":{"children":{"type":"array","items":{"$ref":"#/components/schemas/Tree"}}}}}}}`
+	c, err := readCatalog(strings.NewReader(document))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"plain", "tree"}, operationNamed(t, c, "writeThing").shownBody)
+}
+
 func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)

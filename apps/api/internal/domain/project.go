@@ -91,6 +91,18 @@ func ErrProjectLastOwner(projectIDs []string) Error {
 	)
 }
 
+// ErrProjectTeamOwnsProject refuses to delete a project while one of its teams
+// owns another project, which would be left without an owner that can be
+// replaced. The details name the owned projects.
+func ErrProjectTeamOwnsProject(projectIDs []string) Error {
+	return newError(
+		PrefixProject.ErrorCodePrefix("team_owns_project"),
+		"A team of this project owns another project. Delete that project first, then try again.",
+		map[string]any{"project_ids": projectIDs},
+		nil,
+	)
+}
+
 // Project is a minimal representation of the object defined [here](https://github.com/zitadel/nextgen/blob/main/docs/design/api/resource-map.md#projects)
 // It is hardly ever modified but read a lot therefore it should be stored in global tables.
 type Project struct {
@@ -105,6 +117,9 @@ type Project struct {
 	// written with. Nil means the deployment default, which is what a project
 	// runs on until an admin chooses otherwise. See [PasswordHashPolicy].
 	PasswordHashPolicy *PasswordHashPolicy
+	// LinkTarget is the link target stored on the project. Nil means none
+	// was set: a project has no default link target.
+	LinkTarget *LinkTarget
 	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
 	// while none does. Read only when a project read asks for it.
 	OwningTeamID string
@@ -116,7 +131,7 @@ func NewProject(name string, origins []Origin) (*Project, error) {
 		return nil, ErrProjectNameInvalid()
 	}
 	normalized := NormalizeOrigins(origins)
-	if err := (OriginValidator{SharedHosts: DefaultSharedHosts}).ValidateAll(normalized); err != nil {
+	if err := ValidateOrigins(normalized); err != nil {
 		return nil, err
 	}
 

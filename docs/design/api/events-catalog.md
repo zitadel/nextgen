@@ -63,7 +63,7 @@ same TX (shared `request_id`).
 
 | Resource | Allowlisted in payload | Intentionally omitted |
 |----------|------------------------|------------------------|
-| **Project** | `name`, `origins` (full array as stored) | Secrets, key material |
+| **Project** | `name`, `origins` (full array as stored), `link_target` (its URL) | Secrets, key material |
 | **Origin** | `pattern`, `kind` | — |
 | **Team** | `name` | — |
 | **Flow definition** | `name`, `user_schema`, `purposes`, `audience` | Full `steps` graph |
@@ -232,9 +232,9 @@ tracked below.
 
 | Statement / operation | `event_type` | `category` | `entity_type` | Payload properties |
 |----------------------|--------------|------------|---------------|--------------------|
-| `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]` |
-| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default) |
-| `DeleteProjectByID` (when a row was deleted) | `project.deleted` | `entity` | `project` | _(empty)_ |
+| `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]`, `link_target` (when the request sent `link_target`: its URL) |
+| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default), `link_target` (when the request sent `link_target`: its URL; empty when it was removed) |
+| `MarkProjectDeleted` (when a project was marked; the background purge of its rows writes no event) | `project.deleted` | `entity` | `project` | _(empty)_ |
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |
 | `RemovePreview` (when a row was deleted) | `preview.removed` | `entity` | `preview` | _(empty)_ |
@@ -314,6 +314,7 @@ tracked below.
 | RoleAssignmentService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `role_assignment.created` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | RoleAssignmentService revoke (`RevokeAuthzAssignment`) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | `DeleteUserByID` revoking the user's assignments (`RevokeAuthzAssignmentsByPrincipal`; one event per assignment, on its own project) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| `deleteProject` revoking the roles that the project's users and teams hold on other projects (`RevokeAuthzAssignment`; one event per assignment, on its own project) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | `deleteTeamMembership` revoking the user's assignments limited to the team (`RevokeAuthzAssignment`; one event per assignment) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | Startup reconcile of the platform admins configuration (`CreateAuthzAssignment` / `RevokeAuthzAssignment` on the platform admin relation, [ADR 075](../../adrs/075-platform-operators.md)); actor type `system` | `role_assignment.created`, `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | PlatformAdminService create and delete (`POST /platform/admins`, `DELETE /platform/admins/{user_id}`, [ADR 098](../../adrs/098-root-account-and-platform-admins.md) §3), on the platform project, on the platform admin authorization path with the acting person as actor | `role_assignment.created`, `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |

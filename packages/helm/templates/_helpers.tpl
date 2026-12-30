@@ -590,7 +590,7 @@ not written, so the server's own default applies.
 {{- if not (kindIs "invalid" $z.personalAccessTokens.enabled) }}{{ $_ := set $config "personal_access_tokens" (dict "enabled" $z.personalAccessTokens.enabled) }}{{ end -}}
 {{- if not (kindIs "invalid" $z.mcp.enabled) }}{{ $_ := set $config "mcp" (dict "enabled" $z.mcp.enabled) }}{{ end -}}
 {{- if not (kindIs "invalid" $z.consoleAnalytics.enabled) }}{{ $_ := set $config "console" (dict "analytics" (dict "enabled" $z.consoleAnalytics.enabled)) }}{{ end -}}
-{{- range $key := list "session" "passwordHasher" "schema" "keys" "httpclient" "origins" "jobs" "events" "servicePing" }}
+{{- range $key := list "session" "passwordHasher" "schema" "keys" "httpclient" "jobs" "events" "servicePing" }}
 {{- $c := include "zitadel.compact" (get $z $key) | fromJson }}
 {{- if hasKey $c "v" }}{{ $_ := set $config ($key | snakecase) (get $c "v") }}{{ end }}
 {{- end }}

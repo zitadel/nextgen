@@ -9,5 +9,7 @@ queued jobs on PostgreSQL and SQLite.
 | [ADR 065](../../adrs/065-background-jobs.md) | Decision record (Proposed) |
 
 **First product handler:** `sessions.gc` ([#881](https://github.com/zitadel/nextgen/issues/881)).
+`projects.purge` removes the rows of deleted projects
+([runtime.md](./runtime.md#projectspurge)).
 Event retention stays on `RetentionJob` / `/cron/events-retention` until a
 later cutover.

@@ -3,14 +3,18 @@ package zlog_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	slogctx "github.com/veqryn/slog-context"
+	"github.com/zitadel/sloggcp"
 
 	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/instrumentation/zlog/replacers"
 )
 
 // Every line carries the service and version the server's telemetry reports,
@@ -35,32 +39,43 @@ func TestNewLogger_carriesServiceAndVersion(t *testing.T) {
 	assert.Equal(t, build.Version(), got[zlog.VersionAttributeKey])
 }
 
-// A stream's attributes never land on one of the line's own top-level keys:
-// the service stream's group sat on service, and in the JSON line the later
-// object overrode the service string every line carries, so a log backend filed
-// the line under the object instead of the server's service.
-func TestWithStream_keepsLineKeys(t *testing.T) {
+// A stream is one attribute of the line and nests nothing: the line's fields
+// keep their names whatever the stream is.
+func TestWithStream_keepsFieldsAtRoot(t *testing.T) {
 	for _, stream := range zlog.StreamValues() {
 		t.Run(stream.String(), func(t *testing.T) {
 			var buf bytes.Buffer
 			logger := zlog.NewLogger(slog.NewJSONHandler(&buf, nil), "zitadel.server", "v1")
-			zlog.WithStream(logger, stream).Info("hello", "service_name", "RuntimeResolver")
+			zlog.WithStream(logger, stream).With("service_name", "RuntimeResolver").Info("hello", "k", "v")
 
 			var got map[string]any
 			require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
-			assert.Equal(t, "zitadel.server", got[zlog.ServiceAttributeKey])
-			assert.Equal(t, "v1", got[zlog.VersionAttributeKey])
-			assert.Equal(t, stream.String(), got[zlog.StreamAttributeKey])
-
-			var group map[string]any
-			for key, value := range got {
-				if nested, ok := value.(map[string]any); ok {
-					assert.Nil(t, group, "one group per stream")
-					assert.NotContains(t, []string{"time", "level", "msg", "source", "error", "trace_id", "span_id", "service", "version", "stream"}, key, "a stream's group takes a line key")
-					group = nested
-				}
-			}
-			assert.Equal(t, "RuntimeResolver", group["service_name"], "the stream's own fields stay nested")
+			delete(got, slog.TimeKey)
+			assert.Equal(t, map[string]any{
+				slog.LevelKey:            "INFO",
+				slog.MessageKey:          "hello",
+				zlog.ServiceAttributeKey: "zitadel.server",
+				zlog.VersionAttributeKey: "v1",
+				zlog.StreamAttributeKey:  stream.String(),
+				"service_name":           "RuntimeResolver",
+				"k":                      "v",
+			}, got)
 		})
 	}
+}
+
+// The GCP handler reports only an error it finds at the root of the line.
+func TestWithStream_reportsErrorToGCP(t *testing.T) {
+	var buf bytes.Buffer
+	logger := zlog.NewLogger(sloggcp.NewErrorReportingHandler(&buf, &slog.HandlerOptions{
+		ReplaceAttr: replacers.ReplaceErrKeys,
+	}), "", "")
+
+	zlog.WithStream(logger, zlog.StreamRequest).Error("operation failed", slogctx.Err(errors.New("something went wrong")))
+
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &got))
+	assert.Equal(t, sloggcp.ErrorReportTypeValue, got["@type"])
+	assert.Equal(t, "something went wrong", got[zlog.ErrorAttributeKey])
+	assert.Equal(t, "request", got[zlog.StreamAttributeKey])
 }

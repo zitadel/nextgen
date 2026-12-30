@@ -120,8 +120,34 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 		statements.EXPECT().GetPreview(gomock.Any(), projectID, previewURL).
 			Return(nil, &database.NoRowFoundError{})
 		_, err := resolver.Resolve(t.Context(), projectID, previewURL)
-		require.Error(t, err)
-		assert.True(t, errors.Is(err, domain.ErrProjectPreviewNotLive(nil)))
+		de, ok := errors.AsType[domain.Error](err)
+		require.True(t, ok)
+		assert.Equal(t, domain.ErrProjectPreviewNotLive(nil).Code, de.Code)
+		assert.Equal(t, "no live preview for "+previewURL+"; run zitadel preview on this branch", de.Message)
+		assert.Equal(t, map[string]string{"origin": previewURL}, de.Details)
+	})
+
+	// The login page shows the message, so it tells an expired preview from
+	// one that was never published.
+	t.Run("expired preview says when it expired", func(t *testing.T) {
+		resolver, statements := newMockedRuntimeResolver(t)
+		previewURL := "https://branch-acme.vercel.app"
+		expiresAt := time.Date(2026, 11, 5, 14, 30, 0, 0, time.FixedZone("CET", 60*60))
+		statements.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{
+			ID: projectID,
+			Origins: []domain.Origin{
+				{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
+			},
+		}, nil)
+		statements.EXPECT().GetPreview(gomock.Any(), projectID, previewURL).
+			Return(&domain.Preview{ProjectID: projectID, Origin: previewURL, ExpiresAt: expiresAt}, nil)
+
+		_, err := resolver.Resolve(t.Context(), projectID, previewURL)
+		de, ok := errors.AsType[domain.Error](err)
+		require.True(t, ok)
+		assert.Equal(t, domain.ErrProjectPreviewNotLive(nil).Code, de.Code)
+		assert.Equal(t, "the preview for "+previewURL+" expired at 2026-11-05T13:30:00Z; run zitadel preview on this branch to publish it again", de.Message)
+		assert.Equal(t, map[string]string{"origin": previewURL, "expired_at": "2026-11-05T13:30:00Z"}, de.Details)
 	})
 
 	t.Run("empty allowlist refuses an arbitrary origin", func(t *testing.T) {

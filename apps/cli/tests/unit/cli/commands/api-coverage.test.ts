@@ -81,6 +81,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   createProject: "unauthenticated bootstrap minting secrets; `zitadel project create` owns it",
   queryProjects:
     "answers with the one project the calling secret is bound to; `zitadel project list` lists the projects you can act on, as you",
+  deleteProject:
+    "no command of its own yet; `zitadel api deleteProject` sends it and asks first (#3832)",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
   // Making or ending a platform admin takes a fresh console sign-in and

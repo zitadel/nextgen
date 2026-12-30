@@ -32,9 +32,12 @@ func _JSONSchemaKindNoOp() {
 var _JSONSchemaKindValues = []JSONSchemaKind{JSONSchemaKindUnknown, JSONSchemaKindUserSchema}
 
 var _JSONSchemaKindNameToValueMap = map[string]JSONSchemaKind{
-	_JSONSchemaKindName[0:7]:       JSONSchemaKindUnknown,
+	_JSONSchemaKindName[0:7]:  JSONSchemaKindUnknown,
+	_JSONSchemaKindName[7:18]: JSONSchemaKindUserSchema,
+}
+
+var _JSONSchemaKindLowerNameToValueMap = map[string]JSONSchemaKind{
 	_JSONSchemaKindLowerName[0:7]:  JSONSchemaKindUnknown,
-	_JSONSchemaKindName[7:18]:      JSONSchemaKindUserSchema,
 	_JSONSchemaKindLowerName[7:18]: JSONSchemaKindUserSchema,
 }
 
@@ -50,7 +53,7 @@ func JSONSchemaKindString(s string) (JSONSchemaKind, error) {
 		return val, nil
 	}
 
-	if val, ok := _JSONSchemaKindNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _JSONSchemaKindLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to JSONSchemaKind values", s)

@@ -22,6 +22,7 @@ import (
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, params api.CreateFlowParams) (api.CreateFlowRes, error) {
@@ -249,30 +250,33 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	// A forwarded host the server cannot vouch for is held to the project's
 	// origins as an Origin is: past a load balancer any caller sends one.
 	originStr := ""
-	var admitted *domain.Project
+	project, err := h.flowProject(ctx, state.ProjectID)
+	if err != nil {
+		return nil, err
+	}
 	if origin, ok := params.Origin.Get(); ok {
 		originStr = origin.String()
 		if originStr != "" {
-			if admitted, err = h.admitOrigin(ctx, state.ProjectID, originStr); err != nil {
+			if err := h.admitOrigin(ctx, project, originStr); err != nil {
 				return nil, err
 			}
 		}
 	} else if host, vouched, ok := claimedOriginFromContext(ctx); ok {
 		if !vouched {
-			if admitted, err = h.admitOrigin(ctx, state.ProjectID, host); err != nil {
+			if err := h.admitOrigin(ctx, project, host); err != nil {
 				return nil, err
 			}
 		}
 		originStr = host
 	}
 	ctx, err = h.withSealedRuntime(ctx, state.ProjectID, state.DeploymentID, state.ReleaseID)
-	if err == nil && admitted != nil {
-		// The project admitOrigin read rides along, so the submit does not
-		// read it again (the project's password hashing method, for one).
-		ctx = withResolvedProject(ctx, admitted)
-	}
 	if err != nil {
 		return nil, err
+	}
+	if project != nil {
+		// The project rides along, so the submit does not read it again (its
+		// password hashing method, for one).
+		ctx = withResolvedProject(ctx, project)
 	}
 
 	submitReq := service.SubmitFlowRequest{
@@ -425,6 +429,9 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 	if state.ID != params.FlowID || state.ProjectID != string(params.ProjectID) {
 		return mapFlowGetError(ctx, domain.ErrFlowNotFound())
 	}
+	if _, err := h.flowProject(ctx, state.ProjectID); err != nil {
+		return mapFlowGetError(ctx, err)
+	}
 	ctx, err = h.withSealedRuntime(ctx, state.ProjectID, state.DeploymentID, state.ReleaseID)
 	if err != nil {
 		return mapFlowGetError(ctx, err)
@@ -469,23 +476,32 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 	}, nil
 }
 
-// admitOrigin refuses a request Origin the project does not admit. When the
-// runtime resolver is unwired (unit tests), skip — same soft-skip as
+// flowProject reads the project of a flow. A flow's cookie outlives a deleted
+// project, whose flows are gone with it. When the runtime resolver is unwired
+// (unit tests) it reads none and returns nil, the same soft-skip as
 // resolveRuntime. Production always wires WithRuntimeResolver.
-//
-// It returns the project it read, nil when it read none.
-func (h *Handler) admitOrigin(ctx context.Context, projectID, origin string) (*domain.Project, error) {
+func (h *Handler) flowProject(ctx context.Context, projectID string) (*domain.Project, error) {
 	if h.runtime == nil {
 		return nil, nil
 	}
 	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, domain.ErrFlowNotFound()
+	}
 	if err != nil {
 		return nil, domain.ErrInternal(err)
 	}
-	if _, err = h.runtime.Gate(ctx, project, origin); err != nil {
-		return nil, err
-	}
 	return project, nil
+}
+
+// admitOrigin refuses a request Origin the project does not admit. Without a
+// project, which only unit tests have (see flowProject), it admits any.
+func (h *Handler) admitOrigin(ctx context.Context, project *domain.Project, origin string) error {
+	if project == nil {
+		return nil
+	}
+	_, err := h.runtime.Gate(ctx, project, origin)
+	return err
 }
 
 func (h *Handler) openState(ctx context.Context, raw string) (*flowengine.State, error) {
@@ -809,7 +825,10 @@ func ssoHintFor(hint string, providers []domain.FlowSSOProvider) string {
 func toFlowStepSSOProviders(providers []domain.FlowSSOProvider) []api.SSOProvider {
 	out := make([]api.SSOProvider, len(providers))
 	for i, p := range providers {
-		out[i] = api.SSOProvider{ID: p.ID, Name: p.Name, Template: p.Template}
+		out[i] = api.SSOProvider{ID: p.ID, Name: p.Name}
+		if p.Template != "" {
+			out[i].Template = api.NewOptString(p.Template)
+		}
 	}
 	return out
 }

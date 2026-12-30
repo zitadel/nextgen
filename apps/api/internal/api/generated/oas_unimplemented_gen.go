@@ -1757,6 +1757,34 @@ func (UnimplementedHandler) DeletePlatformVariable(ctx context.Context, params D
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteProject implements deleteProject operation.
+//
+// Deletes a project and everything in it: its users, teams, sessions, applications, releases,
+// deployments and variables. This cannot be undone.
+//
+// The project is gone once the `202` arrives: nobody finds it any more, and its secrets and every
+// token issued in it stop working. The server removes the stored data in the background, usually
+// within minutes. There is nothing to poll for.
+//
+// The deletion emits one `project.deleted` event. The project's events stay stored until their
+// retention ends, but its members can no longer read them, since their roles were deleted too.
+//
+// Who may call it: an admin of the project, or the holder of its project secret. A project nobody has
+// claimed yet has no admin, so its secret is the only way to delete it. A person's token needs the
+// `project.delete` scope; `project.write` does not cover it.
+//
+// Roles that the project's users and teams hold on other projects are revoked. While one of its teams
+// owns another project, the delete is refused with `409` and `proj.team_owns_project`: delete that
+// project first.
+//
+// A second delete of the same project answers `404`. With the project secret it answers `401`, since
+// the secret stopped working with the project.
+//
+// DELETE /projects/{project_id}
+func (UnimplementedHandler) DeleteProject(ctx context.Context, params DeleteProjectParams) (r DeleteProjectRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteRoleAssignment implements deleteRoleAssignment operation.
 //
 // Revokes a role assignment this API manages and emits `role_assignment.deleted`.
@@ -2399,7 +2427,8 @@ func (UnimplementedHandler) GetOAuthSettings(ctx context.Context, params GetOAut
 
 // GetPlatform implements getPlatform operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -2836,7 +2865,8 @@ func (UnimplementedHandler) GetPolicyRevision(ctx context.Context, params GetPol
 
 // GetProject implements getProject operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -4501,6 +4531,10 @@ func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *Invitatio
 // history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
 //
+// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+// pattern.
+//
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 //
 // The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
@@ -4537,6 +4571,10 @@ func (UnimplementedHandler) RemovePlatformPreview(ctx context.Context, req *Remo
 // Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
 // history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
+//
+// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+// pattern.
 //
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 //
@@ -5590,11 +5628,16 @@ func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRe
 
 // UpdatePlatform implements updatePlatform operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target. A link target is rejected with
+// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+// project cannot have a link target, and a request that sets one is rejected with the same code.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
@@ -5663,11 +5706,16 @@ func (UnimplementedHandler) UpdatePlatformUser(ctx context.Context, req *PatchUs
 
 // UpdateProject implements updateProject operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target. A link target is rejected with
+// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+// project cannot have a link target, and a request that sets one is rejected with the same code.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.

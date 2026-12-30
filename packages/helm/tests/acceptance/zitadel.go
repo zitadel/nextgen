@@ -272,11 +272,9 @@ func createPullSecret(t *testing.T, k *k8s.KubectlOptions, server, username, pas
 	require.NoError(t, err)
 
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      pullSecretName,
-			Namespace: k.Namespace,
-		},
-		Type: corev1.SecretTypeDockerConfigJson,
+		Name:      pullSecretName,
+		Namespace: k.Namespace,
+		Type:      corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
 			corev1.DockerConfigJsonKey: dockerConfigJSON,
 		},

@@ -62,7 +62,7 @@ func servePathProject(w http.ResponseWriter, r *http.Request, prefix, platformPr
 		refuseWithoutPlatform(w, r, path, prefix, platformProjectID) {
 		return
 	}
-	if served, ok := platformProjectPath(path, prefix, platformProjectID); ok {
+	if served, ok := platformProjectPath(r.Method, path, prefix, platformProjectID); ok {
 		r, path = onPath(r, served), served
 	}
 	if id, ok := httputil.ProjectOfPath(path, prefix); ok {

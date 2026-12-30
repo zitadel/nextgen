@@ -57,10 +57,8 @@ func GenerateCA(commonName string) (*CertificateAuthority, error) {
 	}
 
 	return &CertificateAuthority{
-		TLSCertificate: TLSCertificate{
-			Cert: certPEM,
-			Key:  keyPEM,
-		},
+		Cert: certPEM,
+		Key:  keyPEM,
 		cert: cert,
 		key:  key,
 	}, nil

@@ -13,13 +13,13 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 )
 
-// getLoggingContext is the logger of the request line: the request stream,
-// without the stream's group, so the line's fields keep the OpenTelemetry
-// HTTP names a log backend maps to its own (http.request.method, url.path,
-// http.route, http.response.status_code) and a query names the same field on
-// the line and on the request's server span.
+// getLoggingContext is the logger of the request line, on the request stream.
+// The line's fields have the OpenTelemetry HTTP names a log backend maps to
+// its own (http.request.method, url.path, http.route,
+// http.response.status_code), so a query names the same field on the line and
+// on the request's server span.
 func getLoggingContext(ctx context.Context) *slog.Logger {
-	return zlog.GetLoggingContext(ctx).With(slog.String(zlog.StreamAttributeKey, zlog.StreamRequest.String()))
+	return zlog.WithStream(zlog.GetLoggingContext(ctx), zlog.StreamRequest)
 }
 
 // WithLogging logs one Info line per request, whatever the status. The line

@@ -173,12 +173,14 @@ func TestToFlowStep_EmitsSSOProvidersInOrder(t *testing.T) {
 		SSOProviders: []domain.FlowSSOProvider{
 			{ID: "google", Name: "Google", Template: "google"},
 			{ID: "github", Name: "GitHub", Template: "github"},
+			{ID: "acme", Name: "Acme SSO"},
 		},
 	})
 
 	require.Equal(t, []apigen.SSOProvider{
-		{ID: "google", Name: "Google", Template: "google"},
-		{ID: "github", Name: "GitHub", Template: "github"},
+		{ID: "google", Name: "Google", Template: apigen.NewOptString("google")},
+		{ID: "github", Name: "GitHub", Template: apigen.NewOptString("github")},
+		{ID: "acme", Name: "Acme SSO"},
 	}, got.SSOProviders)
 }
 

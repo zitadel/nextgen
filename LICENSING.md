@@ -73,6 +73,7 @@ packages/helm/
 packages/config/
 packages/design-tokens/
 packages/testing/
+packages/checks/
 packages/sdk-core/
 packages/sdk-next/
 packages/sdk-*/

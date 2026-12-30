@@ -62,3 +62,35 @@ func LiveColumnNullability(ctx context.Context, pool database.Pool) (map[string]
 	}
 	return live, rows.Err()
 }
+
+// CascadingParents lists, per table of the live database schema, the tables
+// whose deleted rows delete its own (ON DELETE CASCADE). A table without any
+// is listed with none.
+func CascadingParents(ctx context.Context, pool database.Pool) (map[string][]string, error) {
+	p, ok := pool.(*Pool)
+	if !ok {
+		return nil, fmt.Errorf("sqlite.CascadingParents: expected *Pool, got %T", pool)
+	}
+	rows, err := p.sqlDB.QueryContext(ctx, `SELECT m.name, COALESCE(fk."table", '')
+FROM sqlite_master m
+LEFT JOIN pragma_foreign_key_list(m.name) fk ON fk.on_delete = 'CASCADE'
+WHERE m.type = 'table'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	parents := map[string][]string{}
+	for rows.Next() {
+		var child, parent string
+		if err := rows.Scan(&child, &parent); err != nil {
+			return nil, err
+		}
+		if parent == "" {
+			parents[child] = nil
+			continue
+		}
+		parents[child] = append(parents[child], parent)
+	}
+	return parents, rows.Err()
+}

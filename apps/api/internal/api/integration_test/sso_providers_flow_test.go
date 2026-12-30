@@ -36,8 +36,8 @@ func TestFlowStepRendersSSOProvidersFromConnection(t *testing.T) {
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
 	require.Equal(t, "identifier", flowHeaders.Response.Step.Name)
-	require.Equal(t, []api.SSOProvider{{ID: "google", Name: "Google", Template: ""}}, flowHeaders.Response.Step.SSOProviders,
-		"a connection without template renders an empty one")
+	require.Equal(t, []api.SSOProvider{{ID: "google", Name: "Google"}}, flowHeaders.Response.Step.SSOProviders,
+		"a connection without a template renders without one")
 
 	renamed := helpers.OIDCConnection("google")
 	renamed.DisplayName = "Google Workspace"
@@ -50,7 +50,7 @@ func TestFlowStepRendersSSOProvidersFromConnection(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))
-	require.Equal(t, []api.SSOProvider{{ID: "google", Name: "Google", Template: ""}}, stepResp.(*api.FlowResponseHeaders).Response.Step.SSOProviders,
+	require.Equal(t, []api.SSOProvider{{ID: "google", Name: "Google"}}, stepResp.(*api.FlowResponseHeaders).Response.Step.SSOProviders,
 		"a revision reaches a flow only through a deployed release")
 
 	getResp, err := f.client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: f.projectID(), FlowDefinitionID: definitionID})

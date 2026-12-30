@@ -21,6 +21,7 @@ type fakeExportSource struct {
 	mu sync.Mutex
 
 	projects []string
+	deleted  []string                   // gone from projects, with events left to ship
 	events   map[string][]*domain.Event // projectID -> ordered events
 	cursors  map[string]*domain.EventSinkCursor
 	failIDs  map[string]bool
@@ -43,6 +44,10 @@ func cursorKey(sinkID, projectID string) string { return sinkID + "|" + projectI
 
 func (f *fakeExportSource) ListProjectIDs(context.Context) ([]string, error) {
 	return append([]string(nil), f.projects...), nil
+}
+
+func (f *fakeExportSource) ListDeletedProjectIDsToShip(context.Context, string) ([]string, error) {
+	return append([]string(nil), f.deleted...), nil
 }
 
 func (f *fakeExportSource) EnsureSink(context.Context, *domain.EventSink) error { return nil }
@@ -163,6 +168,31 @@ func TestShipper_HeadOfLineStopsOnFailure(t *testing.T) {
 	assert.Equal(t, "evt_ok", got.LastEventID)
 	assert.Len(t, hits, 2)
 	require.Len(t, src.upserts, 1)
+}
+
+// Nobody can list a deleted project's events any more, so the sink is where
+// the deletion shows: it gets the events the project left behind.
+func TestShipper_ShipsWhatADeletedProjectLeft(t *testing.T) {
+	t.Parallel()
+	src := newFakeExportSource(nil, map[string][]*domain.Event{
+		"proj_gone": {{ProjectID: "proj_gone", ID: "evt_1", CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), EventType: domain.EventTypeProjectDeleted, Category: domain.EventCategoryEntity}},
+	})
+	src.deleted = []string{"proj_gone"}
+	var bodies []string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(body))
+	}))
+	t.Cleanup(srv.Close)
+
+	s := NewShipper(src, ExportConfig{Enabled: true, Interval: time.Hour})
+	s.client = srv.Client()
+	s.sinks = []*domain.EventSink{{ID: "sink_1", Type: domain.EventSinkTypeWebhook, URL: srv.URL, Enabled: true}}
+	s.shipOnce()
+	s.shipOnce()
+
+	require.Len(t, bodies, 1, "delivered once")
+	assert.Contains(t, bodies[0], string(domain.EventTypeProjectDeleted))
 }
 
 func TestShipper_IndependentProjectCursors(t *testing.T) {

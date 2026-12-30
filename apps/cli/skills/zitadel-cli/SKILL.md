@@ -238,7 +238,11 @@ connected to it always reads the ones that match the server.
   where the app is served, a `preview` pattern (it may hold a `*`) is where
   pull-request builds run. They need the project secret, not the preview token.
   An empty list admits no origin except a loopback origin; `origin rm` asks
-  first and needs `--force` when non-interactive. Removing a preview pattern
+  first and needs `--force` when non-interactive. `origin rm` fails with
+  `E_CONFLICT` (`details.body.code` is `origin.used_by_link_target`) for the
+  primary origin the project's link target is set to: set the link target to
+  another primary origin or remove it (see *Link target*), then run
+  `origin rm` again. Removing a preview pattern
   leaves its live previews served until they expire. A caller with no `Origin`,
   and the server's own origin when the project does not list it, run the
   newest primary deployment. Any other origin runs only what is deployed to
@@ -256,6 +260,25 @@ connected to it always reads the ones that match the server.
   non-interactive, pass `--force` too, or `warnings` says the repair waited.
   The repair deploys the newest primary release to it when there is one;
   otherwise `warnings` says to `deploy`.
+- **Link target.** The link target is the login page a link opens when the
+  server creates the link outside a browser request. `project get <project_id>`
+  returns it as `link_target`, a URL, or `null` when the project has none. A
+  project has no default link target. Set a link target with
+  `project update <project_id> --link-target <url>`: the URL is a `primary`
+  origin of the project followed by a path, such as
+  `https://app.acme.com/login`, with no query and no fragment. Otherwise the
+  command fails with `E_VALIDATION` (`details.body.code` is
+  `proj.link_target_invalid`, and `details.body.message` says which part was
+  refused).
+  `project create --link-target <url>` sets the link target when it creates
+  the project. The URL starts with one of the `--origin` URLs. A URL the
+  server refuses fails the command with `E_VALIDATION`, and the server
+  creates no project. A server that does not take `link_target` on project
+  creation yet creates the project without a link target, and `warnings`
+  reports it: set the link target with `project update` then.
+  Remove it with `project update <project_id> --set link_target:=null`, which
+  asks first and needs `--force` when non-interactive. `project update` acts
+  as the signed-in person.
 - **Applications.** `zitadel application create` declares a confidential **web**
   Application under `.zitadel/applications/<slug>.json` (local project config;
   not `POST /projects/{project_id}/applications`). It takes `--env` / `--env-file` for
@@ -651,6 +674,70 @@ Each invocation prints one JSON object:
   or the read limit was reached), `warnings` carries a note saying so, such as
   "Could not finish checking existing users"; that note means the check was
   incomplete, not that users are locked out, and it never stops the deploy.
+- `check` emits `data.verdict` (`passed`), `data.counts` and `data.checks`: one
+  entry per check with its `id`, `title` and `status` (`passed`, `failed`,
+  `unverified` or `accepted`). When a check failed or could not be verified it
+  fails with `E_VALIDATION` and the same fields under `details`:
+  `details.verdict` is `failed`, or `unverified` when nothing failed and a
+  check reached no verdict. Each entry that did not pass holds `explanation`
+  and, where the checks know one, `suggested_fix`, which names the file to
+  change. Apply the fix and run it again. `Apply the change` failing means
+  `deploy` would refuse the configuration, with the message it gives. Never
+  pass `--accept <id>` on your own: it declares that the change means to leave
+  those people locked out. Tell the developer which check fails and why, add
+  the flag only when they say so, and name each accept in the pull request. An
+  accept nothing needs fails the run. It runs only on a server of this
+  machine: with no `--server` it starts one for the run that reads none of the
+  developer's `NEXTGEN_*` settings or `nextgen.yaml`, `--server local` uses
+  the one `start` runs and leaves a project named `outcome-check-<time>`
+  there, and a remote server is refused. `--baseline` takes `git:<ref>` or a
+  folder path, and `--revert` (with `--baseline`) also checks the way back.
+  `check --list` runs nothing and needs no server: it emits `data.checks` as
+  one entry per check a run with the same flags would make, each with its
+  `id`, `title`, `asserts` (what must hold for it to pass, in the names of the
+  developer's files) and `notes` (who the person is, when it runs, what it
+  only warns about). Use it to answer "what does this check?" and to tell the
+  developer what a change will be held to before you run it; it takes no
+  `--accept`.
+  `data.login` says which login was walked: `flow` is the one Zitadel serves,
+  from the flow in `.zitadel/flows/`. `calls` is the sign-in calls an app's
+  server makes (`createSignIn`, `verifySignIn`, `createSignUp`), walked when
+  no flow is stored: it shows what the settings let people do, and nothing
+  about the app's pages. `app` is the pages the developer's app draws. When
+  the app draws its own sign-in pages, name it in `.zitadel/checks.json`, or
+  the run says nothing about them: `{ "app": { "command": "npm run build && npm start", "sign_in":
+  "/sign-in", "sign_up": "/sign-up", "account": "/account" } }`. The command
+  has to listen on `PORT` and gets the `ZITADEL_*` variables of the run's
+  project; `account` is a page that shows the signed-in person's email
+  address. It takes Playwright and its Chromium in that directory (`npm
+  install --save-dev playwright && npx playwright install chromium`). The
+  checks sign people up in the app, so an app with a database of its own needs
+  a test one in `command`. After building or changing such a login, run
+  `check` and fix the pages until it passes.
+  The id of a check ends on the way in: `password`, `passkey` where sign-up
+  asks for no password, or the connection's slug, written `connection:<slug>`
+  for a connection called `password`, `passkey`, `new` or `everyone`. A promise
+  names the way in `with` the same way. What a change removes fails until accepted, as
+  `mfa-off`, `connection-off:<slug>` or `schema-off:<objectType>`; the last two
+  lock out whoever has an account there. Without a flow, users of every user
+  schema are tried, those of another schema than new people get as
+  `profile:<objectType>:password`.
+  What the project promises lives in `.zitadel/checks.json`, which `deploy`
+  ignores; a promise a change removes fails as `promise:<name>` until it is
+  accepted. A promise about `new` or `everyone` that names no way in `with` is
+  about every way in the user schema allows, also a passkey the login does not
+  show first. A promise with `"ends": "refused"` is kept only by a refusal, and
+  fails when Zitadel has a session for the person, whatever the app's page
+  says. When a taken name, status 429 or a page that is missing, broken or says
+  something else ("Service unavailable", "Check your email") stopped the
+  person, it is `unverified`: find out why, and do not take it for closed. An
+  app's page has to say so ("Sign-up is closed", "Your account is disabled"),
+  or leave `sign_up` out of `app`. To close sign-up, set `"open": false` in
+  `.zitadel/policies/sign_up.json`. Taking `register` out of a flow is not
+  enough: its sign-in may still lead to the sign-up steps (`user_not_found`),
+  and the sign-in calls still create accounts.
+  <https://preview.zitadel.com/docs/guides/check-login-changes.md> has the
+  format and every check.
 - `preview` is `deploy` for a pull-request build: it deploys the release to the
   build's preview URLs (from the platform, or `--origin`) for `--ttl` and emits
   `data.previews` plus `data.release_env` (the `NEXT_PUBLIC_ZITADEL_RELEASE`
@@ -977,12 +1064,22 @@ Zitadel MCP server serves (`skill://zitadel-add-login/SKILL.md`), and the SDK
 skill for the app's framework it points at.
 
 To change the configuration later (a field, a login flow, a sign-in method),
-edit `.zitadel/`, commit it, then deploy:
+edit `.zitadel/`, check it, commit it, then deploy:
 
 ```sh
+npx @zitadel/cli@latest check --baseline git:HEAD --non-interactive --json
 git add .zitadel && git commit -m "<why this release changes>" -- .zitadel
 npx @zitadel/cli@latest deploy -m "<why this release changes>" --non-interactive --json
 ```
+
+Check before you commit. `check` (a preview) signs people up and signs them
+in under the edited `.zitadel/`, on a local server it starts for the run and
+stops again; it deploys nothing to the project and changes no file.
+`--baseline git:HEAD` first signs people up under the last commit, so the run
+shows whether they still get in after your edit: once the edit is committed,
+`git:HEAD` is the edit itself. Go on only when `data.verdict` is `passed`;
+[Reading the envelope](#reading-the-envelope) says how to read a run that is
+not.
 
 Commit first. A release records the commit it was built from, and records it
 as approximate when a file the release is built from (`.zitadel/`, or a file
@@ -1096,7 +1193,8 @@ To move an app to another dev port, add the new origin
 (`origin add http://localhost:<port> --kind primary`), set `ZITADEL_ISSUER` in
 `.env.local` and `.env.development.local` to it, `deploy` so the new origin
 serves the release, then remove the old origin with `origin rm` (which asks
-first). A social sign-in provider still redirects to the old port: add the new
+first, and fails while the link target is set to the old origin: see
+*Link target*). A social sign-in provider still redirects to the old port: add the new
 redirect URI at each provider. Restart the dev server afterwards.
 
 To change how users sign in, use the `sign-in` and `connection` commands.

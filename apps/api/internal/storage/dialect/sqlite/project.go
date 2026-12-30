@@ -14,18 +14,29 @@ import (
 )
 
 const (
-	createProjectStmt = `INSERT INTO projects (id, name, password_hash_policy, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
+	createProjectStmt = `INSERT INTO projects (id, name, password_hash_policy, link_target, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
 
 	deleteByIDProjectStmt = `DELETE FROM projects WHERE id = ?`
 
-	updateProjectStmt = `UPDATE projects SET name = ?, updated_at = ? WHERE id = ?
-RETURNING id, name, password_hash_policy, created_at, updated_at`
+	markProjectDeletedStmt    = `UPDATE projects SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL`
+	isProjectDeletedStmt      = `SELECT EXISTS (SELECT 1 FROM projects WHERE id = ? AND deleted_at IS NOT NULL)`
+	listDeletedProjectIDsStmt = `SELECT id FROM projects WHERE deleted_at IS NOT NULL ORDER BY deleted_at, id`
 
-	setProjectPasswordHashPolicyStmt = `UPDATE projects SET password_hash_policy = ?, updated_at = ? WHERE id = ?
+	// projectNotDeleted keeps a project that waits for its purge out of every
+	// read of projects.
+	projectNotDeleted = "deleted_at IS NULL"
+
+	updateProjectStmt = `UPDATE projects SET name = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
+RETURNING id, name, password_hash_policy, link_target, created_at, updated_at`
+
+	setProjectPasswordHashPolicyStmt = `UPDATE projects SET password_hash_policy = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
 RETURNING id`
 
-	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + ` FROM projects`
+	setProjectLinkTargetStmt = `UPDATE projects SET link_target = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
+RETURNING id`
+
+	projectQuery = `SELECT id, name, password_hash_policy, link_target, created_at, updated_at, ` + projectOriginsColumn + ` FROM projects`
 
 	// projectOriginsColumn reads a project's origins in the same statement as
 	// its row, ordered as ListOrigins orders them, so a project read is one
@@ -37,14 +48,14 @@ FROM project_origins o WHERE o.project_id = projects.id), '[]')`
 	// projectWithOwningTeamSelect and projectWithOwningTeamFrom frame a
 	// project read with its owning team as an extra column: the owning-team
 	// subquery goes between them, the project id after.
-	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + `, (`
+	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, link_target, created_at, updated_at, ` + projectOriginsColumn + `, (`
 	projectWithOwningTeamFrom   = `) FROM projects WHERE id = `
 
 	// No FOR UPDATE: the dialect begins every transaction with
 	// _txlock=immediate (BEGIN IMMEDIATE) on a single connection, so the
 	// database write lock is already held from BEGIN and a second writer waits
 	// for the first to commit. The select only reports an unknown project.
-	lockProjectStmt = `SELECT id FROM projects WHERE id = ?`
+	lockProjectStmt = `SELECT id FROM projects WHERE id = ? AND deleted_at IS NULL`
 )
 
 type projectStatements struct{ statement }
@@ -67,7 +78,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 	return withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
 		var createdNano, updatedNano int64
 		if err := tx.QueryRow(ctx, createProjectStmt,
-			project.ID, project.Name, nullBytesArg(policy), now, now,
+			project.ID, project.Name, nullBytesArg(policy), project.LinkTarget, now, now,
 		).Scan(&project.ID, &createdNano, &updatedNano); err != nil {
 			return wrapError(err)
 		}
@@ -101,12 +112,72 @@ func (ps projectStatements) DeleteProjectByID(ctx context.Context, id string) (b
 	return n > 0, nil
 }
 
+// MarkProjectDeleted implements [service.ProjectStatements].
+func (ps projectStatements) MarkProjectDeleted(ctx context.Context, id string) (bool, error) {
+	marked, err := execAffected(ctx, ps.client, markProjectDeletedStmt, nowUnixNano(), id)
+	return marked > 0, err
+}
+
+// ListDeletedProjectIDs implements [service.ProjectStatements].
+func (ps projectStatements) ListDeletedProjectIDs(ctx context.Context) ([]string, error) {
+	rows, err := ps.client.Query(ctx, listDeletedProjectIDsStmt)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, wrapError(err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, wrapError(rows.Err())
+}
+
+// DeleteDeletedProjectRows implements [service.ProjectStatements].
+func (ps projectStatements) DeleteDeletedProjectRows(ctx context.Context, projectID string, limit uint32) (int64, error) {
+	var total int64
+	err := withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
+		total = 0
+		for _, table := range storageproject.PurgedInBatches {
+			var compiler statementCompiler
+			compiler.WriteString("DELETE FROM ")
+			compiler.WriteString(table)
+			compiler.WriteString(" WHERE rowid IN (SELECT rowid FROM ")
+			compiler.WriteString(table)
+			compiler.WriteString(" WHERE project_id = ")
+			compiler.WriteArg(projectID)
+			compiler.WriteString(" AND EXISTS (SELECT 1 FROM projects p WHERE p.id = ")
+			compiler.WriteArg(projectID)
+			compiler.WriteString(" AND p.deleted_at IS NOT NULL) LIMIT ")
+			compiler.WriteArg(int64(limit) - total)
+			compiler.WriteString(")")
+			deleted, err := execAffected(ctx, tx, compiler.String(), compiler.args...)
+			if err != nil {
+				return err
+			}
+			// The next table only once this one is empty: its rows may be held
+			// by the ones left here.
+			if total += deleted; total >= int64(limit) {
+				break
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return total, nil
+}
+
 // GetProjectByID implements [service.ProjectStatements].
 func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*domain.Project, error) {
 	var compiler statementCompiler
 	if err := compileRead(&compiler, projectQuery, &database.ListOptions[domain.ProjectField]{
 		Filter: database.Equal(database.Col(domain.ProjectFieldID), id),
-	}, projectSchema); err != nil {
+	}, projectSchema, projectNotDeleted); err != nil {
 		return nil, err
 	}
 	rows, err := ps.client.Query(ctx, compiler.String(), compiler.args...)
@@ -141,12 +212,18 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, nullBytesArg(encoded), nowUnixNano(), projectID).Scan(&id))
 }
 
+// SetProjectLinkTarget implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectLinkTarget(ctx context.Context, projectID string, target *domain.LinkTarget) error {
+	var id string
+	return wrapError(ps.client.QueryRow(ctx, setProjectLinkTargetStmt, target, nowUnixNano(), projectID).Scan(&id))
+}
+
 func (ps projectStatements) scanProjectRow(row *sql.Row, project *domain.Project) error {
 	var (
 		policyStr            sql.NullString
 		createdNano, updNano int64
 	)
-	if err := row.Scan(&project.ID, &project.Name, &policyStr, &createdNano, &updNano); err != nil {
+	if err := row.Scan(&project.ID, &project.Name, &policyStr, &project.LinkTarget, &createdNano, &updNano); err != nil {
 		return err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
@@ -165,7 +242,7 @@ func (ps projectStatements) ListProjects(ctx context.Context, filter *database.L
 	projects, nextCursor, err := pagination.Page(filter.Pagination, projectSchema, func(limit uint32) ([]*domain.Project, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileRead(&compiler, projectQuery, filter, projectSchema); err != nil {
+		if err := compileRead(&compiler, projectQuery, filter, projectSchema, projectNotDeleted); err != nil {
 			return nil, err
 		}
 		rows, err := ps.client.Query(ctx, compiler.String(), compiler.args...)
@@ -214,7 +291,7 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 		originsStr           string
 		createdNano, updNano int64
 	)
-	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano, &originsStr}, extra...)...); err != nil {
+	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &project.LinkTarget, &createdNano, &updNano, &originsStr}, extra...)...); err != nil {
 		return nil, err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
@@ -238,6 +315,7 @@ func writeProjectWithOwningTeam(c *statementCompiler, id string) {
 	authz.WriteActiveOwningTeamID(c, sqliteAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
 	c.WriteString(projectWithOwningTeamFrom)
 	c.WriteArg(id)
+	c.WriteString(" AND " + projectNotDeleted)
 }
 
 // GetProject implements [service.ProjectStatements].

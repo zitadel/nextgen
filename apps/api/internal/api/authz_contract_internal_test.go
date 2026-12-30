@@ -272,6 +272,7 @@ var gateRows = []gateRow{
 	{op: "QueryProjects", relation: viewer, why: whyQuery, target: onOwnProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
 	{op: "GetProject", cookie: true, relation: viewer, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
 	{op: "UpdateProject", cookie: true, relation: editor, target: onProject, denied: projectCodes.denied, miss: projectCodes.writeMiss},
+	{op: "DeleteProject", cookie: true, relation: admin, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
 	{op: "ListProjectMembers", cookie: true, relation: viewer, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
 	{op: "CreateProjectClaim", relation: editor, target: onProject, denied: projectCodes.denied, miss: projectCodes.writeMiss},
 	{op: "GetProjectClaimStatus", relation: viewer, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
@@ -464,6 +465,10 @@ func (s *recordingAuthzStmts) CheckAuthz(_ context.Context, params domain.AuthzC
 		platformOp = s.operator
 	}
 	return allowed, s.foothold, platformOp, nil
+}
+
+func (s *recordingAuthzStmts) IsProjectDeleted(context.Context, string) (bool, error) {
+	return false, nil
 }
 
 func (s *recordingAuthzStmts) CheckPlatformAdmin(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
@@ -926,7 +931,8 @@ func rowName(row gateRow) string {
 // TestGateContractCoversEveryOperation fails when the spec gains an
 // operation that is neither a gate row nor in exactly one ungated class, or
 // when a row or an entry outlives its operation. It also pins the plane:
-// whether each gated operation accepts the Console session cookie.
+// whether each gated operation accepts the Console session cookie, and that
+// those which do refuse an anonymous session.
 func TestGateContractCoversEveryOperation(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
@@ -955,6 +961,10 @@ func TestGateContractCoversEveryOperation(t *testing.T) {
 		}
 		assert.Equal(t, spec.schemes["sessionCookie"], row.cookie,
 			"%s %s: the row and the spec disagree on whether the Console session cookie may call it; change the plane deliberately and the row with it", spec.method, spec.path)
+		if row.cookie {
+			assert.True(t, userBoundSessionOperations[api.OperationName(row.op)],
+				"%s takes the Console session cookie: add it to userBoundSessionOperations, or an anonymous session gets the resource's not found instead of 401", key)
+		}
 	}
 	for op, class := range ungatedClasses() {
 		classes[op] = append(classes[op], class...)

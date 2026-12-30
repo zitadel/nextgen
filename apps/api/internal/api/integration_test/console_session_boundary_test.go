@@ -45,7 +45,7 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 
 	_, strangerID, cookie := ownSessionUser(t)
 
-	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	otherUserID, otherTeamID := harness.CreateUserOwnedByTeam(t, other.ID)
 	grant := harness.SeedProjectViewer(t, other.ID, otherUserID)
@@ -144,7 +144,7 @@ func TestConsoleSessionFootholdWithoutPermissionIsForbidden(t *testing.T) {
 
 	_, viewerID, cookie := ownSessionUser(t)
 
-	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	harness.SeedProjectViewer(t, other.ID, viewerID)
 	otherUserID, otherTeamID := harness.CreateUserOwnedByTeam(t, other.ID)
@@ -201,7 +201,7 @@ func TestConsoleSessionTeamScopedCannotProbeOtherTeams(t *testing.T) {
 
 	_, operatorID, cookie := ownSessionUser(t)
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	_, teamA := harness.CreateUserOwnedByTeam(t, customer.ID)
 	userInB, teamB := harness.CreateUserOwnedByTeam(t, customer.ID)
