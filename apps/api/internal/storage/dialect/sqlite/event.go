@@ -85,6 +85,26 @@ VALUES (?, ?, ?, ?)
 ON CONFLICT(sink_id, project_id) DO UPDATE SET
     last_created_at = excluded.last_created_at,
     last_event_id = excluded.last_event_id`
+
+	// Events outlive their project: a sink still gets them, from
+	// its cursor on, or from the start without one. The event type is a
+	// literal, so the partial index idx_events_project_deleted serves it.
+	listDeletedProjectIDsToShipStmt = `
+SELECT DISTINCT d.project_id
+FROM events d
+LEFT JOIN event_sink_cursors c ON c.sink_id = ? AND c.project_id = d.project_id
+WHERE d.event_type = 'project.deleted'
+  AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = d.project_id AND p.deleted_at IS NULL)
+  AND EXISTS (
+    SELECT 1 FROM events e
+    WHERE e.project_id = d.project_id
+      AND (e.created_at, e.id) > (COALESCE(c.last_created_at, 0), COALESCE(c.last_event_id, ''))
+  )`
+
+	deleteOrphanedEventSinkCursorsStmt = `
+DELETE FROM event_sink_cursors
+WHERE NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = event_sink_cursors.project_id)
+  AND NOT EXISTS (SELECT 1 FROM events e WHERE e.project_id = event_sink_cursors.project_id)`
 )
 
 type eventStatements struct{ statement }
@@ -379,6 +399,30 @@ func (e eventStatements) UpsertEventSinkCursor(ctx context.Context, cursor *doma
 // event already stored in the project.
 func (e eventStatements) EventsSettledBefore(context.Context, string) (time.Time, error) {
 	return time.Time{}, nil
+}
+
+// ListDeletedProjectIDsToShip implements [service.EventStatements].
+func (e eventStatements) ListDeletedProjectIDsToShip(ctx context.Context, sinkID string) (_ []string, err error) {
+	rows, err := e.client.Query(ctx, listDeletedProjectIDsToShipStmt, sinkID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer func() { err = errors.Join(err, wrapError(rows.Close())) }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, wrapError(err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, wrapError(rows.Err())
+}
+
+// DeleteOrphanedEventSinkCursors implements [service.EventStatements].
+func (e eventStatements) DeleteOrphanedEventSinkCursors(ctx context.Context) error {
+	_, err := e.client.Exec(ctx, deleteOrphanedEventSinkCursorsStmt)
+	return wrapError(err)
 }
 
 // ListEventsAfterCursor implements [service.EventStatements].

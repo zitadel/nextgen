@@ -53,6 +53,9 @@ func DefaultExportConfig() ExportConfig {
 // ships.
 type EventExportSource interface {
 	ListProjectIDs(ctx context.Context) ([]string, error)
+	// ListDeletedProjectIDsToShip lists the deleted projects with events the
+	// sink has not got: a project's last ones are written as it is deleted.
+	ListDeletedProjectIDsToShip(ctx context.Context, sinkID string) ([]string, error)
 	EnsureSink(ctx context.Context, sink *domain.EventSink) error
 	GetEventSinkCursor(ctx context.Context, sinkID, projectID string) (*domain.EventSinkCursor, error)
 	UpsertEventSinkCursor(ctx context.Context, cursor *domain.EventSinkCursor) error
@@ -183,7 +186,40 @@ func (s *Shipper) shipOnce() {
 			}
 			s.shipProject(sink, projectID)
 		}
+		for _, projectID := range s.listDeletedProjects(sink) {
+			if s.ctx.Err() != nil {
+				return
+			}
+			s.shipProject(sink, projectID)
+		}
 	}
+}
+
+// listDeletedProjects lists the deleted projects the sink has not got every
+// event of, under a job span of its own. A failure is logged and lists none:
+// the next pass asks again.
+func (s *Shipper) listDeletedProjects(sink *domain.EventSink) []string {
+	if s.ctx.Err() != nil {
+		return nil
+	}
+	ctx, span := startJobSpan(s.ctx, "audit.ListDeletedProjects",
+		attribute.String("zitadel.event_sink.id", sink.ID),
+	)
+	defer span.End()
+	ctx, cancel := context.WithTimeout(ctx, shipListTimeout)
+	defer cancel()
+	projects, err := s.src.ListDeletedProjectIDsToShip(ctx, sink.ID)
+	if err != nil {
+		if s.ctx.Err() == nil {
+			failJobSpan(ctx, err)
+			slog.Error("event shipper: list deleted projects failed",
+				slog.String("sink_id", sink.ID),
+				slog.String("error", err.Error()),
+			)
+		}
+		return nil
+	}
+	return projects
 }
 
 // listProjects lists the projects to ship under a job span of its own, ended

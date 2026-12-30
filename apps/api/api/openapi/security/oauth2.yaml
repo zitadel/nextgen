@@ -26,6 +26,7 @@ flows:
       flow_definition.delete: Permission to delete flow definitions
       project.read: Permission to read projects
       project.write: Permission to create and manage projects
+      project.delete: Permission to delete projects
       role_assignment.create: Permission to create role assignments
       role_assignment.read: Permission to read role assignments
       role_assignment.delete: Permission to delete role assignments
@@ -93,6 +94,7 @@ flows:
       flow_definition.delete: Permission to delete flow definitions
       project.read: Permission to read projects
       project.write: Permission to create and manage projects
+      project.delete: Permission to delete projects
       role_assignment.create: Permission to create role assignments
       role_assignment.read: Permission to read role assignments
       role_assignment.delete: Permission to delete role assignments

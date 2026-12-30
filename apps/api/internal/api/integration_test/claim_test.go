@@ -474,10 +474,8 @@ func TestClaimStatusBearerMismatch(t *testing.T) {
 }
 
 // TestCompleteClaimConcurrent races two completes of the same challenge:
-// exactly one wins. The loser's verdict is dialect-dependent: on Postgres it
-// loses the pending→completed UPDATE and gets 410; on Spanner the aborted
-// transaction is retried after the winner commits, sees the claimed team, and
-// gets 409 with the conflict details (service/claim.go documents this).
+// exactly one wins. The loser waits for the project's lock, sees the claimed
+// team, and gets 409 with the conflict details (service/claim.go).
 func TestCompleteClaimConcurrent(t *testing.T) {
 	t.Parallel()
 
@@ -520,7 +518,7 @@ func TestCompleteClaimConcurrent(t *testing.T) {
 		switch results[i].(type) {
 		case *api.CompleteClaimResponse:
 			winners++
-		case *api.CompleteProjectClaimGone, *api.AlreadyClaimedResponse:
+		case *api.AlreadyClaimedResponse:
 			losers++
 		default:
 			t.Fatalf("unexpected complete result: %T %s", results[i], helpers.MustMarshal(t, results[i]))
@@ -532,10 +530,8 @@ func TestCompleteClaimConcurrent(t *testing.T) {
 
 // TestCompleteClaimCrossChallengeRace races two completes of two DIFFERENT
 // pending challenges on one project: exactly one wins and the loser gets the
-// 409 with the winning team, on both dialects. Postgres decides it at the
-// authz_assignments_one_owning_team unique index (ADR 054 §2); Spanner's
-// serializable read-write transaction aborts and replays the loser, which then
-// sees the winner's grant in the claimed-check.
+// 409 with the winning team, on both dialects. The loser waits for the
+// project's lock, then sees the winner's grant in the claimed-check.
 func TestCompleteClaimCrossChallengeRace(t *testing.T) {
 	t.Parallel()
 

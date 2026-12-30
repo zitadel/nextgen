@@ -57,6 +57,9 @@ func (a admitsDocuments) AdmitsClientDocuments(_ context.Context, projectID stri
 // https://api.example.com.
 func newMux(t *testing.T, cfg Config) http.Handler {
 	t.Helper()
+	if cfg.Projects == nil {
+		cfg.Projects = &projects{project: appProject()}
+	}
 	if cfg.PublicBase == nil {
 		cfg.PublicBase = mustParseURL(t, "https://api.example.com")
 	}
