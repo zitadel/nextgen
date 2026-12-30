@@ -3,7 +3,6 @@ package policy_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -19,17 +18,15 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"go.zitadel.com/auth"
-	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/identifier"
-	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/testkit"
 )
 
 func TestListsShowWhatTheCallerCanCall(t *testing.T) {
 	t.Parallel()
-	for _, w := range []world{guarded(t, true, nil), guarded(t, false, nil)} {
+	for _, w := range []world{guarded(t, true), guarded(t, false)} {
 		lists(t, w)
 	}
 }
@@ -59,75 +56,6 @@ func lists(t *testing.T, w world) {
 			if strings.Contains(out, s) {
 				t.Error(name, "shows", s, out)
 			}
-		}
-	}
-}
-
-func TestListsOnlyWhatTheDecisionPointAllowsAndAsksNothingAboutArguments(t *testing.T) {
-	t.Parallel()
-	p := &recording{deny: map[string]bool{"tool/plain": true, "tool/both": true, "doc/mapped": true, "list/": true}}
-	w := guarded(t, true, p)
-	token := w.token("boss", testkit.WithTeam("acme"), testkit.WithRole("admin"))
-	_, tools := w.send(t, token, rpc("tools/list", `{}`))
-	// The mapping of onlist reads an argument, so only a call can ask about it.
-	for name, shown := range map[string]bool{"open": true, "secret": true, "onlist": true, "plain": false, "both": false} {
-		if strings.Contains(tools, `"name":"`+name+`"`) != shown {
-			t.Error(name, tools)
-		}
-	}
-	if _, resources := w.send(t, token, rpc("resources/list", `{}`)); strings.Contains(resources, "file:///mapped") {
-		t.Error(resources)
-	}
-	if _, templates := w.send(t, token, rpc("resources/templates/list", `{}`)); !strings.Contains(templates, "file:///items/{name}") {
-		t.Error(templates)
-	}
-}
-
-type deaf struct{}
-
-func (deaf) Evaluate(context.Context, []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
-	return nil, errors.New("down")
-}
-
-func TestAListWithoutAPolicyAnswerFails(t *testing.T) {
-	t.Parallel()
-	w := guarded(t, true, listsOnly{})
-	if _, out := w.send(t, w.token("low"), rpc("tools/list", `{}`)); strings.Contains(out, `"tools"`) || !strings.Contains(out, "permission_missing") {
-		t.Error(out)
-	}
-}
-
-// listsOnly allows the list itself and then answers nothing about its entries.
-type listsOnly struct{}
-
-func (listsOnly) Evaluate(ctx context.Context, q []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
-	if q[0].Resource.Type == "mcp_server" {
-		return []permission.ZitadelAnswer{{Allowed: true}}, nil
-	}
-	return deaf{}.Evaluate(ctx, q)
-}
-
-// stopping answers as a decision point that stops at the first no.
-type stopping struct{ deny map[string]bool }
-
-func (s stopping) Evaluate(_ context.Context, q []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
-	out := make([]permission.ZitadelAnswer, len(q))
-	for i, question := range q {
-		if s.deny[question.Resource.ID] {
-			break
-		}
-		out[i].Allowed = true
-	}
-	return out, nil
-}
-
-func TestListsTheEntriesAfterADeniedOne(t *testing.T) {
-	t.Parallel()
-	w := guarded(t, true, stopping{deny: map[string]bool{"both": true, "open": true}})
-	_, out := w.send(t, w.token("boss", testkit.WithTeam("acme"), testkit.WithRole("admin")), rpc("tools/list", `{}`))
-	for name, shown := range map[string]bool{"onlist": true, "plain": true, "secret": true, "both": false, "open": false} {
-		if strings.Contains(out, `"name":"`+name+`"`) != shown {
-			t.Error(name, out)
 		}
 	}
 }
@@ -472,11 +400,6 @@ func TestListsWithTheGateVisibleToEveryoneToACallerWithoutAToken(t *testing.T) {
 	entries := map[string]mcp.Meta{}
 	for name, e := range v.Policy.Entries {
 		entries[name] = ruleMeta(e.Rule)
-		if e.Mapped {
-			entries[name] = joined(entries[name], policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
-				Action: "use", Resource: policy.ZitadelCoazResource{Type: "entry", ID: name},
-			}}}))
-		}
 	}
 	type listCase struct {
 		VisibleToEveryone bool
@@ -491,7 +414,6 @@ func TestListsWithTheGateVisibleToEveryoneToACallerWithoutAToken(t *testing.T) {
 			VisibleToEveryone: false,
 			Names: []string{
 				"admin_shown",
-				"mapped_shown",
 				"open",
 				"plain",
 			},
@@ -501,33 +423,17 @@ func TestListsWithTheGateVisibleToEveryoneToACallerWithoutAToken(t *testing.T) {
 			Names: []string{
 				"admin",
 				"admin_shown",
-				"mapped",
-				"mapped_shown",
 				"open",
 				"plain",
-				"public_mapped",
 			},
 		},
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
-			p := &recording{}
-			w := guardedEntries(t, entries, policy.WithDecider(p), policy.WithVisibleToEveryone(c.VisibleToEveryone))
+			w := guardedEntries(t, entries, policy.WithVisibleToEveryone(c.VisibleToEveryone))
 			expectLists(t, w, "", c.Names)
 			for _, answer := range []callCase{
 				{
 					Name:   "plain",
-					Status: 401,
-				},
-				{
-					Name:   "mapped",
-					Status: 401,
-				},
-				{
-					Name:   "public_mapped",
-					Status: 401,
-				},
-				{
-					Name:   "mapped_shown",
 					Status: 401,
 				},
 				{
@@ -540,9 +446,6 @@ func TestListsWithTheGateVisibleToEveryoneToACallerWithoutAToken(t *testing.T) {
 						t.Error(answer.Name, res.StatusCode, out)
 					}
 				})
-			}
-			if len(p.seen) != 0 {
-				t.Error("the policy was asked about a caller without a token", p.seen)
 			}
 		})
 	}
@@ -609,22 +512,6 @@ func TestListsAResourceWithTheGateItsRuleAndItsTemplate(t *testing.T) {
 
 func ruledBy(everyone *bool) mcp.Meta {
 	return policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}, VisibleToEveryone: everyone})
-}
-
-func TestHidesAnEntryWithAMappingThatNoDecisionPointCanCheck(t *testing.T) {
-	t.Parallel()
-	mapping := policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
-		Action: "use", Resource: policy.ZitadelCoazResource{Type: "entry", ID: "mapped"},
-	}}})
-	w := guardedEntries(t, map[string]mcp.Meta{
-		"plain":     {},
-		"mapped":    mapping,
-		"pubmapped": joined(policy.Create(policy.ZitadelPolicy{Public: true}), mapping),
-	}, policy.WithVisibleToEveryone(true))
-	_, out := w.send(t, "", rpc("tools/list", `{}`))
-	if !strings.Contains(out, `"name":"plain"`) || strings.Contains(out, `"name":"mapped"`) || strings.Contains(out, `"name":"pubmapped"`) {
-		t.Error(out)
-	}
 }
 
 func TestNeverLetsAMethodRunBecauseTheEntryIsVisible(t *testing.T) {
@@ -695,17 +582,12 @@ func visibilityEntries(t *testing.T, gate bool) world {
 	}, policy.WithVisibleToEveryone(gate))
 }
 
-// bypassEntries serves one entry for each kind of rule, and a mapping that needs a decision point.
+// bypassEntries serves one entry for each kind of rule.
 func bypassEntries(t *testing.T, gate bool) world {
 	t.Helper()
-	mapping := policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
-		Action: "refund", Resource: policy.ZitadelCoazResource{Type: "invoice", ID: "1"},
-	}}})
 	return guardedEntries(t, map[string]mcp.Meta{
 		"plain":      {},
 		"pub":        policy.Create(policy.ZitadelPolicy{Public: true}),
-		"mapped":     mapping,
-		"pubmapped":  joined(policy.Create(policy.ZitadelPolicy{Public: true}), mapping),
 		"admin":      policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}}),
 		"owner_team": policy.Create(policy.ZitadelPolicy{Team: policy.ZitadelTeamRule{Required: true}}),
 		"scoped":     policy.Create(policy.ZitadelPolicy{Scopes: []string{"todos:delete"}}),

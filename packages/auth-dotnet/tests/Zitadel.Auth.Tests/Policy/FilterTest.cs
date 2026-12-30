@@ -51,22 +51,16 @@ public class FilterTest
         "entries": {
           "open": { "rule": { "public": true } },
           "plain": {},
-          "mapped": { "mapped": true },
-          "public_mapped": { "rule": { "public": true }, "mapped": true },
-          "mapped_shown": { "rule": { "visibleToEveryone": true }, "mapped": true },
           "admin": { "rule": { "roles": ["admin"] } },
           "admin_shown": { "rule": { "roles": ["admin"], "visibleToEveryone": true } },
           "plain_hidden": { "rule": { "visibleToEveryone": false } }
         },
         "anonymousLists": [
-          { "visibleToEveryone": false, "names": ["admin_shown", "mapped_shown", "open", "plain"] },
-          { "visibleToEveryone": true, "names": ["admin", "admin_shown", "mapped", "mapped_shown", "open", "plain", "public_mapped"] }
+          { "visibleToEveryone": false, "names": ["admin_shown", "open", "plain"] },
+          { "visibleToEveryone": true, "names": ["admin", "admin_shown", "open", "plain"] }
         ],
         "anonymousCalls": [
           { "name": "plain", "status": 401 },
-          { "name": "mapped", "status": 401 },
-          { "name": "public_mapped", "status": 401 },
-          { "name": "mapped_shown", "status": 401 },
           { "name": "open", "status": 200 }
         ]
       },
@@ -321,14 +315,6 @@ public class FilterTest
             Assert.Equal(listed ? ["note://one"] : [], answer.Names("uri"));
         }
 
-        [Fact]
-        public async Task HidesAnEntryWithAMappingThatNoDecisionPointCanCheck()
-        {
-            var listed = (await new McpGate(Hard(), o => o with { VisibleToEveryone = true }).RequestAsync("tools/list")).Names();
-            Assert.DoesNotContain("mapped", listed);
-            Assert.DoesNotContain("pubmapped", listed);
-        }
-
         [Theory]
         [InlineData("tools/call", "name", "shown")]
         [InlineData("prompts/get", "name", "shown")]
@@ -431,29 +417,6 @@ public class FilterTest
         }
     }
 
-    public class ThePolicyFiltersLists
-    {
-        [Fact]
-        public async Task ListsOnlyWhatTheDecisionPointAllows()
-        {
-            var decider = new McpDecider((q, _, _) => q.Resource.Id != "plain");
-            var answer = await new McpGate(Hard(), o => o with { Decider = decider }).RequestAsync("tools/list", claims: User);
-            Assert.Equal(["mapped", "pub", "pubmapped", "scoped"], answer.Names());
-        }
-    }
-
-    public class AListWithoutAPolicyAnswerFails
-    {
-        [Fact]
-        public async Task AnswersAListWithAnErrorWhenTheDecisionPointIsDown()
-        {
-            var calls = 0;
-            var decider = new McpDecider((_, at, _) => at > 0 || calls++ == 0 ? true : throw new InvalidOperationException("down"));
-            var answer = await new McpGate(Hard(), o => o with { Decider = decider }).RequestAsync("tools/list", claims: User);
-            Assert.Contains("\"code\":-32603", answer.Text);
-        }
-    }
-
     public class AFilteredListIsOnePageWithoutACursor
     {
         [Fact]
@@ -516,15 +479,13 @@ public class FilterTest
             var server = new FakeMcpServer();
             foreach (var (name, entry) in policy["entries"]!.AsObject())
             {
-                var meta = entry!["mapped"]?.GetValue<bool>() == true
-                    ? ZitadelPolicy.Create(new() { Coaz = [new("use", new("entry", name))] }) : [];
-                if (entry["rule"] is { } rule) meta["com.zitadel/access"] = rule.DeepClone();
+                var meta = new JsonObject();
+                if (entry!["rule"] is { } rule) meta["com.zitadel/access"] = rule.DeepClone();
                 server.Tools.Add((name, meta));
             }
             var one = policy["anonymousLists"]![index]!;
             var shown = one["visibleToEveryone"]!.GetValue<bool>();
-            var decider = new McpDecider();
-            var gate = new McpGate(server, o => o with { Decider = decider, VisibleToEveryone = shown });
+            var gate = new McpGate(server, o => o with { VisibleToEveryone = shown });
             Assert.Equal(one["names"].Texts().Order(StringComparer.Ordinal), (await gate.RequestAsync("tools/list")).Names());
             var calls = policy["anonymousCalls"]!.AsArray();
             for (var at = 0; at < calls.Count; at++)
@@ -532,19 +493,6 @@ public class FilterTest
                 var answer = await gate.RequestAsync("tools/call", new() { ["name"] = calls[at]!["name"]!.DeepClone() });
                 Assert.Equal(calls[at]!["status"]!.GetValue<int>(), answer.Status);
             }
-            Assert.Empty(decider.Asked);
-        }
-    }
-
-    public class ADenialDoesNotHideTheEntriesAfterIt
-    {
-        [Fact]
-        public async Task ListsTheEntriesAfterADeniedOne()
-        {
-            // A decision point that stops at its first no must not hide what comes after.
-            var decider = new McpDecider((_, at, all) => !all.Take(at + 1).Any(q => q.Resource.Id is "b" or "d"));
-            var gate = new McpGate(Tools("a", "b", "c", "d", "e"), o => o with { Decider = decider });
-            Assert.Equal(["a", "c", "e"], (await gate.RequestAsync("tools/list", claims: User)).Names());
         }
     }
 }

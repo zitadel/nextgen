@@ -15,17 +15,14 @@ struct Listing: Sendable {
     var field: String
     var list: ZitadelListKind
     var key: String
-    var call: String?
 }
 
-// The list methods: the field of their entries, their rules, the key that names one,
-// and the method that calls one.
+// The list methods: the field of their entries, their rules, and the key that names one.
 let listings: [String: Listing] = [
-    "tools/list": Listing(field: "tools", list: .tools, key: "name", call: "tools/call"),
-    "prompts/list": Listing(field: "prompts", list: .prompts, key: "name", call: "prompts/get"),
-    "resources/list": Listing(field: "resources", list: .resources, key: "uri", call: "resources/read"),
-    // A template names no entity, so only its rule is checked.
-    "resources/templates/list": Listing(field: "resourceTemplates", list: .resources, key: "uriTemplate", call: nil),
+    "tools/list": Listing(field: "tools", list: .tools, key: "name"),
+    "prompts/list": Listing(field: "prompts", list: .prompts, key: "name"),
+    "resources/list": Listing(field: "resources", list: .resources, key: "uri"),
+    "resources/templates/list": Listing(field: "resourceTemplates", list: .resources, key: "uriTemplate"),
 ]
 
 func foldKey(_ key: String) -> String { key.uppercased().lowercased() }

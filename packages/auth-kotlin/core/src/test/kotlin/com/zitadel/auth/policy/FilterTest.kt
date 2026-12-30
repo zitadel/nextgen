@@ -2,11 +2,9 @@ package com.zitadel.auth.policy
 
 import com.zitadel.auth.dialect.ZitadelPrincipalKind
 import com.zitadel.auth.internal.Json
-import com.zitadel.auth.permission.ZitadelAnswer
 import com.zitadel.auth.policy.McpFixture.Companion.ADMIN
 import com.zitadel.auth.policy.McpFixture.Companion.TEAM
 import com.zitadel.auth.policy.McpFixture.Companion.URL
-import com.zitadel.auth.policy.McpFixture.Companion.mapping
 import com.zitadel.auth.policy.McpFixture.Companion.message
 import com.zitadel.auth.policy.McpFixture.Companion.names
 import com.zitadel.auth.policy.McpFixture.Companion.options
@@ -15,7 +13,6 @@ import com.zitadel.auth.port.ZitadelHttpRequest
 import com.zitadel.auth.port.ZitadelHttpResponse
 import com.zitadel.auth.testkit.ZitadelFakeUser
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,14 +35,9 @@ internal class FilterTest {
             entries.forEach { (name, value) ->
                 val entry = Json.map(value)
                 val meta = LinkedHashMap<String, Any?>()
-                val rule =
-                    if (entry.containsKey("rule") || entry.containsKey("mapped")) entry["rule"]
-                    else value
+                val rule = if (entry.containsKey("rule")) entry["rule"] else value
                 if (rule != null && !(rule is Map<*, *> && rule.isEmpty())) {
                     meta[ZitadelPolicy.ACCESS_KEY] = rule
-                }
-                if (entry["mapped"] == true) {
-                    meta.putAll(MAPPING)
                 }
                 server.tool(name, meta)
             }
@@ -122,7 +114,7 @@ internal class FilterTest {
     @Test
     fun leavesAnEntryWithABrokenRuleOutOfItsList() {
         val mcp = McpFixture()
-        val server = coazHard().tool("broken", mapOf(ZitadelPolicy.ACCESS_KEY to null))
+        val server = hard().tool("broken", mapOf(ZitadelPolicy.ACCESS_KEY to null))
         val response =
             sendFrom(
                 mcp,
@@ -138,7 +130,7 @@ internal class FilterTest {
     fun listsEveryToolByTheGate() {
         for (loggedIn in listOf(false, true)) {
             val mcp = McpFixture()
-            val endpoint = mcp.endpoint(coazHard(), options().visibleToEveryone(true))
+            val endpoint = mcp.endpoint(hard(), options().visibleToEveryone(true))
             val claims = if (loggedIn) CLAIMS else null
             assertEquals(
                 listOf("admin", "machine", "owner_team", "plain", "pub", "scoped"),
@@ -160,7 +152,7 @@ internal class FilterTest {
     fun listsNothingWithoutATokenWhenAnonymousListingIsOff() {
         val mcp = McpFixture()
         val endpoint =
-            mcp.endpoint(coazHard(), options().anonymousListing(false).visibleToEveryone(true))
+            mcp.endpoint(hard(), options().anonymousListing(false).visibleToEveryone(true))
         assertEquals(
             401,
             sendFrom(mcp, endpoint, "tools/list", emptyMap<String, Any?>(), null).status,
@@ -244,15 +236,6 @@ internal class FilterTest {
     }
 
     @Test
-    fun hidesAnEntryWithAMappingThatNoDecisionPointCanCheck() {
-        val mcp = McpFixture()
-        val endpoint = mcp.endpoint(coazHard(), options().visibleToEveryone(true))
-        val response = sendFrom(mcp, endpoint, "tools/list", emptyMap<String, Any?>(), null)
-        val listed = names(response, "name")
-        assertFalse(listed.contains("mapped") || listed.contains("pubmapped"), listed.toString())
-    }
-
-    @Test
     fun neverLetsAnEntryRunBecauseItIsVisible() {
         val rows =
             listOf(
@@ -279,7 +262,7 @@ internal class FilterTest {
     @Test
     fun listsOnlyTheToolsThatTheCallerCanCall() {
         val mcp = McpFixture()
-        val endpoint = mcp.endpoint(coazHard(), options())
+        val endpoint = mcp.endpoint(hard(), options())
         assertEquals(
             listOf("plain", "pub"),
             names(sendFrom(mcp, endpoint, "tools/list", emptyMap<String, Any?>(), null), "name"),
@@ -311,7 +294,7 @@ internal class FilterTest {
             val method = row[0]
             val key = row[1]
             val mcp = McpFixture()
-            val endpoint = mcp.endpoint(coazHard(), options())
+            val endpoint = mcp.endpoint(hard(), options())
             assertEquals(
                 split(row[2]),
                 names(sendFrom(mcp, endpoint, method, emptyMap<String, Any?>(), CLAIMS), key),
@@ -415,33 +398,6 @@ internal class FilterTest {
     }
 
     @Test
-    fun listsOnlyWhatTheDecisionPointAllowsAndAsksNothingAboutArguments() {
-        val mcp = McpFixture()
-        val policy = McpFixture.Decisions { question -> question.resource.id != "plain" }
-        val endpoint = mcp.endpoint(coazHard(), options().decider(policy))
-        val response = endpoint.handle(mcp.request("tools/list", emptyMap<String, Any?>(), CLAIMS))
-        assertEquals(listOf("mapped", "pub", "pubmapped", "scoped"), names(response, "name"))
-    }
-
-    @Test
-    fun answersAListWithAnErrorWhenTheDecisionPointIsDown() {
-        val mcp = McpFixture()
-        val calls = AtomicInteger()
-        val endpoint =
-            mcp.endpoint(
-                coazHard(),
-                options().decider { questions ->
-                    if (calls.getAndIncrement() > 0) {
-                        throw IllegalStateException("down")
-                    }
-                    McpFixture.Decisions.all(true).evaluate(questions)
-                },
-            )
-        val response = endpoint.handle(mcp.request("tools/list", emptyMap<String, Any?>(), CLAIMS))
-        assertTrue(response.text().contains("-32603"), response.text())
-    }
-
-    @Test
     fun returnsEveryPageOfAListAsOneWithoutACursor() {
         val mcp = McpFixture()
         val endpoint = mcp.endpoint(pages(2, null), options())
@@ -501,11 +457,10 @@ internal class FilterTest {
         val entries = Json.map(Json.parse(POLICY_ENTRIES))
         for (one in Json.list(Json.parse(POLICY_ANONYMOUS_LISTS))) {
             val c = Json.map(one)
-            val policy = McpFixture.Decisions.all(true)
             val endpoint =
                 shared.mcp.endpoint(
                     shared.entries(entries),
-                    options().decider(policy).visibleToEveryone(c["visibleToEveryone"] == true),
+                    options().visibleToEveryone(c["visibleToEveryone"] == true),
                 )
             val response = shared.send(endpoint, null, "tools/list", emptyMap<String, Any?>())
             assertEquals(sorted(c["names"]), names(response, "name"), c.toString())
@@ -515,39 +470,15 @@ internal class FilterTest {
     @Test
     fun answerCallsWithoutAToken() {
         val shared = Shared()
-        val policy = McpFixture.Decisions.all(true)
         val entries = Json.map(Json.parse(POLICY_ENTRIES))
-        val endpoint = shared.mcp.endpoint(shared.entries(entries), options().decider(policy))
+        val endpoint = shared.mcp.endpoint(shared.entries(entries), options())
         for (one in Json.list(Json.parse(POLICY_ANONYMOUS_CALLS))) {
             val c = Json.map(one)
             val response = shared.send(endpoint, null, "tools/call", mapOf("name" to c["name"]))
             assertEquals(asNumber(c["status"]), response.status, c.toString())
         }
-        assertEquals(emptyList(), policy.asked)
     }
 
-    @Test
-    fun listsTheEntriesAfterADeniedOne() {
-        val mcp = McpFixture()
-        val server = McpFixture.Server()
-        listOf("a", "b", "c", "d", "e").forEach { name -> server.tool(name, null) }
-        val denied = listOf("b", "d")
-        val endpoint =
-            mcp.endpoint(
-                server,
-                options().decider { questions ->
-                    val out = ArrayList<ZitadelAnswer>()
-                    var stopped = false
-                    for (question in questions) {
-                        stopped = stopped || denied.contains(question.resource.id)
-                        out.add(if (stopped) ZitadelAnswer.deny("no") else ZitadelAnswer.allow())
-                    }
-                    out
-                },
-            )
-        val response = endpoint.handle(mcp.request("tools/list", emptyMap<String, Any?>(), CLAIMS))
-        assertEquals(listOf("a", "c", "e"), names(response, "name"))
-    }
 
     companion object {
         private val CALLERS =
@@ -582,23 +513,18 @@ internal class FilterTest {
                 ":true}]"
 
         private val POLICY_ENTRIES =
-            "{\"open\":{\"rule\":{\"public\":true}},\"plain\":{},\"mapped\":{\"mapped\":true},\"public_mapped\":{" +
-                "\"rule\":{\"public\":true},\"mapped\":true},\"mapped_shown\":{\"rule\":{\"visibleToEveryone\":true}," +
-                "\"mapped\":true},\"admin\":{\"rule\":{\"roles\":[\"admin\"]}},\"admin_shown\":{\"rule\":{\"roles\":[" +
-                "\"admin\"],\"visibleToEveryone\":true}},\"plain_hidden\":{\"rule\":{\"visibleToEveryone\":false}}}"
+            "{\"open\":{\"rule\":{\"public\":true}},\"plain\":{},\"admin\":{\"rule\":{\"roles\":[\"admin\"]}}," +
+                "\"admin_shown\":{\"rule\":{\"roles\":[\"admin\"],\"visibleToEveryone\":true}}," +
+                "\"plain_hidden\":{\"rule\":{\"visibleToEveryone\":false}}}"
 
         private val POLICY_ANONYMOUS_LISTS =
-            "[{\"visibleToEveryone\":false,\"names\":[\"admin_shown\",\"mapped_shown\",\"open\",\"plain\"]},{\"vi" +
-                "sibleToEveryone\":true,\"names\":[\"admin\",\"admin_shown\",\"mapped\",\"mapped_shown\",\"open\",\"p" +
-                "lain\",\"public_mapped\"]}]"
+            "[{\"visibleToEveryone\":false,\"names\":[\"admin_shown\",\"open\",\"plain\"]},{\"visibleToEveryone\":true," +
+                "\"names\":[\"admin\",\"admin_shown\",\"open\",\"plain\"]}]"
 
         private val POLICY_ANONYMOUS_CALLS =
-            "[{\"name\":\"plain\",\"status\":401},{\"name\":\"mapped\",\"status\":401},{\"name\":\"public_mapped" +
-                "\",\"status\":401},{\"name\":\"mapped_shown\",\"status\":401},{\"name\":\"open\",\"status\":200}]"
+            "[{\"name\":\"plain\",\"status\":401},{\"name\":\"open\",\"status\":200}]"
 
         private val CLAIMS: Map<String, Any?> = emptyMap()
-
-        private val MAPPING: Map<String, Any?> = mapping("can_use", "thing", "one")
 
         private fun admin(): Map<String, Any?> {
             val claims = LinkedHashMap<String, Any?>(TEAM)
@@ -659,18 +585,12 @@ internal class FilterTest {
             return "event: message\r\ndata: " + list.text() + "\r\n\r\n"
         }
 
-        private fun coazHard(): McpFixture.Server {
-            val mapped = mapping("refund", "invoice", "1")
-            val pubmapped =
-                LinkedHashMap<String, Any?>(ZitadelPolicy.builder().isPublic(true).meta())
-            pubmapped.putAll(mapped)
+        private fun hard(): McpFixture.Server {
             val admin = ZitadelPolicy.ofRoles("admin")
             val open = ZitadelPolicy.builder().isPublic(true).meta()
             return McpFixture.Server()
                 .tool("plain", null)
                 .tool("pub", open)
-                .tool("mapped", mapped)
-                .tool("pubmapped", pubmapped)
                 .tool("admin", admin)
                 .tool(
                     "owner_team",
@@ -684,20 +604,6 @@ internal class FilterTest {
                 .template("note://{id}", admin)
                 .template("note://{+rest}", open)
                 .template("https://files.example/{+path}", null)
-                .template(
-                    "todo://{id}",
-                    mapOf(
-                        ZitadelPolicy.COAZ_KEY to
-                            mapOf(
-                                "evaluation" to
-                                    mapOf(
-                                        "action" to mapOf("name" to "watch"),
-                                        "resource" to
-                                            mapOf("type" to "todo", "id" to "\$params.uri"),
-                                    ),
-                            ),
-                    ),
-                )
                 .resource("note://hidden", open)
                 .prompt("ask", admin)
         }

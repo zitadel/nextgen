@@ -6,14 +6,3 @@
 let allowed = try await auth.can(principal, .role(ZitadelRole("admin")))
 print(allowed)
 ```
-
-## Ask a policy service
-
-`ZitadelAuthZenDecider` asks a service that speaks the OpenID AuthZEN Authorization API. It answers only an action on an object.
-
-```swift
-let config = try ZitadelAuthConfig.fromEnv()
-let decider = try ZitadelAuthZenDecider(
-    ZitadelAuth(config), ZitadelAuthZenConfig(endpoint: "https://policy.example.com"))
-let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(decider: decider))
-```

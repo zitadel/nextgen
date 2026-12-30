@@ -15,8 +15,6 @@ use Mcp\Server\Transport\Http\Middleware\DnsRebindingProtectionMiddleware;
 use Mcp\Server\Transport\StreamableHttpTransport;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7Server\ServerRequestCreator;
-use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
-use Zitadel\Auth\Authzen\ZitadelIdEncoding;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
@@ -26,7 +24,6 @@ use Zitadel\Auth\ZitadelAuth;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-// The address is the same for the demo server of every language.
 const RESOURCE = 'http://localhost:3002/mcp';
 
 /** The to-do lists. */
@@ -86,7 +83,7 @@ final class Todos
         return 'added ' . $id . ' to ' . $list;
     }
 
-    /** The endpoint only checked the list, so a to-do of another list must not be found. */
+    /** A to-do of another list must not be found. */
     public function delete(string $list, string $id): string
     {
         if (!isset($this->lists[$list][$id])) {
@@ -96,16 +93,6 @@ final class Todos
 
         return 'deleted ' . $id . ' from ' . $list;
     }
-}
-
-/**
- * Asks whether the caller has the permission on the list of the call.
- *
- * @return array<string, mixed>
- */
-function onList(string $action): array
-{
-    return \Zitadel\Auth\Policy\coaz($action, 'list', \Zitadel\Auth\Policy\arg('listId'));
 }
 
 /**
@@ -125,11 +112,8 @@ function schema(array $arguments): array
 
 $env = getenv();
 $factory = new Psr17Factory();
-// The time limit also counts for the questions to the decision point.
 $client = new Client(['timeout' => 3, 'allow_redirects' => false]);
 
-// PHP forgets everything between two requests, so the cache is in a file. The endpoint keeps there
-// which session was opened without a login.
 $database = new PDO('sqlite:' . sys_get_temp_dir() . '/zitadel-example-mcp.sqlite');
 $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $database->exec('CREATE TABLE IF NOT EXISTS zitadel_cache (cache_key VARCHAR(255) PRIMARY KEY, value TEXT NOT NULL, expires_at BIGINT NOT NULL, owner VARCHAR(255))');
@@ -141,20 +125,12 @@ $auth = new ZitadelAuth(
     new ZitadelPdoCache($database),
 );
 
-$endpoint = $env['AUTHZEN_ENDPOINT'] ?? '';
-if ($endpoint === '') {
-    throw new RuntimeException('AUTHZEN_ENDPOINT is not set.');
-}
-
 $registry = new Registry();
 $mcp = new ZitadelMcpEndpoint(
     $auth,
     $registry,
     new ZitadelResourceUrl(RESOURCE),
-    // The demo shows its tools before the login. A call still needs what its rule asks for.
     visibleToEveryone: true,
-    // A direct call to OpenFGA needs encoded IDs.
-    decider: new ZitadelAuthZenDecider($auth, $endpoint, idEncoding: ZitadelIdEncoding::OpenFga),
 );
 
 $registry->registerTool(
@@ -177,9 +153,9 @@ $registry->registerTool(
         'add_todo',
         title: null,
         inputSchema: schema(['listId', 'title']),
-        description: 'Adds a to-do. Editors of the list can do this.',
+        description: 'Adds a to-do.',
         annotations: null,
-        meta: onList('can_add_todo'),
+        meta: \Zitadel\Auth\Policy\scopes('todos:write'),
     ),
     static fn(string $listId, string $title): string => Todos::with(
         static fn(Todos $todos): string => $todos->add($listId, $title),
@@ -190,9 +166,9 @@ $registry->registerTool(
         'delete_todo',
         title: null,
         inputSchema: schema(['listId', 'todoId']),
-        description: 'Deletes a to-do. Owners of the list can do this.',
+        description: 'Deletes a to-do.',
         annotations: null,
-        meta: onList('can_delete_todo'),
+        meta: \Zitadel\Auth\Policy\scopes('todos:delete'),
     ),
     static fn(string $listId, string $todoId): string => Todos::with(
         static fn(Todos $todos): string => $todos->delete($listId, $todoId),
@@ -206,7 +182,6 @@ $server = Server::builder()
     ->build();
 
 $request = new ServerRequestCreator($factory, $factory, $factory, $factory)->fromGlobals();
-// `nyholm/psr7-server` adds a second `Host` header, and the endpoint accepts exactly one.
 $request = $request->withHeader('Host', $request->getHeader('Host')[0] ?? '');
 
 $response = match ($request->getUri()->getPath()) {
@@ -215,7 +190,6 @@ $response = match ($request->getUri()->getPath()) {
         $request,
         $factory,
         $factory,
-        // The endpoint runs after the CORS and DNS rebinding protection of the SDK.
         middleware: [
             new CorsMiddleware(),
             new DnsRebindingProtectionMiddleware(['localhost'], responseFactory: $factory, streamFactory: $factory),

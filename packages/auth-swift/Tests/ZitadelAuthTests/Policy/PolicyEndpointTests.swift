@@ -569,12 +569,6 @@ private func gate(
     }
 }
 
-private struct Allow: ZitadelCoazEvaluator {
-    func evaluate(_ questions: [ZitadelEvaluation]) async throws -> [ZitadelAnswer] {
-        questions.map { _ in ZitadelAnswer(allowed: true) }
-    }
-}
-
 @Test private func keeps() async throws {
     let file = shared
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]), sessionId: "s1")
@@ -611,13 +605,8 @@ private struct Allow: ZitadelCoazEvaluator {
     let file = shared
     let one = try #require(file["noAnonymousListing"])
     let server = FixtureServer(tools: entries(file["visibility"]?["entries"]))
-    for decider in [nil, Allow()] as [(any ZitadelCoazEvaluator)?] {
-        let built = try gate(server, file) {
-            $0.anonymousListing = false
-            $0.decider = decider
-        }
-        #expect(try await built.call(nil, one["method"]!.string!).status == one["status"]?.int)
-    }
+    let built = try gate(server, file) { $0.anonymousListing = false }
+    #expect(try await built.call(nil, one["method"]!.string!).status == one["status"]?.int)
 }
 
 @Test private func answersThePreflightOfAtForWithStatus() async throws {
@@ -662,47 +651,13 @@ private struct Allow: ZitadelCoazEvaluator {
     }
 }
 
-private final class Warnings: @unchecked Sendable {
-    private let lock = NSLock()
-    private var found: [String] = []
-    var fields: [String] { lock.withLock { found } }
-    func add(_ event: ZitadelEvent) {
-        guard event.name == "warn" else { return }
-        lock.withLock { found.append(event.attributes["field"] ?? "") }
-    }
-}
-
-@Test private func AMappingNeedsAPolicyEngine() async throws {
-    let warnings = Warnings()
-    let issuer = ZitadelFakeIssuer()
-    let services = ZitadelServices(http: issuer, clock: issuer.clock, observer: { warnings.add($0) })
-    let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: services))
-    var options = ZitadelMcpEndpointOptions(resourceURL: try ZitadelResourceUrl(mcpURL))
-    options.audiences = [try ZitadelAudience(issuer.clientId)]
-    let mapped = FixtureServer.Entry(
-        name: "mapped", meta: .object(try ZitadelPolicyMeta.coaz("read", "list", "1")))
-    let endpoint = try ZitadelMcpEndpoint(auth, FixtureServer(tools: [mapped]), options)
-    #expect(warnings.fields == ["audiences"])
-    #expect(!endpoint.mayCall(mapped.meta!, nil, .tools))
-    #expect(warnings.fields == ["audiences", "decider"])
-}
-
 private func todoServer() -> FixtureServer {
-    var refund = ZitadelPolicy()
-    refund.coaz = ["refund", "audit"].map { action in
-        ZitadelCoazEvaluation(
-            action: action, resource: ZitadelCoazResource(type: "invoice", id: "$params.arguments.team_id"),
-            context: ZitadelJSONObject([("by", ["agent": "$token.?missing", "sub": "$token.sub"])]))
-    }
-    let made = (try? ZitadelPolicyMeta.create(refund)) ?? ZitadelJSONObject()
     var server = FixtureServer()
     server.tools = [
         entry("open", ["public": true]), entry("plain"), entry("admin", ["roles": ["admin"]]),
         entry("both", ["roles": ["admin", "owner"]]),
         entry("scoped", ["scopes": ["todos:delete"]]), entry("own_team", ["team": ["argument": "team_id"]]),
-        entry("strong", ["login": ["mfa": true]]),
-        FixtureServer.Entry(name: "policy", meta: ["net.openid.authzen/coaz-mcp": [:]]),
-        FixtureServer.Entry(name: "refund", meta: .object(made)), entry("broken", ["nonsense": true]),
+        entry("strong", ["login": ["mfa": true]]), entry("broken", ["nonsense": true]),
     ]
     server.resources = [entry("todo://archive", ["roles": ["admin"]])]
     server.templates = [entry("todo://{id}")]
@@ -844,7 +799,7 @@ private let bothInTeam: ZitadelJSON = [
             ("scoped", ["scope": "todos:delete"], [:], 200),
             ("own_team", inTeam, ["team_id": "other"], 403), ("own_team", inTeam, ["team_id": "t"], 200),
             ("strong", [:], [:], 401), ("strong", ["amr": ["mfa"]], [:], 200), ("broken", [:], [:], 500),
-            ("policy", [:], [:], 500), ("plain", machine, [:], 403), ("plain", ["aud": "other"], [:], 401),
+            ("plain", machine, [:], 403), ("plain", ["aud": "other"], [:], 401),
         ] as [(String, ZitadelJSON?, ZitadelJSON, Int)])
     func answersWithAndBy(_ name: String, _ claims: ZitadelJSON?, _ arguments: ZitadelJSON, _ status: Int) async throws {
         #expect(try await todo().call(name, claims, arguments).status == status)
@@ -963,11 +918,9 @@ private let bothInTeam: ZitadelJSON = [
 
     @Test(arguments: ["https://files.example/public/../secret", "https://files.example/public/%2e%2e/secret"])
     func refusesAURIThatIsNotWrittenAsItIsServed(_ uri: String) async throws {
-        let pdp = Pdp()
-        let app = try hard { $0.decider = pdp }
+        let app = try hard()
         #expect(try await app.request("resources/read", ["uri": .string(uri)], [:]).status == 403)
         #expect(try await app.request("resources/subscribe", ["uri": .string(uri)], [:]).status == 403)
-        #expect(pdp.asked.isEmpty)
     }
 }
 
@@ -1018,6 +971,20 @@ private let bothInTeam: ZitadelJSON = [
     func appliesTheRuleOfEachResourceIn(_ uris: ZitadelJSON, _ status: Int) async throws {
         let params: ZitadelJSON = ["notifications": ["resourceSubscriptions": uris]]
         #expect(try await todo().request("subscriptions/listen", params, [:]).status == status)
+    }
+}
+
+private func subscriptionList(_ count: Int) -> ZitadelJSON {
+    ["notifications": ["resourceSubscriptions": .array((0..<count).map { .string("note://x/\($0)") })]]
+}
+
+@Suite private struct SubscriptionBatchSize {
+    @Test func acceptsNineteenSubscriptionsInOneCall() async throws {
+        #expect(try await hard().request("subscriptions/listen", subscriptionList(19), [:]).status == 200)
+    }
+
+    @Test func refusesTwentySubscriptionsInOneCall() async throws {
+        #expect(try await hard().request("subscriptions/listen", subscriptionList(20), [:]).status == 400)
     }
 }
 
@@ -1109,15 +1076,6 @@ private func typed() -> FixtureServer {
     @Test(arguments: [["City": [:]], ["city": ["ZIP": "1"]]] as [ZitadelJSON])
     func refusesArgumentsInAnotherLetterCase(_ arguments: ZitadelJSON) async throws {
         #expect(try await hard(typed()).call("typed", [:], arguments).status == 400)
-    }
-
-    @Test(arguments: ["$params.arguments.account", "$params.arguments.?account"])
-    func refusesAnotherLetterCaseOfAnArgumentThatOnlyTheMappingReads(_ id: String) async throws {
-        let server = FixtureServer(tools: [
-            FixtureServer.Entry(name: "pay", meta: mapping("pay", "account", id))
-        ])
-        let app = try hard(server) { $0.decider = Allow() }
-        #expect(try await app.call("pay", [:], ["Account": "1"]).status == 400)
     }
 }
 
@@ -1682,27 +1640,3 @@ private func sealer() throws -> ZitadelSealer { try ZitadelSealer([try ZitadelSe
     #expect(try await gate.call("Bearer", gate.bearer, "proof").status == 500)
 }
 
-@Suite private struct DecisionOptions {
-    @Test func refusesADeciderAndAnAddressTogether() {
-        #expect {
-            _ = try todo {
-                $0.decider = Allow()
-                $0.authzen = "https://pdp.example.test/"
-            }
-        } throws: {
-            ($0 as? ZitadelAuthError)?.field == "decider"
-        }
-    }
-
-    @Test func refusesAnAddressThatIsNoAddress() {
-        #expect {
-            _ = try todo { $0.authzen = "" }
-        } throws: {
-            ($0 as? ZitadelAuthError)?.field == "authzen"
-        }
-    }
-
-    @Test func buildsTheDecisionPointFromTheAddressAlone() throws {
-        _ = try todo { $0.authzen = "https://pdp.example.test/" }
-    }
-}

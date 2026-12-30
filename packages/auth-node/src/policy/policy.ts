@@ -1,8 +1,6 @@
-import type { ZitadelCoazEvaluation } from "../authzen/authzen.ts";
 import type { ZitadelPrincipalKind } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import type { ZitadelRole, ZitadelScope } from "../identifier/identifier.ts";
-import { checkCoaz, type ZitadelCoazMapping, coazKey } from "./coaz.ts";
 
 /**
  * The `_meta` key of a policy.
@@ -39,9 +37,8 @@ export type ZitadelTeamRule = {
 export type ZitadelProof = "dpop";
 
 /**
- * The policy of one tool, prompt or resource: who may call it, and which
- * questions the decision point must answer. Only the fields that are set are
- * written to `_meta`.
+ * The policy of one tool, prompt or resource: who may call it. Only the fields
+ * that are set are written to `_meta`.
  *
  * @example
  * ```ts
@@ -74,10 +71,6 @@ export class ZitadelPolicy {
    * the `visibleToEveryone` of the endpoint. It never lets a call pass.
    */
   readonly visibleToEveryone?: boolean | undefined;
-  /**
-   * The questions that the decision point must answer for each call.
-   */
-  readonly coaz?: readonly ZitadelCoazEvaluation[] | undefined;
 
   constructor(input: Partial<ZitadelPolicy> = {}) {
     Object.assign(this, input);
@@ -85,11 +78,10 @@ export class ZitadelPolicy {
 }
 
 /**
- * The `_meta` of a policy: the access rule and the COAZ mapping.
+ * The `_meta` of a policy: the access rule.
  */
 export type ZitadelPolicyMeta = {
   readonly "com.zitadel/access"?: ZitadelPolicy | undefined;
-  readonly "net.openid.authzen/coaz-mcp"?: ZitadelCoazMapping | undefined;
 };
 
 type Check = (value: unknown) => boolean;
@@ -118,7 +110,6 @@ function shape(value: unknown, fields: Readonly<Record<string, Check>>): boolean
   );
 }
 
-// Only the access fields are read from the wire. The COAZ mapping is not one of them.
 const accessFields: Readonly<Record<string, Check>> = {
   public: boolean,
   scopes: names,
@@ -162,7 +153,7 @@ export function parsePolicy(value: unknown): ZitadelPolicy {
  * ```
  */
 export function create(policy: Partial<ZitadelPolicy>): ZitadelPolicyMeta {
-  const { coaz, scopes, roles, ...others } = policy;
+  const { scopes, roles, ...others } = policy;
   const access: Record<string, unknown> = Object.fromEntries(
     Object.entries(others).filter(([, one]) => one !== undefined),
   );
@@ -172,31 +163,8 @@ export function create(policy: Partial<ZitadelPolicy>): ZitadelPolicyMeta {
   if (roles !== undefined) {
     access.roles = roles.map(String);
   }
-  const questions = (coaz ?? []).map((one) => {
-    checkCoaz(one);
-    return one;
-  });
-  const caller = { type: "identity", id: "$token.sub" };
-  let mapping: ZitadelCoazMapping | undefined;
-  const [only] = questions;
-  if (questions.length === 1 && only !== undefined) {
-    mapping = { evaluation: { ...only, subject: caller } };
-  } else if (questions.length > 1) {
-    // The subject is the caller of all questions, so it is written once.
-    mapping = {
-      subject: caller,
-      evaluations: questions.map(({ action, resource, context }) => ({
-        action,
-        resource,
-        ...(context !== undefined && { context }),
-      })),
-    };
-  }
   const hasAccess = Object.keys(access).length > 0;
-  return {
-    ...(hasAccess && { [accessKey]: parsePolicy(access) }),
-    ...(mapping !== undefined && { [coazKey]: mapping }),
-  };
+  return hasAccess ? { [accessKey]: parsePolicy(access) } : {};
 }
 
 /**
@@ -223,29 +191,3 @@ export function scopes(...names: readonly (ZitadelScope | string)[]): ZitadelPol
   return create({ scopes: names });
 }
 
-/**
- * The value of an argument of the call, for the ID of a COAZ question.
- *
- * @example
- * ```ts
- * coaz("can_delete", "list", arg("listId"));
- * ```
- */
-export function arg(name: string): string {
-  return `$params.arguments.${name}`;
-}
-
-/**
- * The `_meta` of an entry that asks one COAZ question: may the caller do the
- * action on the resource of the type with this ID. The ID is an `arg` or a
- * literal value.
- *
- * @throws ZitadelAuthError `config_invalid`
- * @example
- * ```ts
- * server.registerTool("refund", { _meta: coaz("refund", "invoice", arg("id")) }, refund);
- * ```
- */
-export function coaz(action: string, resourceType: string, id: string): ZitadelPolicyMeta {
-  return create({ coaz: [{ action: { name: action }, resource: { type: resourceType, id } }] });
-}

@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 
 from zitadel_auth.failure.failure import ZitadelAuthError
-from zitadel_auth.policy.policy import arg, coaz, create, parse_policy, roles, scopes
+from zitadel_auth.policy.policy import create, parse_policy, roles, scopes
 
 _FILE = {
     "description": "What the policy helpers put in _meta. Each helper case must equal create with "
@@ -18,73 +18,6 @@ _FILE = {
             "name": "scopes",
             "helper": {"scopes": ["todos:read", "todos:write"]},
             "meta": {"com.zitadel/access": {"scopes": ["todos:read", "todos:write"]}},
-        },
-        {
-            "name": "coaz with arg",
-            "helper": {"coaz": ["can_delete", "list", {"arg": "listId"}]},
-            "meta": {
-                "net.openid.authzen/coaz-mcp": {
-                    "evaluation": {
-                        "subject": {"type": "identity", "id": "$token.sub"},
-                        "action": {"name": "can_delete"},
-                        "resource": {"type": "list", "id": "$params.arguments.listId"},
-                    }
-                }
-            },
-        },
-        {
-            "name": "coaz with a literal ID",
-            "helper": {"coaz": ["can_read", "list", "groceries"]},
-            "meta": {
-                "net.openid.authzen/coaz-mcp": {
-                    "evaluation": {
-                        "subject": {"type": "identity", "id": "$token.sub"},
-                        "action": {"name": "can_read"},
-                        "resource": {"type": "list", "id": "groceries"},
-                    }
-                }
-            },
-        },
-        {
-            "name": "create with roles and coaz",
-            "create": {
-                "roles": ["admin"],
-                "coaz": [
-                    {"action": "can_delete", "resource": {"type": "list", "id": {"arg": "listId"}}}
-                ],
-            },
-            "meta": {
-                "com.zitadel/access": {"roles": ["admin"]},
-                "net.openid.authzen/coaz-mcp": {
-                    "evaluation": {
-                        "subject": {"type": "identity", "id": "$token.sub"},
-                        "action": {"name": "can_delete"},
-                        "resource": {"type": "list", "id": "$params.arguments.listId"},
-                    }
-                },
-            },
-        },
-        {
-            "name": "create with context",
-            "create": {
-                "coaz": [
-                    {
-                        "action": "can_delete",
-                        "resource": {"type": "list", "id": {"arg": "listId"}},
-                        "context": {"reason": "cleanup"},
-                    }
-                ]
-            },
-            "meta": {
-                "net.openid.authzen/coaz-mcp": {
-                    "evaluation": {
-                        "subject": {"type": "identity", "id": "$token.sub"},
-                        "action": {"name": "can_delete"},
-                        "resource": {"type": "list", "id": "$params.arguments.listId"},
-                        "context": {"reason": "cleanup"},
-                    }
-                }
-            },
         },
         {
             "name": "create public",
@@ -102,30 +35,6 @@ _FILE = {
                 }
             },
         },
-        {
-            "name": "create with two questions",
-            "create": {
-                "coaz": [
-                    {"action": "can_read", "resource": {"type": "list", "id": {"arg": "listId"}}},
-                    {"action": "can_delete", "resource": {"type": "list", "id": {"arg": "listId"}}},
-                ]
-            },
-            "meta": {
-                "net.openid.authzen/coaz-mcp": {
-                    "subject": {"type": "identity", "id": "$token.sub"},
-                    "evaluations": [
-                        {
-                            "action": {"name": "can_read"},
-                            "resource": {"type": "list", "id": "$params.arguments.listId"},
-                        },
-                        {
-                            "action": {"name": "can_delete"},
-                            "resource": {"type": "list", "id": "$params.arguments.listId"},
-                        },
-                    ],
-                }
-            },
-        },
         {"name": "create with nothing", "create": {}, "meta": {}},
     ],
 }
@@ -135,29 +44,14 @@ _NAMES = {"visibleToEveryone": "visible_to_everyone"}
 
 @pytest.mark.parametrize("case", _FILE["cases"], ids=lambda c: c["name"])
 def test_Name(case: dict) -> None:
-    def text(value: Any) -> str:
-        return arg(value["arg"]) if isinstance(value, dict) else value
-
-    def evaluation(one: dict) -> dict:
-        resource = one["resource"]
-        out = {
-            "action": {"name": one["action"]},
-            "resource": {"type": resource["type"], "id": text(resource["id"])},
-        }
-        return {**out, **({"context": one["context"]} if "context" in one else {})}
-
     helper = case.get("helper") or {}
     if "create" in case:
         fields = {_NAMES.get(k, k): v for k, v in case["create"].items()}
-        if "coaz" in fields:
-            fields["coaz"] = [evaluation(one) for one in fields["coaz"]]
         assert create(**fields) == case["meta"]
     if "roles" in helper:
         assert roles(*helper["roles"]) == case["meta"]
     elif "scopes" in helper:
         assert scopes(*helper["scopes"]) == case["meta"]
-    elif "coaz" in helper:
-        assert coaz(*[text(one) for one in helper["coaz"]]) == case["meta"]
 
 
 def test_ParseRule() -> None:

@@ -36,17 +36,21 @@ _LOOKALIKE = re.compile("[\u017f\u212a]")
 _MAX_DEPTH = 64
 _EXACT = 2**53
 
-# list method: (result field, rules list, name key, call method)
-LISTINGS: dict[str, tuple[str, str, str, str | None]] = {
-    "tools/list": ("tools", "tools", "name", "tools/call"),
-    "prompts/list": ("prompts", "prompts", "name", "prompts/get"),
-    "resources/list": ("resources", "resources", "uri", "resources/read"),
-    "resources/templates/list": ("resourceTemplates", "resources", "uriTemplate", None),
+# list method: (result field, rules list, name key)
+LISTINGS: dict[str, tuple[str, str, str]] = {
+    "tools/list": ("tools", "tools", "name"),
+    "prompts/list": ("prompts", "prompts", "name"),
+    "resources/list": ("resources", "resources", "uri"),
+    "resources/templates/list": ("resourceTemplates", "resources", "uriTemplate"),
 }
 
 
 def fold(key: str) -> str:
     return key.upper().lower()
+
+
+def record(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
 
 
 class _Pairs(list[tuple[str, Any]]):

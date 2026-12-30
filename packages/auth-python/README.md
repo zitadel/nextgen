@@ -2,8 +2,8 @@
 
 ZITADEL authentication for Python: web login (OAuth and OpenID Connect with PKCE), sessions,
 logout and back-channel logout, the hosted proxy, API protection (JWT, introspection, DPoP,
-HTTP message signatures), webhooks, MCP server authorization (access rules, COAZ, AuthZEN),
-an MCP client and test fakes.
+HTTP message signatures), webhooks, MCP server authorization (access rules), an MCP client and
+test fakes.
 
 Pre-release and not published. Python 3.11 or later.
 
@@ -143,8 +143,8 @@ Without a client ID, a project ID selects the hosted mode, which reads `ZITADEL_
 ## Permissions
 
 `roles(...)` and `create(...)` in `zitadel_auth.policy.policy` write the access rules of a tool,
-a resource or a prompt. A decider given as `ZitadelAuthOptions(decider=...)` answers the COAZ
-questions of a rule. The permission checks of the application are in `zitadel_auth.permission`.
+a resource or a prompt. A decider given as `ZitadelAuthOptions(decider=...)` answers the questions about
+actions on objects. The permission checks of the application are in `zitadel_auth.permission`.
 See [permissions](docs/permission.md).
 
 ## Configuration

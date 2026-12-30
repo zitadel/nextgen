@@ -731,22 +731,16 @@ public class EndpointTest
         "entries": {
           "open": { "rule": { "public": true } },
           "plain": {},
-          "mapped": { "mapped": true },
-          "public_mapped": { "rule": { "public": true }, "mapped": true },
-          "mapped_shown": { "rule": { "visibleToEveryone": true }, "mapped": true },
           "admin": { "rule": { "roles": ["admin"] } },
           "admin_shown": { "rule": { "roles": ["admin"], "visibleToEveryone": true } },
           "plain_hidden": { "rule": { "visibleToEveryone": false } }
         },
         "anonymousLists": [
-          { "visibleToEveryone": false, "names": ["admin_shown", "mapped_shown", "open", "plain"] },
-          { "visibleToEveryone": true, "names": ["admin", "admin_shown", "mapped", "mapped_shown", "open", "plain", "public_mapped"] }
+          { "visibleToEveryone": false, "names": ["admin_shown", "open", "plain"] },
+          { "visibleToEveryone": true, "names": ["admin", "admin_shown", "open", "plain"] }
         ],
         "anonymousCalls": [
           { "name": "plain", "status": 401 },
-          { "name": "mapped", "status": 401 },
-          { "name": "public_mapped", "status": 401 },
-          { "name": "mapped_shown", "status": 401 },
           { "name": "open", "status": 200 }
         ]
       },
@@ -985,8 +979,6 @@ public class EndpointTest
         [InlineData("strong", "{}", "{}", 401)]
         [InlineData("strong", """{"amr":["mfa"]}""", "{}", 200)]
         [InlineData("broken", "{}", "{}", 500)]
-        // A mapping without `coaz` must not run unchecked.
-        [InlineData("policy", "{}", "{}", 500)]
         [InlineData("plain", """{"sub":"s","client_id":"s","sid":null,"auth_time":null}""", "{}", 403)]
         [InlineData("plain", """{"aud":"other"}""", "{}", 401)]
         public async Task Answers(string name, string? claims, string arguments, int status)
@@ -1117,11 +1109,9 @@ public class EndpointTest
         [InlineData("https://files.example/public/%2e%2e/secret")]
         public async Task RefusesAUriThatIsNotWrittenAsItIsServed(string uri)
         {
-            var decider = new McpDecider();
-            var gate = new McpGate(Hard(), o => o with { Decider = decider });
+            var gate = new McpGate(Hard());
             Assert.Equal(403, (await gate.RequestAsync("resources/read", new() { ["uri"] = uri }, User)).Status);
             Assert.Equal(403, (await gate.RequestAsync("resources/subscribe", new() { ["uri"] = uri }, User)).Status);
-            Assert.Empty(decider.Asked);
         }
     }
 
@@ -1186,6 +1176,22 @@ public class EndpointTest
             var parameters = new JsonObject { ["notifications"] = new JsonObject { ["resourceSubscriptions"] = JsonNode.Parse(uris) } };
             Assert.Equal(status, (await new McpGate(Todos()).RequestAsync("subscriptions/listen", parameters, User)).Status);
         }
+
+        private static JsonObject Listen(int count) => new()
+        {
+            ["notifications"] = new JsonObject
+            {
+                ["resourceSubscriptions"] = new JsonArray([.. Enumerable.Range(0, count).Select(at => (JsonNode)$"todo://{at}")]),
+            },
+        };
+
+        [Fact]
+        public async Task DoesNotRefuseNineteenSubscriptionsOfOneCall() =>
+            Assert.NotEqual(400, (await new McpGate(Todos()).RequestAsync("subscriptions/listen", Listen(19), User)).Status);
+
+        [Fact]
+        public async Task RefusesTwentySubscriptionsOfOneCall() =>
+            Assert.Equal(400, (await new McpGate(Todos()).RequestAsync("subscriptions/listen", Listen(20), User)).Status);
     }
 
     private static FakeMcpServer Vectored()
@@ -1342,12 +1348,10 @@ public class EndpointTest
 
     public class SharedNoAnonymousListingVectors
     {
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task RefusesAListWithoutAToken(bool decides)
+        [Fact]
+        public async Task RefusesAListWithoutAToken()
         {
-            var gate = new McpGate(SharedEntries(), o => o with { AnonymousListing = false, Decider = decides ? new McpDecider() : null });
+            var gate = new McpGate(SharedEntries(), o => o with { AnonymousListing = false });
             var want = Shared["noAnonymousListing"]!;
             Assert.Equal(want["status"]!.GetValue<int>(), (await gate.RequestAsync(want["method"].Text())).Status);
         }
@@ -1366,15 +1370,6 @@ public class EndpointTest
             var answer = await gate.SendAsync(new HttpMethod(one["method"].Text()), claims: SharedCaller(one["caller"]), headers: Session());
             Assert.Equal(one["status"]!.GetValue<int>(), answer.Status);
         }
-    }
-
-    public class AMappingNeedsAPolicyEngine
-    {
-        [Theory]
-        [InlineData("mapped")]
-        [InlineData("pubmapped")]
-        public async Task DoesNotRunTheMappedToolWithoutADecisionPoint(string name) =>
-            Assert.Equal(500, (await new McpGate(Hard()).CallAsync(name, User)).Status);
     }
 
     public class ATemplateDoesNotBypassTheRuleOfAResource
@@ -1480,16 +1475,6 @@ public class EndpointTest
         public async Task RefusesArgumentsInAnotherLetterCase(string arguments) =>
             Assert.Equal(400, (await new McpGate(Outgoing()).CallAsync("typed", User, Claims(arguments))).Status);
 
-        [Theory]
-        [InlineData("$params.arguments.account")]
-        [InlineData("$params.arguments.?account")]
-        public async Task RefusesAnotherLetterCaseOfAnArgumentThatOnlyTheMappingReads(string id)
-        {
-            var server = new FakeMcpServer();
-            server.Tools.Add(("pay", Rule(new() { Coaz = [new("pay", new("account", id))] })));
-            var gate = new McpGate(server, o => o with { Decider = new McpDecider() });
-            Assert.Equal(400, (await gate.CallAsync("pay", User, Claims("""{"Account":"1"}"""))).Status);
-        }
     }
 
     public class AnotherSiteIsRefused
@@ -2190,20 +2175,4 @@ public class EndpointTest
             Assert.Equal(500, (await new Billing(checker: false).CallAsync("Bearer", "bearer", "proof")).Status);
     }
 
-    public class DecisionOptions
-    {
-        private const string Pdp = "https://pdp.example.test/";
-
-        [Fact]
-        public void RefusesADeciderAndAnAddressTogether() => Support.Field("decider",
-            () => new McpGate(Todos(), o => o with { Decider = new McpDecider(), AuthZen = Pdp }));
-
-        [Fact]
-        public void RefusesAnAddressThatIsNoAddress() =>
-            Support.Field("authzen", () => new McpGate(Todos(), o => o with { AuthZen = "" }));
-
-        [Fact]
-        public void BuildsTheDecisionPointFromTheAddressAlone() =>
-            Assert.NotNull(new McpGate(Todos(), o => o with { AuthZen = Pdp }).Endpoint);
-    }
 }

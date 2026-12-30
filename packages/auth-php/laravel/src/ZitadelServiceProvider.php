@@ -30,8 +30,6 @@ use Psr\Log\NullLogger;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Zitadel\Auth\Authorize\ZitadelAssurance;
 use Zitadel\Auth\Authorize\ZitadelAuthorizeStepInterface;
-use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
-use Zitadel\Auth\Authzen\ZitadelIdEncoding;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Credential\ZitadelSealer;
@@ -414,39 +412,6 @@ final class ZitadelServiceProvider extends ServiceProvider
         return array_values(array_filter($values, is_string(...)));
     }
 
-    /** The decision point of `zitadel.authzen`, built at the first question. */
-    private function authZen(Application $app): ?ZitadelDeciderInterface
-    {
-        $config = $app->make(Repository::class);
-        $endpoint = $config->get('zitadel.authzen.endpoint');
-        if (!is_string($endpoint)) {
-            return null;
-        }
-        $encoding = $config->get('zitadel.authzen.id_encoding', 'none');
-
-        return new class ($app, $endpoint, ZitadelIdEncoding::from(is_string($encoding) ? $encoding : '')) implements ZitadelDeciderInterface {
-            private ?ZitadelAuthZenDecider $decider = null;
-
-            public function __construct(
-                private readonly Application $app,
-                private readonly string $endpoint,
-                private readonly ZitadelIdEncoding $encoding,
-            ) {}
-
-            #[\Override]
-            public function decide(array $questions): array
-            {
-                $this->decider ??= new ZitadelAuthZenDecider(
-                    $this->app->make(ZitadelAuth::class),
-                    $this->endpoint === '' ? null : $this->endpoint,
-                    idEncoding: $this->encoding,
-                );
-
-                return $this->decider->decide($questions);
-            }
-        };
-    }
-
     public function boot(): void
     {
         $this->publishes([__DIR__ . '/../config/zitadel.php' => $this->app->configPath('zitadel.php')], 'zitadel-config');
@@ -670,7 +635,7 @@ final class ZitadelServiceProvider extends ServiceProvider
             logger: $base->logger instanceof NullLogger ? $app->make(LoggerInterface::class) : $base->logger,
             dialect: $base->dialect,
             decider: $base->decider
-                ?? ($app->bound(ZitadelDeciderInterface::class) ? $app->make(ZitadelDeciderInterface::class) : $this->authZen($app)),
+                ?? ($app->bound(ZitadelDeciderInterface::class) ? $app->make(ZitadelDeciderInterface::class) : null),
             algorithms: $base->algorithms,
             authorizeSteps: [...$base->authorizeSteps, ...self::tagged($app, 'zitadel.authorize_step', ZitadelAuthorizeStepInterface::class)],
             loginHooks: [

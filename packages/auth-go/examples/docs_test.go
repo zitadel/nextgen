@@ -43,7 +43,7 @@ var paths = map[string]string{
 }
 
 func init() {
-	for _, name := range []string{"authorize", "authzen", "config", "credential", "guard", "jose", "login", "logout",
+	for _, name := range []string{"authorize", "config", "credential", "guard", "jose", "login", "logout",
 		"permission", "port", "proof", "resource", "session", "testkit", "token", "webhook"} {
 		paths[name] = "go.zitadel.com/auth/" + name
 	}

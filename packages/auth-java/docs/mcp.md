@@ -44,29 +44,13 @@ The endpoint option `scopes` lists scopes that every call with a token needs.
 
 ## Control who sees each tool
 
-By default the list methods show only what the caller can call. A caller without a token can list. It sees the public entries, the entries with no rule and no mapping, and the entries that are visible to everyone. An entry that needs only one more scope or a stronger login stays in the list, so the client learns how to get it. With a mapping, the endpoint asks the decision point about each listed entry of a caller with a token, except templates and mappings that read arguments.
+By default the list methods show only what the caller can call. A caller without a token can list. It sees the public entries, the entries with no rule, and the entries that are visible to everyone. An entry that needs only one more scope or a stronger login stays in the list, so the client learns how to get it.
 
 The `visibleToEveryone` option of the endpoint sets visibility for all entries, default `false`. `visibleToEveryone` in a rule overrides it for one entry. Visibility never lets a call pass. Set `anonymousListing(false)` to refuse each list without a token.
 
 The endpoint filters every list that leaves the server, also one that a stream replays. It reads all pages and returns them as one list without a cursor. A server with more than 100 pages gets the error -32603, and so does a list that the endpoint cannot read.
 
 A resource template serves an address only as a handler reads it: without dot or empty segments, backslash, fragment, needless percent encoding or upper case scheme. An address that differs from a single resource only in its query, its trailing slash, a user before the host, or a dot after the host is refused. The endpoint answers 400 to a key that repeats or differs from a protocol key, or from a declared argument, only in its letter case. If the server routes templates with a matcher of its own, give it with `resourceTemplates`. The servlet adds the matcher of the SDK.
-
-## Fine-grained authorization
-
-A role or a scope cannot say who owns one list. For that, ask a policy decision point (a service that answers allow or deny). The library speaks the OpenID AuthZEN Authorization API, and `ZitadelPolicy.coazOf` maps a tool call to an AuthZEN question (the COAZ binding for MCP).
-
-```java
-Map<String, Object> onList = ZitadelPolicy.coazOf("can_delete_todo", "list", ZitadelPolicy.arg("listId"));
-var options = ZitadelMcpEndpoint.options(ZitadelResourceUrl.of("https://mcp.example.com/mcp"))
-        .authzen("https://policy.example.com");
-```
-
-The subject is always the caller. `authzen` builds the decider with the default settings. OpenFGA needs another ID encoding, so build a `ZitadelAuthZenDecider` yourself and pass it as `decider`. Give `decider` or `authzen`, never both. A refusal is HTTP 200 with a JSON-RPC error with the code -32001, not 403. A decision point that does not answer refuses the call with -32603. A tool with a mapping on an endpoint without a decision point gives 500, so it never runs unchecked.
-
-An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
-
-The endpoint only checks what the mapping names. If the mapping names a list, the tool must still make sure that the to-do is in that list.
 
 ## Ask for consent
 
@@ -85,7 +69,7 @@ To require a proof for some entries only, allow bearer tokens and give those ent
 
 A browser request must come from an allowed `Origin`, else it gets 403. The origin of the resource address is always allowed. Set `origins` for web clients on other origins. A default port counts as no port, also in the `Host` header. The endpoint answers the CORS preflight of an allowed origin and adds the CORS headers, so your application adds none.
 
-A call needs a token for each entry that is not public or has a mapping. A caller without a token can read and end a session that was opened without a token, unless `anonymousListing` is `false`. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session without use for 30 minutes no longer counts.
+A call needs a token for each entry that is not public. A caller without a token can read and end a session that was opened without a token, unless `anonymousListing` is `false`. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session without use for 30 minutes no longer counts.
 
 A server session belongs to the caller who opened it. Anybody else gets 404. A session that was opened without a token goes to the first caller who sends a token, so a client can log in without a new session. Several servers need a shared cache and a shared locker for this.
 

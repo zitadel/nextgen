@@ -2,11 +2,6 @@ import Testing
 
 @testable import ZitadelAuth
 
-// The vectors write an argument as {"arg": name}.
-private func text(_ value: ZitadelJSON) -> String {
-    value.string ?? ZitadelPolicyMeta.arg(value["arg"]!.string!)
-}
-
 private let policyCases: [Vector] = [
     Vector(
         id: "roles",
@@ -21,84 +16,6 @@ private let policyCases: [Vector] = [
             "name": "scopes",
             "helper": ["scopes": ["todos:read", "todos:write"]],
             "meta": ["com.zitadel/access": ["scopes": ["todos:read", "todos:write"]]],
-        ]),
-    Vector(
-        id: "coaz with arg",
-        value: [
-            "name": "coaz with arg",
-            "helper": ["coaz": ["can_delete", "list", ["arg": "listId"]]],
-            "meta": [
-                "net.openid.authzen/coaz-mcp": [
-                    "evaluation": [
-                        "subject": ["type": "identity", "id": "$token.sub"],
-                        "action": ["name": "can_delete"],
-                        "resource": ["type": "list", "id": "$params.arguments.listId"],
-                    ]
-                ]
-            ],
-        ]),
-    Vector(
-        id: "coaz with a literal ID",
-        value: [
-            "name": "coaz with a literal ID",
-            "helper": ["coaz": ["can_read", "list", "groceries"]],
-            "meta": [
-                "net.openid.authzen/coaz-mcp": [
-                    "evaluation": [
-                        "subject": ["type": "identity", "id": "$token.sub"],
-                        "action": ["name": "can_read"],
-                        "resource": ["type": "list", "id": "groceries"],
-                    ]
-                ]
-            ],
-        ]),
-    Vector(
-        id: "create with roles and coaz",
-        value: [
-            "name": "create with roles and coaz",
-            "create": [
-                "roles": ["admin"],
-                "coaz": [
-                    [
-                        "action": "can_delete",
-                        "resource": ["type": "list", "id": ["arg": "listId"]],
-                    ]
-                ],
-            ],
-            "meta": [
-                "com.zitadel/access": ["roles": ["admin"]],
-                "net.openid.authzen/coaz-mcp": [
-                    "evaluation": [
-                        "subject": ["type": "identity", "id": "$token.sub"],
-                        "action": ["name": "can_delete"],
-                        "resource": ["type": "list", "id": "$params.arguments.listId"],
-                    ]
-                ],
-            ],
-        ]),
-    Vector(
-        id: "create with context",
-        value: [
-            "name": "create with context",
-            "create": [
-                "coaz": [
-                    [
-                        "action": "can_delete",
-                        "resource": ["type": "list", "id": ["arg": "listId"]],
-                        "context": ["reason": "cleanup"],
-                    ]
-                ]
-            ],
-            "meta": [
-                "net.openid.authzen/coaz-mcp": [
-                    "evaluation": [
-                        "subject": ["type": "identity", "id": "$token.sub"],
-                        "action": ["name": "can_delete"],
-                        "resource": ["type": "list", "id": "$params.arguments.listId"],
-                        "context": ["reason": "cleanup"],
-                    ]
-                ]
-            ],
         ]),
     Vector(
         id: "create public",
@@ -125,38 +42,6 @@ private let policyCases: [Vector] = [
             ],
         ]),
     Vector(
-        id: "create with two questions",
-        value: [
-            "name": "create with two questions",
-            "create": [
-                "coaz": [
-                    [
-                        "action": "can_read",
-                        "resource": ["type": "list", "id": ["arg": "listId"]],
-                    ],
-                    [
-                        "action": "can_delete",
-                        "resource": ["type": "list", "id": ["arg": "listId"]],
-                    ],
-                ]
-            ],
-            "meta": [
-                "net.openid.authzen/coaz-mcp": [
-                    "subject": ["type": "identity", "id": "$token.sub"],
-                    "evaluations": [
-                        [
-                            "action": ["name": "can_read"],
-                            "resource": ["type": "list", "id": "$params.arguments.listId"],
-                        ],
-                        [
-                            "action": ["name": "can_delete"],
-                            "resource": ["type": "list", "id": "$params.arguments.listId"],
-                        ],
-                    ],
-                ]
-            ],
-        ]),
-    Vector(
         id: "create with nothing",
         value: [
             "name": "create with nothing",
@@ -171,26 +56,12 @@ private let policyCases: [Vector] = [
         let made: ZitadelJSONObject
         if let helper = one["helper"]?.object {
             let key = helper.keys[0]
-            let args = helper[key]!.array!
-            switch key {
-            case "roles": made = try ZitadelPolicyMeta.create(ZitadelPolicy(roles: args.map(text)))
-            case "scopes": made = try ZitadelPolicyMeta.create(ZitadelPolicy(scopes: args.map(text)))
-            default: made = try ZitadelPolicyMeta.coaz(text(args[0]), text(args[1]), text(args[2]))
-            }
+            let args = helper[key]!.array!.map { $0.string! }
+            let policy = key == "roles" ? ZitadelPolicy(roles: args) : ZitadelPolicy(scopes: args)
+            made = try ZitadelPolicyMeta.create(policy)
         } else {
-            var fields = try #require(one["create"]?.object)
-            let coaz = fields["coaz"]?.array
-            var rest = ZitadelJSONObject()
-            for (key, value) in fields where key != "coaz" { rest[key] = value }
-            fields = rest
-            var policy = fields.keys.isEmpty ? ZitadelPolicy() : try parseZitadelPolicy(.object(fields))
-            policy.coaz = coaz?.map { entry in
-                ZitadelCoazEvaluation(
-                    action: entry["action"]!.string!,
-                    resource: ZitadelCoazResource(
-                        type: entry["resource"]!["type"]!.string!, id: text(entry["resource"]!["id"]!)),
-                    context: entry["context"]?.object)
-            }
+            let fields = try #require(one["create"]?.object)
+            let policy = fields.keys.isEmpty ? ZitadelPolicy() : try parseZitadelPolicy(.object(fields))
             made = try ZitadelPolicyMeta.create(policy)
         }
         #expect(canonical(.object(made)) == canonical(one["meta"]), "\(name)")

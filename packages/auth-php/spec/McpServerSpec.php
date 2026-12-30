@@ -114,26 +114,3 @@ it('publishes the login server and the scopes of its tools', function (): void {
     ]);
 });
 
-/** @return array{SpecFixture, SpecMcpServer} an MCP server that asks the decision point about each call */
-function zitadelDecidedMcp(): array
-{
-    $app = SpecFixture::start('mcp');
-
-    return [$app, new SpecMcpServer($app, ['allowed' => null, 'denied' => null], decide: true)];
-}
-
-it('runs a tool that the decision point allows', function (): void {
-    [$app, $server] = zitadelDecidedMcp();
-
-    zitadelTool($app, $server, 'allowed', $app->token());
-
-    expect($server->ran)->toBe(['allowed']);
-});
-
-it('refuses a tool that the decision point denies', function (): void {
-    [$app, $server] = zitadelDecidedMcp();
-
-    $response = zitadelTool($app, $server, 'denied', $app->token());
-
-    expect((string) $response->getBody())->toContain('-32001')->and($server->ran)->toBe([]);
-});

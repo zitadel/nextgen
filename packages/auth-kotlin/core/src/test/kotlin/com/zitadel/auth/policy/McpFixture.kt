@@ -2,13 +2,10 @@ package com.zitadel.auth.policy
 
 import com.zitadel.auth.auth.ZitadelAuth
 import com.zitadel.auth.auth.ZitadelAuthOptions
-import com.zitadel.auth.authzen.ZitadelCoazEvaluator
-import com.zitadel.auth.authzen.ZitadelEvaluation
 import com.zitadel.auth.config.ZitadelAuthConfig
 import com.zitadel.auth.dialect.ZitadelPrincipal
 import com.zitadel.auth.identifier.ZitadelResourceUrl
 import com.zitadel.auth.internal.Json
-import com.zitadel.auth.permission.ZitadelAnswer
 import com.zitadel.auth.port.ZitadelHttpRequest
 import com.zitadel.auth.port.ZitadelHttpResponse
 import com.zitadel.auth.testkit.ZitadelFakeIssuer
@@ -110,26 +107,6 @@ internal class McpFixture {
         }
     }
 
-    /**
-     * A decision point that records its questions and says allowed to those the test lets through.
-     */
-    internal class Decisions(private val allowed: (ZitadelEvaluation) -> Boolean) :
-        ZitadelCoazEvaluator {
-        val asked = ArrayList<ZitadelEvaluation>()
-
-        override fun evaluate(questions: List<ZitadelEvaluation>): List<ZitadelAnswer> {
-            asked.addAll(questions)
-            return questions.map { question ->
-                if (allowed(question)) ZitadelAnswer.allow() else ZitadelAnswer.deny("no")
-            }
-        }
-
-        companion object {
-            /** A decision point that allows every question, or denies every question. */
-            fun all(allowed: Boolean): Decisions = Decisions { allowed }
-        }
-    }
-
     fun endpoint(
         server: ZitadelMcpEndpoint.Handler,
         options: ZitadelMcpEndpoint.Options,
@@ -175,8 +152,5 @@ internal class McpFixture {
             val list = result.values.first { it is List<*> }
             return Json.list(list).map { Json.map(it)[key] as String }.sorted()
         }
-
-        fun mapping(action: String, type: String, id: String): Map<String, Any?> =
-            ZitadelPolicy.coazOf(action, type, id)
     }
 }

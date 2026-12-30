@@ -120,11 +120,6 @@ func entry(_ name: String, _ rule: ZitadelJSON? = nil) -> FixtureServer.Entry {
     FixtureServer.Entry(name: name, meta: meta(rule))
 }
 
-/// A mapping of the COAZ profile with one question.
-func mapping(_ action: String, _ type: String, _ id: String) -> ZitadelJSON {
-    .object((try? ZitadelPolicyMeta.coaz(action, type, id)) ?? ZitadelJSONObject())
-}
-
 let adminRole: ZitadelJSON = ["admin": ["t": "x"]]
 let inTeam: ZitadelJSON = ["urn:zitadel:iam:user:resourceowner:id": "t"]
 let adminInTeam: ZitadelJSON = [
@@ -157,31 +152,6 @@ final class Box<Value: Sendable>: @unchecked Sendable {
 
     @discardableResult
     func change<T>(_ work: (inout Value) -> T) -> T { lock.withLock { work(&held) } }
-}
-
-/// A decision point that records its questions.
-final class Pdp: ZitadelCoazEvaluator {
-    private let calls = Box<[[ZitadelEvaluation]]>([])
-    private let answer: @Sendable (Int, [ZitadelEvaluation]) throws -> [ZitadelAnswer]
-
-    init(_ answer: @escaping @Sendable (Int, [ZitadelEvaluation]) throws -> [ZitadelAnswer]) {
-        self.answer = answer
-    }
-
-    convenience init(allowed: Bool = true) {
-        self.init { _, questions in questions.map { _ in ZitadelAnswer(allowed: allowed) } }
-    }
-
-    var batches: [[ZitadelEvaluation]] { calls.value }
-    var asked: [ZitadelEvaluation] { calls.value.flatMap { $0 } }
-
-    func evaluate(_ questions: [ZitadelEvaluation]) async throws -> [ZitadelAnswer] {
-        let count = calls.change { all in
-            all.append(questions)
-            return all.count
-        }
-        return try answer(count, questions)
-    }
 }
 
 /// An endpoint over `handler` that also takes the tokens of the client of the fake issuer.
@@ -266,25 +236,18 @@ func listed(_ response: ZitadelHttpResponse, _ key: String = "name") throws -> [
     return list.compactMap { $0[key]?.string }.sorted()
 }
 
-let refundMapping = mapping("refund", "invoice", "1")
-
 /// A server whose entries try the edges of the rules.
 func hardServer(extraTools: [FixtureServer.Entry] = []) -> FixtureServer {
-    var pubmapped = refundMapping.object!
-    pubmapped[zitadelAccessKey] = ["public": true]
     var server = FixtureServer()
     server.tools =
         [
             entry("plain"), entry("pub", ["public": true]),
-            FixtureServer.Entry(name: "mapped", meta: refundMapping),
-            FixtureServer.Entry(name: "pubmapped", meta: .object(pubmapped)),
             entry("admin", ["roles": ["admin"]]), entry("owner_team", ["team": ["required": true]]),
             entry("scoped", ["scopes": ["todos:delete"]]), entry("machine", ["callers": ["service"]]),
         ] + extraTools
     server.templates = [
         entry("note://{id}", ["roles": ["admin"]]), entry("note://{+rest}", ["public": true]),
         entry("https://files.example/{+path}"),
-        FixtureServer.Entry(name: "todo://{id}", meta: mapping("watch", "todo", "$params.uri")),
     ]
     server.resources = [entry("note://hidden", ["public": true])]
     server.prompts = [entry("ask", ["roles": ["admin"]])]

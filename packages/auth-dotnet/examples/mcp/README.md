@@ -1,31 +1,24 @@
-# mcp
+# MCP example
 
-Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end. `make serve` starts only the servers, and `make check` runs the story without a browser.
-
-The to-do demo as an MCP server at http://localhost:3002/mcp, on the official MCP C# SDK. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](demo/README.md) describes the users and the data.
+A to-do list as an MCP server at http://localhost:3002/mcp, on the official MCP C# SDK, protected by `UseZitadelMcp`. The tools need the scopes `todos:read` to list, `todos:write` to add and `todos:delete` to delete.
 
 | Tool | Who can call it |
 |---|---|
 | `whoami` | Every logged-in user |
 | `list_todos` | A token with the scope `todos:read` |
-| `add_todo` | An editor of the list |
-| `delete_todo` | An owner of the list |
+| `add_todo` | A token with the scope `todos:write` |
+| `delete_todo` | A token with the scope `todos:delete` |
 
 ## How it is secured
 
-All of it is in `Program.cs`. `UseZitadelMcp` puts `ZitadelMcpEndpoint` in front of `MapMcp`. It checks the token of every call, serves `/.well-known/oauth-protected-resource/mcp`, and reads the rules from the `_meta` of each tool.
+All of it is in `Program.cs`. `UseZitadelMcp` puts `ZitadelMcpEndpoint` in front of `MapMcp`. It checks the token of every call, serves `/.well-known/oauth-protected-resource/mcp`, and reads the scope rules from the `_meta` of each tool.
 
-## Run by hand
+## Run it
 
-You need Docker, Python 3 and the .NET SDK. Run these commands in this folder:
+You need the .NET SDK. Copy `.env.example` to `.env` and fill it in, with a ZITADEL instance whose tokens carry those scopes, then run this command in this folder:
 
 ```sh
-docker compose -f demo/compose.yaml up -d --wait
-export AUTHZEN_ENDPOINT="$(docker compose -f demo/compose.yaml run --rm -T seed)"
-export ZITADEL_ISSUER=http://localhost:8080/zitadel
-export ZITADEL_CLIENT_ID=todo-server
-export ZITADEL_CLIENT_SECRET=demo-secret
-dotnet run
+make serve
 ```
 
-These values work only with the mock. In a second terminal, run `python3 demo/todo.py`. To stop, press Ctrl+C, then run `docker compose -f demo/compose.yaml down`.
+`make serve` loads `.env` and runs `dotnet run`, which starts the server at http://localhost:3002/mcp.

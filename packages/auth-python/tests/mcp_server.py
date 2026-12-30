@@ -4,19 +4,16 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Sequence
 from typing import Any
 
 from zitadel_auth.auth import ZitadelAuth
-from zitadel_auth.authzen.authzen import ZitadelEvaluation
 from zitadel_auth.options import ZitadelAuthOptions
-from zitadel_auth.permission.permission import ZitadelAnswer
 from zitadel_auth.policy.endpoint import (
     ZitadelMcpAuthInfo,
     ZitadelMcpEndpoint,
     ZitadelMcpEndpointOptions,
 )
-from zitadel_auth.policy.policy import coaz, create
+from zitadel_auth.policy.policy import create
 from zitadel_auth.port.transport import Headers, Request, Response, Stream
 from zitadel_auth.testkit.fakes import ZitadelFakeUser
 from zitadel_auth.testkit.issuer import ZitadelFakeIssuer
@@ -93,18 +90,6 @@ def rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
 
 def call(name: str, **arguments: Any) -> dict[str, Any]:
     return rpc("tools/call", {"name": name, "arguments": arguments})
-
-
-class Recording:
-    def __init__(self, *deny: str) -> None:
-        self.deny = set(deny)
-        self.seen: list[ZitadelEvaluation] = []
-
-    def evaluate(self, questions: Sequence[ZitadelEvaluation]) -> list[ZitadelAnswer]:
-        self.seen += questions
-        return [
-            ZitadelAnswer(f"{q.resource.type}/{q.resource.id}" not in self.deny) for q in questions
-        ]
 
 
 class Server(FakeMcpServer):
@@ -196,16 +181,11 @@ class World:
         return self.endpoint.fetch(Request(URL, method, sent, body))
 
 
-def guarded(engine: Any = None, *, stateful: bool = False, **options: Any) -> World:
-    def mapping(kind: str, id: str) -> dict[str, Any]:
-        return coaz("use", kind, id) if engine is not None else {}
-
+def guarded(*, stateful: bool = False, **options: Any) -> World:
     tools = {
         "open": create(public=True),
         "plain": None,
         "secret": ADMIN,
-        "both": {**create(public=True), **mapping("tool", "both")},
-        "onlist": mapping("list", "$params.arguments.listId") or None,
     }
     resources: dict[str, Any] = {
         "file:///docs/admin": ADMIN,
@@ -214,9 +194,6 @@ def guarded(engine: Any = None, *, stateful: bool = False, **options: Any) -> Wo
         "file:///docs/a%20b": ADMIN,
         "doc://secret": ADMIN,
     }
-    if engine is not None:
-        resources["file:///mapped"] = mapping("doc", "mapped")
-        options["decider"] = engine
     templates = dict.fromkeys(
         ["doc://{+path}", "file:///docs/{+name}", "file:///items/{name}", "note://{id}"]
     )

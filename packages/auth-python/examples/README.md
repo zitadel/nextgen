@@ -66,7 +66,7 @@ curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3001/orders    # Orde
 
 ## The MCP server
 
-The program `mcp` is the to-do demo, with its own login server and policy engine. Run `make demo` in [mcp](mcp). Stop the mock server of this page first, because the demo uses port 8080 too. The page [docs/mcp.md](../docs/mcp.md) shows how to secure an MCP server.
+The program `mcp` is a to-do server on port 3002, protected by scopes. It needs a ZITADEL instance whose tokens carry the scopes `todos:read`, `todos:write` and `todos:delete`. Run `make serve` in [mcp](mcp). The page [docs/mcp.md](../docs/mcp.md) shows how to secure an MCP server.
 
 ## Stop
 

@@ -61,7 +61,7 @@ framework in `zitadel_auth.integrations`; do not write your own middleware.
 ## Permissions
 
 - Access rules are written with `roles(...)` and `create(...)` in `zitadel_auth.policy.policy`.
-- A decider given as `ZitadelAuthOptions(decider=...)` answers the questions of a rule.
+- A decider given as `ZitadelAuthOptions(decider=...)` answers the questions about actions on objects.
 - The permission checks of the application are in `zitadel_auth.permission`.
 
 ## Errors

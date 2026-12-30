@@ -200,7 +200,7 @@ body, err := verifier.Verify(r)
 
 ## Protect an MCP server
 
-Follow `docs/mcp.md` for scopes, visibility, AuthZEN, DPoP and the production checklist.
+Follow `docs/mcp.md` for scopes, visibility, DPoP and the production checklist.
 
 Each tool, resource and prompt can have a policy. An entry without a policy needs a token.
 
@@ -228,7 +228,7 @@ web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 
 The client uses the client ID and credential of your application only for the MCP servers whose origins `client.WithAppClientServers` lists. Without it, and without `client.WithRegistrations`, it uses them for no server.
 
-A caller without a token can list the public entries and the entries without a policy or a mapping. `policy.WithVisibleToEveryone(true)`, or `VisibleToEveryone` on a policy, shows an entry to every caller who can list. It never allows a call. The first caller with a token claims a session that was opened without one.
+A caller without a token can list the public entries and the entries without a policy. `policy.WithVisibleToEveryone(true)`, or `VisibleToEveryone` on a policy, shows an entry to every caller who can list. It never allows a call. The first caller with a token claims a session that was opened without one.
 
 ## Sessions and logout
 
@@ -307,15 +307,7 @@ if err != nil || !allowed {
 }
 ```
 
-`Can` and `CanAll` answer with a boolean; `CanAll` is true only when every object is allowed. `Decide` and `DecideAll` give the whole answer, with the reason. An error always means no.
-
-```go
-decider, err := authzen.New(a, authzen.ZitadelAuthZenConfig{Endpoint: "https://pdp.example.com"})
-if err != nil {
-	return err
-}
-a, err = auth.New(cfg, auth.WithDecider(decider))
-```
+`Can` and `CanAll` answer with a boolean; `CanAll` is true only when every object is allowed. `Decide` and `DecideAll` give the whole answer, with the reason. An error always means no. For rules about single objects, give `auth.WithDecider` a decider of your own, which answers the actions on objects.
 
 Each part that can change is a small interface, and an option of `auth.New` takes your implementation. With more than one server, share the cache and the lock. The package `otelauth` sends spans and metrics.
 

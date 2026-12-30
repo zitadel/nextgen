@@ -87,10 +87,3 @@ it('publishes the metadata of an API', function (): void {
 
     expect($response->getStatusCode())->toBe(200)->and($response->getContent())->toContain('"resource":"https://orders.example.com"');
 });
-
-it('gives 503 when the decision point does not answer', function (): void {
-    $browser = Browser::start(['authzen' => ['endpoint' => 'http://localhost:1']]);
-    $browser->visit('/who');
-
-    expect($browser->get('/action')->getStatusCode())->toBe(503);
-});

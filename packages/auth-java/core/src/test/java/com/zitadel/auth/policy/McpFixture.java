@@ -2,13 +2,10 @@ package com.zitadel.auth.policy;
 
 import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.ZitadelAuthOptions;
-import com.zitadel.auth.authzen.ZitadelCoazEvaluator;
-import com.zitadel.auth.authzen.ZitadelEvaluation;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.internal.Json;
-import com.zitadel.auth.permission.ZitadelAnswer;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
@@ -18,7 +15,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
 
 /** An MCP server without an SDK, an issuer and requests against an endpoint. */
 final class McpFixture {
@@ -93,27 +89,6 @@ final class McpFixture {
         }
     }
 
-    /** A decision point that records its questions and says {@code allowed} to those the test lets through. */
-    static final class Decisions implements ZitadelCoazEvaluator {
-        final List<ZitadelEvaluation> asked = new ArrayList<>();
-        private final Predicate<ZitadelEvaluation> allowed;
-
-        Decisions(Predicate<ZitadelEvaluation> allowed) {
-            this.allowed = allowed;
-        }
-
-        static Decisions all(boolean allowed) {
-            return new Decisions(question -> allowed);
-        }
-
-        @Override
-        public List<ZitadelAnswer> evaluate(List<ZitadelEvaluation> questions) {
-            asked.addAll(questions);
-            return questions.stream()
-                    .map(q -> allowed.test(q) ? ZitadelAnswer.allow() : ZitadelAnswer.deny("no")).toList();
-        }
-    }
-
     static ZitadelMcpEndpoint.Options options() {
         return ZitadelMcpEndpoint.options(ZitadelResourceUrl.of(URL));
     }
@@ -153,7 +128,17 @@ final class McpFixture {
         return Json.list(list).stream().map(one -> (String) Json.map(one).get(key)).sorted().toList();
     }
 
-    static Map<String, Object> mapping(String action, String type, String id) {
-        return ZitadelPolicy.coazOf(action, type, id);
+    /** The tools and resources that try to get around the rules of the server. */
+    static Server hard() {
+        Map<String, Object> open = ZitadelPolicy.builder().isPublic(true).meta();
+        var admin = ZitadelPolicy.ofRoles("admin");
+        return new Server().tool("plain", null).tool("pub", open).tool("admin", admin)
+                .tool("owner_team", ZitadelPolicy.builder().team(new ZitadelTeamRule(true, null)).meta())
+                .tool("scoped", ZitadelPolicy.ofScopes("todos:delete"))
+                .tool("machine", ZitadelPolicy.builder()
+                        .callers(com.zitadel.auth.dialect.ZitadelPrincipalKind.SERVICE).meta())
+                .template("note://{id}", admin).template("note://{+rest}", open)
+                .template("https://files.example/{+path}", null)
+                .resource("note://hidden", open).prompt("ask", admin);
     }
 }

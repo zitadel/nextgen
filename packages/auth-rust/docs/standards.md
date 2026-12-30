@@ -18,7 +18,6 @@ The library follows these standards.
 | RFC 9449 | DPoP, tokens bound to a key |
 | RFC 9457 | problem details |
 | OpenID Connect back-channel logout | logout messages |
-| AuthZEN | permission questions |
 | MCP authorization | the MCP endpoint and client |
 
 Pushed authorization requests, signed authorization requests, the device flow, token exchange and MCP client registration at the login server are not part of this version.

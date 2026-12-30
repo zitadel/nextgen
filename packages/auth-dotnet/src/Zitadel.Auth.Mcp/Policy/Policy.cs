@@ -16,7 +16,6 @@ public sealed record ZitadelTeamRule(bool Required = false, string? Argument = n
 public sealed record ZitadelPolicy
 {
     public const string AccessKey = "com.zitadel/access";
-    public const string CoazKey = "net.openid.authzen/coaz-mcp";
 
     public bool Public { get; init; }
     public IReadOnlyList<string>? Scopes { get; init; }
@@ -26,7 +25,6 @@ public sealed record ZitadelPolicy
     public ZitadelLoginRule? Login { get; init; }
     public ZitadelProof? Proof { get; init; }
     public bool? VisibleToEveryone { get; init; }
-    public IReadOnlyList<ZitadelCoazEvaluation>? Coaz { get; init; }
 
     private static ZitadelAuthException Invalid() => ZitadelAuthException.Config("access");
 
@@ -130,38 +128,9 @@ public sealed record ZitadelPolicy
             Parse(access);
             meta[AccessKey] = access;
         }
-        var questions = policy.Coaz ?? [];
-        foreach (var question in questions)
-        {
-            if (question.Action is null || question.Resource is null) throw ZitadelAuthException.Config("coaz");
-            ZitadelCoaz.Check(question.ToJson());
-        }
-        JsonObject Caller() => new() { ["type"] = "identity", ["id"] = "$token.sub" };
-        if (questions.Count == 1)
-        {
-            var one = questions[0].ToJson();
-            one["subject"] = Caller();
-            meta[CoazKey] = new JsonObject { ["evaluation"] = one };
-        }
-        else if (questions.Count > 1)
-        {
-            meta[CoazKey] = new JsonObject
-            {
-                ["subject"] = Caller(),
-                ["evaluations"] = new JsonArray([.. questions.Select(q =>
-                {
-                    var one = q.ToJson();
-                    one.Remove("subject");
-                    return (JsonNode)one;
-                })]),
-            };
-        }
         return meta;
     }
 
     public static JsonObject RequireRoles(params IReadOnlyList<string> names) => Create(new() { Roles = names });
     public static JsonObject RequireScopes(params IReadOnlyList<string> names) => Create(new() { Scopes = names });
-    public static string Arg(string name) => $"$params.arguments.{name}";
-    public static JsonObject Authorize(string action, string resourceType, string id) =>
-        Create(new() { Coaz = [new(action, new(resourceType, id))] });
 }

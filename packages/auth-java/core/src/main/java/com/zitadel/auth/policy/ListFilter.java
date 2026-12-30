@@ -1,7 +1,5 @@
 package com.zitadel.auth.policy;
 
-import com.zitadel.auth.authzen.ZitadelCoazEvaluator;
-import com.zitadel.auth.authzen.ZitadelEvaluation;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
@@ -34,8 +32,6 @@ final class ListFilter {
     }
 
     interface Source {
-        ZitadelCoazEvaluator coaz();
-
         boolean visibleToEveryone();
 
         void changed();
@@ -45,9 +41,6 @@ final class ListFilter {
         Map<String, Object> call(String method, Map<String, Object> params);
 
         boolean mayCall(Object meta, ZitadelPrincipal principal, String list);
-
-        List<ZitadelEvaluation> questions(ZitadelPrincipal principal, Map<String, Object> message,
-                List<Object> mappings);
     }
 
     static ZitadelHttpResponse error(Object id, int code) {
@@ -180,9 +173,7 @@ final class ListFilter {
                     }
                     if (forEveryone(metas) || (!metas.isEmpty()
                             && metas.stream().allMatch(
-                                    m -> source.mayCall(m, principal, list.list()) || unguarded(m, principal))
-                            && (principal == null || list.method().isEmpty()
-                                    || allows(principal, list.method(), name, metas)))) {
+                                    m -> source.mayCall(m, principal, list.list()) || unguarded(m, principal)))) {
                         kept.add(item);
                     }
                 }
@@ -214,35 +205,8 @@ final class ListFilter {
         return items;
     }
 
-    private boolean allows(ZitadelPrincipal principal, String method, String name, List<Object> metas) {
-        ZitadelCoazEvaluator coaz = source.coaz();
-        List<Object> mappings = metas.stream().map(m -> Json.map(m).get(ZitadelPolicy.COAZ_KEY))
-                .filter(java.util.Objects::nonNull).toList();
-        if (coaz == null || Json.write(mappings).contains("params.arguments")) {
-            return true;
-        }
-        List<ZitadelEvaluation> questions;
-        try {
-            Map<String, Object> params = Map.of(method.equals("resources/read") ? "uri" : "name", name);
-            questions = source.questions(principal, Map.of("method", method, "params", params), mappings);
-        } catch (ZitadelAuthException e) {
-            if (e.code() != ZitadelErrorCode.CONFIG_INVALID) {
-                throw e;
-            }
-            return false;
-        }
-        if (questions == null) {
-            return false;
-        }
-        var answers = coaz.evaluate(questions);
-        return answers.size() == questions.size() && answers.stream().allMatch(a -> a.allowed());
-    }
-
     private boolean forEveryone(List<Object> metas) {
         boolean everyone = source.visibleToEveryone();
-        if (source.coaz() == null && metas.stream().anyMatch(m -> Json.map(m).get(ZitadelPolicy.COAZ_KEY) != null)) {
-            return false;
-        }
         try {
             List<ZitadelPolicy> rules = metas.stream().map(Json::map)
                     .filter(m -> m.containsKey(ZitadelPolicy.ACCESS_KEY))
@@ -256,7 +220,6 @@ final class ListFilter {
 
     private static boolean unguarded(Object meta, ZitadelPrincipal principal) {
         Map<String, Object> map = Json.map(meta);
-        return principal == null && !map.containsKey(ZitadelPolicy.COAZ_KEY)
-                && !map.containsKey(ZitadelPolicy.ACCESS_KEY);
+        return principal == null && !map.containsKey(ZitadelPolicy.ACCESS_KEY);
     }
 }

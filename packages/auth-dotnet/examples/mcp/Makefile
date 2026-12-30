@@ -1,13 +1,5 @@
-.PHONY: demo serve check
+.PHONY: serve
 
-# The guided demo.
-demo:
-	@demo/run.sh dotnet demo
-
-# Only the servers, for your own MCP client.
+# Starts the server on http://localhost:3002/mcp with the values of .env.
 serve:
-	@demo/run.sh dotnet serve
-
-# The automatic run of the same story.
-check:
-	@demo/run.sh dotnet check
+	@set -a; . ./.env; set +a; dotnet run

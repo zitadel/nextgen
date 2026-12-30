@@ -6,19 +6,3 @@ services:
     environment:
       JSON_CONFIG_PATH: /config.json
     volumes: ["./mock.json:/config.json:ro"]
-  openfga:
-    image: openfga/openfga:v1.23.1
-    command: ["run", "--experimentals=authzen"]
-    ports: ["127.0.0.1:8081:8080"]
-    healthcheck:
-      test: ["CMD", "/usr/local/bin/grpc_health_probe", "-addr=localhost:8081"]
-      interval: 1s
-      retries: 30
-  seed:
-    image: curlimages/curl:8.17.0
-    profiles: ["seed"]
-    entrypoint: ["sh", "/demo/seed.sh"]
-    volumes: ["./:/demo:ro"]
-    depends_on:
-      openfga:
-        condition: service_healthy

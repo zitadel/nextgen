@@ -53,10 +53,6 @@ final class ZitadelBundle extends AbstractBundle
         $mcp->arrayNode('origins')->scalarPrototype()->cannotBeEmpty()->end()->end();
         $mcp->booleanNode('visible_to_everyone')->defaultFalse()->end();
 
-        $authzen = $node->arrayNode('authzen')->children();
-        $authzen->scalarNode('endpoint')->defaultNull()->end();
-        $authzen->enumNode('id_encoding')->values(['none', 'openfga'])->defaultValue('none')->end();
-
         $assurance = $node->arrayNode('assurances')->useAttributeAsKey('name')->normalizeKeys(false)->arrayPrototype()->children();
         $assurance->booleanNode('mfa')->defaultFalse()->end();
         $assurance->integerNode('max_age')->min(1)->defaultNull()->end();

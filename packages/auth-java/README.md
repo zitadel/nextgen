@@ -9,7 +9,7 @@ protection, webhooks, MCP server authorization and the MCP client.
 | `auth-mcp` (`mcp/`) | `ZitadelMcpServlet` and `ZitadelMcpHttpClient` for the [MCP Java SDK](https://github.com/modelcontextprotocol/java-sdk). |
 
 Examples: [web](examples/web), [API](examples/api), [hosted](examples/hosted), [MCP](examples/mcp)
-(`make check` in `examples/mcp` needs Docker).
+(`make serve` in `examples/mcp` starts the to-do server).
 
 Guides: [getting started](docs/getting-started.md), [login](docs/login.md), [sessions](docs/sessions.md),
 [logout](docs/logout.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [tokens](docs/tokens.md),
@@ -141,7 +141,7 @@ A hosted session is for the login that runs in the Zitadel web components on you
 
 ## Permissions
 
-`auth.can` answers `true` or `false` from the roles and scopes of the token. For questions about actions, add a decider such as AuthZEN. See [permission](docs/permission.md).
+`auth.can` answers `true` or `false` from the roles and scopes of the token. For questions about actions, add your own decider. See [permission](docs/permission.md).
 
 ## Configuration
 
@@ -226,15 +226,9 @@ The default session is an encrypted cookie, read with `ZitadelServletFilter.sess
 | `rulesPerRequest` | Read the rules on every request. |
 | `mfaAcrValues` | `acr` values that count as a second factor. |
 | `proofs` | Extra proofs of each call. |
-| `decider`, `authzen` | A policy decision point, or its address. Give one of them. |
-| `expressionEvaluator` | Fills mapping expressions. |
 | `resourceTemplates` | The matcher of the MCP server for resource templates. |
 
 `ZitadelMcpClient.Options` takes `appClientServers`, `registrations`, `store`, `redirectUrl`, `scopes`, `serverScopes`, `allowedIssuers` and `maxStepUps`.
-
-### AuthZEN
-
-`ZitadelAuthZenDecider.Options` takes `endpoint`, `tokenSource`, `maxEvaluations`, `idEncoding` and `timeout`.
 
 ## Testing
 

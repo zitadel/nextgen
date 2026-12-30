@@ -24,8 +24,6 @@ The library reads these environment variables with `config.FromEnv`:
 | `ZITADEL_CLIENT_ID` | The client ID of the application |
 | `ZITADEL_CLIENT_SECRET` | The client secret, if the application has one |
 
-The example server also reads `AUTHZEN_ENDPOINT`, the address of the policy engine.
-
 ## Add authentication
 
 ```go
@@ -69,7 +67,7 @@ When a call fails with `consent_required`, the error carries `ConsentURL` and `C
 
 ## Control who sees each tool
 
-A list shows only the entries that the policies of kind, role and team allow. A caller without a token sees public entries and entries without a policy, unless they have a mapping. A list still shows an entry that needs a scope or a stronger login, so that a client can ask for it.
+A list shows only the entries that the policies of kind, role and team allow. A caller without a token sees public entries and entries without a policy. A list still shows an entry that needs a scope or a stronger login, so that a client can ask for it.
 
 - `policy.WithAnonymousListing(false)` asks for a token for every list.
 - `policy.WithVisibleToEveryone(true)` shows every entry to every caller who can list.
@@ -77,37 +75,7 @@ A list shows only the entries that the policies of kind, role and team allow. A 
 
 Visibility never allows a call. The call of a shown entry is checked as before.
 
-With a policy engine, the engine also filters lists. It gets the question that a call asks, at most 20 in one request, and it must answer each one. The `authzen` decider does that. For your own engine that stops at its first no, the server asks the rest again. It is not asked about templates, or about a mapping that reads `params.arguments`, so these stay in the list. If the engine gives no answer, the list request fails. A caller without a token can still list. Mapped entries stay hidden unless they are visible to everyone, and the engine is not asked.
-
 A list comes as one page without `nextCursor`, because a cursor of the MCP SDK names an entry. The server reads at most 100 pages. With more pages, list requests and calls fail.
-
-## Fine-grained authorization
-
-A policy cannot say "the owner of this list". For that, the endpoint asks a policy engine with the AuthZEN API. A COAZ mapping in the `_meta` of an entry says which question a call asks. `policy.Coaz` writes a mapping for one question, and `policy.Arg` names a tool argument as the resource ID.
-
-```go
-mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: policy.Coaz("can_delete_todo", "list", policy.Arg("listId"))}, deleteTool)
-endpoint, err := policy.MCP(a, func(*http.Request) *mcp.Server { return server },
-	policy.WithResourceURL("https://api.example.com/mcp"), policy.WithAuthZen(os.Getenv("AUTHZEN_ENDPOINT")))
-if err != nil {
-	return err
-}
-mux.Handle("/mcp", endpoint)
-```
-
-`policy.WithAuthZen` builds the AuthZEN decider with the default settings. For your own settings, build it with `authzen.New` and give it to `policy.WithDecider` instead. Give one of the two, not both, and an empty address is refused. A mapping with no decider is not listed, and a call to it is refused.
-
-The subject of the question is the `sub` claim of the token. A value that starts with `$` is an expression over `token` and `params`. The built-in evaluator knows a subset of CEL. `policy.WithExpressionEvaluator` takes a full library.
-
-A denied call is a JSON-RPC error with code -32001 and HTTP status 200. If the engine gives no answer, the call is refused with code -32603.
-
-An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
-
-The mapping only says what the endpoint asks. The tool must still check that the objects it changes belong to the object in the question. In the example, `delete_todo` looks for the to-do in the named list only.
-
-OpenFGA works through its AuthZEN API, which its server offers with `--experimentals=authzen`. Set `IDEncoding: authzen.IDEncodingOpenFGA` for a direct call to it. The library has no OpenFGA client of its own.
-
-A mapping needs a decider, given with `policy.WithAuthZen` or `policy.WithDecider`. Without one, the entry is not listed and a call gets 500.
 
 ## Sender-bound tokens (DPoP)
 
@@ -138,63 +106,10 @@ The server factory chose the server of the session before the login, so do not c
 
 A request with an `Origin` header must come from the origin of the resource address. To accept a web page of another origin, use `policy.WithAllowedOrigins("https://app.example.com")`. The server answers the preflight request for an accepted origin, with the headers that an MCP client sends. All other origins get 403. A `Host` header that does not match the resource address gets 421. `policy.WithHosts` changes the accepted hosts. A host is named with its port, which can be left out only when it is the default port. A resource is also under the rules of every template that matches it, and all of them must pass.
 
-## Try it
-
-You need Docker, Python 3 and Go. Start the to-do demo in `examples/mcp`, with a mock login server and OpenFGA:
-
-```sh
-make serve
-```
-
-In a second terminal in that folder, send a tool call without a token. The status is 401:
-
-```sh
-curl -i -X POST http://localhost:3002/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami"}}'
-```
-
-Read the metadata. The status is 200:
-
-```sh
-curl -i http://localhost:3002/.well-known/oauth-protected-resource/mcp
-```
-
-Get a test token for alice, open a session and keep its ID. The status is 200:
-
-```sh
-TOKEN=$(cd ../examples/mcp/demo && python3 -c 'import todo; print(todo.scripted_login("alice"))')
-SESSION=$(curl -s -D - -o /dev/null -X POST http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' \
-  | tr -d '\r' | awk -F': ' 'tolower($1) == "mcp-session-id" {print $2}')
-curl -i -X POST http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $SESSION" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-```
-
-The last answer is 202. Now alice adds to the list of bob. The status is 200, and the body is the error -32001:
-
-```sh
-curl -i -X POST http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $SESSION" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"add_todo","arguments":{"listId":"work","title":"x"}}}'
-```
-
-A request from a web page of another origin gets 403:
-
-```sh
-curl -i -X POST http://localhost:3002/mcp -H 'Origin: https://evil.example.com' -d '{}'
-```
-
 ## Production checklist
 
 - Serve the endpoint with HTTPS, and set `policy.WithResourceURL` to the public address.
-- Give each tool that changes data a policy or a mapping.
-- Check in the tool that each object belongs to the object of the question.
+- Give each tool that changes data a policy.
 - Keep `policy.WithAudiences` empty if you can.
 - Decide what callers without a token can list.
 - With several servers, share the cache of the DPoP replay guard. MCP sessions stay in the memory of one server, so send each client to the same server.

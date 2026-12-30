@@ -3,12 +3,6 @@ from typing import Any
 import fixture
 import pytest
 
-from zitadel_auth.authzen.authzen import (
-    ZitadelAuthZenConfig,
-    ZitadelAuthZenDecider,
-    ZitadelEntity,
-    ZitadelEvaluation,
-)
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.guard.guard import wrap
 from zitadel_auth.identifier.identifier import ZitadelRole
@@ -40,17 +34,6 @@ def test_AnswersAUserWithTheRoleWithTheStatus(role: str, status: int) -> None:
     app = fixture.App()
     app.protect("/orders", app.auth.guards.role(ZitadelRole(role)))
     assert app.get("/orders")[0] == status
-
-
-def test_AllowsNothing() -> None:
-    app = fixture.faked()
-    decider = ZitadelAuthZenDecider(app.auth, ZitadelAuthZenConfig(endpoint="http://127.0.0.1:1"))
-    question = ZitadelEvaluation(
-        ZitadelEntity("identity", "ada"), "read", ZitadelEntity("doc", "1")
-    )
-    with pytest.raises(ZitadelAuthError) as raised:
-        decider.evaluate([question])
-    assert raised.value.code == "server_unavailable"
 
 
 def test_RefusesAnActionWithoutADecisionPoint() -> None:

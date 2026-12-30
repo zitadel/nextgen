@@ -16,7 +16,6 @@ from mcp_server import (
     ADMIN,
     URL,
     FakeMcpServer,
-    Recording,
     Server,
     World,
     call,
@@ -39,7 +38,7 @@ from zitadel_auth.policy.endpoint import (
     _template,
     caller,
 )
-from zitadel_auth.policy.policy import coaz, create
+from zitadel_auth.policy.policy import create
 from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.transport import Headers, Request, Response, Stream
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
@@ -624,40 +623,6 @@ _GATE = {
             {"public": True, "visibleToEveryone": True},
         ],
     },
-    "policy": {
-        "entries": {
-            "open": {"rule": {"public": True}},
-            "plain": {},
-            "mapped": {"mapped": True},
-            "public_mapped": {"rule": {"public": True}, "mapped": True},
-            "mapped_shown": {"rule": {"visibleToEveryone": True}, "mapped": True},
-            "admin": {"rule": {"roles": ["admin"]}},
-            "admin_shown": {"rule": {"roles": ["admin"], "visibleToEveryone": True}},
-            "plain_hidden": {"rule": {"visibleToEveryone": False}},
-        },
-        "anonymousLists": [
-            {"visibleToEveryone": False, "names": ["admin_shown", "mapped_shown", "open", "plain"]},
-            {
-                "visibleToEveryone": True,
-                "names": [
-                    "admin",
-                    "admin_shown",
-                    "mapped",
-                    "mapped_shown",
-                    "open",
-                    "plain",
-                    "public_mapped",
-                ],
-            },
-        ],
-        "anonymousCalls": [
-            {"name": "plain", "status": 401},
-            {"name": "mapped", "status": 401},
-            {"name": "public_mapped", "status": 401},
-            {"name": "mapped_shown", "status": 401},
-            {"name": "open", "status": 200},
-        ],
-    },
     "sessions": [
         {
             "name": "the first token claims a session without one",
@@ -1156,15 +1121,6 @@ def test_ADPoPRuleNeedsAChecker() -> None:
     assert world.send(world.token("bob"), call("proof")).status == 500
 
 
-def test_AMappingNeedsAPolicyEngine() -> None:
-    world = World(Server({"refund": coaz("can_refund", "invoice", "1"), "plain": None}))
-    token = world.token()
-    answer = world.send(token, call("refund"))
-    assert answer.status == 500 and b"done" not in answer.body
-    listed = world.send(token, rpc("tools/list")).body
-    assert b"refund" not in listed and b"plain" in listed
-
-
 def test_AResourceAddressMustBeInNormalForm() -> None:
     world = guarded()
     low = world.token("low")
@@ -1446,14 +1402,19 @@ def test_TheChallengeNamesTheScopes() -> None:
 
 
 def test_TheNamedEntryIsTheOneThatIsChecked() -> None:
-    world = guarded(Recording())
+    world = guarded()
     low = world.token("low")
     for token, params, status in (
         ("", {"name": "secret", "ref": {"name": "open"}}, 401),
         (low, {"name": "secret", "ref": {"name": "plain"}}, 403),
-        (low, {"name": "onlist", "arguments": {"ListId": "work"}}, 400),
     ):
         assert world.send(token, rpc("tools/call", params)).status == status, params
+
+
+def test_AMisspelledArgumentIsRefusedWith400() -> None:
+    world = World(Server({"team": create(team={"argument": "team_id"})}))
+    ada = world.token("ada", team="acme")
+    assert world.send(ada, call("team", team_id="acme", Team_Id="acme")).status == 400
 
 
 def test_TheRulesAreReadOnceAndAgainAfterAChange() -> None:
@@ -1472,18 +1433,6 @@ def test_TheRulesAreReadOnceAndAgainAfterAChange() -> None:
     server.tools["plain"] = ADMIN
     world.endpoint.changed()
     assert world.send(ada, call("plain")).status == 403
-
-
-def test_DecisionOptions() -> None:
-    def build(**options: Any) -> None:
-        World(Server(), **options)
-
-    pdp = "https://pdp.example.com"
-    for options in ({"decider": Recording(), "authzen": pdp}, {"authzen": ""}):
-        with pytest.raises(ZitadelAuthError, match="config_invalid"):
-            build(**options)
-    build(authzen=pdp)
-    build(decider=Recording())
 
 
 @pytest.mark.parametrize(
@@ -1585,27 +1534,18 @@ def test_AResourceURIWithATabIsRefused() -> None:
         assert world.send(low, rpc("resources/read", {"uri": uri})).status == 403, uri
 
 
-@pytest.mark.parametrize("uri", ["file:///docs/a/../secret", "file:///docs/%2e%2e/secret"])
-def test_AUriNotWrittenAsServedIsRefusedBeforeTheDecider(uri: str) -> None:
-    policy = Recording()
-    world = guarded(policy)
-    low = world.token("low")
-    for method in ("resources/read", "resources/subscribe"):
-        assert world.send(low, rpc(method, {"uri": uri})).status == 403, method
-    assert not policy.seen
-
-
 def test_ASubscriptionWithANonTextURIIsRefused() -> None:
     world = World(Server({"admin": ADMIN}, {"todo://secret": ADMIN}))
     listen = rpc("subscriptions/listen", {"notifications": {"resourceSubscriptions": [1]}})
     assert world.send(world.token(), listen).status == 400
 
 
-@pytest.mark.parametrize("name", ["refund", "pubmapped"])
-def test_AMappedToolNeedsAPolicyEngineEvenWhenPublic(name: str) -> None:
-    mapping = coaz("can_refund", "invoice", "1")
-    world = World(Server({"refund": mapping, "pubmapped": {**create(public=True), **mapping}}))
-    assert world.send(world.token(), call(name)).status == 500
+@pytest.mark.parametrize(("count", "status"), [(19, 200), (20, 400)])
+def test_ASubscriptionListenTakesAtMost19Resources(count: int, status: int) -> None:
+    world = World(Server({}, {"todo://x": None}))
+    uris = ["todo://x"] * count
+    listen = rpc("subscriptions/listen", {"notifications": {"resourceSubscriptions": uris}})
+    assert world.send(world.token(), listen).status == status
 
 
 @pytest.mark.parametrize("uri", ["note://payroll?x", "note://payroll#x"])
@@ -1640,16 +1580,6 @@ def test_AWrongAudienceNamesTheConfiguredScope() -> None:
     world = guarded(scopes=(ZitadelScope("todos:read"),))
     answer = world.send(world.token("ada", aud=["https://other.example/mcp"]), call("plain"))
     assert answer.status == 401 and 'scope="todos:read"' in challenge(answer)
-
-
-def test_AListWithoutATokenIsRefusedWithADecider() -> None:
-    gate = Gate(
-        FakeMcpServer(_ENTRIES),
-        _GATE["callers"],
-        anonymous_listing=False,
-        decider=Recording(),
-    )
-    assert gate.call(None, "tools/list").status == 401
 
 
 def test_UnknownEntriesAreReadAgainAfterASecond() -> None:

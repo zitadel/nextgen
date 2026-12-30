@@ -54,9 +54,11 @@ curl -i http://localhost:3001/orders                                      # 401
 curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3001/orders    # Orders of ada
 ```
 
+## Stop
+
 ## Secure an MCP server
 
-The MCP server shows login, a scope for each tool and a policy check for each list. It is a separate demo with its own login server and policy engine. See [mcp](mcp/README.md) and the [guide](../docs/mcp.md).
+The MCP server protects a to-do list with a scope for each tool. It does not use the mock login server above. It needs a ZITADEL instance and the variables of its `.env.example`. See [mcp](mcp/README.md) and the [guide](../docs/mcp.md).
 
 ## Stop
 

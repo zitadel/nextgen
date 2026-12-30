@@ -33,10 +33,6 @@ public sealed record ZitadelMcpEndpointOptions
     public bool RulesPerRequest { get; init; }
     public IReadOnlyList<string>? MfaAcrValues { get; init; }
     public IReadOnlyList<IZitadelProofChecker>? Proofs { get; init; }
-    public IZitadelCoazEvaluator? Decider { get; init; }
-    /// <summary>The address of an AuthZEN decision point, instead of <see cref="Decider"/>.</summary>
-    public string? AuthZen { get; init; }
-    public IZitadelExpressionEvaluator? ExpressionEvaluator { get; init; }
 }
 
 /// <summary>Stands in front of an MCP server: verifies the caller, applies the rules and filters lists.</summary>
@@ -73,7 +69,6 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     private readonly IReadOnlyList<ZitadelPrincipalKind> _callers;
     private readonly HashSet<string> _origins;
     private readonly IReadOnlyList<IZitadelProofChecker> _proofs;
-    private readonly IZitadelCoazEvaluator? _decider;
     private readonly UrlQuestions _questions;
     private readonly ListFilter _lists;
     private Task<Rules>? _rules;
@@ -96,10 +91,6 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     private static partial Regex ParameterHeader();
     [GeneratedRegex(@"^[a-z][a-z0-9+.-]*://[^/?#@\\]+\z", RegexOptions.IgnoreCase)]
     private static partial Regex BareOrigin();
-    [GeneratedRegex("""arguments((?:\??\.\??[A-Za-z_]\w*|\[\s*\\?(?:["']|\\u0022|\\u0027)[^"'\\]*\\?(?:["']|\\u0022|\\u0027)\s*\])+)""")]
-    private static partial Regex ArgumentPath();
-    [GeneratedRegex(@"[A-Za-z_]\w*")]
-    private static partial Regex Word();
 
     public ZitadelMcpEndpoint(ZitadelAuth auth, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler,
         ZitadelMcpEndpointOptions options)
@@ -122,16 +113,6 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         {
             if (!Uri.TryCreate(one, UriKind.Absolute, out var origin) || origin.Host.Length == 0) throw Invalid("origins");
             _origins.Add(Origin(origin));
-        }
-        if (options.AuthZen is not null)
-        {
-            if (options.Decider is not null) throw Invalid("decider");
-            if (options.AuthZen.Length == 0) throw Invalid("authzen");
-            _decider = new ZitadelAuthZenDecider(auth, options.AuthZen);
-        }
-        else
-        {
-            _decider = options.Decider;
         }
         _resource = resource;
         _handler = handler;
@@ -335,23 +316,12 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
             }
             var targets = Subscribed(message);
             if (targets is null) return Status(400);
-            var decisions = new List<(JsonObject Message, List<JsonNode> Mappings)>();
             foreach (var target in targets)
             {
-                var mappings = new List<JsonNode>();
-                var refused = await CheckAsync(target, principal, bearer, mappings, context, scheme, cancellationToken).ConfigureAwait(false);
+                var refused = await CheckAsync(target, principal, bearer, context, scheme, cancellationToken).ConfigureAwait(false);
                 if (refused is not null) return refused.StatusCode == HttpStatusCode.ServiceUnavailable ? stranger ?? refused : refused;
-                foreach (var served in AsServed(target)) decisions.Add((served, mappings));
             }
             if (stranger is not null) return stranger;
-            if (principal is not null)
-            {
-                foreach (var (asked, mappings) in decisions)
-                {
-                    var refused = await DecideAsync(principal, asked, mappings, cancellationToken).ConfigureAwait(false);
-                    if (refused is not null) return refused;
-                }
-            }
         }
         else if (principal is null && !(_options.AnonymousListing && (request.Method == HttpMethod.Get || request.Method == HttpMethod.Delete)))
         {
@@ -609,7 +579,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     };
 
     private async Task<HttpResponseMessage?> CheckAsync(JsonObject message, ZitadelPrincipal? principal, string? bearer,
-        List<JsonNode> mappings, RpcContext? context, string scheme, CancellationToken cancellationToken)
+        RpcContext? context, string scheme, CancellationToken cancellationToken)
     {
         var method = Json.Text(message["method"]);
         var parameters = Json.Object(message["params"]);
@@ -622,8 +592,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
             var anonymous = method is not null && _options.AnonymousListing
                 && (Protocol.Open.Contains(method) || method.StartsWith("notifications/", StringComparison.Ordinal));
             if (principal is not null) return CheckCaller(principal, scheme);
-            var decided = _decider is not null && ZitadelCoaz.NeedsDecision(method) && !Protocol.Listings.ContainsKey(method ?? "");
-            return anonymous && !decided ? null : Refuse(401, ZitadelErrorCode.LoginRequired);
+            return anonymous ? null : Refuse(401, ZitadelErrorCode.LoginRequired);
         }
         var entries = new List<ZitadelPolicy>();
         var names = new List<string>();
@@ -653,20 +622,10 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
                 return principal is null ? Refuse(401, ZitadelErrorCode.LoginRequired) : Refuse(403, ZitadelErrorCode.PermissionMissing);
             foreach (var entry in matches)
             {
-                var mapping = entry.Meta?[ZitadelPolicy.CoazKey];
-                if (entry.Meta?.ContainsKey(ZitadelPolicy.CoazKey) == true && mapping is null) throw ZitadelAuthException.Config("coaz");
-                if (mapping is not null)
-                {
-                    if (_decider is null) throw ZitadelAuthException.Config("decider");
-                    ZitadelCoaz.QuestionsOfMapping(mapping);
-                    mappings.Add(mapping);
-                }
                 var access = entry.Meta?.ContainsKey(ZitadelPolicy.AccessKey) == true
                     ? ZitadelPolicy.Parse(entry.Meta[ZitadelPolicy.AccessKey]) : new ZitadelPolicy();
                 names.AddRange(entry.Names);
                 if (access.Team?.Argument is { } argument) names.Add(argument);
-                if (mapping is not null)
-                    names.AddRange(ArgumentPath().Matches(mapping.ToJsonString()).SelectMany(m => Word().Matches(m.Groups[1].Value.Replace("\\u0022", "\"").Replace("\\u0027", "'")).Select(w => w.Value)));
                 entries.Add(access);
             }
         }
@@ -678,7 +637,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
                 : Unavailable(ZitadelErrorCode.ServerUnavailable);
         }
         var unprovable = entries.Any(a => (a.Proof == ZitadelProof.DPoP && Binding.SchemeChecker(_proofs) is null) || (a.Public && !Binding.AllowsBearer(_proofs)));
-        if (principal is null && (mappings.Count > 0 || unprovable))
+        if (principal is null && unprovable)
             return Refuse(401, ZitadelErrorCode.LoginRequired, null, scheme, entries.Any(a => a.Proof == ZitadelProof.DPoP));
         if (unprovable)
         {
@@ -700,27 +659,6 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         JsonArray a => a.Any(item => Misspelled(item, names)),
         _ => false,
     };
-
-    private async Task<HttpResponseMessage?> DecideAsync(ZitadelPrincipal principal, JsonObject message, List<JsonNode> mappings, CancellationToken cancellationToken)
-    {
-        if (_decider is null || !ZitadelCoaz.NeedsDecision(Json.Text(message["method"]))) return null;
-        var id = message["id"];
-        HttpResponseMessage Error(int code) => Refused(ZitadelCoaz.Error(id, code), code == -32602 ? ZitadelErrorCode.ConfigInvalid : ZitadelErrorCode.PermissionMissing);
-        try
-        {
-            var questions = QuestionsOf(principal, message, mappings);
-            if (questions is null) return Error(-32001);
-            if (questions.Any(q => q.Resource.Id.Length == 0)) return Error(-32602);
-            var answers = await _decider.EvaluateAsync(questions, cancellationToken).ConfigureAwait(false);
-            if (answers.Count != questions.Count) return Error(-32603);
-            return answers.All(a => a.Allowed) ? null : Error(-32001);
-        }
-        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
-        {
-            Warn(error);
-            return Error(error is ZitadelAuthException { Code: ZitadelErrorCode.ConfigInvalid } ? -32602 : -32603);
-        }
-    }
 
     private bool IsCaller(ZitadelPolicy access, ZitadelPrincipal principal) =>
         _callers.Contains(principal.Kind) && (access.Callers ?? _callers).Contains(principal.Kind);
@@ -889,7 +827,6 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         return null;
     }
 
-    IZitadelCoazEvaluator? IListSource.Coaz => _decider;
     bool IListSource.VisibleToEveryone => _options.VisibleToEveryone;
 
     void IListSource.Changed()
@@ -906,10 +843,6 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
 
     bool IListSource.MayCall(JsonObject? meta, ZitadelPrincipal? principal, string list)
     {
-        var mapping = meta?[ZitadelPolicy.CoazKey];
-        if (mapping is not null && _decider is null) Warn(ZitadelAuthException.Config("decider"));
-        if (mapping is null && meta?.ContainsKey(ZitadelPolicy.CoazKey) == true) return false;
-        if (mapping is not null && (_decider is null || principal is null)) return false;
         ZitadelPolicy access;
         try { access = meta?.ContainsKey(ZitadelPolicy.AccessKey) == true ? ZitadelPolicy.Parse(meta[ZitadelPolicy.AccessKey]) : new(); }
         catch (ZitadelAuthException) { return false; }
@@ -918,26 +851,6 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         var needsTeam = access.Team?.Required == true || access.Team?.Argument is not null;
         return IsCaller(access, principal) && HasRole(access, principal) && !(needsTeam && principal.Team is null)
             && !(principal.Kind == ZitadelPrincipalKind.Service && CheckLogin(access, principal, []) is not null);
-    }
-
-    public IReadOnlyList<ZitadelEvaluation>? QuestionsOf(ZitadelPrincipal principal, JsonObject message, IReadOnlyList<JsonNode> mappings) =>
-        ZitadelCoaz.Questions(principal, message, mappings,
-            [_options.ResourceUrl.Value, .. (_options.Audiences ?? []).Select(a => a.Value)], _options.ExpressionEvaluator);
-
-    private static IReadOnlyList<JsonObject> AsServed(JsonObject message)
-    {
-        var method = Json.Text(message["method"]);
-        var uri = Json.Text(Json.Object(message["params"])["uri"]);
-        var normal = uri is null ? null : Addresses.Normal(uri);
-        if (normal is null || normal == uri) return [message];
-        var served = message.DeepClone().AsObject();
-        served["params"]!["uri"] = normal;
-        return method switch
-        {
-            "resources/read" => [served],
-            "resources/subscribe" or "resources/unsubscribe" => [message, served],
-            _ => [message],
-        };
     }
 
     private static IReadOnlyList<JsonObject>? Subscribed(JsonObject message)

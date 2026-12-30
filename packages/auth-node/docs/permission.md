@@ -15,17 +15,6 @@ const allowed = await auth.can(principal, ZitadelRole.from("admin"));
 console.log(allowed);
 ```
 
-## Ask a policy service
+## Your own decider
 
-`ZitadelAuthZenDecider` asks a service that speaks the OpenID AuthZEN Authorization API. It answers only an action on an object, and every answer of the service must hold a `decision`.
-
-```ts
-import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
-import { ZitadelAuthZenDecider } from "@zitadel/auth/authzen";
-
-const config = ZitadelAuthConfig.fromEnv(process.env);
-const base = new ZitadelAuth(config);
-const auth = new ZitadelAuth(config, {
-  decider: new ZitadelAuthZenDecider(base, { endpoint: "https://policy.example.com" }),
-});
-```
+To answer questions that the token cannot answer, implement `ZitadelDecider` and pass it as the `decider` option of `ZitadelAuth`. A question about an object needs a decider, and a question that no decider answers is refused.

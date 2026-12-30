@@ -6,7 +6,6 @@ import {
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { ZitadelAuth } from "../../src/auth.ts";
-import type { ZitadelCoazEvaluator } from "../../src/authzen/authzen.ts";
 import { ZitadelAudience, ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
 import { create } from "../../src/policy/policy.ts";
 import { ZitadelMcpEndpoint, type ZitadelMcpEndpointOptions } from "../../src/policy/endpoint.ts";
@@ -161,21 +160,6 @@ const sharedVectors = (() => {
           },
         },
         plain: {},
-        mapped: {
-          mapped: true,
-        },
-        public_mapped: {
-          rule: {
-            public: true,
-          },
-          mapped: true,
-        },
-        mapped_shown: {
-          rule: {
-            visibleToEveryone: true,
-          },
-          mapped: true,
-        },
         admin: {
           rule: {
             roles: ["admin"],
@@ -196,36 +180,16 @@ const sharedVectors = (() => {
       anonymousLists: [
         {
           visibleToEveryone: false,
-          names: ["admin_shown", "mapped_shown", "open", "plain"],
+          names: ["admin_shown", "open", "plain"],
         },
         {
           visibleToEveryone: true,
-          names: [
-            "admin",
-            "admin_shown",
-            "mapped",
-            "mapped_shown",
-            "open",
-            "plain",
-            "public_mapped",
-          ],
+          names: ["admin", "admin_shown", "open", "plain"],
         },
       ],
       anonymousCalls: [
         {
           name: "plain",
-          status: 401,
-        },
-        {
-          name: "mapped",
-          status: 401,
-        },
-        {
-          name: "public_mapped",
-          status: 401,
-        },
-        {
-          name: "mapped_shown",
           status: 401,
         },
         {
@@ -548,7 +512,7 @@ const sharedVectors = (() => {
       cases: { caller: string; uri: string; status: number }[];
     };
     policy: {
-      entries: Record<string, { rule?: Record<string, unknown>; mapped?: boolean }>;
+      entries: Record<string, { rule?: Record<string, unknown> }>;
       anonymousLists: { visibleToEveryone: boolean; names: string[] }[];
       anonymousCalls: { name: string; status: number }[];
     };
@@ -630,17 +594,12 @@ const sharedVectors = (() => {
 
 const bypass = (() => {
   const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
-  const mapping = create({
-    coaz: [{ action: { name: "refund" }, resource: { type: "invoice", id: "1" } }],
-  });
   const made = () => {
     const server = new McpServer({ name: "hard", version: "1" });
     const tool = (name: string, meta?: Record<string, unknown>) =>
       server.registerTool(name, { ...(meta && { _meta: meta }) }, async () => text(name));
     tool("plain");
     tool("pub", create({ public: true }));
-    tool("mapped", mapping);
-    tool("pubmapped", { ...create({ public: true }), ...mapping });
     tool("admin", create({ roles: ["admin"] }));
     tool("owner_team", create({ team: { required: true } }));
     tool("scoped", create({ scopes: ["todos:delete"] }));
@@ -662,21 +621,6 @@ const bypass = (() => {
       "file",
       new ResourceTemplate("https://files.example/{+path}", { list: undefined }),
       {},
-      read,
-    );
-    server.registerResource(
-      "mapped",
-      new ResourceTemplate("todo://{id}", { list: undefined }),
-      {
-        _meta: {
-          "net.openid.authzen/coaz-mcp": {
-            evaluation: {
-              action: { name: "watch" },
-              resource: { type: "todo", id: "$params.uri" },
-            },
-          },
-        },
-      },
       read,
     );
     server.registerResource(
@@ -731,13 +675,6 @@ const bypass = (() => {
     const list = Object.values(answer.result).find(Array.isArray) as Record<string, string>[];
     return list.map((one) => one[key]).sort();
   };
-  function pdp(allowed = true) {
-    const evaluate = vi.fn<ZitadelCoazEvaluator["evaluate"]>(async (questions) =>
-      questions.map(() => ({ allowed })),
-    );
-    const asked = () => evaluate.mock.calls.flatMap(([questions]) => questions);
-    return { decider: { evaluate }, evaluate, asked };
-  }
   const exact = () => {
     const server = new McpServer({ name: "exact", version: "1" });
     const read = async (uri: URL) => ({ contents: [{ uri: uri.href, text: "secret" }] });
@@ -811,12 +748,10 @@ const bypass = (() => {
     };
   return {
     text,
-    mapping,
     made,
     team,
     hard,
     names,
-    pdp,
     exact,
     listen,
     sessionful,
@@ -1163,14 +1098,6 @@ describe("ListsShowWhatTheCallerCanCall", () => {
     },
   );
 
-  it("hides an entry with a mapping that no decision point can check", async () => {
-    const { hard, names } = bypass;
-    const { request } = await hard({ visibleToEveryone: true });
-    const listed = await names(await request("tools/list"), "name");
-    expect(listed).not.toContain("mapped");
-    expect(listed).not.toContain("pubmapped");
-  });
-
   it.each([
     ["tools/call", { name: "shown" }],
     ["prompts/get", { name: "shown" }],
@@ -1261,38 +1188,6 @@ describe("ListsShowWhatTheCallerCanCall", () => {
     const text = await (await send({ ...listing, id: 77 })).text();
     expect(text).not.toContain("secret");
     expect(text).toContain("-32603");
-  });
-});
-
-describe("ThePolicyFiltersLists", () => {
-  it("lists only what the decision point allows, and asks nothing about arguments", async () => {
-    const { hard, names } = bypass;
-    const evaluate = vi.fn<ZitadelCoazEvaluator["evaluate"]>(async (questions) =>
-      questions.map((one) => ({ allowed: one.resource.id !== "plain" })),
-    );
-    const { request } = await hard({ decider: { evaluate } });
-    await expect(names(await request("tools/list", {}, {}), "name")).resolves.toEqual([
-      "mapped",
-      "pub",
-      "pubmapped",
-      "scoped",
-    ]);
-  });
-});
-
-describe("AListWithoutAPolicyAnswerFails", () => {
-  it("answers a list with an error when the decision point is down", async () => {
-    const { hard } = bypass;
-    let calls = 0;
-    const evaluate: ZitadelCoazEvaluator["evaluate"] = async (questions) => {
-      if (calls++ > 0) {
-        throw new Error("down");
-      }
-      return questions.map(() => ({ allowed: true }));
-    };
-    const { request } = await hard({ decider: { evaluate } });
-    const response = await request("tools/list", {}, {});
-    await expect(response.text()).resolves.toContain('"error":{"code":-32603');
   });
 });
 
@@ -1389,12 +1284,8 @@ describe("SharedPolicyVisibilityVectors", () => {
 
   const made = () => {
     const server = new McpServer({ name: "shared", version: "1" });
-    for (const [name, { rule: value, mapped }] of Object.entries(shared.policy.entries)) {
-      const meta = {
-        ...(value && { "com.zitadel/access": value }),
-        ...(mapped &&
-          create({ coaz: [{ action: { name: "use" }, resource: { type: "entry", id: name } }] })),
-      };
+    for (const [name, { rule: value }] of Object.entries(shared.policy.entries)) {
+      const meta = { ...(value && { "com.zitadel/access": value }) };
       server.registerTool(name, { _meta: meta }, done);
     }
     return server;
@@ -1403,15 +1294,9 @@ describe("SharedPolicyVisibilityVectors", () => {
   it.each(shared.policy.anonymousLists)(
     "lists with the gate $visibleToEveryone to a caller without a token",
     async ({ visibleToEveryone, names: expected }) => {
-      const evaluate = vi.fn<ZitadelCoazEvaluator["evaluate"]>(async (questions) =>
-        questions.map(() => ({ allowed: true })),
-      );
-      const { request } = await gate(made, { decider: { evaluate }, visibleToEveryone });
+      const { request } = await gate(made, { visibleToEveryone });
       const listed = await (await request(null, "tools/list")).text();
-      // A mapping in the list names its action too, which is not an entry.
-      const found = [...listed.matchAll(/"name":"([a-z_]+)"/g)]
-        .map((match) => match[1])
-        .filter((name) => name !== "use");
+      const found = [...listed.matchAll(/"name":"([a-z_]+)"/g)].map((match) => match[1]);
       expect(found.sort(), String(visibleToEveryone)).toEqual([...expected].sort());
       for (const one of shared.policy.anonymousCalls) {
         const { name, status } = one;
@@ -1420,35 +1305,6 @@ describe("SharedPolicyVisibilityVectors", () => {
           status,
         ]);
       }
-      expect(evaluate).not.toHaveBeenCalled();
     },
   );
-});
-
-describe("ADenialDoesNotHideTheEntriesAfterIt", () => {
-  it("lists the entries after a denied one", async () => {
-    // A decision point that stops at its first no must not hide what comes after.
-    const denied = new Set(["b", "d"]);
-    const evaluate: ZitadelCoazEvaluator["evaluate"] = async (questions) => {
-      const stop = questions.findIndex((one) => denied.has(one.resource.id));
-      return questions.map((_one, at) => ({ allowed: stop === -1 || at < stop }));
-    };
-    const { gate, done } = sharedVectors;
-    const { request } = await gate(
-      () => {
-        const server = new McpServer({ name: "x", version: "1" });
-        for (const name of ["a", "b", "c", "d", "e"]) {
-          server.registerTool(name, {}, done);
-        }
-        return server;
-      },
-      { decider: { evaluate } },
-    );
-    const listed = await (await request("ada", "tools/list")).text();
-    expect([...listed.matchAll(/"name":"([a-e])"/g)].map((match) => match[1])).toEqual([
-      "a",
-      "c",
-      "e",
-    ]);
-  });
 });

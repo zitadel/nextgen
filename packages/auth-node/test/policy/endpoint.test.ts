@@ -17,7 +17,6 @@ import {
 import { z } from "zod";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
-import type { ZitadelCoazEvaluator } from "../../src/authzen/authzen.ts";
 import {
   ZitadelAudience,
   ZitadelResourceUrl,
@@ -51,24 +50,6 @@ function server(): McpServer {
   tool("scoped", create({ scopes: ["todos:delete"] }));
   tool("own_team", create({ team: { argument: "team_id" } }));
   tool("strong", create({ login: { mfa: true } }));
-  tool("policy", { "net.openid.authzen/coaz-mcp": {} });
-  tool(
-    "refund",
-    create({
-      coaz: [
-        {
-          action: { name: "refund" },
-          resource: { type: "invoice", id: "$params.arguments.team_id" },
-          context: { by: { agent: "$token.?missing", sub: "$token.sub" } },
-        },
-        {
-          action: { name: "audit" },
-          resource: { type: "invoice", id: "$params.arguments.team_id" },
-          context: { by: { agent: "$token.?missing", sub: "$token.sub" } },
-        },
-      ],
-    }),
-  );
   made.registerResource(
     "any",
     new ResourceTemplate("todo://{id}", { list: undefined }),
@@ -123,17 +104,12 @@ async function setup(options: Partial<ZitadelMcpEndpointOptions> = {}) {
 }
 const bypass = (() => {
   const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
-  const mapping = create({
-    coaz: [{ action: { name: "refund" }, resource: { type: "invoice", id: "1" } }],
-  });
   const made = () => {
     const server = new McpServer({ name: "hard", version: "1" });
     const tool = (name: string, meta?: Record<string, unknown>) =>
       server.registerTool(name, { ...(meta && { _meta: meta }) }, async () => text(name));
     tool("plain");
     tool("pub", create({ public: true }));
-    tool("mapped", mapping);
-    tool("pubmapped", { ...create({ public: true }), ...mapping });
     tool("admin", create({ roles: ["admin"] }));
     tool("owner_team", create({ team: { required: true } }));
     tool("scoped", create({ scopes: ["todos:delete"] }));
@@ -155,21 +131,6 @@ const bypass = (() => {
       "file",
       new ResourceTemplate("https://files.example/{+path}", { list: undefined }),
       {},
-      read,
-    );
-    server.registerResource(
-      "mapped",
-      new ResourceTemplate("todo://{id}", { list: undefined }),
-      {
-        _meta: {
-          "net.openid.authzen/coaz-mcp": {
-            evaluation: {
-              action: { name: "watch" },
-              resource: { type: "todo", id: "$params.uri" },
-            },
-          },
-        },
-      },
       read,
     );
     server.registerResource(
@@ -224,13 +185,6 @@ const bypass = (() => {
     const list = Object.values(answer.result).find(Array.isArray) as Record<string, string>[];
     return list.map((one) => one[key]).sort();
   };
-  function pdp(allowed = true) {
-    const evaluate = vi.fn<ZitadelCoazEvaluator["evaluate"]>(async (questions) =>
-      questions.map(() => ({ allowed })),
-    );
-    const asked = () => evaluate.mock.calls.flatMap(([questions]) => questions);
-    return { decider: { evaluate }, evaluate, asked };
-  }
   const exact = () => {
     const server = new McpServer({ name: "exact", version: "1" });
     const read = async (uri: URL) => ({ contents: [{ uri: uri.href, text: "secret" }] });
@@ -304,12 +258,10 @@ const bypass = (() => {
     };
   return {
     text,
-    mapping,
     made,
     team,
     hard,
     names,
-    pdp,
     exact,
     listen,
     sessionful,
@@ -1223,87 +1175,6 @@ const sharedVectors = (() => {
         },
       ],
     },
-    policy: {
-      entries: {
-        open: {
-          rule: {
-            public: true,
-          },
-        },
-        plain: {},
-        mapped: {
-          mapped: true,
-        },
-        public_mapped: {
-          rule: {
-            public: true,
-          },
-          mapped: true,
-        },
-        mapped_shown: {
-          rule: {
-            visibleToEveryone: true,
-          },
-          mapped: true,
-        },
-        admin: {
-          rule: {
-            roles: ["admin"],
-          },
-        },
-        admin_shown: {
-          rule: {
-            roles: ["admin"],
-            visibleToEveryone: true,
-          },
-        },
-        plain_hidden: {
-          rule: {
-            visibleToEveryone: false,
-          },
-        },
-      },
-      anonymousLists: [
-        {
-          visibleToEveryone: false,
-          names: ["admin_shown", "mapped_shown", "open", "plain"],
-        },
-        {
-          visibleToEveryone: true,
-          names: [
-            "admin",
-            "admin_shown",
-            "mapped",
-            "mapped_shown",
-            "open",
-            "plain",
-            "public_mapped",
-          ],
-        },
-      ],
-      anonymousCalls: [
-        {
-          name: "plain",
-          status: 401,
-        },
-        {
-          name: "mapped",
-          status: 401,
-        },
-        {
-          name: "public_mapped",
-          status: 401,
-        },
-        {
-          name: "mapped_shown",
-          status: 401,
-        },
-        {
-          name: "open",
-          status: 200,
-        },
-      ],
-    },
     sessions: [
       {
         name: "the first token claims a session without one",
@@ -1999,8 +1870,6 @@ describe("Gate", () => {
     ["strong", {}, {}, 401],
     ["strong", { amr: ["mfa"] }, {}, 200],
     ["broken", {}, {}, 500],
-    // A mapping without `coaz` must not run unchecked.
-    ["policy", {}, {}, 500],
     ["plain", { sub: "s", client_id: "s", sid: undefined, auth_time: undefined }, {}, 403],
     ["plain", { aud: "other" }, {}, 401],
   ] as const)("answers %s with %j and %j by %s", async (name, claims, args, status) => {
@@ -2137,12 +2006,10 @@ describe("AResourceAddressMustBeInNormalForm", () => {
   it.each(["https://files.example/public/../secret", "https://files.example/public/%2e%2e/secret"])(
     "refuses a URI that is not written as it is served, %s",
     async (uri) => {
-      const { hard, pdp } = bypass;
-      const policy = pdp();
-      const { request } = await hard(policy);
+      const { hard } = bypass;
+      const { request } = await hard();
       expect((await request("resources/read", { uri }, {})).status).toBe(403);
       expect((await request("resources/subscribe", { uri }, {})).status).toBe(403);
-      expect(policy.asked()).toEqual([]);
     },
   );
 });
@@ -2343,17 +2210,6 @@ describe("SharedAddressVectors", () => {
   );
 });
 
-describe("AMappingNeedsAPolicyEngine", () => {
-  it.each(["mapped", "pubmapped"])(
-    "does not run the mapped tool %s without a decision point",
-    async (name) => {
-      const { hard } = bypass;
-      const { request } = await hard();
-      expect((await request("tools/call", { name }, {})).status).toBe(500);
-    },
-  );
-});
-
 describe("ATemplateDoesNotBypassTheRuleOfAResource", () => {
   it.each(["note://payroll?x", "note://payroll#x"])(
     "applies the rule of the template that the SDK matches to %s",
@@ -2455,27 +2311,26 @@ describe("TheNamedEntryIsTheOneThatIsChecked", () => {
     },
   );
 
-  it.each(["$params.arguments.account", "$params.arguments.?account"])(
-    "refuses another letter case of an argument that only the mapping %s reads",
-    async (id) => {
-      const { gated } = outgoing;
-      const made = () => {
-        const server = new McpServer({ name: "pay", version: "1" });
-        const mapping = create({
-          coaz: [{ action: { name: "pay" }, resource: { type: "account", id } }],
-        });
-        server.registerTool("pay", { _meta: mapping }, async () => ({ content: [] }));
-        return server;
-      };
-      const evaluate: ZitadelCoazEvaluator["evaluate"] = async (questions) =>
-        questions.map(() => ({ allowed: true }));
-      const { send } = await gated(createMcpHandler(made), { decider: { evaluate } });
-      const params = { name: "pay", arguments: { Account: "1" } };
-      expect((await send({ jsonrpc: "2.0", id: 1, method: "tools/call", params })).status).toBe(
-        400,
-      );
-    },
-  );
+  it("refuses another letter case of the team argument of a public tool", async () => {
+    const { call } = await setup();
+    expect((await call("open", undefined, { Team_Id: "acme" })).status).toBe(400);
+  });
+});
+
+describe("SubscriptionsOfOneCallAreLimited", () => {
+  it("accepts 19 resource subscriptions of one call", async () => {
+    const { hard, exact, listen } = bypass;
+    const { request } = await hard({}, createMcpHandler(exact));
+    const response = await request("subscriptions/listen", listen(19), {});
+    expect(response.status).toBe(200);
+    await response.body?.cancel();
+  });
+
+  it("refuses 20 resource subscriptions of one call", async () => {
+    const { hard, exact, listen } = bypass;
+    const { request } = await hard({}, createMcpHandler(exact));
+    expect((await request("subscriptions/listen", listen(20), {})).status).toBe(400);
+  });
 });
 
 describe("AnotherSiteIsRefused", () => {
@@ -2877,11 +2732,8 @@ describe("ACallerWithoutATokenReadsAndEndsItsSession", () => {
 describe("SharedNoAnonymousListingVectors", () => {
   const { shared, gate, entries } = sharedVectors;
 
-  const evaluate: ZitadelCoazEvaluator["evaluate"] = async (questions) =>
-    questions.map(() => ({ allowed: true }));
-
-  it.each([{}, { decider: { evaluate } }])("refuses a list without a token %#", async (options) => {
-    const { request } = await gate(entries, { ...options, anonymousListing: false });
+  it("refuses a list without a token", async () => {
+    const { request } = await gate(entries, { anonymousListing: false });
     const { method, status } = shared.noAnonymousListing;
     expect((await request(null, method)).status).toBe(status);
   });
@@ -3367,38 +3219,5 @@ describe("ADPoPRuleNeedsAChecker", () => {
   it("answers 500 for a rule that no checker can serve", async () => {
     const app = await dpopGate(false);
     expect((await app.call("Bearer", app.bearer, "proof")).status).toBe(500);
-  });
-});
-
-describe("DecisionOptions", () => {
-  const decider: ZitadelCoazEvaluator = {
-    evaluate: async (questions) => questions.map(() => ({ allowed: true })),
-  };
-  const build = async (options: Record<string, unknown>) => {
-    const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
-    return new ZitadelMcpEndpoint(auth, createMcpHandler(server), {
-      resourceUrl: ZitadelResourceUrl.from("https://mcp.example.test/mcp"),
-      ...options,
-    } as ZitadelMcpEndpointOptions);
-  };
-
-  it("refuses a decider and an address together", async () => {
-    await expect(build({ decider, authzen: "https://pdp.example.test/" })).rejects.toThrow(
-      "config_invalid (decider)",
-    );
-  });
-
-  it.each([{ authzen: "" }, { authzen: undefined }])(
-    "refuses an address that is no address %j",
-    async (options) => {
-      await expect(build(options)).rejects.toThrow("config_invalid (authzen)");
-    },
-  );
-
-  it("builds the decision point from the address alone", async () => {
-    await expect(build({ authzen: "https://pdp.example.test/" })).resolves.toBeInstanceOf(
-      ZitadelMcpEndpoint,
-    );
   });
 });

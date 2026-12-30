@@ -1,17 +1,14 @@
 # mcp
 
-Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end.
-
-The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](demo/README.md) has the commands.
+The to-do example as an MCP server at http://localhost:3002/mcp. The token decides who can call what: each tool names the scope that the token needs.
 
 To start this server, run `composer install` in this folder. Then run `make serve`, with the variables of `.env.example` in the terminal or in `.env`.
 
 ## How it is secured
 
 - `ZitadelMcpEndpoint` in `public/index.php` checks the token before the MCP server sees a call. The token must name `http://localhost:3002/mcp` as its audience.
-- `list_todos` has a rule with the scope `todos:read`.
-- `add_todo` and `delete_todo` have a `coaz` mapping. The endpoint asks OpenFGA through AuthZEN about the list in the call.
-- `delete_todo` looks for the to-do only in the list that the endpoint checked.
+- Each tool has a rule in its `_meta` with one scope. The endpoint refuses a call whose token lacks that scope.
+- `delete_todo` looks for the to-do only in the list that the call names. A to-do of another list is not found.
 
 The [guide to secure an MCP server](../../docs/mcp.md) explains each step.
 
@@ -37,9 +34,7 @@ The answer is 401.
 |---|---|
 | `whoami` | Every logged-in user |
 | `list_todos` | A token with the scope `todos:read` |
-| `add_todo` | An editor of the list |
-| `delete_todo` | An owner of the list |
+| `add_todo` | A token with the scope `todos:write` |
+| `delete_todo` | A token with the scope `todos:delete` |
 
 A client sees all four tools before the login, because the endpoint has `visibleToEveryone`. Each call is still checked.
-
-The endpoint asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.

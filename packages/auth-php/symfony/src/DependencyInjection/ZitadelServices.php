@@ -221,18 +221,10 @@ final class ZitadelServices
     private static function decider(array $config, \Symfony\Component\DependencyInjection\Loader\Configurator\ServicesConfigurator $services): ?ReferenceConfigurator
     {
         $own = self::optional($config, 'decider');
-        $authzen = is_array($config['authzen'] ?? null) ? $config['authzen'] : [];
-        if ($own !== null) {
-            $services->alias(ZitadelDeciderInterface::class, $own);
-        } elseif (array_key_exists('endpoint', $authzen)) {
-            // The decision point needs the Zitadel object, so it is built at the first question.
-            $services->set(ZitadelDeciderInterface::class)
-                ->class(ZitadelDeciderInterface::class)
-                ->factory(ZitadelAuthFactory::authZen(...))
-                ->args([service_closure(ZitadelAuth::class), $authzen['endpoint'], $authzen['id_encoding'] ?? 'none']);
-        } else {
+        if ($own === null) {
             return null;
         }
+        $services->alias(ZitadelDeciderInterface::class, $own);
 
         return service(ZitadelDeciderInterface::class);
     }

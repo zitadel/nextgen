@@ -1,5 +1,3 @@
-// Command mcp is a to-do list as an MCP server. The login server says who calls,
-// the endpoint of the library asks OpenFGA through AuthZEN what the caller may do.
 package main
 
 import (
@@ -17,12 +15,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"go.zitadel.com/auth"
-	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/policy"
 )
 
-// The address is the same for the demo server of every language.
 const (
 	address  = "localhost:3002"
 	resource = "http://localhost:3002/mcp"
@@ -81,8 +77,6 @@ func (t *todos) add(_ context.Context, _ *mcp.CallToolRequest, in addition) (*mc
 	return text("added " + id + " to " + in.ListID), nil, nil
 }
 
-// delete removes a to-do of the list that the caller was allowed to change. The
-// The endpoint only checked the list, so a to-do of another list must not be found.
 func (t *todos) delete(_ context.Context, _ *mcp.CallToolRequest, in removal) (*mcp.CallToolResult, any, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -94,14 +88,6 @@ func (t *todos) delete(_ context.Context, _ *mcp.CallToolRequest, in removal) (*
 	return text("deleted " + in.TodoID + " from " + in.ListID), nil, nil
 }
 
-// onList asks whether the caller has the permission on the list of the call.
-func onList(action string) mcp.Meta {
-	return policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
-		Action:   action,
-		Resource: policy.ZitadelCoazResource{Type: "list", ID: "$params.arguments.listId"},
-	}}})
-}
-
 func newServer() *mcp.Server {
 	store := &todos{lists: map[string][]todo{
 		"groceries": {{"g1", "Buy milk"}},
@@ -111,15 +97,15 @@ func newServer() *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{Name: "whoami", Description: "Says who you are."}, whoami)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_todos", Description: "Lists the to-dos of all lists.",
-		Meta: policy.Create(policy.ZitadelPolicy{Scopes: []string{"todos:read"}}),
+		Meta: policy.Scopes("todos:read"),
 	}, store.list)
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "add_todo", Description: "Adds a to-do. Editors of the list can do this.",
-		Meta: onList("can_add_todo"),
+		Name: "add_todo", Description: "Adds a to-do.",
+		Meta: policy.Scopes("todos:write"),
 	}, store.add)
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "delete_todo", Description: "Deletes a to-do. Owners of the list can do this.",
-		Meta: onList("can_delete_todo"),
+		Name: "delete_todo", Description: "Deletes a to-do.",
+		Meta: policy.Scopes("todos:delete"),
 	}, store.delete)
 	return server
 }
@@ -133,26 +119,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	endpoint := os.Getenv("AUTHZEN_ENDPOINT")
-	if endpoint == "" {
-		return fmt.Errorf("AUTHZEN_ENDPOINT is not set")
-	}
-	// A direct call to OpenFGA needs encoded IDs.
-	decider, err := authzen.New(a, authzen.ZitadelAuthZenConfig{
-		Endpoint: endpoint, IDEncoding: authzen.IDEncodingOpenFGA, Timeout: 3 * time.Second,
-	})
-	if err != nil {
-		return err
-	}
 	server := newServer()
-	mcpEndpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
-		policy.WithResourceURL(resource), policy.WithDecider(decider))
+	endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
+		policy.WithResourceURL(resource))
 	if err != nil {
 		return err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", mcpEndpoint)
-	mux.Handle("/.well-known/", mcpEndpoint)
+	mux.Handle("/mcp", endpoint)
+	mux.Handle("/.well-known/", endpoint)
 	web := &http.Server{Addr: cmp.Or(os.Getenv("MCP_ADDRESS"), address), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	log.Printf("listening on %s", resource)
 	return web.ListenAndServe()

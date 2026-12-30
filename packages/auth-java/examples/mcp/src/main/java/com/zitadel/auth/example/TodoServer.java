@@ -1,8 +1,6 @@
 package com.zitadel.auth.example;
 
 import com.zitadel.auth.ZitadelAuth;
-import com.zitadel.auth.authzen.ZitadelAuthZenDecider;
-import com.zitadel.auth.authzen.ZitadelIdEncoding;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.mcp.ZitadelMcpServlet;
@@ -21,9 +19,9 @@ import java.util.function.BiFunction;
 import org.apache.catalina.Context;
 import org.apache.catalina.startup.Tomcat;
 
-/** The to-do server of the demo, the same as in every language. */
+/** The to-do server of the example, the same as in every language. */
 public final class TodoServer {
-    // The address is the same for the demo server of every language.
+    // The address is the same for the example server of every language.
     private static final String RESOURCE = "http://localhost:3002/mcp";
 
     private static final Map<String, Map<String, String>> LISTS = new LinkedHashMap<>(Map.of());
@@ -52,7 +50,7 @@ public final class TodoServer {
         return text("added " + id + " to " + list, false);
     }
 
-    /** The endpoint only checked the list, so a to-do of another list must not be found. */
+    /** A to-do of another list must not be found. */
     private static synchronized McpSchema.CallToolResult delete(String list, String id) {
         if (!LISTS.containsKey(list) || LISTS.get(list).remove(id) == null) {
             return text("to-do " + id + " is not in list " + list, true);
@@ -78,15 +76,7 @@ public final class TodoServer {
                 .callHandler((context, request) -> handler.apply(context, request.arguments())).build();
     }
 
-    private static Map<String, Object> onList(String action) {
-        return ZitadelPolicy.coazOf(action, "list", ZitadelPolicy.arg("listId"));
-    }
-
     public static void main(String[] args) throws Exception {
-        String authzen = System.getenv("AUTHZEN_ENDPOINT");
-        if (authzen == null || authzen.isEmpty()) {
-            throw new IllegalStateException("AUTHZEN_ENDPOINT is not set.");
-        }
         ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()));
         HttpServletStatelessServerTransport transport = HttpServletStatelessServerTransport.builder()
                 .messageEndpoint("/mcp")
@@ -100,24 +90,16 @@ public final class TodoServer {
                                         .map(p -> p.id().value()).orElse("nobody"), false)),
                         tool("list_todos", "Lists the to-dos of all lists.", List.of(),
                                 ZitadelPolicy.ofScopes("todos:read"), (context, arguments) -> lines()),
-                        tool("add_todo", "Adds a to-do. Editors of the list can do this.",
-                                List.of("listId", "title"), onList("can_add_todo"),
+                        tool("add_todo", "Adds a to-do.",
+                                List.of("listId", "title"), ZitadelPolicy.ofScopes("todos:write"),
                                 (context, a) -> add((String) a.get("listId"), (String) a.get("title"))),
-                        tool("delete_todo", "Deletes a to-do. Owners of the list can do this.",
-                                List.of("listId", "todoId"), onList("can_delete_todo"),
+                        tool("delete_todo", "Deletes a to-do.",
+                                List.of("listId", "todoId"), ZitadelPolicy.ofScopes("todos:delete"),
                                 (context, a) -> delete((String) a.get("listId"), (String) a.get("todoId"))))
                 .build();
 
-        // The demo shows its tools before the login. A call still needs what its rule asks for.
-        // A direct call to OpenFGA needs encoded IDs.
         ZitadelMcpServlet servlet = new ZitadelMcpServlet(auth, transport,
-                ZitadelMcpEndpoint.options(ZitadelResourceUrl.of(RESOURCE))
-                        .visibleToEveryone(true)
-                        .decider(new ZitadelAuthZenDecider(
-                                new ZitadelAuthZenDecider.Source(auth.config().issuer().value(),
-                                        auth.services().http(), auth.services().timeout(), auth.serviceTokenSource()),
-                                new ZitadelAuthZenDecider.Options(authzen, null, null, ZitadelIdEncoding.OPENFGA,
-                                        null))));
+                ZitadelMcpEndpoint.options(ZitadelResourceUrl.of(RESOURCE)).visibleToEveryone(true));
 
         Tomcat tomcat = new Tomcat();
         tomcat.setPort(3002);

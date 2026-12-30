@@ -13,7 +13,6 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\Policy\ZitadelPolicy;
@@ -35,7 +34,7 @@ final class SpecMcpServer implements RequestHandlerInterface
     private ?string $session = null;
 
     /** @param array<string, ZitadelPolicy|null> $tools the access rule of each tool */
-    public function __construct(SpecFixture $app, array $tools, bool $decide = false)
+    public function __construct(SpecFixture $app, array $tools)
     {
         $registry = new Registry();
         foreach ($tools as $name => $rule) {
@@ -48,12 +47,7 @@ final class SpecMcpServer implements RequestHandlerInterface
                 },
             );
         }
-        $this->endpoint = new ZitadelMcpEndpoint(
-            $app->auth,
-            $registry,
-            new ZitadelResourceUrl(self::ADDRESS),
-            decider: $decide ? new ZitadelAuthZenDecider($app->auth, $app->server . '/mcp') : null,
-        );
+        $this->endpoint = new ZitadelMcpEndpoint($app->auth, $registry, new ZitadelResourceUrl(self::ADDRESS));
         $this->server = Server::builder()->setServerInfo('spec', '1.0')->setRegistry($registry)->build();
         $app->router->hosts['mcp.example.com'] = $this;
     }

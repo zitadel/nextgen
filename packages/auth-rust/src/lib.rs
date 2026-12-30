@@ -2,7 +2,6 @@
 
 pub mod auth;
 pub mod authorize;
-pub mod authzen;
 #[cfg(feature = "mcp-rmcp-3")]
 #[cfg_attr(docsrs, doc(cfg(feature = "mcp")))]
 pub mod client;
@@ -45,10 +44,6 @@ pub use authorize::{
     ZitadelAssurance, ZitadelAssuranceStep, ZitadelAuthorizeAnswer, ZitadelAuthorizeRequest,
     ZitadelAuthorizeStep, ZitadelIssuerStep, ZitadelPkceStep, ZitadelResourceStep,
     ZitadelStateStep,
-};
-pub use authzen::{
-    ZitadelAuthZenDecider, ZitadelAuthZenDeciderBuilder, ZitadelCelSubset, ZitadelEntity,
-    ZitadelEvaluation, ZitadelExpressionEvaluator, ZitadelIdEncoding,
 };
 pub use config::{
     DEFAULT_LOGIN_PATH, DEFAULT_PROXY_TIMEOUT, ZitadelAuthConfig, ZitadelLifetime,

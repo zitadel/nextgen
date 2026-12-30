@@ -62,7 +62,7 @@ The default session is a sealed cookie; `ZitadelStoredSession` keeps it in a sto
 
 ## Permissions
 
-`auth.can`, `auth.canAll`, `auth.decide`. `ZitadelAuthZenDecider` asks a policy service.
+`auth.can`, `auth.canAll`, `auth.decide`.
 
 ## Errors
 

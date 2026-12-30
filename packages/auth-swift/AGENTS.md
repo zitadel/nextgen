@@ -10,7 +10,6 @@ Run them from this directory.
 - `swift build`: in each adapter folder, `examples` and `examples/mcp` too.
 - `make spec`: the end-to-end specs in `spec/`, against the mock OAuth server. They need Docker.
 - `make docs`: the API pages.
-- `make check` in `examples/mcp`: the to-do demo. It needs Docker.
 
 ## Frameworks
 

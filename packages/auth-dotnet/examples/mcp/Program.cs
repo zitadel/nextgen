@@ -6,18 +6,10 @@ using Zitadel.Auth;
 using Zitadel.Auth.AspNetCore;
 using Zitadel.Auth.Mcp;
 
-// The address is the same for the demo server of every language.
 const string resource = "http://localhost:3002/mcp";
 
-var endpoint = Environment.GetEnvironmentVariable("AUTHZEN_ENDPOINT");
-if (string.IsNullOrEmpty(endpoint)) throw new InvalidOperationException("AUTHZEN_ENDPOINT is not set.");
-
-// The time limit also counts for the questions to the decision point.
-var auth = new ZitadelAuth(ZitadelAuthConfig.FromEnv(), new() { Timeout = TimeSpan.FromSeconds(3) });
+var auth = new ZitadelAuth(ZitadelAuthConfig.FromEnv());
 var todos = new Todos();
-
-// Asks whether the caller has the permission on the list of the call.
-static JsonObject OnList(string action) => ZitadelPolicy.Authorize(action, "list", ZitadelPolicy.Arg("listId"));
 
 McpServerTool Tool(string name, string description, Delegate run, JsonObject? meta = null) =>
     McpServerTool.Create(run, new() { Name = name, Description = description, Meta = meta });
@@ -29,20 +21,17 @@ builder.Services.AddMcpServer(o => o.ServerInfo = new() { Name = "todo-demo", Ve
     [
         Tool("whoami", "Says who you are.", (ClaimsPrincipal user) => user.FindFirstValue("sub") ?? "nobody"),
         Tool("list_todos", "Lists the to-dos of all lists.", () => todos.Lines(), ZitadelPolicy.RequireScopes("todos:read")),
-        Tool("add_todo", "Adds a to-do. Editors of the list can do this.",
-            (string listId, string title) => todos.Add(listId, title), OnList("can_add_todo")),
-        Tool("delete_todo", "Deletes a to-do. Owners of the list can do this.",
-            (string listId, string todoId) => todos.Delete(listId, todoId), OnList("can_delete_todo")),
+        Tool("add_todo", "Adds a to-do.",
+            (string listId, string title) => todos.Add(listId, title), ZitadelPolicy.RequireScopes("todos:write")),
+        Tool("delete_todo", "Deletes a to-do.",
+            (string listId, string todoId) => todos.Delete(listId, todoId), ZitadelPolicy.RequireScopes("todos:delete")),
     ]);
 
 var app = builder.Build();
 app.UseZitadelMcp("/mcp", server => new ZitadelMcpEndpoint(auth, server, new()
 {
     ResourceUrl = ZitadelResourceUrl.From(resource),
-    // The demo shows its tools before the login. A call still needs what its rule asks for.
     VisibleToEveryone = true,
-    // A direct call to OpenFGA needs encoded IDs.
-    Decider = new ZitadelAuthZenDecider(auth, endpoint, idEncoding: ZitadelIdEncoding.OpenFga),
 }));
 app.MapMcp("/mcp");
 app.Run("http://localhost:3002");
@@ -77,7 +66,7 @@ internal sealed class Todos
         }
     }
 
-    /// <summary>The endpoint only checked the list, so a to-do of another list must not be found.</summary>
+    /// <summary>A to-do of another list must not be found.</summary>
     public CallToolResult Delete(string list, string id)
     {
         lock (_gate)

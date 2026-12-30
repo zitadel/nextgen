@@ -69,7 +69,7 @@ The session is a sealed cookie, or a record in your store. Logout is `POST /auth
 
 ## Permissions
 
-`try await auth.can(principal, .role(ZitadelRole("admin")))` answers from the token. An AuthZEN service answers questions about objects. See [permission](docs/permission.md).
+`try await auth.can(principal, .role(ZitadelRole("admin")))` answers from the token. See [permission](docs/permission.md).
 
 ## Configuration
 
@@ -107,7 +107,7 @@ Parts such as the session source, the decider, DPoP or the token verifier are re
 | [web](examples/web) | Login, a stored session and a token for an API |
 | [api](examples/api) | An API with a role check |
 | [hosted](examples/hosted) | The login of the web components |
-| [mcp](examples/mcp) | A to-do MCP server with AuthZEN decisions. `make demo` in that folder runs it |
+| [mcp](examples/mcp) | A to-do MCP server that needs a scope per tool. `make serve` in that folder runs it |
 
 ## License
 

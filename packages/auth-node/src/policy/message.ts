@@ -27,15 +27,15 @@ const protocolKeys = [
 // The letters outside ASCII that a reader without case takes for ASCII ones.
 const lookalike = /[\u017f\u212a]/;
 const maxDepth = 64;
-// The list methods: the field of their entries, their rules, the key that
-// names one, and the method that calls one.
-export type Listing = readonly [string, keyof Rules, string, string | undefined];
+// The list methods: the field of their entries, their rules, and the key that
+// names one.
+export type Listing = readonly [string, keyof Rules, string];
 export const listings: Readonly<Record<string, Listing>> = {
-  "tools/list": ["tools", "tools", "name", "tools/call"],
-  "prompts/list": ["prompts", "prompts", "name", "prompts/get"],
-  "resources/list": ["resources", "resources", "uri", "resources/read"],
+  "tools/list": ["tools", "tools", "name"],
+  "prompts/list": ["prompts", "prompts", "name"],
+  "resources/list": ["resources", "resources", "uri"],
   // A template names no entity, so only its rule is checked.
-  "resources/templates/list": ["resourceTemplates", "resources", "uriTemplate", undefined],
+  "resources/templates/list": ["resourceTemplates", "resources", "uriTemplate"],
 };
 
 /**

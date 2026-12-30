@@ -24,8 +24,6 @@ The library reads these environment variables with `ZitadelAuthConfig.from_env`:
 | `ZITADEL_CLIENT_ID` | The client ID of the application |
 | `ZITADEL_CLIENT_SECRET` | The client secret, if the application has one |
 
-The example server also reads `AUTHZEN_ENDPOINT`, the address of the policy engine.
-
 ## Add authentication
 
 ```python
@@ -56,7 +54,7 @@ The caller needs all scopes of the policy, else 403 `insufficient_scope`. A poli
 
 ## Control who sees each tool
 
-A list shows only the entries that the policies of kind, role and team allow. A caller without a token sees public entries and entries without a policy, unless they have a mapping. A list still shows an entry that needs a scope or a stronger login, so that a client can ask for it.
+A list shows only the entries that the policies of kind, role and team allow. A caller without a token sees public entries and entries without a policy. A list still shows an entry that needs a scope or a stronger login, so that a client can ask for it.
 
 - `anonymous_listing=False` asks for a token for every list.
 - `visible_to_everyone=True` shows every entry to every caller who can list.
@@ -64,27 +62,7 @@ A list shows only the entries that the policies of kind, role and team allow. A 
 
 Visibility never allows a call. The call of a shown entry is checked as before.
 
-With a policy engine, the engine also filters lists. It gets the question that a call asks, at most 20 in one request, and it must answer each one. The `authzen` decider does that. For your own engine that stops at its first no, the server asks the rest again. It is not asked about templates, or about a mapping that reads `params.arguments`, so these stay in the list. If the engine gives no answer, the list request fails. A caller without a token can still list. Mapped entries stay hidden unless they are visible to everyone, and the engine is not asked.
-
 A list comes as one page without `nextCursor`, because a cursor of the MCP SDK names an entry. The server reads at most 100 pages. With more pages, list requests and calls fail.
-
-## Fine-grained authorization
-
-A policy cannot say "the owner of this list". For that, the gate asks a policy engine with the AuthZEN API. A COAZ mapping in the `_meta` of an entry says which question a call asks.
-
-An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
-
-```python
-@server.tool(meta=coaz("can_delete_todo", "list", arg("listId")))
-def delete_todo(listId: str) -> str: ...
-
-
-ZitadelMcpEndpointOptions(resource_url=..., authzen=os.environ["AUTHZEN_ENDPOINT"])
-```
-
-`authzen` builds the AuthZEN decider with the default settings. For your own settings give `decider=ZitadelAuthZenDecider(auth, ZitadelAuthZenConfig(...))`. Give one of the two. The subject is the `sub` claim. A value that starts with `$` is an expression over `token` and `params`; the built-in evaluator knows a subset of CEL, and `expression_evaluator` takes a full library.
-
-A denied call is a JSON-RPC error with code -32001 and HTTP status 200. If the engine gives no answer, the code is -32603. The tool must still check that the objects it changes belong to the object in the question. For a direct call to OpenFGA set `id_encoding="openfga"`.
 
 ## Sender-bound tokens (DPoP)
 
@@ -103,58 +81,6 @@ The server factory chose the server of the session before the login, so do not c
 
 A request with an `Origin` header must come from the origin of the resource address. To accept a web page of another origin, use `origins=["https://app.example.com"]`. The server answers the preflight request for an accepted origin, with the headers that an MCP client sends. All other origins get 403. A `Host` header that does not match the resource address gets 421. `hosts` changes the accepted hosts.
 
-## Try it
-
-You need Docker, Python 3 and uv. Start the to-do demo in `examples/mcp`, with a mock login server and OpenFGA:
-
-```sh
-make serve
-```
-
-In a second terminal in that folder, send a tool call without a token. The status is 401:
-
-```sh
-curl -i -X POST http://localhost:3002/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami"}}'
-```
-
-Read the metadata. The status is 200:
-
-```sh
-curl -i http://localhost:3002/.well-known/oauth-protected-resource/mcp
-```
-
-Get a test token for alice, open a session and keep its ID. The status is 200:
-
-```sh
-TOKEN=$(cd examples/mcp/demo && python3 -c 'import todo; print(todo.scripted_login("alice"))')
-SESSION=$(curl -s -D - -o /dev/null -X POST http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' \
-  | tr -d '\r' | awk -F': ' 'tolower($1) == "mcp-session-id" {print $2}')
-curl -i -X POST http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $SESSION" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-```
-
-The last answer is 202. Now alice adds to the list of bob. The status is 200, and the body is the error -32001:
-
-```sh
-curl -i -X POST http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $SESSION" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"add_todo","arguments":{"listId":"work","title":"x"}}}'
-```
-
-A request from a web page of another origin gets 403:
-
-```sh
-curl -i -X POST http://localhost:3002/mcp -H 'Origin: https://evil.example.com' -d '{}'
-```
-
 ## Consent
 
 When a call to another API fails with `consent_required`, the error holds `consent_url` and `consent_cause`. `gate.ask_consent(tool_context(ctx, name, args), error)` offers the consent page as MCP URL mode elicitation. The link must be https, and on the login server or on an origin listed in the `consent_origins` option. The library never fetches it. A client that does not open links gets an error without the link. After the user gives consent, the same call works again.
@@ -164,7 +90,7 @@ The consent page of your login must check that the user who opens it is the user
 ## Production checklist
 
 - Serve the endpoint with HTTPS, and set `resource_url` to the public address.
-- Give each tool that changes data a policy or a mapping.
+- Give each tool that changes data a policy.
 - Check in the tool that each object belongs to the object of the question.
 - Keep `audiences` empty if you can.
 - Decide what callers without a token can list.

@@ -181,7 +181,7 @@ function deleteRule(): array
 
 Details and the production checklist: [Secure an MCP server](docs/mcp.md).
 
-The endpoint lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decider. A role rule needs an active team in the token. `ZitadelHttpSignatureChecker` and `ZitadelDPoPChecker` need a `ZitadelReplayGuard` and `ZitadelWebhookVerifier` needs a cache, both shared by all servers.
+The endpoint lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`. A role rule needs an active team in the token. `ZitadelHttpSignatureChecker` and `ZitadelDPoPChecker` need a `ZitadelReplayGuard` and `ZitadelWebhookVerifier` needs a cache, both shared by all servers.
 
 ## Tokens bound to a key
 
@@ -246,18 +246,18 @@ Details: [sessions](docs/sessions.md), [logout](docs/logout.md).
 ## Permissions
 
 ```php
-use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Permission\ZitadelAction;
+use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
-/** Questions about an object need a decider, such as an AuthZEN decision point. */
-function options(ZitadelAuth $auth): ZitadelAuthOptions
+/** Questions about an object need a decider of your own, such as a service that answers them. */
+function options(ZitadelDeciderInterface $decider): ZitadelAuthOptions
 {
-    return new ZitadelAuthOptions(decider: new ZitadelAuthZenDecider($auth, 'https://pdp.example.com'));
+    return new ZitadelAuthOptions(decider: $decider);
 }
 
 function isAdmin(ZitadelAuth $auth, ZitadelPrincipal $principal): bool

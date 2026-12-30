@@ -9,7 +9,7 @@ set -a; . ./.env; set +a
 swift run --package-path .. web
 ```
 
-The page http://localhost:3000/token shows your access token, for a try of the API and the MCP server. Do not copy that page into a real application.
+The page http://localhost:3000/token shows your access token, for a try of the API. Do not copy that page into a real application.
 
 ## Quick start
 

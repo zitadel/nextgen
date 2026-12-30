@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Psr\Http\Message\RequestInterface;
-use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Client\ZitadelMcpClient;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
@@ -11,13 +10,9 @@ use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Logout\ZitadelLogoutStartOptions;
-use Zitadel\Auth\Permission\ZitadelAction;
-use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Spec\MockServer;
 use Zitadel\Auth\Spec\SpecFixture;
 use Zitadel\Auth\Spec\SpecMcpServer;
-use Zitadel\Auth\ZitadelAuth;
-use Zitadel\Auth\ZitadelAuthOptions;
 
 /** An application with a transport that knows only these endpoints of the login server. */
 function zitadelStrict(string $issuer = 'zitadel'): SpecFixture
@@ -94,17 +89,6 @@ it('runs a service account assertion over it', function (): void {
     $token = $app->auth->tokens->assertion('robot', $signer, [new ZitadelScope('openid')])->token();
 
     expect($token->reveal())->toStartWith('eyJ')->and($app->router->refused)->toBe([]);
-});
-
-it('runs a permission decision over it', function (): void {
-    $app = zitadelStrict();
-    $app->visit('/orders');
-    $decider = new ZitadelAuthZenDecider($app->auth, $app->server . '/zitadel');
-    $auth = new ZitadelAuth($app->auth->config, $app->http, $app->cache, new ZitadelAuthOptions(clock: $app->clock, decider: $decider));
-
-    $answer = $auth->decide($app->session()->principal($auth->options->dialect), new ZitadelAction('read'), object: new ZitadelObjectRef('document', '42'));
-
-    expect($answer->allowed)->toBeTrue()->and($app->router->refused)->toBe([]);
 });
 
 it('runs a back-channel logout over it', function (): void {

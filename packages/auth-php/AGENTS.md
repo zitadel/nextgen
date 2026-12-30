@@ -13,7 +13,7 @@ Run them from this directory.
 
 ## Rules
 
-- `src/Policy/` and `src/Client/` are the only parts that use `mcp/sdk`. It is a `suggest` dependency. `src/Policy/functions.php` holds the only public functions (`roles`, `scopes`, `coaz`, `arg`, `create`, `mcp`, `caller`), so they keep their short names.
+- `src/Policy/` and `src/Client/` are the only parts that use `mcp/sdk`. It is a `suggest` dependency. `src/Policy/functions.php` holds the only public functions (`roles`, `scopes`, `create`, `mcp`, `caller`), so they keep their short names.
 - Public names start with `Zitadel`. Interfaces end in `Interface`.
 - One class in each file (PSR-4).
 - PHPStan ignores, `@var` overrides and silencing casts are not allowed.

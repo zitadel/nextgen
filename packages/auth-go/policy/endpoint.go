@@ -23,7 +23,6 @@ import (
 	"github.com/yosida95/uritemplate/v3"
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authorize"
-	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
@@ -58,9 +57,6 @@ type endpointOptions struct {
 	anonymous  bool
 	everyone   bool
 	introspect bool
-	decider    ZitadelCoazEvaluator
-	authzenURL *string
-	cel        authzen.ZitadelExpressionEvaluator
 	origins    []string
 
 	consentOrigins []string
@@ -162,8 +158,6 @@ type ZitadelMCPEndpoint struct {
 	sessions map[string]*endpointSession
 	lists    map[*mcp.Server]*serverLists
 	filtered map[weak.Pointer[mcp.Server]]*sync.Once
-	// noDecider logs once that a mapping has no decider to answer it.
-	noDecider sync.Once
 }
 
 type serverKey struct{}
@@ -179,7 +173,7 @@ func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ..
 	if a == nil || factory == nil {
 		return nil, fail.ConfigInvalid("server")
 	}
-	o := endpointOptions{callers: []dialect.ZitadelPrincipalKind{dialect.UserKind()}, bodyLimit: defaultLimit, anonymous: true, cel: authzen.ZitadelCELSubset{}}
+	o := endpointOptions{callers: []dialect.ZitadelPrincipalKind{dialect.UserKind()}, bodyLimit: defaultLimit, anonymous: true}
 	for _, f := range opts {
 		f(&o)
 	}
@@ -190,18 +184,6 @@ func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ..
 		if u, err := url.Parse(origin); err != nil || consentOrigin(u) == "" || consentOrigin(u) != origin {
 			return nil, fail.ConfigInvalid("consentOrigins")
 		}
-	}
-	if o.authzenURL != nil {
-		// The decider and the AuthZEN address are two ways to the same thing, so
-		// giving both, or an empty address, is a mistake and never a silent choice.
-		if o.decider != nil || *o.authzenURL == "" {
-			return nil, fail.ConfigInvalid("authzen")
-		}
-		decider, err := authzen.New(a, authzen.ZitadelAuthZenConfig{Endpoint: *o.authzenURL})
-		if err != nil {
-			return nil, err
-		}
-		o.decider = decider
 	}
 	if o.mfa == nil {
 		o.mfa = a.Config().MFAAcrValues
@@ -508,17 +490,15 @@ func (g *ZitadelMCPEndpoint) endpoint(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
 	}
-	var checked []asked
 	for _, target := range targets {
 		found, err := g.rule(r.Context(), server, target)
 		if err == nil && m.method == "tools/call" {
 			tool = m.name
 		}
 		// Every rule that the entry is under must pass.
-		ruled, public, bound, policy := false, len(found) > 0, false, false
+		ruled, public, bound := false, len(found) > 0, false
 		var first ZitadelPolicy
 		var names []string
-		var mappings []*coazMapping
 		for _, e := range found {
 			if err == nil && e.hasRule {
 				err = g.provable(e.rule)
@@ -532,19 +512,12 @@ func (g *ZitadelMCPEndpoint) endpoint(w http.ResponseWriter, r *http.Request) {
 			ruled = ruled || e.hasRule
 			bound = bound || e.rule.Proof == ProofDPoP()
 			names = append(names, e.names...)
-			if e.mapping != nil {
-				// A policy decides about a caller, so every entry with a mapping
-				// needs a token. A list without one shows only what needs no
-				// decision.
-				policy = true
-				mappings = append(mappings, e.mapping)
-			}
 		}
 		public = public && err == nil
 		// A GET and a DELETE carry no message: they read the stream of a session
 		// and end it.
 		stream := r.Method == http.MethodGet || r.Method == http.MethodDelete
-		if !present && (policy || !public && (err != nil || !g.options.anonymous || !stream && !open(target.method) || ruled)) {
+		if !present && !public && (err != nil || !g.options.anonymous || !stream && !open(target.method) || ruled) {
 			g.challenge(w, http.StatusUnauthorized, failure.ZitadelChallenge{Scope: g.needed(first)}, scheme, bound)
 			return
 		}
@@ -568,16 +541,12 @@ func (g *ZitadelMCPEndpoint) endpoint(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 			return
 		}
-		checked = append(checked, asked{message: target, mappings: mappings})
 	}
 	// A call that needs a token got its challenge above. Everything else that a
 	// caller without one sends to somebody's session learns nothing about it.
 	if foreign {
 		refused(w, failure.CodePermissionMissing)
 		http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
-		return
-	}
-	if g.options.decider != nil && !principal.IsZero() && !g.decide(w, r, principal, checked) {
 		return
 	}
 	if r.Method == http.MethodGet && !present && id != "" {
@@ -661,8 +630,7 @@ const (
 	// maxAnonymous bounds the sessions that were opened without a token.
 	maxAnonymous   = 1000
 	sessionTimeout = 30 * time.Minute
-	// maxSubscriptions bounds the resources of one subscriptions/listen. With
-	// the question about the server it stays within one batch of 20.
+	// maxSubscriptions bounds the resources of one subscriptions/listen.
 	maxSubscriptions = 19
 )
 
@@ -1143,7 +1111,7 @@ func named(m message) ([]message, error) {
 		}
 		next := m
 		next.method, next.uri = "resources/subscribe", uri
-		// A mapping of the resource reads params.uri.
+		// Each subscribed resource is read from params.uri.
 		next.params = maps.Clone(m.params)
 		next.params["uri"] = uri
 		out = append(out, next)
@@ -1274,8 +1242,7 @@ var errUnknownEntry = errors.New("no such entry")
 type entry struct {
 	rule    ZitadelPolicy
 	hasRule bool
-	mapping *coazMapping
-	// names are the arguments that the entry, its policy and its mapping read.
+	// names are the arguments that the entry and its policy read.
 	names []string
 }
 
@@ -1326,7 +1293,7 @@ func (g *ZitadelMCPEndpoint) rule(ctx context.Context, server *mcp.Server, m mes
 	return out, nil
 }
 
-// read reads the rule and the mapping of one entry.
+// read reads the rule of one entry.
 func (g *ZitadelMCPEndpoint) read(kind string, meta mcp.Meta, out *entry) error {
 	var err error
 	out.rule, out.hasRule, err = parseRule(meta)
@@ -1334,19 +1301,6 @@ func (g *ZitadelMCPEndpoint) read(kind string, meta mcp.Meta, out *entry) error 
 		out.names = append(out.names, out.rule.Team.Argument)
 		if kind == "resource" {
 			err = fail.ConfigInvalid(AccessKey)
-		}
-	}
-	// A mapping asks for a policy. Without an engine nobody can answer it.
-	if _, mapped := meta[CoazKey]; err == nil && mapped && g.options.decider == nil {
-		g.noDecider.Do(func() {
-			bridge.Internals(g.auth).Services.Logger.Error("an entry has a COAZ mapping, but the endpoint has no decider: give policy.WithDecider or policy.WithAuthZen")
-		})
-		err = fail.ConfigInvalid(CoazKey)
-	}
-	if err == nil && g.options.decider != nil {
-		out.mapping, err = g.mapping(meta)
-		if out.mapping != nil {
-			out.names = append(out.names, out.mapping.arguments()...)
 		}
 	}
 	return err

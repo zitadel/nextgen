@@ -2,11 +2,6 @@ package com.zitadel.auth.policy;
 
 import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.authorize.ZitadelAssurance;
-import com.zitadel.auth.authzen.ZitadelAuthZenDecider;
-import com.zitadel.auth.authzen.ZitadelCelSubset;
-import com.zitadel.auth.authzen.ZitadelCoazEvaluator;
-import com.zitadel.auth.authzen.ZitadelEvaluation;
-import com.zitadel.auth.authzen.ZitadelExpressionEvaluator;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.dialect.ZitadelExpectation;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
@@ -50,7 +45,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -199,9 +193,6 @@ public final class ZitadelMcpEndpoint {
         private boolean rulesPerRequest;
         private List<String> mfaAcrValues;
         private List<ZitadelProofChecker> proofs;
-        private ZitadelCoazEvaluator decider;
-        private String authzen;
-        private ZitadelExpressionEvaluator expressionEvaluator;
         private final List<Function<String, Predicate<String>>> resourceTemplates = new ArrayList<>();
 
         private Options() {
@@ -222,9 +213,6 @@ public final class ZitadelMcpEndpoint {
         public Options rulesPerRequest(boolean v) { rulesPerRequest = v; return this; }
         public Options mfaAcrValues(List<String> v) { mfaAcrValues = v; return this; }
         public Options proofs(ZitadelProofChecker... v) { proofs = List.of(v); return this; }
-        public Options decider(ZitadelCoazEvaluator v) { decider = v; return this; }
-        public Options authzen(String v) { authzen = v; return this; }
-        public Options expressionEvaluator(ZitadelExpressionEvaluator v) { expressionEvaluator = v; return this; }
 
         /**
          * Adds the matcher the server routes a resource template with. An address that it, or the built-in
@@ -264,7 +252,6 @@ public final class ZitadelMcpEndpoint {
     private final Set<String> origins;
     private final List<ZitadelPrincipalKind> callers;
     private final List<ZitadelProofChecker> proofs;
-    private final ZitadelCoazEvaluator decider;
     private final UrlQuestions questions;
     private final Map<String, Anonymous> anonymous = new ConcurrentHashMap<>();
     private final AtomicLong anonymousOrder = new AtomicLong();
@@ -322,18 +309,6 @@ public final class ZitadelMcpEndpoint {
             // Every token for a shared audience works at each server that accepts it.
             Warnings.warn(ZitadelAuthException.config("audiences"));
         }
-        ZitadelCoazEvaluator coaz = options.decider;
-        if (options.authzen != null) {
-            if (options.decider != null) {
-                throw ZitadelAuthException.config("decider");
-            }
-            if (options.authzen.isEmpty()) {
-                throw ZitadelAuthException.config("authzen");
-            }
-            coaz = new ZitadelAuthZenDecider(new ZitadelAuthZenDecider.Source(auth.config().issuer().value(),
-                    auth.services().http(), auth.services().timeout(), auth.serviceTokenSource()),
-                    new ZitadelAuthZenDecider.Options(options.authzen, null, null, null, null));
-        }
         this.auth = auth;
         this.handler = handler;
         this.options = options;
@@ -341,7 +316,6 @@ public final class ZitadelMcpEndpoint {
         this.metadataUrl = metadata;
         this.bodyLimit = limit;
         this.origins = allowed;
-        this.decider = coaz;
         this.hosts = (options.hosts != null ? options.hosts : List.of(Urls.host(url))).stream().map(this::hostOf)
                 .collect(Collectors.toSet());
         this.callers = options.callers != null ? options.callers : List.of(ZitadelPrincipalKind.USER);
@@ -551,8 +525,8 @@ public final class ZitadelMcpEndpoint {
             if (parsed instanceof List<?>) {
                 return ZitadelHttpResponse.of(400);
             }
-            Map<String, Object> message = Coaz.object(parsed);
-            Map<String, Object> params = Coaz.object(message.get("params"));
+            Map<String, Object> message = object(parsed);
+            Map<String, Object> params = object(message.get("params"));
             if (message.get("method") instanceof String method) {
                 span.get().put(ZitadelAttributes.MCP_METHOD, method);
             }
@@ -573,26 +547,14 @@ public final class ZitadelMcpEndpoint {
             if (targets == null) {
                 return ZitadelHttpResponse.of(400);
             }
-            record Decision(Map<String, Object> message, List<Object> mappings) {
-            }
-            List<Decision> decisions = new ArrayList<>();
             for (Map<String, Object> target : targets) {
-                List<Object> mappings = new ArrayList<>();
-                ZitadelHttpResponse refused = check(target, principal, token, mappings, context, scheme);
+                ZitadelHttpResponse refused = check(target, principal, token, context, scheme);
                 if (refused != null) {
                     return refused.status() == 503 && stranger != null ? stranger : refused;
                 }
-                asServed(target).forEach(served -> decisions.add(new Decision(served, mappings)));
             }
             if (stranger != null) {
                 return stranger;
-            }
-            for (Decision decision : decisions) {
-                ZitadelHttpResponse refused = principal == null ? null
-                        : decide(principal, decision.message(), decision.mappings());
-                if (refused != null) {
-                    return refused;
-                }
             }
         } else if (principal == null && !(listingAnonymously
                 && (request.method().equals("GET") || request.method().equals("DELETE")))) {
@@ -625,7 +587,7 @@ public final class ZitadelMcpEndpoint {
         if (request.method().equals("GET") && answer.ok()) {
             events[0] = events(token, context, principal, session);
         }
-        Map<String, Object> message = Coaz.object(parsed);
+        Map<String, Object> message = object(parsed);
         Message.Listing listing = Message.LISTINGS.get(String.valueOf(message.get("method")));
         return filter(token, context).filtered(answer, listing, principal, message.get("id"));
     }
@@ -668,11 +630,6 @@ public final class ZitadelMcpEndpoint {
     private ListFilter filter(String token, Map<String, String> context) {
         return new ListFilter(new ListFilter.Source() {
             @Override
-            public ZitadelCoazEvaluator coaz() {
-                return decider;
-            }
-
-            @Override
             public boolean visibleToEveryone() {
                 return options.visibleToEveryone;
             }
@@ -698,12 +655,6 @@ public final class ZitadelMcpEndpoint {
             @Override
             public boolean mayCall(Object meta, ZitadelPrincipal principal, String list) {
                 return ZitadelMcpEndpoint.this.mayCall(meta, principal, list);
-            }
-
-            @Override
-            public List<ZitadelEvaluation> questions(ZitadelPrincipal principal, Map<String, Object> message,
-                    List<Object> mappings) {
-                return questionsOf(principal, message, mappings);
             }
         });
     }
@@ -817,26 +768,8 @@ public final class ZitadelMcpEndpoint {
         }
     }
 
-    private List<ZitadelEvaluation> questionsOf(ZitadelPrincipal principal, Map<String, Object> message,
-            List<Object> mappings) {
-        List<String> audiences = new ArrayList<>(List.of(options.resourceUrl.value()));
-        if (options.audiences != null) {
-            options.audiences.forEach(a -> audiences.add(a.value()));
-        }
-        return Coaz.of(principal, message, mappings, audiences, options.expressionEvaluator != null
-                ? options.expressionEvaluator : new ZitadelCelSubset());
-    }
-
     private boolean mayCall(Object meta, ZitadelPrincipal principal, String list) {
         Map<String, Object> map = Json.map(meta);
-        boolean mapped = map.containsKey(ZitadelPolicy.COAZ_KEY);
-        if (mapped && decider == null) {
-            // An entry with a mapping and no decider stays hidden, and the log says why.
-            Warnings.warn(ZitadelAuthException.config("decider"));
-        }
-        if (mapped && (decider == null || principal == null)) {
-            return false;
-        }
         ZitadelPolicy access;
         try {
             access = map.containsKey(ZitadelPolicy.ACCESS_KEY)
@@ -955,8 +888,12 @@ public final class ZitadelMcpEndpoint {
                 : refuse(403, ZitadelErrorCode.PERMISSION_MISSING);
     }
 
+    private static Map<String, Object> object(Object value) {
+        return value instanceof Map<?, ?> ? Json.map(value) : Map.of();
+    }
+
     private static String[] entryOf(Object method, Map<String, Object> params) {
-        Map<String, Object> ref = Coaz.object(params.get("ref"));
+        Map<String, Object> ref = object(params.get("ref"));
         return switch (String.valueOf(method)) {
             case "tools/call" -> new String[] {"tools", "name"};
             case "prompts/get" -> new String[] {"prompts", "name"};
@@ -969,9 +906,9 @@ public final class ZitadelMcpEndpoint {
     }
 
     private ZitadelHttpResponse check(Map<String, Object> message, ZitadelPrincipal principal, String token,
-            List<Object> mappings, Map<String, String> context, String scheme) {
+            Map<String, String> context, String scheme) {
         String method = message.get("method") instanceof String m ? m : null;
-        Map<String, Object> params = Coaz.object(message.get("params"));
+        Map<String, Object> params = object(message.get("params"));
         String[] named = method == null ? null : entryOf(method, params);
         boolean listingAnonymously = !Boolean.FALSE.equals(options.anonymousListing);
         if (named == null) {
@@ -984,13 +921,11 @@ public final class ZitadelMcpEndpoint {
             }
             boolean open = method != null && listingAnonymously
                     && (Message.OPEN.contains(method) || method.startsWith("notifications/"));
-            boolean decided = decider != null && Coaz.needsDecision(method)
-                    && !Message.LISTINGS.containsKey(String.valueOf(method));
-            return open && !decided ? null : refuse(401, ZitadelErrorCode.LOGIN_REQUIRED);
+            return open ? null : refuse(401, ZitadelErrorCode.LOGIN_REQUIRED);
         }
         String list = named[0];
         Object name = named[1].startsWith("ref.")
-                ? Coaz.object(params.get("ref")).get(named[1].substring(4)) : params.get(named[1]);
+                ? object(params.get("ref")).get(named[1].substring(4)) : params.get(named[1]);
         List<ZitadelPolicy> entries = new ArrayList<>();
         List<String> names = new ArrayList<>();
         boolean completion = "completion/complete".equals(method);
@@ -1027,22 +962,11 @@ public final class ZitadelMcpEndpoint {
             }
             for (ListFilter.Entry entry : matches) {
                 Map<String, Object> meta = Json.map(entry.meta());
-                Object mapping = meta.get(ZitadelPolicy.COAZ_KEY);
-                if (meta.containsKey(ZitadelPolicy.COAZ_KEY)) {
-                    if (decider == null) {
-                        throw ZitadelAuthException.config("decider");
-                    }
-                    Coaz.questions(mapping);
-                    mappings.add(mapping);
-                }
                 ZitadelPolicy access = meta.containsKey(ZitadelPolicy.ACCESS_KEY)
                         ? ZitadelPolicy.parse(meta.get(ZitadelPolicy.ACCESS_KEY)) : ZitadelPolicy.builder().build();
                 names.addAll(entry.names());
                 if (access.team() != null && access.team().argument() != null) {
                     names.add(access.team().argument());
-                }
-                if (mapping != null) {
-                    names.addAll(mapped(mapping));
                 }
                 entries.add(access);
             }
@@ -1058,7 +982,7 @@ public final class ZitadelMcpEndpoint {
         boolean bearer = dpop == null || dpop.allowBearer();
         boolean unprovable = entries.stream().anyMatch(a -> (a.proof() == ZitadelProof.DPOP && dpop == null)
                 || (Boolean.TRUE.equals(a.isPublic()) && !bearer));
-        if (principal == null && (!mappings.isEmpty() || unprovable)) {
+        if (principal == null && unprovable) {
             boolean bound = entries.stream().anyMatch(a -> a.proof() == ZitadelProof.DPOP);
             return refuse(401, ZitadelErrorCode.LOGIN_REQUIRED, null, null, scheme, bound);
         }
@@ -1066,7 +990,7 @@ public final class ZitadelMcpEndpoint {
             Warnings.warn(ZitadelAuthException.config("access"));
             return refuse(500, ZitadelErrorCode.CONFIG_INVALID);
         }
-        Map<String, Object> arguments = Coaz.object(params.get("arguments"));
+        Map<String, Object> arguments = object(params.get("arguments"));
         for (ZitadelPolicy access : entries) {
             ZitadelHttpResponse refused = apply(access, principal, arguments, list, scheme);
             if (refused != null) {
@@ -1102,48 +1026,6 @@ public final class ZitadelMcpEndpoint {
             list.forEach(v -> out.addAll(properties(v)));
         }
         return out;
-    }
-
-    private static List<String> mapped(Object mapping) {
-        List<String> out = new ArrayList<>();
-        Matcher paths = Pattern.compile(
-                "arguments((?:\\??\\.\\??[A-Za-z_]\\w*|\\[\\s*\\\\?[\"'][^\"'\\\\]*\\\\?[\"']\\s*\\])+)")
-                .matcher(Json.write(mapping));
-        while (paths.find()) {
-            Matcher names = Pattern.compile("[A-Za-z_]\\w*").matcher(paths.group(1));
-            while (names.find()) {
-                out.add(names.group());
-            }
-        }
-        return out;
-    }
-
-    private ZitadelHttpResponse decide(ZitadelPrincipal principal, Map<String, Object> message,
-            List<Object> mappings) {
-        if (decider == null || !Coaz.needsDecision(message.get("method"))) {
-            return null;
-        }
-        Object id = message.get("id");
-        try {
-            List<ZitadelEvaluation> asked = questionsOf(principal, message, mappings);
-            if (asked == null) {
-                return ListFilter.error(id, -32001);
-            }
-            if (asked.stream().anyMatch(q -> q.resource().id().isEmpty())) {
-                return ListFilter.error(id, -32602);
-            }
-            var answers = decider.evaluate(asked);
-            if (answers.size() != asked.size()) {
-                return ListFilter.error(id, -32603);
-            }
-            return answers.stream().allMatch(a -> a.allowed()) ? null : ListFilter.error(id, -32001);
-        } catch (ZitadelAuthException e) {
-            Warnings.warn(e);
-            return ListFilter.error(id, e.code() == ZitadelErrorCode.CONFIG_INVALID ? -32602 : -32603);
-        } catch (RuntimeException e) {
-            Warnings.warn(e);
-            return ListFilter.error(id, -32603);
-        }
     }
 
     private ZitadelHttpResponse apply(ZitadelPolicy access, ZitadelPrincipal principal, Map<String, Object> arguments,
@@ -1339,7 +1221,7 @@ public final class ZitadelMcpEndpoint {
         if (!"subscriptions/listen".equals(message.get("method"))) {
             return List.of(message);
         }
-        Object notifications = Coaz.object(message.get("params")).get("notifications");
+        Object notifications = object(message.get("params")).get("notifications");
         if (notifications != null && !(notifications instanceof Map<?, ?>)) {
             return null;
         }
@@ -1353,22 +1235,5 @@ public final class ZitadelMcpEndpoint {
             out.add(Json.of("id", message.get("id"), "method", "resources/subscribe", "params", Map.of("uri", uri)));
         }
         return out;
-    }
-
-    private static List<Map<String, Object>> asServed(Map<String, Object> message) {
-        Map<String, Object> params = Coaz.object(message.get("params"));
-        String normal = params.get("uri") instanceof String uri ? Urls.href(uri) : null;
-        if (normal == null || normal.equals(params.get("uri"))) {
-            return List.of(message);
-        }
-        Map<String, Object> copy = new LinkedHashMap<>(params);
-        copy.put("uri", normal);
-        Map<String, Object> served = new LinkedHashMap<>(message);
-        served.put("params", copy);
-        return switch (String.valueOf(message.get("method"))) {
-            case "resources/read" -> List.of(served);
-            case "resources/subscribe", "resources/unsubscribe" -> List.of(message, served);
-            default -> List.of(message);
-        };
     }
 }

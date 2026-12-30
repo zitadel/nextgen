@@ -244,7 +244,7 @@ export default new ZitadelMcpEndpoint(auth, createMcpHandler(createServer), {
 });
 ```
 
-A rule has `public`, `roles`, `scopes`, `callers`, `team`, `login` or `visibleToEveryone`. A tool without a rule needs a valid token. A tool with `coaz(...)` needs a `decider` or `authzen` option of the endpoint. A browser client on another origin needs the `origins` option. A list shows only what the caller can call, unless `visibleToEveryone` is `true` in a rule or in the endpoint options. Visibility never lets a call pass. A list is one list without a cursor. A caller without a token can list, unless `anonymousListing` is `false`. It sees the `public` entries, the entries with no rule and no mapping, and the entries that are visible to everyone. It can also read and end a session that was opened without a token. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session opened without a token goes to the first caller with one, which ends the GET stream opened without a token. The endpoint refuses arguments whose keys differ from declared names only in letter case.
+A rule has `public`, `roles`, `scopes`, `callers`, `team`, `login` or `visibleToEveryone`. A tool without a rule needs a valid token. A browser client on another origin needs the `origins` option. A list shows only what the caller can call, unless `visibleToEveryone` is `true` in a rule or in the endpoint options. Visibility never lets a call pass. A list is one list without a cursor. A caller without a token can list, unless `anonymousListing` is `false`. It sees the `public` entries, the entries with no rule, and the entries that are visible to everyone. It can also read and end a session that was opened without a token. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session opened without a token goes to the first caller with one, which ends the GET stream opened without a token. The endpoint refuses arguments whose keys differ from declared names only in letter case.
 
 Your application can also call protected MCP servers.
 
@@ -344,16 +344,7 @@ const allowed = await auth.can(principal, ZitadelRole.from("admin"));
 console.log(allowed);
 ```
 
-```ts
-import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
-import { ZitadelAuthZenDecider } from "@zitadel/auth/authzen";
-
-const config = ZitadelAuthConfig.fromEnv(process.env);
-const base = new ZitadelAuth(config);
-const auth = new ZitadelAuth(config, {
-  decider: new ZitadelAuthZenDecider(base, { endpoint: "https://policy.example.com" }),
-});
-```
+For questions about actions, pass your own `decider`, one that implements `ZitadelDecider`, to the `decider` option of `ZitadelAuth`.
 
 Details: [permission](docs/permission.md).
 
@@ -434,4 +425,4 @@ for (const { name, run } of cacheContract(createCache)) {
 }
 ```
 
-Details: [testing](docs/testing.md). Examples: in `examples/web` and `examples/mcp`, run `make serve`. Both need Docker. `examples/api` has its steps in its README.
+Details: [testing](docs/testing.md). Examples: in `examples/web` and `examples/mcp`, run `make serve`. `examples/web` needs Docker. `examples/api` has its steps in its README.

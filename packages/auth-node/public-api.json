@@ -29,23 +29,6 @@
         "meetsAssurance"
       ]
     },
-    "./authzen": {
-      "source": "src/authzen/index.ts",
-      "kind": "other",
-      "extras": [
-        "ZitadelAuthZenConfig",
-        "ZitadelAuthZenDecider",
-        "ZitadelAuthZenSource",
-        "ZitadelCelSubset",
-        "ZitadelCoazEvaluation",
-        "ZitadelCoazEvaluator",
-        "ZitadelCoazResource",
-        "ZitadelEntity",
-        "ZitadelEvaluation",
-        "ZitadelExpressionEvaluator",
-        "ZitadelIdEncoding"
-      ]
-    },
     "./client": {
       "source": "src/client/index.ts",
       "kind": "other",
@@ -286,10 +269,6 @@
       "source": "src/policy/index.ts",
       "kind": "other",
       "extras": [
-        "ZitadelCoazEvaluation",
-        "ZitadelCoazEvaluator",
-        "ZitadelCoazMapping",
-        "ZitadelCoazResource",
         "ZitadelLoginRule",
         "ZitadelMcpAuthInfo",
         "ZitadelMcpEndpoint",
@@ -305,9 +284,7 @@
         "ZitadelUrlAnswer",
         "ZitadelUrlQuestion",
         "ZitadelUrlQuestionState",
-        "arg",
         "caller",
-        "coaz",
         "create",
         "mcp",
         "parsePolicy",

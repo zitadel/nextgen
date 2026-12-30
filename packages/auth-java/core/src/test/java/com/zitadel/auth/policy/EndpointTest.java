@@ -228,7 +228,6 @@ class EndpointTest {
                 .tool("admin", admin).tool("scoped", ZitadelPolicy.ofScopes("todos:delete"))
                 .tool("own_team", ZitadelPolicy.builder().team(new ZitadelTeamRule(null, "team_id")).meta())
                 .tool("strong", ZitadelPolicy.builder().login(new ZitadelLoginRule(true, null, null)).meta())
-                .tool("policy", Map.of(ZitadelPolicy.COAZ_KEY, Map.of()))
                 .tool("broken", Map.of(ZitadelPolicy.ACCESS_KEY, Map.of("nonsense", true)))
                 .template("todo://{id}", null).resource("todo://archive", admin);
     }
@@ -529,12 +528,10 @@ class EndpointTest {
             "https://files.example/public/../secret", "https://files.example/public/%2e%2e/secret"
         })
         void refusesAUriThatIsNotWrittenAsItIsServed(String uri) {
-            var policy = Decisions.all(true);
-            var endpoint = mcp.endpoint(CoazTest.hard(), options().decider(policy));
+            var endpoint = mcp.endpoint(hard(), options());
             for (var method : List.of("resources/read", "resources/subscribe")) {
                 assertEquals(403, endpoint.handle(mcp.request(method, Map.of("uri", uri), CLAIMS)).status());
             }
-            assertEquals(List.of(), policy.asked);
         }
     }
 
@@ -748,18 +745,6 @@ class EndpointTest {
     }
 
     @Nested
-    class AMappingNeedsAPolicyEngine {
-        @ParameterizedTest
-        @ValueSource(strings = {"mapped", "pubmapped"})
-        void doesNotRunTheMappedToolWithoutADecisionPoint(String name) {
-            var mcp = new McpFixture();
-            var response = mcp.endpoint(CoazTest.hard(), options())
-                    .handle(mcp.request("tools/call", call(name), CLAIMS));
-            assertEquals(500, response.status());
-        }
-    }
-
-    @Nested
     class ATemplateDoesNotBypassTheRuleOfAResource {
         private final McpFixture mcp = new McpFixture();
 
@@ -770,8 +755,8 @@ class EndpointTest {
         @ParameterizedTest
         @ValueSource(strings = {"note://payroll?x", "note://payroll#x"})
         void appliesTheRuleOfTheTemplateThatMatches(String uri) {
-            assertEquals(401, read(CoazTest.hard(), "resources/read", uri, null));
-            assertEquals(403, read(CoazTest.hard(), "resources/read", uri, CLAIMS));
+            assertEquals(401, read(hard(), "resources/read", uri, null));
+            assertEquals(403, read(hard(), "resources/read", uri, CLAIMS));
         }
 
         @ParameterizedTest
@@ -836,7 +821,7 @@ class EndpointTest {
 
         @Test
         void doesNotLetParamsRefReplaceTheNamedEntry() {
-            var endpoint = mcp.endpoint(CoazTest.hard(), options());
+            var endpoint = mcp.endpoint(hard(), options());
             var ref = Map.of("type", "ref/prompt", "name", "ask");
             var tool = mcp.request("tools/call", Map.of("name", "admin", "ref", ref), CLAIMS);
             assertEquals(403, endpoint.handle(tool).status());
@@ -852,15 +837,6 @@ class EndpointTest {
             assertEquals(400, mcp.endpoint(notes(), options()).handle(request).status());
         }
 
-        @ParameterizedTest
-        @ValueSource(strings = {"$params.arguments.account", "$params.arguments.?account"})
-        void refusesAnotherLetterCaseOfAnArgumentThatOnlyTheMappingReads(String id) {
-            var server = new Server().tool("pay", mapping("pay", "account", id));
-            var endpoint = mcp.endpoint(server, options().decider(Decisions.all(true)));
-            var request = mcp.request("tools/call",
-                    Map.of("name", "pay", "arguments", Map.of("Account", "1")), CLAIMS);
-            assertEquals(400, endpoint.handle(request).status());
-        }
     }
 
     @Nested
@@ -869,7 +845,7 @@ class EndpointTest {
         private static final String OWN = "https://mcp.example.com";
 
         private ZitadelHttpResponse list(ZitadelMcpEndpoint.Options options, String origin) {
-            return mcp.endpoint(CoazTest.hard(), options)
+            return mcp.endpoint(hard(), options)
                     .handle(mcp.request("tools/list", Map.of(), null).withHeader("origin", origin));
         }
 
@@ -936,7 +912,7 @@ class EndpointTest {
         @ParameterizedTest
         @CsvSource({"tools/list,200", "logging/setLevel,401"})
         void letsABrowserOfAnAllowedOriginReadTheAnswer(String method, int status) {
-            var response = mcp.endpoint(CoazTest.hard(), options().origins("https://app.example")).handle(
+            var response = mcp.endpoint(hard(), options().origins("https://app.example")).handle(
                     mcp.request(method, Map.of(), null).withHeader("origin", "https://app.example"));
             assertEquals(status, response.status());
             assertEquals("https://app.example", response.header("access-control-allow-origin"));
@@ -953,7 +929,7 @@ class EndpointTest {
         private String challenge(ZitadelMcpEndpoint.Options options, String method, String name, String audience) {
             var params = name == null ? Map.of() : call(name);
             var claims = audience == null ? null : Map.<String, Object>of("aud", audience);
-            var response = mcp.endpoint(CoazTest.hard(), options).handle(mcp.request(method, params, claims));
+            var response = mcp.endpoint(hard(), options).handle(mcp.request(method, params, claims));
             assertEquals(401, response.status());
             return response.header("www-authenticate");
         }
@@ -1128,7 +1104,7 @@ class EndpointTest {
         void refusesARoleRuleWhenTheCallerHasNoActiveTeam() {
             var mcp = new McpFixture();
             // A nextgen token without a team claim has roles that belong to no team.
-            var endpoint = mcp.endpoint(CoazTest.hard(), options().verifier((token, expected) -> new ZitadelV5Dialect()
+            var endpoint = mcp.endpoint(hard(), options().verifier((token, expected) -> new ZitadelV5Dialect()
                     .principal(new ZitadelClaims(Map.of("sub", "u", "sid", "s", "roles", List.of("admin"))), token)));
             assertEquals(403, endpoint.handle(mcp.request("tools/call", call("admin"), CLAIMS)).status());
         }
@@ -1154,7 +1130,7 @@ class EndpointTest {
         @Test
         void letsAClientLogInWithoutANewSession() {
             var mcp = new McpFixture();
-            var endpoint = mcp.endpoint(sessionful(CoazTest.hard()), options());
+            var endpoint = mcp.endpoint(sessionful(hard()), options());
             endpoint.handle(mcp.request("initialize", PARAMS, null));
             Function<Map<String, Object>, ZitadelHttpResponse> run = claims -> endpoint
                     .handle(mcp.request("tools/call", call("plain"), claims).withHeader("mcp-session-id", "s1"));
@@ -1181,15 +1157,11 @@ class EndpointTest {
 
     @Nested
     class SharedNoAnonymousListingCases {
-        @ParameterizedTest
-        @ValueSource(booleans = {false, true})
-        void refusesAListWithoutAToken(boolean decided) {
+        @Test
+        void refusesAListWithoutAToken() {
             var shared = new Shared();
             var closed = Json.map(Json.parse(MCP_GATE_NO_ANONYMOUS_LISTING));
             var options = options().anonymousListing(false);
-            if (decided) {
-                options.decider(Decisions.all(true));
-            }
             var response = shared.send(shared.mcp.endpoint(new Server(), options), null, "POST",
                     message((String) closed.get("method"), Map.of()), null);
             assertEquals(((Number) closed.get("status")).longValue(), response.status());
@@ -1573,23 +1545,23 @@ class EndpointTest {
     }
 
     @Nested
-    class DecisionOptions {
+    class SubscriptionsAreCapped {
         private final McpFixture mcp = new McpFixture();
 
         @Test
-        void refusesADeciderAndAnAddressTogether() {
-            var options = options().decider(Decisions.all(true)).authzen("https://pdp.example.test/");
-            assertEquals("decider", field(() -> mcp.endpoint(todos(), options)));
+        void accepts19SubscriptionsOfOneCall() {
+            var uris = java.util.stream.IntStream.range(0, 19).mapToObj(at -> "todo://" + at).toList();
+            var params = Map.of("notifications", Map.of("resourceSubscriptions", uris));
+            var response = mcp.endpoint(exact(), options()).handle(mcp.request("subscriptions/listen", params, CLAIMS));
+            assertEquals(200, response.status());
         }
 
         @Test
-        void refusesAnAddressThatIsNoAddress() {
-            assertEquals("authzen", field(() -> mcp.endpoint(todos(), options().authzen(""))));
-        }
-
-        @Test
-        void buildsTheDecisionPointFromTheAddressAlone() {
-            assertDoesNotThrow(() -> mcp.endpoint(todos(), options().authzen("https://pdp.example.test/")));
+        void refuses20SubscriptionsOfOneCall() {
+            var uris = java.util.stream.IntStream.range(0, 20).mapToObj(at -> "todo://" + at).toList();
+            var params = Map.of("notifications", Map.of("resourceSubscriptions", uris));
+            var response = mcp.endpoint(todos(), options()).handle(mcp.request("subscriptions/listen", params, CLAIMS));
+            assertEquals(400, response.status());
         }
     }
 }

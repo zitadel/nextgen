@@ -10,9 +10,8 @@ import java.math.BigInteger
  * Who may use a tool, prompt or resource, written into its `_meta`. Each member may be null, and a
  * null member means that the rule does not check it. [isPublic] lets anyone call it, [scopes] and
  * [roles] must all be held, [callers] lists the kinds of caller, [team] and [login] check the team
- * and the login, [proof] asks for a DPoP proof, [visibleToEveryone] shows it in lists to anyone,
- * and [coaz] maps the call to questions for a decision point. A wrong rule is a configuration
- * error.
+ * and the login, [proof] asks for a DPoP proof, and [visibleToEveryone] shows it in lists to
+ * anyone. A wrong rule is a configuration error.
  */
 data class ZitadelPolicy(
     val isPublic: Boolean?,
@@ -23,7 +22,6 @@ data class ZitadelPolicy(
     val login: ZitadelLoginRule?,
     val proof: ZitadelProof?,
     val visibleToEveryone: Boolean?,
-    val coaz: List<ZitadelCoazEvaluation>?,
 ) {
     /**
      * The rule as the `_meta` of a tool, prompt or resource. A wrong rule is a configuration error.
@@ -55,23 +53,6 @@ data class ZitadelPolicy(
             parse(access)
             meta[ACCESS_KEY] = access
         }
-        val mapping = coaz
-        if (mapping != null && mapping.isNotEmpty()) {
-            val caller: Map<String, Any> = mapOf("type" to "identity", "id" to "\$token.sub")
-            val questions = ArrayList<Map<String, Any>>()
-            for (one in mapping) {
-                val question = one.toMap()
-                Coaz.check(question)
-                questions.add(question)
-            }
-            if (questions.size == 1) {
-                val one = LinkedHashMap<String, Any>(questions[0])
-                one["subject"] = caller
-                meta[COAZ_KEY] = mapOf("evaluation" to one)
-            } else {
-                meta[COAZ_KEY] = mapOf("subject" to caller, "evaluations" to questions)
-            }
-        }
         return meta
     }
 
@@ -85,7 +66,6 @@ data class ZitadelPolicy(
         private var loginRule: ZitadelLoginRule? = null
         private var proofRule: ZitadelProof? = null
         private var everyoneRule: Boolean? = null
-        private var mappings: List<ZitadelCoazEvaluation>? = null
 
         /** Sets whether anyone may call it. */
         fun isPublic(value: Boolean): Builder {
@@ -135,12 +115,6 @@ data class ZitadelPolicy(
             return this
         }
 
-        /** Sets the COAZ questions of the rule. */
-        fun coaz(vararg value: ZitadelCoazEvaluation): Builder {
-            mappings = value.toList()
-            return this
-        }
-
         /** Builds the rule. */
         fun build(): ZitadelPolicy =
             ZitadelPolicy(
@@ -152,7 +126,6 @@ data class ZitadelPolicy(
                 loginRule,
                 proofRule,
                 everyoneRule,
-                mappings,
             )
 
         /** The `_meta` of the rule that this builder makes. */
@@ -163,9 +136,6 @@ data class ZitadelPolicy(
     companion object {
         /** The key of the access rule in `_meta`. */
         const val ACCESS_KEY = "com.zitadel/access"
-
-        /** The key of the COAZ mapping in `_meta`. */
-        const val COAZ_KEY = "net.openid.authzen/coaz-mcp"
 
         private val BOOL: (Any?) -> Boolean = { it is Boolean }
 
@@ -210,17 +180,6 @@ data class ZitadelPolicy(
         /** The `_meta` of a rule that requires the scopes [names], all of them. */
         fun ofScopes(vararg names: String): Map<String, Any> = builder().scopes(*names).meta()
 
-        /** The expression that reads an argument of the call. */
-        fun arg(name: String): String = "\$params.arguments.$name"
-
-        /**
-         * The `_meta` of a rule with one COAZ question about the resource [id] of [resourceType].
-         */
-        fun coazOf(action: String, resourceType: String, id: String): Map<String, Any> =
-            builder()
-                .coaz(ZitadelCoazEvaluation(action, ZitadelCoazResource(resourceType, id), null))
-                .meta()
-
         /**
          * Reads an access rule of `_meta`. A value that is not a rule of the shape above is a
          * configuration error, and a public rule has no other member.
@@ -260,7 +219,6 @@ data class ZitadelPolicy(
                     },
                 proof = if (map["proof"] == null) null else ZitadelProof.DPOP,
                 visibleToEveryone = map["visibleToEveryone"] as? Boolean,
-                coaz = null,
             )
         }
 

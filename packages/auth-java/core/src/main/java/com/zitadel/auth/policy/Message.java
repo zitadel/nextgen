@@ -12,15 +12,15 @@ final class Message {
     static final Set<String> OPEN = Set.of("initialize", "ping", "server/discover", "tools/list", "prompts/list",
             "resources/list", "resources/templates/list");
 
-    /** field of the result, list of the rules, key of an item, method that uses an item (may be empty). */
-    record Listing(String field, String list, String key, String method) {
+    /** field of the result, list of the rules, key of an item. */
+    record Listing(String field, String list, String key) {
     }
 
     static final Map<String, Listing> LISTINGS = Map.of(
-            "tools/list", new Listing("tools", "tools", "name", "tools/call"),
-            "prompts/list", new Listing("prompts", "prompts", "name", "prompts/get"),
-            "resources/list", new Listing("resources", "resources", "uri", "resources/read"),
-            "resources/templates/list", new Listing("resourceTemplates", "resources", "uriTemplate", ""));
+            "tools/list", new Listing("tools", "tools", "name"),
+            "prompts/list", new Listing("prompts", "prompts", "name"),
+            "resources/list", new Listing("resources", "resources", "uri"),
+            "resources/templates/list", new Listing("resourceTemplates", "resources", "uriTemplate"));
 
     private Message() {
     }

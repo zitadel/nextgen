@@ -150,7 +150,7 @@ public function team(string $team): Response
 
 A refusal has the status and the headers of the library: 401 for a stronger login, 403 for a missing permission, and 503 when the decision point does not answer.
 
-`zitadel.action:` needs a decision point. Set `authzen.endpoint` for an AuthZEN server, or `decider` for your own service.
+`zitadel.action:` needs a decision point. Set `decider` to your own service.
 
 ## Protect an API
 
@@ -210,7 +210,7 @@ zitadel:
         visible_to_everyone: false
 ```
 
-A caller without a token may list the entries that are public or have no rule and no mapping; pass `anonymousListing: false` to turn that off, or `visibleToEveryone: true`, or set `mcp.visible_to_everyone`, to list every entry to every caller who can list.
+A caller without a token may list the entries that are public or have no rule; pass `anonymousListing: false` to turn that off, or `visibleToEveryone: true`, or set `mcp.visible_to_everyone`, to list every entry to every caller who can list.
 
 ## Your user class
 

@@ -14,15 +14,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluation;
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluatorInterface;
-use Zitadel\Auth\Authzen\ZitadelCoazResource;
-use Zitadel\Auth\Authzen\ZitadelEvaluation;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
-use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Internal\Json;
-use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Tests\McpTestCase;
@@ -216,21 +210,6 @@ final class FilterTest extends McpTestCase
                     ],
                 ],
                 'plain' => [],
-                'mapped' => [
-                    'mapped' => true,
-                ],
-                'public_mapped' => [
-                    'rule' => [
-                        'public' => true,
-                    ],
-                    'mapped' => true,
-                ],
-                'mapped_shown' => [
-                    'rule' => [
-                        'visibleToEveryone' => true,
-                    ],
-                    'mapped' => true,
-                ],
                 'admin' => [
                     'rule' => [
                         'roles' => [
@@ -257,7 +236,6 @@ final class FilterTest extends McpTestCase
                     'visibleToEveryone' => false,
                     'names' => [
                         'admin_shown',
-                        'mapped_shown',
                         'open',
                         'plain',
                     ],
@@ -267,29 +245,14 @@ final class FilterTest extends McpTestCase
                     'names' => [
                         'admin',
                         'admin_shown',
-                        'mapped',
-                        'mapped_shown',
                         'open',
                         'plain',
-                        'public_mapped',
                     ],
                 ],
             ],
             'anonymousCalls' => [
                 [
                     'name' => 'plain',
-                    'status' => 401,
-                ],
-                [
-                    'name' => 'mapped',
-                    'status' => 401,
-                ],
-                [
-                    'name' => 'public_mapped',
-                    'status' => 401,
-                ],
-                [
-                    'name' => 'mapped_shown',
                     'status' => 401,
                 ],
                 [
@@ -634,52 +597,10 @@ final class FilterTest extends McpTestCase
     /** @return iterable<string, array{\Closure(self): void}> */
     public static function thePolicyFiltersListsCases(): iterable
     {
-        yield 'marked entries before the login' => [static fn(self $t) => $t->showsMarkedEntriesBeforeTheLoginWithADecisionPoint()];
-        yield 'a mapping that nothing decides' => [static fn(self $t) => $t->neverListsAMappedEntryThatNothingCanDecide()];
         yield 'a list as a stream' => [static fn(self $t) => $t->filtersAListThatComesAsAStream()];
         yield 'tools' => [static fn(self $t) => $t->listsWhatThePolicyAllows('tools/list', 'tools', 'name', ['admin', 'plain', 'public', 'roled'])];
         yield 'resources' => [static fn(self $t) => $t->listsWhatThePolicyAllows('resources/list', 'resources', 'uri', ['doc://admin', 'doc://plain', 'doc://public', 'doc://roled'])];
         yield 'templates' => [static fn(self $t) => $t->listsTheTemplates()];
-    }
-
-    public function testAListWithoutAPolicyAnswerFails(): void
-    {
-        // It allows the list itself and then answers nothing about its entries.
-        $engine = new class implements ZitadelCoazEvaluatorInterface {
-            public function evaluate(array $questions): array
-            {
-                if (($questions[0] ?? null)?->resource->type !== 'mcp_server') {
-                    throw new ZitadelServerUnavailableException('down');
-                }
-
-                return [new ZitadelAnswer(true)];
-            }
-        };
-        $response = $this->ask($this->server($this->catalog()), $this->guard($engine), $this->bearer(), 'tools/list');
-
-        self::assertStringNotContainsString('"tools"', (string) $response->getBody());
-        self::assertStringContainsString('permission_missing', (string) $response->getBody());
-    }
-
-    public function testADenialDoesNotHideTheEntriesAfterIt(): void
-    {
-        // It answers as a decision point that stops at the first no.
-        $engine = new class implements ZitadelCoazEvaluatorInterface {
-            public function evaluate(array $questions): array
-            {
-                $allowed = true;
-
-                return array_map(static function (ZitadelEvaluation $q) use (&$allowed): ZitadelAnswer {
-                    $allowed = $allowed && !in_array($q->resource->id, ['admin', 'plain'], true);
-
-                    return new ZitadelAnswer($allowed);
-                }, $questions);
-            }
-        };
-        $response = $this->ask($this->server($this->catalog()), $this->guard($engine), $this->bearer(), 'tools/list');
-
-        // The first entry, `plain`, is refused. The entries after it are still shown.
-        self::assertSame(['mapped', 'open', 'public'], self::listed($response));
     }
 
     #[DataProvider('aFilteredListIsOnePageWithoutACursorCases')]
@@ -976,14 +897,14 @@ final class FilterTest extends McpTestCase
      * @param list<string> $visible
      * @param array<string, mixed>|null $claims null for a caller without a token
      */
-    private function listsOnlyWhatTheCallerMayCall(string $method, string $key, string $field, ?array $claims, bool $decides, array $visible): void
+    private function listsOnlyWhatTheCallerMayCall(string $method, string $key, string $field, ?array $claims, array $visible): void
     {
         $entries = array_map(
             static fn(string $name): array => [$field => match ($key) {
                 'resources' => 'doc://' . $name,
                 default => $name,
             }, 'inputSchema' => new \stdClass()],
-            ['plain', 'mapped', 'open', 'public', 'admin', 'roled'],
+            ['plain', 'open', 'public', 'admin', 'roled'],
         );
         if ($key === 'resourceTemplates') {
             $entries = [[$field => 'db://{id}'], [$field => 'db://secret/{id}']];
@@ -992,7 +913,7 @@ final class FilterTest extends McpTestCase
             ['jsonrpc' => '2.0', 'id' => 1, 'result' => [$key => $entries, 'cacheScope' => 'public']],
             JSON_THROW_ON_ERROR,
         ));
-        $endpoint = $this->guard($decides ? $this->decider() : null, listing: true);
+        $endpoint = $this->guard(listing: true);
         $response = $this->send($endpoint, $claims === null ? null : $this->bearer($claims), $method, [], $answer);
         $body = Json::map(Json::object((string) $response->getBody())['result'] ?? null) ?? [];
 
@@ -1003,57 +924,21 @@ final class FilterTest extends McpTestCase
         self::assertStringContainsString('"inputSchema":{}', $key === 'resourceTemplates' ? '"inputSchema":{}' : (string) $response->getBody());
     }
 
-    /** @return iterable<string, array{string, string, string, array<string, mixed>|null, bool, list<string>}> */
+    /** @return iterable<string, array{string, string, string, array<string, mixed>|null, list<string>}> */
     public static function listings(): iterable
     {
         $user = ['client_id' => 'app', 'sid' => 's'];
         $role = [...$user, 'urn:zitadel:iam:user:resourceowner:id' => 'o', 'urn:zitadel:iam:org:project:roles' => ['admin' => ['o' => 'o']]];
         // A scope can be asked for at the call, so the entry stays in the list.
-        yield 'tools' => ['tools/list', 'tools', 'name', $user, true, ['plain', 'public', 'admin']];
-        yield 'tools with the role' => ['tools/list', 'tools', 'name', $role, true, ['plain', 'public', 'admin', 'roled']];
-        yield 'tools with the role and no team' => ['tools/list', 'tools', 'name', array_diff_key($role, ['urn:zitadel:iam:user:resourceowner:id' => 0]), true, ['plain', 'public', 'admin']];
-        yield 'tools without a decider' => ['tools/list', 'tools', 'name', $user, false, ['plain', 'public', 'admin']];
-        // An entry without a rule and without a mapping is shown before the login.
-        yield 'tools without a token' => ['tools/list', 'tools', 'name', null, true, ['plain', 'public']];
-        yield 'tools without a token and without a decider' => ['tools/list', 'tools', 'name', null, false, ['plain', 'public']];
-        yield 'resources without a token' => ['resources/list', 'resources', 'uri', null, true, ['doc://plain', 'doc://public']];
-        yield 'prompts' => ['prompts/list', 'prompts', 'name', $user, true, ['plain', 'public', 'admin']];
-        yield 'resources' => ['resources/list', 'resources', 'uri', $user, true, ['doc://plain', 'doc://public', 'doc://admin']];
-        yield 'templates' => ['resources/templates/list', 'resourceTemplates', 'uriTemplate', $user, false, ['db://{id}']];
-    }
-
-    private function showsMarkedEntriesBeforeTheLoginWithADecisionPoint(): void
-    {
-        $registry = $this->catalog();
-        $secret = [ZitadelPolicy::COAZ_KEY => (new ZitadelPolicy(coaz: [new ZitadelCoazEvaluation('secret', new ZitadelCoazResource('doc', 'x'))]))->meta()[ZitadelPolicy::COAZ_KEY]];
-        $registry->registerTool(
-            new Tool('marked', null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: [...$secret, ZitadelPolicy::KEY => ['visibleToEveryone' => true]]),
-            static fn(): string => '',
-        );
-        $endpoint = new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL), decider: $this->decider());
-        $answer = new Response(200, ['Content-Type' => 'application/json'], '{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"mapped"},{"name":"marked"}]}}');
-
-        $response = $this->send($endpoint, null, 'tools/list', [], $answer);
-
-        self::assertSame(200, $response->getStatusCode());
-        self::assertStringNotContainsString('mapped', (string) $response->getBody());
-        self::assertStringContainsString('marked', (string) $response->getBody());
-        self::assertSame(401, $this->send($endpoint, null, 'tools/call', ['name' => 'marked'])->getStatusCode());
-        self::assertSame([], $this->asked);
-    }
-
-    private function neverListsAMappedEntryThatNothingCanDecide(): void
-    {
-        $answer = new Response(200, ['Content-Type' => 'application/json'], '{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"plain"},{"name":"mapped"},{"name":"open"}]}}');
-        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), visibleToEveryone: true);
-
-        foreach ([null, $this->bearer()] as $token) {
-            $body = (string) $this->send($endpoint, $token, 'tools/list', [], $answer)->getBody();
-
-            self::assertStringContainsString('"plain"', $body);
-            self::assertStringNotContainsString('mapped', $body);
-            self::assertStringNotContainsString('"open"', $body);
-        }
+        yield 'tools' => ['tools/list', 'tools', 'name', $user, ['plain', 'public', 'admin']];
+        yield 'tools with the role' => ['tools/list', 'tools', 'name', $role, ['plain', 'public', 'admin', 'roled']];
+        yield 'tools with the role and no team' => ['tools/list', 'tools', 'name', array_diff_key($role, ['urn:zitadel:iam:user:resourceowner:id' => 0]), ['plain', 'public', 'admin']];
+        // An entry without a rule is shown before the login.
+        yield 'tools without a token' => ['tools/list', 'tools', 'name', null, ['plain', 'public']];
+        yield 'resources without a token' => ['resources/list', 'resources', 'uri', null, ['doc://plain', 'doc://public']];
+        yield 'prompts' => ['prompts/list', 'prompts', 'name', $user, ['plain', 'public', 'admin']];
+        yield 'resources' => ['resources/list', 'resources', 'uri', $user, ['doc://plain', 'doc://public', 'doc://admin']];
+        yield 'templates' => ['resources/templates/list', 'resourceTemplates', 'uriTemplate', $user, ['db://{id}']];
     }
 
     private function filtersAListThatComesAsAStream(): void
@@ -1070,7 +955,7 @@ final class FilterTest extends McpTestCase
     private function listsWhatThePolicyAllows(string $method, string $member, string $key, array $want): void
     {
         $token = $this->bearer(['urn:zitadel:iam:user:resourceowner:id' => 'o', 'urn:zitadel:iam:org:project:roles' => ['admin' => ['o' => 'o']]]);
-        $response = $this->ask($this->server($this->catalog()), $this->guard($this->decider()), $token, $method);
+        $response = $this->ask($this->server($this->catalog()), $this->guard(), $token, $method);
 
         self::assertSame($want, self::listed($response, $member, $key));
     }
@@ -1078,7 +963,7 @@ final class FilterTest extends McpTestCase
     private function listsTheTemplates(): void
     {
         $token = $this->bearer(['urn:zitadel:iam:user:resourceowner:id' => 'o', 'urn:zitadel:iam:org:project:roles' => ['admin' => ['o' => 'o']]]);
-        $response = $this->ask($this->server($this->catalog()), $this->guard($this->decider()), $token, 'resources/templates/list');
+        $response = $this->ask($this->server($this->catalog()), $this->guard(), $token, 'resources/templates/list');
 
         self::assertContains('db://{id}', self::listed($response, 'resourceTemplates', 'uriTemplate'));
     }
@@ -1149,14 +1034,10 @@ final class FilterTest extends McpTestCase
     {
         $policy = self::map(self::MCP_GATE['policy']);
         $entries = self::map($policy['entries'] ?? null);
-        $mapping = (new ZitadelPolicy(coaz: [new ZitadelCoazEvaluation('secret', new ZitadelCoazResource('doc', 'x'))]))->meta()[ZitadelPolicy::COAZ_KEY];
         $registry = new Registry();
         foreach ($entries as $name => $entry) {
             $entry = self::map($entry);
-            $meta = [
-                ...(isset($entry['rule']) ? [ZitadelPolicy::KEY => $entry['rule']] : []),
-                ...(($entry['mapped'] ?? false) === true ? [ZitadelPolicy::COAZ_KEY => $mapping] : []),
-            ];
+            $meta = isset($entry['rule']) ? [ZitadelPolicy::KEY => $entry['rule']] : [];
             $registry->registerTool(
                 new Tool($name, null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: $meta === [] ? null : $meta),
                 static fn(): string => '',
@@ -1174,7 +1055,7 @@ final class FilterTest extends McpTestCase
             ['jsonrpc' => '2.0', 'id' => 1, 'result' => ['tools' => array_map(static fn(string $name): array => ['name' => $name], array_keys($entries))]],
             JSON_THROW_ON_ERROR,
         ));
-        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->policyRegistry(), new ZitadelResourceUrl(self::URL), decider: $this->decider(), visibleToEveryone: $case['visibleToEveryone'] === true);
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->policyRegistry(), new ZitadelResourceUrl(self::URL), visibleToEveryone: $case['visibleToEveryone'] === true);
         $body = Json::object((string) $this->send($endpoint, null, 'tools/list', [], $listed)->getBody());
         $names = array_column((array) (self::map($body['result'] ?? null)['tools'] ?? []), 'name');
         sort($names);
@@ -1185,7 +1066,7 @@ final class FilterTest extends McpTestCase
     /** @param array<array-key, mixed> $case */
     private function callsUnderThePolicy(array $case): void
     {
-        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->policyRegistry(), new ZitadelResourceUrl(self::URL), decider: $this->decider());
+        $endpoint = new ZitadelMcpEndpoint($this->auth(), $this->policyRegistry(), new ZitadelResourceUrl(self::URL));
         $response = $this->send($endpoint, null, 'tools/call', ['name' => $case['name']]);
 
         self::assertSame($case['status'], $response->getStatusCode());

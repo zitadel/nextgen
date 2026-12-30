@@ -1,8 +1,7 @@
-//! A to-do list as an MCP server. The login server says who calls, and the endpoint of the library
-//! asks `OpenFGA` through `AuthZEN` what the caller can do.
+//! A to-do list as an MCP server. The login server says who calls, and the scopes in the token say
+//! what the caller can do.
 
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 use axum::Router;
 use rmcp::handler::server::tool::Extension;
@@ -13,13 +12,9 @@ use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth::authzen::{ZitadelAuthZenDecider, ZitadelIdEncoding};
 use zitadel_auth::config::ZitadelAuthConfig;
-use zitadel_auth::policy::{
-    ZitadelMcpEndpoint, ZitadelMcpServer, ZitadelPolicy, arg, caller, coaz, create,
-};
+use zitadel_auth::policy::{ZitadelMcpEndpoint, ZitadelMcpServer, ZitadelPolicy, caller, create};
 
-// The address is the same for the demo server of every language.
 const ADDRESS: &str = "localhost:3002";
 const RESOURCE: &str = "http://localhost:3002/mcp";
 
@@ -98,8 +93,8 @@ impl Todos {
     }
 
     #[tool(
-        description = "Adds a to-do. Editors of the list can do this.",
-        meta = coaz("can_add_todo", "list", arg("listId"))
+        description = "Adds a to-do.",
+        meta = create(ZitadelPolicy::new().scopes(["todos:write"]))
     )]
     fn add_todo(&self, Parameters(new): Parameters<Addition>) -> Result<String, String> {
         let list = LISTS
@@ -117,10 +112,9 @@ impl Todos {
         Ok(format!("added {id} to {list}"))
     }
 
-    /// The endpoint only checked the list, so a to-do of another list must not be found.
     #[tool(
-        description = "Deletes a to-do. Owners of the list can do this.",
-        meta = coaz("can_delete_todo", "list", arg("listId"))
+        description = "Deletes a to-do.",
+        meta = create(ZitadelPolicy::new().scopes(["todos:delete"]))
     )]
     fn delete_todo(&self, Parameters(old): Parameters<Removal>) -> Result<String, String> {
         let mut store = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -140,19 +134,11 @@ impl ServerHandler for Todos {}
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
-    // A direct call to OpenFGA needs encoded IDs.
-    let decider = ZitadelAuthZenDecider::builder(&auth)
-        .endpoint(std::env::var("AUTHZEN_ENDPOINT").map_err(|_| "AUTHZEN_ENDPOINT is not set")?)
-        .id_encoding(ZitadelIdEncoding::OpenFga)
-        .timeout(Duration::from_secs(3))
-        .build()?;
     let todos = Todos::new();
     let server = move |_: &_| Ok(ZitadelMcpServer::new(todos.clone()));
     let endpoint = ZitadelMcpEndpoint::builder(&auth)
         .resource_url(RESOURCE.parse()?)
         .tools(Todos::tool_router())
-        .decider(decider)
-        // A client sees the tools before the login. A call still needs a token and the rules.
         .visible_to_everyone(true)
         .build()?;
     let service = endpoint.serve(

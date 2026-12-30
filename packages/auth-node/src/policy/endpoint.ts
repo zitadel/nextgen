@@ -9,11 +9,6 @@ import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe, publishLog, server } from "../telemetry/channel.ts";
 import type { ZitadelProofChecker } from "../proof/signature.ts";
 import { type ZitadelAuth, warn } from "../auth.ts";
-import {
-  ZitadelAuthZenDecider,
-  type ZitadelCoazEvaluator,
-  type ZitadelExpressionEvaluator,
-} from "../authzen/authzen.ts";
 import { type ZitadelAssurance, meetsAssurance } from "../authorize/authorize.ts";
 import { ZitadelAccessToken } from "../credential/credential.ts";
 import {
@@ -50,7 +45,6 @@ import {
   ZitadelUrlQuestions,
 } from "./question.ts";
 import { aiCatalog, serverCard, type ZitadelServerCard } from "./card.ts";
-import { coazError, coazKey, coazQuestions, needsDecision, questionsOf } from "./coaz.ts";
 
 /**
  * What the endpoint passes to the SDK about the caller, the `AuthInfo` of the SDK.
@@ -118,7 +112,7 @@ export interface ZitadelMcpEndpointOptions {
   readonly consentOrigins?: readonly string[] | undefined;
   /**
    * Whether a caller without a token can connect, list the entries that have no
-   * rule and no mapping or are visible to everyone, and read and end a session
+   * rule or are visible to everyone, and read and end a session
    * that was opened without a token. Default true. At most 1,000 such sessions
    * are open at a time. One more closes the least recently used one, which
    * then gets 404.
@@ -139,43 +133,9 @@ export interface ZitadelMcpEndpointOptions {
    * Every checker must pass, for each call with a token.
    */
   readonly proofs?: readonly ZitadelProofChecker[] | undefined;
-  /**
-   * Turns on COAZ: every method with a token is asked about. A caller without
-   * a token can connect and call public entries without a mapping. Set either
-   * this or `authzen`, not both.
-   */
-  readonly decider?: ZitadelCoazEvaluator | undefined;
-  /**
-   * The address of an AuthZEN decision point. It builds the decider with the
-   * default settings. An empty value is refused. Set either this or `decider`,
-   * not both.
-   */
-  readonly authzen?: string | undefined;
-  /**
-   * Fills the expressions of COAZ mappings. Default: the CEL subset.
-   */
-  readonly expressionEvaluator?: ZitadelExpressionEvaluator | undefined;
 }
 
-// One way to give the decision point: `decider` or `authzen`, never both, and an
-// empty address is no address.
-function decisionPoint(
-  auth: ZitadelAuth,
-  options: ZitadelMcpEndpointOptions,
-): ZitadelCoazEvaluator | undefined {
-  if (Object.hasOwn(options, "authzen")) {
-    if (options.decider !== undefined) {
-      throw new ZitadelAuthError("config_invalid", { field: "decider" });
-    }
-    if (typeof options.authzen !== "string" || options.authzen === "") {
-      throw new ZitadelAuthError("config_invalid", { field: "authzen" });
-    }
-    return new ZitadelAuthZenDecider(auth, { endpoint: options.authzen });
-  }
-  return options.decider;
-}
-
-// With the question about the server, one call stays within one batch of 20.
+// The most resources that one subscription can name. Each one is checked as its own message.
 const maxSubscriptions = 19;
 // What a browser needs of an answer, and what it can send.
 const exposedHeaders = "Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce";
@@ -223,16 +183,6 @@ function properties(schema: unknown): readonly string[] {
   }
   const declared = Object.keys(record(record(schema).properties));
   return [...declared, ...Object.values(schema).flatMap(properties)];
-}
-
-/**
- * The names of the arguments that the expressions of a mapping read.
- */
-function mapped(mapping: unknown): readonly string[] {
-  const paths = JSON.stringify(mapping).matchAll(
-    /arguments((?:\??\.\??[A-Za-z_]\w*|\[\s*\\?["'][^"'\\]*\\?["']\s*\])+)/g,
-  );
-  return [...paths].flatMap(([, path]) => path?.match(/[A-Za-z_]\w*/g) ?? []);
 }
 
 /**
@@ -428,15 +378,13 @@ export class ZitadelMcpEndpoint {
     this.#resource = resource;
     this.#auth = auth;
     this.#handler = handler;
-    const decider = decisionPoint(auth, options);
-    this.#options = { ...options, decider };
+    this.#options = options;
     this.#metadataUrl = metadataUrl;
     this.#bodyLimit = limit;
     this.#hosts = new Set((options.hosts ?? [resource.host]).map((host) => this.#hostOf(host)));
     this.#callers = options.callers ?? ["user"];
     this.#questions = new ZitadelUrlQuestions(auth, options.resourceUrl, options.consentOrigins);
     this.#lists = new ListFilter({
-      coaz: decider,
       visibleToEveryone: options.visibleToEveryone,
       changed: () => {
         this.#rules = undefined;
@@ -445,8 +393,6 @@ export class ZitadelMcpEndpoint {
       load: (as, context) => this.#load(as, context),
       call: (method, params, as, context) => this.#call(method, params, as, context),
       mayCall: (meta, principal, list) => this.#mayCall(meta, principal, list),
-      questionsOf: (principal, message, mappings) =>
-        this.#questionsOf(principal, message, mappings),
     });
   }
 
@@ -742,7 +688,6 @@ export class ZitadelMcpEndpoint {
       }
       const messages = [parsed];
       const caller = principal && authInfo(principal, token as string);
-      const decisions: { message: Message; mappings: unknown[] }[] = [];
       // The rules can be read in the session, but only in one that is owned.
       const stranger =
         session === null ? undefined : await this.#checkSession(session, principal, request.signal);
@@ -760,27 +705,16 @@ export class ZitadelMcpEndpoint {
           return new Response(null, { status: 400 });
         }
         for (const message of targets) {
-          const mappings: unknown[] = [];
-          const refused = await this.#check(message, principal, caller, mappings, context, scheme);
+          const refused = await this.#check(message, principal, caller, context, scheme);
           if (refused !== undefined) {
             // A client must learn that its session is gone, so that it starts
             // a new one. Without the session the rules can be unreadable.
             return refused.status === 503 ? (stranger ?? refused) : refused;
           }
-          for (const asked of asServed(message)) {
-            decisions.push({ message: asked, mappings });
-          }
         }
       }
       if (stranger !== undefined) {
         return stranger;
-      }
-      // The policy decision point is asked last, when every rule has passed.
-      for (const { message, mappings } of decisions) {
-        const refused = principal && (await this.#decide(principal, message, mappings, request));
-        if (refused !== undefined) {
-          return refused;
-        }
       }
     } else if (
       // A GET reads the stream of a session and a DELETE ends it. Neither needs
@@ -848,7 +782,6 @@ export class ZitadelMcpEndpoint {
       listAs: principal && authInfo(principal, token as string),
       context,
       id: record(parsed).id,
-      signal: request.signal,
     });
   }
 
@@ -1062,37 +995,12 @@ export class ZitadelMcpEndpoint {
     );
   }
 
-  #questionsOf(
-    principal: ZitadelPrincipal,
-    message: Message,
-    mappings: readonly unknown[],
-  ): ReturnType<typeof questionsOf> {
-    return questionsOf({
-      principal,
-      message,
-      mappings,
-      audiences: [
-        String(this.#options.resourceUrl),
-        ...(this.#options.audiences ?? []).map(String),
-      ],
-      evaluator: this.#options.expressionEvaluator,
-    });
-  }
-
   /**
    * Whether a call of the entry can pass. A missing scope or a weak login stays
    * in the list, because the refusal of the call tells the client how to get it.
    */
   #mayCall(meta: unknown, principal: ZitadelPrincipal | undefined, list: keyof Rules): boolean {
-    const { [coazKey]: mapping, [accessKey]: value } = record(meta);
-    const { decider: coaz } = this.#options;
-    if (mapping !== undefined && coaz === undefined) {
-      // An entry with a mapping and no decider stays hidden, and the log says why.
-      warn(new ZitadelAuthError("config_invalid", { field: "decider" }));
-    }
-    if (mapping !== undefined && (coaz === undefined || principal === undefined)) {
-      return false;
-    }
+    const { [accessKey]: value } = record(meta);
     let access: ZitadelPolicy;
     try {
       access = value === undefined ? {} : parsePolicy(value);
@@ -1242,7 +1150,6 @@ export class ZitadelMcpEndpoint {
     message: Message,
     principal: ZitadelPrincipal | undefined,
     listAs: ZitadelMcpAuthInfo | undefined,
-    mappings: unknown[],
     context: Context | undefined,
     scheme: string,
   ): Promise<Response | undefined> {
@@ -1265,13 +1172,7 @@ export class ZitadelMcpEndpoint {
       if (principal !== undefined) {
         return this.#checkCaller(principal, scheme);
       }
-      // A caller without a token has no subject for the decision point.
-      // A list is cut down to the open entries, so it needs no decision.
-      const decided =
-        this.#options.decider !== undefined &&
-        needsDecision(method) &&
-        !Object.hasOwn(listings, String(method));
-      return anonymous && !decided ? undefined : this.#refuse(401, "login_required");
+      return anonymous ? undefined : this.#refuse(401, "login_required");
     }
     let rules: Rules;
     let entries: ZitadelPolicy[];
@@ -1321,20 +1222,10 @@ export class ZitadelMcpEndpoint {
           : this.#refuse(403, "permission_missing");
       }
       entries = matches.map((entry) => {
-        const mapping = record(entry.meta)[coazKey];
-        if (mapping !== undefined) {
-          // A mapping that nobody checks must not let the call pass.
-          if (this.#options.decider === undefined) {
-            throw new ZitadelAuthError("config_invalid", { field: "decider" });
-          }
-          coazQuestions(mapping);
-          mappings.push(mapping);
-        }
         const value = record(entry.meta)[accessKey];
         const access = value === undefined ? {} : parsePolicy(value);
         const team = access.team?.argument;
         names.push(...entry.names, ...(team === undefined ? [] : [team]));
-        names.push(...(mapping === undefined ? [] : mapped(mapping)));
         return access;
       });
     } catch (error) {
@@ -1353,7 +1244,7 @@ export class ZitadelMcpEndpoint {
         (access.proof === "dpop" && schemeChecker(proofs) === undefined) ||
         (access.public === true && !allowsBearer(proofs)),
     );
-    if (principal === undefined && (mappings.length > 0 || unprovable)) {
+    if (principal === undefined && unprovable) {
       const bound = entries.some((access) => access.proof === "dpop");
       return this.#refuse(401, "login_required", undefined, scheme, bound);
     }
@@ -1371,46 +1262,6 @@ export class ZitadelMcpEndpoint {
     return takes && misspelled(params.arguments, names)
       ? new Response(null, { status: 400 })
       : undefined;
-  }
-
-  /**
-   * The policy enforcement point. Every doubt refuses the call.
-   */
-  async #decide(
-    principal: ZitadelPrincipal,
-    message: Message,
-    mappings: readonly unknown[],
-    request: Request,
-  ): Promise<Response | undefined> {
-    const { decider: coaz } = this.#options;
-    if (coaz === undefined || !needsDecision(message.method)) {
-      return undefined;
-    }
-    const { id } = message;
-    try {
-      const questions = this.#questionsOf(principal, message, mappings);
-      if (questions === undefined) {
-        return this.#coaz(id, -32001);
-      }
-      if (questions.some((one) => one.resource.id === "")) {
-        return this.#coaz(id, -32602);
-      }
-      const answers = await coaz.evaluate(questions, { signal: request.signal });
-      if (answers.length !== questions.length) {
-        return this.#coaz(id, -32603);
-      }
-      return answers.every((one) => one.allowed) ? undefined : this.#coaz(id, -32001);
-    } catch (error) {
-      warn(error);
-      return this.#coaz(id, ZitadelAuthError.is(error, "config_invalid") ? -32602 : -32603);
-    }
-  }
-
-  #coaz(id: unknown, code: -32001 | -32602 | -32603): Response {
-    return this.#refused(
-      coazError(id, code),
-      code === -32602 ? "config_invalid" : "permission_missing",
-    );
   }
 
   /**
@@ -1704,31 +1555,6 @@ async function template(uri: string): Promise<(name: string) => boolean> {
       return false;
     }
   };
-}
-
-/**
- * The messages that the decision point is asked about for one message. The
- * SDK reads a resource in the normal form of its URI, so that form is asked
- * about. A subscription can keep the URI as written, so both forms are.
- */
-function asServed(message: Message): readonly Message[] {
-  const { method } = message;
-  const params = record(message.params);
-  const { uri } = params;
-  const normal = typeof uri === "string" ? URL.parse(uri)?.href : undefined;
-  if (normal === undefined || normal === uri) {
-    return [message];
-  }
-  const served = { ...message, params: { ...params, uri: normal } };
-  switch (method) {
-    case "resources/read":
-      return [served];
-    case "resources/subscribe":
-    case "resources/unsubscribe":
-      return [message, served];
-    default:
-      return [message];
-  }
 }
 
 /**

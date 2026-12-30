@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Symfony\Mcp;
 
 use Mcp\Server\Capability\RegistryInterface;
-use Zitadel\Auth\Authzen\ZitadelCelSubset;
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluatorInterface;
-use Zitadel\Auth\Authzen\ZitadelExpressionEvaluatorInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Identifier\ZitadelAudience;
@@ -42,13 +39,10 @@ final readonly class ZitadelMcpEndpointFactory
         ?ZitadelTokenVerifierInterface $verifier = null,
         array $callers = [ZitadelPrincipalKind::User],
         bool $anonymousListing = true,
-        ?ZitadelCoazEvaluatorInterface $decider = null,
-        ?string $authzen = null,
         array $hosts = [],
         array $origins = [],
         array $proofs = [],
         int $bodyLimit = 1_048_576,
-        ZitadelExpressionEvaluatorInterface $expressions = new ZitadelCelSubset(),
         ?bool $visibleToEveryone = null,
     ): ZitadelMcpEndpoint {
         return new ZitadelMcpEndpoint(
@@ -61,12 +55,9 @@ final readonly class ZitadelMcpEndpointFactory
             $anonymousListing,
             $this->auth->options->mfaAcrValues,
             hosts: $hosts,
-            decider: $decider,
-            authzen: $authzen,
             origins: [...$this->origins, ...$origins],
             proofs: $proofs,
             bodyLimit: $bodyLimit,
-            expressions: $expressions,
             visibleToEveryone: $visibleToEveryone ?? $this->visibleToEveryone,
         );
     }

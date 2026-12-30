@@ -1,1 +1,1 @@
-"""MCP server authorization: policies in ``_meta``, COAZ and the gate."""
+"""MCP server authorization: policies in ``_meta`` and the gate."""

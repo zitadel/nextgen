@@ -7,7 +7,6 @@
   "entryPoints": [
     "src/index.ts",
     "src/authorize/index.ts",
-    "src/authzen/index.ts",
     "src/config/index.ts",
     "src/credential/index.ts",
     "src/dialect/index.ts",

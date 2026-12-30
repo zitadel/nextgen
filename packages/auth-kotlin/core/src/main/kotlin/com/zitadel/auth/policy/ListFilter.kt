@@ -1,7 +1,5 @@
 package com.zitadel.auth.policy
 
-import com.zitadel.auth.authzen.ZitadelCoazEvaluator
-import com.zitadel.auth.authzen.ZitadelEvaluation
 import com.zitadel.auth.dialect.ZitadelPrincipal
 import com.zitadel.auth.failure.ZitadelAuthException
 import com.zitadel.auth.failure.ZitadelErrorCode
@@ -14,8 +12,7 @@ import java.util.Locale
 /**
  * Takes out of the lists what the caller may not see. It fails closed: an answer that cannot be
  * read, or a rule that cannot be checked, drops the entry or refuses the whole list, and never
- * passes it on. An entry is kept only when every rule that names it allows the caller, and a list
- * of server-side entries that a COAZ mapping guards is checked question by question.
+ * passes it on. An entry is kept only when every rule that names it allows the caller.
  */
 internal class ListFilter(private val source: Source) {
     /**
@@ -44,13 +41,9 @@ internal class ListFilter(private val source: Source) {
     }
 
     /**
-     * What the filter needs from the endpoint: the decision point, the rules and the calls to the
-     * server.
+     * What the filter needs from the endpoint: the rules and the calls to the server.
      */
     interface Source {
-        /** The decision point of the COAZ mappings, or null when there is none. */
-        fun coaz(): ZitadelCoazEvaluator?
-
         /** Whether the entries that have no rule of their own are shown to everyone. */
         fun visibleToEveryone(): Boolean
 
@@ -67,13 +60,6 @@ internal class ListFilter(private val source: Source) {
 
         /** Whether the caller may call the entry with the rule [meta] in the list [list]. */
         fun mayCall(meta: Any?, principal: ZitadelPrincipal?, list: String): Boolean
-
-        /** The questions of a mapped call, or null for a method that the mappings do not cover. */
-        fun questions(
-            principal: ZitadelPrincipal?,
-            message: Map<String, Any?>,
-            mappings: List<Any?>,
-        ): List<ZitadelEvaluation>?
     }
 
     /** The filter of a list answer, and of the events of a stream. */
@@ -210,10 +196,7 @@ internal class ListFilter(private val source: Source) {
                                 metas.all {
                                     source.mayCall(it, principal, list.list) ||
                                         unguarded(it, principal)
-                                } &&
-                                (principal == null ||
-                                    list.method.isEmpty() ||
-                                    allows(principal, list.method, name, metas)))
+                                })
                     ) {
                         kept.add(item)
                     }
@@ -248,44 +231,8 @@ internal class ListFilter(private val source: Source) {
         return items
     }
 
-    private fun allows(
-        principal: ZitadelPrincipal,
-        method: String,
-        name: String,
-        metas: List<Any?>,
-    ): Boolean {
-        val coaz = source.coaz() ?: return true
-        val mappings: List<Any?> =
-            metas.map { Json.map(it)[ZitadelPolicy.COAZ_KEY] }.filter { it != null }
-        if (Json.write(mappings).contains("params.arguments")) {
-            return true
-        }
-        val key = if (method == "resources/read") "uri" else "name"
-        val asked: List<ZitadelEvaluation>? =
-            try {
-                source.questions(
-                    principal,
-                    mapOf("method" to method, "params" to mapOf(key to name)),
-                    mappings,
-                )
-            } catch (e: ZitadelAuthException) {
-                if (e.code() != ZitadelErrorCode.CONFIG_INVALID) {
-                    throw e
-                }
-                return false
-            }
-        if (asked == null) {
-            return false
-        }
-        val answers = coaz.evaluate(asked)
-        return answers.size == asked.size && answers.all { it.allowed }
-    }
-
     private fun forEveryone(metas: List<Any?>): Boolean {
         val everyone = source.visibleToEveryone()
-        if (source.coaz() == null && metas.any { Json.map(it)[ZitadelPolicy.COAZ_KEY] != null }) {
-            return false
-        }
         return try {
             val rules =
                 metas
@@ -311,8 +258,8 @@ internal class ListFilter(private val source: Source) {
         private val CHANGED = Regex("notifications/(tools|prompts|resources)/list_changed")
 
         /**
-         * The JSON-RPC error answer with the [code] and the request [id]. The message is
-         * `config_invalid` for -32602 and `permission_missing` for any other code.
+         * The JSON-RPC error answer with the [code] and the request [id], whose message is
+         * `permission_missing`.
          */
         fun error(id: Any?, code: Int): ZitadelHttpResponse {
             val out = LinkedHashMap<String, Any?>()
@@ -321,7 +268,7 @@ internal class ListFilter(private val source: Source) {
             out["error"] =
                 mapOf(
                     "code" to code,
-                    "message" to if (code == -32602) "config_invalid" else "permission_missing",
+                    "message" to "permission_missing",
                 )
             return ZitadelHttpResponse.json(200, Json.write(out))
         }
@@ -334,9 +281,7 @@ internal class ListFilter(private val source: Source) {
 
         private fun unguarded(meta: Any?, principal: ZitadelPrincipal?): Boolean {
             val map = Json.map(meta)
-            return principal == null &&
-                !map.containsKey(ZitadelPolicy.COAZ_KEY) &&
-                !map.containsKey(ZitadelPolicy.ACCESS_KEY)
+            return principal == null && !map.containsKey(ZitadelPolicy.ACCESS_KEY)
         }
     }
 }

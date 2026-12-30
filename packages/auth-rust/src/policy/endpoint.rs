@@ -22,9 +22,6 @@ use url::Url;
 
 use crate::auth::ZitadelAuth;
 use crate::authorize::ZitadelAssurance;
-use crate::authzen::ZitadelAuthZenDecider;
-use crate::authzen::ZitadelEvaluation;
-use crate::authzen::{ZitadelCelSubset, ZitadelExpressionEvaluator};
 use crate::dialect::ZitadelTokenVerifier;
 use crate::dialect::{ZitadelPrincipal, ZitadelPrincipalKind};
 use crate::failure::{
@@ -38,7 +35,6 @@ use crate::proof::dpop::{self, Scheme};
 use crate::resource::{ZitadelProtectedResource, ZitadelResourceDocument};
 use crate::telemetry::{self, Operation};
 
-use super::coaz::{self, ZitadelCoazEvaluation, ZitadelCoazEvaluator};
 use super::filter;
 use super::message::{self, Message};
 use super::{ZitadelPolicy, ZitadelProof, ZitadelServerCard};
@@ -363,13 +359,9 @@ enum RuleError {
     Malformed(ZitadelAuthError),
 }
 
-/// The rules of one target of a message.
-type Templates = Vec<serde_json::Map<String, Value>>;
-
 struct Found {
     rules: Vec<ZitadelPolicy>,
-    mapping: Option<Templates>,
-    /// The arguments that the entry, its rule and its mapping read.
+    /// The arguments that the entry and its rule read.
     names: Vec<String>,
 }
 
@@ -383,7 +375,6 @@ pub struct ZitadelMcpServer<S> {
     server: Arc<S>,
     prompts: Vec<Prompt>,
     resources: Vec<(String, ZitadelPolicy)>,
-    resource_mappings: Vec<(String, ZitadelCoazEvaluation)>,
 }
 
 impl<S> ZitadelMcpServer<S> {
@@ -393,7 +384,6 @@ impl<S> ZitadelMcpServer<S> {
             server: Arc::new(server),
             prompts: Vec::new(),
             resources: Vec::new(),
-            resource_mappings: Vec::new(),
         }
     }
 
@@ -404,35 +394,12 @@ impl<S> ZitadelMcpServer<S> {
         self
     }
 
-    /// The policies of resources, by URI or URI template. The questions of a policy are added to
-    /// the mappings, as [`resource_mappings`](Self::resource_mappings) adds them.
+    /// The policies of resources, by URI or URI template.
     pub fn resource_rules(
         mut self,
         rules: impl IntoIterator<Item = (impl Into<String>, ZitadelPolicy)>,
     ) -> Self {
-        let rules: Vec<(String, ZitadelPolicy)> =
-            rules.into_iter().map(|(t, r)| (t.into(), r)).collect();
-        for (template, policy) in &rules {
-            self.resource_mappings.extend(
-                policy
-                    .coaz
-                    .iter()
-                    .map(|evaluation| (template.clone(), evaluation.clone())),
-            );
-        }
-        self.resources = rules;
-        self
-    }
-
-    /// Asks the policy server with these mappings for the resources of a URI or URI template, in
-    /// place of the default question. The mappings are added to the ones of
-    /// [`resource_rules`](Self::resource_rules). Needs [`ZitadelMcpEndpointBuilder::decider`].
-    pub fn resource_mappings(
-        mut self,
-        mappings: impl IntoIterator<Item = (impl Into<String>, ZitadelCoazEvaluation)>,
-    ) -> Self {
-        self.resource_mappings
-            .extend(mappings.into_iter().map(|(t, m)| (t.into(), m)));
+        self.resources = rules.into_iter().map(|(t, r)| (t.into(), r)).collect();
         self
     }
 }
@@ -442,7 +409,6 @@ pub(super) trait Hosted: Any + Send + Sync {
     fn tool(&self, name: &str) -> Option<Tool>;
     fn prompts(&self) -> &[Prompt];
     fn resources(&self) -> &[(String, ZitadelPolicy)];
-    fn resource_mappings(&self) -> &[(String, ZitadelCoazEvaluation)];
 }
 
 impl<S: rmcp::ServerHandler> Hosted for ZitadelMcpServer<S> {
@@ -456,10 +422,6 @@ impl<S: rmcp::ServerHandler> Hosted for ZitadelMcpServer<S> {
 
     fn resources(&self) -> &[(String, ZitadelPolicy)] {
         &self.resources
-    }
-
-    fn resource_mappings(&self) -> &[(String, ZitadelCoazEvaluation)] {
-        &self.resource_mappings
     }
 }
 
@@ -699,23 +661,6 @@ struct Checked {
     headers: http::HeaderMap,
 }
 
-/// The most questions of a list in one call of the engine.
-const LIST_BATCH: usize = 20;
-
-/// Whether a list shows an entry.
-enum Listed {
-    Shown,
-    Hidden,
-    /// Shown when the policy allows all of these.
-    Asked(Vec<ZitadelEvaluation>),
-}
-
-impl Listed {
-    fn when(shown: bool) -> Self {
-        if shown { Self::Shown } else { Self::Hidden }
-    }
-}
-
 struct Inner {
     auth: ZitadelAuth,
     resource: ZitadelProtectedResource,
@@ -729,8 +674,6 @@ struct Inner {
     body_limit: usize,
     anonymous: bool,
     visible: bool,
-    decider: Option<Arc<dyn ZitadelCoazEvaluator>>,
-    cel: Arc<dyn ZitadelExpressionEvaluator>,
     listed_tools: Vec<Tool>,
     /// The factory of `serve`, whose servers name scopes in the metadata.
     open: OnceLock<Open>,
@@ -757,9 +700,6 @@ pub struct ZitadelMcpEndpointBuilder {
     body_limit: usize,
     anonymous: bool,
     visible: bool,
-    decider: Option<Arc<dyn ZitadelCoazEvaluator>>,
-    authzen: Option<String>,
-    cel: Arc<dyn ZitadelExpressionEvaluator>,
     listed_tools: Vec<Tool>,
     origins: Vec<Url>,
     consent_origins: Vec<Url>,
@@ -840,29 +780,6 @@ impl ZitadelMcpEndpointBuilder {
         self
     }
 
-    /// Answers the policy questions of the entries that have them, with a decider of your own.
-    /// Give it, or [`authzen`](Self::authzen), but not both.
-    pub fn decider(mut self, decider: impl ZitadelCoazEvaluator + 'static) -> Self {
-        self.decider = Some(Arc::new(decider));
-        self
-    }
-
-    /// Answers the policy questions with the AuthZEN decider at this address, built with the
-    /// default settings. Give it, or [`decider`](Self::decider), but not both.
-    pub fn authzen(mut self, url: impl Into<String>) -> Self {
-        self.authzen = Some(url.into());
-        self
-    }
-
-    /// Fills the mapping expressions, instead of the CEL subset.
-    pub fn expression_evaluator(
-        mut self,
-        evaluator: impl ZitadelExpressionEvaluator + 'static,
-    ) -> Self {
-        self.cel = Arc::new(evaluator);
-        self
-    }
-
     /// Names the scopes of tool rules in the metadata. The rules themselves are always read
     /// from the server, also without this.
     #[allow(clippy::needless_pass_by_value)]
@@ -916,30 +833,6 @@ impl ZitadelMcpEndpointBuilder {
         {
             return Err(ZitadelAuthError::config_invalid("anonymous_listing"));
         }
-        let decider = match (self.decider, self.authzen) {
-            (Some(_), Some(_)) => return Err(ZitadelAuthError::config_invalid("authzen")),
-            (None, Some(url)) if url.trim().is_empty() => {
-                return Err(ZitadelAuthError::config_invalid("authzen"));
-            }
-            (None, Some(url)) => {
-                let decider = ZitadelAuthZenDecider::builder(&self.auth)
-                    .endpoint(url)
-                    .build()?;
-                Some(Arc::new(decider) as Arc<dyn ZitadelCoazEvaluator>)
-            }
-            (decider, None) => decider,
-        };
-        // A mapping that nothing reads would leave its entry without the decision it asks for.
-        let mapped = self
-            .listed_tools
-            .iter()
-            .any(|t| t.meta.as_ref().is_some_and(|m| m.0.contains_key(coaz::KEY)));
-        if decider.is_none() && mapped {
-            tracing::error!(
-                "a tool has a policy question, and the endpoint has no decider: give .decider(..) or .authzen(..)"
-            );
-            return Err(ZitadelAuthError::config_invalid(coaz::KEY));
-        }
         let mut resource = self
             .auth
             .resource(resource_url.clone())
@@ -981,8 +874,6 @@ impl ZitadelMcpEndpointBuilder {
                 body_limit: self.body_limit,
                 anonymous: self.anonymous,
                 visible: self.visible,
-                decider,
-                cel: self.cel,
                 listed_tools: self.listed_tools,
                 open: OnceLock::new(),
                 origins: self.origins.iter().map(Url::origin).collect(),
@@ -1112,9 +1003,6 @@ impl ZitadelMcpEndpoint {
             body_limit: DEFAULT_LIMIT,
             anonymous: true,
             visible: false,
-            decider: None,
-            authzen: None,
-            cel: Arc::new(ZitadelCelSubset),
             listed_tools: Vec::new(),
             origins: Vec::new(),
             consent_origins: Vec::new(),
@@ -1493,7 +1381,6 @@ impl ZitadelMcpEndpoint {
         let bad = RuleError::Malformed;
         let none = Found {
             rules: Vec::new(),
-            mapping: None,
             names: Vec::new(),
         };
         let mut names = Vec::new();
@@ -1530,22 +1417,12 @@ impl ZitadelMcpEndpoint {
             _ => return Ok(none),
         };
         let rule = ZitadelPolicy::of(meta.as_ref()).map_err(bad)?;
-        // `build` sees no server, so a tool can still declare a mapping here.
-        let declared = meta.as_ref().is_some_and(|m| m.0.contains_key(coaz::KEY));
-        if self.inner.decider.is_none() && declared {
-            return Err(bad(ZitadelAuthError::config_invalid(coaz::KEY)));
-        }
-        let mapping = coaz::mapping(meta.as_ref(), self.inner.cel.as_ref()).map_err(bad)?;
         names.extend(
             rule.iter()
                 .filter_map(|r| r.team.as_ref()?.argument.clone()),
         );
-        if self.inner.decider.is_some() {
-            names.extend(coaz::arguments(mapping.as_deref()));
-        }
         Ok(Found {
             rules: rule.into_iter().collect(),
-            mapping,
             names,
         })
     }
@@ -1556,17 +1433,14 @@ impl ZitadelMcpEndpoint {
     fn resource_entry(&self, uri: &str, server: &Backend) -> std::result::Result<Found, RuleError> {
         let hit = |template: &str, uri: &str| template == uri || matches(template, uri);
         let rules = server.resources();
-        let mappings = server.resource_mappings();
-        let known =
-            rules.iter().any(|(t, _)| hit(t, uri)) || mappings.iter().any(|(t, _)| hit(t, uri));
-        let listed = rules.iter().any(|(t, _)| t == uri) || mappings.iter().any(|(t, _)| t == uri);
+        let known = rules.iter().any(|(t, _)| hit(t, uri));
+        let listed = rules.iter().any(|(t, _)| t == uri);
         // A template can match another spelling of a single resource, whose rule a handler would
         // then not get.
         let other = bare(uri);
         let mut single = rules
             .iter()
             .map(|(t, _)| t)
-            .chain(mappings.iter().map(|(t, _)| t))
             .filter(|t| !t.contains('{'));
         if !known || !(listed || normal(uri) && !single.any(|t| bare(t) == other)) {
             return Err(RuleError::Unknown);
@@ -1578,11 +1452,6 @@ impl ZitadelMcpEndpoint {
             .filter(|(t, _)| applies(t))
             .map(|(_, r)| r.clone())
             .collect();
-        if self.inner.decider.is_none() && mappings.iter().any(|(t, _)| applies(t)) {
-            return Err(RuleError::Malformed(ZitadelAuthError::config_invalid(
-                coaz::KEY,
-            )));
-        }
         if rules
             .iter()
             .any(|r| r.team.as_ref().is_some_and(|t| t.argument.is_some()))
@@ -1591,30 +1460,22 @@ impl ZitadelMcpEndpoint {
                 ZitadelPolicy::KEY,
             )));
         }
-        let mut mapping = Vec::new();
-        for (_, evaluation) in mappings.iter().filter(|(t, _)| applies(t)) {
-            let meta = super::create(ZitadelPolicy::new().coaz([evaluation.clone()]));
-            let declared = coaz::mapping(Some(&meta), self.inner.cel.as_ref())
-                .map_err(RuleError::Malformed)?;
-            mapping.extend(declared.unwrap_or_default());
-        }
         Ok(Found {
             rules,
-            mapping: (!mapping.is_empty()).then_some(mapping),
             names: Vec::new(),
         })
     }
 
     /// Takes the entries that the caller may not call out of the result of a list. True when
-    /// the message changed. An error means that the policy gave no answer.
-    pub(super) async fn filter_list(
+    /// the message changed.
+    pub(super) fn filter_list(
         &self,
         principal: Option<&ZitadelPrincipal>,
         message: &mut Value,
         server: &Backend,
-    ) -> Result<bool> {
+    ) -> bool {
         let Some(result) = message.get_mut("result").and_then(Value::as_object_mut) else {
-            return Ok(false);
+            return false;
         };
         let (mut changed, mut listed) = (false, false);
         for (list, key, method) in [
@@ -1628,33 +1489,12 @@ impl ZitadelMcpEndpoint {
             };
             listed = true;
             let before = entries.len();
-            // A template names no resource yet, so the policy has no answer for it.
-            let asked = list != "resourceTemplates";
-            let mut candidates = Vec::with_capacity(before);
-            let mut questions = Vec::new();
+            let mut kept = Vec::with_capacity(before);
             for entry in std::mem::take(entries) {
                 let Some(name) = entry.get(key).and_then(Value::as_str) else {
                     continue;
                 };
-                match self.visible(principal, method, name, asked, server) {
-                    Listed::Shown => candidates.push((entry, 0)),
-                    Listed::Asked(about) => {
-                        candidates.push((entry, about.len()));
-                        questions.extend(about);
-                    }
-                    Listed::Hidden => {}
-                }
-            }
-            let mut answers = match &self.inner.decider {
-                Some(evaluator) => Self::ask(evaluator.as_ref(), &questions).await?,
-                None => Vec::new(),
-            }
-            .into_iter();
-            let mut kept = Vec::with_capacity(candidates.len());
-            for (entry, count) in candidates {
-                // Every answer of the entry is taken, also after a no.
-                let denied = answers.by_ref().take(count).filter(|a| !a).count();
-                if denied == 0 {
+                if self.visible(principal, method, name, server) {
                     kept.push(entry);
                 }
             }
@@ -1672,7 +1512,7 @@ impl ZitadelMcpEndpoint {
             *scope = json!("private");
             changed = true;
         }
-        Ok(changed)
+        changed
     }
 
     /// True when a list can show the entry to this caller: an entry that is visible to everyone,
@@ -1682,9 +1522,8 @@ impl ZitadelMcpEndpoint {
         principal: Option<&ZitadelPrincipal>,
         method: &str,
         key: &str,
-        asked: bool,
         server: &Backend,
-    ) -> Listed {
+    ) -> bool {
         let entry = Message {
             method: method.to_owned(),
             name: key.to_owned(),
@@ -1705,88 +1544,20 @@ impl ZitadelMcpEndpoint {
             found
         });
         let found = match found {
-            Ok(found) if found.rules.is_empty() && self.inner.visible => return Listed::Shown,
+            Ok(found) if found.rules.is_empty() && self.inner.visible => return true,
             Ok(found) if !found.rules.is_empty() && found.rules.iter().all(everyone) => {
-                return Listed::Shown;
+                return true;
             }
             Ok(found) => found,
             // A resource that the server knows and the table does not.
-            Err(RuleError::Unknown) => return Listed::when(self.inner.visible),
-            Err(RuleError::Malformed(_)) => return Listed::Hidden,
+            Err(RuleError::Unknown) => return self.inner.visible,
+            Err(RuleError::Malformed(_)) => return false,
         };
-        // Without a token only an entry that nothing restricts is listed. A mapped entry needs
-        // a policy, which cannot be asked about nobody.
+        // Without a token only an entry that nothing restricts is listed.
         let Some(principal) = principal else {
-            return Listed::when(found.mapping.is_none() && found.rules.iter().all(|r| r.public));
+            return found.rules.iter().all(|r| r.public);
         };
-        if !Self::passes(principal, &found.rules) {
-            return Listed::Hidden;
-        }
-        if self.inner.decider.is_some() && asked {
-            self.asked_about(principal, found.mapping, &entry)
-        } else {
-            Listed::Shown
-        }
-    }
-
-    /// What the policy has to answer before a list shows the entry. A mapping that reads
-    /// arguments has no answer before the call, so the entry stays.
-    fn asked_about(
-        &self,
-        principal: &ZitadelPrincipal,
-        mapping: Option<Templates>,
-        entry: &Message,
-    ) -> Listed {
-        if Self::needs_arguments(mapping.as_deref()) {
-            return Listed::Shown;
-        }
-        let server = coaz::Server {
-            address: self.inner.resource_url.as_str(),
-            audiences: &self.inner.audiences,
-        };
-        let cel = self.inner.cel.as_ref();
-        match coaz::questions(principal, mapping, entry, &server, cel) {
-            Ok(Some(questions)) => Listed::Asked(questions),
-            _ => Listed::Hidden,
-        }
-    }
-
-    /// Gets an answer to every question. An engine may stop at its first no, so without
-    /// `evaluate_all` the questions after a no are asked again.
-    async fn ask(
-        evaluator: &dyn ZitadelCoazEvaluator,
-        questions: &[ZitadelEvaluation],
-    ) -> Result<Vec<bool>> {
-        let mut allowed = vec![false; questions.len()];
-        let mut start = 0;
-        while start < questions.len() {
-            let batch = &questions[start..questions.len().min(start + LIST_BATCH)];
-            let (answers, complete) = match evaluator.evaluate_all(batch).await {
-                Some(answers) => (answers?, true),
-                None => (evaluator.evaluate(batch).await?, false),
-            };
-            if answers.len() != batch.len() {
-                return Err(ZitadelAuthError::unavailable());
-            }
-            let mut used = batch.len();
-            for (i, answer) in answers.iter().enumerate() {
-                allowed[start + i] = answer.allowed;
-                if !answer.allowed && !complete {
-                    used = i + 1;
-                    break;
-                }
-            }
-            start += used;
-        }
-        Ok(allowed)
-    }
-
-    fn needs_arguments(mapping: Option<&[serde_json::Map<String, Value>]>) -> bool {
-        mapping
-            .into_iter()
-            .flatten()
-            .any(|t| json!(t).to_string().contains("params.arguments"))
-            || !coaz::arguments(mapping).is_empty()
+        Self::passes(principal, &found.rules)
     }
 
     fn passes(principal: &ZitadelPrincipal, rules: &[ZitadelPolicy]) -> bool {
@@ -1911,53 +1682,6 @@ impl ZitadelMcpEndpoint {
             })
     }
 
-    /// The policy enforcement point of COAZ. Every doubt refuses the request.
-    async fn decide(
-        &self,
-        principal: &ZitadelPrincipal,
-        targets: Vec<(Message, Option<Templates>)>,
-        message: &Message,
-    ) -> std::result::Result<(), Response> {
-        let Some(evaluator) = &self.inner.decider else {
-            return Ok(());
-        };
-        let method = message.method.as_str();
-        if matches!(method, "" | "initialize" | "ping" | "server/discover")
-            || method.starts_with("notifications/")
-        {
-            return Ok(());
-        }
-        let deny = |code, reason| Err(rpc_error(message.id.as_ref(), code, reason));
-        let server = coaz::Server {
-            address: self.inner.resource_url.as_str(),
-            audiences: &self.inner.audiences,
-        };
-        // Each message is asked about on its own, so that one call stays within a batch.
-        for (target, mapping) in targets {
-            let cel = self.inner.cel.as_ref();
-            let questions = match coaz::questions(principal, mapping, &target, &server, cel) {
-                Ok(Some(asked)) => asked,
-                Ok(None) => return deny(-32001, ZitadelErrorCode::PermissionMissing),
-                Err(_) => return deny(-32602, ZitadelErrorCode::ConfigInvalid),
-            };
-            match evaluator.evaluate(&questions).await {
-                Ok(answers) if answers.len() == questions.len() => {
-                    if !answers.iter().all(|a| a.allowed) {
-                        return deny(-32001, ZitadelErrorCode::PermissionMissing);
-                    }
-                }
-                Err(ZitadelAuthError::ConfigInvalid { .. }) => {
-                    return deny(-32602, ZitadelErrorCode::ConfigInvalid);
-                }
-                _ => {
-                    tracing::error!("the policy decision point gave no answer");
-                    return deny(-32603, ZitadelErrorCode::PermissionMissing);
-                }
-            }
-        }
-        Ok(())
-    }
-
     /// Checks the rules of every target of the message.
     fn rules(
         &self,
@@ -1966,7 +1690,7 @@ impl ZitadelMcpEndpoint {
         stream: bool,
         server: &Backend,
         scheme: Option<Scheme>,
-    ) -> std::result::Result<Vec<(Message, Option<Templates>)>, Response> {
+    ) -> std::result::Result<(), Response> {
         let mut targets = vec![message.clone()];
         if message.method == "subscriptions/listen" {
             let uris = subscribed(message).ok_or_else(|| status(StatusCode::BAD_REQUEST))?;
@@ -1980,7 +1704,6 @@ impl ZitadelMcpEndpoint {
                 ..message.clone()
             }));
         }
-        let mut checked = Vec::with_capacity(targets.len());
         for target in targets {
             // The list filter shares `entry`, and shows an entry that cannot be proven.
             let found = self.entry(&target, server).and_then(|found| {
@@ -1994,12 +1717,9 @@ impl ZitadelMcpEndpoint {
             if principal.is_none() {
                 let public = |f: &Found| !f.rules.is_empty() && f.rules.iter().all(|r| r.public);
                 let listed = self.inner.anonymous && (stream || open(&target.method));
-                // A policy decides about a caller, so it needs a token for every entry with a
-                // mapping. A list asks no policy without one.
-                let policy = |f: &Found| self.inner.decider.is_some() && f.mapping.is_some();
                 let allowed = found
                     .as_ref()
-                    .is_ok_and(|f| !policy(f) && (public(f) || (listed && f.rules.is_empty())));
+                    .is_ok_and(|f| public(f) || (listed && f.rules.is_empty()));
                 if !allowed {
                     let rules = found.as_ref().map_or(&[][..], |f| f.rules.as_slice());
                     let mut challenge = ZitadelChallenge::bearer();
@@ -2020,16 +1740,10 @@ impl ZitadelMcpEndpoint {
                     ZitadelErrorCode::PermissionMissing,
                 ),
                 RuleError::Malformed(error) => {
-                    if self.inner.decider.is_none() {
-                        tracing::error!(
-                            "a policy question has no decider: give .decider(..) or .authzen(..)"
-                        );
-                    } else {
-                        tracing::error!(
-                            code = error.code().as_str(),
-                            "an access rule cannot be read"
-                        );
-                    }
+                    tracing::error!(
+                        code = error.code().as_str(),
+                        "an access rule cannot be read"
+                    );
                     let answer = ZitadelProblem::new(ZitadelErrorCode::ConfigInvalid.as_str(), 500)
                         .map_or_else(
                             |_| status(StatusCode::INTERNAL_SERVER_ERROR),
@@ -2064,9 +1778,8 @@ impl ZitadelMcpEndpoint {
             {
                 return Err(status(StatusCode::BAD_REQUEST));
             }
-            checked.push((target, found.mapping));
         }
-        Ok(checked)
+        Ok(())
     }
 
     fn sessions(&self) -> std::sync::MutexGuard<'_, Sessions> {
@@ -2182,21 +1895,6 @@ impl ZitadelMcpEndpoint {
     }
 
     /// The rules and the policy decision.
-    async fn authorize(
-        &self,
-        principal: Option<&ZitadelPrincipal>,
-        message: &Message,
-        stream: bool,
-        server: &Backend,
-        scheme: Option<Scheme>,
-    ) -> std::result::Result<(), Response> {
-        let targets = self.rules(principal, message, stream, server, scheme)?;
-        if let Some(principal) = principal {
-            self.decide(principal, targets, message).await?;
-        }
-        Ok(())
-    }
-
     /// Whether the lists of the server fit, which a named call needs before its entry is resolved.
     /// The lists are read without the token and the session of the caller, so one read serves every
     /// caller, as Node reads its rules. A server that answers no list without its session is read in
@@ -2283,8 +1981,7 @@ impl ZitadelMcpEndpoint {
         let stream = matches!(parts.method, Method::GET | Method::DELETE);
         let scheme = dpop::token(parts).ok().flatten().map(|(scheme, _)| scheme);
         if principal.is_none() {
-            self.authorize(None, message, stream, server, scheme)
-                .await?;
+            self.rules(principal, message, stream, server, scheme)?;
         }
         if let Some(id) = id
             && !self.session_allowed(id, principal)
@@ -2295,8 +1992,7 @@ impl ZitadelMcpEndpoint {
             ));
         }
         if principal.is_some() {
-            self.authorize(principal, message, stream, server, scheme)
-                .await?;
+            self.rules(principal, message, stream, server, scheme)?;
         }
         Ok(())
     }

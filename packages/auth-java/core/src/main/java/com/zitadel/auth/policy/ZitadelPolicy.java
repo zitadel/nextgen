@@ -3,7 +3,6 @@ package com.zitadel.auth.policy;
 import com.zitadel.auth.dialect.ZitadelPrincipalKind;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.internal.Json;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,9 +11,8 @@ import java.util.function.Predicate;
 /** Who may use a tool, prompt or resource, written into its {@code _meta}. Members may be null. */
 public record ZitadelPolicy(Boolean isPublic, List<String> scopes, List<String> roles,
         List<ZitadelPrincipalKind> callers, ZitadelTeamRule team, ZitadelLoginRule login, ZitadelProof proof,
-        Boolean visibleToEveryone, List<ZitadelCoazEvaluation> coaz) {
+        Boolean visibleToEveryone) {
     public static final String ACCESS_KEY = "com.zitadel/access";
-    public static final String COAZ_KEY = "net.openid.authzen/coaz-mcp";
 
     private static final Predicate<Object> BOOL = v -> v instanceof Boolean;
     private static final Predicate<Object> NAMES = v -> v instanceof List<?> list
@@ -34,7 +32,6 @@ public record ZitadelPolicy(Boolean isPublic, List<String> scopes, List<String> 
         private ZitadelLoginRule login;
         private ZitadelProof proof;
         private Boolean visibleToEveryone;
-        private List<ZitadelCoazEvaluation> coaz;
 
         public Builder isPublic(boolean v) { isPublic = v; return this; }
         public Builder scopes(String... v) { scopes = List.of(v); return this; }
@@ -44,10 +41,9 @@ public record ZitadelPolicy(Boolean isPublic, List<String> scopes, List<String> 
         public Builder login(ZitadelLoginRule v) { login = v; return this; }
         public Builder proof(ZitadelProof v) { proof = v; return this; }
         public Builder visibleToEveryone(boolean v) { visibleToEveryone = v; return this; }
-        public Builder coaz(ZitadelCoazEvaluation... v) { coaz = List.of(v); return this; }
 
         public ZitadelPolicy build() {
-            return new ZitadelPolicy(isPublic, scopes, roles, callers, team, login, proof, visibleToEveryone, coaz);
+            return new ZitadelPolicy(isPublic, scopes, roles, callers, team, login, proof, visibleToEveryone);
         }
 
         /** The {@code _meta} of the rule. */
@@ -64,16 +60,6 @@ public record ZitadelPolicy(Boolean isPublic, List<String> scopes, List<String> 
         return builder().scopes(names).meta();
     }
 
-    /** The expression that reads an argument of the call. */
-    public static String arg(String name) {
-        return "$params.arguments." + name;
-    }
-
-    public static Map<String, Object> coazOf(String action, String resourceType, String id) {
-        return builder().coaz(new ZitadelCoazEvaluation(action, new ZitadelCoazResource(resourceType, id), null))
-                .meta();
-    }
-
     /** What goes into {@code _meta}. A wrong rule is {@code config_invalid}. */
     public Map<String, Object> toMeta() {
         Map<String, Object> access = Json.of("public", isPublic, "scopes", scopes, "roles", roles, "callers",
@@ -86,22 +72,6 @@ public record ZitadelPolicy(Boolean isPublic, List<String> scopes, List<String> 
         if (!access.isEmpty()) {
             parse(access);
             meta.put(ACCESS_KEY, access);
-        }
-        if (coaz != null && !coaz.isEmpty()) {
-            Map<String, Object> caller = Map.of("type", "identity", "id", "$token.sub");
-            List<Map<String, Object>> questions = new ArrayList<>();
-            for (ZitadelCoazEvaluation one : coaz) {
-                Map<String, Object> question = one.toMap();
-                Coaz.check(question);
-                questions.add(question);
-            }
-            if (questions.size() == 1) {
-                Map<String, Object> one = new LinkedHashMap<>(questions.get(0));
-                one.put("subject", caller);
-                meta.put(COAZ_KEY, Map.of("evaluation", one));
-            } else {
-                meta.put(COAZ_KEY, Map.of("subject", caller, "evaluations", questions));
-            }
         }
         return meta;
     }
@@ -143,6 +113,6 @@ public record ZitadelPolicy(Boolean isPublic, List<String> scopes, List<String> 
                 login == null ? null : new ZitadelLoginRule((Boolean) login.get("mfa"),
                         login.get("maxAgeSeconds") instanceof Number n ? n.longValue() : null,
                         login.get("acr") == null ? null : Json.texts(login.get("acr"))),
-                map.get("proof") == null ? null : ZitadelProof.DPOP, (Boolean) map.get("visibleToEveryone"), null);
+                map.get("proof") == null ? null : ZitadelProof.DPOP, (Boolean) map.get("visibleToEveryone"));
     }
 }

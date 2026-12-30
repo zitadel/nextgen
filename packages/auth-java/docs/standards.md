@@ -21,7 +21,6 @@
 | Problem details (RFC 9457) | `problemDetails`, `ZitadelProblem` |
 | Client ID Metadata Documents | `ZitadelClientDocument` |
 | MCP authorization | `ZitadelMcpEndpoint`, `ZitadelMcpClient` |
-| OpenID AuthZEN Authorization API 1.0, COAZ for MCP | `ZitadelAuthZenDecider`, endpoint option `decider` or `authzen` |
 
 ## ZITADEL versions
 

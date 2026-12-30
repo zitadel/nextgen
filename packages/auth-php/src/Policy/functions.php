@@ -6,11 +6,6 @@ namespace Zitadel\Auth\Policy;
 
 use Mcp\Server\Capability\RegistryInterface;
 use Mcp\Server\RequestContext;
-use Zitadel\Auth\Authzen\ZitadelCelSubset;
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluation;
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluatorInterface;
-use Zitadel\Auth\Authzen\ZitadelCoazResource;
-use Zitadel\Auth\Authzen\ZitadelExpressionEvaluatorInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
@@ -37,23 +32,6 @@ function roles(string ...$roles): array
 function scopes(string ...$scopes): array
 {
     return create(new ZitadelPolicy(scopes: array_values($scopes)));
-}
-
-/**
- * Asks the decider whether the caller may do `$action` on the resource. The `$id` is a literal,
- * or an expression such as the one of `arg()`.
- *
- * @return array<string, mixed>
- */
-function coaz(string $action, string $resourceType, string $id): array
-{
-    return create(new ZitadelPolicy(coaz: [new ZitadelCoazEvaluation($action, new ZitadelCoazResource($resourceType, $id))]));
-}
-
-/** The expression of the argument `$name` of the call, for the ID of a resource. */
-function arg(string $name): string
-{
-    return '$params.arguments.' . $name;
 }
 
 /**
@@ -88,9 +66,6 @@ function mcp(
     array $mfaAcrValues = ['mfa'],
     int $bodyLimit = 1_048_576,
     array $hosts = [],
-    ?ZitadelCoazEvaluatorInterface $decider = null,
-    ?string $authzen = null,
-    ZitadelExpressionEvaluatorInterface $expressions = new ZitadelCelSubset(),
     array $proofs = [],
     array $origins = [],
     bool $visibleToEveryone = false,
@@ -107,9 +82,6 @@ function mcp(
         mfaAcrValues: $mfaAcrValues,
         bodyLimit: $bodyLimit,
         hosts: $hosts,
-        decider: $decider,
-        authzen: $authzen,
-        expressions: $expressions,
         proofs: $proofs,
         origins: $origins,
         visibleToEveryone: $visibleToEveryone,

@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Policy;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluation;
-use Zitadel\Auth\Authzen\ZitadelCoazResource;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Internal\Json;
@@ -52,142 +50,6 @@ final class PolicyTest extends McpTestCase
             ],
         ],
         [
-            'name' => 'coaz with arg',
-            'helper' => [
-                'coaz' => [
-                    'can_delete',
-                    'list',
-                    [
-                        'arg' => 'listId',
-                    ],
-                ],
-            ],
-            'meta' => [
-                'net.openid.authzen/coaz-mcp' => [
-                    'evaluation' => [
-                        'subject' => [
-                            'type' => 'identity',
-                            'id' => '$token.sub',
-                        ],
-                        'action' => [
-                            'name' => 'can_delete',
-                        ],
-                        'resource' => [
-                            'type' => 'list',
-                            'id' => '$params.arguments.listId',
-                        ],
-                    ],
-                ],
-            ],
-        ],
-        [
-            'name' => 'coaz with a literal ID',
-            'helper' => [
-                'coaz' => [
-                    'can_read',
-                    'list',
-                    'groceries',
-                ],
-            ],
-            'meta' => [
-                'net.openid.authzen/coaz-mcp' => [
-                    'evaluation' => [
-                        'subject' => [
-                            'type' => 'identity',
-                            'id' => '$token.sub',
-                        ],
-                        'action' => [
-                            'name' => 'can_read',
-                        ],
-                        'resource' => [
-                            'type' => 'list',
-                            'id' => 'groceries',
-                        ],
-                    ],
-                ],
-            ],
-        ],
-        [
-            'name' => 'create with roles and coaz',
-            'create' => [
-                'roles' => [
-                    'admin',
-                ],
-                'coaz' => [
-                    [
-                        'action' => 'can_delete',
-                        'resource' => [
-                            'type' => 'list',
-                            'id' => [
-                                'arg' => 'listId',
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-            'meta' => [
-                'com.zitadel/access' => [
-                    'roles' => [
-                        'admin',
-                    ],
-                ],
-                'net.openid.authzen/coaz-mcp' => [
-                    'evaluation' => [
-                        'subject' => [
-                            'type' => 'identity',
-                            'id' => '$token.sub',
-                        ],
-                        'action' => [
-                            'name' => 'can_delete',
-                        ],
-                        'resource' => [
-                            'type' => 'list',
-                            'id' => '$params.arguments.listId',
-                        ],
-                    ],
-                ],
-            ],
-        ],
-        [
-            'name' => 'create with context',
-            'create' => [
-                'coaz' => [
-                    [
-                        'action' => 'can_delete',
-                        'resource' => [
-                            'type' => 'list',
-                            'id' => [
-                                'arg' => 'listId',
-                            ],
-                        ],
-                        'context' => [
-                            'reason' => 'cleanup',
-                        ],
-                    ],
-                ],
-            ],
-            'meta' => [
-                'net.openid.authzen/coaz-mcp' => [
-                    'evaluation' => [
-                        'subject' => [
-                            'type' => 'identity',
-                            'id' => '$token.sub',
-                        ],
-                        'action' => [
-                            'name' => 'can_delete',
-                        ],
-                        'resource' => [
-                            'type' => 'list',
-                            'id' => '$params.arguments.listId',
-                        ],
-                        'context' => [
-                            'reason' => 'cleanup',
-                        ],
-                    ],
-                ],
-            ],
-        ],
-        [
             'name' => 'create public',
             'create' => [
                 'public' => true,
@@ -218,59 +80,6 @@ final class PolicyTest extends McpTestCase
                         'user',
                     ],
                     'visibleToEveryone' => true,
-                ],
-            ],
-        ],
-        [
-            'name' => 'create with two questions',
-            'create' => [
-                'coaz' => [
-                    [
-                        'action' => 'can_read',
-                        'resource' => [
-                            'type' => 'list',
-                            'id' => [
-                                'arg' => 'listId',
-                            ],
-                        ],
-                    ],
-                    [
-                        'action' => 'can_delete',
-                        'resource' => [
-                            'type' => 'list',
-                            'id' => [
-                                'arg' => 'listId',
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-            'meta' => [
-                'net.openid.authzen/coaz-mcp' => [
-                    'subject' => [
-                        'type' => 'identity',
-                        'id' => '$token.sub',
-                    ],
-                    'evaluations' => [
-                        [
-                            'action' => [
-                                'name' => 'can_read',
-                            ],
-                            'resource' => [
-                                'type' => 'list',
-                                'id' => '$params.arguments.listId',
-                            ],
-                        ],
-                        [
-                            'action' => [
-                                'name' => 'can_delete',
-                            ],
-                            'resource' => [
-                                'type' => 'list',
-                                'id' => '$params.arguments.listId',
-                            ],
-                        ],
-                    ],
                 ],
             ],
         ],
@@ -441,7 +250,7 @@ final class PolicyTest extends McpTestCase
             $helper = Json::map($case['helper']) ?? throw new \RuntimeException('A helper is not an object.');
             $value = self::helper($helper);
             // The helper and create with the same fields give the same `_meta`.
-            self::assertSame($value, \Zitadel\Auth\Policy\create(self::policy(self::fieldsOfHelper($helper))));
+            self::assertSame($value, \Zitadel\Auth\Policy\create(self::policy($helper)));
         } else {
             $value = \Zitadel\Auth\Policy\create(self::policy(Json::map($case['create']) ?? []));
         }
@@ -457,57 +266,17 @@ final class PolicyTest extends McpTestCase
         if (array_key_exists('roles', $helper)) {
             return \Zitadel\Auth\Policy\roles(...Json::strings($helper['roles']));
         }
-        if (array_key_exists('scopes', $helper)) {
-            return \Zitadel\Auth\Policy\scopes(...Json::strings($helper['scopes']));
-        }
-        $list = array_values(is_array($helper['coaz'] ?? null) ? $helper['coaz'] : []);
-        $id = $list[2] ?? null;
 
-        return \Zitadel\Auth\Policy\coaz(
-            self::text($list[0] ?? null),
-            self::text($list[1] ?? null),
-            is_array($id) ? \Zitadel\Auth\Policy\arg(self::text(Json::map($id)['arg'] ?? null)) : self::text($id),
-        );
+        return \Zitadel\Auth\Policy\scopes(...Json::strings($helper['scopes'] ?? []));
     }
 
     /**
-     * The fields of a helper written the way `create` takes them.
-     *
-     * @param array<string, mixed> $helper
-     * @return array<string, mixed>
-     */
-    private static function fieldsOfHelper(array $helper): array
-    {
-        if (array_key_exists('coaz', $helper)) {
-            $list = is_array($helper['coaz']) ? array_values($helper['coaz']) : [];
-
-            return ['coaz' => [['action' => $list[0] ?? '', 'resource' => ['type' => $list[1] ?? '', 'id' => $list[2] ?? '']]]];
-        }
-
-        return $helper;
-    }
-
-    /**
-     * Builds a policy from the fields of a vector. An ID with `arg` is the expression of that argument.
+     * Builds a policy from the fields of a vector.
      *
      * @param array<string, mixed> $fields
      */
     private static function policy(array $fields): ZitadelPolicy
     {
-        $coaz = [];
-        foreach (is_array($fields['coaz'] ?? null) ? $fields['coaz'] : [] as $item) {
-            $question = Json::map($item) ?? [];
-            $resource = Json::map($question['resource'] ?? null) ?? [];
-            $id = $resource['id'] ?? null;
-            $coaz[] = new ZitadelCoazEvaluation(
-                self::text($question['action'] ?? null),
-                new ZitadelCoazResource(
-                    self::text($resource['type'] ?? null),
-                    is_array($id) ? \Zitadel\Auth\Policy\arg(self::text(Json::map($id)['arg'] ?? null)) : self::text($id),
-                ),
-                Json::map($question['context'] ?? null) ?? [],
-            );
-        }
         $callers = [];
         foreach (Json::strings($fields['callers'] ?? []) as $name) {
             $callers[] = ZitadelPrincipalKind::from($name);
@@ -519,7 +288,6 @@ final class PolicyTest extends McpTestCase
             public: ($fields['public'] ?? false) === true,
             callers: $callers,
             visibleToEveryone: array_key_exists('visibleToEveryone', $fields) ? $fields['visibleToEveryone'] === true : null,
-            coaz: $coaz,
         );
     }
 }

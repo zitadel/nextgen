@@ -15,7 +15,7 @@ internal static class Json
         new() { Content = new StringContent(body.ToJsonString(), null, "application/json") };
 }
 
-internal sealed record Listing(string Field, string List, string Key, string? Method);
+internal sealed record Listing(string Field, string List, string Key);
 
 /// <summary>Reads JSON-RPC bodies so that the server cannot read them another way.</summary>
 internal static class Protocol
@@ -25,10 +25,10 @@ internal static class Protocol
 
     public static readonly IReadOnlyDictionary<string, Listing> Listings = new Dictionary<string, Listing>(StringComparer.Ordinal)
     {
-        ["tools/list"] = new("tools", "tools", "name", "tools/call"),
-        ["prompts/list"] = new("prompts", "prompts", "name", "prompts/get"),
-        ["resources/list"] = new("resources", "resources", "uri", "resources/read"),
-        ["resources/templates/list"] = new("resourceTemplates", "resources", "uriTemplate", null),
+        ["tools/list"] = new("tools", "tools", "name"),
+        ["prompts/list"] = new("prompts", "prompts", "name"),
+        ["resources/list"] = new("resources", "resources", "uri"),
+        ["resources/templates/list"] = new("resourceTemplates", "resources", "uriTemplate"),
     };
 
     private static readonly string[] ProtocolKeys = ["jsonrpc", "id", "method", "params", "name", "uri", "arguments", "ref", "type", "result", "error"];

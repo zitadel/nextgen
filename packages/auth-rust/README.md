@@ -155,7 +155,7 @@ The guard accepts users only. Use `.callers(..)` to accept services. Signed toke
 
 ## Protect an MCP server
 
-The endpoint checks the token before the server sees the request. A tool, prompt or resource can have its own rule for scopes, roles, team or login, and a policy server can decide about single objects. The guide [Secure an MCP server](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/mcp.md) goes through each step.
+The endpoint checks the token before the server sees the request. A tool, prompt or resource can have its own rule for scopes, roles, team or login. The guide [Secure an MCP server](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/mcp.md) goes through each step.
 
 ```rust,no_run
 use std::sync::Arc;
@@ -292,12 +292,10 @@ To build the hosted session yourself, give `ZitadelHostedSession::new` to `.sess
 
 ## Permissions
 
-Roles and scopes come from the token. For rules about single objects, a policy server answers with the AuthZEN API.
+Roles and scopes come from the token. For rules about actions on objects, give the builder a decider of your own with `.decider(..)`.
 
 ```rust,no_run
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth::authzen::ZitadelAuthZenDecider;
-use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::dialect::ZitadelPrincipal;
 use zitadel_auth::permission::{ZitadelAction, ZitadelObjectRef, ZitadelSubject};
 
@@ -306,14 +304,6 @@ async fn check(auth: &ZitadelAuth, caller: &ZitadelPrincipal) -> Result<bool, Bo
     let orders = [ZitadelObjectRef::new("order", "1"), ZitadelObjectRef::new("order", "2")];
     let all = auth.can_all(caller, ZitadelAction::new("view"), orders).await?;
     Ok(admin && all)
-}
-
-fn with_policy_server(config: ZitadelAuthConfig) -> Result<ZitadelAuth, Box<dyn std::error::Error>> {
-    let auth = ZitadelAuth::builder(config.clone()).build()?;
-    let decider = ZitadelAuthZenDecider::builder(&auth)
-        .endpoint("https://pdp.example.com")
-        .build()?;
-    Ok(ZitadelAuth::builder(config).decider(decider).build()?)
 }
 ```
 
@@ -393,10 +383,9 @@ Other builders have their own options.
 | `auth.resource(address)` | `audiences`, `issuer`, `token_type`, `scopes`, `roles`, `callers` (default users), `verifier`, `proof`, `problem_details` |
 | `ZitadelLoginStartOptions` | `return_to`, `scopes`, `resource`, `resources`, `project`, `team`, `login_hint`, `idp_hint`, `ui_locales`, `prompt`, `assurance` |
 | `ZitadelLogoutStartOptions` | `return_to`, `revoke_tokens` |
-| `ZitadelMcpEndpoint::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `visible_to_everyone` (default off), `coaz`, `expression_evaluator`, `tools`, `allowed_origins`, `consent_origins` |
-| `ZitadelMcpServer::new` | `prompts`, `resource_rules`, `resource_mappings` |
+| `ZitadelMcpEndpoint::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `visible_to_everyone` (default off), `tools`, `allowed_origins`, `consent_origins` |
+| `ZitadelMcpServer::new` | `prompts`, `resource_rules` |
 | `ZitadelMcpClient` | `app_client_servers` (the MCP server origins that get the client of the application; default none), `registration`, `store`, `redirect_url`, `scopes`, `allowed_issuers`, `server_scopes` (the scopes that an MCP server can ask for; by default every scope but the reserved `urn:zitadel:`, `team:` and `idp:` ones), `max_step_ups` (default 2) |
-| `ZitadelAuthZenDecider::builder` | `endpoint`, `token_source`, `max_evaluations` (default 20), `id_encoding`, `timeout` |
 | `ZitadelWebhookVerifier::new` | `tolerance` (default 5 minutes), `body_limit` (default 1 MiB), `replay_guard` (in memory by default), `without_replay_guard`, `decrypter` (a body that is not encrypted is then refused) |
 | `ZitadelHttpSignatureSender`, `ZitadelHttpSignatureChecker` | `clock`, `tag`, `max_age` (default 1 minute), `replay_guard` |
 | `ZitadelDPoPSender` | `clock` |

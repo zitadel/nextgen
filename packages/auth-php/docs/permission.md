@@ -41,22 +41,7 @@ function refunds(ZitadelAuth $auth, ZitadelPrincipal $principal): array
 }
 ```
 
-## Ask a policy decision point (AuthZEN)
-
-`ZitadelAuthZenDecider` uses the OpenID AuthZEN Authorization API 1.0 with a service token. It finds the endpoint through the issuer, or takes `endpoint`. It never caches an answer, and every failure means no. For an OpenFGA server, pass `idEncoding: ZitadelIdEncoding::OpenFga`.
-
-```php
-use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
-use Zitadel\Auth\ZitadelAuth;
-use Zitadel\Auth\ZitadelAuthOptions;
-
-function decider(ZitadelAuth $auth): ZitadelAuthOptions
-{
-    return new ZitadelAuthOptions(decider: new ZitadelAuthZenDecider($auth, 'https://pdp.example.com'));
-}
-```
-
-The options go to a second `ZitadelAuth`, which then answers `can()` and the `guards->can()` guard.
+Give the decider to `ZitadelAuthOptions` as its `decider`, which then answers `can()` and the `guards->can()` guard.
 
 ## Your own engine
 

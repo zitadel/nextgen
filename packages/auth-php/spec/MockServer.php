@@ -101,19 +101,6 @@ final class MockServer
         $config->clientAssertionKeys = ['signed-client' => ['keys' => [
             ['kty' => 'RSA', 'kid' => 'spec-key', 'use' => 'sig', 'n' => $encode($rsa['n'] ?? null), 'e' => $encode($rsa['e'] ?? null)],
         ]]];
-        $config->authzen = ['defaultDecision' => false, 'rules' => [
-            [
-                'subject' => ['type' => 'identity', 'id' => 'ada'],
-                'action' => ['name' => 'read'],
-                'resource' => ['type' => 'document', 'id' => '42'],
-                'decision' => true,
-            ],
-            [
-                'action' => ['name' => 'tools/call'],
-                'resource' => ['type' => 'tool', 'id' => 'allowed'],
-                'decision' => true,
-            ],
-        ]];
         $path = dirname(__DIR__) . '/build/spec-mock-config.json';
         if (!is_dir(dirname($path))) {
             mkdir(dirname($path), 0o755, true);

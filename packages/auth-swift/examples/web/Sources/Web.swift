@@ -34,7 +34,7 @@ enum Web {
             }
         }
         // For the local try only: it shows the access token, so that you can call the API
-        // and the MCP server with curl. Do not copy it into a real app.
+        // with curl. Do not copy it into a real app.
         router.get("/token") { request, _ in
             try await signedIn.protect(request) { caller in
                 text("\(try caller.session?.accessToken().reveal() ?? "")\n")

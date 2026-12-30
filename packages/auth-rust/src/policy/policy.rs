@@ -4,8 +4,6 @@ use rmcp::model::MetaObject;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::coaz::{self, ZitadelCoazEvaluation};
-
 /// Asks for an active team.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -120,10 +118,6 @@ pub struct ZitadelPolicy {
         skip_serializing_if = "Option::is_none"
     )]
     pub visible_to_everyone: Option<bool>,
-    /// The questions that the policy server answers for the entry, one for each evaluation. They
-    /// are written in their own `_meta` key, not in the access object.
-    #[serde(skip)]
-    pub coaz: Vec<ZitadelCoazEvaluation>,
 }
 
 pub(super) fn words(values: impl IntoIterator<Item = impl Into<String>>) -> Vec<String> {
@@ -202,13 +196,6 @@ impl ZitadelPolicy {
         self
     }
 
-    /// Questions for the policy server, which the endpoint needs a decider for.
-    #[must_use]
-    pub fn coaz(mut self, evaluations: impl IntoIterator<Item = ZitadelCoazEvaluation>) -> Self {
-        self.coaz = evaluations.into_iter().collect();
-        self
-    }
-
     /// Reads a rule strictly: a mistake never opens an entry.
     pub(crate) fn read(value: &Value) -> Result<Self> {
         let rule: Self = serde_json::from_value(value.clone()).map_err(|_| malformed())?;
@@ -248,21 +235,15 @@ impl ZitadelPolicy {
 }
 
 /// The `_meta` of an entry with this policy. The access object sits under
-/// [`ZitadelPolicy::KEY`] and holds only the fields that are set. The questions sit under the key
-/// of a mapping. Nothing is written for an empty policy.
+/// [`ZitadelPolicy::KEY`] and holds only the fields that are set. Nothing is written for an empty
+/// policy.
 #[must_use]
-pub fn create(mut policy: ZitadelPolicy) -> MetaObject {
+pub fn create(policy: ZitadelPolicy) -> MetaObject {
     let mut meta = Map::new();
-    let coaz = coaz::wire(&policy.coaz);
-    // The questions are written in their own key, so they are cleared before the access object.
-    policy.coaz.clear();
     if let Ok(Value::Object(access)) = serde_json::to_value(policy)
         && !access.is_empty()
     {
         meta.insert(ZitadelPolicy::KEY.to_owned(), Value::Object(access));
-    }
-    if let Some(mapping) = coaz {
-        meta.insert(coaz::KEY.to_owned(), mapping);
     }
     MetaObject(meta)
 }
@@ -277,13 +258,6 @@ pub fn roles(roles: impl IntoIterator<Item = impl Into<String>>) -> MetaObject {
 #[must_use]
 pub fn scopes(scopes: impl IntoIterator<Item = impl Into<String>>) -> MetaObject {
     create(ZitadelPolicy::new().scopes(scopes))
-}
-
-/// The expression for the value of a tool argument, to use as the ID of a [`coaz`](super::coaz)
-/// question.
-#[must_use]
-pub fn arg(name: &str) -> String {
-    format!("$params.arguments.{name}")
 }
 
 /// The checked caller of the request of a tool, from the `Parts` that `rmcp` gives it.

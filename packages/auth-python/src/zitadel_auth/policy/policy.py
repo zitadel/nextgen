@@ -8,7 +8,6 @@ from typing import Any
 
 from zitadel_auth.failure.failure import config_invalid
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
-from zitadel_auth.policy.coaz import COAZ_KEY, check_coaz
 
 ACCESS_KEY = "com.zitadel/access"
 
@@ -39,7 +38,6 @@ class ZitadelPolicy:
     login: ZitadelLoginRule | None = None
     proof: ZitadelProof | None = None
     visible_to_everyone: bool | None = None
-    coaz: tuple[Mapping[str, Any], ...] | None = None
 
 
 Check = Callable[[Any], bool]
@@ -123,7 +121,6 @@ def create(
     login: ZitadelLoginRule | Mapping[str, Any] | None = None,
     proof: ZitadelProof | None = None,
     visible_to_everyone: bool | None = None,
-    coaz: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The ``meta`` of a tool, prompt or resource."""
 
@@ -149,24 +146,10 @@ def create(
         "visibleToEveryone": visible_to_everyone,
     }
     access = {k: v for k, v in access.items() if v is not None}
-    questions = list(coaz or ())
-    for one in questions:
-        check_coaz(one)
-    caller = {"type": "identity", "id": "$token.sub"}
     meta: dict[str, Any] = {}
     if access:
         parse_policy(access)
         meta[ACCESS_KEY] = access
-    if len(questions) == 1:
-        meta[COAZ_KEY] = {"evaluation": {**questions[0], "subject": caller}}
-    elif questions:
-        meta[COAZ_KEY] = {
-            "subject": caller,
-            "evaluations": [
-                {k: v for k, v in one.items() if k in ("action", "resource", "context")}
-                for one in questions
-            ],
-        }
     return meta
 
 
@@ -176,13 +159,3 @@ def roles(*names: ZitadelRole | str) -> dict[str, Any]:
 
 def scopes(*names: ZitadelScope | str) -> dict[str, Any]:
     return create(scopes=names)
-
-
-def arg(name: str) -> str:
-    return f"$params.arguments.{name}"
-
-
-def coaz(action: str, resource_type: str, id: str) -> dict[str, Any]:
-    return create(
-        coaz=[{"action": {"name": action}, "resource": {"type": resource_type, "id": id}}]
-    )

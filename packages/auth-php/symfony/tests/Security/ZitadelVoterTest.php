@@ -11,15 +11,15 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
-use Zitadel\Auth\Symfony\Port\ZitadelLazyDecider;
 use Zitadel\Auth\Symfony\Security\ZitadelPermissions;
 use Zitadel\Auth\Symfony\Security\ZitadelToken;
 use Zitadel\Auth\Symfony\Security\ZitadelUser;
 use Zitadel\Auth\Symfony\Security\ZitadelVoter;
 use Zitadel\Auth\Symfony\Tests\Fixtures;
 use Zitadel\Auth\Symfony\ZitadelAuthFactory;
-use Zitadel\Auth\ZitadelAuth;
 
 final class ZitadelVoterTest extends TestCase
 {
@@ -35,17 +35,20 @@ final class ZitadelVoterTest extends TestCase
 
     public function testDoesNotAllowWhenTheDecisionPointFails(): void
     {
-        $issuer = Fixtures::issuer();
-        $issuer->answer('/token', [], 500);
-        $pdp = static fn(): ZitadelAuth => Fixtures::auth(['client_secret' => 's'], $issuer);
         $auth = ZitadelAuthFactory::create(
             Fixtures::SETTINGS,
             '/auth/callback',
-            $issuer,
+            Fixtures::issuer(),
             new \Nyholm\Psr7\Factory\Psr17Factory(),
             new \Zitadel\Auth\Port\ZitadelMemoryCache(),
             new \Zitadel\Auth\Port\ZitadelFileLocker(),
-            decider: new ZitadelLazyDecider($pdp, 'https://issuer.example.com'),
+            decider: new readonly class implements ZitadelDeciderInterface {
+                #[\Override]
+                public function decide(array $questions): array
+                {
+                    throw new ZitadelServerUnavailableException('The decision point is down.');
+                }
+            },
         );
         $this->expectException(ServiceUnavailableHttpException::class);
 

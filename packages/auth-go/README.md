@@ -12,7 +12,7 @@ This one module holds the packages below. You import only what you use.
 
 | Package | Content |
 | --- | --- |
-| `go.zitadel.com/auth` | Login with PKCE, sessions, logout, guards, token checks, job tokens, webhooks, AuthZEN |
+| `go.zitadel.com/auth` | Login with PKCE, sessions, logout, guards, token checks, job tokens, webhooks |
 | `go.zitadel.com/auth/policy` | Protects an MCP server: the policy of each tool, resource and prompt |
 | `go.zitadel.com/auth/client` | Connects a program to other MCP servers |
 | `go.zitadel.com/auth/otelauth` | OpenTelemetry |
@@ -279,15 +279,7 @@ if err != nil || !allowed {
 
 `Can` and `CanAll` answer with a boolean; `CanAll` is true only when every object is allowed. `Decide` and `DecideAll` give the whole answer, with the reason. An error always means no.
 
-Roles and scopes come from the token. For rules about single objects, use a policy engine that speaks AuthZEN.
-
-```go
-decider, err := authzen.New(a, authzen.ZitadelAuthZenConfig{Endpoint: "https://pdp.example.com"})
-if err != nil {
-	return err
-}
-a, err = auth.New(cfg, auth.WithDecider(decider))
-```
+Roles and scopes come from the token. For rules about single objects, give `auth.WithDecider` a decider of your own, which answers the actions on objects.
 
 ## Configuration
 
@@ -446,9 +438,6 @@ Options of `policy.MCP` and `policy.Serve`:
 - `WithAnonymousListing(allowed bool)`
 - `WithVisibleToEveryone(everyone bool)`
 - `WithIntrospection()`
-- `WithDecider(evaluator ZitadelCoazEvaluator)`
-- `WithAuthZen(address string)` (builds the AuthZEN decider with the default settings; give it or `WithDecider`, not both)
-- `WithExpressionEvaluator(evaluator authzen.ZitadelExpressionEvaluator)`
 
 Options of `token.Client` and `client.NewClient`:
 
@@ -508,7 +497,6 @@ Some calls take a struct:
 - `login.ZitadelLoginStartOptions`: `ReturnTo`, `Scopes`, `Team`, `LoginHint`, `IdpHint`, `UILocales`, `Prompt`, `Assurance`, `Resources`, `Projects`
 - `logout.ZitadelLogoutStartOptions`: `ReturnTo`, `RevokeTokens`
 - `authorize.ZitadelAssurance`: `MFA`, `MaxAge`, `ACRValues`
-- `authzen.ZitadelAuthZenConfig`: `Endpoint`, `TokenSource`, `MaxEvaluations`, `IDEncoding`, `Timeout`
 - `policy.ZitadelPolicy`: `Public`, `Scopes`, `Roles`, `Team`, `Login` (`MFA`, `MaxAgeSeconds`, `Acr`), `Callers`
 - `policy.ZitadelURLQuestion`: `Path`, `Message`, `TTL`
 
@@ -536,7 +524,7 @@ testkit.TestCache(t, func(*testing.T) port.ZitadelCache { return port.NewMemoryC
 
 ## Examples
 
-The folder `examples/` has a web application, an API, an MCP server and a web application with the hosted login. `examples/README.md` shows how to run them with a mock server or your Zitadel. The folder `gin/examples/web` has the web application for Gin. The folder `docs/` explains each feature, and `SKILL.md` is for AI agents.
+The folder `examples/` has a web application, an API and a web application with the hosted login. `examples/README.md` shows how to run them with a mock server or your Zitadel. The folder `gin/examples/web` has the web application for Gin. The folder `docs/` explains each feature, and `SKILL.md` is for AI agents.
 
 ## License
 

@@ -15,7 +15,6 @@ import (
 	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/telemetry"
 	"io"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -30,10 +29,8 @@ import (
 	"golang.org/x/oauth2"
 
 	"go.zitadel.com/auth"
-	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/identifier"
-	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/testkit"
 )
@@ -340,6 +337,24 @@ func TestSubscriptionsAndCallersWithoutAToken(t *testing.T) {
 		if res, _ := w.send(t, "", call(name, "")); res.StatusCode != http.StatusUnauthorized {
 			t.Error(name, res.StatusCode)
 		}
+	}
+}
+
+func TestNineteenSubscriptionsOfOneCallAreAccepted(t *testing.T) {
+	t.Parallel()
+	w := guarded(t, true)
+	uris := strings.TrimSuffix(strings.Repeat(`"file:///items/a",`, 19), ",")
+	if res, out := w.send(t, w.token("low"), rpc("subscriptions/listen", `{"notifications":{"resourceSubscriptions":[`+uris+`]}}`)); res.StatusCode == http.StatusBadRequest {
+		t.Error(res.StatusCode, out)
+	}
+}
+
+func TestRefuses20SubscriptionsOfOneCallWithBadRequest(t *testing.T) {
+	t.Parallel()
+	w := guarded(t, true)
+	uris := strings.TrimSuffix(strings.Repeat(`"file:///items/a",`, 20), ",")
+	if res, out := w.send(t, w.token("low"), rpc("subscriptions/listen", `{"notifications":{"resourceSubscriptions":[`+uris+`]}}`)); res.StatusCode != http.StatusBadRequest {
+		t.Error(res.StatusCode, out)
 	}
 }
 
@@ -993,33 +1008,15 @@ func TestAnEntryOfANewKindIsFoundAfterTheFirstRead(t *testing.T) {
 	}
 }
 
-type recording struct {
-	mu   sync.Mutex
-	deny map[string]bool
-	seen []authzen.ZitadelEvaluation
-}
-
-func (p *recording) Evaluate(_ context.Context, questions []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.seen = append(p.seen, questions...)
-	out := make([]permission.ZitadelAnswer, len(questions))
-	for i, q := range questions {
-		out[i].Allowed = !p.deny[q.Resource.Type+"/"+q.Resource.ID]
-	}
-	return out, nil
-}
-
-// guarded serves one server with tools, a resource, a template and a mapping.
-// Without an engine the server has no mappings, which need one.
-func guarded(t *testing.T, stateless bool, engine policy.ZitadelCoazEvaluator, opts ...policy.ZitadelPolicyOption) world {
+// guarded serves one server with tools, a resource and a template.
+func guarded(t *testing.T, stateless bool, opts ...policy.ZitadelPolicyOption) world {
 	t.Helper()
-	w, _ := guardedServer(t, stateless, engine, opts...)
+	w, _ := guardedServer(t, stateless, opts...)
 	return w
 }
 
 // guardedServer is guarded that also gives the server.
-func guardedServer(t *testing.T, stateless bool, engine policy.ZitadelCoazEvaluator, opts ...policy.ZitadelPolicyOption) (world, *mcp.Server) {
+func guardedServer(t *testing.T, stateless bool, opts ...policy.ZitadelPolicyOption) (world, *mcp.Server) {
 	t.Helper()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
 	a, err := auth.New(issuer.Config())
@@ -1034,28 +1031,13 @@ func guardedServer(t *testing.T, stateless bool, engine policy.ZitadelCoazEvalua
 		"open":   policy.Create(policy.ZitadelPolicy{Public: true}),
 		"plain":  nil,
 		"secret": policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}}),
-		"both": joined(policy.Create(policy.ZitadelPolicy{Public: true}), policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
-			Action: "use", Resource: policy.ZitadelCoazResource{Type: "tool", ID: "both"},
-		}}})),
-		"onlist": policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
-			Action: "use", Resource: policy.ZitadelCoazResource{Type: "list", ID: "$params.arguments.listId"},
-		}}}),
 	} {
-		if engine == nil && meta[policy.CoazKey] != nil {
-			meta = maps.Clone(meta)
-			delete(meta, policy.CoazKey)
-		}
 		mcp.AddTool(server, &mcp.Tool{Name: name, Meta: meta, InputSchema: map[string]any{
 			"type": "object", "properties": map[string]any{"listId": map[string]any{"type": "string"}},
 		}}, tool)
 	}
 	read := func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{Text: "content"}}}, nil
-	}
-	if engine != nil {
-		server.AddResource(&mcp.Resource{Name: "s", URI: "file:///mapped", Meta: policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
-			Action: "read", Resource: policy.ZitadelCoazResource{Type: "doc", ID: "mapped"},
-		}}})}, read)
 	}
 	server.AddResource(&mcp.Resource{Name: "a", URI: "file:///docs/admin", Meta: policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}})}, read)
 	for _, address := range []string{"file:///docs/top secret", "file:///docs/caf\u00e9", "file:///docs/a%20b"} {
@@ -1073,9 +1055,6 @@ func guardedServer(t *testing.T, stateless bool, engine policy.ZitadelCoazEvalua
 		policy.WithResourceURL(identifier.ZitadelResourceURL(web.URL + "/mcp")),
 		policy.WithStreamableHTTPOptions(&mcp.StreamableHTTPOptions{Stateless: stateless, JSONResponse: true}),
 	}, opts...)
-	if engine != nil {
-		all = append(all, policy.WithDecider(engine))
-	}
 	endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server }, all...)
 	if err != nil {
 		t.Fatal(err)
@@ -1121,40 +1100,18 @@ func rpc(method, params string) string {
 
 func TestTheNamedEntryIsTheOneThatIsChecked(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, true, &recording{})
+	w := guarded(t, true)
 	for name, c := range map[string]struct {
 		token, body string
 		status      int
 	}{
 		"ref names a public tool": {"", rpc("tools/call", `{"name":"secret","ref":{"name":"open"}}`), 401},
 		"ref names a free tool":   {w.token("low"), rpc("tools/call", `{"name":"secret","ref":{"name":"plain"}}`), 403},
-		"argument in other case":  {w.token("low"), rpc("tools/call", `{"name":"onlist","arguments":{"ListId":"work"}}`), 400},
+		"argument in other case":  {w.token("low"), rpc("tools/call", `{"name":"plain","arguments":{"ListId":"work"}}`), 400},
 	} {
 		if res, out := w.send(t, c.token, c.body); res.StatusCode != c.status {
 			t.Error(name, res.StatusCode, out)
 		}
-	}
-}
-
-// batches counts the requests to the policy.
-type batches struct {
-	recording
-	sizes []int
-}
-
-func (b *batches) Evaluate(ctx context.Context, q []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
-	b.sizes = append(b.sizes, len(q))
-	return b.recording.Evaluate(ctx, q)
-}
-
-// Every message is a request of its own to the policy.
-func oneRequestForEachMessage(t *testing.T) {
-	t.Helper()
-	engine := &batches{}
-	w := guarded(t, true, engine)
-	w.send(t, w.token("low"), rpc("subscriptions/listen", `{"notifications":{"resourceSubscriptions":["note://a","note://b"]}}`))
-	if !slices.Equal(engine.sizes, []int{1, 1, 1}) {
-		t.Error(engine.sizes)
 	}
 }
 
@@ -1220,12 +1177,11 @@ func everyRule(t *testing.T) {
 func TestARoleRuleNeedsAnActiveTeam(t *testing.T) {
 	t.Parallel()
 	t.Run("every rule of an entry", everyRule)
-	t.Run("one request for each message", oneRequestForEachMessage)
 }
 
 func TestRefusesARoleRuleWhenTheCallerHasNoActiveTeam(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, true, nil)
+	w := guarded(t, true)
 	if res, out := w.send(t, w.token("low", testkit.WithRole("admin")), call("secret", "")); res.StatusCode != http.StatusForbidden {
 		t.Error(res.StatusCode, out)
 	}
@@ -1233,7 +1189,7 @@ func TestRefusesARoleRuleWhenTheCallerHasNoActiveTeam(t *testing.T) {
 
 func TestAppliesEveryRuleOfBothFormsOfAURI(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, true, nil)
+	w := guarded(t, true)
 	low := w.token("low")
 	for _, uri := range []string{"file:///docs/a/b", "file:///docs/my%20file", "note://AbC123", "file:///items/a"} {
 		if res, out := w.send(t, low, rpc("resources/read", `{"uri":"`+uri+`"}`)); !strings.Contains(out, "content") {
@@ -1250,7 +1206,7 @@ func TestAppliesEveryRuleOfBothFormsOfAURI(t *testing.T) {
 
 func TestRefusesAURIThatIsNotWrittenAsItIsServed(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, true, nil)
+	w := guarded(t, true)
 	low := w.token("low")
 	for _, uri := range []string{
 		"file:///docs/a/../secret", "file:///docs/%2e%2e/secret", "file:///docs/a%2Fb", "file:///docs/%61",
@@ -1265,7 +1221,7 @@ func TestRefusesAURIThatIsNotWrittenAsItIsServed(t *testing.T) {
 // A broader template must not serve what a policy of a single resource protects.
 func TestATemplateDoesNotBypassTheRuleOfAResource(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, true, nil)
+	w := guarded(t, true)
 	low, boss := w.token("low"), w.token("boss", testkit.WithTeam("acme"), testkit.WithRole("admin"))
 	read := func(token, uri string) int {
 		res, _ := w.send(t, token, rpc("resources/read", `{"uri":"`+uri+`"}`))
@@ -1285,24 +1241,9 @@ func TestATemplateDoesNotBypassTheRuleOfAResource(t *testing.T) {
 	}
 }
 
-// A mapping asks for a policy engine. Without one the entry is not served.
-func TestAMappingNeedsAPolicyEngine(t *testing.T) {
-	t.Parallel()
-	w := serveRules(t, map[string]mcp.Meta{"refund": policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
-		Action: "can_refund", Resource: policy.ZitadelCoazResource{Type: "invoice", ID: "1"},
-	}}}), "plain": nil})
-	token := w.issuer.Token(testkit.NewFakeUser("ada"), identifier.ZitadelResourceURL(w.api))
-	if res, out := w.send(t, token, call("refund", "")); res.StatusCode != http.StatusInternalServerError || strings.Contains(out, "caller=") {
-		t.Error(res.StatusCode, out)
-	}
-	if _, out := w.send(t, token, rpc("tools/list", `{}`)); strings.Contains(out, "refund") || !strings.Contains(out, "plain") {
-		t.Error(out)
-	}
-}
-
 func TestAnotherSiteIsRefused(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, true, nil, policy.WithAllowedOrigins("https://app.example.com"))
+	w := guarded(t, true, policy.WithAllowedOrigins("https://app.example.com"))
 	low := w.token("low")
 	list := rpc("tools/list", `{}`)
 	for origin, status := range map[string]int{
@@ -1344,7 +1285,7 @@ func TestAnotherSiteIsRefused(t *testing.T) {
 
 func TestTheChallengeNamesTheScopes(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, true, nil, policy.WithScopes("todos:read"))
+	w := guarded(t, true, policy.WithScopes("todos:read"))
 	for name, token := range map[string]string{"no token": "", "bad token": "x.y.z"} {
 		res, _ := w.send(t, token, call("plain", ""))
 		if challenge := res.Header.Get("WWW-Authenticate"); res.StatusCode != 401 || !strings.Contains(challenge, `scope="todos:read"`) {
@@ -1355,7 +1296,7 @@ func TestTheChallengeNamesTheScopes(t *testing.T) {
 
 func TestASessionBelongsToOneCaller(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, false, nil)
+	w := guarded(t, false)
 	alice, bob := w.token("alice"), w.token("bob")
 	open := func(token string) map[string]string {
 		res, out := w.send(t, token, initialize)
@@ -1404,7 +1345,7 @@ func TestASessionBelongsToOneCaller(t *testing.T) {
 
 func TestASessionBelongsToOneClientOfItsUser(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, false, nil)
+	w := guarded(t, false)
 	token := func(client, id string) string {
 		now := float64(time.Now().Unix())
 		return w.issuer.Sign("at+jwt", jose.ZitadelClaims{
@@ -1435,7 +1376,7 @@ func TestASessionBelongsToOneClientOfItsUser(t *testing.T) {
 
 func TestSessionsWithoutATokenAreBounded(t *testing.T) {
 	t.Parallel()
-	w, server := guardedServer(t, false, nil)
+	w, server := guardedServer(t, false)
 	open := func() string {
 		t.Helper()
 		res, out := w.send(t, "", initialize)
@@ -1488,8 +1429,7 @@ type endpointVectors struct {
 	}
 	Policy struct {
 		Entries map[string]struct {
-			Rule   map[string]any
-			Mapped bool
+			Rule map[string]any
 		}
 	}
 	URIs struct {
@@ -1592,13 +1532,11 @@ func loadEndpointVectors(t *testing.T) endpointVectors {
 		},
 		Policy: struct {
 			Entries map[string]struct {
-				Rule   map[string]any
-				Mapped bool
+				Rule map[string]any
 			}
 		}{
 			Entries: map[string]struct {
-				Rule   map[string]any
-				Mapped bool
+				Rule map[string]any
 			}{
 				"open": {
 					Rule: map[string]any{
@@ -1606,21 +1544,6 @@ func loadEndpointVectors(t *testing.T) endpointVectors {
 					},
 				},
 				"plain": {},
-				"mapped": {
-					Mapped: true,
-				},
-				"public_mapped": {
-					Rule: map[string]any{
-						"public": true,
-					},
-					Mapped: true,
-				},
-				"mapped_shown": {
-					Rule: map[string]any{
-						"visibleToEveryone": true,
-					},
-					Mapped: true,
-				},
 				"admin": {
 					Rule: map[string]any{
 						"roles": []any{
@@ -1793,7 +1716,7 @@ func TestSharedSessionVectors(t *testing.T) {
 		},
 	} {
 		t.Run(c.Name, func(t *testing.T) {
-			w := guarded(t, false, nil)
+			w := guarded(t, false)
 			tokens := v.tokens(w)
 			res, out := w.send(t, token(t, tokens, c.Opener), initialize)
 			id := res.Header.Get("Mcp-Session-Id")
@@ -2094,11 +2017,9 @@ func TestAClientThatLogsInAfterConnectingKeepsItsSession(t *testing.T) {
 func TestSharedNoAnonymousListingVectors(t *testing.T) {
 	t.Parallel()
 	want := loadEndpointVectors(t).NoAnonymousListing
-	for _, engine := range []policy.ZitadelCoazEvaluator{nil, &recording{}} {
-		w := guarded(t, true, engine, policy.WithAnonymousListing(false))
-		if res, out := w.send(t, "", rpc(want.Method, `{}`)); res.StatusCode != want.Status {
-			t.Error(engine != nil, res.StatusCode, out)
-		}
+	w := guarded(t, true, policy.WithAnonymousListing(false))
+	if res, out := w.send(t, "", rpc(want.Method, `{}`)); res.StatusCode != want.Status {
+		t.Error(res.StatusCode, out)
 	}
 }
 
@@ -2134,7 +2055,7 @@ func TestACallerWithoutATokenReadsAndEndsItsSession(t *testing.T) {
 		},
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
-			w := guarded(t, false, nil)
+			w := guarded(t, false)
 			tokens := v.tokens(w)
 			res, out := w.send(t, token(t, tokens, c.Opener), initialize)
 			id := res.Header.Get("Mcp-Session-Id")
@@ -2167,7 +2088,7 @@ func TestACallerWithoutATokenReadsAndEndsItsSession(t *testing.T) {
 
 func TestAClaimedSessionClosesItsAnonymousStream(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, false, nil)
+	w := guarded(t, false)
 	res, out := w.send(t, "", initialize)
 	id := res.Header.Get("Mcp-Session-Id")
 	if id == "" {
@@ -2392,35 +2313,5 @@ func TestADPoPRuleNeedsAChecker(t *testing.T) {
 	}
 	if status, says := g.call(t, "Bearer", g.bearer, "proof"); status != 500 {
 		t.Fatal(status, says)
-	}
-}
-
-// stubDecider answers no question. Only the configuration is tested.
-type stubDecider struct{}
-
-func (stubDecider) Evaluate(context.Context, []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
-	return nil, nil
-}
-
-func TestDecisionOptions(t *testing.T) {
-	t.Parallel()
-	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
-	a, err := auth.New(issuer.Config())
-	if err != nil {
-		t.Fatal(err)
-	}
-	factory := func(*http.Request) *mcp.Server { return nil }
-	address := policy.WithResourceURL("https://mcp.example.com/mcp")
-	if _, err := policy.MCP(a, factory, address, policy.WithDecider(stubDecider{}), policy.WithAuthZen("https://pdp.example.com")); !errors.Is(err, failure.CodeConfigInvalid) {
-		t.Error("both a decider and an AuthZEN address", err)
-	}
-	if _, err := policy.MCP(a, factory, address, policy.WithAuthZen("")); !errors.Is(err, failure.CodeConfigInvalid) {
-		t.Error("an empty AuthZEN address", err)
-	}
-	if _, err := policy.MCP(a, factory, address, policy.WithAuthZen("https://pdp.example.com")); err != nil {
-		t.Error("an AuthZEN address alone", err)
-	}
-	if _, err := policy.Serve(a, factory, address, policy.WithDecider(stubDecider{})); err != nil {
-		t.Error("a decider alone", err)
 	}
 }

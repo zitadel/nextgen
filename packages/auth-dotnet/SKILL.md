@@ -54,7 +54,7 @@ A hosted session runs the ZITADEL web components on your own page and needs no O
 
 ## Permissions
 
-`auth.CanAsync` answers `true` or `false` from the roles and scopes of the token. For questions about actions, add a decider such as `ZitadelAuthZenDecider`. More: [permission](docs/permission.md).
+`auth.CanAsync` answers `true` or `false` from the roles and scopes of the token. For questions about actions, add your own `IZitadelDecider`. More: [permission](docs/permission.md).
 
 ## Errors
 

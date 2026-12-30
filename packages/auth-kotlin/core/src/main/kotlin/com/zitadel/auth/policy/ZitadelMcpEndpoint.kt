@@ -2,11 +2,6 @@ package com.zitadel.auth.policy
 
 import com.zitadel.auth.auth.ZitadelAuth
 import com.zitadel.auth.authorize.ZitadelAssurance
-import com.zitadel.auth.authzen.ZitadelAuthZenDecider
-import com.zitadel.auth.authzen.ZitadelCelSubset
-import com.zitadel.auth.authzen.ZitadelCoazEvaluator
-import com.zitadel.auth.authzen.ZitadelEvaluation
-import com.zitadel.auth.authzen.ZitadelExpressionEvaluator
 import com.zitadel.auth.credential.ZitadelAccessToken
 import com.zitadel.auth.dialect.ZitadelExpectation
 import com.zitadel.auth.dialect.ZitadelPrincipal
@@ -39,7 +34,6 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import java.util.function.Supplier
 
 /**
  * Protects an MCP server over HTTP. It verifies the token, applies the rules of each tool, prompt
@@ -186,9 +180,6 @@ class ZitadelMcpEndpoint(
         internal var rulesPerRequest: Boolean = false
         internal var mfaAcrValues: List<String>? = null
         internal var proofs: List<ZitadelProofChecker>? = null
-        internal var decider: ZitadelCoazEvaluator? = null
-        internal var authzen: String? = null
-        internal var expressionEvaluator: ZitadelExpressionEvaluator? = null
         internal val resourceTemplates: MutableList<(String) -> (String) -> Boolean> =
             mutableListOf()
 
@@ -282,24 +273,6 @@ class ZitadelMcpEndpoint(
             return this
         }
 
-        /** Sets the decision point of the COAZ mappings. */
-        fun decider(v: ZitadelCoazEvaluator): Options {
-            decider = v
-            return this
-        }
-
-        /** Sets the endpoint of an AuthZEN decision point, which is used instead of a decider. */
-        fun authzen(v: String): Options {
-            authzen = v
-            return this
-        }
-
-        /** Sets the reader of the mapping expressions. Without one, the CEL subset reads them. */
-        fun expressionEvaluator(v: ZitadelExpressionEvaluator): Options {
-            expressionEvaluator = v
-            return this
-        }
-
         /**
          * Adds the matcher the server routes a resource template with. An address that it, or the
          * built-in matcher, takes is under the rules of the template.
@@ -332,7 +305,6 @@ class ZitadelMcpEndpoint(
     private val origins: Set<String>
     private val callers: List<ZitadelPrincipalKind>
     private val proofs: List<ZitadelProofChecker>
-    private val decider: ZitadelCoazEvaluator?
     private val questions: UrlQuestions
 
     init {
@@ -386,31 +358,10 @@ class ZitadelMcpEndpoint(
         ) {
             Warnings.warn(ZitadelAuthException.config("audiences"))
         }
-        var coaz = options.decider
-        val authzenEndpoint = options.authzen
-        if (authzenEndpoint != null) {
-            if (options.decider != null) {
-                throw ZitadelAuthException.config("decider")
-            }
-            if (authzenEndpoint.isEmpty()) {
-                throw ZitadelAuthException.config("authzen")
-            }
-            coaz =
-                ZitadelAuthZenDecider(
-                    ZitadelAuthZenDecider.Source(
-                        auth.config().issuer.value,
-                        auth.services().http,
-                        auth.services().timeout,
-                        Supplier { auth.serviceTokenSource()() },
-                    ),
-                    ZitadelAuthZenDecider.Options(authzenEndpoint, null, null, null, null),
-                )
-        }
         resource = url
         metadataUrl = metadata
         bodyLimit = limit
         origins = allowed
-        this.decider = coaz
         val given =
             options.hosts
                 ?: listOf(Urls.host(url) ?: throw ZitadelAuthException.config("resourceUrl"))
@@ -682,8 +633,8 @@ class ZitadelMcpEndpoint(
             if (parsed is List<*>) {
                 return ZitadelHttpResponse.of(400)
             }
-            var message: Map<String, Any?> = Coaz.objectOf(parsed)
-            val params = Coaz.objectOf(message["params"])
+            var message: Map<String, Any?> = Json.map(parsed)
+            val params = Json.map(message["params"])
             val methodName = message["method"]
             if (methodName is String) {
                 span.get()?.put(ZitadelAttributes.MCP_METHOD, methodName)
@@ -705,25 +656,14 @@ class ZitadelMcpEndpoint(
                 context = contextOf(session, version)
             }
             val targets = subscribed(message) ?: return ZitadelHttpResponse.of(400)
-            val decisions = ArrayList<Decision>()
             for (target in targets) {
-                val mappings = ArrayList<Any?>()
-                val refused = check(target, principal, token, mappings, context, scheme)
+                val refused = check(target, principal, token, context, scheme)
                 if (refused != null) {
                     return if (refused.status == 503 && stranger != null) stranger else refused
                 }
-                asServed(target).forEach { served -> decisions.add(Decision(served, mappings)) }
             }
             if (stranger != null) {
                 return stranger
-            }
-            for (decision in decisions) {
-                val refused =
-                    if (principal == null) null
-                    else decide(principal, decision.message, decision.mappings)
-                if (refused != null) {
-                    return refused
-                }
             }
         } else if (
             principal == null && !(listingAnonymously && request.method in setOf("GET", "DELETE"))
@@ -758,7 +698,7 @@ class ZitadelMcpEndpoint(
         if (request.method == "GET" && answer.ok()) {
             events[0] = openStream(token, context, principal, session)
         }
-        val message = Coaz.objectOf(parsed)
+        val message = Json.map(parsed)
         val listing = Message.LISTINGS[message["method"].toString()]
         return filter(token, context).filtered(answer, listing, principal, message["id"])
     }
@@ -806,8 +746,6 @@ class ZitadelMcpEndpoint(
     private fun filter(token: String?, context: Map<String, String>?): ListFilter =
         ListFilter(
             object : ListFilter.Source {
-                override fun coaz(): ZitadelCoazEvaluator? = decider
-
                 override fun visibleToEveryone(): Boolean = options.visibleToEveryone
 
                 override fun changed() {
@@ -827,12 +765,6 @@ class ZitadelMcpEndpoint(
                     principal: ZitadelPrincipal?,
                     list: String,
                 ): Boolean = this@ZitadelMcpEndpoint.mayCall(meta, principal, list)
-
-                override fun questions(
-                    principal: ZitadelPrincipal?,
-                    message: Map<String, Any?>,
-                    mappings: List<Any?>,
-                ): List<ZitadelEvaluation>? = principal?.let { questionsOf(it, message, mappings) }
             },
         )
 
@@ -950,31 +882,8 @@ class ZitadelMcpEndpoint(
         }
     }
 
-    private fun questionsOf(
-        principal: ZitadelPrincipal,
-        message: Map<String, Any?>,
-        mappings: List<Any?>,
-    ): List<ZitadelEvaluation>? {
-        val audiences = ArrayList<String>(listOf(options.resourceUrl.value))
-        options.audiences?.forEach { audiences.add(it.value) }
-        return Coaz.of(
-            principal,
-            message,
-            mappings,
-            audiences,
-            options.expressionEvaluator ?: ZitadelCelSubset(),
-        )
-    }
-
     private fun mayCall(meta: Any?, principal: ZitadelPrincipal?, list: String): Boolean {
         val map = Json.map(meta)
-        val mapped = map.containsKey(ZitadelPolicy.COAZ_KEY)
-        if (mapped && decider == null) {
-            Warnings.warn(ZitadelAuthException.config("decider"))
-        }
-        if (mapped && (decider == null || principal == null)) {
-            return false
-        }
         val access: ZitadelPolicy =
             try {
                 if (map.containsKey(ZitadelPolicy.ACCESS_KEY)) {
@@ -1131,12 +1040,11 @@ class ZitadelMcpEndpoint(
         message: Map<String, Any?>,
         principal: ZitadelPrincipal?,
         token: String?,
-        mappings: MutableList<Any?>,
         context: Map<String, String>?,
         scheme: String,
     ): ZitadelHttpResponse? {
         val method = message["method"] as? String
-        val params = Coaz.objectOf(message["params"])
+        val params = Json.map(message["params"])
         val named = if (method == null) null else entryOf(method, params)
         val listingAnonymously = options.anonymousListing != false
         if (named == null) {
@@ -1152,16 +1060,12 @@ class ZitadelMcpEndpoint(
                 method != null &&
                     listingAnonymously &&
                     (method in Message.OPEN || method.startsWith("notifications/"))
-            val decided =
-                decider != null &&
-                    Coaz.needsDecision(method) &&
-                    !Message.LISTINGS.containsKey(method.toString())
-            return if (open && !decided) null else refuse(401, ZitadelErrorCode.LOGIN_REQUIRED)
+            return if (open) null else refuse(401, ZitadelErrorCode.LOGIN_REQUIRED)
         }
         val list = named[0]
         val name: Any? =
             if (named[1].startsWith("ref.")) {
-                Coaz.objectOf(params["ref"])[named[1].substring(4)]
+                Json.map(params["ref"])[named[1].substring(4)]
             } else {
                 params[named[1]]
             }
@@ -1207,14 +1111,6 @@ class ZitadelMcpEndpoint(
             }
             for (entry in matches) {
                 val meta = Json.map(entry.meta)
-                val mapping = meta[ZitadelPolicy.COAZ_KEY]
-                if (meta.containsKey(ZitadelPolicy.COAZ_KEY)) {
-                    if (decider == null) {
-                        throw ZitadelAuthException.config("decider")
-                    }
-                    Coaz.questions(mapping)
-                    mappings.add(mapping)
-                }
                 val access: ZitadelPolicy =
                     if (meta.containsKey(ZitadelPolicy.ACCESS_KEY)) {
                         ZitadelPolicy.parse(meta[ZitadelPolicy.ACCESS_KEY])
@@ -1225,9 +1121,6 @@ class ZitadelMcpEndpoint(
                 val argument = access.team?.argument
                 if (argument != null) {
                     names.add(argument)
-                }
-                if (mapping != null) {
-                    names.addAll(mapped(mapping))
                 }
                 entries.add(access)
             }
@@ -1247,7 +1140,7 @@ class ZitadelMcpEndpoint(
         val unprovable = entries.any { a ->
             (a.proof == ZitadelProof.DPOP && dpop == null) || (a.isPublic == true && !bearer)
         }
-        if (principal == null && (mappings.isNotEmpty() || unprovable)) {
+        if (principal == null && unprovable) {
             val bound = entries.any { a -> a.proof == ZitadelProof.DPOP }
             return refuse(401, ZitadelErrorCode.LOGIN_REQUIRED, null, null, scheme, bound)
         }
@@ -1255,7 +1148,7 @@ class ZitadelMcpEndpoint(
             Warnings.warn(ZitadelAuthException.config("access"))
             return refuse(500, ZitadelErrorCode.CONFIG_INVALID)
         }
-        val arguments = Coaz.objectOf(params["arguments"])
+        val arguments = Json.map(params["arguments"])
         for (access in entries) {
             val refused = apply(access, principal, arguments, list, scheme)
             if (refused != null) {
@@ -1272,39 +1165,6 @@ class ZitadelMcpEndpoint(
         list: String,
         forms: List<String>,
     ): List<ListFilter.Entry> = rules.of(list).filter { e -> forms.any { e.match(it) } }
-
-    private fun decide(
-        principal: ZitadelPrincipal,
-        message: Map<String, Any?>,
-        mappings: List<Any?>,
-    ): ZitadelHttpResponse? {
-        val decider = decider ?: return null
-        if (!Coaz.needsDecision(message["method"])) {
-            return null
-        }
-        val id = message["id"]
-        return try {
-            val asked =
-                questionsOf(principal, message, mappings) ?: return ListFilter.error(id, -32001)
-            if (asked.any { it.resource.id.isEmpty() }) {
-                return ListFilter.error(id, -32602)
-            }
-            val answers = decider.evaluate(asked)
-            if (answers.size != asked.size) {
-                return ListFilter.error(id, -32603)
-            }
-            if (answers.all { it.allowed }) null else ListFilter.error(id, -32001)
-        } catch (e: ZitadelAuthException) {
-            Warnings.warn(e)
-            ListFilter.error(
-                id,
-                if (e.code() == ZitadelErrorCode.CONFIG_INVALID) -32602 else -32603,
-            )
-        } catch (e: RuntimeException) {
-            Warnings.warn(e)
-            ListFilter.error(id, -32603)
-        }
-    }
 
     private fun apply(
         access: ZitadelPolicy,
@@ -1636,18 +1496,8 @@ class ZitadelMcpEndpoint(
         return out
     }
 
-    private fun mapped(mapping: Any?): List<String> {
-        val out = ArrayList<String>()
-        for (path in MAPPED_PATHS.findAll(Json.write(mapping))) {
-            for (name in MAPPED_NAMES.findAll(path.groupValues[1])) {
-                out.add(name.value)
-            }
-        }
-        return out
-    }
-
     private fun entryOf(method: String, params: Map<String, Any?>): Array<String>? {
-        val ref = Coaz.objectOf(params["ref"])
+        val ref = Json.map(params["ref"])
         return when (method) {
             "tools/call" -> arrayOf("tools", "name")
             "prompts/get" -> arrayOf("prompts", "name")
@@ -1663,9 +1513,6 @@ class ZitadelMcpEndpoint(
             else -> null
         }
     }
-
-    /** One message that is answered by the server, with the rules that it must meet. */
-    private class Decision(val message: Map<String, Any?>, val mappings: List<Any?>)
 
     companion object {
         /**
@@ -1686,17 +1533,12 @@ class ZitadelMcpEndpoint(
 
         private val PARAMETER_HEADER = Regex("""(?i)mcp-param-[!#$%&'*+.^_`|~0-9a-z-]+""")
         private val ORIGIN_SHAPE = Regex("""(?i)[a-z][a-z0-9+.-]*://[^/?#@\\]+""")
-        private val MAPPED_PATHS =
-            Regex(
-                """arguments((?:\??\.\??[A-Za-z_]\w*|\[\s*\\?["'][^"'\\]*\\?["']\s*\])+)""",
-            )
-        private val MAPPED_NAMES = Regex("""[A-Za-z_]\w*""")
 
         private fun subscribed(message: Map<String, Any?>): List<Map<String, Any?>>? {
             if (message["method"] != "subscriptions/listen") {
                 return listOf(message)
             }
-            val notifications = Coaz.objectOf(message["params"])["notifications"]
+            val notifications = Json.map(message["params"])["notifications"]
             if (notifications != null && notifications !is Map<*, *>) {
                 return null
             }
@@ -1719,25 +1561,6 @@ class ZitadelMcpEndpoint(
                 )
             }
             return out
-        }
-
-        private fun asServed(message: Map<String, Any?>): List<Map<String, Any?>> {
-            val params = Coaz.objectOf(message["params"])
-            val uri = params["uri"] as? String
-            val normal = if (uri == null) null else Urls.href(uri)
-            if (normal == null || normal == params["uri"]) {
-                return listOf(message)
-            }
-            val copy = LinkedHashMap<String, Any?>(params)
-            copy["uri"] = normal
-            val served = LinkedHashMap<String, Any?>(message)
-            served["params"] = copy
-            return when (message["method"].toString()) {
-                "resources/read" -> listOf(served)
-                "resources/subscribe",
-                "resources/unsubscribe" -> listOf(message, served)
-                else -> listOf(message)
-            }
         }
 
         private fun String.strip(): String = trim { Character.isWhitespace(it) }

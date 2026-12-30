@@ -1,6 +1,4 @@
 export {
-  arg,
-  coaz,
   create,
   parsePolicy,
   roles,
@@ -11,12 +9,6 @@ export {
   type ZitadelProof,
   type ZitadelTeamRule,
 } from "./policy.ts";
-export type { ZitadelCoazMapping } from "./coaz.ts";
-export type {
-  ZitadelCoazEvaluation,
-  ZitadelCoazEvaluator,
-  ZitadelCoazResource,
-} from "../authzen/authzen.ts";
 export {
   caller,
   mcp,

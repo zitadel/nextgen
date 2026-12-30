@@ -24,19 +24,17 @@ internal object Message {
         )
 
     /**
-     * The field of the result, the list of the rules, the key of an item, and the method that uses
-     * an item.
+     * The field of the result, the list of the rules, and the key of an item.
      */
-    data class Listing(val field: String, val list: String, val key: String, val method: String)
+    data class Listing(val field: String, val list: String, val key: String)
 
     /** The list answers that are filtered, by the method that asks for them. */
     val LISTINGS: Map<String, Listing> =
         mapOf(
-            "tools/list" to Listing("tools", "tools", "name", "tools/call"),
-            "prompts/list" to Listing("prompts", "prompts", "name", "prompts/get"),
-            "resources/list" to Listing("resources", "resources", "uri", "resources/read"),
-            "resources/templates/list" to
-                Listing("resourceTemplates", "resources", "uriTemplate", ""),
+            "tools/list" to Listing("tools", "tools", "name"),
+            "prompts/list" to Listing("prompts", "prompts", "name"),
+            "resources/list" to Listing("resources", "resources", "uri"),
+            "resources/templates/list" to Listing("resourceTemplates", "resources", "uriTemplate"),
         )
 
     private val PROTOCOL: List<String> =

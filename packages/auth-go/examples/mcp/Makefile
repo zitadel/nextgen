@@ -1,13 +1,4 @@
-.PHONY: demo serve check
+.PHONY: serve
 
-# The guided demo.
-demo:
-	@./demo/run.sh go demo
-
-# Only the servers, for your own MCP client.
 serve:
-	@./demo/run.sh go serve
-
-# The automatic run of the same story.
-check:
-	@./demo/run.sh go check
+	@set -a; . ./.env; set +a; go run .

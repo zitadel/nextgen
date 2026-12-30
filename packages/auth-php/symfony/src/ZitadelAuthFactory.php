@@ -11,7 +11,6 @@ use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Zitadel\Auth\Authorize\ZitadelAuthorizeStepInterface;
-use Zitadel\Auth\Authzen\ZitadelIdEncoding;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Credential\ZitadelSealer;
@@ -34,7 +33,6 @@ use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\Session\ZitadelStoredSession;
 use Zitadel\Auth\Session\ZitadelUserSessionSourceInterface;
 use Zitadel\Auth\Session\ZitadelUserSessionStoreInterface;
-use Zitadel\Auth\Symfony\Port\ZitadelLazyDecider;
 use Zitadel\Auth\Webhook\ZitadelWebhookVerifier;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
@@ -209,12 +207,6 @@ final class ZitadelAuthFactory
         }
 
         return new ZitadelWebhookVerifier(new ZitadelSecret($signingKey), $auth->services->clock, $replay, $tolerance, $decrypter, $decrypter === null ? null : $auth->keys);
-    }
-
-    /** @param \Closure(): ZitadelAuth $auth */
-    public static function authZen(\Closure $auth, ?string $endpoint, string $encoding): ZitadelDeciderInterface
-    {
-        return new ZitadelLazyDecider($auth, $endpoint === '' ? null : $endpoint, ZitadelIdEncoding::from($encoding));
     }
 
     /** @param array<array-key, mixed> $settings */

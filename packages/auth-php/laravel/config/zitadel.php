@@ -56,12 +56,6 @@ return [
         // Lists every entry to every caller who can list. It allows no call.
         'visible_to_everyone' => false,
     ],
-    // An AuthZEN decision point. Set `endpoint` to '' to find it through the issuer.
-    'authzen' => [
-        'endpoint' => null,
-        // `none` or `openfga`.
-        'id_encoding' => 'none',
-    ],
     // Named step ups for `zitadel.step_up:<name>`: `['payment' => ['mfa' => true, 'max_age' => 300]]`.
     'assurances' => [],
     // Protected APIs: `['orders' => ['url' => 'https://api.example.com', 'scopes' => ['orders:read']]]`.

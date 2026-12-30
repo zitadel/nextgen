@@ -314,13 +314,6 @@ final class ZitadelServiceProviderTest extends TestCase
         self::assertSame('https://api.example.com/.well-known/oauth-protected-resource/orders', $resource->metadataUrl);
     }
 
-    public function testAsksAnAuthZenServerWhenOneIsNamed(): void
-    {
-        $this->settings(['authzen' => ['endpoint' => 'https://pdp.example.com']]);
-
-        self::assertNotNull(app(ZitadelAuth::class)->options->decider);
-    }
-
     public function testRunsTheTaggedLoginHooksAndSteps(): void
     {
         $this->settings();

@@ -1,13 +1,6 @@
-.PHONY: demo serve check
+.PHONY: serve
 
-# The guided demo.
-demo:
-	@./demo/run.sh demo
-
-# Only the servers, for your own MCP client.
+# Starts the to-do server on http://localhost:3002/mcp with the values of .env.
 serve:
-	@./demo/run.sh serve
-
-# The automatic run of the same story.
-check:
-	@./demo/run.sh check
+	@composer install --quiet --no-interaction
+	@set -a; . ./.env; set +a; php -S localhost:3002 -t public public/index.php

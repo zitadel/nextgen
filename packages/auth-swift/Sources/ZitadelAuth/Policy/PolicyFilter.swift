@@ -43,15 +43,12 @@ struct Asked: Sendable {
 
 protocol ListSource: Sendable {
     func warn(_ error: any Error)
-    var evaluator: (any ZitadelCoazEvaluator)? { get }
     var visibleToEveryone: Bool { get }
     func changed() async
     func load(_ listAs: ZitadelMcpAuthInfo?, _ context: McpContext?) async throws -> McpRules
     func call(_ method: String, _ params: ZitadelJSONObject, _ listAs: ZitadelMcpAuthInfo?, _ context: McpContext?)
         async throws -> ZitadelJSONObject
     func mayCall(_ meta: ZitadelJSON, _ principal: ZitadelPrincipal?, _ list: ZitadelListKind) -> Bool
-    func questions(_ principal: ZitadelPrincipal, _ message: ZitadelJSON, _ mappings: [ZitadelJSON]) throws
-        -> [ZitadelEvaluation]?
 }
 
 struct ListFilter {
@@ -68,7 +65,7 @@ struct ListFilter {
             return out
         }
         if type != "application/json" {
-            return asked.listing == nil ? response : coazError(asked.id, -32603)
+            return asked.listing == nil ? response : mcpError(asked.id)
         }
         let text = response.text
         out.body = Data((await message(text, asked, unreadable: text) ?? text).utf8)
@@ -145,7 +142,7 @@ struct ListFilter {
                     let metas =
                         rules.map { $0[listing.list].filter { $0.match(name) }.map(\.meta) }
                         ?? [item["_meta"] ?? .null]
-                    if try await shows(metas, name, listing, asked) { kept.append(item) }
+                    if shows(metas, listing, asked.principal) { kept.append(item) }
                 }
                 out[listing.field] = .array(kept)
             }
@@ -153,21 +150,18 @@ struct ListFilter {
             return ZitadelJSON.object(message).text()
         } catch {
             endpoint.warn(error)
-            return coazError(id, -32603).text
+            return mcpError(id).text
         }
     }
 
-    private func shows(_ metas: [ZitadelJSON], _ name: String, _ listing: Listing, _ asked: Asked) async throws -> Bool
-    {
+    private func shows(_ metas: [ZitadelJSON], _ listing: Listing, _ principal: ZitadelPrincipal?) -> Bool {
         if isForEveryone(metas) { return true }
-        let principal = asked.principal
         guard !metas.isEmpty,
             metas.allSatisfy({
                 endpoint.mayCall($0, principal, listing.list) || isUnguarded($0, principal)
             })
         else { return false }
-        guard let principal, let method = listing.call else { return true }
-        return try await allows(principal, method, name, metas)
+        return true
     }
 
     private func rest(_ method: String, _ asked: Asked, _ field: String, _ first: ZitadelJSON?) async throws
@@ -188,29 +182,8 @@ struct ListFilter {
         return items
     }
 
-    private func allows(_ principal: ZitadelPrincipal, _ method: String, _ name: String, _ metas: [ZitadelJSON])
-        async throws -> Bool
-    {
-        let mappings = metas.compactMap { $0[zitadelCoazKey] }
-        guard let evaluator = endpoint.evaluator,
-            !ZitadelJSON.array(mappings).text().contains("params.arguments")
-        else { return true }
-        let questions: [ZitadelEvaluation]?
-        do {
-            let key = method == "resources/read" ? "uri" : "name"
-            let message: ZitadelJSON = ["method": .string(method), "params": .object(.init([(key, .string(name))]))]
-            questions = try endpoint.questions(principal, message, mappings)
-        } catch let error as ZitadelAuthError where error.code == .configInvalid {
-            return false
-        }
-        guard let questions else { return false }
-        let answers = try await evaluator.evaluate(questions)
-        return answers.count == questions.count && answers.allSatisfy(\.allowed)
-    }
-
     private func isForEveryone(_ metas: [ZitadelJSON]) -> Bool {
         let everyone = endpoint.visibleToEveryone
-        if endpoint.evaluator == nil, metas.contains(where: { $0[zitadelCoazKey] != nil }) { return false }
         do {
             let rules = try metas.compactMap { $0[zitadelAccessKey] }.map(parseZitadelPolicy)
             return rules.isEmpty ? everyone : rules.allSatisfy { $0.visibleToEveryone ?? everyone }
@@ -220,6 +193,16 @@ struct ListFilter {
     }
 
     private func isUnguarded(_ meta: ZitadelJSON, _ principal: ZitadelPrincipal?) -> Bool {
-        principal == nil && meta[zitadelCoazKey] == nil && meta[zitadelAccessKey] == nil
+        principal == nil && meta[zitadelAccessKey] == nil
+    }
+
+    private func mcpError(_ id: ZitadelJSON?) -> ZitadelHttpResponse {
+        let body: ZitadelJSON = [
+            "jsonrpc": "2.0", "id": id ?? .null,
+            "error": ["code": ZitadelJSON(-32603), "message": "permission_missing"],
+        ]
+        var headers = ZitadelHeaders()
+        headers.set("content-type", "application/json")
+        return ZitadelHttpResponse(status: 200, headers: headers, body: Data(body.text().utf8))
     }
 }

@@ -13,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,22 +52,18 @@ class FilterTest {
             ":true}]";
 
     private static final String POLICY_ENTRIES =
-            "{\"open\":{\"rule\":{\"public\":true}},\"plain\":{},\"mapped\":{\"mapped\":true},\"public_mapped\":{" +
-            "\"rule\":{\"public\":true},\"mapped\":true},\"mapped_shown\":{\"rule\":{\"visibleToEveryone\":true}," +
-            "\"mapped\":true},\"admin\":{\"rule\":{\"roles\":[\"admin\"]}},\"admin_shown\":{\"rule\":{\"roles\":[" +
-            "\"admin\"],\"visibleToEveryone\":true}},\"plain_hidden\":{\"rule\":{\"visibleToEveryone\":false}}}";
+            "{\"open\":{\"rule\":{\"public\":true}},\"plain\":{},\"admin\":{\"rule\":{\"roles\":[\"admin\"]}}," +
+            "\"admin_shown\":{\"rule\":{\"roles\":[\"admin\"],\"visibleToEveryone\":true}}," +
+            "\"plain_hidden\":{\"rule\":{\"visibleToEveryone\":false}}}";
 
     private static final String POLICY_ANONYMOUS_LISTS =
-            "[{\"visibleToEveryone\":false,\"names\":[\"admin_shown\",\"mapped_shown\",\"open\",\"plain\"]},{\"vi" +
-            "sibleToEveryone\":true,\"names\":[\"admin\",\"admin_shown\",\"mapped\",\"mapped_shown\",\"open\",\"p" +
-            "lain\",\"public_mapped\"]}]";
+            "[{\"visibleToEveryone\":false,\"names\":[\"admin_shown\",\"open\",\"plain\"]},{\"visibleToEveryone\":true," +
+            "\"names\":[\"admin\",\"admin_shown\",\"open\",\"plain\"]}]";
 
     private static final String POLICY_ANONYMOUS_CALLS =
-            "[{\"name\":\"plain\",\"status\":401},{\"name\":\"mapped\",\"status\":401},{\"name\":\"public_mapped" +
-            "\",\"status\":401},{\"name\":\"mapped_shown\",\"status\":401},{\"name\":\"open\",\"status\":200}]";
+            "[{\"name\":\"plain\",\"status\":401},{\"name\":\"open\",\"status\":200}]";
 
     private static final Map<String, Object> CLAIMS = Map.of();
-    private static final Map<String, Object> MAPPING = mapping("can_use", "thing", "one");
 
     private static Map<String, Object> admin() {
         Map<String, Object> claims = new LinkedHashMap<>(TEAM);
@@ -100,12 +95,9 @@ class FilterTest {
             entries.forEach((name, value) -> {
                 var entry = Json.map(value);
                 Map<String, Object> meta = new LinkedHashMap<>();
-                var rule = entry.containsKey("rule") || entry.containsKey("mapped") ? entry.get("rule") : value;
+                var rule = entry.containsKey("rule") ? entry.get("rule") : value;
                 if (rule != null && !(rule instanceof Map<?, ?> map && map.isEmpty())) {
                     meta.put(ZitadelPolicy.ACCESS_KEY, rule);
-                }
-                if (Boolean.TRUE.equals(entry.get("mapped"))) {
-                    meta.putAll(MAPPING);
                 }
                 server.tool(name, meta);
             });
@@ -174,7 +166,7 @@ class FilterTest {
         }
 
         private ZitadelMcpEndpoint hard(ZitadelMcpEndpoint.Options options) {
-            return mcp.endpoint(CoazTest.hard(), options);
+            return mcp.endpoint(McpFixture.hard(), options);
         }
 
         private static Server visible() {
@@ -193,7 +185,7 @@ class FilterTest {
 
         @Test
         void leavesAnEntryWithABrokenRuleOutOfItsList() {
-            var server = CoazTest.hard().tool("broken",
+            var server = McpFixture.hard().tool("broken",
                     Collections.singletonMap(ZitadelPolicy.ACCESS_KEY, null));
             var response = send(mcp.endpoint(server, options()), "tools/list", Map.of(), CLAIMS);
             assertEquals(List.of("plain", "pub", "scoped"), names(response, "name"));
@@ -258,13 +250,6 @@ class FilterTest {
                 builder.visibleToEveryone(everyone);
             }
             return builder.meta();
-        }
-
-        @Test
-        void hidesAnEntryWithAMappingThatNoDecisionPointCanCheck() {
-            var response = send(hard(options().visibleToEveryone(true)), "tools/list", Map.of(), null);
-            var listed = names(response, "name");
-            assertFalse(listed.contains("mapped") || listed.contains("pubmapped"), listed.toString());
         }
 
         @ParameterizedTest
@@ -358,35 +343,6 @@ class FilterTest {
                             .withHeader("content-type", type) : todos.handle(request, principal);
             var response = send(mcp.endpoint(answering, options()), "tools/list", Map.of(), CLAIMS);
             assertFalse(response.text().contains("secret"), response.text());
-            assertTrue(response.text().contains("-32603"), response.text());
-        }
-    }
-
-    @Nested
-    class ThePolicyFiltersLists {
-        @Test
-        void listsOnlyWhatTheDecisionPointAllowsAndAsksNothingAboutArguments() {
-            var mcp = new McpFixture();
-            var policy = new Decisions(question -> !question.resource().id().equals("plain"));
-            var endpoint = mcp.endpoint(CoazTest.hard(), options().decider(policy));
-            var response = endpoint.handle(mcp.request("tools/list", Map.of(), CLAIMS));
-            assertEquals(List.of("mapped", "pub", "pubmapped", "scoped"), names(response, "name"));
-        }
-    }
-
-    @Nested
-    class AListWithoutAPolicyAnswerFails {
-        @Test
-        void answersAListWithAnErrorWhenTheDecisionPointIsDown() {
-            var mcp = new McpFixture();
-            var calls = new AtomicInteger();
-            var endpoint = mcp.endpoint(CoazTest.hard(), options().decider(questions -> {
-                if (calls.getAndIncrement() > 0) {
-                    throw new IllegalStateException("down");
-                }
-                return Decisions.all(true).evaluate(questions);
-            }));
-            var response = endpoint.handle(mcp.request("tools/list", Map.of(), CLAIMS));
             assertTrue(response.text().contains("-32603"), response.text());
         }
     }
@@ -488,9 +444,8 @@ class FilterTest {
         void listsWithTheGateToACallerWithoutAToken() {
             for (var one : Json.list(Json.parse(POLICY_ANONYMOUS_LISTS))) {
                 Map<String, Object> c = Json.map(one);
-                var policy = Decisions.all(true);
                 var endpoint = shared.mcp.endpoint(shared.entries(entries),
-                        options().decider(policy).visibleToEveryone(Boolean.TRUE.equals(c.get("visibleToEveryone"))));
+                        options().visibleToEveryone(Boolean.TRUE.equals(c.get("visibleToEveryone"))));
                 var response = shared.send(endpoint, null, "tools/list", Map.of());
                 assertEquals(sorted(c.get("names")), names(response, "name"), c.toString());
             }
@@ -498,38 +453,12 @@ class FilterTest {
 
         @Test
         void answerCallsWithoutAToken() {
-            var policy = Decisions.all(true);
-            var endpoint = shared.mcp.endpoint(shared.entries(entries), options().decider(policy));
+            var endpoint = shared.mcp.endpoint(shared.entries(entries), options());
             for (var one : Json.list(Json.parse(POLICY_ANONYMOUS_CALLS))) {
                 Map<String, Object> c = Json.map(one);
                 var response = shared.send(endpoint, null, "tools/call", Map.of("name", c.get("name")));
                 assertEquals(((Number) c.get("status")).longValue(), response.status(), c.toString());
             }
-            assertEquals(List.of(), policy.asked);
-        }
-    }
-
-    @Nested
-    class ADenialDoesNotHideTheEntriesAfterIt {
-        @Test
-        void listsTheEntriesAfterADeniedOne() {
-            var mcp = new McpFixture();
-            var server = new Server();
-            List.of("a", "b", "c", "d", "e").forEach(name -> server.tool(name, null));
-            var denied = List.of("b", "d");
-            var endpoint = mcp.endpoint(server, options().decider(questions -> {
-                // A decision point that stops at its first no.
-                var out = new ArrayList<com.zitadel.auth.permission.ZitadelAnswer>();
-                boolean stopped = false;
-                for (var question : questions) {
-                    stopped |= denied.contains(question.resource().id());
-                    out.add(stopped ? com.zitadel.auth.permission.ZitadelAnswer.deny("no")
-                            : com.zitadel.auth.permission.ZitadelAnswer.allow());
-                }
-                return out;
-            }));
-            var response = endpoint.handle(mcp.request("tools/list", Map.of(), CLAIMS));
-            assertEquals(List.of("a", "c", "e"), names(response, "name"));
         }
     }
 }

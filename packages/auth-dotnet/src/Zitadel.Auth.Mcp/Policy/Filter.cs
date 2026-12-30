@@ -19,13 +19,11 @@ internal sealed record Asked(Listing? Listing, ZitadelPrincipal? Principal, stri
 
 internal interface IListSource
 {
-    IZitadelCoazEvaluator? Coaz { get; }
     bool VisibleToEveryone { get; }
     void Changed();
     Task<Rules> LoadAsync(Asked asked, CancellationToken cancellationToken);
     Task<JsonObject> CallAsync(string method, JsonObject parameters, Asked asked, CancellationToken cancellationToken);
     bool MayCall(JsonObject? meta, ZitadelPrincipal? principal, string list);
-    IReadOnlyList<ZitadelEvaluation>? QuestionsOf(ZitadelPrincipal principal, JsonObject message, IReadOnlyList<JsonNode> mappings);
     void Warn(Exception error);
 }
 
@@ -47,7 +45,7 @@ internal sealed partial class ListFilter(IListSource endpoint)
             return Replace(response, new EventContent(source, text => EventAsync(text, asked, cancellationToken)), "text/event-stream");
         }
         if (type != "application/json")
-            return asked.Listing is null ? response : ZitadelCoaz.Error(asked.Id, -32603);
+            return asked.Listing is null ? response : Failed(asked.Id);
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         var filtered = await MessageAsync(body, asked, body, cancellationToken).ConfigureAwait(false) ?? body;
         return Replace(response, new ByteArrayContent(Encoding.UTF8.GetBytes(filtered)), "application/json");
@@ -109,10 +107,7 @@ internal sealed partial class ListFilter(IListSource endpoint)
                         ? [entry["_meta"] as JsonObject]
                         : [.. rules.List(listing.List).Where(e => e.Match(name)).Select(e => e.Meta)];
                     var visible = IsForEveryone(metas)
-                        || (metas.Count > 0
-                            && metas.All(m => endpoint.MayCall(m, asked.Principal, listing.List) || IsUnguarded(m, asked.Principal))
-                            && (asked.Principal is null || listing.Method is null
-                                || await AllowsAsync(asked.Principal, listing.Method, name, metas, cancellationToken).ConfigureAwait(false)));
+                        || (metas.Count > 0 && metas.All(m => endpoint.MayCall(m, asked.Principal, listing.List) || IsUnguarded(m, asked.Principal)));
                     if (visible) kept.Add(item?.DeepClone());
                 }
                 output[listing.Field] = kept;
@@ -124,9 +119,16 @@ internal sealed partial class ListFilter(IListSource endpoint)
         catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
             endpoint.Warn(error);
-            return await ZitadelCoaz.Error(id, -32603).Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return await Failed(id).Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private static HttpResponseMessage Failed(JsonNode? id) => Json.Response(new JsonObject
+    {
+        ["jsonrpc"] = "2.0",
+        ["id"] = id?.DeepClone(),
+        ["error"] = new JsonObject { ["code"] = -32603, ["message"] = ZitadelErrorCode.PermissionMissing },
+    });
 
     private async Task<List<JsonNode?>> RestAsync(string method, Asked asked, string field, JsonNode? cursor, CancellationToken cancellationToken)
     {
@@ -142,29 +144,9 @@ internal sealed partial class ListFilter(IListSource endpoint)
         return items;
     }
 
-    private async Task<bool> AllowsAsync(ZitadelPrincipal principal, string method, string name, List<JsonObject?> metas, CancellationToken cancellationToken)
-    {
-        var mappings = metas.Select(m => m?[ZitadelPolicy.CoazKey]).OfType<JsonNode>().ToList();
-        if (endpoint.Coaz is not { } coaz || mappings.Any(m => m.ToJsonString().Contains("params.arguments", StringComparison.Ordinal))) return true;
-        IReadOnlyList<ZitadelEvaluation>? questions;
-        try
-        {
-            var parameters = new JsonObject { [method == "resources/read" ? "uri" : "name"] = name };
-            questions = endpoint.QuestionsOf(principal, new JsonObject { ["method"] = method, ["params"] = parameters }, mappings);
-        }
-        catch (ZitadelAuthException error) when (error.Code == ZitadelErrorCode.ConfigInvalid)
-        {
-            return false;
-        }
-        if (questions is null) return false;
-        var answers = await coaz.EvaluateAsync(questions, cancellationToken).ConfigureAwait(false);
-        return answers.Count == questions.Count && answers.All(a => a.Allowed);
-    }
-
     private bool IsForEveryone(List<JsonObject?> metas)
     {
         var everyone = endpoint.VisibleToEveryone;
-        if (endpoint.Coaz is null && metas.Any(m => m?.ContainsKey(ZitadelPolicy.CoazKey) == true)) return false;
         try
         {
             var rules = metas.Where(m => m?.ContainsKey(ZitadelPolicy.AccessKey) == true)
@@ -178,7 +160,7 @@ internal sealed partial class ListFilter(IListSource endpoint)
     }
 
     private static bool IsUnguarded(JsonObject? meta, ZitadelPrincipal? principal) =>
-        principal is null && meta?.ContainsKey(ZitadelPolicy.CoazKey) != true && meta?.ContainsKey(ZitadelPolicy.AccessKey) != true;
+        principal is null && meta?.ContainsKey(ZitadelPolicy.AccessKey) != true;
 }
 
 /// <summary>Server-sent events, rewritten one event at a time.</summary>

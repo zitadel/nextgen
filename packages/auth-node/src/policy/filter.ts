@@ -1,8 +1,6 @@
-import type { ZitadelCoazEvaluator } from "../authzen/authzen.ts";
 import type { ZitadelPrincipal } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { warn } from "../auth.ts";
-import { coazError, coazKey, type questionsOf } from "./coaz.ts";
 import type { ZitadelMcpAuthInfo } from "./endpoint.ts";
 import { type Listing, listings, type Message, record } from "./message.ts";
 import { accessKey, parsePolicy } from "./policy.ts";
@@ -32,7 +30,6 @@ export interface Asked {
   readonly listAs: ZitadelMcpAuthInfo | undefined;
   readonly context: Context | undefined;
   readonly id: unknown;
-  readonly signal: AbortSignal;
 }
 
 export interface Rules {
@@ -41,11 +38,19 @@ export interface Rules {
   readonly resources: Entry[];
 }
 
+// The JSON-RPC error of an answer that the filter cannot read.
+function internalError(id: unknown): Response {
+  return Response.json({
+    jsonrpc: "2.0",
+    id: id ?? null,
+    error: { code: -32603, message: "permission_missing" },
+  });
+}
+
 /**
  * What the filter needs of its endpoint.
  */
 export interface ListSource {
-  readonly coaz: ZitadelCoazEvaluator | undefined;
   readonly visibleToEveryone: boolean | undefined;
   /**
    * Forgets the rules, because the server says that its lists changed.
@@ -59,11 +64,6 @@ export interface ListSource {
     context: Context | undefined,
   ): Promise<Message>;
   mayCall(meta: unknown, principal: ZitadelPrincipal | undefined, list: keyof Rules): boolean;
-  questionsOf(
-    principal: ZitadelPrincipal,
-    message: Message,
-    mappings: readonly unknown[],
-  ): ReturnType<typeof questionsOf>;
 }
 
 /**
@@ -102,7 +102,7 @@ export class ListFilter {
         return response;
       }
       await response.body.cancel();
-      return coazError(asked.id, -32603);
+      return internalError(asked.id);
     }
     const text = await response.text();
     return new Response((await this.#message(text, asked, text)) ?? text, init);
@@ -204,7 +204,7 @@ export class ListFilter {
       if (result.cacheScope !== undefined) {
         out.cacheScope = "private";
       }
-      for (const [listMethod, [field, list, key, method]] of found) {
+      for (const [listMethod, [field, list, key]] of found) {
         // A resource is also under the rules of the templates that match it.
         const rules =
           field === "resources"
@@ -229,10 +229,7 @@ export class ListFilter {
                 (meta) =>
                   this.#endpoint.mayCall(meta, principal, list) ||
                   this.#isUnguarded(meta, principal),
-              ) &&
-              (principal === undefined ||
-                method === undefined ||
-                (await this.#allows(principal, method, String(name), metas, asked.signal))))
+              ))
           ) {
             kept.push(item);
           }
@@ -242,7 +239,7 @@ export class ListFilter {
       return JSON.stringify({ ...message, result: out });
     } catch (error) {
       warn(error);
-      return coazError(id, -32603).text();
+      return internalError(id).text();
     }
   }
 
@@ -267,53 +264,12 @@ export class ListFilter {
   }
 
   /**
-   * Whether the decision point allows the call of a listed entry. A mapping
-   * that reads arguments has no answer before the call, so the entry stays.
-   *
-   * @throws if the decision point gives no answer.
-   */
-  async #allows(
-    principal: ZitadelPrincipal,
-    method: string,
-    name: string,
-    metas: readonly unknown[],
-    signal: AbortSignal,
-  ): Promise<boolean> {
-    const { coaz } = this.#endpoint;
-    const mappings = metas.map((meta) => record(meta)[coazKey]).filter((one) => one !== undefined);
-    if (coaz === undefined || JSON.stringify(mappings).includes("params.arguments")) {
-      return true;
-    }
-    let questions: ReturnType<typeof questionsOf>;
-    try {
-      const params = method === "resources/read" ? { uri: name } : { name };
-      questions = this.#endpoint.questionsOf(principal, { method, params }, mappings);
-    } catch (error) {
-      if (!ZitadelAuthError.is(error, "config_invalid")) {
-        throw error;
-      }
-      return false;
-    }
-    if (questions === undefined) {
-      return false;
-    }
-    const answers = await coaz.evaluate(questions, { signal });
-    return answers.length === questions.length && answers.every((one) => one.allowed);
-  }
-
-  /**
    * Whether the entry is listed also for a caller who cannot use it: every rule
-   * that matches it says so, or leaves it to a endpoint that does. A rule that is
-   * broken, or that nothing can check, hides it.
+   * that matches it says so, or the endpoint does by default. A rule that is
+   * broken hides it.
    */
   #isForEveryone(metas: readonly unknown[]): boolean {
     const everyone = this.#endpoint.visibleToEveryone ?? false;
-    if (
-      this.#endpoint.coaz === undefined &&
-      metas.some((meta) => record(meta)[coazKey] !== undefined)
-    ) {
-      return false;
-    }
     try {
       const rules = metas.flatMap((meta) => {
         const value = record(meta)[accessKey];
@@ -328,11 +284,11 @@ export class ListFilter {
   }
 
   /**
-   * A caller without a token also sees an entry that has no rule and no
-   * mapping. A call of it still needs a token.
+   * A caller without a token also sees an entry that has no rule. A call of it
+   * still needs a token.
    */
   #isUnguarded(meta: unknown, principal: ZitadelPrincipal | undefined): boolean {
-    const { [coazKey]: mapping, [accessKey]: value } = record(meta);
-    return principal === undefined && mapping === undefined && value === undefined;
+    const { [accessKey]: value } = record(meta);
+    return principal === undefined && value === undefined;
   }
 }

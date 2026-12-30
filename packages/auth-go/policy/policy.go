@@ -56,8 +56,6 @@ type ZitadelPolicy struct {
 	Proof ZitadelProof
 	// Callers narrows the callers of the endpoint.
 	Callers []dialect.ZitadelPrincipalKind
-	// Coaz asks the policy decision point about each question of the entry.
-	Coaz []ZitadelCoazEvaluation
 }
 
 type wireAccess struct {
@@ -88,9 +86,6 @@ func Create(p ZitadelPolicy) mcp.Meta {
 	if !reflect.ValueOf(w).IsZero() {
 		meta[AccessKey] = w
 	}
-	if evaluations := coazOf(p.Coaz); evaluations != nil {
-		meta[CoazKey] = evaluations
-	}
 	return meta
 }
 
@@ -100,9 +95,6 @@ func Roles(names ...string) mcp.Meta { return Create(ZitadelPolicy{Roles: names}
 
 // Scopes returns the _meta of an entry that needs all the scopes.
 func Scopes(names ...string) mcp.Meta { return Create(ZitadelPolicy{Scopes: names}) }
-
-// Arg is the expression of a tool or prompt argument, for a COAZ resource ID.
-func Arg(name string) string { return "$params.arguments." + name }
 
 var (
 	accessFields = []string{"public", "visibleToEveryone", "scopes", "roles", "team", "login", "callers", "proof"}

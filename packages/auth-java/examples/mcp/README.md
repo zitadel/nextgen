@@ -1,11 +1,9 @@
 # MCP example
 
-A to-do list as an MCP server, protected by `ZitadelMcpServlet`, with OpenFGA as the decision point.
+A to-do list as an MCP server, protected by `ZitadelMcpServlet`. The tools need the scopes `todos:read` to list, `todos:write` to add and `todos:delete` to delete.
 
 | Command | What it does |
 | --- | --- |
-| `make demo` | The guided demo. |
-| `make serve` | Only the servers, for your own MCP client at `http://localhost:3002/mcp`. |
-| `make check` | The automatic run of the same story. |
+| `make serve` | Builds the example and starts the server at `http://localhost:3002/mcp`. |
 
-All need Docker and use test values only.
+It needs the variables of `.env.example`, in a `.env` file in this folder, and a ZITADEL instance whose tokens carry those scopes.

@@ -1,4 +1,4 @@
-.PHONY: test adapters check docs spec lint build
+.PHONY: test adapters docs spec lint build
 
 # Set in the dev container: linking in a mounted folder can fail on macOS.
 scratch = $(if $(SWIFT_SCRATCH_ROOT),--scratch-path $(SWIFT_SCRATCH_ROOT)/$(1))
@@ -11,9 +11,6 @@ adapters:
 	cd vapor-adapter && swift build
 	cd hummingbird-adapter && swift build
 	cd mcp-adapter && swift build
-
-check:
-	$(MAKE) -C examples/mcp check
 
 # Writes the API pages to .build/api-docs.
 docs:

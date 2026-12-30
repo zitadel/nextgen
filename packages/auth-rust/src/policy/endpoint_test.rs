@@ -22,11 +22,9 @@ use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Metadata, Subscriber};
 
 use super::*;
-use crate::authzen::ZitadelEvaluation;
 use crate::config::ZitadelAuthConfig;
 use crate::credential::{ZitadelAccessToken, ZitadelSealer, ZitadelSecret};
 use crate::dialect::ZitadelDialect as _;
-use crate::permission::ZitadelAnswer;
 use crate::port::ZitadelMemoryCache;
 use crate::proof::{
     ZitadelDPoPChecker, ZitadelDPoPSender, ZitadelProofSender as _, ZitadelReplayGuard,
@@ -58,7 +56,6 @@ pub(crate) struct Todos {
     /// The names of resources and templates, when they differ from the address.
     pub(crate) names: BTreeMap<String, String>,
     pub(crate) rules: Vec<(String, ZitadelPolicy)>,
-    pub(crate) mappings: Vec<(String, ZitadelCoazEvaluation)>,
     pub(crate) page: usize,
     /// The arguments that every tool declares.
     pub(crate) arguments: Vec<&'static str>,
@@ -127,7 +124,6 @@ impl Todos {
         ZitadelMcpServer::new(self.clone())
             .prompts(prompts)
             .resource_rules(self.rules.clone())
-            .resource_mappings(self.mappings.clone())
     }
 
     fn prompt_list(&self) -> Vec<Prompt> {
@@ -250,45 +246,6 @@ impl ServerHandler for Todos {
             .and_then(super::super::caller)
             .map_or_else(|| "anonymous".to_owned(), |p| p.id.to_string());
         Ok(CallToolResult::success(vec![ContentBlock::text(format!("caller={who}"))]).into())
-    }
-}
-
-/// Allows every question but those about `deny`, and keeps what was asked.
-#[derive(Clone, Default)]
-pub(crate) struct Policy {
-    pub(crate) deny: HashSet<&'static str>,
-    pub(crate) asked: Arc<Mutex<Vec<ZitadelEvaluation>>>,
-}
-
-impl Policy {
-    pub(crate) fn denying(deny: &[&'static str]) -> Self {
-        Self {
-            deny: deny.iter().copied().collect(),
-            ..Self::default()
-        }
-    }
-
-    pub(crate) fn asked(&self) -> Vec<String> {
-        self.asked
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|q| format!("{} {}:{}", q.action, q.resource.kind, q.resource.id))
-            .collect()
-    }
-}
-
-#[async_trait::async_trait]
-impl ZitadelCoazEvaluator for Policy {
-    async fn evaluate(&self, questions: &[ZitadelEvaluation]) -> Result<Vec<ZitadelAnswer>> {
-        self.asked.lock().unwrap().extend_from_slice(questions);
-        Ok(questions
-            .iter()
-            .map(|q| {
-                let entry = format!("{}/{}", q.resource.kind, q.resource.id);
-                ZitadelAnswer::new(!self.deny.contains(entry.as_str()), "x")
-            })
-            .collect())
     }
 }
 
@@ -543,27 +500,15 @@ async fn boss(world: &World) -> String {
     world.token_of(&user).await
 }
 
-/// Tools, resources, templates and, with a policy, mappings.
+/// Tools and resources, with their rules.
 pub(crate) fn guarded_with(
     stateful: bool,
-    policy: Option<Policy>,
     setup: impl FnOnce(ZitadelMcpEndpointBuilder) -> ZitadelMcpEndpointBuilder,
 ) -> World {
-    let mapped = policy.is_some();
-    let question =
-        |action: &str, kind: &str, id: &str| ZitadelCoazEvaluation::new(action, kind, id);
-    let mapping = |id: &str, kind: &str| {
-        let meta = super::super::create(ZitadelPolicy::new().coaz([question("use", kind, id)])).0;
-        Value::Object(if mapped { meta } else { serde_json::Map::new() })
-    };
-    let mut both = mapping("both", "tool");
-    both[ZitadelPolicy::KEY] = json!({"public": true});
     let mut todos = Todos::with_tools(&json!({
         "open": ruled(&json!({"public": true})),
         "plain": {},
         "secret": ruled(&json!({"roles": ["admin"]})),
-        "both": both,
-        "onlist": mapping("$params.arguments.listId", "list"),
     }));
     todos.arguments = vec!["listId"];
     let admin = || ZitadelPolicy::new().roles(["admin"]);
@@ -592,23 +537,12 @@ pub(crate) fn guarded_with(
             todos.resources.insert(uri.clone(), json!({}));
         }
     }
-    if mapped {
-        todos.resources.insert("file:///mapped".into(), json!({}));
-    }
     todos.rules = rules;
-    if mapped {
-        todos.mappings = vec![("file:///mapped".into(), question("read", "doc", "mapped"))];
-    }
-    world(todos, stateful, |b| {
-        setup(match policy {
-            Some(policy) => b.decider(policy),
-            None => b,
-        })
-    })
+    world(todos, stateful, setup)
 }
 
-pub(crate) fn guarded(stateful: bool, policy: Option<Policy>) -> World {
-    guarded_with(stateful, policy, |b| b)
+pub(crate) fn guarded(stateful: bool) -> World {
+    guarded_with(stateful, |b| b)
 }
 
 mod gate {
@@ -635,7 +569,6 @@ mod gate {
             "strong": entry(json!({"login": {"mfa": true}})),
             "team": entry(json!({"team": {"argument": "team_id"}})),
             "broken": entry(json!({"public": "yes"})),
-            "policy": {"net.openid.authzen/coaz-mcp": {}},
         }));
         todos.arguments = vec!["team_id"];
         world(todos, false, |b| b)
@@ -756,7 +689,6 @@ mod gate {
             ),
             (Caller::Boss, "strong", json!({}), 200, "caller=boss"),
             (Caller::Ada, "broken", json!({}), 500, ""),
-            (Caller::Ada, "policy", json!({}), 500, ""),
             (Caller::OtherAudience, "plain", json!({}), 401, ""),
         ];
         for (caller, name, args, status, says) in cases {
@@ -765,6 +697,11 @@ mod gate {
             assert_eq!(got, status, "{name}: {text}");
             assert!(text.contains(says), "{name}: {text}");
         }
+    }
+
+    #[tokio::test]
+    async fn refuses_another_letter_case_of_an_argument() {
+        check(Caller::Ada, call("open", &json!({"Team_Id": "acme"})), 400, "").await;
     }
 
     #[tokio::test]
@@ -814,7 +751,7 @@ mod gate {
 
     #[tokio::test]
     async fn applies_the_rule_of_a_resource() {
-        let world = guarded(false, None);
+        let world = guarded(false);
         let ada = world.token("ada").await;
         let (status, text) = world.send(Some(&ada), read("file:///docs/admin")).await;
         assert_eq!(status, 403, "{text}");
@@ -925,7 +862,7 @@ mod gate {
 
     #[tokio::test]
     async fn a_public_tool_is_called_without_anonymous_listing() {
-        let world = guarded_with(false, None, |b| b.anonymous_listing(false));
+        let world = guarded_with(false, |b| b.anonymous_listing(false));
         let (status, text) = world.send(None, call("open", &json!({}))).await;
         assert_eq!(status, 200, "{text}");
     }
@@ -1103,14 +1040,6 @@ mod configuration {
         refused(|b| b.metadata_url("https://other.example/x".parse().unwrap()));
         refused(|b| b.body_limit(1));
         refused(|b| b.callers([]));
-    }
-
-    #[test]
-    fn a_resource_policy_question_is_kept_as_a_mapping() {
-        let policy = ZitadelPolicy::new().coaz([ZitadelCoazEvaluation::new("read", "doc", "1")]);
-        let server = ZitadelMcpServer::new(()).resource_rules([("doc://1", policy)]);
-        assert_eq!(server.resource_mappings.len(), 1);
-        assert_eq!(server.resource_mappings[0].0, "doc://1");
     }
 }
 
@@ -1636,7 +1565,7 @@ mod the_named_entry_is_the_one_that_is_checked {
 
     /// The status of a call, with or without a token.
     async fn status(logged_in: bool, body: String) -> u16 {
-        let world = guarded(false, Some(Policy::default()));
+        let world = guarded(false);
         let low = world.token("low").await;
         world.send(logged_in.then_some(low.as_str()), body).await.0
     }
@@ -1680,14 +1609,6 @@ mod the_named_entry_is_the_one_that_is_checked {
     }
 
     #[tokio::test]
-    async fn refuses_another_letter_case_of_an_argument_that_only_the_mapping_reads() {
-        assert_eq!(
-            status(true, call("onlist", &json!({"ListId": "work"}))).await,
-            400
-        );
-    }
-
-    #[tokio::test]
     async fn refuses_an_unknown_method_that_names_an_entry() {
         let world = serve(&json!({"plain": {}}));
         let ada = world.token("ada").await;
@@ -1701,7 +1622,7 @@ mod the_named_entry_is_the_one_that_is_checked {
 
 #[tokio::test]
 async fn a_role_rule_needs_an_active_team() {
-    let world = guarded(false, None);
+    let world = guarded(false);
     let user = ZitadelFakeUser::new("low")
         .role("admin", "acme")
         .claim("urn:zitadel:iam:user:resourceowner:id", Value::Null);
@@ -1714,7 +1635,7 @@ mod a_resource_address_must_be_in_normal_form {
     use super::*;
 
     async fn read_as_low(uri: &str) -> (u16, String) {
-        let world = guarded(false, None);
+        let world = guarded(false);
         let low = world.token("low").await;
         world.send(Some(&low), read(uri)).await
     }
@@ -1784,7 +1705,7 @@ mod a_resource_address_must_be_in_normal_form {
 
     #[tokio::test]
     async fn a_normal_address_is_read() {
-        let world = guarded(false, None);
+        let world = guarded(false);
         let low = world.token("low").await;
         for uri in [
             "file:///docs/a/b",
@@ -1811,8 +1732,7 @@ mod a_resource_address_must_be_in_normal_form {
 
     #[tokio::test]
     async fn refuses_a_uri_that_is_not_written_as_it_is_served() {
-        let policy = Policy::default();
-        let world = guarded(false, Some(policy.clone()));
+        let world = guarded(false);
         let low = world.token("low").await;
         for uri in [
             "file:///docs/a/../secret",
@@ -1830,7 +1750,6 @@ mod a_resource_address_must_be_in_normal_form {
             let (status, text) = world.send(Some(&low), subscribe).await;
             assert_eq!(status, 403, "{uri}: {text}");
         }
-        assert_eq!(policy.asked(), Vec::<String>::new());
     }
 }
 
@@ -1870,7 +1789,7 @@ mod a_template_does_not_bypass_the_rule_of_a_resource {
 
     #[tokio::test]
     async fn the_protected_resource_is_read_by_its_role() {
-        let world = guarded(false, None);
+        let world = guarded(false);
         let boss = boss(&world).await;
         let (status, text) = world.send(Some(&boss), read("file:///docs/admin")).await;
         assert_eq!(status, 200, "{text}");
@@ -1878,7 +1797,7 @@ mod a_template_does_not_bypass_the_rule_of_a_resource {
 
     #[tokio::test]
     async fn does_not_let_each_spelling_step_around_the_rule_of_one_resource() {
-        let world = guarded(false, None);
+        let world = guarded(false);
         let low = world.token("low").await;
         for uri in [
             "file:///docs/admin",
@@ -1977,7 +1896,7 @@ mod a_template_does_not_bypass_the_rule_of_a_resource {
 
     #[tokio::test]
     async fn applies_the_rule_of_the_template_that_the_sdk_matches_to_each_uri() {
-        let world = guarded(false, None);
+        let world = guarded(false);
         let low = world.token("low").await;
         for uri in ["note://payroll?x", "note://payroll#x"] {
             let (status, text) = world.send(None, read(uri)).await;
@@ -2062,76 +1981,12 @@ mod a_template_does_not_bypass_the_rule_of_a_resource {
     }
 }
 
-// A mapping asks for a policy engine. Without one the entry is not served.
-mod a_mapping_needs_a_policy_engine {
-    use super::*;
-
-    fn mapping() -> ZitadelCoazEvaluation {
-        ZitadelCoazEvaluation::new("can_refund", "invoice", "1")
-    }
-
-    async fn answer(body: String) -> (u16, String) {
-        let meta = Value::Object(crate::policy::create(ZitadelPolicy::new().coaz([mapping()])).0);
-        let world = serve(&json!({"refund": meta, "plain": {}}));
-        let token = world.token("ada").await;
-        world.send(Some(&token), body).await
-    }
-
-    #[tokio::test]
-    async fn does_not_run_the_mapped_tool_by_name_without_a_decision_point() {
-        let (status, text) = answer(call("refund", &json!({}))).await;
-        assert_eq!(status, 500, "{text}");
-        assert!(!text.contains("caller="), "{text}");
-        let mut public =
-            Value::Object(crate::policy::create(ZitadelPolicy::new().coaz([mapping()])).0);
-        public[ZitadelPolicy::KEY] = json!({"public": true});
-        let world = serve(&json!({"pubmapped": public, "plain": {}}));
-        let token = world.token("ada").await;
-        let (status, text) = world
-            .send(Some(&token), call("pubmapped", &json!({})))
-            .await;
-        assert_eq!(status, 500, "{text}");
-        assert!(!text.contains("caller="), "{text}");
-    }
-
-    #[tokio::test]
-    async fn a_mapped_tool_is_not_listed() {
-        let (_, text) = answer(list()).await;
-        assert!(!text.contains("refund") && text.contains("plain"), "{text}");
-    }
-
-    /// The status of a request to a server that asks for a policy engine which is not there.
-    async fn unmapped(todos: Todos, body: String) -> u16 {
-        let world = world(todos, false, |b| b);
-        let ada = world.token("ada").await;
-        world.send(Some(&ada), body).await.0
-    }
-
-    #[tokio::test]
-    async fn a_mapped_prompt_is_refused() {
-        let mut todos = Todos::default();
-        let meta = Value::Object(crate::policy::create(ZitadelPolicy::new().coaz([mapping()])).0);
-        todos.prompts = BTreeMap::from([("p".to_owned(), meta)]);
-        let body = rpc("prompts/get", &json!({"name": "p"}));
-        assert_eq!(unmapped(todos, body).await, 500);
-    }
-
-    #[tokio::test]
-    async fn a_mapped_resource_is_refused() {
-        let todos = Todos {
-            mappings: vec![("doc://a".into(), mapping())],
-            ..Todos::default()
-        };
-        assert_eq!(unmapped(todos, read("doc://a")).await, 500);
-    }
-}
-
 mod another_site_is_refused {
     use super::*;
 
     fn world() -> World {
         let app: Url = "https://app.example.com".parse().unwrap();
-        guarded_with(false, None, |b| b.allowed_origins([app]))
+        guarded_with(false, |b| b.allowed_origins([app]))
     }
 
     fn preflight(origin: &'static str, asked: &'static str) -> [(&'static str, &'static str); 3] {
@@ -2348,7 +2203,7 @@ mod the_challenge_names_the_scopes {
 
     #[tokio::test]
     async fn names_the_scopes_in_the_401_of_each_call() {
-        let world = guarded_with(false, None, |b| b.scopes(["todos:read".parse().unwrap()]));
+        let world = guarded_with(false, |b| b.scopes(["todos:read".parse().unwrap()]));
         for body in [
             call("plain", &json!({})),
             rpc("logging/setLevel", &json!({})),
@@ -2402,7 +2257,7 @@ mod a_session_belongs_to_one_caller {
 
     /// Alice and Bob use a session that was opened with or without a token.
     async fn shared_by(opened_with_a_token: bool) {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let alice = world.token("alice").await;
         let bob = world.token("bob").await;
         let alice = Some(alice.as_str());
@@ -2462,7 +2317,7 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn answers_404_for_a_session_that_a_stateful_transport_does_not_know() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let alice = world.token("alice").await;
         let plain = call("plain", &json!({}));
         let status = world.step(Some(&alice), "POST", "unknown", &plain).await;
@@ -2472,7 +2327,7 @@ mod a_session_belongs_to_one_caller {
     #[tokio::test]
     async fn gives_a_session_to_its_user_only_for_each_method() {
         for (method, answered) in [("GET", 200), ("DELETE", 204)] {
-            let world = guarded(true, None);
+            let world = guarded(true);
             let alice = world.token("alice").await;
             let bob = world.token("bob").await;
             let id = world.open(Some(&alice)).await;
@@ -2497,7 +2352,7 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn hides_the_session_of_a_user_from_a_caller_without_a_token() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let alice = world.token("alice").await;
         let id = world.open(Some(&alice)).await;
         let ping = rpc("ping", &json!({}));
@@ -2506,7 +2361,7 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn keeps_a_session_without_a_token_for_callers_without_one() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let id = world.open(None).await;
         let ping = rpc("ping", &json!({}));
         assert_eq!(world.step(None, "POST", &id, &ping).await, 200);
@@ -2514,7 +2369,7 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn gives_a_session_without_a_token_to_the_first_caller_with_one() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let alice = world.token("alice").await;
         let bob = world.token("bob").await;
         let id = world.open(None).await;
@@ -2537,7 +2392,7 @@ mod a_session_belongs_to_one_caller {
     #[tokio::test]
     async fn gives_a_session_opened_by_each_opener_to_one_client_of_the_user_only() {
         for opened_with_a_token in [true, false] {
-            let world = guarded(true, None);
+            let world = guarded(true);
             let first = token_of_client(&world, "first").await;
             let second = token_of_client(&world, "second").await;
             let opener = opened_with_a_token.then_some(first.as_str());
@@ -2551,7 +2406,7 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn gives_it_to_only_one_of_two_callers_at_the_same_time() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let alice = world.token("alice").await;
         let bob = world.token("bob").await;
         let id = world.open(None).await;
@@ -2567,7 +2422,7 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn keeps_the_claim_against_a_caller_without_a_token_at_the_same_time() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let alice = world.token("alice").await;
         let id = world.open(None).await;
         let ping = rpc("ping", &json!({}));
@@ -2581,7 +2436,7 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn does_not_give_it_to_a_caller_that_the_gate_refuses() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let machine = world.issuer.service_token("s", API).await;
         let id = world.open(None).await;
         let ping = rpc("ping", &json!({}));
@@ -2591,7 +2446,7 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn answers_a_call_through_a_stateful_transport() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let alice = world.token("alice").await;
         let id = world.open(Some(&alice)).await;
         let plain = call("plain", &json!({}));
@@ -2600,7 +2455,7 @@ mod a_session_belongs_to_one_caller {
 
     #[tokio::test]
     async fn lets_a_client_log_in_without_a_new_session_of_the_sdk_transport() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let alice = world.token("alice").await;
         let bob = world.token("bob").await;
         let id = world.open(None).await;
@@ -2620,7 +2475,7 @@ mod a_session_belongs_to_one_caller {
             (Some("ada"), Some("boss"), "DELETE", 404),
         ];
         for (opener, caller, method, want) in rows {
-            let world = guarded(true, None);
+            let world = guarded(true);
             let opener = match opener {
                 Some(name) => Some(world.token(name).await),
                 None => None,
@@ -2712,7 +2567,7 @@ async fn keeps_each_shared_session_by_its_name() {
         .expect("a list")
         .clone()
     {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let tokens = tokens(&world, &vectors).await;
         let id = world.open(of(&tokens, &case["opener"])).await;
         for (i, step) in case["requests"].as_array().unwrap().iter().enumerate() {
@@ -2822,15 +2677,12 @@ async fn a_client_that_logs_in_after_connecting_keeps_its_session() {
 #[tokio::test]
 async fn shared_no_anonymous_listing_vectors() {
     let want = &shared()["noAnonymousListing"];
-    for policy in [None, Some(Policy::default())] {
-        let engine = policy.is_some();
-        let world = guarded_with(false, policy, |b| b.anonymous_listing(false));
-        let body = rpc(want["method"].as_str().unwrap(), &json!({}));
-        let (status, text) = world.send(None, body).await;
-        assert_eq!(u64::from(status), want["status"], "{engine}: {text}");
-        let (status, _, _) = world.request("GET", "/mcp", None, &[], Vec::new()).await;
-        assert_eq!(status, 401, "{engine}");
-    }
+    let world = guarded_with(false, |b| b.anonymous_listing(false));
+    let body = rpc(want["method"].as_str().unwrap(), &json!({}));
+    let (status, text) = world.send(None, body).await;
+    assert_eq!(u64::from(status), want["status"], "{text}");
+    let (status, _, _) = world.request("GET", "/mcp", None, &[], Vec::new()).await;
+    assert_eq!(status, 401);
 }
 
 // A `GET` reads the stream of a session and a `DELETE` ends it. Neither needs a token for a
@@ -2845,7 +2697,7 @@ async fn a_caller_without_a_token_reads_and_ends_its_session() {
         .expect("a list")
         .clone()
     {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let tokens = tokens(&world, &vectors).await;
         let id = world.open(of(&tokens, &case["opener"])).await;
         let method = case["method"].as_str().unwrap();
@@ -2883,7 +2735,7 @@ mod a_claimed_session_closes_its_anonymous_stream {
 
     #[tokio::test]
     async fn the_anonymous_stream_ends() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let id = world.open(None).await;
         let stream = listen(&world, &id, None).await;
         assert_eq!(stream.status(), 200);
@@ -2897,7 +2749,7 @@ mod a_claimed_session_closes_its_anonymous_stream {
     /// The claim can come while `rmcp` still opens the stream.
     #[tokio::test]
     async fn a_session_that_has_an_owner_by_now() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let ada = world.token("ada").await;
         let id = world.open(Some(&ada)).await;
         let body = ZitadelBody::empty();
@@ -2906,7 +2758,7 @@ mod a_claimed_session_closes_its_anonymous_stream {
 
     #[tokio::test]
     async fn the_owner_gets_the_stream() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let id = world.open(None).await;
         let unread = listen(&world, &id, None).await;
         let ada = world.token("ada").await;
@@ -2933,7 +2785,7 @@ mod a_session_belongs_to_one_client_of_its_user {
 
     #[tokio::test]
     async fn another_client_learns_nothing() {
-        let world = guarded(true, None);
+        let world = guarded(true);
         let first = token(&world, "first").await;
         let second = token(&world, "second").await;
         let plain = call("plain", &json!({}));
@@ -3463,37 +3315,6 @@ mod audiences_of_the_resource {
             .request("POST", "/mcp", Some(&token), &[], list().into())
             .await;
         assert_eq!(status, 200, "{text}");
-    }
-}
-
-mod decision_options {
-    use super::*;
-
-    #[test]
-    fn refuses_a_decider_and_an_authzen_address_together() {
-        let (_, auth) = application(&ZitadelFixedClock::at(START));
-        let both = builder(&auth)
-            .decider(Policy::default())
-            .authzen("https://pdp.example.com")
-            .build();
-        assert!(both.is_err());
-    }
-
-    #[test]
-    fn an_empty_authzen_address_is_refused() {
-        let (_, auth) = application(&ZitadelFixedClock::at(START));
-        assert!(builder(&auth).authzen("  ").build().is_err());
-    }
-
-    #[test]
-    fn builds_the_decision_point_from_the_address_alone() {
-        let (_, auth) = application(&ZitadelFixedClock::at(START));
-        assert!(
-            builder(&auth)
-                .authzen("https://pdp.example.com")
-                .build()
-                .is_ok()
-        );
     }
 }
 

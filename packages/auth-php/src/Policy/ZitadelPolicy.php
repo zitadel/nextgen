@@ -4,21 +4,17 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Policy;
 
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluation;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Internal\Json;
 
 /**
- * The policy of one tool, prompt or resource, as it is kept in its `_meta`. A policy with
- * `coaz` asks the decider of the endpoint about each evaluation before the call.
+ * The policy of one tool, prompt or resource, as it is kept in its `_meta`.
  */
 final readonly class ZitadelPolicy implements \JsonSerializable
 {
     /** The `_meta` key of the access rules. */
     public const string KEY = 'com.zitadel/access';
-    /** The `_meta` key of the questions to the decider. */
-    public const string COAZ_KEY = 'net.openid.authzen/coaz-mcp';
 
     /**
      * @param list<string> $scopes all of them are needed
@@ -29,7 +25,6 @@ final readonly class ZitadelPolicy implements \JsonSerializable
      *                                     who may use it. It allows no call. Null takes the
      *                                     setting of the endpoint
      * @param ZitadelProof|null $proof the proof of possession that the entry needs
-     * @param list<ZitadelCoazEvaluation> $coaz the questions to the decider; all of them must be answered
      */
     public function __construct(
         public array $scopes = [],
@@ -40,7 +35,6 @@ final readonly class ZitadelPolicy implements \JsonSerializable
         public array $callers = [],
         public ?bool $visibleToEveryone = null,
         public ?ZitadelProof $proof = null,
-        public array $coaz = [],
     ) {
         if (in_array('', [...$scopes, ...$roles, ...($login->acr ?? [])], true)) {
             throw new ZitadelConfigInvalidException(self::KEY, 'has an empty name');
@@ -54,8 +48,7 @@ final readonly class ZitadelPolicy implements \JsonSerializable
     }
 
     /**
-     * The `_meta` of this policy: the access rules under `KEY` and the questions under `COAZ_KEY`.
-     * A key is there only when something is set for it.
+     * The `_meta` of this policy: the access rules under `KEY`. The key is there only when a rule is set.
      *
      * @return array<string, mixed>
      */
@@ -65,25 +58,13 @@ final readonly class ZitadelPolicy implements \JsonSerializable
         if ($this->jsonSerialize() !== []) {
             $meta[self::KEY] = $this->jsonSerialize();
         }
-        if ($this->coaz !== []) {
-            $questions = array_map(static fn(ZitadelCoazEvaluation $q): array => $q->jsonSerialize(), $this->coaz);
-            if (count($questions) === 1) {
-                $meta[self::COAZ_KEY] = ['evaluation' => $questions[0]];
-            } else {
-                // The subject is the caller of all questions, so it is written once.
-                $meta[self::COAZ_KEY] = [
-                    'subject' => $questions[0]['subject'],
-                    'evaluations' => array_map(static fn(array $q): array => array_diff_key($q, ['subject' => null]), $questions),
-                ];
-            }
-        }
 
         return $meta;
     }
 
     /**
      * Reads the access rules of a `_meta` value strictly, because a mistake must never open an
-     * entry. The questions of `COAZ_KEY` are not read here.
+     * entry.
      *
      * @throws ZitadelConfigInvalidException when the rule is not well formed
      */

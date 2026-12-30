@@ -4,14 +4,13 @@ Feature `mcp` has an endpoint in front of an MCP server and a client for MCP ser
 
 ## Secure an MCP server
 
-An MCP server gives tools to AI agents. The endpoint stands in front of your `rmcp` server. It checks the token and the rules of each request before the server sees it. This guide adds login first, then rules for each tool, then finer checks. A runnable server with all of this is in [`examples/mcp`](../examples/mcp/README.md).
+An MCP server gives tools to AI agents. The endpoint stands in front of your `rmcp` server. It checks the token and the rules of each request before the server sees it. This guide adds login first, then rules for each tool.
 
 ## What you need
 
 - A ZITADEL application for the MCP server, with its issuer, client ID and, for a confidential application, its secret. Put them in `ZITADEL_ISSUER`, `ZITADEL_CLIENT_ID` and `ZITADEL_CLIENT_SECRET`.
 - The public address of the endpoint, for example `https://mcp.example.com/mcp`. It is the resource address, and a token must have it as its audience.
 - The crate with the feature: `zitadel-auth = { version = "0.1", features = ["mcp"] }`, and `rmcp` 3.
-- For rules about single objects, a policy server with the AuthZEN API.
 
 ## Add authentication
 
@@ -36,7 +35,7 @@ A call without a token gets 401. The answer has a `WWW-Authenticate` header that
 
 The endpoint accepts users only. Add `.callers(..)` to accept services. A tool reads the caller with `policy::caller(&parts)`.
 
-`serve` puts the endpoint in front of the server of `rmcp`. The factory gets the request, so it can build a different server for each caller. A session keeps the server that it was opened with. The endpoint checks every request of the session against the rules of that server, and the same server answers it. Tool rules come from the tools of the server. `ZitadelMcpServer::new(server)` holds the rules of prompts and resources with `.prompts(router)`, `.resource_rules(..)` and `.resource_mappings(..)`, so each server has its own.
+`serve` puts the endpoint in front of the server of `rmcp`. The factory gets the request, so it can build a different server for each caller. A session keeps the server that it was opened with. The endpoint checks every request of the session against the rules of that server, and the same server answers it. Tool rules come from the tools of the server. `ZitadelMcpServer::new(server)` holds the rules of prompts and resources with `.prompts(router)` and `.resource_rules(..)`, so each server has its own.
 
 ## Require scopes per tool
 
@@ -68,56 +67,9 @@ A tool without a rule needs a valid token and nothing more.
 
 ## Control who sees each tool
 
-By default a list shows a caller only the tools, prompts and resources that the rules of kind, role and team allow. A missing scope, a login rule or a team argument does not hide an entry, because the refusal of the call tells the client how to get it. With a decider, the endpoint also asks the policy about each tool, prompt and resource that it lists. The endpoint reads at most 100 pages of the server and returns them as one page, without `nextCursor`. A call of a tool, a prompt, a resource or a completion reads the four lists the same way before it resolves its entry, and answers 503 when one of them has more than 100 pages. An entry whose mapping reads the arguments of a call stays in the list, and so does a template, because the answer is only known at the call. The endpoint reads every answer of the server for these lists, not only the answer to a list request. Two requests with the same `id` can swap their answers, so this is necessary. An answer that the endpoint cannot read is an error. Without an answer of the policy the list is an error. A list without a token asks no policy. It shows the public entries, the entries that are visible to everyone and the entries that have no rule and no mapping. `anonymous_listing(false)` refuses such a list.
+By default a list shows a caller only the tools, prompts and resources that the rules of kind, role and team allow. A missing scope, a login rule or a team argument does not hide an entry, because the refusal of the call tells the client how to get it. The endpoint reads at most 100 pages of the server and returns them as one page, without `nextCursor`. A call of a tool, a prompt, a resource or a completion reads the four lists the same way before it resolves its entry, and answers 503 when one of them has more than 100 pages. The endpoint reads every answer of the server for these lists, not only the answer to a list request. Two requests with the same `id` can swap their answers, so this is necessary. An answer that the endpoint cannot read is an error. A list without a token shows the public entries and the entries that are visible to everyone, and the entries that have no rule. `anonymous_listing(false)` refuses such a list.
 
 You can choose who sees an entry. `ZitadelMcpEndpoint::builder(..).visible_to_everyone(true)` lists every entry to every caller who can list, also to a caller without a token. A rule overrides this for its entry: `ZitadelPolicy::new().visible_to_everyone(true)` or `(false)`, which is `visibleToEveryone` in `_meta`. With `false`, only a caller that the rule of kind, role and team allows sees the entry. Visibility never allows a call: the call of a shown entry is checked as before.
-
-## Fine-grained authorization
-
-Scopes and roles do not say which object a caller can change. For that, the endpoint asks a policy server with the AuthZEN API before the tool runs. `policy::coaz` maps the arguments of a call to that question: an action, the kind of the object and its ID. `policy::arg` names an argument of the call as the ID.
-
-```rust,ignore
-#[tool(
-    description = "Deletes a to-do. Owners of the list can do this.",
-    meta = policy::coaz("can_delete_todo", "list", policy::arg("listId"))
-)]
-fn delete_todo(&self, Parameters(old): Parameters<Removal>) -> String { /* .. */ }
-
-// The short form: the AuthZEN decider at this address, with the default settings.
-let endpoint = policy::mcp(&auth)
-    .resource_url(address)
-    .tools(Todos::tool_router())
-    .authzen("https://pdp.example.com")
-    .build()?;
-```
-
-For other settings, build the decider yourself and give it with `.decider(..)`:
-
-```rust,ignore
-let decider = ZitadelAuthZenDecider::builder(&auth)
-    .endpoint("https://pdp.example.com")
-    .id_encoding(ZitadelIdEncoding::OpenFga)
-    .build()?;
-let endpoint = policy::mcp(&auth)
-    .resource_url(address)
-    .tools(Todos::tool_router())
-    .decider(decider)
-    .build()?;
-```
-
-Give `.decider(..)` or `.authzen(..)`, not both. A build with both, or with an empty address, is `config_invalid`.
-
-A refusal is a JSON-RPC error with code `-32001` and HTTP status 200. If the policy server gives no answer, the call is refused with code `-32603`. The endpoint does not start when a tool has a mapping and the endpoint has no decider.
-
-The endpoint checks only what the question names. In the example it checks the list, so the tool must still refuse a to-do of another list.
-
-An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
-
-OpenFGA answers the AuthZEN API. For a direct call to an OpenFGA server, add `.id_encoding(ZitadelIdEncoding::OpenFga)` to the decider, as above. The [to-do example](../examples/mcp/README.md) does this.
-
-With a decider the endpoint asks the policy about each call of a caller with a token. The policy decides about a caller, so a call of an entry with a mapping needs a token and answers 401 without one. A list needs no token. A public entry without a mapping stays open.
-
-`ZitadelMcpServer::resource_mappings` sets the question for a resource or a resource template. A request for a resource with a mapping is an error without a decider on the endpoint. A resource whose URI has no `{` is a single resource. Another spelling of its URI, such as one with a query, a userinfo, a default port or a dot after the host, gets 403, also when a template matches it. One `subscriptions/listen` can name at most 19 resources.
 
 ## Consent
 
@@ -143,35 +95,11 @@ A request with an `Origin` header must name the origin of the server, or one of 
 
 A request with a `Host` header other than the host of the resource address gets 421. Behind a proxy that changes the host, list the hosts with `.hosts(..)`.
 
-## Try it
-
-Start the [example server](../examples/mcp/README.md). It listens at `http://localhost:3002/mcp`.
-
-The metadata document answers 200:
-
-```sh
-curl -i http://localhost:3002/.well-known/oauth-protected-resource/mcp
-```
-
-A tool call without a token answers 401 with a `WWW-Authenticate` header:
-
-```sh
-curl -i http://localhost:3002/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_todos","arguments":{}}}'
-```
-
-A page of another origin answers 403:
-
-```sh
-curl -i http://localhost:3002/mcp -H 'Origin: https://evil.example' -H 'Content-Type: application/json' -d '{}'
-```
-
-The calls with a token need a login and an MCP session. `python3 todo.py` in the [demo folder](../examples/mcp/demo) does both and prints each answer.
-
 ## Production checklist
 
 - Serve the endpoint over HTTPS, and give its public address to `resource_url`.
 - Keep the default audience. `.audiences(..)` lets the server accept tokens that other servers also accept.
-- Give every tool that changes data a rule or a mapping. Check inside the tool what the mapping does not name.
+- Give every tool that changes data a rule. Check inside the tool which object the call changes, since no rule names it.
 - Keep `visible_to_everyone` off unless your tool names and descriptions can be public.
 - Set `anonymous_listing(false)` if a client without a token must see nothing.
 - With several servers, send the requests of one MCP session to the same server, because sessions are in memory. Give the DPoP replay guard a shared cache.
@@ -186,7 +114,7 @@ The endpoint reads a resource URI as the client writes it. A URI that is not a k
 - a URI that encodes a letter, a digit, a `/` or a `.`
 - a URI with an upper case scheme, or with an upper case web host
 
-A rule also applies to the same URI with or without a slash at the end, and with or without a slash before the host. A resource that matches no key of the table gets 403.
+A rule also applies to the same URI with or without a slash at the end, and with or without a slash before the host. A resource that matches no key of the table gets 403. A resource whose URI has no `{` is a single resource. Another spelling of its URI, such as one with a query, a userinfo, a default port or a dot after the host, gets 403, also when a template matches it. One `subscriptions/listen` can name at most 19 resources.
 
 ## Client
 

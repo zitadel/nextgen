@@ -1,31 +1,16 @@
 # Secure an MCP server
 
-Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end.
+A to-do list as an MCP server at http://localhost:3002/mcp. The login server says who calls, and the scopes in the token say what the caller can do. The tools need the scopes `todos:read` to list, `todos:write` to add and `todos:delete` to delete.
 
-A to-do list as an MCP server at http://localhost:3002/mcp. The mock login server says who calls, and OpenFGA says what the caller can do, through AuthZEN. The tools, rules, users and start data are in [`demo`](demo).
+You need Rust, and the port 3002 on `localhost` must be free. The variables of [`.env.example`](.env.example) must be in a `.env` file in this folder, and the ZITADEL instance must issue tokens that carry those scopes.
 
-You need Docker, Python 3 and Rust. The ports 8080, 8081 and 3002 on `localhost` must be free.
-
-Run these commands in `examples/mcp/demo`.
+Run these commands in this folder.
 
 ```sh
-docker compose up -d --wait
-export AUTHZEN_ENDPOINT="$(docker compose run --rm -T seed)"
-export ZITADEL_ISSUER=http://localhost:8080/zitadel
-export ZITADEL_CLIENT_ID=todo-server
-export ZITADEL_CLIENT_SECRET=demo-secret
-(cd ../../.. && cargo run -p zitadel-auth-example-mcp)
+make serve
 ```
 
-These values work only with the mock. The server reads the variables of its process.
-
-In a second terminal in the same folder, run the scenario.
-
-```sh
-python3 todo.py
-```
-
-Press Ctrl+C in the server terminal to stop it. Then run `docker compose down`.
+Press Ctrl+C to stop the server.
 
 ## What the server protects
 
@@ -33,8 +18,8 @@ Press Ctrl+C in the server terminal to stop it. Then run `docker compose down`.
 | --- | --- |
 | `whoami` | a valid token |
 | `list_todos` | the scope `todos:read` |
-| `add_todo` | the policy `can_add_todo` on the list |
-| `delete_todo` | the policy `can_delete_todo` on the list, and the tool refuses a to-do of another list |
+| `add_todo` | the scope `todos:write` |
+| `delete_todo` | the scope `todos:delete` |
 
 The example sets `visible_to_everyone(true)`, so a client sees all tools before the login. A call still needs a token and passes the rules. Do not copy this setting if your tool names must stay private.
 

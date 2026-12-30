@@ -112,30 +112,6 @@ type vectorPolicy struct {
 	Scopes            []string `json:"scopes"`
 	Roles             []string `json:"roles"`
 	Callers           []string `json:"callers"`
-	Coaz              []struct {
-		Action   string `json:"action"`
-		Resource struct {
-			Type string          `json:"type"`
-			ID   json.RawMessage `json:"id"`
-		} `json:"resource"`
-		Context map[string]any `json:"context"`
-	} `json:"coaz"`
-}
-
-// vectorID is a literal ID, or {"arg": name} for Arg.
-func vectorID(t *testing.T, raw json.RawMessage) string {
-	t.Helper()
-	var literal string
-	if json.Unmarshal(raw, &literal) == nil {
-		return literal
-	}
-	var arg struct {
-		Arg string `json:"arg"`
-	}
-	if err := json.Unmarshal(raw, &arg); err != nil || arg.Arg == "" {
-		t.Fatal("an ID is a string or an arg", string(raw))
-	}
-	return Arg(arg.Arg)
 }
 
 func (v vectorPolicy) policy(t *testing.T) ZitadelPolicy {
@@ -143,9 +119,6 @@ func (v vectorPolicy) policy(t *testing.T) ZitadelPolicy {
 	p := ZitadelPolicy{Public: v.Public, VisibleToEveryone: v.VisibleToEveryone, Scopes: v.Scopes, Roles: v.Roles}
 	for _, name := range v.Callers {
 		p.Callers = append(p.Callers, dialect.ZitadelPrincipalKind(name))
-	}
-	for _, c := range v.Coaz {
-		p.Coaz = append(p.Coaz, ZitadelCoazEvaluation{Action: c.Action, Resource: ZitadelCoazResource{Type: c.Resource.Type, ID: vectorID(t, c.Resource.ID)}, Context: c.Context})
 	}
 	return p
 }
@@ -165,20 +138,6 @@ func helperCall(t *testing.T, helper map[string]json.RawMessage) (mcp.Meta, Zita
 				return Roles(names...), ZitadelPolicy{Roles: names}
 			}
 			return Scopes(names...), ZitadelPolicy{Scopes: names}
-		case "coaz":
-			var parts []json.RawMessage
-			if err := json.Unmarshal(raw, &parts); err != nil || len(parts) != 3 {
-				t.Fatal("coaz is action, type and ID", string(raw))
-			}
-			var action, kind string
-			if err := json.Unmarshal(parts[0], &action); err != nil {
-				t.Fatal(err)
-			}
-			if err := json.Unmarshal(parts[1], &kind); err != nil {
-				t.Fatal(err)
-			}
-			id := vectorID(t, parts[2])
-			return Coaz(action, kind, id), ZitadelPolicy{Coaz: []ZitadelCoazEvaluation{{Action: action, Resource: ZitadelCoazResource{Type: kind, ID: id}}}}
 		default:
 			t.Fatal("unknown helper", key)
 		}
@@ -218,102 +177,6 @@ func TestPolicyVectors(t *testing.T) {
 			},
 		},
 		{
-			Name: "coaz with arg",
-			Helper: map[string]json.RawMessage{
-				"coaz": json.RawMessage(`["can_delete","list",{"arg":"listId"}]`),
-			},
-			Meta: map[string]any{
-				"net.openid.authzen/coaz-mcp": map[string]any{
-					"evaluation": map[string]any{
-						"subject": map[string]any{
-							"type": "identity",
-							"id":   "$token.sub",
-						},
-						"action": map[string]any{
-							"name": "can_delete",
-						},
-						"resource": map[string]any{
-							"type": "list",
-							"id":   "$params.arguments.listId",
-						},
-					},
-				},
-			},
-		},
-		{
-			Name: "coaz with a literal ID",
-			Helper: map[string]json.RawMessage{
-				"coaz": json.RawMessage(`["can_read","list","groceries"]`),
-			},
-			Meta: map[string]any{
-				"net.openid.authzen/coaz-mcp": map[string]any{
-					"evaluation": map[string]any{
-						"subject": map[string]any{
-							"type": "identity",
-							"id":   "$token.sub",
-						},
-						"action": map[string]any{
-							"name": "can_read",
-						},
-						"resource": map[string]any{
-							"type": "list",
-							"id":   "groceries",
-						},
-					},
-				},
-			},
-		},
-		{
-			Name:   "create with roles and coaz",
-			Create: json.RawMessage(`{"roles":["admin"],"coaz":[{"action":"can_delete","resource":{"type":"list","id":{"arg":"listId"}}}]}`),
-			Meta: map[string]any{
-				"com.zitadel/access": map[string]any{
-					"roles": []any{
-						"admin",
-					},
-				},
-				"net.openid.authzen/coaz-mcp": map[string]any{
-					"evaluation": map[string]any{
-						"subject": map[string]any{
-							"type": "identity",
-							"id":   "$token.sub",
-						},
-						"action": map[string]any{
-							"name": "can_delete",
-						},
-						"resource": map[string]any{
-							"type": "list",
-							"id":   "$params.arguments.listId",
-						},
-					},
-				},
-			},
-		},
-		{
-			Name:   "create with context",
-			Create: json.RawMessage(`{"coaz":[{"action":"can_delete","resource":{"type":"list","id":{"arg":"listId"}},"context":{"reason":"cleanup"}}]}`),
-			Meta: map[string]any{
-				"net.openid.authzen/coaz-mcp": map[string]any{
-					"evaluation": map[string]any{
-						"subject": map[string]any{
-							"type": "identity",
-							"id":   "$token.sub",
-						},
-						"action": map[string]any{
-							"name": "can_delete",
-						},
-						"resource": map[string]any{
-							"type": "list",
-							"id":   "$params.arguments.listId",
-						},
-						"context": map[string]any{
-							"reason": "cleanup",
-						},
-					},
-				},
-			},
-		},
-		{
 			Name:   "create public",
 			Create: json.RawMessage(`{"public":true}`),
 			Meta: map[string]any{
@@ -334,38 +197,6 @@ func TestPolicyVectors(t *testing.T) {
 						"user",
 					},
 					"visibleToEveryone": true,
-				},
-			},
-		},
-		{
-			Name:   "create with two questions",
-			Create: json.RawMessage(`{"coaz":[{"action":"can_read","resource":{"type":"list","id":{"arg":"listId"}}},{"action":"can_delete","resource":{"type":"list","id":{"arg":"listId"}}}]}`),
-			Meta: map[string]any{
-				"net.openid.authzen/coaz-mcp": map[string]any{
-					"subject": map[string]any{
-						"type": "identity",
-						"id":   "$token.sub",
-					},
-					"evaluations": []any{
-						map[string]any{
-							"action": map[string]any{
-								"name": "can_read",
-							},
-							"resource": map[string]any{
-								"type": "list",
-								"id":   "$params.arguments.listId",
-							},
-						},
-						map[string]any{
-							"action": map[string]any{
-								"name": "can_delete",
-							},
-							"resource": map[string]any{
-								"type": "list",
-								"id":   "$params.arguments.listId",
-							},
-						},
-					},
 				},
 			},
 		},

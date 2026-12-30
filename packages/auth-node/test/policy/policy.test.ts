@@ -1,13 +1,5 @@
 import { ZitadelRole } from "../../src/identifier/identifier.ts";
-import {
-  arg,
-  coaz,
-  create,
-  parsePolicy,
-  roles,
-  scopes,
-  type ZitadelPolicy,
-} from "../../src/policy/policy.ts";
+import { create, parsePolicy, roles, scopes, type ZitadelPolicy } from "../../src/policy/policy.ts";
 
 describe("RuleWritesTheVisibility", () => {
   it("writes the wire form", async () => {
@@ -85,134 +77,6 @@ const vectors = {
       },
     },
     {
-      name: "coaz with arg",
-      helper: {
-        coaz: [
-          "can_delete",
-          "list",
-          {
-            arg: "listId",
-          },
-        ],
-      },
-      meta: {
-        "net.openid.authzen/coaz-mcp": {
-          evaluation: {
-            subject: {
-              type: "identity",
-              id: "$token.sub",
-            },
-            action: {
-              name: "can_delete",
-            },
-            resource: {
-              type: "list",
-              id: "$params.arguments.listId",
-            },
-          },
-        },
-      },
-    },
-    {
-      name: "coaz with a literal ID",
-      helper: {
-        coaz: ["can_read", "list", "groceries"],
-      },
-      meta: {
-        "net.openid.authzen/coaz-mcp": {
-          evaluation: {
-            subject: {
-              type: "identity",
-              id: "$token.sub",
-            },
-            action: {
-              name: "can_read",
-            },
-            resource: {
-              type: "list",
-              id: "groceries",
-            },
-          },
-        },
-      },
-    },
-    {
-      name: "create with roles and coaz",
-      create: {
-        roles: ["admin"],
-        coaz: [
-          {
-            action: "can_delete",
-            resource: {
-              type: "list",
-              id: {
-                arg: "listId",
-              },
-            },
-          },
-        ],
-      },
-      meta: {
-        "com.zitadel/access": {
-          roles: ["admin"],
-        },
-        "net.openid.authzen/coaz-mcp": {
-          evaluation: {
-            subject: {
-              type: "identity",
-              id: "$token.sub",
-            },
-            action: {
-              name: "can_delete",
-            },
-            resource: {
-              type: "list",
-              id: "$params.arguments.listId",
-            },
-          },
-        },
-      },
-    },
-    {
-      name: "create with context",
-      create: {
-        coaz: [
-          {
-            action: "can_delete",
-            resource: {
-              type: "list",
-              id: {
-                arg: "listId",
-              },
-            },
-            context: {
-              reason: "cleanup",
-            },
-          },
-        ],
-      },
-      meta: {
-        "net.openid.authzen/coaz-mcp": {
-          evaluation: {
-            subject: {
-              type: "identity",
-              id: "$token.sub",
-            },
-            action: {
-              name: "can_delete",
-            },
-            resource: {
-              type: "list",
-              id: "$params.arguments.listId",
-            },
-            context: {
-              reason: "cleanup",
-            },
-          },
-        },
-      },
-    },
-    {
       name: "create public",
       create: {
         public: true,
@@ -239,59 +103,6 @@ const vectors = {
       },
     },
     {
-      name: "create with two questions",
-      create: {
-        coaz: [
-          {
-            action: "can_read",
-            resource: {
-              type: "list",
-              id: {
-                arg: "listId",
-              },
-            },
-          },
-          {
-            action: "can_delete",
-            resource: {
-              type: "list",
-              id: {
-                arg: "listId",
-              },
-            },
-          },
-        ],
-      },
-      meta: {
-        "net.openid.authzen/coaz-mcp": {
-          subject: {
-            type: "identity",
-            id: "$token.sub",
-          },
-          evaluations: [
-            {
-              action: {
-                name: "can_read",
-              },
-              resource: {
-                type: "list",
-                id: "$params.arguments.listId",
-              },
-            },
-            {
-              action: {
-                name: "can_delete",
-              },
-              resource: {
-                type: "list",
-                id: "$params.arguments.listId",
-              },
-            },
-          ],
-        },
-      },
-    },
-    {
       name: "create with nothing",
       create: {},
       meta: {},
@@ -299,58 +110,24 @@ const vectors = {
   ],
 } as { readonly cases: readonly VectorCase[] };
 
-// The vectors write an argument as {"arg": name}, which is what arg(name) returns.
-const plain = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.map(plain);
-  }
-  if (typeof value !== "object" || value === null) {
-    return value;
-  }
-  if ("arg" in value) {
-    return arg(String((value as { readonly arg: unknown }).arg));
-  }
-  return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, plain(one)]));
+const helpers: Readonly<Record<string, (...args: string[]) => unknown>> = {
+  roles,
+  scopes,
 };
 
-const helpers: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
-  roles: (...args) => roles(...(args as string[])),
-  scopes: (...args) => scopes(...(args as string[])),
-  coaz: (action, type, id) => coaz(action as string, type as string, id as string),
-};
-
-// The vectors name an action by its name only; create takes it as an object.
-const toPolicy = (fields: unknown): Partial<ZitadelPolicy> => {
-  const value = (fields ?? {}) as Record<string, unknown>;
-  if (!Array.isArray(value.coaz)) {
-    return value as Partial<ZitadelPolicy>;
-  }
-  const coaz = value.coaz.map((one: { readonly action: unknown }) => ({
-    ...one,
-    action: typeof one.action === "string" ? { name: one.action } : one.action,
-  }));
-  return { ...value, coaz } as unknown as Partial<ZitadelPolicy>;
-};
-
-// The same fields, written as create takes them.
-const fieldsOf: Readonly<Record<string, (args: unknown[]) => Partial<ZitadelPolicy>>> = {
-  roles: (args) => ({ roles: args as string[] }),
-  scopes: (args) => ({ scopes: args as string[] }),
-  coaz: ([action, type, id]) => ({
-    coaz: [
-      { action: { name: action as string }, resource: { type: type as string, id: id as string } },
-    ],
-  }),
+const fieldsOf: Readonly<Record<string, (args: string[]) => Partial<ZitadelPolicy>>> = {
+  roles: (args) => ({ roles: args }),
+  scopes: (args) => ({ scopes: args }),
 };
 
 describe("PolicyVectors", () => {
   it.each(vectors.cases)("$name", (vector) => {
     if (vector.helper === undefined) {
-      expect(create(toPolicy(plain(vector.create)))).toEqual(vector.meta);
+      expect(create((vector.create ?? {}) as Partial<ZitadelPolicy>)).toEqual(vector.meta);
       return;
     }
     const [name, args] = Object.entries(vector.helper)[0] ?? [];
-    const values = plain(args) as unknown[];
+    const values = (args ?? []) as string[];
     expect(helpers[name ?? ""]?.(...values)).toEqual(vector.meta);
     expect(create(fieldsOf[name ?? ""]?.(values) ?? {})).toEqual(vector.meta);
   });

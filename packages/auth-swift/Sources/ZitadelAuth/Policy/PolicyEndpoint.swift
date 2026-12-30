@@ -33,17 +33,13 @@ public struct ZitadelMcpEndpointOptions: Sendable {
     public var rulesPerRequest: Bool
     public var mfaAcrValues: [String]?
     public var proofs: [any ZitadelProofChecker]
-    public var decider: (any ZitadelCoazEvaluator)?
-    public var authzen: String?
-    public var expressionEvaluator: any ZitadelExpressionEvaluator
 
     public init(
         resourceURL: ZitadelResourceUrl, metadataURL: String? = nil, verifier: (any ZitadelTokenVerifier)? = nil,
         audiences: [ZitadelAudience]? = nil, scopes: [ZitadelScope] = [], callers: [ZitadelPrincipalKind] = [.user],
         bodyLimit: Int = 1024 * 1024, hosts: [String]? = nil, origins: [String] = [], anonymousListing: Bool? = nil,
         visibleToEveryone: Bool = false, rulesPerRequest: Bool = false, mfaAcrValues: [String]? = nil,
-        proofs: [any ZitadelProofChecker] = [], decider: (any ZitadelCoazEvaluator)? = nil, authzen: String? = nil,
-        expressionEvaluator: any ZitadelExpressionEvaluator = ZitadelCelSubset()
+        proofs: [any ZitadelProofChecker] = []
     ) {
         self.resourceURL = resourceURL
         self.metadataURL = metadataURL
@@ -59,9 +55,6 @@ public struct ZitadelMcpEndpointOptions: Sendable {
         self.rulesPerRequest = rulesPerRequest
         self.mfaAcrValues = mfaAcrValues
         self.proofs = proofs
-        self.decider = decider
-        self.authzen = authzen
-        self.expressionEvaluator = expressionEvaluator
     }
 }
 
@@ -99,12 +92,6 @@ private func properties(_ schema: ZitadelJSON?) -> [String] {
         return (object["properties"]?.object?.keys ?? []) + object.flatMap { properties($0.1) }
     default: return []
     }
-}
-
-private func mapped(_ mapping: ZitadelJSON) -> [String] {
-    let paths = mapping.text().matches(
-        of: /arguments((?:\??\.\??[A-Za-z_]\w*|\[\s*\\?["'][^"'\\]*\\?["']\s*\])+)/)
-    return paths.flatMap { String($0.1).matches(of: /[A-Za-z_]\w*/).map { String($0.0) } }
 }
 
 private func roleMatches(_ access: ZitadelPolicy, _ principal: ZitadelPrincipal) -> Bool {
@@ -153,19 +140,6 @@ private func subscribed(_ message: ZitadelJSON) -> [ZitadelJSON]? {
                     ("params", ["uri": .string($0)]),
                 ]))
         }
-}
-
-private func asServed(_ message: ZitadelJSON) -> [ZitadelJSON] {
-    guard let uri = message["params"]?["uri"]?.string, let normal = normalizedHref(uri), normal != uri,
-        var object = message.object, var params = message["params"]?.object
-    else { return [message] }
-    params["uri"] = .string(normal)
-    object["params"] = .object(params)
-    switch message["method"]?.string {
-    case "resources/read": return [.object(object)]
-    case "resources/subscribe", "resources/unsubscribe": return [message, .object(object)]
-    default: return [message]
-    }
 }
 
 private func preflight(_ request: ZitadelHttpRequest) -> ZitadelHttpResponse {
@@ -262,7 +236,6 @@ public final class ZitadelMcpEndpoint: Sendable {
     private let auth: ZitadelAuth
     private let handler: any ZitadelMcpHandler
     private let options: ZitadelMcpEndpointOptions
-    private let decider: (any ZitadelCoazEvaluator)?
     private let resource: ZitadelURL
     private let metadataURL: String
     private let hosts: Set<String>
@@ -289,13 +262,6 @@ public final class ZitadelMcpEndpoint: Sendable {
             guard let origin = ZitadelURL(one)?.origin else { throw invalid("origins") }
             origins.insert(origin)
         }
-        // One way to give the decision point, and an empty address is no address.
-        var decider = options.decider
-        if let authzen = options.authzen {
-            guard decider == nil else { throw invalid("decider") }
-            guard !authzen.isEmpty else { throw invalid("authzen") }
-            decider = try ZitadelAuthZenDecider(auth, ZitadelAuthZenConfig(endpoint: authzen))
-        }
         // Every token for a shared audience works at each server that accepts it.
         if (options.audiences ?? []).contains(where: { $0.value != options.resourceURL.value }) {
             auth.services.warn(ZitadelAuthError.config("audiences"))
@@ -303,7 +269,6 @@ public final class ZitadelMcpEndpoint: Sendable {
         self.auth = auth
         self.handler = handler
         self.options = options
-        self.decider = decider
         self.resource = resource
         self.metadataURL = metadataURL
         self.origins = origins
@@ -479,7 +444,6 @@ public final class ZitadelMcpEndpoint: Sendable {
                 body = Data(ZitadelJSON.object(object).text().utf8)
             }
             let one = parsed ?? .null
-            var decisions: [(ZitadelJSON, [ZitadelJSON])] = []
             var stranger: ZitadelHttpResponse?
             if let session {
                 stranger = await checkSession(session, principal)
@@ -491,18 +455,11 @@ public final class ZitadelMcpEndpoint: Sendable {
             }
             guard let targets = subscribed(one) else { return ZitadelHttpResponse(status: 400) }
             for target in targets {
-                var mappings: [ZitadelJSON] = []
-                if let refused = await check(target, principal, authInfo(), &mappings, context, scheme) {
+                if let refused = await check(target, principal, authInfo(), context, scheme) {
                     return refused.status == 503 ? (stranger ?? refused) : refused
                 }
-                for asked in asServed(target) { decisions.append((asked, mappings)) }
             }
             if let stranger { return stranger }
-            if let principal {
-                for (asked, found) in decisions {
-                    if let refused = await decide(principal, asked, found) { return refused }
-                }
-            }
         } else if principal == nil, !(anonymous && (request.method == "GET" || request.method == "DELETE")) {
             return refuse(401, .loginRequired)
         } else {
@@ -684,7 +641,7 @@ public final class ZitadelMcpEndpoint: Sendable {
 
     private func check(
         _ message: ZitadelJSON, _ principal: ZitadelPrincipal?, _ listAs: ZitadelMcpAuthInfo?,
-        _ mappings: inout [ZitadelJSON], _ context: McpContext?, _ scheme: String
+        _ context: McpContext?, _ scheme: String
     ) async -> ZitadelHttpResponse? {
         let method = message["method"]?.string
         let params = message["params"]?.object ?? ZitadelJSONObject()
@@ -696,8 +653,7 @@ public final class ZitadelMcpEndpoint: Sendable {
             let anonymous =
                 anonymousListing && (method.map { openMethods.contains($0) || $0.hasPrefix("notifications/") } ?? false)
             if let principal { return checkCaller(principal, scheme) }
-            let decided = options.decider != nil && needsDecision(method) && listings[method ?? ""] == nil
-            return anonymous && !decided ? nil : refuse(401, .loginRequired)
+            return anonymous ? nil : refuse(401, .loginRequired)
         }
         var entries: [ZitadelPolicy] = []
         var names: [String] = []
@@ -728,15 +684,8 @@ public final class ZitadelMcpEndpoint: Sendable {
                 return denied()
             }
             for entry in matches {
-                let mapping = entry.meta[zitadelCoazKey]
-                if let mapping {
-                    if decider == nil { throw ZitadelAuthError.config("decider") }
-                    _ = try zitadelCoazQuestions(mapping)
-                    mappings.append(mapping)
-                }
                 let access = try entry.meta[zitadelAccessKey].map(parseZitadelPolicy) ?? ZitadelPolicy()
                 names += entry.names + (access.team?.argument.map { [$0] } ?? [])
-                if let mapping { names += mapped(mapping) }
                 entries.append(access)
             }
         } catch let error as ZitadelAuthError where error.code == .configInvalid {
@@ -750,7 +699,7 @@ public final class ZitadelMcpEndpoint: Sendable {
             ($0.proof == .dpop && schemeChecker(options.proofs) == nil)
                 || ($0.public == true && !allowsBearer(options.proofs))
         }
-        if principal == nil, !mappings.isEmpty || unprovable {
+        if principal == nil, unprovable {
             return refuse(401, .loginRequired, nil, scheme, bound: entries.contains { $0.proof == .dpop })
         }
         if unprovable {
@@ -763,23 +712,6 @@ public final class ZitadelMcpEndpoint: Sendable {
         }
         let takes = method == "tools/call" || method == "prompts/get"
         return takes && misspelled(params["arguments"] ?? .null, names) ? ZitadelHttpResponse(status: 400) : nil
-    }
-
-    private func decide(_ principal: ZitadelPrincipal, _ message: ZitadelJSON, _ mappings: [ZitadelJSON]) async
-        -> ZitadelHttpResponse?
-    {
-        guard let decider, needsDecision(message["method"]?.string) else { return nil }
-        let id = message["id"]
-        do {
-            guard let questions = try self.questions(principal, message, mappings) else { return coazError(id, -32001) }
-            if questions.contains(where: { $0.resource.id.isEmpty }) { return coazError(id, -32602) }
-            let answers = try await decider.evaluate(questions)
-            if answers.count != questions.count { return coazError(id, -32603) }
-            return answers.allSatisfy(\.allowed) ? nil : coazError(id, -32001)
-        } catch {
-            auth.services.warn(error)
-            return coazError(id, (error as? ZitadelAuthError)?.code == .configInvalid ? -32602 : -32603)
-        }
     }
 
     private func apply(
@@ -909,7 +841,6 @@ public final class ZitadelMcpEndpoint: Sendable {
 }
 
 extension ZitadelMcpEndpoint: ListSource {
-    var evaluator: (any ZitadelCoazEvaluator)? { decider }
     var visibleToEveryone: Bool { options.visibleToEveryone }
 
     func changed() async { await memory.changed() }
@@ -955,10 +886,6 @@ extension ZitadelMcpEndpoint: ListSource {
     }
 
     func mayCall(_ meta: ZitadelJSON, _ principal: ZitadelPrincipal?, _ list: ZitadelListKind) -> Bool {
-        let mapping = meta[zitadelCoazKey]
-        // An entry with a mapping and no decider stays hidden, and the warning says why.
-        if mapping != nil, decider == nil { auth.services.warn(ZitadelAuthError.config("decider")) }
-        if mapping != nil, decider == nil || principal == nil { return false }
         guard let access = try? meta[zitadelAccessKey].map(parseZitadelPolicy) ?? ZitadelPolicy() else { return false }
         if access.public == true { return true }
         guard let principal, !(access.team?.argument != nil && list == .resources) else { return false }
@@ -966,14 +893,5 @@ extension ZitadelMcpEndpoint: ListSource {
         return isCaller(access, principal) && roleMatches(access, principal)
             && !(needsTeam && principal.team == nil)
             && !(principal.kind == .service && checkLogin(access, principal, []) != nil)
-    }
-
-    func questions(_ principal: ZitadelPrincipal, _ message: ZitadelJSON, _ mappings: [ZitadelJSON]) throws
-        -> [ZitadelEvaluation]?
-    {
-        try zitadelQuestionsOf(
-            principal: principal, message: message, mappings: mappings,
-            audiences: [options.resourceURL.value] + (options.audiences ?? []).map(\.value),
-            evaluator: options.expressionEvaluator)
     }
 }

@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Zitadel.Auth.AspNetCore;
@@ -41,14 +40,5 @@ public class PermissionSpec
             return false;
         });
         Assert.Equal(HttpStatusCode.OK, (await app.GetAsync("/can")).Response.StatusCode);
-    }
-
-    [Fact]
-    public async Task AllowsNothing()
-    {
-        await using var app = await App.StartAsync();
-        var decider = new ZitadelAuthZenDecider(app.Auth, "https://127.0.0.1:1");
-        await Throws(ZitadelErrorCode.ServerUnavailable, () => decider.EvaluateAllAsync(
-            [new ZitadelEvaluation(new("identity", "ada"), "read", new("doc", "1"), new JsonObject())]));
     }
 }

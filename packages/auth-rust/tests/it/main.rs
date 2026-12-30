@@ -7,5 +7,4 @@ mod login;
 mod loopback;
 #[cfg(all(feature = "mcp", feature = "testkit", feature = "reqwest"))]
 mod mcp;
-mod permission;
 mod send_sync;

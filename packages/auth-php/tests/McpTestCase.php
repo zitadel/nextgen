@@ -21,17 +21,12 @@ use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluation;
-use Zitadel\Auth\Authzen\ZitadelCoazEvaluatorInterface;
-use Zitadel\Auth\Authzen\ZitadelCoazResource;
-use Zitadel\Auth\Authzen\ZitadelEvaluation;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelSessionId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\Json;
-use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Policy\ZitadelLoginRule;
 use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\Policy\ZitadelPolicy;
@@ -227,21 +222,6 @@ abstract class McpTestCase extends AuthTestCase
                     ],
                 ],
                 'plain' => [],
-                'mapped' => [
-                    'mapped' => true,
-                ],
-                'public_mapped' => [
-                    'rule' => [
-                        'public' => true,
-                    ],
-                    'mapped' => true,
-                ],
-                'mapped_shown' => [
-                    'rule' => [
-                        'visibleToEveryone' => true,
-                    ],
-                    'mapped' => true,
-                ],
                 'admin' => [
                     'rule' => [
                         'roles' => [
@@ -268,7 +248,6 @@ abstract class McpTestCase extends AuthTestCase
                     'visibleToEveryone' => false,
                     'names' => [
                         'admin_shown',
-                        'mapped_shown',
                         'open',
                         'plain',
                     ],
@@ -278,29 +257,14 @@ abstract class McpTestCase extends AuthTestCase
                     'names' => [
                         'admin',
                         'admin_shown',
-                        'mapped',
-                        'mapped_shown',
                         'open',
                         'plain',
-                        'public_mapped',
                     ],
                 ],
             ],
             'anonymousCalls' => [
                 [
                     'name' => 'plain',
-                    'status' => 401,
-                ],
-                [
-                    'name' => 'mapped',
-                    'status' => 401,
-                ],
-                [
-                    'name' => 'public_mapped',
-                    'status' => 401,
-                ],
-                [
-                    'name' => 'mapped_shown',
                     'status' => 401,
                 ],
                 [
@@ -624,39 +588,11 @@ abstract class McpTestCase extends AuthTestCase
 
     protected const string URL = 'https://mcp.example.com/mcp';
 
-    /** @var list<string> the questions that the decision point got */
-    protected array $asked = [];
-
-    /** Refuses every action or resource called `secret`. */
-    protected function decider(): ZitadelCoazEvaluatorInterface
-    {
-        $record = function (string $line): void {
-            $this->asked[] = $line;
-        };
-
-        return new readonly class ($record) implements ZitadelCoazEvaluatorInterface {
-            /** @param \Closure(string): void $record */
-            public function __construct(private \Closure $record) {}
-
-            #[\Override]
-            public function evaluate(array $evaluations): array
-            {
-                return array_map(function (ZitadelEvaluation $e): ZitadelAnswer {
-                    ($this->record)($e->action . ' ' . $e->resource->id);
-
-                    return new ZitadelAnswer($e->action !== 'secret' && !str_contains($e->resource->id, 'secret'));
-                }, $evaluations);
-            }
-        };
-    }
-
     protected function catalog(): Registry
     {
-        $secret = [ZitadelPolicy::COAZ_KEY => (new ZitadelPolicy(coaz: [new ZitadelCoazEvaluation('secret', new ZitadelCoazResource('doc', 'x'))]))->meta()[ZitadelPolicy::COAZ_KEY]];
         $rules = [
             'plain' => [],
-            'mapped' => $secret,
-            'open' => [...\Zitadel\Auth\Policy\create(new ZitadelPolicy(public: true)), ...$secret],
+            'open' => \Zitadel\Auth\Policy\create(new ZitadelPolicy(public: true)),
             'public' => \Zitadel\Auth\Policy\create(new ZitadelPolicy(public: true)),
             'admin' => \Zitadel\Auth\Policy\scopes('admin:all'),
             'roled' => \Zitadel\Auth\Policy\roles('admin'),
@@ -677,9 +613,9 @@ abstract class McpTestCase extends AuthTestCase
     }
 
     /** @param list<string> $origins */
-    protected function guard(?ZitadelCoazEvaluatorInterface $decider = null, bool $listing = false, array $origins = []): ZitadelMcpEndpoint
+    protected function guard(bool $listing = false, array $origins = []): ZitadelMcpEndpoint
     {
-        return new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), anonymousListing: $listing, decider: $decider, origins: $origins);
+        return new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), anonymousListing: $listing, origins: $origins);
     }
 
     /** @param array<string, mixed> $claims */
@@ -711,7 +647,7 @@ abstract class McpTestCase extends AuthTestCase
         return $endpoint->process($request, $handler);
     }
 
-    protected function endpoint(bool $listing = false, ?ZitadelCoazEvaluatorInterface $decider = null, bool $broken = false): ZitadelMcpEndpoint
+    protected function endpoint(bool $listing = false, bool $broken = false): ZitadelMcpEndpoint
     {
         $registry = new Registry();
         $tools = [
@@ -736,7 +672,7 @@ abstract class McpTestCase extends AuthTestCase
             $registry->registerTool($entry, static fn(): string => '');
         }
 
-        return new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL), anonymousListing: $listing, bodyLimit: 65_536, decider: $decider);
+        return new ZitadelMcpEndpoint($this->auth(), $registry, new ZitadelResourceUrl(self::URL), anonymousListing: $listing, bodyLimit: 65_536);
     }
 
     protected function message(string $body): ServerRequestInterface
@@ -853,9 +789,9 @@ abstract class McpTestCase extends AuthTestCase
     }
 
     /** A rule of a tool, prompt or resource. */
-    protected function tool(string $name, mixed $rule = null, mixed $mapping = null): Tool
+    protected function tool(string $name, mixed $rule = null): Tool
     {
-        $meta = [...($rule === null ? [] : ($rule instanceof ZitadelPolicy ? $rule->meta() : [ZitadelPolicy::KEY => $rule])), ...($mapping === null ? [] : [ZitadelPolicy::COAZ_KEY => $mapping])];
+        $meta = $rule === null ? [] : ($rule instanceof ZitadelPolicy ? $rule->meta() : [ZitadelPolicy::KEY => $rule]);
 
         return new Tool($name, null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: $meta === [] ? null : $meta);
     }

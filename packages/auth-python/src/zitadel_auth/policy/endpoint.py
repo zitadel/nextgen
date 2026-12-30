@@ -1,4 +1,4 @@
-"""The gate in front of an MCP server: tokens, policies, COAZ and sessions."""
+"""The gate in front of an MCP server: tokens, policies and sessions."""
 
 from __future__ import annotations
 
@@ -14,12 +14,6 @@ from typing import Any, Protocol
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 from zitadel_auth.authorize.authorize import ZitadelAssurance, meets_assurance
-from zitadel_auth.authzen.authzen import (
-    ZitadelAuthZenConfig,
-    ZitadelAuthZenDecider,
-    ZitadelCoazEvaluator,
-)
-from zitadel_auth.authzen.expression import ZitadelExpressionEvaluator
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.dialect.dialect import (
     ZitadelExpectation,
@@ -31,14 +25,6 @@ from zitadel_auth.guard.guard import ZitadelRefuse, refuse
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.internal.text import LOOPBACK, origin, to_json
 from zitadel_auth.policy.card import ZitadelServerCard, ai_catalog, server_card
-from zitadel_auth.policy.coaz import (
-    COAZ_KEY,
-    coaz_error,
-    coaz_questions,
-    needs_decision,
-    questions_of,
-    record,
-)
 from zitadel_auth.policy.filter import (
     MAX_PAGES,
     Asked,
@@ -48,7 +34,7 @@ from zitadel_auth.policy.filter import (
     Rules,
     warn,
 )
-from zitadel_auth.policy.message import LISTINGS, OPEN, fold, parse_strict
+from zitadel_auth.policy.message import LISTINGS, OPEN, fold, parse_strict, record
 from zitadel_auth.policy.policy import ACCESS_KEY, ZitadelPolicy, parse_policy
 from zitadel_auth.policy.question import (
     ZitadelToolCall,
@@ -110,19 +96,6 @@ class ZitadelMcpEndpointOptions:
     rules_per_request: bool = False
     mfa_acr_values: Sequence[str] | None = None
     proofs: Sequence[ZitadelProofChecker] = ()
-    decider: ZitadelCoazEvaluator | None = None
-    authzen: str | None = None
-    expression_evaluator: ZitadelExpressionEvaluator | None = None
-
-
-def _decision_point(auth: Any, options: ZitadelMcpEndpointOptions) -> ZitadelCoazEvaluator | None:
-    if options.authzen is None:
-        return options.decider
-    if options.decider is not None:
-        raise config_invalid("decider")
-    if options.authzen == "":
-        raise config_invalid("authzen")
-    return ZitadelAuthZenDecider(auth, ZitadelAuthZenConfig(endpoint=options.authzen))
 
 
 _MAX_SUBSCRIPTIONS = 19
@@ -159,14 +132,6 @@ def _properties(schema: Any) -> list[str]:
         return []
     declared = list(record(schema.get("properties")))
     return declared + [name for one in schema.values() for name in _properties(one)]
-
-
-def _mapped(mapping: Any) -> list[str]:
-    paths = re.finditer(
-        r"""arguments((?:\??\.\??[A-Za-z_]\w*|\[\s*\\?["'][^"'\\]*\\?["']\s*\])+)""",
-        to_json(mapping),
-    )
-    return [name for found in paths for name in re.findall(r"[A-Za-z_]\w*", found[1])]
 
 
 _DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443, "ftp": 21}
@@ -326,21 +291,6 @@ def _plain_template(uri: str) -> Any:
     return lambda name: name == uri or compiled.fullmatch(name) is not None
 
 
-def _as_served(message: dict[str, Any]) -> list[dict[str, Any]]:
-    params = record(message.get("params"))
-    uri = params.get("uri")
-    normal = _href(uri) if isinstance(uri, str) else None
-    if normal is None or normal == uri:
-        return [message]
-    served = {**message, "params": {**params, "uri": normal}}
-    match message.get("method"):
-        case "resources/read":
-            return [served]
-        case "resources/subscribe" | "resources/unsubscribe":
-            return [message, served]
-    return [message]
-
-
 def _owner(principal: ZitadelPrincipal | None) -> str:
     if principal is None:
         return "anonymous"
@@ -458,7 +408,6 @@ class ZitadelMcpEndpoint:
         self._auth = auth
         self._handler = handler
         self._options = options
-        self.coaz = _decision_point(auth, options)
         self.visible_to_everyone = options.visible_to_everyone
         self._metadata_url = metadata_url
         netloc = resource.netloc.rsplit("@", 1)[-1]
@@ -684,7 +633,6 @@ class ZitadelMcpEndpoint:
                 message = parsed
                 body = to_json(parsed).encode()
             listed_as = None if principal is None else _auth_info(principal, token or "")
-            decisions: list[tuple[dict[str, Any], list[Any]]] = []
             stranger = None if session is None else self._check_session(session, principal)
             if session is not None and stranger is None:
                 context = Context(session, version)
@@ -696,20 +644,13 @@ class ZitadelMcpEndpoint:
             if targets is None:
                 return Response(400)
             for target in targets:
-                mappings: list[Any] = []
-                refused = self._check(target, principal, listed_as, mappings, context, scheme)
+                refused = self._check(target, principal, listed_as, context, scheme)
                 if refused is not None:
                     if refused.status == 503 and stranger is not None:
                         return stranger
                     return refused
-                decisions += [(asked, mappings) for asked in _as_served(target)]
             if stranger is not None:
                 return stranger
-            for asked, mappings in decisions:
-                if principal is not None:
-                    refused = self._decide(principal, asked, mappings)
-                    if refused is not None:
-                        return refused
         elif principal is None and not (
             self._options.anonymous_listing and request.method in ("GET", "DELETE")
         ):
@@ -881,27 +822,8 @@ class ZitadelMcpEndpoint:
         self._rules = None
         self._sessions.clear()
 
-    def questions_of(
-        self, principal: ZitadelPrincipal, message: dict[str, Any], mappings: Sequence[Any]
-    ) -> Any:
-        return questions_of(
-            principal=principal,
-            message=message,
-            mappings=mappings,
-            audiences=[
-                str(self._options.resource_url),
-                *(str(a) for a in self._options.audiences or ()),
-            ],
-            evaluator=self._options.expression_evaluator,
-        )
-
     def may_call(self, meta: Any, principal: ZitadelPrincipal | None, list_name: str) -> bool:
         one = record(meta)
-        mapping = one.get(COAZ_KEY)
-        if mapping is not None and self.coaz is None:
-            warn(config_invalid("decider"))
-        if mapping is not None and (self.coaz is None or principal is None):
-            return False
         try:
             access = parse_policy(one[ACCESS_KEY]) if ACCESS_KEY in one else ZitadelPolicy()
         except ZitadelAuthError:
@@ -1015,7 +937,6 @@ class ZitadelMcpEndpoint:
         message: dict[str, Any],
         principal: ZitadelPrincipal | None,
         list_as: ZitadelMcpAuthInfo | None,
-        mappings: list[Any],
         context: Context | None,
         scheme: str,
     ) -> Response | None:
@@ -1042,10 +963,7 @@ class ZitadelMcpEndpoint:
             )
             if principal is not None:
                 return self._check_caller(principal, scheme)
-            decided = (
-                self.coaz is not None and needs_decision(method) and str(method) not in LISTINGS
-            )
-            return None if anonymous and not decided else self._refuse(401, "login_required")
+            return None if anonymous else self._refuse(401, "login_required")
         list_name, name = named
         entries: list[ZitadelPolicy] = []
         names: list[str] = []
@@ -1087,19 +1005,11 @@ class ZitadelMcpEndpoint:
             ):
                 return denied()
             for entry in matches:
-                mapping = record(entry.meta).get(COAZ_KEY)
-                if mapping is not None:
-                    if self.coaz is None:
-                        raise config_invalid("decider")
-                    coaz_questions(mapping)
-                    mappings.append(mapping)
                 one = record(entry.meta)
                 access = parse_policy(one[ACCESS_KEY]) if ACCESS_KEY in one else ZitadelPolicy()
                 names += entry.names
                 if access.team is not None and access.team.argument is not None:
                     names.append(access.team.argument)
-                if mapping is not None:
-                    names += _mapped(mapping)
                 entries.append(access)
         except Exception as error:
             warn(error)
@@ -1112,7 +1022,7 @@ class ZitadelMcpEndpoint:
             or (a.public is True and not allows_bearer(proofs))
             for a in entries
         )
-        if principal is None and (mappings or unprovable):
+        if principal is None and unprovable:
             bound = any(a.proof == "dpop" for a in entries)
             return self._refuse(401, "login_required", None, scheme, bound)
         if unprovable:
@@ -1128,33 +1038,6 @@ class ZitadelMcpEndpoint:
         if takes and _misspelled(params.get("arguments"), names):
             return Response(400)
         return None
-
-    def _decide(
-        self, principal: ZitadelPrincipal, message: dict[str, Any], mappings: Sequence[Any]
-    ) -> Response | None:
-        coaz = self.coaz
-        if coaz is None or not needs_decision(message.get("method")):
-            return None
-        id = message.get("id")
-
-        def denied(code: int) -> Response:
-            reason = "config_invalid" if code == -32602 else "permission_missing"
-            return self._refused(coaz_error(id, code), reason)
-
-        try:
-            questions = self.questions_of(principal, message, mappings)
-            if questions is None:
-                return denied(-32001)
-            if any(one.resource.id == "" for one in questions):
-                return denied(-32602)
-            answers = coaz.evaluate(questions)
-            if len(answers) != len(questions):
-                return denied(-32603)
-            return None if all(a.allowed is True for a in answers) else denied(-32001)
-        except Exception as error:
-            warn(error)
-            invalid = isinstance(error, ZitadelAuthError) and error.code == "config_invalid"
-            return denied(-32602 if invalid else -32603)
 
     def _apply(
         self,

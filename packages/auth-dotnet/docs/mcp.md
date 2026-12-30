@@ -12,19 +12,19 @@ app.UseZitadelMcp("/mcp", server => new ZitadelMcpEndpoint(auth, server, new()
 app.MapMcp("/mcp");
 ```
 
-A rule is in the `_meta` of a tool, resource or prompt: `ZitadelPolicy.RequireRoles`, `RequireScopes`, `Authorize` (a COAZ question for the decider) or `Create`.
+A rule is in the `_meta` of a tool, resource or prompt: `ZitadelPolicy.RequireRoles`, `RequireScopes` or `Create`.
 
 ```csharp
 var tool = McpServerTool.Create((string listId) => "ok", new()
 {
     Name = "delete",
-    Meta = ZitadelPolicy.Authorize("can_delete", "list", ZitadelPolicy.Arg("listId")),
+    Meta = ZitadelPolicy.RequireRoles("admin"),
 });
 ```
 
 ## Rules
 
-A rule has `Public`, `Roles`, `Scopes`, `Callers`, `Team`, `Login`, `Proof`, `VisibleToEveryone` or `Coaz`.
+A rule has `Public`, `Roles`, `Scopes`, `Callers`, `Team`, `Login`, `Proof` or `VisibleToEveryone`.
 
 - A tool without a rule needs a valid token.
 - `Scopes` need all of the listed scopes. A missing scope gives 403 with `error="insufficient_scope"`, so the client can ask for it.
@@ -37,17 +37,9 @@ The endpoint option `Scopes` lists scopes that every call with a token needs. A 
 
 ## Who sees each tool
 
-By default the list methods show only what the caller can call. A caller without a token can list the public entries, the entries with no rule and no mapping, and the entries that are visible to everyone. The `VisibleToEveryone` option of the endpoint sets it for all entries, and `VisibleToEveryone` in a rule overrides it. Visibility never lets a call pass. Set `AnonymousListing = false` to refuse each list without a token.
+By default the list methods show only what the caller can call. A caller without a token can list the public entries, the entries with no rule, and the entries that are visible to everyone. The `VisibleToEveryone` option of the endpoint sets it for all entries, and `VisibleToEveryone` in a rule overrides it. Visibility never lets a call pass. Set `AnonymousListing = false` to refuse each list without a token.
 
 The endpoint filters every list that leaves the server. It reads all pages and returns them as one list without a cursor. A server with more than 100 pages gets the error -32603.
-
-## Fine-grained authorization
-
-A role or a scope cannot say who owns one list. For that, ask a policy decision point over the OpenID AuthZEN Authorization API. `ZitadelPolicy.Authorize(action, resourceType, id)` maps a tool call to an AuthZEN question (the COAZ binding for MCP). Set `AuthZen` to the address of the decision point, or `Decider` to a `ZitadelAuthZenDecider` of your own. Give one, never both. A refusal is HTTP 200 with a JSON-RPC error with the code -32001. A decision point that does not answer refuses the call with -32603. A tool with a mapping on an endpoint without a decider gives 500, so it never runs unchecked.
-
-An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
-
-The endpoint only checks what the mapping names. The tool must still check the rest.
 
 ## Sender-bound tokens (DPoP)
 

@@ -59,7 +59,7 @@ A hosted session runs the ZITADEL web components on your own page and needs no O
 
 ## Permissions
 
-`auth.can` answers `true` or `false` from the roles and scopes of the token. For questions about actions, add a decider such as AuthZEN. Details: [permission](docs/permission.md).
+`auth.can` answers `true` or `false` from the roles and scopes of the token. For questions about actions, add your own decider. Details: [permission](docs/permission.md).
 
 ## Errors
 

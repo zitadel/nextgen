@@ -14,32 +14,11 @@ private const val MCP_MALFORMED_RULES =
 private const val POLICY_CASES =
     "[{\"name\":\"roles\",\"helper\":{\"roles\":[\"admin\"]},\"meta\":{\"com.zitadel/access\":{\"roles\":" +
         "[\"admin\"]}}},{\"name\":\"scopes\",\"helper\":{\"scopes\":[\"todos:read\",\"todos:write\"]},\"meta" +
-        "\":{\"com.zitadel/access\":{\"scopes\":[\"todos:read\",\"todos:write\"]}}},{\"name\":\"coaz with arg" +
-        "\",\"helper\":{\"coaz\":[\"can_delete\",\"list\",{\"arg\":\"listId\"}]},\"meta\":{\"net.openid.authz" +
-        "en/coaz-mcp\":{\"evaluation\":{\"subject\":{\"type\":\"identity\",\"id\":\"\$token.sub\"},\"action\":" +
-        "{\"name\":\"can_delete\"},\"resource\":{\"type\":\"list\",\"id\":\"\$params.arguments.listId\"}}}}},{" +
-        "\"name\":\"coaz with a literal ID\",\"helper\":{\"coaz\":[\"can_read\",\"list\",\"groceries\"]},\"me" +
-        "ta\":{\"net.openid.authzen/coaz-mcp\":{\"evaluation\":{\"subject\":{\"type\":\"identity\",\"id\":\"\$" +
-        "token.sub\"},\"action\":{\"name\":\"can_read\"},\"resource\":{\"type\":\"list\",\"id\":\"groceries\"" +
-        "}}}}},{\"name\":\"create with roles and coaz\",\"create\":{\"roles\":[\"admin\"],\"coaz\":[{\"action" +
-        "\":\"can_delete\",\"resource\":{\"type\":\"list\",\"id\":{\"arg\":\"listId\"}}}]},\"meta\":{\"com.zi" +
-        "tadel/access\":{\"roles\":[\"admin\"]},\"net.openid.authzen/coaz-mcp\":{\"evaluation\":{\"subject\":" +
-        "{\"type\":\"identity\",\"id\":\"\$token.sub\"},\"action\":{\"name\":\"can_delete\"},\"resource\":{\"t" +
-        "ype\":\"list\",\"id\":\"\$params.arguments.listId\"}}}}},{\"name\":\"create with context\",\"create\"" +
-        ":{\"coaz\":[{\"action\":\"can_delete\",\"resource\":{\"type\":\"list\",\"id\":{\"arg\":\"listId\"}}," +
-        "\"context\":{\"reason\":\"cleanup\"}}]},\"meta\":{\"net.openid.authzen/coaz-mcp\":{\"evaluation\":{" +
-        "\"subject\":{\"type\":\"identity\",\"id\":\"\$token.sub\"},\"action\":{\"name\":\"can_delete\"},\"res" +
-        "ource\":{\"type\":\"list\",\"id\":\"\$params.arguments.listId\"},\"context\":{\"reason\":\"cleanup\"}" +
-        "}}}},{\"name\":\"create public\",\"create\":{\"public\":true},\"meta\":{\"com.zitadel/access\":{\"pu" +
-        "blic\":true}}},{\"name\":\"create with callers and visibility\",\"create\":{\"scopes\":[\"a\"],\"cal" +
-        "lers\":[\"user\"],\"visibleToEveryone\":true},\"meta\":{\"com.zitadel/access\":{\"scopes\":[\"a\"]," +
-        "\"callers\":[\"user\"],\"visibleToEveryone\":true}}},{\"name\":\"create with two questions\",\"creat" +
-        "e\":{\"coaz\":[{\"action\":\"can_read\",\"resource\":{\"type\":\"list\",\"id\":{\"arg\":\"listId\"}}" +
-        "},{\"action\":\"can_delete\",\"resource\":{\"type\":\"list\",\"id\":{\"arg\":\"listId\"}}}]},\"meta" +
-        "\":{\"net.openid.authzen/coaz-mcp\":{\"subject\":{\"type\":\"identity\",\"id\":\"\$token.sub\"},\"eva" +
-        "luations\":[{\"action\":{\"name\":\"can_read\"},\"resource\":{\"type\":\"list\",\"id\":\"\$params.arg" +
-        "uments.listId\"}},{\"action\":{\"name\":\"can_delete\"},\"resource\":{\"type\":\"list\",\"id\":\"\$pa" +
-        "rams.arguments.listId\"}}]}}},{\"name\":\"create with nothing\",\"create\":{},\"meta\":{}}]"
+        "\":{\"com.zitadel/access\":{\"scopes\":[\"todos:read\",\"todos:write\"]}}},{\"name\":\"create public\"," +
+        "\"create\":{\"public\":true},\"meta\":{\"com.zitadel/access\":{\"public\":true}}},{" +
+        "\"name\":\"create with callers and visibility\",\"create\":{\"scopes\":[\"a\"],\"callers\":[\"user\"]," +
+        "\"visibleToEveryone\":true},\"meta\":{\"com.zitadel/access\":{\"scopes\":[\"a\"],\"callers\":[\"user\"]," +
+        "\"visibleToEveryone\":true}}},{\"name\":\"create with nothing\",\"create\":{},\"meta\":{}}]"
 
 private fun refused(json: String) {
     val error =
@@ -137,19 +116,6 @@ internal class PolicyTest {
                     ZitadelPolicy.ofScopes(*Json.texts(helper["scopes"]).toTypedArray()),
                     meta,
                 )
-            }
-            val coaz = helper["coaz"]
-            if (coaz is List<*>) {
-                val third = coaz[2]
-                val id =
-                    if (third is Map<*, *>) {
-                        ZitadelPolicy.arg(checkNotNull(Json.map(third)["arg"] as? String))
-                    } else {
-                        checkNotNull(third as? String)
-                    }
-                val action = checkNotNull(coaz[0] as? String)
-                val type = checkNotNull(coaz[1] as? String)
-                assertSame(meta, ZitadelPolicy.coazOf(action, type, id), meta)
             }
         }
     }

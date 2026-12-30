@@ -10,14 +10,12 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from zitadel_auth.authzen.authzen import ZitadelCoazEvaluator, ZitadelEvaluation
 from zitadel_auth.dialect.dialect import ZitadelPrincipal
 from zitadel_auth.failure.failure import ZitadelAuthError
 from zitadel_auth.internal.text import to_json
-from zitadel_auth.policy.coaz import COAZ_KEY, coaz_error, record
-from zitadel_auth.policy.message import LISTINGS
+from zitadel_auth.policy.message import LISTINGS, record
 from zitadel_auth.policy.policy import ACCESS_KEY, parse_policy
-from zitadel_auth.port.transport import Response, Stream
+from zitadel_auth.port.transport import Headers, Response, Stream
 
 MAX_PAGES = 100
 _log = logging.getLogger("zitadel_auth")
@@ -25,6 +23,11 @@ _log = logging.getLogger("zitadel_auth")
 
 def warn(error: BaseException) -> None:
     _log.warning("zitadel_auth: %s", getattr(error, "code", "unknown"))
+
+
+def _internal_error(id: Any) -> Response:
+    body = {"jsonrpc": "2.0", "id": id, "error": {"code": -32603, "message": "permission_missing"}}
+    return Response(200, Headers({"content-type": "application/json"}), to_json(body).encode())
 
 
 @dataclass
@@ -54,7 +57,7 @@ class Context:
 
 @dataclass
 class Asked:
-    listing: tuple[str, str, str, str | None] | None
+    listing: tuple[str, str, str] | None
     principal: ZitadelPrincipal | None
     list_as: Any
     context: Context | None
@@ -62,7 +65,6 @@ class Asked:
 
 
 class ListSource(Protocol):
-    coaz: ZitadelCoazEvaluator | None
     visible_to_everyone: bool | None
 
     def changed(self) -> None: ...
@@ -74,10 +76,6 @@ class ListSource(Protocol):
     ) -> dict[str, Any]: ...
 
     def may_call(self, meta: Any, principal: ZitadelPrincipal | None, list_name: str) -> bool: ...
-
-    def questions_of(
-        self, principal: ZitadelPrincipal, message: dict[str, Any], mappings: Sequence[Any]
-    ) -> list[ZitadelEvaluation] | None: ...
 
 
 class ListFilter:
@@ -103,7 +101,7 @@ class ListFilter:
         if kind != "application/json":
             if asked.listing is None:
                 return response
-            return coaz_error(asked.id, -32603)
+            return _internal_error(asked.id)
         text = response.body.decode("utf-8", "replace")
         answer = self._message(text, asked, text)
         return Response(response.status, headers, (text if answer is None else answer).encode())
@@ -183,7 +181,7 @@ class ListFilter:
             out.pop("nextCursor", None)
             if "cacheScope" in result:
                 out["cacheScope"] = "private"
-            for list_method, (name_of_field, list_name, key, method) in found:
+            for list_method, (name_of_field, list_name, key) in found:
                 rules = (
                     self._endpoint.load(asked.list_as, asked.context)
                     if name_of_field == "resources"
@@ -208,18 +206,13 @@ class ListFilter:
                             or self._is_unguarded(meta, principal)
                             for meta in metas
                         )
-                        and (
-                            principal is None
-                            or method is None
-                            or self._allows(principal, method, name, metas)
-                        )
                     ):
                         kept.append(item)
                 out[name_of_field] = kept
             return to_json({**message, "result": out})
         except Exception as error:
             warn(error)
-            return coaz_error(id, -32603).body.decode()
+            return _internal_error(id).body.decode()
 
     def _rest(self, method: str, asked: Asked, name: str, cursor: Any) -> list[Any]:
         items: list[Any] = []
@@ -235,34 +228,8 @@ class ListFilter:
             cursor = result.get("nextCursor")
         return items
 
-    def _allows(
-        self, principal: ZitadelPrincipal, method: str, name: str, metas: Sequence[Any]
-    ) -> bool:
-        coaz = self._endpoint.coaz
-        mappings = [m for m in (record(meta).get(COAZ_KEY) for meta in metas) if m is not None]
-        # A mapping of the arguments can only be asked at the call.
-        if coaz is None or "params.arguments" in to_json(mappings):
-            return True
-        try:
-            params = {"uri": name} if method == "resources/read" else {"name": name}
-            questions = self._endpoint.questions_of(
-                principal, {"method": method, "params": params}, mappings
-            )
-        except ZitadelAuthError as error:
-            if error.code != "config_invalid":
-                raise
-            return False
-        if questions is None:
-            return False
-        answers = coaz.evaluate(questions)
-        return len(answers) == len(questions) and all(a.allowed for a in answers)
-
     def _is_for_everyone(self, metas: Sequence[Any]) -> bool:
         everyone = self._endpoint.visible_to_everyone or False
-        if self._endpoint.coaz is None and any(
-            record(meta).get(COAZ_KEY) is not None for meta in metas
-        ):
-            return False
         try:
             rules = [
                 parse_policy(record(meta)[ACCESS_KEY])
@@ -279,4 +246,4 @@ class ListFilter:
 
     def _is_unguarded(self, meta: Any, principal: ZitadelPrincipal | None) -> bool:
         one = record(meta)
-        return principal is None and one.get(COAZ_KEY) is None and ACCESS_KEY not in one
+        return principal is None and ACCESS_KEY not in one

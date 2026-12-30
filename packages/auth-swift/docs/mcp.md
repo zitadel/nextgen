@@ -24,7 +24,7 @@ let endpoint = try ZitadelMcpEndpoint(
 let response = await endpoint.fetch(request)
 ```
 
-Send `/mcp` and `/.well-known/` to `endpoint.fetch`. The endpoint does not stream: it answers each request with one body. A token must name the server in its `aud` claim. By default the endpoint accepts the `resourceURL` there. On ZITADEL v4, set `audiences` to the project ID. The list replaces the resource address. The [example](../examples/mcp) is a complete server.
+Send `/mcp` and `/.well-known/` to `endpoint.fetch`. The endpoint does not stream: it answers each request with one body. A token must name the server in its `aud` claim. By default the endpoint accepts the `resourceURL` there. On ZITADEL v4, set `audiences` to the project ID. The list replaces the resource address.
 
 ## Require scopes per tool
 
@@ -41,20 +41,6 @@ let rule = try ZitadelPolicyMeta.roles("admin")
 - `public` needs no token, and it stands alone.
 
 A list shows only what the caller can call, unless the entry is visible to everyone. A caller without a token lists only entries that need no rule or are public. Set `anonymousListing` to `false` to refuse each list without a token.
-
-## Fine-grained authorization
-
-A role or a scope cannot say who owns one list. For that, ask a policy decision point (a service that answers allow or deny). The library speaks the OpenID AuthZEN Authorization API, and `ZitadelPolicyMeta.coaz` maps a tool call to an AuthZEN question.
-
-```swift
-let onList = try ZitadelPolicyMeta.coaz("can_delete_todo", "list", ZitadelPolicyMeta.arg("listId"))
-let options = ZitadelMcpEndpointOptions(
-    resourceURL: try ZitadelResourceUrl("https://mcp.example.com/mcp"), authzen: "https://policy.example.com")
-```
-
-The subject is always the caller. A decision point that does not answer refuses the call. The endpoint only checks what the mapping names, so the tool must still make sure that the object belongs to it.
-
-An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
 
 ## Consent
 

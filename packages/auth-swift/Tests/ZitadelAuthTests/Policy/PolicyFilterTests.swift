@@ -25,9 +25,6 @@ private let shared: ZitadelJSON = [
         "entries": [
             "open": ["rule": ["public": true]],
             "plain": [:],
-            "mapped": ["mapped": true],
-            "public_mapped": ["rule": ["public": true], "mapped": true],
-            "mapped_shown": ["rule": ["visibleToEveryone": true], "mapped": true],
             "admin": ["rule": ["roles": ["admin"]]],
             "admin_shown": ["rule": ["roles": ["admin"], "visibleToEveryone": true]],
             "plain_hidden": ["rule": ["visibleToEveryone": false]],
@@ -92,20 +89,14 @@ private let visibilityMalformed: [Vector] = [
 private let policyAnonymousLists: [Vector] = [
     Vector(
         id: "visibleToEveryone false",
-        value: ["visibleToEveryone": false, "names": ["admin_shown", "mapped_shown", "open", "plain"]]),
+        value: ["visibleToEveryone": false, "names": ["admin_shown", "open", "plain"]]),
     Vector(
         id: "visibleToEveryone true",
-        value: [
-            "visibleToEveryone": true,
-            "names": ["admin", "admin_shown", "mapped", "mapped_shown", "open", "plain", "public_mapped"],
-        ]),
+        value: ["visibleToEveryone": true, "names": ["admin", "admin_shown", "open", "plain"]]),
 ]
 
 private let policyAnonymousCalls: [Vector] = [
     Vector(id: "plain", value: ["name": "plain", "status": 401]),
-    Vector(id: "mapped", value: ["name": "mapped", "status": 401]),
-    Vector(id: "public_mapped", value: ["name": "public_mapped", "status": 401]),
-    Vector(id: "mapped_shown", value: ["name": "mapped_shown", "status": 401]),
     Vector(id: "open", value: ["name": "open", "status": 200]),
 ]
 
@@ -178,24 +169,16 @@ private func sharedEntries() throws -> FixtureServer {
     for (name, one) in try #require(policy["entries"]?.object) {
         var meta = ZitadelJSONObject()
         if let rule = one["rule"] { meta[zitadelAccessKey] = rule }
-        if one["mapped"]?.bool == true {
-            for (key, value) in try ZitadelPolicyMeta.coaz("use", "entry", name) { meta[key] = value }
-        }
         server.tools.append(.init(name: name, meta: .object(meta)))
     }
     for one in policyAnonymousLists {
-        let pdp = Pdp()
-        let gate = try SharedGate(server) {
-            $0.decider = pdp
-            $0.visibleToEveryone = one["visibleToEveryone"]!.bool!
-        }
+        let gate = try SharedGate(server) { $0.visibleToEveryone = one["visibleToEveryone"]!.bool! }
         let names = try listed(try await gate.app.request("tools/list"))
         #expect(names == one["names"]!.strings!.sorted(), "\(one.value.text())")
         for call in policyAnonymousCalls {
             let status = try await gate.call(nil, call["name"])
             #expect(status == call["status"]?.int, "\(call.value.text())")
         }
-        #expect(pdp.asked.isEmpty)
     }
 }
 
@@ -377,13 +360,6 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
         #expect(found == (expected ? ["note://one"] : []))
     }
 
-    @Test func hidesAnEntryWithAMappingThatNoDecisionPointCanCheck() async throws {
-        let gate = try app { $0.visibleToEveryone = true }
-        let found = try listed(try await gate.request("tools/list"))
-        #expect(!found.contains("mapped"))
-        #expect(!found.contains("pubmapped"))
-    }
-
     @Test(arguments: [
         ("tools/call", "name", "shown"), ("prompts/get", "name", "shown"),
         ("resources/read", "uri", "note://shown"),
@@ -418,7 +394,6 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
     func filters(_ method: String, _ key: String, _ plain: [String], _ admin: [String]) async throws {
         let gate = try app()
         let found = try listed(try await gate.request(method, [:], [:]), key)
-        // The template of the mapped resource needs a decision point.
         #expect(found == plain)
         #expect(try listed(try await gate.request(method, [:], adminInTeam), key) == admin)
     }
@@ -472,24 +447,6 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
         #expect(!response.text.contains("secret"))
         #expect(response.text.contains("-32603"))
     }
-}
-
-@Test private func listsOnlyWhatTheDecisionPointAllowsAndAsksNothingAboutArguments() async throws {
-    let pdp = Pdp { _, questions in questions.map { ZitadelAnswer(allowed: $0.resource.id != "plain") } }
-    let gate = try app { $0.decider = pdp }
-    #expect(
-        try listed(try await gate.request("tools/list", [:], [:])) == ["mapped", "pub", "pubmapped", "scoped"])
-}
-
-@Test private func answersAListWithAnErrorWhenTheDecisionPointIsDown() async throws {
-    struct Down: Error {}
-    let pdp = Pdp { call, questions in
-        if call > 1 { throw Down() }
-        return questions.map { _ in ZitadelAnswer(allowed: true) }
-    }
-    let gate = try app { $0.decider = pdp }
-    let response = try await gate.request("tools/list", [:], [:])
-    #expect(response.text.contains(#""code":-32603"#))
 }
 
 @Suite private struct AFilteredListIsOnePageWithoutACursor {
@@ -550,13 +507,3 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
     }
 }
 
-@Test private func listsTheEntriesAfterADeniedOne() async throws {
-    // A decision point that stops at its first no must not hide what comes after.
-    let pdp = Pdp { _, questions in
-        let stop = questions.firstIndex { ["b", "d"].contains($0.resource.id) }
-        return questions.indices.map { at in ZitadelAnswer(allowed: stop.map { at < $0 } ?? true) }
-    }
-    let server = FixtureServer(tools: ["a", "b", "c", "d", "e"].map { entry($0) })
-    let gate = try app(server) { $0.decider = pdp }
-    #expect(try listed(try await gate.request("tools/list", [:], [:])) == ["a", "c", "e"])
-}

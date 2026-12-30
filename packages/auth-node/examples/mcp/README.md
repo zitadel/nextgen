@@ -1,17 +1,16 @@
 # mcp
 
-Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end.
+A to-do list as an MCP server at http://localhost:3002/mcp. `ZitadelMcpEndpoint` checks the token of each call against the scopes of the tool, and the tools need the scopes `todos:read` to list, `todos:write` to add and `todos:delete` to delete.
 
-The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](demo/README.md) has the commands.
-
-To start this server, run `pnpm install` and `pnpm turbo run build --filter=@zitadel/auth` in the repository. Then run `pnpm start` in this folder, with the variables of `.env.example` in the terminal or in `.env`.
+To start this server, run `pnpm install` and `pnpm turbo run build --filter=@zitadel/auth` in the repository. Then run `make serve` in this folder, or `pnpm start`, with the variables of `.env.example` in the terminal or in `.env`. The tokens must carry those scopes, so use a ZITADEL instance that grants them.
 
 ## How it is secured
 
 - `ZitadelMcpEndpoint` in `src/main.ts` checks the token before the MCP server sees a call. The token must name `http://localhost:3002/mcp` as its audience.
 - `list_todos` has a rule with the scope `todos:read`.
-- `add_todo` and `delete_todo` have a `coaz` mapping. The endpoint asks OpenFGA through AuthZEN about the list in the call.
-- `delete_todo` looks for the to-do only in the list that the endpoint checked.
+- `add_todo` has a rule with the scope `todos:write`.
+- `delete_todo` has a rule with the scope `todos:delete`.
+- `delete_todo` looks for the to-do only in the list that the call names, so a to-do of another list is not found.
 
 The [guide to secure an MCP server](../../docs/mcp.md) explains each step.
 
@@ -37,9 +36,7 @@ The answer is 401.
 |---|---|
 | `whoami` | Every logged-in user |
 | `list_todos` | A token with the scope `todos:read` |
-| `add_todo` | An editor of the list |
-| `delete_todo` | An owner of the list |
+| `add_todo` | A token with the scope `todos:write` |
+| `delete_todo` | A token with the scope `todos:delete` |
 
 A client sees all four tools before the login, because the endpoint has `visibleToEveryone`. Each call is still checked.
-
-The endpoint asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.

@@ -46,12 +46,6 @@
       "import": "./dist/authorize/index.mjs",
       "default": "./dist/authorize/index.mjs"
     },
-    "./authzen": {
-      "@zitadel/source": "./src/authzen/index.ts",
-      "types": "./dist/authzen/index.d.mts",
-      "import": "./dist/authzen/index.mjs",
-      "default": "./dist/authzen/index.mjs"
-    },
     "./client": {
       "@zitadel/source": "./src/client/index.ts",
       "types": "./dist/client/index.d.mts",

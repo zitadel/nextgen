@@ -19,11 +19,9 @@ import com.zitadel.auth.internal.Json
 import com.zitadel.auth.jose.TestKeys
 import com.zitadel.auth.jose.ZitadelClaims
 import com.zitadel.auth.policy.McpFixture.Companion.URL
-import com.zitadel.auth.policy.McpFixture.Companion.mapping
 import com.zitadel.auth.policy.McpFixture.Companion.message
 import com.zitadel.auth.policy.McpFixture.Companion.options
 import com.zitadel.auth.policy.McpFixture.Companion.post
-import com.zitadel.auth.policy.McpFixture.Decisions
 import com.zitadel.auth.policy.McpFixture.Server
 import com.zitadel.auth.port.ZitadelAddOutcome
 import com.zitadel.auth.port.ZitadelCache
@@ -251,7 +249,6 @@ internal class EndpointTest {
                     "strong",
                     ZitadelPolicy.builder().login(ZitadelLoginRule(true, null, null)).meta(),
                 )
-                .tool("policy", mapOf(ZitadelPolicy.COAZ_KEY to emptyMap<String, Any>()))
                 .tool("broken", mapOf(ZitadelPolicy.ACCESS_KEY to mapOf("nonsense" to true)))
                 .template("todo://{id}", null)
                 .resource("todo://archive", admin)
@@ -292,15 +289,11 @@ internal class EndpointTest {
         }
 
         fun hard(): Server {
-            val mapped = mapping("refund", "invoice", "1")
-            val pubmapped = ZitadelPolicy.builder().isPublic(true).meta() + mapped
             val admin = ZitadelPolicy.ofRoles("admin")
             val open = ZitadelPolicy.builder().isPublic(true).meta()
             return Server()
                 .tool("plain", null)
                 .tool("pub", open)
-                .tool("mapped", mapped)
-                .tool("pubmapped", pubmapped)
                 .tool("admin", admin)
                 .tool(
                     "owner_team",
@@ -314,20 +307,6 @@ internal class EndpointTest {
                 .template("note://{id}", admin)
                 .template("note://{+rest}", open)
                 .template("https://files.example/{+path}", null)
-                .template(
-                    "todo://{id}",
-                    mapOf(
-                        ZitadelPolicy.COAZ_KEY to
-                            mapOf(
-                                "evaluation" to
-                                    mapOf(
-                                        "action" to mapOf("name" to "watch"),
-                                        "resource" to
-                                            mapOf("type" to "todo", "id" to "\$params.uri"),
-                                    ),
-                            ),
-                    ),
-                )
                 .resource("note://hidden", open)
                 .prompt("ask", admin)
         }
@@ -571,6 +550,34 @@ internal class EndpointTest {
         }
 
         @Test
+        fun takesNineteenSubscriptionsOfOneCall() {
+            val params =
+                mapOf(
+                    "notifications" to
+                        mapOf("resourceSubscriptions" to (0 until 19).map { "todo://$it" }),
+                )
+            assertEquals(200, send("subscriptions/listen", params, CLAIMS).status)
+        }
+
+        @Test
+        fun refusesTwentySubscriptionsOfOneCall() {
+            val params =
+                mapOf(
+                    "notifications" to
+                        mapOf("resourceSubscriptions" to (0 until 20).map { "todo://$it" }),
+                )
+            assertEquals(400, send("subscriptions/listen", params, CLAIMS).status)
+        }
+
+        @Test
+        fun refusesATeamArgumentInAnotherLetterCase() {
+            val arguments = mapOf("team_id" to "t", "Team_id" to "t")
+            val request = mapOf("name" to "own_team", "arguments" to arguments)
+            val owner = mapOf("urn:zitadel:iam:user:resourceowner:id" to "t")
+            assertEquals(400, send("tools/call", request, owner).status)
+        }
+
+        @Test
         fun refusesByAnEmptyBody() {
             for (row in
                 table('|', "plain||401", "scoped|{}|403", "plain|{\"aud\":\"other\"}|401")) {
@@ -753,15 +760,13 @@ internal class EndpointTest {
                     "https://files.example/public/%2e%2e/secret",
                 )
             for (uri in uris) {
-                val policy = Decisions.all(true)
-                val endpoint = mcp.endpoint(hard(), options().decider(policy))
+                val endpoint = mcp.endpoint(hard(), options())
                 for (method in listOf("resources/read", "resources/subscribe")) {
                     assertEquals(
                         403,
                         endpoint.handle(mcp.request(method, mapOf("uri" to uri), CLAIMS)).status,
                     )
                 }
-                assertEquals(emptyList<Any>(), policy.asked)
             }
         }
     }
@@ -1033,19 +1038,6 @@ internal class EndpointTest {
         }
     }
 
-    class AMappingNeedsAPolicyEngine {
-        @Test
-        fun doesNotRunTheMappedToolWithoutADecisionPoint() {
-            for (name in listOf("mapped", "pubmapped")) {
-                val mcp = McpFixture()
-                val response =
-                    mcp.endpoint(hard(), options())
-                        .handle(mcp.request("tools/call", call(name), CLAIMS))
-                assertEquals(500, response.status)
-            }
-        }
-    }
-
     class ATemplateDoesNotBypassTheRuleOfAResource {
         private val mcp = McpFixture()
 
@@ -1180,21 +1172,6 @@ internal class EndpointTest {
                         CLAIMS,
                     )
                 assertEquals(400, mcp.endpoint(notes(), options()).handle(request).status)
-            }
-        }
-
-        @Test
-        fun refusesAnotherLetterCaseOfAnArgumentThatOnlyTheMappingReads() {
-            for (id in listOf("\$params.arguments.account", "\$params.arguments.?account")) {
-                val server = Server().tool("pay", mapping("pay", "account", id))
-                val endpoint = mcp.endpoint(server, options().decider(Decisions.all(true)))
-                val request =
-                    mcp.request(
-                        "tools/call",
-                        mapOf("name" to "pay", "arguments" to mapOf("Account" to "1")),
-                        CLAIMS,
-                    )
-                assertEquals(400, endpoint.handle(request).status)
             }
         }
     }
@@ -1607,23 +1584,18 @@ internal class EndpointTest {
     class SharedNoAnonymousListingCases {
         @Test
         fun refusesAListWithoutAToken() {
-            for (decided in listOf(false, true)) {
-                val shared = Shared()
-                val closed = Json.map(Json.parse(MCP_GATE_NO_ANONYMOUS_LISTING))
-                val config = options().anonymousListing(false)
-                if (decided) {
-                    config.decider(Decisions.all(true))
-                }
-                val response =
-                    shared.send(
-                        shared.mcp.endpoint(Server(), config),
-                        null,
-                        "POST",
-                        message(closed["method"].toString(), emptyMap<String, Any>()),
-                        null,
-                    )
-                assertEquals(number(closed["status"]), response.status)
-            }
+            val shared = Shared()
+            val closed = Json.map(Json.parse(MCP_GATE_NO_ANONYMOUS_LISTING))
+            val config = options().anonymousListing(false)
+            val response =
+                shared.send(
+                    shared.mcp.endpoint(Server(), config),
+                    null,
+                    "POST",
+                    message(closed["method"].toString(), emptyMap<String, Any>()),
+                    null,
+                )
+            assertEquals(number(closed["status"]), response.status)
         }
     }
 
@@ -2119,26 +2091,6 @@ internal class EndpointTest {
         fun answers500ForARuleThatNoCheckerCanServe() {
             val app = Proofs(null)
             assertEquals(500, app.call("Bearer", "bearer", "proof").status)
-        }
-    }
-
-    class DecisionOptions {
-        private val mcp = McpFixture()
-
-        @Test
-        fun refusesADeciderAndAnAddressTogether() {
-            val config = options().decider(Decisions.all(true)).authzen("https://pdp.example.test/")
-            assertEquals("decider", field { mcp.endpoint(todos(), config) })
-        }
-
-        @Test
-        fun refusesAnAddressThatIsNoAddress() {
-            assertEquals("authzen", field { mcp.endpoint(todos(), options().authzen("")) })
-        }
-
-        @Test
-        fun buildsTheDecisionPointFromTheAddressAlone() {
-            mcp.endpoint(todos(), options().authzen("https://pdp.example.test/"))
         }
     }
 }

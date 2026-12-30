@@ -23,7 +23,6 @@
 | RFC 9728 | Protected resource metadata |
 | OpenID Connect Core | Login |
 | OpenID Connect Back-Channel Logout 1.0 | Logout from Zitadel |
-| AuthZEN 1.0 | Policy decisions |
 | Model Context Protocol authorization | MCP servers and clients |
 
 Version 1 does not have PAR, JAR, the device grant, token exchange or dynamic client registration.

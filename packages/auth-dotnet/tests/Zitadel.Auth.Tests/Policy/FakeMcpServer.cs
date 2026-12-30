@@ -64,13 +64,9 @@ internal sealed class FakeMcpServer
 /// <summary>The servers of the Node tests.</summary>
 internal static class McpServers
 {
-    public const string Mapping = """{"evaluation":{"subject":{"type":"identity","id":"$token.sub"},"action":{"name":"refund"},"resource":{"type":"invoice","id":"1"}}}""";
-
     public static JsonObject Rule(ZitadelPolicy policy) => ZitadelPolicy.Create(policy);
 
     public static JsonObject Access(string rule) => new() { ["com.zitadel/access"] = JsonNode.Parse(rule) };
-
-    private static JsonObject Coaz(string value) => new() { ["net.openid.authzen/coaz-mcp"] = JsonNode.Parse(value) };
 
     public static FakeMcpServer Tools(params string[] names)
     {
@@ -82,11 +78,6 @@ internal static class McpServers
     public static FakeMcpServer Todos()
     {
         var server = new FakeMcpServer();
-        const string questions = """
-            {"subject":{"type":"identity","id":"$token.sub"},"evaluations":[
-              {"action":{"name":"refund"},"resource":{"type":"invoice","id":"$params.arguments.team_id"},"context":{"by":{"agent":"$token.?missing","sub":"$token.sub"}}},
-              {"action":{"name":"audit"},"resource":{"type":"invoice","id":"$params.arguments.team_id"},"context":{"by":{"agent":"$token.?missing","sub":"$token.sub"}}}]}
-            """;
         foreach (var (name, meta) in new (string, JsonObject?)[]
         {
             ("open", Rule(new() { Public = true })),
@@ -95,8 +86,6 @@ internal static class McpServers
             ("scoped", Rule(new() { Scopes = ["todos:delete"] })),
             ("own_team", Rule(new() { Team = new(Argument: "team_id") })),
             ("strong", Rule(new() { Login = new(Mfa: true) })),
-            ("policy", Coaz("{}")),
-            ("refund", Coaz(questions)),
             ("broken", Access("""{"nonsense":true}""")),
         })
         {
@@ -111,11 +100,9 @@ internal static class McpServers
     public static FakeMcpServer Hard()
     {
         var server = new FakeMcpServer();
-        var both = Coaz(Mapping);
-        both["com.zitadel/access"] = new JsonObject { ["public"] = true };
         server.Tools.AddRange(
         [
-            ("plain", null), ("pub", Rule(new() { Public = true })), ("mapped", Coaz(Mapping)), ("pubmapped", both),
+            ("plain", null), ("pub", Rule(new() { Public = true })),
             ("admin", Rule(new() { Roles = ["admin"] })), ("owner_team", Rule(new() { Team = new(Required: true) })),
             ("scoped", Rule(new() { Scopes = ["todos:delete"] })), ("machine", Rule(new() { Callers = [ZitadelPrincipalKind.Service] })),
         ]);
@@ -123,7 +110,6 @@ internal static class McpServers
         [
             ("note://{id}", Rule(new() { Roles = ["admin"] })), ("note://{+rest}", Rule(new() { Public = true })),
             ("https://files.example/{+path}", null),
-            ("todo://{id}", Coaz("""{"evaluation":{"action":{"name":"watch"},"resource":{"type":"todo","id":"$params.uri"}}}""")),
         ]);
         server.Resources.Add(("note://hidden", Rule(new() { Public = true })));
         server.Prompts.Add(("ask", Rule(new() { Roles = ["admin"] })));
@@ -251,17 +237,4 @@ internal sealed class McpGate
 
     public Task<McpAnswer> CallAsync(string name, JsonObject? claims = null, JsonObject? arguments = null) =>
         RequestAsync("tools/call", new() { ["name"] = name, ["arguments"] = arguments?.DeepClone() ?? new JsonObject() }, claims);
-}
-
-/// <summary>A decision point that records what it is asked.</summary>
-internal sealed class McpDecider(Func<ZitadelEvaluation, int, IReadOnlyList<ZitadelEvaluation>, bool>? allow = null) : IZitadelCoazEvaluator
-{
-    public List<ZitadelEvaluation> Asked { get; } = [];
-
-    public Task<IReadOnlyList<ZitadelAnswer>> EvaluateAsync(IReadOnlyList<ZitadelEvaluation> questions, CancellationToken cancellationToken = default)
-    {
-        Asked.AddRange(questions);
-        return Task.FromResult<IReadOnlyList<ZitadelAnswer>>(
-            [.. questions.Select((q, at) => new ZitadelAnswer(allow?.Invoke(q, at, questions) ?? true))]);
-    }
 }

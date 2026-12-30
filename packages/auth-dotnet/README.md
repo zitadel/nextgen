@@ -120,7 +120,7 @@ A hosted session is for the login that runs in the ZITADEL web components on you
 
 ## Permissions
 
-`auth.CanAsync` answers `true` or `false` from the roles and scopes of the token. For questions about actions, add a decider such as `ZitadelAuthZenDecider`. More: [permission](docs/permission.md).
+`auth.CanAsync` answers `true` or `false` from the roles and scopes of the token. For questions about actions, add your own `IZitadelDecider`. More: [permission](docs/permission.md).
 
 ## Configuration
 
@@ -209,14 +209,8 @@ The built-in algorithms are RS256, PS256, ES256 and ES384, because .NET has no E
 | `RulesPerRequest` | Read the rules on every request. |
 | `MfaAcrValues` | `acr` values that count as a second factor. |
 | `Proofs` | Extra proofs of each call. |
-| `Decider`, `AuthZen` | The policy decision point, or its address. Give one. |
-| `ExpressionEvaluator` | Fills mapping expressions. |
 
 `ZitadelMcpClientOptions` has `AppClientServers`, `Registrations`, `Store`, `RedirectUrl`, `Scopes`, `ServerScopes`, `AllowedIssuers` and `MaxStepUps`.
-
-### AuthZEN
-
-`ZitadelAuthZenDecider` takes `auth`, `endpoint`, `tokenSource`, `maxEvaluations` (default 20), `idEncoding` and `timeout`.
 
 ## Examples
 
@@ -225,7 +219,7 @@ The built-in algorithms are RS256, PS256, ES256 and ES384, because .NET has no E
 | [web](examples/web/README.md) | Web login |
 | [hosted](examples/hosted/README.md) | The hosted login with the web components |
 | [API](examples/api/README.md) | API protection |
-| [MCP](examples/mcp/README.md) | An MCP server with rules and AuthZEN |
+| [MCP](examples/mcp/README.md) | An MCP server with scope rules |
 
 [Getting started](docs/getting-started.md), [frameworks](docs/frameworks.md), [login](docs/login.md), [logout](docs/logout.md), [sessions](docs/sessions.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [tokens](docs/tokens.md), [permission](docs/permission.md), [MCP](docs/mcp.md), [stolen token protection](docs/stolen-token-protection.md), [web components](docs/web-components.md), [errors](docs/errors.md), [testing](docs/testing.md), [own implementations](docs/own-implementations.md), [standards](docs/standards.md).
 

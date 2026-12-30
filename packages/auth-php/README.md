@@ -172,7 +172,7 @@ function deleteRule(): array
 }
 ```
 
-The endpoint lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decider. A role rule needs an active team in the token. See [docs/mcp.md](docs/mcp.md).
+The endpoint lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`. A role rule needs an active team in the token. See [docs/mcp.md](docs/mcp.md).
 
 ## Sessions and logout
 
@@ -221,18 +221,18 @@ The login can run in the Zitadel web components on your own page, with no OIDC c
 Roles and scopes come from the token. Other questions go to a decider, and every failure means no. See [docs/permission.md](docs/permission.md).
 
 ```php
-use Zitadel\Auth\Authzen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Permission\ZitadelAction;
+use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
-/** Questions about an object need a decider, such as an AuthZEN decision point. */
-function options(ZitadelAuth $auth): ZitadelAuthOptions
+/** Questions about an object need a decider of your own, such as a service that answers them. */
+function options(ZitadelDeciderInterface $decider): ZitadelAuthOptions
 {
-    return new ZitadelAuthOptions(decider: new ZitadelAuthZenDecider($auth, 'https://pdp.example.com'));
+    return new ZitadelAuthOptions(decider: $decider);
 }
 
 function isAdmin(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
@@ -335,7 +335,7 @@ function adminRequest(ZitadelFakeIssuer $issuer): ServerRequestInterface
 | [web](examples/web/README.md) | Login, profile, admin page, logout | `php -S localhost:3000 -t public public/index.php` |
 | [hosted](examples/hosted/README.md) | The [hosted mode](docs/web-components.md): your own login page | `make serve` |
 | [api](examples/api/README.md) | An API with a scope and a role | `php -S localhost:3001 -t public public/index.php` |
-| [mcp](examples/mcp/README.md) | The to-do demo: an MCP server with AuthZEN decisions | `php -S localhost:3002 public/index.php` |
+| [mcp](examples/mcp/README.md) | A to-do MCP server where the token scopes decide who can list, add and delete | `make serve` |
 
 In each folder, run `composer install`, copy `.env.example` to `.env`, fill it in and load it into the environment.
 

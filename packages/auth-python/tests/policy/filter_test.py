@@ -5,9 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
-from mcp_server import ADMIN, Recording, Server, World, call, guarded, names, rpc
+from mcp_server import ADMIN, Server, World, call, guarded, names, rpc
 
-from zitadel_auth.policy.policy import coaz, create
+from zitadel_auth.policy.policy import create
 
 _GATE = {
     "callers": {
@@ -109,33 +109,19 @@ _GATE = {
         "entries": {
             "open": {"rule": {"public": True}},
             "plain": {},
-            "mapped": {"mapped": True},
-            "public_mapped": {"rule": {"public": True}, "mapped": True},
-            "mapped_shown": {"rule": {"visibleToEveryone": True}, "mapped": True},
             "admin": {"rule": {"roles": ["admin"]}},
             "admin_shown": {"rule": {"roles": ["admin"], "visibleToEveryone": True}},
             "plain_hidden": {"rule": {"visibleToEveryone": False}},
         },
         "anonymousLists": [
-            {"visibleToEveryone": False, "names": ["admin_shown", "mapped_shown", "open", "plain"]},
+            {"visibleToEveryone": False, "names": ["admin_shown", "open", "plain"]},
             {
                 "visibleToEveryone": True,
-                "names": [
-                    "admin",
-                    "admin_shown",
-                    "mapped",
-                    "mapped_shown",
-                    "open",
-                    "plain",
-                    "public_mapped",
-                ],
+                "names": ["admin", "admin_shown", "open", "plain"],
             },
         ],
         "anonymousCalls": [
             {"name": "plain", "status": 401},
-            {"name": "mapped", "status": 401},
-            {"name": "public_mapped", "status": 401},
-            {"name": "mapped_shown", "status": 401},
             {"name": "open", "status": 200},
         ],
     },
@@ -279,50 +265,6 @@ def test_ListsShowWhatTheCallerCanCall() -> None:
             assert shows <= found and not hides & found, (token, found)
 
 
-def test_ListsOnlyWhatTheDecisionPointAllowsAndAsksNothingAboutArguments() -> None:
-    policy = Recording("tool/plain", "tool/both", "doc/mapped", "list/")
-    world = guarded(policy)
-    token = world.boss()
-    tools = names(world.send(token, rpc("tools/list")))
-    # The mapping of onlist reads an argument, so only a call can ask about it.
-    assert {"open", "secret", "onlist"} <= set(tools) and not {"plain", "both"} & set(tools)
-    assert "file:///mapped" not in names(world.send(token, rpc("resources/list")))
-    templates = names(world.send(token, rpc("resources/templates/list")))
-    assert "file:///items/{name}" in templates
-
-
-class _ListsOnly:
-    """Allows the list itself and then answers nothing about its entries."""
-
-    def evaluate(self, questions: Any) -> Any:
-        if questions[0].resource.type == "mcp_server":
-            return Recording().evaluate(questions)
-        raise RuntimeError("down")
-
-
-def test_AnswersAListWithAnErrorWhenTheDecisionPointIsDown() -> None:
-    world = guarded(_ListsOnly())
-    body = world.send(world.token("low"), rpc("tools/list")).body
-    assert b'"tools"' not in body and b"error" in body
-
-
-class _Stopping(Recording):
-    def evaluate(self, questions: Any) -> Any:
-        answers = Recording().evaluate(questions)
-        for index, question in enumerate(questions):
-            if question.resource.id in self.deny:
-                no = type(answers[0])(False)
-                return answers[:index] + [no] * (len(questions) - index)
-        return answers
-
-
-def test_ListsTheEntriesAfterADeniedOne() -> None:
-    world = guarded(_Stopping("both", "open"))
-    found = names(world.send(world.boss(), rpc("tools/list")))
-    assert {"onlist", "plain", "secret"} <= set(found)
-    assert not {"both", "open"} & set(found)
-
-
 def _paged(more: int = 0, stateful: bool = False) -> World:
     public = create(public=True)
     tools = {
@@ -435,19 +377,12 @@ def test_AnswersTheBrokenRuleWith500() -> None:
 
 
 def test_ListsWithTheGateVisibleToEveryoneToACallerWithoutAToken() -> None:
-    entries = {}
-    for name, entry in _GATE["policy"]["entries"].items():
-        meta = dict(_wrapped(entry.get("rule")) or {})
-        if entry.get("mapped"):
-            meta.update(coaz("use", "entry", name))
-        entries[name] = meta or None
+    entries = {k: _wrapped(v.get("rule")) for k, v in _GATE["policy"]["entries"].items()}
     for case in _GATE["policy"]["anonymousLists"]:
-        policy = Recording()
-        world = _entries(entries, decider=policy, visible_to_everyone=case["visibleToEveryone"])
+        world = _entries(entries, visible_to_everyone=case["visibleToEveryone"])
         _shared_lists(world, "", case["names"])
         for answer in _GATE["policy"]["anonymousCalls"]:
             assert world.send("", call(answer["name"])).status == answer["status"]
-        assert not policy.seen
 
 
 def test_LeavesAnEntryWithABrokenRuleOutOfItsList() -> None:
@@ -636,16 +571,6 @@ def test_LetsOneEntryOfStayHiddenFromTheRest(method: str, hidden: str) -> None:
     listed = names(_visibility_world(visible_to_everyone=True).send("", rpc(method)))
     assert len(listed) == 2
     assert hidden not in listed
-
-
-def test_HidesAnEntryWithAMappingThatNoDecisionPointCanCheck() -> None:
-    tools = {
-        "mapped": coaz("use", "tool", "mapped"),
-        "pubmapped": {**create(public=True), **coaz("use", "tool", "pubmapped")},
-        "plain": None,
-    }
-    listed = names(World(Server(tools), visible_to_everyone=True).send("", rpc("tools/list")))
-    assert "mapped" not in listed and "pubmapped" not in listed
 
 
 @pytest.mark.parametrize(

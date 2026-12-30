@@ -241,7 +241,7 @@ async fn is_admin(auth: &ZitadelAuth, caller: &ZitadelPrincipal) -> Result<bool,
 }
 ```
 
-Roles and scopes come from the token. For rules about single objects, give the builder a `ZitadelAuthZenDecider` with `.decider(..)`, and call `auth.can_all(..)`. `can` and `can_all` return a `bool`; `decide` and `decide_all` also give the reason. A decider that cannot answer means no.
+Roles and scopes come from the token. For rules about actions on objects, give the builder a decider of your own with `.decider(..)`, and call `auth.can_all(..)`. `can` and `can_all` return a `bool`; `decide` and `decide_all` also give the reason. A decider that cannot answer means no.
 
 ## Errors
 

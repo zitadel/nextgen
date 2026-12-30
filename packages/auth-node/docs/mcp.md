@@ -59,7 +59,7 @@ Put `create(...)` in the `_meta` of a tool, prompt or resource. A rule has `publ
 - `callers` defaults to users only. Set it to let services call.
 - `public` needs no token, and it stands alone.
 
-The endpoint option `scopes` lists scopes that every call with a token needs.
+The endpoint option `scopes` lists scopes that every call with a token needs. The [to-do example](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/mcp/README.md) gives each tool its scope.
 
 ## Ask the user for consent
 
@@ -67,7 +67,7 @@ When a call fails with `consent_required`, the error carries `consentUrl` and `c
 
 ## Control who sees each tool
 
-By default the list methods show only what the caller can call. A caller without a token can list. It sees the `public` entries, the entries with no rule and no mapping, and the entries that are visible to everyone. An entry that needs only one more scope or a stronger login stays in the list, so the client learns how to get it. With `coaz`, the endpoint asks the decision point about each listed entry of a caller with a token, except templates and mappings that read arguments.
+By default the list methods show only what the caller can call. A caller without a token can list. It sees the `public` entries, the entries with no rule, and the entries that are visible to everyone. An entry that needs only one more scope or a stronger login stays in the list, so the client learns how to get it.
 
 You decide who sees an entry. The `visibleToEveryone` option of the endpoint sets it for all entries, default `false`. `visibleToEveryone` in a rule overrides it for one tool, prompt or resource. An entry that is visible to everyone is listed also to a caller who cannot call it. A resource that templates also match is listed this way only when each of these rules allows it. `public` stands alone, so it takes no `visibleToEveryone`. Visibility never lets a call pass.
 
@@ -82,33 +82,6 @@ Set `anonymousListing` to `false` to refuse each list without a token.
 The endpoint filters every list that leaves the server, also one that a stream replays after `Last-Event-ID` or that answers another request. It reads all pages and returns them as one list without a cursor. A server with more than 100 pages gets the error -32603, and so does a list that the endpoint cannot read.
 
 A resource template serves an address only as a handler reads it: without dot or empty segments, backslash, fragment, needless percent encoding or upper case scheme. An address that differs from a single resource only in its query, its trailing slash, a user before the host, or a dot after the host is refused. The endpoint answers 400 to a key that repeats or differs from a protocol key, or from a declared argument, only in its letter case.
-
-## Fine-grained authorization
-
-A role or a scope cannot say who owns one list. For that, ask a policy decision point (a service that answers allow or deny). The library speaks the OpenID AuthZEN Authorization API, and `coaz(...)` maps a tool call to an AuthZEN question (the COAZ binding for MCP). OpenFGA works through its AuthZEN API.
-
-```ts
-import type { ZitadelAuth } from "@zitadel/auth";
-import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
-import { arg, coaz, ZitadelMcpEndpoint, type ZitadelMcpHandler } from "@zitadel/auth/policy";
-
-declare const auth: ZitadelAuth;
-declare const handler: ZitadelMcpHandler;
-
-// Put this in the _meta of the tool.
-export const onList = coaz("can_delete_todo", "list", arg("listId"));
-
-export const endpoint = new ZitadelMcpEndpoint(auth, handler, {
-  resourceUrl: ZitadelResourceUrl.from("https://mcp.example.com/mcp"),
-  authzen: "https://policy.example.com",
-});
-```
-
-The subject is always the caller. The `authzen` option builds the decider with the default settings. OpenFGA needs `idEncoding: "openfga"`, so build a `ZitadelAuthZenDecider` yourself and pass it as `decider`. Give `decider` or `authzen`, never both, and an empty address is refused. A refusal is HTTP 200 with a JSON-RPC error with the code -32001, not 403. A decision point that does not answer refuses the call with -32603. A tool with `coaz(...)` on an endpoint without a `decider` or `authzen` option gives 500, so it never runs unchecked.
-
-An ID that is a number must be a whole number up to 2^53-1. A fraction or a larger number is refused, and so is a message with a number that a 64-bit floating point reader would change, so the ID that is checked is the one your tool reads. Send such an ID as a string.
-
-The endpoint only checks what the mapping names. If the mapping names a list, the tool must still make sure that the to-do is in that list. See [the to-do example](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/mcp/README.md).
 
 ## Sender-bound tokens (DPoP)
 
@@ -136,7 +109,7 @@ To require a proof for some entries only, allow bearer tokens and give those ent
 
 A browser request must come from an allowed `Origin`, else it gets 403. The origin of `resourceUrl` is always allowed. Set `origins` for web clients on other origins. A default port (`:443` or `:80`) counts as no port, also in the `Host` header. The endpoint answers the CORS preflight of an allowed origin and adds the CORS headers, so your application adds none. The preflight allows each `Mcp-Param-*` header that the browser asks for.
 
-A call needs a token for each entry that is not `public` or has a mapping. A caller without a token can also read and end a session that was opened without a token, unless `anonymousListing` is `false`. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session without use for 30 minutes no longer counts. An entry that the endpoint does not know reads the rules of the server again, at most once per second.
+A call needs a token for each entry that is not `public`. A caller without a token can also read and end a session that was opened without a token, unless `anonymousListing` is `false`. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session without use for 30 minutes no longer counts. An entry that the endpoint does not know reads the rules of the server again, at most once per second.
 
 A server that keeps sessions, and answers a list only inside one, is asked for its rules in the session of the caller, after the endpoint has checked that the caller owns it.
 

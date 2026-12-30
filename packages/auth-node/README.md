@@ -190,7 +190,7 @@ export default new ZitadelMcpEndpoint(auth, createMcpHandler(createServer), {
 });
 ```
 
-A call without a token gets 401 and a pointer to the login server. A call without a needed scope or role gets 403. The [guide to secure an MCP server](docs/mcp.md) covers scopes, tool visibility, fine-grained authorization, DPoP and a production checklist.
+A call without a token gets 401 and a pointer to the login server. A call without a needed scope or role gets 403. The [guide to secure an MCP server](docs/mcp.md) covers scopes, tool visibility, DPoP and a production checklist.
 
 ## Sessions and logout
 
@@ -252,18 +252,7 @@ const allowed = await auth.can(principal, ZitadelRole.from("admin"));
 console.log(allowed);
 ```
 
-For questions about actions, add a decider such as AuthZEN.
-
-```ts
-import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
-import { ZitadelAuthZenDecider } from "@zitadel/auth/authzen";
-
-const config = ZitadelAuthConfig.fromEnv(process.env);
-const base = new ZitadelAuth(config);
-const auth = new ZitadelAuth(config, {
-  decider: new ZitadelAuthZenDecider(base, { endpoint: "https://policy.example.com" }),
-});
-```
+For questions about actions, add a decider of your own, one that implements `ZitadelDecider`, and pass it as the `decider` option.
 
 More: [permission](docs/permission.md).
 
@@ -402,15 +391,8 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `rulesPerRequest` | Read the rules on every request. |
 | `mfaAcrValues` | `acr` values that count as a second factor. |
 | `proofs` | Extra proofs of each call. |
-| `decider` | Asks a policy decision point for the COAZ questions. Give this or `authzen`. |
-| `authzen` | Address of an AuthZEN decision point, with the default settings. Give this or `decider`. |
-| `expressionEvaluator` | Fills mapping expressions. |
 
 `ZitadelMcpClient` takes `appClientServers`, `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers`, `maxStepUps` and `serverScopes` (by default every scope of a server but the reserved `urn:zitadel:`, `team:` and `idp:` ones). A `store` of your own needs the `secrets` of the configuration, which seal its values: without them the client throws `config_invalid`.
-
-### AuthZEN
-
-`ZitadelAuthZenDecider` takes `endpoint`, `tokenSource`, `maxEvaluations` (default 20), `idEncoding` (`none` or `openfga`) and `timeoutMs`.
 
 ## Testing
 
@@ -434,7 +416,7 @@ More: [testing](docs/testing.md).
 | [`examples/web`](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/web/README.md) | `make serve`, with the mock login server. Needs Docker. |
 | [`examples/hosted`](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/hosted/README.md) | `make serve`, with your own ZITADEL server |
 | [`examples/api`](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/api/README.md) | `pnpm start`, with a fake login server |
-| [`examples/mcp`](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/mcp/README.md) | `make demo`, with the mock login server and OpenFGA. Needs Docker. |
+| [`examples/mcp`](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/mcp/README.md) | `make serve`, with your own ZITADEL server |
  The guides are in `docs/`, and [standards](docs/standards.md) lists the standards.
 
 ## License

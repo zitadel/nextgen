@@ -42,142 +42,6 @@ public class PolicyTest
           }
         },
         {
-          "name": "coaz with arg",
-          "helper": {
-            "coaz": [
-              "can_delete",
-              "list",
-              {
-                "arg": "listId"
-              }
-            ]
-          },
-          "meta": {
-            "net.openid.authzen/coaz-mcp": {
-              "evaluation": {
-                "subject": {
-                  "type": "identity",
-                  "id": "$token.sub"
-                },
-                "action": {
-                  "name": "can_delete"
-                },
-                "resource": {
-                  "type": "list",
-                  "id": "$params.arguments.listId"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "coaz with a literal ID",
-          "helper": {
-            "coaz": [
-              "can_read",
-              "list",
-              "groceries"
-            ]
-          },
-          "meta": {
-            "net.openid.authzen/coaz-mcp": {
-              "evaluation": {
-                "subject": {
-                  "type": "identity",
-                  "id": "$token.sub"
-                },
-                "action": {
-                  "name": "can_read"
-                },
-                "resource": {
-                  "type": "list",
-                  "id": "groceries"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "create with roles and coaz",
-          "create": {
-            "roles": [
-              "admin"
-            ],
-            "coaz": [
-              {
-                "action": "can_delete",
-                "resource": {
-                  "type": "list",
-                  "id": {
-                    "arg": "listId"
-                  }
-                }
-              }
-            ]
-          },
-          "meta": {
-            "com.zitadel/access": {
-              "roles": [
-                "admin"
-              ]
-            },
-            "net.openid.authzen/coaz-mcp": {
-              "evaluation": {
-                "subject": {
-                  "type": "identity",
-                  "id": "$token.sub"
-                },
-                "action": {
-                  "name": "can_delete"
-                },
-                "resource": {
-                  "type": "list",
-                  "id": "$params.arguments.listId"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "create with context",
-          "create": {
-            "coaz": [
-              {
-                "action": "can_delete",
-                "resource": {
-                  "type": "list",
-                  "id": {
-                    "arg": "listId"
-                  }
-                },
-                "context": {
-                  "reason": "cleanup"
-                }
-              }
-            ]
-          },
-          "meta": {
-            "net.openid.authzen/coaz-mcp": {
-              "evaluation": {
-                "subject": {
-                  "type": "identity",
-                  "id": "$token.sub"
-                },
-                "action": {
-                  "name": "can_delete"
-                },
-                "resource": {
-                  "type": "list",
-                  "id": "$params.arguments.listId"
-                },
-                "context": {
-                  "reason": "cleanup"
-                }
-              }
-            }
-          }
-        },
-        {
           "name": "create public",
           "create": {
             "public": true
@@ -185,6 +49,21 @@ public class PolicyTest
           "meta": {
             "com.zitadel/access": {
               "public": true
+            }
+          }
+        },
+        {
+          "name": "create with roles",
+          "create": {
+            "roles": [
+              "admin"
+            ]
+          },
+          "meta": {
+            "com.zitadel/access": {
+              "roles": [
+                "admin"
+              ]
             }
           }
         },
@@ -212,59 +91,6 @@ public class PolicyTest
           }
         },
         {
-          "name": "create with two questions",
-          "create": {
-            "coaz": [
-              {
-                "action": "can_read",
-                "resource": {
-                  "type": "list",
-                  "id": {
-                    "arg": "listId"
-                  }
-                }
-              },
-              {
-                "action": "can_delete",
-                "resource": {
-                  "type": "list",
-                  "id": {
-                    "arg": "listId"
-                  }
-                }
-              }
-            ]
-          },
-          "meta": {
-            "net.openid.authzen/coaz-mcp": {
-              "subject": {
-                "type": "identity",
-                "id": "$token.sub"
-              },
-              "evaluations": [
-                {
-                  "action": {
-                    "name": "can_read"
-                  },
-                  "resource": {
-                    "type": "list",
-                    "id": "$params.arguments.listId"
-                  }
-                },
-                {
-                  "action": {
-                    "name": "can_delete"
-                  },
-                  "resource": {
-                    "type": "list",
-                    "id": "$params.arguments.listId"
-                  }
-                }
-              ]
-            }
-          }
-        },
-        {
           "name": "create with nothing",
           "create": {},
           "meta": {}
@@ -275,8 +101,6 @@ public class PolicyTest
 
     public static TheoryData<int, string> Cases => Support.Rows(PolicyData["cases"]!.AsArray());
 
-    private static string Id(JsonNode node) => node is JsonObject o ? ZitadelPolicy.Arg(o["arg"].Text()) : node.Text();
-
     [Theory, MemberData(nameof(Cases))]
     public void PolicyVectors(int index, string name)
     {
@@ -285,23 +109,16 @@ public class PolicyTest
         if (one["helper"] is JsonObject helper)
         {
             var (kind, values) = helper.Single();
-            var list = values!.AsArray();
             made = kind switch
             {
                 "roles" => ZitadelPolicy.RequireRoles(values.Texts()),
                 "scopes" => ZitadelPolicy.RequireScopes(values.Texts()),
-                "coaz" => ZitadelPolicy.Authorize(list[0].Text(), list[1].Text(), Id(list[2]!)),
                 _ => throw new InvalidOperationException(kind),
             };
         }
         else
         {
-            var create = one["create"]!.AsObject();
-            var coaz = create["coaz"]?.AsArray().Select(q => new ZitadelCoazEvaluation(q!["action"].Text(),
-                new(q["resource"]!["type"].Text(), Id(q["resource"]!["id"]!)), q["context"]?.DeepClone().AsObject())).ToList();
-            var rule = create.DeepClone().AsObject();
-            rule.Remove("coaz");
-            made = ZitadelPolicy.Create(ZitadelPolicy.Parse(rule) with { Coaz = coaz });
+            made = ZitadelPolicy.Create(ZitadelPolicy.Parse(one["create"]));
         }
         Assert.True(JsonNode.DeepEquals(one["meta"], made), $"{name}: {made.ToJsonString()}");
     }
