@@ -141,7 +141,7 @@ Use the login/issuer origin in place of `http://localhost:3000`. A compact answe
   "authorization_endpoint": "http://localhost:3000/__nextgen/oauth/<project-id>/authorize",
   "token_endpoint": "<zitadel-url>/oauth/<project-id>/token",
   "jwks_uri": "<zitadel-url>/oauth/<project-id>/jwks",
-  "scopes_supported": ["offline_access"],
+  "scopes_supported": ["offline_access", "profile", "email", "address", "phone"],
   "response_types_supported": ["code"],
   "response_modes_supported": ["query"],
   "grant_types_supported": ["authorization_code", "refresh_token"],
@@ -177,6 +177,27 @@ curl -sS -X POST "<token-endpoint>" \
 ```
 
 Then verify the access token (`aud`, expiry) and read `sub`. This is OAuth only — ID tokens and the `openid` scope are not the path yet.
+
+Alternatively, send your exchanged access token to
+the metadata's `userinfo_endpoint` as `Authorization: Bearer <access-token>`.
+It answers `{"sub": "<user-id>"}`. Userinfo accepts any project client's token;
+check `aud`, not userinfo, to vet other clients' tokens.
+
+Add `scope=profile email` to authorize for the user's name and email. The token
+response lists granted scopes in `scope`; userinfo returns claims with values:
+
+```json
+{"sub": "<user-id>", "given_name": "Ada", "email": "ada@example.com"}
+```
+
+`address` and `phone` work likewise. Claims name user data. The user schema's
+`x-claim` maps a property to a claim, for example
+`"givenName": {"type": "string", "x-claim": "given_name"}`. Properties without
+it are never released. Userinfo releases only standard OpenID Connect Core §5.4
+claims, never `email_verified`.
+
+Userinfo returns `401 invalid_token` on expiry (5 minutes), session end, or user
+deactivation. A 401 does not prove sign-out. Sign in again for a new token.
 
 Registered Applications via the API are a separate path ([Applications API](/docs/reference/api/applications)); this guide is the declared file + deploy path.
 

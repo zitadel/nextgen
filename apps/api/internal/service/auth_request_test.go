@@ -604,10 +604,12 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				"aud":       []any{"shop"},
 				"client_id": "shop",
 				"jti":       "tkn_1",
+				// The token is checked against its session, by an API and by
+				// userinfo alike.
+				service.AccessTokenSessionClaim: "sess_1",
 			}
 			if request.Resource != "" {
 				want["aud"] = []any{request.Resource}
-				want[service.AccessTokenSessionClaim] = "sess_1"
 			}
 			wantPayload := `{"client_id":"shop"}`
 			if len(request.Scopes) > 0 {
@@ -617,7 +619,7 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			if input.Key.Thumbprint != "" {
 				want["cnf"] = map[string]any{"jkt": "key_1"}
 			}
-			assert.Equal(t, want, claims, "no nbf, sid only for an API, and scope only with stored scopes")
+			assert.Equal(t, want, claims, "no nbf, and scope only with stored scopes")
 
 			require.Len(t, events, 1)
 			event := events[0]

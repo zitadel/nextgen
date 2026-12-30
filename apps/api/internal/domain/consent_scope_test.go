@@ -19,6 +19,10 @@ func TestScopeAccessOf(t *testing.T) {
 		"user.set_password":      domain.ScopeAccessChange,
 		"user.delete":            domain.ScopeAccessDelete,
 		"offline_access":         domain.ScopeAccessOffline,
+		"profile":                domain.ScopeAccessRead,
+		"email":                  domain.ScopeAccessRead,
+		"address":                domain.ScopeAccessRead,
+		"phone":                  domain.ScopeAccessRead,
 		"reader":                 domain.ScopeAccessChange,
 		"deployment.read.extras": domain.ScopeAccessChange,
 	} {
