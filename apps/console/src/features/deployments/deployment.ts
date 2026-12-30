@@ -37,31 +37,12 @@ export function releaseRevoked(deployment: Deployment): boolean {
   return deployment.release?.revoked_at != null;
 }
 
-/** Every deployment the filter matches, across pages. */
-async function listAllDeployments(
-  projectId: string,
-  params: Omit<ListDeploymentsParams, "limit" | "page_token">,
-): Promise<Deployment[]> {
-  const all: Deployment[] = [];
-  let pageToken: string | undefined;
-  do {
-    const page = await api.listDeployments(projectId, {
-      ...params,
-      limit: PAGE_SIZE,
-      page_token: pageToken,
-    });
-    all.push(...page.deployments);
-    pageToken = page.next_page_token ?? undefined;
-  } while (pageToken);
-  return all;
-}
-
 /** Where a release went, newest first. */
 export async function listReleaseDeployments(
   projectId: string,
   releaseId: string,
 ): Promise<Deployment[]> {
-  return listAllDeployments(projectId, { release_id: releaseId });
+  return api.listDeployments.all(projectId, { release_id: releaseId, limit: PAGE_SIZE });
 }
 
 /** One page of the project's deployments, newest first. */
@@ -99,9 +80,10 @@ export async function listPrimaryOrigins(projectId: string): Promise<string[]> {
  * when a deploy changes nothing.
  */
 export async function livePrimaryDeployment(projectId: string): Promise<Deployment | undefined> {
-  const live = await listAllDeployments(projectId, {
+  const live = await api.listDeployments.all(projectId, {
     live: true,
     expand: EXPAND_RELEASE,
+    limit: PAGE_SIZE,
   });
   return live.find((deployment) => deployment.kind === "primary" && deployment.status === "live");
 }
@@ -179,7 +161,7 @@ export function returningOrigins(
 
 export async function listRollbackTargets(projectId: string): Promise<RollbackTargets> {
   const [history, primaryOrigins] = await Promise.all([
-    listAllDeployments(projectId, { expand: EXPAND_RELEASE }),
+    api.listDeployments.all(projectId, { expand: EXPAND_RELEASE, limit: PAGE_SIZE }),
     listPrimaryOrigins(projectId),
   ]);
   const primary = history.filter((deployment) => deployment.kind === "primary");

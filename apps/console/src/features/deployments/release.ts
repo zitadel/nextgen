@@ -182,16 +182,7 @@ const RELEASE_PAGE_SIZE = 100;
  * project's releases are a few pages at most.
  */
 export async function listDeployableReleases(projectId: string): Promise<ReleaseSummary[]> {
-  const releases: ReleaseSummary[] = [];
-  let pageToken: string | undefined;
-  do {
-    const page = await api.listReleases(projectId, {
-      limit: RELEASE_PAGE_SIZE,
-      page_token: pageToken,
-    });
-    releases.push(...page.releases);
-    pageToken = page.next_page_token ?? undefined;
-  } while (pageToken);
+  const releases = await api.listReleases.all(projectId, { limit: RELEASE_PAGE_SIZE });
   return releases.filter((release) => release.revoked_at === null);
 }
 

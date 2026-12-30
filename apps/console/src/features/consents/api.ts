@@ -3,7 +3,7 @@ import { HttpNotFoundError } from "@zitadel/api/runtime/fetch";
 
 import { api } from "@/api/zitadel";
 import { getConsoleProjectId } from "@/runtime/runtime";
-import { MAX_PAGE_SIZE, readAllPages } from "@/lib/paging";
+import { MAX_PAGE_SIZE } from "@/lib/paging";
 import type { Consent, ConnectedApp, PersonalAccessToken } from "./model";
 
 /**
@@ -11,13 +11,7 @@ import type { Consent, ConnectedApp, PersonalAccessToken } from "./model";
  * session alone (`GET /users/me/consents`): no grant needed.
  */
 export function fetchMyConsents(): Promise<Consent[]> {
-  return readAllPages(async (pageToken) => {
-    const page = await api.listMyConsents(getConsoleProjectId(), {
-      limit: MAX_PAGE_SIZE,
-      page_token: pageToken,
-    });
-    return { items: page.consents, next: page.next_page_token };
-  });
+  return api.listMyConsents.all(getConsoleProjectId(), { limit: MAX_PAGE_SIZE });
 }
 
 /**
@@ -28,13 +22,7 @@ export function fetchMyConsents(): Promise<Consent[]> {
  */
 export async function fetchMyPersonalAccessTokens(): Promise<PersonalAccessToken[]> {
   try {
-    return await readAllPages(async (pageToken) => {
-      const page = await api.listMyPersonalAccessTokens({
-        limit: MAX_PAGE_SIZE,
-        page_token: pageToken,
-      });
-      return { items: page.personal_access_tokens, next: page.next_page_token };
-    });
+    return await api.listMyPersonalAccessTokens.all({ limit: MAX_PAGE_SIZE });
   } catch (cause) {
     if (cause instanceof TknPatOwnerNotPlatformError) return [];
     throw cause;

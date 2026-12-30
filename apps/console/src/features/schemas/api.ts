@@ -1,5 +1,4 @@
 import { api } from "@/api/zitadel";
-import { readAllPages } from "@/lib/paging";
 import { HttpForbiddenError } from "@zitadel/api/runtime/fetch";
 import type { UserSchema, SchemaEntry, SchemaRevision } from "./model";
 
@@ -12,16 +11,12 @@ function listUserSchemas(
   projectId: string,
   options: { revisions: "latest" | "all"; objectType?: string; inUse?: boolean },
 ) {
-  return readAllPages(async (pageToken) => {
-    const page = await api.listSchemas(projectId, {
-      kind: "user-schema",
-      revisions: options.revisions,
-      ...(options.objectType ? { object_type: options.objectType } : {}),
-      ...(options.inUse ? { expand: ["in_use" as const] } : {}),
-      limit: 100,
-      page_token: pageToken,
-    });
-    return { items: page.schemas, next: page.next_page_token };
+  return api.listSchemas.all(projectId, {
+    kind: "user-schema",
+    revisions: options.revisions,
+    ...(options.objectType ? { object_type: options.objectType } : {}),
+    ...(options.inUse ? { expand: ["in_use" as const] } : {}),
+    limit: 100,
   });
 }
 
