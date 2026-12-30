@@ -145,8 +145,13 @@ not the source of truth for the team's membership lifecycle.
 
 ```http
 GET /me                    # the calling principal
-GET /me/memberships        # every team_membership the caller holds, across projects
+GET /me/memberships        # the caller's team_memberships in their home project
 ```
+
+A user is project-scoped, so their memberships are too. The projects a user can
+act on come from the roles they or their teams hold: `listMyProjects`
+(`GET /platform/users/me/projects`) lists those
+([ADR 053 §6](../../adrs/053-cross-project-principals.md#6-project-discovery-is-an-authorization-query)).
 
 `/me` dispatches on credential type: a user token returns the user object; an `sk_*` token returns a synthetic principal describing its scope.
 

@@ -401,6 +401,14 @@ func TestHandleSessionCookie(t *testing.T) {
 			// Declared ahead of its handler, so it is listed before the
 			// handler could ever run without a principal.
 			api.GetOAuthSettingsOperation,
+			// #3504: answered with the resource's not found before they were
+			// listed.
+			api.CreateInvitationOperation,
+			api.ListInvitationsOperation,
+			api.GetInvitationOperation,
+			api.CancelInvitationOperation,
+			api.EvaluatePolicyOperation,
+			api.GetApplicationRevisionOperation,
 		} {
 			t.Run(string(op), func(t *testing.T) {
 				t.Parallel()
