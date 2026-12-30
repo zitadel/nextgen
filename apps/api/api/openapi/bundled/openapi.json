@@ -30675,7 +30675,8 @@
           },
           "name": {
             "type": "string",
-            "description": "Label for the credential in passkey management surfaces. Optional: when\nomitted, a name is derived from the credential itself.\n",
+            "maxLength": 200,
+            "description": "Label for the credential in passkey management surfaces, at most 200\ncharacters. Optional: when omitted, a name is derived from the credential\nitself.\n",
             "example": "Work laptop"
           }
         }
@@ -31278,7 +31279,8 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "description": "The new label for the passkey in passkey management surfaces. Surrounding\nspaces are removed, and a blank name is refused.\n",
+            "maxLength": 200,
+            "description": "The new label for the passkey in passkey management surfaces, at most 200\ncharacters. Surrounding spaces are removed, and a blank name is refused.\n",
             "example": "Work laptop"
           }
         }
@@ -31365,7 +31367,8 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "description": "Label for the passkey in passkey management surfaces. Optional: when\nomitted, a name is derived from the credential itself.\n",
+            "maxLength": 200,
+            "description": "Label for the passkey in passkey management surfaces, at most 200\ncharacters. Optional: when omitted, a name is derived from the credential\nitself.\n",
             "example": "Work laptop"
           }
         }

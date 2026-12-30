@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -457,22 +458,27 @@ func TestMyPasskeys(t *testing.T) {
 		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeyNotFound().Code), api.ErrorCode(resp.(*api.UpdateMyPasskeyNotFound).Type))
 	})
 
-	t.Run("an empty name is refused and nothing changes", func(t *testing.T) {
-		t.Parallel()
-		userID := newUser(t)
-		session := harness.CreateActiveSession(t, project.ID, userID)
-		client := clientOf(t, session)
-		token := harness.SessionToken(t, session)
-		id := register(t, userID)
-		before := listed(t, client)[id].Name
+	for name, refused := range map[string]string{
+		"an empty name":                      "",
+		"a name of more than 200 characters": strings.Repeat("a", 201),
+	} {
+		t.Run(name+" is refused and nothing changes", func(t *testing.T) {
+			t.Parallel()
+			userID := newUser(t)
+			session := harness.CreateActiveSession(t, project.ID, userID)
+			client := clientOf(t, session)
+			token := harness.SessionToken(t, session)
+			id := register(t, userID)
+			before := listed(t, client)[id].Name
 
-		status, body := cookieRequest(t, &http.Cookie{Name: "__Host-zitadel_session", Value: token},
-			http.MethodPatch, "/projects/"+project.ID+"/users/me/passkeys/"+id, `{"name":""}`,
-			map[string]string{internalapi.CSRFHeader: internalapi.CSRFToken(token)})
+			status, body := cookieRequest(t, &http.Cookie{Name: "__Host-zitadel_session", Value: token},
+				http.MethodPatch, "/projects/"+project.ID+"/users/me/passkeys/"+id, `{"name":"`+refused+`"}`,
+				map[string]string{internalapi.CSRFHeader: internalapi.CSRFToken(token)})
 
-		assert.Equal(t, http.StatusBadRequest, status, body)
-		assert.Equal(t, before, listed(t, client)[id].Name)
-	})
+			assert.Equal(t, http.StatusBadRequest, status, body)
+			assert.Equal(t, before, listed(t, client)[id].Name)
+		})
+	}
 
 	t.Run("a rename without the CSRF header is refused", func(t *testing.T) {
 		t.Parallel()

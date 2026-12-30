@@ -21037,8 +21037,8 @@ type CompleteMyPasskeyRegistrationRequest struct {
 	AuthAttemptID AttemptID `json:"auth_attempt_id"`
 	// The WebAuthn AttestationResponse object from `navigator.credentials.create()`.
 	Attestation CompleteMyPasskeyRegistrationRequestAttestation `json:"attestation"`
-	// Label for the passkey in passkey management surfaces. Optional: when omitted, a name is derived from
-	// the credential itself.
+	// Label for the passkey in passkey management surfaces, at most 200 characters. Optional: when
+	// omitted, a name is derived from the credential itself.
 	Name OptString `json:"name"`
 }
 
@@ -48388,8 +48388,8 @@ func NewNullFilterValue(v struct{}) FilterValue {
 type FinishUserPasskeyRegistrationRequest struct {
 	// The WebAuthn AttestationResponse object from `navigator.credentials.create()`.
 	Attestation FinishUserPasskeyRegistrationRequestAttestation `json:"attestation"`
-	// Label for the credential in passkey management surfaces. Optional: when omitted, a name is derived
-	// from the credential itself.
+	// Label for the credential in passkey management surfaces, at most 200 characters. Optional: when
+	// omitted, a name is derived from the credential itself.
 	Name OptString `json:"name"`
 }
 
@@ -133356,8 +133356,8 @@ func (*UpdateMyPasskeyNotFound) updateMyPlatformPasskeyRes() {}
 // The request body for renaming one of the signed-in user's passkeys.
 // Ref: #
 type UpdateMyPasskeyRequest struct {
-	// The new label for the passkey in passkey management surfaces. Surrounding spaces are removed, and a
-	// blank name is refused.
+	// The new label for the passkey in passkey management surfaces, at most 200 characters. Surrounding
+	// spaces are removed, and a blank name is refused.
 	Name string `json:"name"`
 }
 

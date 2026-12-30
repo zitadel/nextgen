@@ -5998,11 +5998,17 @@ describe("api-mock self-scoped user endpoints", () => {
     expect(listed.passkeys.map((passkey) => passkey.name)).toContain("Old phone");
   });
 
-  test("PATCH users/me/passkeys/{id} refuses a blank name, an unknown passkey and a missing CSRF token", async () => {
+  test("PATCH users/me/passkeys/{id} refuses a blank or too long name, an unknown passkey and a missing CSRF token", async () => {
     signIn();
     const blank = await fetch(`${ME}/passkeys/upk_mock_phone`, write("PATCH", { name: "   " }));
     expect(blank.status).toBe(400);
     expect(await blank.json()).toMatchObject({ code: "req.invalid" });
+    const long = await fetch(
+      `${ME}/passkeys/upk_mock_phone`,
+      write("PATCH", { name: "a".repeat(201) }),
+    );
+    expect(long.status).toBe(400);
+    expect(await long.json()).toMatchObject({ code: "req.invalid" });
     const unknown = await fetch(`${ME}/passkeys/upk_missing`, write("PATCH", { name: "Phone" }));
     expect(unknown.status).toBe(404);
     expect(await unknown.json()).toMatchObject({ code: "user.passkey_not_found" });

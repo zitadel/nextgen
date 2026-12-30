@@ -465,15 +465,19 @@ func VerifyPasskeyRegistration(challenge *PasskeyRegistrationChallenge, attestat
 	}, nil
 }
 
-// NormalizePasskeyName is the rule of a passkey rename: the name without its
-// surrounding spaces. As at registration, its length has no limit. A blank name,
+// passkeyNameMaxLength bounds a passkey's name, in characters, as a personal
+// access token's is.
+const passkeyNameMaxLength = 200
+
+// NormalizePasskeyName is the rule of a passkey name its user chooses: the name
+// without its surrounding spaces, at most 200 characters long. A blank name,
 // which includes one of only format characters, or one with a control character
 // or a bidirectional control, is refused. Other format characters are allowed:
 // emoji sequences and some scripts need them, such as the zero-width joiner.
 //
 // @param name the name as the caller sent it.
-// @returns the trimmed name, or domain.ErrRequestInvalid when it is blank or
-// holds a control character or a bidirectional control.
+// @returns the trimmed name, or domain.ErrRequestInvalid when it is blank, too
+// long, or holds a control character or a bidirectional control.
 func NormalizePasskeyName(name string) (string, error) {
 	trimmed := strings.TrimSpace(name)
 	visible := func(r rune) bool {
@@ -487,6 +491,9 @@ func NormalizePasskeyName(name string) (string, error) {
 	}
 	if !strings.ContainsFunc(trimmed, visible) {
 		return "", ErrRequestInvalid().WithMessage("The passkey name must not be blank.")
+	}
+	if utf8.RuneCountInString(trimmed) > passkeyNameMaxLength {
+		return "", ErrRequestInvalid().WithMessage("The passkey name must be at most 200 characters.")
 	}
 	return trimmed, nil
 }
