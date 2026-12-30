@@ -46,6 +46,7 @@ from `Purpose` and updated by the engine on identifier outcomes:
 |---|---|---|
 | `login` | `user_not_found` | `register` |
 | `register` | `user_already_exists` | `login` |
+| `register` | `sso_authenticated`, to a non-terminal step | `login` |
 | `recovery` | — | (no flip) |
 
 The flip is automatic; the author must still wire the outcome's transition,
@@ -335,6 +336,15 @@ a definition error. The copy change the UI owes on a switch is the step's
 `notice` (`notice.user_not_found`, `notice.user_already_exists`,
 `notice.sso_user_not_found`), which the engine sets on the step right after an
 automatic switch (#2373).
+
+**Amendment (2026-12-30, #1466, SSO on a sign-up).** On `sso_authenticated` the
+engine switches `CurrentPurpose` from `register` to `login` when the transition
+targets a non-terminal step. The user exists at that point, linked before or
+just created, so a password step that follows verifies their password instead
+of collecting one. A transition to a terminal step does not switch, so a
+sign-up that ends there still reports `register`. No `notice` goes with this
+switch. See
+[Purpose after `sso_authenticated`](../design/idp/3-social-login-flow.md#purpose-after-sso_authenticated).
 
 A transition that declares `purpose` may leave out `target`: it goes to that
 purpose's entry step, the only step it may name. The definition keeps what the

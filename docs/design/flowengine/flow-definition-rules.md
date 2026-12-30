@@ -50,7 +50,10 @@ A transition key is one of:
   client. Today: `user_not_found` and `user_already_exists` (from
   identifier-shaped fields, depending on the active `CurrentPurpose`; SSO
   resolution also raises `user_already_exists` on a collision),
-  `sso_authenticated` (SSO resolution signed the user in), and
+  `sso_authenticated` (SSO resolution signed the user in; a non-terminal
+  target runs under `login`, see
+  [Purpose after `sso_authenticated`](../idp/3-social-login-flow.md#purpose-after-sso_authenticated)),
+  and
   `sso_user_not_found` (SSO resolution found no user). More may follow, see
   [ADR 017](../../adrs/017-flow-engine-auth-attempt-dispatch.md).
 

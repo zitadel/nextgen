@@ -201,7 +201,7 @@ type Progress struct {
 	Purpose domain.FlowDefinitionPurpose
 
 	// CurrentPurpose is the dynamic dispatch mode. Flips on identifier
-	// outcomes; Purpose stays pinned for telemetry / ACR.
+	// and SSO outcomes; Purpose stays pinned for telemetry / ACR.
 	CurrentPurpose domain.FlowDefinitionPurpose
 
 	// CurrentStep is the name of the step the user is currently on

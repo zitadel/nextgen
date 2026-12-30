@@ -49,7 +49,7 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 	before := *pc.state
 	// Snapshot purpose before the flip so back can restore it.
 	prevPurpose := pc.state.CurrentPurpose
-	applyOutcomeFlip(pc.state, outcome)
+	applyOutcomeFlip(pc.state, outcome, nextStep)
 	// A declared transition purpose wins over the implicit outcome flip.
 	// Only CurrentPurpose moves; the pinned Purpose stays for telemetry/ACR.
 	// Unlike the implicit flips (which continue an in-flight resolution,
@@ -236,13 +236,20 @@ func identifierFieldsOnly(resolved domain.FlowResolvedFields, values map[string]
 
 // applyOutcomeFlip flips CurrentPurpose on resolution outcomes:
 // login + user_not_found → register; login + sso_user_not_found → register;
-// register + user_already_exists → login, typed or SSO. Recovery never flips.
-func applyOutcomeFlip(state *State, outcome string) {
+// register + user_already_exists → login, typed or SSO;
+// register + sso_authenticated → login, unless next is terminal: a flow that
+// ends there still reports the sign-up it was. Recovery never flips.
+func applyOutcomeFlip(state *State, outcome string, next *domain.FlowDefinitionStep) {
 	switch {
 	case state.CurrentPurpose == domain.FlowDefinitionPurposeLogin &&
 		(outcome == domain.FlowImplicitOutcomeUserNotFound || outcome == domain.FlowImplicitOutcomeSSOUserNotFound):
 		state.CurrentPurpose = domain.FlowDefinitionPurposeRegister
 	case state.CurrentPurpose == domain.FlowDefinitionPurposeRegister && outcome == domain.FlowImplicitOutcomeUserAlreadyExists:
+		state.CurrentPurpose = domain.FlowDefinitionPurposeLogin
+	case state.CurrentPurpose == domain.FlowDefinitionPurposeRegister &&
+		outcome == domain.FlowImplicitOutcomeSSOAuthenticated && next.Complete == nil:
+		// The user exists now, linked before or just created, so a password
+		// step that follows verifies their password.
 		state.CurrentPurpose = domain.FlowDefinitionPurposeLogin
 	}
 }

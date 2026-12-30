@@ -52,8 +52,8 @@ export const FLOW_PURPOSES = [
 /**
  * The identifier half of `applyOutcomeFlip` in flowengine/routing.go: the
  * outcome that switches each purpose to the other. `sso_user_not_found`
- * also switches login to register but comes only from SSO resolution, so
- * it is left out here.
+ * (login to register) and `sso_authenticated` (register to login) switch it
+ * too but come only from SSO resolution, so they are left out here.
  */
 export const PURPOSE_FLIP_TARGETS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   login: { user_not_found: "register" },
