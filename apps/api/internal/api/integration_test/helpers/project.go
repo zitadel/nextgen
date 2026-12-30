@@ -45,7 +45,6 @@ func (h *Harness) ensureProjectService(t testing.TB) service.ProjectService {
 			h.EnsureSchemaValidator(t),
 			h.EnsureKeyService(t),
 			h.EnsureHasherFactory(t),
-			domain.DefaultSharedHosts,
 		)
 	}
 	return h.projectService.value

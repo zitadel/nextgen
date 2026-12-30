@@ -1803,14 +1803,6 @@
                         }
                     }
                 },
-                "origins": {
-                    "type": "object",
-                    "properties": {
-                        "sharedHosts": {
-                            "type": "object"
-                        }
-                    }
-                },
                 "passwordHasher": {
                     "type": "object",
                     "properties": {
