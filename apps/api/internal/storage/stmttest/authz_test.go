@@ -155,6 +155,39 @@ func TestAuthzAssignmentStatements_RevokeByPrincipal(t *testing.T) {
 	})
 }
 
+func TestAuthzAssignmentStatements_ListOnOtherProjects(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		other := ensureProject(t, d.stmts)
+		userID, teamID := "user_"+uniqueSuffix(t), "team_"+uniqueSuffix(t)
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "Holder")))
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(home, teamID)))
+
+		scope := domain.NewProjectAssignmentScope()
+		grant := func(projectID string, principalType domain.AuthzPrincipalType, principalID, relation string) string {
+			a := newTestAssignment(projectID, "asgn-"+uniqueSuffix(t), principalType, principalID, "project", relation, scope)
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), a))
+			return a.ID
+		}
+		want := []string{
+			grant(other, domain.AuthzPrincipalTypeUser, userID, "viewer"),
+			grant(other, domain.AuthzPrincipalTypeTeam, teamID, "team"),
+		}
+		grant(home, domain.AuthzPrincipalTypeUser, userID, "admin")           // goes with the project
+		grant(other, domain.AuthzPrincipalTypeUser, userID+"-other", "admin") // not the project's user
+		require.NoError(t, d.stmts.RevokeAuthzAssignment(t.Context(), other, grant(other, domain.AuthzPrincipalTypeUser, userID, "editor")))
+
+		held, err := d.stmts.ListAuthzAssignmentsOnOtherProjects(t.Context(), home)
+		require.NoError(t, err)
+		var got []string
+		for _, a := range held {
+			assert.Equal(t, other, a.ProjectID)
+			got = append(got, a.ID)
+		}
+		assert.ElementsMatch(t, want, got)
+	})
+}
+
 func TestAuthzAssignmentStatements_ListActiveByPrincipal(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectA := ensureProject(t, d.stmts)

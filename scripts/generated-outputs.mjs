@@ -14,6 +14,8 @@ export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 export const GENERATED_GLOBS = [
   "apps/api/internal/api/generated/**/*.go",
+  // gen_platform_paths: which project path serves each /platform path.
+  "apps/api/internal/api/platform_paths_gen.go",
   "apps/api/api/openapi/components/schemas/errors/**/*.yaml",
   "apps/api/api/openapi/components/examples/errors/*.yaml",
   "apps/api/api/openapi/endpoints/**/*-error-response.yaml",

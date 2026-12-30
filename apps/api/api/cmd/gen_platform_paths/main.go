@@ -10,9 +10,11 @@
 // Each operation a project path serves says where it is available
 // (x-zitadel-availability): `both` gets a twin here, `project` (a claim, role
 // assignments, members, invitations: ADR 099 gives nobody a role on the
-// platform project) has none. Operations only the platform has are written
-// by hand under /platform and say `platform`. An operation without the
-// marker fails generation, so a new one is placed on purpose.
+// platform project; deleting the project) has none. Where a path has both
+// kinds, the server keeps the methods of its `project` operations off the
+// platform. Operations only the platform has are written by hand under
+// /platform and say `platform`. An operation without the marker fails
+// generation, so a new one is placed on purpose.
 // The signed-in person is /platform/users/me, as it is
 // /projects/{project_id}/users/me, so both families read alike.
 //
@@ -75,8 +77,12 @@ func account(project string) bool {
 	return false
 }
 
-// Route is one platform path and the project path it serves.
-type Route struct{ Platform, Project string }
+// Route is one platform path, the project path it serves, and that path's
+// methods which the platform has no operation for.
+type Route struct {
+	Platform, Project string
+	ProjectOnly       []string
+}
 
 func main() {
 	spec, err := os.ReadFile(specPath)
@@ -103,7 +109,7 @@ func main() {
 			fail(err)
 		}
 		dst := filepath.Join(outDir, rel)
-		ok, err := twin(src, dst, account(project))
+		ok, projectOnly, err := twin(src, dst, account(project))
 		if err != nil {
 			fail(fmt.Errorf("%s: %w", src, err))
 		}
@@ -112,7 +118,7 @@ func main() {
 		}
 		ref, _ := filepath.Rel("openapi", dst)
 		fmt.Fprintf(&block, "  %s:\n    $ref: %s\n", platform, filepath.ToSlash(ref))
-		routes = append(routes, Route{Platform: platform, Project: project})
+		routes = append(routes, Route{Platform: platform, Project: project, ProjectOnly: projectOnly})
 	}
 	if len(routes) == 0 {
 		fail(fmt.Errorf("no project operation in %s", specPath))
@@ -132,19 +138,23 @@ func main() {
 
 // twin writes the platform operations of the project operations in src, and
 // reports whether there was any: a path whose every operation is `project`
-// has no platform path. account says they are the platform's own accounts.
-func twin(src, dst string, account bool) (bool, error) {
+// has no platform path. projectOnly are the methods of its operations that
+// are `project` on a path that has others: the server finds a platform path's
+// project path by the path (platformProjectPath), so it must know them to keep
+// them off the platform. account says the operations are the platform's own
+// accounts.
+func twin(src, dst string, account bool) (ok bool, projectOnly []string, err error) {
 	raw, err := os.ReadFile(src)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return false, err
+		return false, nil, err
 	}
 	root := doc.Content[0]
 	kept := root.Content[:0]
-	operations, projectOnly := 0, 0
+	operations := 0
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		k, op := root.Content[i], root.Content[i+1]
 		if op.Kind != yaml.MappingNode {
@@ -153,47 +163,41 @@ func twin(src, dst string, account bool) (bool, error) {
 		}
 		id := mapValue(op, "operationId")
 		if id == nil {
-			return false, fmt.Errorf("%s: an operation without operationId", k.Value)
+			return false, nil, fmt.Errorf("%s: an operation without operationId", k.Value)
 		}
 		switch a := mapValue(op, availability); {
 		case a == nil:
-			return false, fmt.Errorf("%s: %s has no %s (both or project)", k.Value, id.Value, availability)
+			return false, nil, fmt.Errorf("%s: %s has no %s (both or project)", k.Value, id.Value, availability)
 		case a.Value == "project":
-			projectOnly++
+			projectOnly = append(projectOnly, strings.ToUpper(k.Value))
 			continue
 		case a.Value != "both":
-			return false, fmt.Errorf("%s: %s: %s is %q on a project path, not both or project", k.Value, id.Value, availability, a.Value)
+			return false, nil, fmt.Errorf("%s: %s: %s is %q on a project path, not both or project", k.Value, id.Value, availability, a.Value)
 		}
 		if err := platformOperation(op, account); err != nil {
-			return false, fmt.Errorf("%s: %w", k.Value, err)
+			return false, nil, fmt.Errorf("%s: %w", k.Value, err)
 		}
 		kept = append(kept, k, op)
 		operations++
 	}
 	root.Content = kept
 	if operations == 0 {
-		return false, nil
-	}
-	// The server finds a platform path's project path by the path alone
-	// (platformProjectPath), whatever the method, so a path whose methods
-	// differ would serve its project-only ones on the platform too.
-	if projectOnly > 0 {
-		return false, fmt.Errorf("its operations are both and project at once: a path's operations share one %s", availability)
+		return false, nil, nil
 	}
 	if err := rebase(root, filepath.Dir(src), filepath.Dir(dst)); err != nil {
-		return false, err
+		return false, nil, err
 	}
 	var b bytes.Buffer
 	b.WriteString("# Generated by api/cmd/gen_platform_paths from " + filepath.ToSlash(src) + ". DO NOT EDIT.\n")
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)
 	if err := enc.Encode(root); err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return false, err
+		return false, nil, err
 	}
-	return true, os.WriteFile(dst, b.Bytes(), 0o644)
+	return true, projectOnly, os.WriteFile(dst, b.Bytes(), 0o644)
 }
 
 // platformOperation turns a project operation into the platform's: its own
@@ -386,6 +390,10 @@ func writeRoutes(routes []Route, own []string) error {
 	b.WriteString("// platform project's paths that serve them.\n")
 	b.WriteString("var platformRoutes = []platformRoute{\n")
 	for _, r := range routes {
+		if len(r.ProjectOnly) > 0 {
+			fmt.Fprintf(&b, "\t{Platform: %q, Project: %q, ProjectOnly: %#v},\n", r.Platform, r.Project, r.ProjectOnly)
+			continue
+		}
 		fmt.Fprintf(&b, "\t{Platform: %q, Project: %q},\n", r.Platform, r.Project)
 	}
 	b.WriteString("}\n\n")
