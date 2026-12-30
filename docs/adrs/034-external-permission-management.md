@@ -7,8 +7,8 @@
 > **Context:** Who may do what in an app that a customer builds on Zitadel:
 > where that is stored, how the app asks, and what an access token says.
 > **Amends:** [ADR 032](032-permission-catalogs.md) (customers' permissions
-> leave its engine), [ADR 082](082-oauth-and-oidc-server.md) §6, §7, §11 and
-> Non-goals (an access token carries a team and roles),
+> leave its engine), [ADR 082](082-oauth-and-oidc-server.md) §5, §6, §7, §11
+> and Non-goals (an access token carries a team and roles),
 > [ADR 099](099-roles-at-every-level.md) §5 (a customer project's teams have
 > roles)
 > **Related:** [ADR 024](024-user-team-lifecycle-ownership.md),
@@ -16,7 +16,9 @@
 > [ADR 036](036-api-credential-planes.md),
 > [ADR 037](037-token-lifecycle.md),
 > [ADR 060](060-session-team-lifecycle-join.md),
-> [ADR 102](102-team-connections.md)
+> [ADR 068](068-project-is-the-data-boundary.md),
+> [ADR 102](102-team-connections.md),
+> [ADR 103](103-sign-in-calls-for-an-app-drawn-login.md)
 
 ## Context
 
@@ -24,9 +26,9 @@ Acme builds a to-do app and signs people in with Zitadel. The company Globex
 uses that app, so Globex is a team in Acme's project. At Globex, Maya may
 delete lists and Ben may only read them.
 
-- **Zitadel knows the team and nothing about Maya and Ben.** ADR 099 §5 gives
-  no roles on a customer project's team, so every app with teams builds a
-  table of roles of its own. Zitadel v4 has
+- **Zitadel knows that Maya and Ben are in Globex, and not what each may do
+  there.** ADR 099 §5 gives no roles on a customer project's team, so every
+  app with teams builds a table of roles of its own. Zitadel v4 has
   [project roles](https://zitadel.com/docs/guides/integrate/retrieve-user-roles)
   for this, and its tokens list them.
 - **Roles are not enough for single things.** Maya shares one list with Ben,
@@ -67,8 +69,8 @@ They are not a load test.
 
 | Way in | Who uses it | For what |
 |---|---|---|
-| **OpenFGA's API**, at `/projects/{project_id}/openfga/…` with OpenFGA's own paths behind it | the app's backend, with the project secret as its bearer token | giving and taking roles, sharing one thing, listing what a person may see, asking |
-| **AuthZEN**, at `POST /projects/{project_id}/access/v1/evaluation` and `/evaluations` | an MCP server or a gateway, with the ID and secret of a first-party client | asking one question or several |
+| **OpenFGA's API**, at `/api/v1/projects/{project_id}/openfga/…` with OpenFGA's own paths behind it | the app's backend, with the project secret as its bearer token | giving and taking roles, sharing one thing, listing what a person may see, asking |
+| **AuthZEN**, at `POST /api/v1/projects/{project_id}/access/v1/evaluation` and `/evaluations` | an MCP server or a gateway; step 3 (§9) decides with which credential | asking one question or several |
 | **The access token** (§6) | an API that receives one | reading the team and the roles without asking |
 
 - The store holds single facts, such as "Maya is admin of Globex"
@@ -78,15 +80,16 @@ They are not a load test.
 - OpenFGA's API keeps OpenFGA's contract, so its SDKs run unchanged. Our
   OpenAPI file does not describe it.
 - `GET /.well-known/authzen-configuration` followed by the issuer's path says
-  where to ask over AuthZEN. `policy_decision_point` is the issuer, and an app
-  that passes on the issuer's other well-known documents passes this one on
-  too.
+  where to ask over AuthZEN. `policy_decision_point` is the issuer. An app
+  that serves the issuer from its own domain forwards this address too, like
+  the issuer's other well-known addresses.
 - Over AuthZEN, a no is `200` with `"decision": false`. A thing or an action
   that the project does not know is a no too, with the reason in `context`.
 - An AuthZEN question is about a `user`, a `client` or an `identity`. The last
-  one can be either, and an ID that starts with `user_` is a person's.
-- The browser calls neither API ([ADR 036](036-api-credential-planes.md)). A
-  client that may ask can find out every role and share of the project, one
+  one can be either: an ID that starts with `user_` is a person's, so no
+  client ID may start with it.
+- The browser calls neither API ([ADR 036](036-api-credential-planes.md)).
+  Whoever may ask can find out every role and share of the project, one
   question at a time, so a third-party client may not ask.
 - The platform project has no store, and its tokens carry no roles. ADR 099's
   roles are checked on every call.
@@ -96,44 +99,49 @@ They are not a load test.
 - OpenFGA's server package runs inside our process and uses our database, with
   tables of its own.
 - **It has database connections of its own, and they are read-only.** A long
-  list then takes no connection away from a sign-in. While 32 people asked for
-  a list of 1,000 at once, the reads of a sign-in took 105 ms on shared
-  connections and 6 ms when the engine had its own.
-- **Each of its reads is taken completely before the first row is handed
-  out,** up to a limit of rows, and an error above it. For "and" the engine
-  opens the reads of both sides at once and holds a connection for each. Our
-  hosted server has four connections per instance, and four such questions at
-  once never got an answer.
-- **A list that ran into the engine's limit of three seconds is an error.**
-  OpenFGA answers with what it has found by then and does not say so.
-- **Its caches stay off.** Two of the wrong answers in §8 happen only with a
+  list then takes no connection away from other requests. While 32 people
+  asked for a list of 1,000 at once, the three reads of a sign-in took 105 ms
+  on shared connections and 6 ms when the engine had its own.
+- **Our storage fetches all rows of a read before the engine sees the first,**
+  and gives the connection back. Otherwise the engine holds a connection for
+  as long as it walks through the rows, and for "and" it holds two at once. On
+  four connections, as each instance of our hosted server has, four such
+  questions at once never got an answer. A read of more than 20,000 rows is an
+  error (open question 3).
+- **A list that takes longer than three seconds is an error.** OpenFGA answers
+  with what it has by then, and does not say so. It also ends every list at
+  1,000 things without saying so. An app must not read a missing one as a no.
+- **Its caches stay off.** Three of the wrong answers in §8 happen only with a
   cache.
 
 ### 3. Zitadel writes every fact
 
 - OpenFGA's own write is replaced. Ours stores the fact, OpenFGA's record of
   the change, and our event with who did it, in one transaction.
-- **Who is in a team is a fact too.** Every statement that changes a
-  membership changes the engine's row in the same transaction, and only when
-  it changed our own row. Only an `active` membership counts
-  ([ADR 024](024-user-team-lifecycle-ownership.md)). Before the rule about our
-  own row, 19 of 2,000 people who joined and left at the same moment kept the
-  team's shares. With it, none of 7,500 did.
-- **A person gets a role on a team only while they are in it.** The write
+- **Who is in a team is stored twice:** in our team table, and as a fact for
+  the engine. Every statement that changes the first changes the second in the
+  same transaction, and only for the rows that it really changed. Without that
+  last rule, 19 of 2,000 people who joined and left at the same moment kept
+  the team's shares. With it, none of 7,500 did. Only an `active` membership
+  counts ([ADR 024](024-user-team-lifecycle-ownership.md)).
+- **A person is given a role on a team only while they are in it.** The write
   locks the membership and refuses the role when there is none. Leaving the
   team removes everything the person was given on it, in the same transaction.
+  This covers roles given to a person by name. Whether a client, or a group of
+  the app's own, can have a role on a team is up to the permissions file.
 - These transactions ask for the isolation level "read committed" by name. On
   "repeatable read" a role can outlive a leave at the same moment.
-- Deleting a person or a team deletes their facts and the record of the
-  changes. A deleted project's go with its other rows in the `projects.purge`
-  job. OpenFGA itself only marks a store as deleted.
+- Deleting a person or a team, which deactivates them first (ADR 024), deletes
+  their facts and the record of the changes. A deleted project's facts are
+  removed with its other rows by the `projects.purge` job. OpenFGA itself only
+  marks a store as deleted. Step 3 (§9) decides about a deleted client's facts.
 
 ### 4. What OpenFGA's API does not do here
 
 | Left out or refused | Because |
 |---|---|
 | Creating, listing and deleting stores | A project has exactly one. Its store ID is kept beside the project's ID, since OpenFGA's SDKs accept only a ULID. |
-| Writing the model, and storing test questions ("assertions") | The model comes from the permissions file (§5). |
+| Writing the rules, and storing test questions ("assertions") | The rules come from the permissions file (§5). |
 | `streamed-list-objects` | OpenFGA's HTTP layer cannot stream from an engine in the same process. |
 | `member` of a `team` in a write or a delete | Who is in a team changes only through Zitadel's team operations. |
 | A fact about a team, sent along with a question | It would make anyone a member or an admin for that question. |
@@ -170,14 +178,22 @@ type list
 
 - `user`, `client` and `team` carry Zitadel's IDs. Every other type is the
   app's, with the app's IDs.
+- **Each deployment has its own version of the file, over the same facts**
+  ([ADR 068](068-project-is-the-data-boundary.md)). OpenFGA keeps every
+  version under an ID, and takes the newest when a call names none. With that,
+  a preview would change production's answers. So our server always names one:
+  for a token, the version of the deployment that issues it, and for every
+  other call that of the newest primary deployment. A preview's backend can
+  name its own.
 - OpenFGA's own parser reads the file. A deploy refuses what OpenFGA refuses,
   and also:
 
 | Refused | Because |
 |---|---|
 | `member` on `team` as anything but `[user]` | Only Zitadel says who is in a team. |
-| A role on `team` for a type `identity` of the app's own | An AuthZEN question may use that word for a person (§1), so the role would get past the check for membership in §3. |
-| A role on a team after "but not", also through another name | Leaving the team removes the role, and would lift the block. A block list belongs on a type of the app's own. |
+| Everyone (`user:*`) on `team` | People who are not in the team would have the role. |
+| A role on `team` for a type `identity` of the app's own | An AuthZEN question may use that word for a person (§1). The check in §3 looks for `user`, so such a role would count for a person who is not in the team. |
+| A rule that says "but not" and then a role on a team, also through another name | Leaving the team removes the role, and would lift the block. A block list belongs on a type of the app's own. |
 
 ### 6. Roles in the access token
 
@@ -185,40 +201,75 @@ type list
 { "sub": "user_maya", "team_id": "team_globex", "roles": ["admin", "editor", "viewer"] }
 ```
 
+**What the claims say**
+
 - **A role** is every name on `team` that a person can be given directly,
   except `member`. The app may change the first three and add its own, such as
-  `billing`. `can_delete_lists` above is none.
+  `billing`. `can_delete_lists` above is not a role, because nobody can be
+  given it directly.
+- **`roles` also lists the roles that a role includes,** so an app compares
+  one name. The server asks the engine about each role, so the token says what
+  AuthZEN would answer. A role under a condition that needs a value from the
+  app is left out. If the engine gives no answer, there is no token.
+- **`roles` means nothing without `team_id`.** The person can choose the team.
+  Somebody who is viewer at Globex and admin of a team of their own can get a
+  token that says admin. So an API first compares `team_id` with the team that
+  the list belongs to, and only then reads `roles`.
 - **These roles give nothing in Zitadel.** They share their names with
   ADR 099's roles, which belong to the platform's teams and live in another
   store. A mistake in a permissions file makes nobody an admin of the project.
-- **`roles` also lists the roles that a role includes,** so an app compares
-  one name. The claim's name is
-  [RFC 9068's](https://www.rfc-editor.org/rfc/rfc9068#section-2.2.3.1), and the
-  server-side libraries of
+- `roles` is [RFC 9068's](https://www.rfc-editor.org/rfc/rfc9068#section-2.2.3.1)
+  name, and the server-side libraries of
   [#4298](https://github.com/zitadel/nextgen/pull/4298) read both claims.
   Single shares are never in the token.
-- **One team per token.** The app names it with the scope `team:<id>`, which
-  is also the Team context that ADR 102 leaves open for the authorization
-  endpoint. Without that scope it is the person's only team, or the one they
-  pick at sign-in. For a team the person is not in, the request ends with
-  `access_denied`. A person without a team gets a token without both claims.
-- **The team belongs to the grant, not to the session.** A session still
-  carries no team (ADR 060). Another team is another authorization request,
-  which shows no page while the session lives. A refresh reads the roles again
-  and never changes the team. Once the person has left the team, a refresh is
-  refused, so a token never changes from one team to none.
-- **A role that is taken away counts until the token expires,** at most five
-  minutes. An app that cannot wait asks instead (§1).
+
+**Which team**
+
+- **One team per token.** The app names it with the scope `team:<id>`. Without
+  that scope it is the person's only team, or the one they pick on a step after
+  sign-in. A person without a team gets neither claim.
+- The scope is not a choice on the consent step, and a refresh cannot drop it.
+  The token's `scope` names the team also when the person picked it.
+- **The team belongs to the authorization request, not to the session,** which
+  still carries no team (ADR 060). The code and a refresh grant keep it.
+  Another team is another request, which needs no new sign-in. An app without
+  refresh tokens gets every token from a new request, so after the first one
+  it names the team itself.
+
+| A request that | ends with |
+|---|---|
+| names two teams | `invalid_scope` |
+| names a team the person is not an active member of, or one that does not exist | `access_denied` |
+| needs the choice of a team but may show no page (`prompt=none`) | `interaction_required` |
+| names a team and comes from a third-party client (open question 1) | `invalid_scope` |
+
+**How long it counts**
+
+- **A token is not taken back.** A role that was taken away, and a team that
+  the person has left, still count until the token expires. So a token with
+  roles lives for five minutes at most, also when its API or its application
+  sets a longer lifetime (ADR 082 §3, §5). An app that cannot wait asks
+  instead (§1).
+- **A refresh reads the roles again** and never changes the team. While the
+  person is not an active member of it, the refresh is refused with
+  `invalid_grant`. The grant stays, and works again if they come back.
+
+**Who gets the claims**
+
+- **First-party clients only,** as ADR 082 §3 defines them, with the
+  authorization code grant and its refreshes. An application created through
+  the API is third-party, unless the role that registers it says otherwise. A
+  token that a client gets for itself carries neither claim.
+- **Only the server sets them.** Claim rules, the claims hook and a user
+  property's `x-claim` cannot, also in a project without teams (ADR 082 §6).
 - **An app on our own SDKs has no such token.** Its session token is opaque
   and checked at our server (ADR 037). It reads the roles where it reads the
   person's teams: `listMyTeams` and `listUserTeams` name the role on each of
   the platform's teams today, and will name the `roles` on each team of a
-  customer project. They are current at every read.
-- **Only the server sets both claims.** Claim rules and the claims hook cannot
-  (ADR 082 §6).
-
-An app without teams gets neither claim. It defines a type of its own, for
-example `type app` with a `moderator`, and asks.
+  customer project. They are current at every read. A third-party client does
+  not see them there either.
+- An app without teams defines a type of its own, for example `type app` with a
+  `moderator`, and asks.
 
 ### 7. What stays on ADR 032's engine
 
@@ -228,9 +279,11 @@ engine is not asked for them, and its tables hold none of them.
 
 ### 8. We follow OpenFGA's releases
 
-- Six of its releases in 2026 fixed a wrong answer. With the caches off and
-  without `streamed-list-objects`, three of them would have been ours too:
-  1.11.3, 1.14.0 and 1.20.0. Such a fix ships like a security fix of our own.
+- Eight of its releases in 2026 fixed a wrong answer, not counting its
+  experimental parts. Three of the faults were in its caches, one was in
+  `streamed-list-objects` and one in its storage for MySQL. The other three
+  would have been ours too: 1.11.3, 1.14.0 and 1.20.0. Such a fix ships like a
+  security fix of our own.
 - The interface that §2 and §3 build on changed in 1.23.0, so an update can
   need work. OpenFGA's own tests for a storage run against ours on every
   update.
@@ -252,10 +305,11 @@ engine is not asked for them, and its tables hold none of them.
 
 - Customers get OpenFGA's whole language and its SDKs from the first day.
   They run no second server and copy no teams.
-- "Is she an admin of Globex?" needs no call.
+- "Is she an admin of the team in this token?" needs no call.
 - A gateway or an MCP server that speaks AuthZEN can ask Zitadel directly.
 - When a person leaves a team, their roles there and the team's shares end in
-  the same transaction, without the app doing anything.
+  the same transaction, without the app doing anything. Only a token that is
+  already out still counts, until it expires (§6).
 
 ### Negative / Risks
 
@@ -266,7 +320,11 @@ engine is not asked for them, and its tables hold none of them.
   wrong yes.
 - **Facts about the app's own things are as fresh as the app writes them.**
   What ADR 032 says about copies holds for a list that the app deletes without
-  telling us.
+  telling us. And a share given to one person stays when that person leaves
+  the team, because Zitadel does not know which team a list belongs to. The
+  app takes such a share back itself.
+- Every token for a person in a team asks the engine about each role, so a
+  slow engine slows down sign-ins too.
 - Each instance opens more database connections, and the server's binary grows
   from 85 to 93 MB.
 
@@ -299,19 +357,17 @@ in.
 `define admin: [user] and member` needs no check when a role is written. But a
 list of 500 things then took 3,513 statements instead of 15.
 
-### Zitadel's own permissions on OpenFGA too
-
-One engine again. But they work today, and lists would lose the filter in SQL.
-
 ## Open questions
 
-1. **Which claims a token carries when a client acts for a person.** Until
-   this is decided, a token for a third-party client carries neither `team_id`
-   nor `roles`. A role says what the person may do, and only the scope says
-   what the client may do. So with the roles in the token, one forgotten scope
-   lets an agent do everything the person can. Without them, a tool of a
-   customer's MCP server that asks for a role refuses every agent. On Zitadel's
-   own API an acting principal never gets a copy of the person's permissions
+1. **Which claims a token carries when the client is not the project's own.**
+   Until this is decided, a third-party client gets neither `team_id` nor
+   `roles`. A role says what the person may do, and only the scope says what
+   the client may do. So with the roles in the token, a tool that checks a
+   role and no scope lets every agent do what the person can. For an agent
+   that the project itself declares, this is so already. Without the roles, a
+   tool of a customer's MCP server that asks for a role refuses every other
+   agent. On Zitadel's own API an acting principal never gets a copy of the
+   person's permissions
    ([ADR 033 §3](033-internal-permission-management.md#3-delegation)).
 2. **How much is free,** and the limit for facts and questions per project.
 3. **The limit of rows for one read** (§2). At 20,000, "who may see this" is an
@@ -323,22 +379,20 @@ One engine again. But they work today, and lists would lose the filter in SQL.
    lets a server ask about every call, such as `tools/call` on a `tool`. A
    permissions file that says nothing about tools would refuse them all (§1).
    Step 3 decides what the answer is.
+6. **Whether the scope `team:<id>` also offers the Team's own sign-in** at the
+   authorization endpoint. ADR 102 leaves open how an app names the Team there.
+   A person who registers with a password joins no team, so the same request
+   would create the account and then refuse it.
 
-Answered since 2026-11-25: a client can be given a role or a share, when the
-permissions file allows `client` there. The first file gives roles to people
-only.
+The first version of this record also asked whether a client can hold a role.
+With OpenFGA's language it can, when the permissions file allows `client`. The
+file that a project starts with gives roles to people only.
 
 ## Documentation impact
 
-- With this record: ADR 032, 082 and 099 get their amendments, and the
-  [glossary](../design/glossary.md), [`authz.md`](../design/api/authz.md) and
-  [`permission-storage.md`](../design/api/permission-storage.md) follow.
-- Later: the noun `app_group` has no use left. It is still in the glossary, the
-  resource map, the credentials page and the system permission catalog, and
-  `catalog_kind` in the database allows it. Issues
-  [#419](https://github.com/zitadel/nextgen/issues/419),
-  [#424](https://github.com/zitadel/nextgen/issues/424),
-  [#425](https://github.com/zitadel/nextgen/issues/425),
-  [#427](https://github.com/zitadel/nextgen/issues/427) and
-  [#428](https://github.com/zitadel/nextgen/issues/428) describe the app-group
-  catalog.
+The noun `app_group` has no use left. It is still in the glossary, the resource
+map, the credentials page and the system permission catalog, and `catalog_kind`
+in the database allows it. Issue
+[#419](https://github.com/zitadel/nextgen/issues/419) and those below it
+(#424, #425, #427 and #428) describe the app-group catalog. All of this is for
+later.

@@ -114,7 +114,8 @@
 >
 > **Amended 2026-12-30, Proposed** (§5, §6, §7, §11, Non-goals): in a customer
 > project, an access token for a first-party client carries the person's team
-> and their roles there, as `team_id` and `roles`
+> and their roles there, as `team_id` and `roles`, and lives for five minutes
+> at most
 > ([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 >
 > **Amended 2026-12-22** (§2, §7, §10, §11):
@@ -367,7 +368,10 @@ are in the release (§3), and the flow it opens seals that deployment.
 ### 5. Protected APIs and scopes
 
 - The OpenID Connect scopes `openid`, `profile`, `email`, `address`, `phone`
-  and `offline_access` are built in.
+  and `offline_access` are built in. So is `team:<id>`, with which a
+  first-party client names the person's team. It is no choice on the consent
+  step (Amended 2026-12-30, Proposed,
+  [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 - A **protected API** is a config inside its application's document (§3), an
   entry of its `apis`, not a file of its own. It names the API's identifier
   (its canonical URI), the scopes it defines with the text keys their consent
@@ -426,9 +430,11 @@ Rules and the hook cannot set reserved claims (`iss`, `sub`, `aud`, `exp`,
 `amr`, `sid`, `cnf`, `team_id`, `roles`), and what they add has a size limit.
 
 **Amended 2026-12-30, Proposed.** The server itself sets `team_id` and `roles`
-in an access token, from the person's team and their roles there. No rule and
-no scope is needed for them. The scope `team:<id>` names the team, and is built
-in like those of §5
+in an access token, from the person's team and their roles there. No rule is
+needed for them. A property's `x-claim` cannot name a reserved claim either: a
+person may fill in that property themselves, and an API trusts `roles`. An
+access token with roles lives for five minutes at most, whatever lifetime its
+API or its application names
 ([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 ### 7. Tokens
@@ -455,7 +461,10 @@ order:
 - the release the request was served from is not revoked;
 - the session the code was issued for is still active and belongs to the
   code's user;
-- that user is active.
+- that user is active;
+- that user is still an active member of the code's team, when it has one
+  (Amended 2026-12-30, Proposed,
+  [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 The access token expires after five minutes or when the session expires,
 whichever is earlier, and `expires_in` says when. An authorization request
@@ -515,8 +524,9 @@ the refresh token that replaces the one presented. Before that the endpoint:
   A `scope` parameter narrows that answer's access token to some of the
   granted scopes and leaves the grant as it is; a scope the grant does not
   hold is `invalid_scope`;
-- reads the person's roles again when the grant names a team, and refuses the
-  token when they have left it (Amended 2026-12-30, Proposed,
+- when the grant has a team, keeps it whatever `scope` says, reads the
+  person's roles there again, and refuses the token while they are not an
+  active member of it (Amended 2026-12-30, Proposed,
   [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 Every refusal of the token is `invalid_grant` with one description. The
@@ -1223,8 +1233,10 @@ gets a refresh token (§2).
 - **What ends no grant:** the session ending, expiring or being revoked; the
   person signing out; the person changing their own password; a factor
   added or removed, a passkey, or an identity link. A release revoked, OAuth
-  turned off or a scope the API no longer defines still refuse or narrow a
-  refresh (§7), and delete nothing.
+  turned off, a scope the API no longer defines, or a person who is no longer
+  an active member of the grant's team
+  ([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token))
+  still refuse or narrow a refresh (§7), and delete nothing.
 - **An access token issued from a grant checks the grant.** It names the
   grant it was issued from, and the API checks on every call that the grant
   still exists, is the token's, has not passed its idle or absolute end,
