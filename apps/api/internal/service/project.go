@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"regexp"
 	"strings"
 
 	"github.com/ianlancetaylor/jsonschema"
@@ -106,15 +105,12 @@ type ProjectService interface {
 }
 
 // NewProjectService returns a [ProjectService] backed by the given repository.
-// sharedHosts is the effective origins.shared_hosts host→allow-regexp map after
-// config replace-defaults (nil/empty disables shared-host unbounded checks).
 func NewProjectService(
 	v2Pool *DB,
 	serverURL string,
 	schemaValidator *domain.SchemaValidator,
 	keyService KeyService,
 	hashers *crypto.HasherFactory,
-	sharedHosts map[string]*regexp.Regexp,
 ) ProjectService {
 	return &projectService{
 		v2Pool:          v2Pool,
@@ -122,7 +118,6 @@ func NewProjectService(
 		schemaValidator: schemaValidator,
 		keyService:      keyService,
 		hashers:         hashers,
-		originValidator: domain.OriginValidator{SharedHosts: sharedHosts},
 	}
 }
 
@@ -133,8 +128,7 @@ type projectService struct {
 	keyService      KeyService
 	// hashers is the deployment's hashing configuration, which is what decides
 	// whether a project may write with the method it asked for.
-	hashers         *crypto.HasherFactory
-	originValidator domain.OriginValidator
+	hashers *crypto.HasherFactory
 }
 
 var _ ProjectService = (*projectService)(nil)
@@ -147,7 +141,7 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	if err != nil {
 		return nil, err
 	}
-	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
+	if err := domain.ValidateOrigins(project.Origins); err != nil {
 		return nil, err
 	}
 	if linkTarget != nil {
@@ -166,7 +160,7 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 	if err != nil {
 		return nil, err
 	}
-	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
+	if err := domain.ValidateOrigins(project.Origins); err != nil {
 		return nil, err
 	}
 	if linkTarget != nil {
@@ -214,7 +208,7 @@ func (s *projectService) CreateWithID(ctx context.Context, id, name string, orig
 	if err != nil {
 		return nil, err
 	}
-	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
+	if err := domain.ValidateOrigins(project.Origins); err != nil {
 		return nil, err
 	}
 	project.ID = id
