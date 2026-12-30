@@ -93,7 +93,7 @@ Users live inside projects. A user in the platform project is a developer/admin;
 /users/{id}/identity_links      # provider accounts a sign-in linked to the user
 /users/{id}/password            # when the current password was set (PUT sets it)
 /me                             # resolves to the calling user
-/me/memberships                 # every team_membership the caller holds
+/me/memberships                 # the caller's home-project team_memberships
 /users/me/schema                # the schema the caller's own record is validated against
 /users/me/teams                 # the caller's own team roster
 ```

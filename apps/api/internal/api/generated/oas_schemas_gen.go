@@ -125084,8 +125084,9 @@ type SSOProvider struct {
 	// Display name for the provider.
 	Name string `json:"name"`
 	// Template hint for rendering (logo, colors). A client's `idp_hint` that names it selects this
-	// provider when no other provider on the step shares the template.
-	Template string `json:"template"`
+	// provider when no other provider on the step shares the template. Absent when the connection has no
+	// template.
+	Template OptString `json:"template"`
 }
 
 // GetID returns the value of ID.
@@ -125099,7 +125100,7 @@ func (s *SSOProvider) GetName() string {
 }
 
 // GetTemplate returns the value of Template.
-func (s *SSOProvider) GetTemplate() string {
+func (s *SSOProvider) GetTemplate() OptString {
 	return s.Template
 }
 
@@ -125114,7 +125115,7 @@ func (s *SSOProvider) SetName(val string) {
 }
 
 // SetTemplate sets the value of Template.
-func (s *SSOProvider) SetTemplate(val string) {
+func (s *SSOProvider) SetTemplate(val OptString) {
 	s.Template = val
 }
 

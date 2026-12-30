@@ -207,9 +207,6 @@ zitadel:
     denyList: []
     # Address ranges it allows despite the deny list (default: none).
     allowList: []
-  origins:
-    # Hosts that several projects share, by host name, each with a pattern.
-    sharedHosts: {}
   jobs:
     # Workers that run background jobs (default 1).
     # @schema type:[null,integer]

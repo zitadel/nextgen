@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -48,8 +47,6 @@ type Config struct {
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
 	// Captcha configures how a sign-up's captcha token is checked.
 	Captcha CaptchaConfig `mapstructure:"captcha"`
-	// Origins configures write validation for project origin patterns.
-	Origins OriginsConfig `mapstructure:"origins"`
 	// Domains configures the custom domains of projects (ADR 104).
 	Domains DomainsConfig `mapstructure:"domains"`
 	// ServicePing reports the deployment's version and dialect to Vercel
@@ -78,13 +75,6 @@ type ConsoleAnalyticsConfig struct {
 	// analytics. On by default; off, the console stores no identifier and
 	// sends nothing.
 	Enabled bool `mapstructure:"enabled"`
-}
-
-// OriginsConfig is the instance-level origins policy. SharedHosts maps a shared
-// host suffix to a full-hostname allow regexp. YAML values are strings; the
-// config decode hook compiles them into *regexp.Regexp.
-type OriginsConfig struct {
-	SharedHosts map[string]*regexp.Regexp `mapstructure:"shared_hosts"`
 }
 
 // DomainsConfig is the deployment's policy for the hostnames projects serve

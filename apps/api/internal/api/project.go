@@ -500,8 +500,7 @@ func originErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrOriginPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
-	case domain.ErrOriginInvalid().Code, domain.ErrOriginPrimaryNotExact().Code,
-		domain.ErrOriginUnbounded().Code:
+	case domain.ErrOriginInvalid().Code, domain.ErrOriginPrimaryNotExact().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrOriginKindConflict().Code, domain.ErrOriginUsedByLinkTarget().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)

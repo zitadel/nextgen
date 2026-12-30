@@ -93,6 +93,15 @@ describe("<zl-sso-providers>", () => {
     expect(labels(atom)[0]).toBe("Continue with Acme SSO");
   });
 
+  it("renders a text-only button for a provider without a template", async () => {
+    const atom = await mount([{ id: "idp_acme_1", name: "Acme SSO" }]);
+
+    expect(buttons(atom)).toHaveLength(1);
+    expect(atom.shadowRoot?.querySelector("zl-icon")).toBeNull();
+    expect(buttons(atom)[0]?.hasAttribute("data-template")).toBe(false);
+    expect(labels(atom)[0]).toBe("Continue with Acme SSO");
+  });
+
   it("emits zl-sso-select with the connection id when a button is chosen", async () => {
     const atom = await mount([GOOGLE, GITHUB]);
     const seen: ZlSsoSelectDetail[] = [];
