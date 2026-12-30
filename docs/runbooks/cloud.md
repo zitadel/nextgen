@@ -27,9 +27,12 @@ The [launcher](../../apps/api/cmd/cloud-launcher/main.go) derives the public
 base from `VERCEL_PROJECT_PRODUCTION_URL` in production or `VERCEL_BRANCH_URL`
 in previews, falling back to `VERCEL_URL`. This sets the platform project's
 primary origin, issuer and console links. Vercel picks the shortest production
-domain. **Before adding a shorter domain**, set
-`NEXTGEN_SERVER_PUBLIC_BASE=https://preview.zitadel.com` in Production and
-redeploy. The launcher adds Vercel's deployment URLs to any custom
+domain, and a customer's counts. **Before adding a shorter domain or a
+customer's**, set `NEXTGEN_SERVER_PUBLIC_BASE=https://preview.zitadel.com` in
+Production and redeploy. With `NEXTGEN_DOMAINS_HOSTED_LOGIN=true` a production
+build without it fails. Next.js builds the share images' URLs of the website
+and the docs from the same variable, so give both a `metadataBase` first as
+well. The launcher adds the deployment's own `vercel.app` URLs to any custom
 `NEXTGEN_SERVER_CONSOLE_ORIGINS`.
 
 ## Running the cloud locally

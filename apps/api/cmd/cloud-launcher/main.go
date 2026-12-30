@@ -29,8 +29,8 @@
 //     (repo-root vercel.json), and the server keeps idle connections open
 //     for Vercel's proxy, its only client. The platform project is bootstrapped, logs are
 //     JSON and the public base is the deployment's URL unless a NEXTGEN_*
-//     variable says otherwise. The URLs Vercel serves the deployment at are
-//     added to NEXTGEN_SERVER_CONSOLE_ORIGINS, whatever it already names.
+//     variable says otherwise. The deployment's own vercel.app URLs are added
+//     to NEXTGEN_SERVER_CONSOLE_ORIGINS, whatever it already names.
 //   - The OAuth authorization server is on, so an MCP client signs a person
 //     in, and its platform issuer fetches client documents from the hosts of
 //     the MCP clients that publish one (clientDocumentHosts) and from no
@@ -740,7 +740,22 @@ func parseServing(env string) (*serving, error) {
 			return nil, fmt.Errorf("CRON_SECRET %w", err)
 		}
 	}
+
+	// publicBase would take Vercel's word for the production domain, which is
+	// the project's shortest and so can be a customer's. The Console and the
+	// API would answer there, and ours would be a hostname nobody has proved.
+	if env == "production" && !offVercel() && servesCustomDomains() && os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE") == "" {
+		return nil, errors.New("NEXTGEN_SERVER_PUBLIC_BASE must be set for a production deployment that serves customers' hostnames (NEXTGEN_DOMAINS_HOSTED_LOGIN): VERCEL_PROJECT_PRODUCTION_URL is the project's shortest domain, which can be a customer's")
+	}
 	return s, nil
+}
+
+// servesCustomDomains reports whether the server answers customers' hostnames
+// (domains.hosted_login, ADR 104). They are domains of the same Vercel project
+// as ours.
+func servesCustomDomains() bool {
+	on, _ := strconv.ParseBool(os.Getenv("NEXTGEN_DOMAINS_HOSTED_LOGIN"))
+	return on
 }
 
 // What render writes into the data dir.
@@ -875,7 +890,7 @@ func render(daemon bool) (*rendered, error) {
 	}
 	// Added to, not defaulted: a deployment names its custom domains there, and
 	// the URLs Vercel serves it at must stay console origins beside them.
-	if err := os.Setenv("NEXTGEN_SERVER_CONSOLE_ORIGINS", consoleOrigins(env, os.Getenv("NEXTGEN_SERVER_CONSOLE_ORIGINS"))); err != nil {
+	if err := os.Setenv("NEXTGEN_SERVER_CONSOLE_ORIGINS", consoleOrigins(os.Getenv("NEXTGEN_SERVER_CONSOLE_ORIGINS"))); err != nil {
 		return nil, err
 	}
 	return &rendered{serving: s, env: env, dataDir: dataDir, configPath: configPath, port: port}, nil
@@ -1157,23 +1172,22 @@ func exportsSpans() bool {
 	return true
 }
 
-// consoleOrigins is configured, comma separated, followed by every host
-// Vercel serves this deployment at: a browser can open the console on the
-// deployment's own URL as well as on its branch alias and, in production, the
-// production domain, and a preview is reviewed on both. An origin already
-// listed is not added again, so a second call changes nothing.
-func consoleOrigins(env, configured string) string {
+// consoleOrigins is configured, comma separated, followed by the hosts Vercel
+// made for this deployment: a browser can open the console on the deployment's
+// own URL as well as on its branch alias, and a preview is reviewed on both.
+// The production domain is missing on purpose. It is the public base, which the
+// server counts as a console origin anyway, and VERCEL_PROJECT_PRODUCTION_URL
+// must not add another: it names the project's shortest production domain,
+// which can be a customer's (servesCustomDomains). An origin already listed is
+// not added again, so a second call changes nothing.
+func consoleOrigins(configured string) string {
 	var origins []string
 	for origin := range strings.SplitSeq(configured, ",") {
 		if origin = strings.TrimSpace(origin); origin != "" {
 			origins = append(origins, origin)
 		}
 	}
-	keys := []string{"VERCEL_URL", "VERCEL_BRANCH_URL"}
-	if env == "production" {
-		keys = append(keys, "VERCEL_PROJECT_PRODUCTION_URL")
-	}
-	for _, key := range keys {
+	for _, key := range []string{"VERCEL_URL", "VERCEL_BRANCH_URL"} {
 		if host := os.Getenv(key); host != "" && !slices.Contains(origins, "https://"+host) {
 			origins = append(origins, "https://"+host)
 		}
@@ -1201,8 +1215,9 @@ func withParams(dsn string, params []struct{ key, value string }) (string, error
 
 // publicBase is the origin a browser reaches the deployment at: the
 // production domain in production, the branch's stable URL in a preview,
-// else the deployment's own URL. It only feeds user-facing links; CSRF and
-// WebAuthn derive the origin from the request.
+// else the deployment's own URL. It feeds user-facing links, the platform
+// project's origin and issuer, and the hostnames the server takes for its own;
+// CSRF and WebAuthn derive the origin from the request.
 func publicBase(env string) string {
 	var host string
 	switch env {
