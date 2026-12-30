@@ -71,9 +71,9 @@ Bare `requireProjectAccess` (create / project-by-id without an RSI object) must 
 **Grants and roles** provide the mapping:
 
 - **Grant** — an explicit access record: `user ↔ app` (can access this app), `team ↔ project` (this team has access to this project), `user ↔ role-in-team`.
-- **Role** — a named bundle of permissions inside an app_group. A role is assigned to a principal via a grant or a team_membership.
+- **Role** — `admin`, `editor` or `viewer` on the platform, a team or a project ([ADR 099](../../adrs/099-roles-at-every-level.md)). A role is given explicitly; membership of a team gives none.
 
-For end-users: token issuance resolves grants and roles, embeds claims/scopes into the OIDC access token, and the customer's app reads the claims locally. For users in the platform project (developers/admins): the permission check runs per request — there is no "token with baked-in claims" path for platform-project operations.
+For the users of a customer's app, [ADR 034](../../adrs/034-external-permission-management.md) (proposed) decides: a customer project's teams have roles of the customer's own, the access token carries one team and the person's roles there, and the app asks about single things over OpenFGA's API or AuthZEN. None of these roles gives anything in Zitadel. For users in the platform project (developers/admins): the permission check runs per request — there is no "token with baked-in claims" path for platform-project operations.
 
 ## Authorization vs lifecycle ownership
 

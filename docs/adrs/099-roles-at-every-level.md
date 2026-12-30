@@ -2,6 +2,8 @@
 
 > **Status:** Proposed
 > **Date:** 2026-12-11
+> **Amended 2026-12-30** (§5): teams of a customer project have roles too, the
+> customer's own ([ADR 034](034-external-permission-management.md)).
 > **Amends:** [ADR 054](054-customer-collaboration-grants.md) §1-§3 and §8
 > (team owner and contributors become team roles and team member),
 > [ADR 075](075-platform-operators.md) §1 (the relation's name),
@@ -174,7 +176,14 @@ each reaching what belongs to it through `from`, and `team#member` given
 roles, never access by itself.
 Nothing enforces it in a customer's model. A customer project's teams are its
 tenants: `team.admin`, `team.editor` and `team.viewer` are the platform's
-teams' roles, and Zitadel gives none on a customer project's team.
+teams' roles, and Zitadel gives none of these on a customer project's team.
+
+**Amended 2026-12-30.** Each customer project starts with the same three names
+as roles on its teams, and its developer may change them
+([ADR 034](034-external-permission-management.md)). They are not the roles of
+this record. The three here decide what a person may do in Zitadel. Those on a
+customer project's team decide what a person may do in the customer's app, live
+in another store, and give nothing in Zitadel.
 
 ### 6. Order of work
 

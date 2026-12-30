@@ -9,6 +9,19 @@
 > Follow-up 4 is done. Follow-up 3 (Leopard flattening) stays deferred, as
 > `permission-storage.md` D11 records, and catalog customization is future
 > work.
+>
+> **Amendment (2026-12-30), proposed:** customers' permissions leave this
+> engine. They run on OpenFGA's own, as a library inside our server and on the
+> same database ([ADR 034](034-external-permission-management.md)). This
+> record then describes the system catalog only. Zitadel's own permissions
+> stay on the resolver of §4, because it filters lists inside one SQL query.
+> For customers' permissions these parts no longer hold: one engine and one
+> evaluation path for both catalogs (Introduction, §1, §4, Consequences), the
+> app-group catalog (§1), and in §2 the smaller profile and the rule that
+> nothing is stored as OpenFGA tuples. OpenFGA as a sidecar stays rejected:
+> the library reads rows that Zitadel writes in its own transactions, so no
+> copy can lag.
+>
 > **Context:** Shared permission model, catalog architecture, and storage/resolver core for internal and external authorization
 
 ## Introduction

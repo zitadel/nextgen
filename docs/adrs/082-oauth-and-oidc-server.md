@@ -112,6 +112,11 @@
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
 >
+> **Amended 2026-12-30, Proposed** (§5, §6, §7, §11, Non-goals): in a customer
+> project, an access token for a first-party client carries the person's team
+> and their roles there, as `team_id` and `roles`
+> ([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
+>
 > **Amended 2026-12-22** (§2, §7, §10, §11):
 > [a client may bind its tokens to a key](#amendment-2026-12-22-tokens-bound-to-a-clients-key)
 > with DPoP. A client that sends no proof gets bearer tokens as before. A
@@ -418,7 +423,13 @@ layers:
 
 Rules and the hook cannot set reserved claims (`iss`, `sub`, `aud`, `exp`,
 `iat`, `nbf`, `jti`, `azp`, `client_id`, `scope`, `nonce`, `auth_time`, `acr`,
-`amr`, `sid`, `cnf`), and what they add has a size limit.
+`amr`, `sid`, `cnf`, `team_id`, `roles`), and what they add has a size limit.
+
+**Amended 2026-12-30, Proposed.** The server itself sets `team_id` and `roles`
+in an access token, from the person's team and their roles there. No rule and
+no scope is needed for them. The scope `team:<id>` names the team, and is built
+in like those of §5
+([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 ### 7. Tokens
 
@@ -503,7 +514,10 @@ the refresh token that replaces the one presented. Before that the endpoint:
 - drops from the grant every scope its API no longer defines (ADR 081 §10).
   A `scope` parameter narrows that answer's access token to some of the
   granted scopes and leaves the grant as it is; a scope the grant does not
-  hold is `invalid_scope`.
+  hold is `invalid_scope`;
+- reads the person's roles again when the grant names a team, and refuses the
+  token when they have left it (Amended 2026-12-30, Proposed,
+  [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 Every refusal of the token is `invalid_grant` with one description. The
 refresh token is sealed with the project's token key (ADR 037) and read as
@@ -656,8 +670,10 @@ enterprise-managed authorization builds on token exchange and comes with it
 - What the [DPoP amendment](#amendment-2026-12-22-tokens-bound-to-a-clients-key)
   leaves open: server nonces, a client that must use DPoP, an authorization
   code bound to a key.
-- The user's roles and permissions in tokens
-  ([#425](https://github.com/zitadel/nextgen/issues/425)).
+- The user's roles in tokens
+  ([#425](https://github.com/zitadel/nextgen/issues/425)), as
+  [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)
+  has them. Single permissions stay out of tokens.
 - Credentials as a resource of their own, so a client holds several secrets
   and keys and rotates each without a revision of its application.
 - Access to an application for users and teams, as grants on the application
@@ -821,7 +837,8 @@ protocol spans the server, the SDK proxy and the widget.
 ## Non-goals
 
 - SAML and SCIM.
-- Roles and permissions in tokens (#425), and organizations inside a project.
+- Single permissions in tokens, and organizations inside a project. Roles come
+  later (§11).
 - Agent identity beyond token exchange (#375).
 - OpenID certification, though the conformance suite runs in an e2e lane
   ([Recommended sequence](#recommended-sequence)), and the FAPI profiles.

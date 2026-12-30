@@ -127,7 +127,7 @@ Authz statement interfaces in `internal/service/statement.go` stay table-shaped
 | **D6** | `resource_scope_index` PK = `(resource_kind, project_id, resource_id)`. Prefixed managed path ids (`usr_*`, `team_*`, minted `sch_*`, …) remain globally unique in practice; schema `$id` URLs are unique per `(project_id, url)` and scoped by the composite PK. |
 | **D7** | Assignment PK = `(project_id, id)`. |
 | **D8** | Soft revoke via `revoked_at`; unique active-grant index ignores revoked rows. |
-| **D9** | App-group / `app_grants` tables deferred (same physical catalog model later; [ADR 034](../../adrs/034-external-permission-management.md)). |
+| **D9** | App-group / `app_grants` tables are not built. Since 2026-12-30 [ADR 034](../../adrs/034-external-permission-management.md) (proposed) puts customers' permissions into OpenFGA's own tables instead of this model. |
 | **D10** | Library resolver returns **Allow** / **Forbidden** (foothold, wrong permission) / **NotFound** (no foothold). A by-id check's foothold must cover the target (project scope, the target's team or the target itself, a membership in that team, or the caller's own user; [#2112](https://github.com/zitadel/nextgen/issues/2112)). HTTP mapping at the API gate: **Forbidden → 403**, **NotFound → 404** ([ADR 033](../../adrs/033-internal-permission-management.md)). Preview/`project.read`-only secrets remain browser-plane and cannot call management APIs (operator ceiling still requires `project.write`). **Delete idempotency:** RSI miss on delete → `204` for operators (`project.write`) only; preview/anonymous get the resource readMiss shape. This preserves HTTP delete idempotency for operators but leaves a residual confirmation oracle (fabricated id → 204 vs real foreign resource → 404/403 after RSI hit) for any principal holding a project secret; full close would drop operator 204s on miss. |
 | **D11** | Dual-write membership **without** Leopard in Wave 1; Leopard remains an additive derived index later ([ADR 032 §3](../../adrs/032-permission-catalogs.md#3-canonical-relational-storage)). |
 | **D12** | Hash-partitioning `resource_scope_index` (Postgres) **deferred until proven**; revisit only with vacuum/bloat/hot-spot measurements. |
@@ -632,7 +632,7 @@ bundles:
 
 - Leopard flatten / reachability index tables (additive later; **D11**)
 - Filling bundle tables from the compiler mapper
-- App-group catalog upload product UI and `app_grants` (**D9** / ADR 034)
+- Customers' permissions, which have tables of their own (**D9** / ADR 034)
 - Implementing #333 identity binding, staff tiers, or break-glass
 - Hash-partitioning `resource_scope_index` (**D12**)
 - Fine-grained system catalog relations / auto-compile (#420)
@@ -661,7 +661,7 @@ Do not wire `QuerySessions` here; keep this table accurate until `sessionService
 
 - [ADR 032 — Permission Catalogs](../../adrs/032-permission-catalogs.md)
 - [ADR 033 — Internal Permission Management](../../adrs/033-internal-permission-management.md)
-- [ADR 034 — External Permission Management](../../adrs/034-external-permission-management.md)
+- [ADR 034 — Customers' Permissions on OpenFGA, Inside Zitadel](../../adrs/034-external-permission-management.md)
 - [ADR 024 — User/Team Lifecycle Ownership](../../adrs/024-user-team-lifecycle-ownership.md)
 - [`authz.md`](authz.md) · [`authz-testing.md`](authz-testing.md) · [`url-architecture.md`](url-architecture.md) · [`system-permission-catalog.md`](system-permission-catalog.md) · [`../glossary.md`](../glossary.md)
 - Epic [#419](https://github.com/zitadel/nextgen/issues/419) · schema [#422](https://github.com/zitadel/nextgen/issues/422) · cross-project [#333](https://github.com/zitadel/nextgen/issues/333)
