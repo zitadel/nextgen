@@ -21,7 +21,7 @@ func (s *projectService) AddOrigin(ctx context.Context, projectID string, origin
 		return nil, domain.ErrProjectMissingID()
 	}
 	origin.Pattern = strings.TrimSpace(origin.Pattern)
-	if err := s.originValidator.Validate(origin); err != nil {
+	if err := origin.Validate(); err != nil {
 		return nil, err
 	}
 
