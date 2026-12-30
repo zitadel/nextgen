@@ -131,7 +131,7 @@ func TestVercelTrialURLMapMatchesItsCells(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(got) != string(want) {
-		t.Fatalf("%s is out of date with its cells.json: run go run ./cmd/cloud-router cells-urlmap ../../deploy/cloud/cells-vercel/cells.json", dir)
+		t.Fatalf("%s is out of date with its cells.json: run go run ./cmd/cloud-router cells-urlmap ../../deploy/cloud/cells-vercel/cells.json > ../../deploy/cloud/cells-vercel/urlmap.json", dir)
 	}
 }
 

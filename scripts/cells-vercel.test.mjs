@@ -36,23 +36,21 @@ describe("the rendered vercel.json", () => {
   const config = render("claude/cells");
 
   test("runs each cell in its own region", () => {
-    const regions = ["platform", "us1", "jp1"].map((name) => {
+    const regions = ["platform", "us1"].map((name) => {
       const { command, functions } = config.services[name];
       return [command.join(" "), Object.values(functions)[0].regions];
     });
     assert.deepEqual(regions, [
       ["cell eu1", ["fra1"]],
       ["cell us1", ["cle1"]],
-      ["cell jp1", ["hnd1"]],
     ]);
   });
 
   test("sends a project, a secret and a create to their cell", () => {
     const at = (target, headers) => destination(config, target, headers);
     assert.equal(at("/api/v1/projects/proj_us1_01J/users"), "us1");
-    assert.equal(at("/api/v1/projects/proj_jp1_01J/users"), "jp1");
     assert.equal(at("/api/v1/projects/proj_eu1_01J/users"), "platform");
-    assert.equal(at("/api/v1/projects?residency=jp1"), "jp1");
+    assert.equal(at("/api/v1/projects?residency=us1"), "us1");
     assert.equal(at("/api/v1/projects?residency=eu1"), "platform");
     assert.equal(at("/api/v1/projects/query", { authorization: "Bearer zs_us1_abc" }), "us1");
     assert.equal(at("/api/v1/platform/residencies"), "platform");
@@ -64,10 +62,7 @@ describe("the rendered vercel.json", () => {
     const bindings = Object.values(config.services).flatMap((service) => service.bindings ?? []);
     assert.deepEqual(
       bindings.map(({ service, env }) => [service, env]),
-      [
-        ["platform", "CELL_US1_NEXTGEN_CELL_PLATFORM_URL"],
-        ["platform", "CELL_JP1_NEXTGEN_CELL_PLATFORM_URL"],
-      ],
+      [["platform", "CELL_US1_NEXTGEN_CELL_PLATFORM_URL"]],
     );
   });
 
@@ -75,19 +70,14 @@ describe("the rendered vercel.json", () => {
     const jobs = config.crons.map(({ path }) => path).filter((path) => path.includes("jobs"));
     assert.deepEqual(
       jobs.map((path) => destination(config, path)),
-      ["platform", "us1", "jp1"],
+      ["platform", "us1"],
     );
   });
 
   test("migrates every database before it seeds the platform's", () => {
     const { buildCommand } = config.services.database;
     const steps = buildCommand.match(/cell \w+ (migrate|seed)/g);
-    assert.deepEqual(steps, [
-      "cell eu1 migrate",
-      "cell us1 migrate",
-      "cell jp1 migrate",
-      "cell eu1 seed",
-    ]);
+    assert.deepEqual(steps, ["cell eu1 migrate", "cell us1 migrate", "cell eu1 seed"]);
     assert.ok(buildCommand.startsWith("export VERCEL_GIT_COMMIT_REF='claude/cells' && "));
   });
 
@@ -157,7 +147,7 @@ describe("trial.mjs", () => {
         env: { PATH: "", TRIAL_PROJECT: project },
       });
     assert.match(run(["deploy"], "cloud").stderr, /names the hosted cloud/);
-    assert.match(run(["join", "xx1"], "").stderr, /cells are eu1, us1, jp1/);
+    assert.match(run(["join", "xx1"], "").stderr, /cells are eu1, us1/);
     assert.match(run(["join", "eu1"], "").stderr, /usage/);
   });
 });
