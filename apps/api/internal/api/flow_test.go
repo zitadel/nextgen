@@ -1105,6 +1105,48 @@ func TestSubmitFlowStep_SSO_ProviderIDAloneDoesNotSelectTheBranch(t *testing.T) 
 	require.Contains(t, string(body), "flow.invalid_action")
 }
 
+// Another action may carry a return_target: the engine uses it when the action
+// sends the user to the provider they last left for. It is held to the request
+// origin like the one of an sso submission, and the callback route is the one
+// of that provider. A flow that made no trip to a provider passes none on.
+func TestSubmitFlowStep_ReturnTargetOnAnotherAction(t *testing.T) {
+	const origin = "https://login.example.com"
+	tests := []struct {
+		name         string
+		provider     string
+		returnTarget string
+		wantReturn   *domain.FlowSSOReturn
+	}{
+		{
+			name:         "a flow that left for a provider",
+			provider:     "google",
+			returnTarget: origin + "/login?flow=flow_1",
+			wantReturn: &domain.FlowSSOReturn{
+				RedirectURI:  origin + "/__nextgen/idp/google/callback",
+				ReturnTarget: origin + "/login?flow=flow_1",
+			},
+		},
+		{name: "a flow that left for none", returnTarget: origin + "/login?flow=flow_1"},
+		{name: "a return_target on another origin is dropped", provider: "google", returnTarget: "https://evil.example.com/login"},
+		{name: "a return_target that does not parse is dropped", provider: "google", returnTarget: origin + "//evil.example.com/login"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now(), SSOProviderID: tt.provider}
+			ts.fake.submitResult = flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "passkey"}}
+
+			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
+				"action":        "passkey_register",
+				"return_target": tt.returnTarget,
+			}, ts.sealCookie(t, state), origin)
+			require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+			require.Equal(t, "passkey_register", ts.fake.gotSubmitReq.Action)
+			require.Equal(t, tt.wantReturn, ts.fake.gotSubmitReq.SSOReturn)
+		})
+	}
+}
+
 // A handed-off attempt cannot start another sign-in. Only a client that
 // kept the flow cookie past the terminal response reaches this, so the
 // browser never sees it; the status is the same conflict the attempt

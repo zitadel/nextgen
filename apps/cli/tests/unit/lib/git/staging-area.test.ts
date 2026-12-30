@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chmod, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -57,6 +57,11 @@ async function stored(cwd: string, path: string): Promise<boolean> {
 /** Where `staging` keeps its index. */
 async function indexOf(staging: StagingArea): Promise<string> {
   return (await staging.git.run(["rev-parse", "--git-path", "index"])).text();
+}
+
+/** The id of the tree HEAD's commit has at `path`. */
+async function treeAt(cwd: string, path: string): Promise<string> {
+  return (await git(cwd, "rev-parse", `HEAD:${path}`)).trim();
 }
 
 describe("StagingArea", () => {
@@ -523,5 +528,72 @@ describe("StagingArea", () => {
     });
 
     expect(await readFile(seen, "utf8")).not.toContain("GIT_LITERAL_PATHSPECS");
+  });
+
+  it("holds only the tree it is started from, at the place it is given", async () => {
+    const cwd = await scratch.committed({ ".zitadel/a.json": "a\n", "b.txt": "b\n" });
+    const tree = await treeAt(cwd, ".zitadel");
+
+    const files = await StagingArea.temporary(new Git(cwd), async (staging) => {
+      await staging.startFromTree(tree, "apps/web/.zitadel/");
+      return (await staging.git.run(["ls-files", "-z"])).paths();
+    });
+
+    expect(files).toEqual(["apps/web/.zitadel/a.json"]);
+  });
+
+  it("writes what it holds into another folder as the tree has it, not as the working tree does", async () => {
+    const cwd = await scratch.committed({ ".zitadel/a.json": "committed\n" });
+    const tree = await treeAt(cwd, ".zitadel");
+    await write(cwd, { ".zitadel/a.json": "edited\n" });
+    const into = await scratch.directory();
+
+    await StagingArea.temporary(new Git(cwd), async (staging) => {
+      await staging.startFromTree(tree, ".zitadel/");
+      await staging.writeOut(into);
+    });
+
+    expect(await readFile(join(into, ".zitadel/a.json"), "utf8")).toBe("committed\n");
+  });
+
+  it("leaves the working tree as it is when it writes out", async () => {
+    const cwd = await scratch.committed({ ".zitadel/a.json": "committed\n" });
+    const tree = await treeAt(cwd, ".zitadel");
+    await write(cwd, { ".zitadel/a.json": "edited\n" });
+    const into = await scratch.directory();
+
+    await StagingArea.temporary(new Git(cwd), async (staging) => {
+      await staging.startFromTree(tree, ".zitadel/");
+      await staging.writeOut(into);
+    });
+
+    expect(await readFile(join(cwd, ".zitadel/a.json"), "utf8")).toBe("edited\n");
+  });
+
+  it("writes out nothing of a tree read outside the directory git runs in", async () => {
+    const cwd = await scratch.committed({ "apps/web/.zitadel/a.json": "a\n" });
+    const tree = await treeAt(cwd, "apps/web/.zitadel");
+    const into = await scratch.directory();
+
+    await StagingArea.temporary(new Git(join(cwd, "apps/web")), async (staging) => {
+      await staging.startFromTree(tree, ".zitadel/");
+      await staging.writeOut(into);
+    });
+
+    expect(await readdir(into)).toEqual([]);
+  });
+
+  it("writes out every file of a tree in a sparse checkout, the ones not checked out included", async () => {
+    const cwd = await scratch.committed({ ".zitadel/a.json": "a\n", ".zitadel/b.json": "b\n" });
+    const tree = await treeAt(cwd, ".zitadel");
+    await git(cwd, "sparse-checkout", "set", "--no-cone", "/*", "!/.zitadel/b.json");
+    const into = await scratch.directory();
+
+    await StagingArea.temporary(new Git(cwd), async (staging) => {
+      await staging.startFromTree(tree, ".zitadel/");
+      await staging.writeOut(into);
+    });
+
+    expect((await readdir(join(into, ".zitadel"))).sort()).toEqual(["a.json", "b.json"]);
   });
 });

@@ -165,6 +165,8 @@ post:
       $ref: ../../../components/responses/service-unavailable-response.yaml
     '404':
       $ref: errors/queryConnections-not-found.yaml
+    '413':
+      $ref: ../../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

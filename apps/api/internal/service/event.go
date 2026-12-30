@@ -176,18 +176,15 @@ func (s *EventService) Get(ctx context.Context, projectID, id string, operator P
 // events are visible once it holds an active owning-team grant (ADR 046). The
 // platform project never does, but has its admins from the start, so its
 // events are always visible. A platform admin sees every project's, and is
-// asked only about a project that exists and is unclaimed, so no other read
-// pays for the question. A project that is gone shows nothing to anyone.
+// asked only about a project that is unclaimed or gone, so no other read pays
+// for the question. A deleted project's events stay readable to them alone.
 func (s *EventService) projectEventsVisible(ctx context.Context, projectID string, operator PlatformAdminCheck) (bool, error) {
 	if s.platformProjectID != "" && projectID == s.platformProjectID {
 		return true, nil
 	}
-	claim, err := loadProjectClaim(ctx, s.v2Pool.Statements(), projectID)
-	if err != nil {
-		return false, err
-	}
-	if claim != projectUnclaimed || operator == nil {
-		return claim == projectClaimed, nil
+	claimed, err := projectIsClaimed(ctx, s.v2Pool.Statements(), projectID)
+	if err != nil || claimed || operator == nil {
+		return claimed, err
 	}
 	return operator(ctx)
 }

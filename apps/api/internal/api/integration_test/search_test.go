@@ -53,13 +53,13 @@ func seedSearchUser(t *testing.T, projectID, schemaURL string, attributes map[st
 func TestSearch(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	// Teams and users cascade with their project.
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), project.ID)
 	})
-	otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), otherProject.ID)
@@ -251,7 +251,7 @@ func TestSearch(t *testing.T) {
 func TestSearchSessionCaller(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), project.ID)
@@ -302,7 +302,7 @@ func TestSearchSessionCaller(t *testing.T) {
 // Serial for the reason that test gives: the list predicate is slow on the
 // Spanner emulator beside everything a parallel run has accumulated.
 func TestSearchTeamScopedPartialView(t *testing.T) {
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), project.ID)
@@ -529,7 +529,7 @@ func TestSearchAcrossProjects(t *testing.T) {
 	// Only the project that holds a user needs the default schemas.
 	newProject := func(t *testing.T, seedDefaults bool) string {
 		t.Helper()
-		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, seedDefaults)
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, seedDefaults, nil)
 		require.NoError(t, err)
 		t.Cleanup(func() { _, _ = stmts.DeleteProjectByID(context.Background(), project.ID) })
 		return project.ID

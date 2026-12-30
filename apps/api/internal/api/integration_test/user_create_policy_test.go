@@ -21,7 +21,7 @@ import (
 func TestUserCreatePolicy(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -48,7 +48,7 @@ func TestUserCreatePolicy(t *testing.T) {
 
 	t.Run("a challenge the server cannot issue is malformed", func(t *testing.T) {
 		status, code := publishRawPolicy(t, client.Token(), project.ID,
-			`{"policy": "sign_up", "config": {"challenge": "turnstile"}}`)
+			`{"policy": "sign_up", "config": {"challenge": "recaptcha"}}`)
 		assert.Equal(t, http.StatusBadRequest, status)
 		assert.Equal(t, api.ErrorCode("req.invalid"), code)
 	})

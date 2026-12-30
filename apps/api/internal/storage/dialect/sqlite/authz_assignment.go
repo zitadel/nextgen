@@ -56,6 +56,26 @@ WHERE principal_type = ? AND principal_id = ?
   AND revoked_at IS NULL
 ORDER BY project_id, created_at, id`
 
+	listAuthzAssignmentsOnOtherProjectsStmt = `
+SELECT a.id AS id, a.project_id AS project_id, a.catalog_id,
+       a.principal_type, a.principal_id, a.object_type, a.relation,
+       a.scope_kind, a.scope_team_id, a.scope_resource_id,
+       a.grantor_type, a.grantor_id, a.delegation_id,
+       a.expires_at, a.revoked_at, a.created_at AS created_at, a.updated_at
+FROM users u
+JOIN authz_assignments a ON a.principal_type = 'user' AND a.principal_id = u.id
+WHERE u.project_id = ?1 AND a.project_id <> ?1 AND a.revoked_at IS NULL
+UNION ALL
+SELECT a.id, a.project_id, a.catalog_id,
+       a.principal_type, a.principal_id, a.object_type, a.relation,
+       a.scope_kind, a.scope_team_id, a.scope_resource_id,
+       a.grantor_type, a.grantor_id, a.delegation_id,
+       a.expires_at, a.revoked_at, a.created_at, a.updated_at
+FROM teams t
+JOIN authz_assignments a ON a.principal_type = 'team' AND a.principal_id = t.id
+WHERE t.project_id = ?1 AND a.project_id <> ?1 AND a.revoked_at IS NULL
+ORDER BY project_id, created_at, id`
+
 	listActiveAuthzAssignmentsByRelationStmt = `
 SELECT id, project_id, catalog_id,
        principal_type, principal_id, object_type, relation,
@@ -206,6 +226,20 @@ func (s authzAssignmentStatements) ListActiveAuthzAssignmentsByPrincipal(ctx con
 	return assignments, nil
 }
 
+// ListAuthzAssignmentsOnOtherProjects implements [service.AuthzAssignmentStatements].
+func (s authzAssignmentStatements) ListAuthzAssignmentsOnOtherProjects(ctx context.Context, projectID string) ([]*domain.AuthzAssignment, error) {
+	rows, err := s.client.Query(ctx, listAuthzAssignmentsOnOtherProjectsStmt, projectID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	assignments, err := collectRows(rows, scanAuthzAssignment)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return assignments, nil
+}
+
 // ListManagedGrants implements [service.AuthzAssignmentStatements].
 func (s authzAssignmentStatements) ListManagedGrants(ctx context.Context, projectID string, filter *database.ListOptions[domain.AuthzAssignmentField]) (*database.ListResult[*domain.AuthzAssignment], error) {
 	filter, err := authz.ScopeManagedGrantList(projectID, filter)
@@ -280,6 +314,14 @@ func (s authzAssignmentStatements) GetActiveOwningTeamGrant(ctx context.Context,
 	return assignment, nil
 }
 
+const deleteAuthzAssignmentsOfProjectStmt = `DELETE FROM authz_assignments WHERE project_id = ?`
+
+// DeleteAuthzAssignmentsOfProject implements [service.AuthzAssignmentStatements].
+func (s authzAssignmentStatements) DeleteAuthzAssignmentsOfProject(ctx context.Context, projectID string) error {
+	_, err := s.client.Exec(ctx, deleteAuthzAssignmentsOfProjectStmt, projectID)
+	return wrapError(err)
+}
+
 // HasActiveOwningTeamGrant implements [service.AuthzAssignmentStatements].
 func (s authzAssignmentStatements) HasActiveOwningTeamGrant(ctx context.Context, teamID string) (bool, error) {
 	var owns bool
@@ -295,7 +337,7 @@ func (s authzAssignmentStatements) ListAuthorizedProjects(ctx context.Context, h
 		opts := opts.WithLimit(limit)
 		var compiler statementCompiler
 		compiler.WriteString(projectQuery)
-		compiler.WriteString(" WHERE id IN (")
+		compiler.WriteString(" WHERE " + projectNotDeleted + " AND id IN (")
 		authz.WriteAuthorizedProjectIDs(&compiler, sqliteAuthzEnv(), homeProjectID, userID)
 		compiler.WriteString(")")
 		if err := compileWhereRest(&compiler, opts, projectSchema); err != nil {

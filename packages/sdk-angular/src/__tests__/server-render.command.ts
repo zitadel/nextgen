@@ -9,14 +9,17 @@ let server: Promise<ViteDevServer> | undefined;
 
 /**
  * The Vite server that compiles the Angular server render, started on first use. Analog compiles
- * the components through the spec program, as the browser specs do.
+ * its whole program before the server answers, and until then the process answers no other browser
+ * spec either, so the program holds the server render alone and not every spec.
  */
 function serverBuild(): Promise<ViteDevServer> {
   server ??= createServer({
     configFile: false,
     logLevel: "silent",
     plugins: [
-      angular({ tsconfig: fileURLToPath(new URL("../../tsconfig.spec.json", import.meta.url)) }),
+      angular({
+        tsconfig: fileURLToPath(new URL("../../tsconfig.server-render.json", import.meta.url)),
+      }),
     ],
     server: { middlewareMode: true, hmr: false, watch: null },
     appType: "custom",

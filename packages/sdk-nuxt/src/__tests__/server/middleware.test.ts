@@ -3,6 +3,7 @@
  * for Nuxt: this file is the glue between its cases and this SDK's handler.
  */
 
+import type { Server } from "node:http";
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Socket } from "node:net";
@@ -22,11 +23,12 @@ import {
   ensureUnauthenticated,
   getAuth,
 } from "../../runtime/server/middleware";
-import { setRuntimeConfig } from "../stubs/nuxt-imports";
+import { setRouteRules, setRuntimeConfig } from "../stubs/nuxt-imports";
 
-// Each case starts from an app that sets no runtime config.
+// Each case starts from an app that sets no runtime config and no route rules.
 beforeEach(() => {
   setRuntimeConfig({ zitadel: {} });
+  setRouteRules({});
 });
 
 async function serve(
@@ -292,6 +294,100 @@ describe("a cleared session cookie", () => {
     expect(cleared).toMatch(/^__Host-zitadel_session_project=;/);
     expect(cleared).toMatch(/; Max-Age=0(;|$)/i);
     expect(cleared).toMatch(/; Secure(;|$)/i);
+  });
+});
+
+describe("a route that is cached", () => {
+  /** The session of Ada under the cookie of the server, which the middleware copies to the project's own. */
+  const COOKIE = "zitadel_session=ada-token";
+  let backend: Server;
+  let options: ServeOptions;
+
+  beforeEach(async () => {
+    backend = createServer((_request, response) => {
+      response.setHeader("content-type", "application/json");
+      response.end(
+        JSON.stringify({
+          project_id: "project",
+          user_id: "user-1",
+          user: { identifier: "ada@example.com", identifier_property: "email", display: "Ada" },
+        }),
+      );
+    });
+    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
+    const { port } = backend.address() as AddressInfo;
+    options = {
+      url: `http://127.0.0.1:${port}`,
+      projectId: "project",
+      protectedRoutes: ["/members"],
+    };
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve) => backend.close(resolve));
+  });
+
+  it.each([
+    ["cache", "GET", { cache: { swr: true, maxAge: 60 } }],
+    ["cache", "HEAD", { cache: { swr: true, maxAge: 60 } }],
+    ["isr", "GET", { isr: true }],
+    ["a cache that varies on the cookie", "GET", { cache: { varies: ["cookie"] } }],
+  ])(
+    "with the rule %s on a %s is signed out for every visitor and sets no cookie",
+    async (_name, method, rules) => {
+      setRouteRules(rules);
+
+      const served = await serve(
+        "http://localhost:3000/news",
+        { method, headers: { cookie: COOKIE } },
+        options,
+      );
+
+      expect(served.auth).toEqual(SIGNED_OUT);
+      expect(served.headers.getSetCookie()).toEqual([]);
+      expect(served.headers.get("cache-control")).toBeNull();
+    },
+  );
+
+  it("still lets only a signed-in visitor through to a protected route", async () => {
+    setRouteRules({ cache: { swr: true } });
+
+    const member = await serve(
+      "http://localhost:3000/members",
+      { headers: { cookie: COOKIE } },
+      options,
+    );
+    const stranger = await serve("http://localhost:3000/members", {}, options);
+
+    expect([member.answered, member.auth]).toEqual([false, SIGNED_OUT]);
+    expect([stranger.answered, stranger.status]).toEqual([true, 302]);
+  });
+
+  it.each([
+    ["no rule stores the answer", "GET", {}],
+    ["the rule turns the cache off", "GET", { cache: false, isr: false }],
+    ["the request writes", "POST", { cache: { swr: true }, isr: true }],
+  ])("keeps the visitor's state and cookie when %s", async (_name, method, rules) => {
+    setRouteRules(rules);
+
+    const served = await serve(
+      "http://localhost:3000/news",
+      { method, headers: { cookie: COOKIE } },
+      options,
+    );
+
+    expect(served.auth?.session?.identifier).toBe("ada@example.com");
+    expect(served.headers.getSetCookie()).toHaveLength(1);
+    expect(served.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("reads as signed out in a handler whose answer Nitro stores", () => {
+    const event = requestEvent("/api/news", SIGNED_IN);
+    expect(getAuth(event)).toEqual(SIGNED_IN);
+
+    event.context.cache = { options: { maxAge: 60 } };
+
+    expect(getAuth(event)).toEqual(SIGNED_OUT);
   });
 });
 

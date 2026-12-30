@@ -110,7 +110,7 @@ see [§ Drift notes](#drift-notes).
 | `project.create` | `POST /projects` (authenticated / on-prem path) | Two creation modes share this URL. **Cloud self-service:** anonymous `POST /projects` (`security: []`) + claim flow — no catalog permission (see [`../platform/claim-flow.md`](../platform/claim-flow.md)). **On-prem / admin-provisioned:** authenticated `POST /projects` gated by `project.create`, no claim — the platform project + default team are seeded at install ([`hierarchy.md`](hierarchy.md#self-hosted-exposes-the-same-api-shape-as-cloud)). How one endpoint reconciles both gatings is an [open question](#open-questions). |
 | `project.read` | `POST /projects/query`, `GET /projects/{id}` | Project resource only. Does not imply project-scoped configuration permissions. Listing is `POST /projects/query` — there is no `GET /projects`. **Drift ([ADR 036](../../adrs/036-api-credential-planes.md)):** target *operator* read after credential planes split. Today origin-scoped / preview secrets are minted with only `project.read`, while operator `GET`/`query` stay gated by `project.write` — do not treat this row as today's safe preview-secret gate. |
 | `project.write` | `PATCH /projects/{id}` | Project attributes only. Does not imply `branding.*`, `domain.*`, `feature.*`, `origin.*`, `signing_key.*`, or `webhook.*`. |
-| `project.delete` | `DELETE /projects/{id}` | **Not yet exposed** — target shape. |
+| `project.delete` | `DELETE /projects/{id}` | Needs admin access on the project. Takes the full project secret (`project.write`; the `project.delete` scope is not checked), the only credential of an unclaimed project, a Console session, or a person's token with this scope, which `project.write` does not stand for. Answers `202`: the project and its credentials are gone at once, its rows are removed in the background, and the roles its users and teams hold on other projects are revoked; refused with `proj.team_owns_project` while one of its teams owns another project. The platform project cannot be deleted ([ADR 101](../../adrs/101-project-in-the-path-and-the-platform-tree.md)). |
 
 Project-scoped configuration resources remain scoped through the project grant,
 but require their own permissions below. Bundles provide convenient aggregate
@@ -382,7 +382,7 @@ not yet exposed.
 | Permission | Endpoints | Notes |
 |---|---|---|
 | `auth_attempt.read` | `GET /auth_attempts/{id}` | Operator/debug read. |
-| `auth_attempt.write` | `POST /auth_attempts`, `POST …/challenges`, `POST …/verify`, `POST …/handoff` | App plane. Session materialization is `session.write` (`POST /sessions/exchange`). |
+| `auth_attempt.write` | `POST /auth_attempts`, `POST …/challenges`, `POST …/verify`, `POST …/handoff`, `POST /sign_ins`, `POST /sign_ins/{attempt_id}/verify`, `POST /sign_ups` | App plane. Session materialization is `session.write` (`POST /sessions/exchange`). |
 
 ### Events
 
@@ -392,7 +392,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `events.read` | `GET /events/{event_id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. The IP and user agent a request came from (`metadata.client.ip`, `metadata.client.user_agent`) are answered only to an admin of the project, as a session's are ([ADR 094](../../adrs/094-project-permission-model.md), escalation path 6). |
+| `events.read` | `GET /events/{event_id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. The IP and user agent a request came from (`metadata.client.ip`, `metadata.client.user_agent`), and those of the visitor a sign-in call named (`metadata.visitor`), are answered only to an admin of the project, as a session's are ([ADR 094](../../adrs/094-project-permission-model.md), escalation path 6). |
 
 ### Imports
 

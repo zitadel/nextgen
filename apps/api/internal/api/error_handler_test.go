@@ -26,6 +26,7 @@ import (
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/dpop/dpoptest"
@@ -47,6 +48,52 @@ func newErrorHandlerTestServer(t *testing.T, tokenService service.TokenService) 
 	srv, err := api.NewServer(&Handler{}, NewSecurityHandler(tokenService), api.WithErrorHandler(OgenErrorHandler(0)))
 	require.NoError(t, err)
 	return srv
+}
+
+// eventsWritten receives what a request buffer writes.
+type eventsWritten chan *domain.Event
+
+func (c eventsWritten) InsertEvents(_ context.Context, events []*domain.Event) error {
+	for _, ev := range events {
+		c <- ev
+	}
+	return nil
+}
+
+// TestASecretRefusedOnAnotherProjectIsAnEventOfItsOwn drives the refusal
+// through the path router, the generated server and the event middleware.
+func TestASecretRefusedOnAnotherProjectIsAnEventOfItsOwn(t *testing.T) {
+	t.Parallel()
+	tokens := mocks.NewMockTokenService(gomock.NewController(t))
+	tokens.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(&domain.Token{
+		ProjectID: "project-1",
+		TokenID:   "token-1",
+		Type:      domain.TokenTypeProjectToken,
+		Scope:     []string{"project.write", "project.read"},
+	}, nil)
+	ins := make(eventsWritten, 1)
+	buf := audit.NewRequestBuffer(ins, audit.RequestBufferConfig{BatchSize: 1, Capacity: 1})
+	t.Cleanup(buf.Close)
+	srv := newErrorHandlerTestServer(t, tokens)
+
+	req := httptest.NewRequest(http.MethodGet, "/projects/project-2", nil)
+	req.Header.Set("Authorization", "Bearer raw-bearer")
+	// A session cookie beside the secret is not tried.
+	req.AddCookie(&http.Cookie{Name: "zitadel_session", Value: "raw-cookie"})
+	req = req.WithContext(middleware.WithOperationIDContext(req.Context(), ""))
+	rec := httptest.NewRecorder()
+	audit.WithRequestEventMiddleware(buf, withPathProjects(srv, "", "")).ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	ev := <-ins
+	require.Equal(t, "project-1", ev.ProjectID)
+	require.Equal(t, "token-1", ev.TokenID)
+	require.Equal(t, domain.EventActorTypeService, *ev.ActorType)
+	require.Contains(t, string(ev.Payload), `"operation_id":"getProject"`)
+	require.Contains(t, string(ev.Payload), `"status":403`)
+	raw, err := json.Marshal(ev)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "project-2")
 }
 
 func TestOgenErrorHandlerMissingSessionCookie(t *testing.T) {

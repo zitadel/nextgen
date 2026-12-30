@@ -157,8 +157,8 @@ type webhookDoc struct {
 var webhookByEventType = map[string]webhookDoc{
 	"request.api": {description: "An API request in the project completed. One event per request; " +
 		"the health, liveness, and readiness probes send none. Only this event carries `metadata.client`, " +
-		"the requester's IP, user agent and origin; other events of the same request join to it through " +
-		"`request_id`."},
+		"the requester's IP, user agent and origin, and `metadata.visitor`, the visitor an application's " +
+		"server named in a sign-in call; other events of the same request join to it through `request_id`."},
 
 	"project.created": {description: "A project was created."},
 	"project.updated": {description: "A project was updated. The payload holds the fields that changed, " +
@@ -194,7 +194,9 @@ var webhookByEventType = map[string]webhookDoc{
 		"Those events carry the session's `session_id` and no `entity_id`, and the `reason` `passkey_removed` when a removed passkey ended the session. Setting a person's password " +
 		"or removing a passkey ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
 		"and a payload with the `reason`, the `type` and the `count` of tokens that ended. Disconnecting one " +
-		"app names it in `client_id`, with the `reason` `app_disconnected`."},
+		"app names it in `client_id`, with the `reason` `app_disconnected`. An app also loses its access when the " +
+		"person declines a scope they had granted it, with the `reason` `scopes_declined`, and when it refreshes " +
+		"after the project stopped admitting it, with `client_not_admitted`."},
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
 	"session.deleted": {description: "A session ended before it expired: it was revoked, through the API or by the removal of a passkey of its user, or its user was deleted. " +

@@ -62,11 +62,12 @@ func jobSpan(t *testing.T, name string) tracetest.SpanStub {
 }
 
 type tracedPurger struct {
+	noSinkCursors
 	err  error
 	seen trace.SpanContext
 }
 
-func (p *tracedPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time) (int64, error) {
+func (p *tracedPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time, _ int) (int64, error) {
 	p.seen = trace.SpanContextFromContext(ctx)
 	return 0, p.err
 }
@@ -125,7 +126,14 @@ type tracedExportSource struct {
 	list     trace.SpanContext
 	projects map[string]trace.SpanContext
 
-	listErr, cursorErr, afterErr, upsertErr error
+	listErr, deletedErr, cursorErr, afterErr, upsertErr error
+}
+
+func (s *tracedExportSource) ListDeletedProjectIDsToShip(ctx context.Context, sinkID string) ([]string, error) {
+	if s.deletedErr != nil {
+		return nil, s.deletedErr
+	}
+	return s.fakeExportSource.ListDeletedProjectIDsToShip(ctx, sinkID)
 }
 
 func (s *tracedExportSource) ListProjectIDs(ctx context.Context) ([]string, error) {
@@ -168,6 +176,7 @@ func TestShipper_failedStepFailsItsSpan(t *testing.T) {
 		wantSpan string
 	}{
 		{name: "project list", src: tracedExportSource{listErr: failed}, wantSpan: "audit.ListProjects"},
+		{name: "deleted project list", src: tracedExportSource{deletedErr: failed}, wantSpan: "audit.ListDeletedProjects"},
 		{name: "cursor read", src: tracedExportSource{cursorErr: failed}, wantSpan: "audit.ShipEvents"},
 		{name: "event list", src: tracedExportSource{afterErr: failed}, wantSpan: "audit.ShipEvents"},
 		{name: "cursor write", src: tracedExportSource{upsertErr: failed}, wantSpan: "audit.ShipEvents"},

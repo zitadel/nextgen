@@ -685,6 +685,56 @@ func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
 		})
 	}
 
+	// The caller sends the user to the provider again, and the enrollment can
+	// still succeed. Another reason is an event with or without that trip.
+	for name, tc := range map[string]struct {
+		factor      domain.AuthCheck
+		reauthAhead bool
+		passkeys    []*domain.UserPasskey
+		writes      []string
+	}{
+		"an external sign-in that is not recent, before the trip to the provider": {
+			factor: &domain.AuthFactorSSO{LinkID: "l"}, reauthAhead: true,
+		},
+		"an external sign-in that is not recent, without a trip": {
+			factor: &domain.AuthFactorSSO{LinkID: "l"}, writes: []string{domain.PasskeyEnrollmentRefusedExternalSignInNotRecent},
+		},
+		"another reason before a trip": {
+			factor: &domain.AuthFactorPassword{}, reauthAhead: true, passkeys: existing,
+			writes: []string{domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+				Return(&domain.AuthAttempt{
+					ProjectID: "proj", ID: "att-1",
+					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, tc.factor},
+				}, nil)
+			expectListUserPasskeys(stmts, tc.passkeys)
+			// Registered before the service's catch-all InsertEvent, so it
+			// sees every event.
+			var written []string
+			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+					var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
+					require.NoError(t, json.Unmarshal(ev.Payload, &payload))
+					written = append(written, payload.Reason)
+					return nil
+				}).AnyTimes()
+
+			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+				ProjectID: "proj",
+				AttemptID: "att-1",
+				Challenge: service.PasskeyRegistrationChallenge{RPID: passkeyRPID, RPOrigins: passkeyTestOrigins(t), SSOReauthFollows: tc.reauthAhead},
+			})
+			assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+			assert.Equal(t, tc.writes, written)
+		})
+	}
+
 	// A mismatching user is a bad request, not a refusal: no event.
 	t.Run("another error writes nothing", func(t *testing.T) {
 		ctrl := gomock.NewController(t)

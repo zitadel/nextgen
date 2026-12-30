@@ -120,13 +120,14 @@ export function errorSource(
     description,
     errorsMarkdown(operations, apiUrl, { linkOperation: true }),
     errorsMarkdown(operations, apiUrl, { linkOperation: false }),
+    2,
   );
   return {
     files: [
       {
         type: "page",
         path: `${baseDir}/errors.mdx`,
-        data: { ...data, toc: data.toc.filter((item) => item.depth <= 2) },
+        data,
       },
     ],
   };

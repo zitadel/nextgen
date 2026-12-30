@@ -153,9 +153,17 @@ FROM zitadel_nextgen.events`
 	eventScanFrom   = `
 FROM zitadel_nextgen.events`
 
+	// No index leads with created_at, so the inner select scans. The rows it
+	// picks are named by ctid, which finds them without another scan. An event
+	// is never updated, and the statement's snapshot keeps a row it sees from
+	// being vacuumed, so a ctid names the same event throughout. The delete
+	// checks the age too: a ctid is unique within one partition only, should
+	// the table get any.
 	deleteEventsOlderThanStmt = `
 DELETE FROM zitadel_nextgen.events
-WHERE created_at < $1`
+WHERE created_at < $1 AND ctid = ANY (ARRAY(
+    SELECT ctid FROM zitadel_nextgen.events WHERE created_at < $1 LIMIT $2
+))`
 
 	ensureEventSinkStmt = `
 INSERT INTO zitadel_nextgen.event_sinks (id, type, scope, project_id, url, enabled)
@@ -180,6 +188,26 @@ VALUES ($1, $2, $3, $4)
 ON CONFLICT (sink_id, project_id) DO UPDATE SET
     last_created_at = EXCLUDED.last_created_at,
     last_event_id = EXCLUDED.last_event_id`
+
+	// Events outlive their project: a sink still gets them, from
+	// its cursor on, or from the start without one. The event type is a
+	// literal, so the partial index idx_events_project_deleted serves it.
+	listDeletedProjectIDsToShipStmt = `
+SELECT DISTINCT d.project_id
+FROM zitadel_nextgen.events d
+LEFT JOIN zitadel_nextgen.event_sink_cursors c ON c.sink_id = $1 AND c.project_id = d.project_id
+WHERE d.event_type = 'project.deleted'
+  AND NOT EXISTS (SELECT 1 FROM zitadel_nextgen.projects p WHERE p.id = d.project_id AND p.deleted_at IS NULL)
+  AND EXISTS (
+    SELECT 1 FROM zitadel_nextgen.events e
+    WHERE e.project_id = d.project_id
+      AND (e.created_at, e.id) > (COALESCE(c.last_created_at, '-infinity'::timestamptz), COALESCE(c.last_event_id, ''))
+  )`
+
+	deleteOrphanedEventSinkCursorsStmt = `
+DELETE FROM zitadel_nextgen.event_sink_cursors
+WHERE NOT EXISTS (SELECT 1 FROM zitadel_nextgen.projects p WHERE p.id = event_sink_cursors.project_id)
+  AND NOT EXISTS (SELECT 1 FROM zitadel_nextgen.events e WHERE e.project_id = event_sink_cursors.project_id)`
 )
 
 type eventStatements struct{ statement }
@@ -496,8 +524,8 @@ func (e eventStatements) ScanEvents(ctx context.Context, within *database.ListOp
 }
 
 // DeleteEventsOlderThan implements [service.EventStatements].
-func (e eventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error) {
-	tag, err := e.client.Exec(ctx, deleteEventsOlderThanStmt, createdBefore.UTC())
+func (e eventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error) {
+	tag, err := e.client.Exec(ctx, deleteEventsOlderThanStmt, createdBefore.UTC(), limit)
 	if err != nil {
 		return 0, wrapError(err)
 	}
@@ -560,6 +588,25 @@ func (e eventStatements) EventsSettledBefore(ctx context.Context, projectID stri
 		return time.Time{}, wrapError(err)
 	}
 	return before, nil
+}
+
+// ListDeletedProjectIDsToShip implements [service.EventStatements].
+func (e eventStatements) ListDeletedProjectIDsToShip(ctx context.Context, sinkID string) ([]string, error) {
+	rows, err := e.client.Query(ctx, listDeletedProjectIDsToShipStmt, sinkID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return ids, nil
+}
+
+// DeleteOrphanedEventSinkCursors implements [service.EventStatements].
+func (e eventStatements) DeleteOrphanedEventSinkCursors(ctx context.Context) error {
+	_, err := e.client.Exec(ctx, deleteOrphanedEventSinkCursorsStmt)
+	return wrapError(err)
 }
 
 // ListEventsAfterCursor implements [service.EventStatements].

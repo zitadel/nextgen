@@ -12,7 +12,7 @@ post:
     new team has no members yet, with one exception: on the platform project,
     a person signed in to it creates a team without a role there and becomes
     its first member and its admin. Such a person is refused with `403
-    team.permission_denied`, reason `team_limit`, once they are a member of
+    team.permission_denied`, reason `team_limit`, once they are the admin of
     50 teams of the platform project, and a name of the form the server gives
     a personal team is refused with `400 team.name_invalid`.
 
@@ -68,6 +68,8 @@ post:
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
+    '413':
+      $ref: ../../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

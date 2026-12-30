@@ -122,6 +122,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateSessionOperation: []string{
 		"session.write",
 	},
+	CreateSignInOperation: []string{
+		"auth_attempt.write",
+	},
+	CreateSignUpOperation: []string{
+		"auth_attempt.write",
+	},
 	CreateTeamOperation: []string{
 		"team.write",
 	},
@@ -154,6 +160,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	DeletePlatformVariableOperation: []string{
 		"variable.write",
+	},
+	DeleteProjectOperation: []string{
+		"project.delete",
 	},
 	DeleteRoleAssignmentOperation: []string{
 		"role_assignment.delete",
@@ -660,6 +669,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	VerifyPlatformAuthAttemptChallengeOperation: []string{
 		"auth_attempt.write",
 	},
+	VerifySignInOperation: []string{
+		"auth_attempt.write",
+	},
 }
 
 // GetOAuth2ScopesForOAuth2 returns the required OAuth2 scopes for the given operation.
@@ -716,6 +728,7 @@ var operationRolesSessionCookie = map[string][]string{
 	DeletePlatformTeamRoleOperation:                []string{},
 	DeletePlatformUserOperation:                    []string{},
 	DeletePlatformUserPasskeyOperation:             []string{},
+	DeleteProjectOperation:                         []string{},
 	DeleteRoleAssignmentOperation:                  []string{},
 	DeleteTeamMembershipOperation:                  []string{},
 	DeleteUserOperation:                            []string{},

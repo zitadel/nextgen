@@ -58,7 +58,7 @@ The platform's operations are served under `/api/v1/platform/…`, not at
 | Value | Served at | Example |
 |---|---|---|
 | `both` | `/projects/{project_id}/…` and a twin at `/platform/…` | users, teams, sessions, flows, auth attempts, releases, deployments, variables, origins, previews |
-| `project` | `/projects/{project_id}/…` only | role assignments, project members |
+| `project` | `/projects/{project_id}/…` only | role assignments, project members, deleting the project |
 | `platform` | `/platform/…` only | `search`, `invitations/{lookup,accept,reject}`, `users/me/projects`, `users/me/personal_access_tokens` |
 
 The twins are generated from the `both` operations by
@@ -66,10 +66,12 @@ The twins are generated from the `both` operations by
 `x-zitadel-platform-of: <operationId>`, with `Platform` in the operation id
 (`queryPlatformUsers`). The server serves and authorizes a twin as its
 source operation on `proj_platform`; it is the same code. The spec gains
-98 twins; `/platform/admins` stays reserved for ADR 098. All operations of
-one path share one availability, since the server finds a twin's project
-path by its path alone; the generator refuses a path that mixes them. A
-server with no platform project answers the twins `404`.
+98 twins; `/platform/admins` stays reserved for ADR 098. A path may hold
+operations of both kinds: `deleteProject` is `project`, beside `getProject`
+and `updateProject`, which are `both`. The generator lists the methods of the
+`project` ones for the server, which serves them on no `/platform` path, so
+`DELETE /platform` answers `405`. A server with no platform project answers
+the twins `404`.
 
 A person's own account is `/platform/users/me/…`, beside the rest of the
 platform, not a tree of its own.
@@ -157,4 +159,5 @@ move in the same release.
 - On the platform project nobody but an operator takes a user out of the
   personal team sign-up gave them or deactivates one, and no team takes a
   name of the form personal teams get. A person creates teams without a role
-  until they are a member of 50.
+  until they are the admin of 50. Teams they are only a member of don't
+  count.

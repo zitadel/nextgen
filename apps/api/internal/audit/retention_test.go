@@ -14,14 +14,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// noSinkCursors is a purger's side without an export: no cursor to delete.
+type noSinkCursors struct{}
+
+func (noSinkCursors) DeleteOrphanedEventSinkCursors(context.Context) error { return nil }
+
 type fakePurger struct {
+	noSinkCursors
 	mu    sync.Mutex
 	calls []time.Time
 	n     int64
 	err   error
 }
 
-func (f *fakePurger) DeleteEventsOlderThan(_ context.Context, createdBefore time.Time) (int64, error) {
+func (f *fakePurger) DeleteEventsOlderThan(_ context.Context, createdBefore time.Time, _ int) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, createdBefore)
@@ -46,6 +52,62 @@ func TestRetentionJob_RunOnce(t *testing.T) {
 	j.runOnce()
 	require.Len(t, p.calls, 1)
 	assert.True(t, p.calls[0].Before(time.Now()))
+}
+
+// batchPurger holds stored old events, deletes up to the limit it is asked for
+// and fails its failAt-th call.
+type batchPurger struct {
+	stored int64
+	// cursorsAfter holds, per deletion of orphaned cursors, the batches before it.
+	cursorsAfter []int
+	failAt       int
+	before       []time.Time
+}
+
+func (p *batchPurger) DeleteEventsOlderThan(_ context.Context, createdBefore time.Time, limit int) (int64, error) {
+	p.before = append(p.before, createdBefore)
+	if len(p.before) == p.failAt {
+		return 0, errors.New("timeout")
+	}
+	n := min(p.stored, int64(limit))
+	p.stored -= n
+	return n, nil
+}
+
+func (p *batchPurger) DeleteOrphanedEventSinkCursors(context.Context) error {
+	p.cursorsAfter = append(p.cursorsAfter, len(p.before))
+	return nil
+}
+
+// A cursor is orphaned once its project's last event is gone, so the cursors
+// go after the events, and stay when the events could not all be deleted.
+func TestRetentionJob_DeletesOrphanedCursorsAfterTheEvents(t *testing.T) {
+	p := &batchPurger{stored: retentionBatchSize + 5}
+	_, err := NewRetentionJob(p, RetentionConfig{}).deleteExpired(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []int{2}, p.cursorsAfter)
+
+	p = &batchPurger{stored: retentionBatchSize + 5, failAt: 2}
+	_, err = NewRetentionJob(p, RetentionConfig{}).deleteExpired(t.Context())
+	require.Error(t, err)
+	assert.Empty(t, p.cursorsAfter)
+}
+
+func TestRetentionJob_DeletesInBatches(t *testing.T) {
+	t.Run("until none is left", func(t *testing.T) {
+		p := &batchPurger{stored: 2*retentionBatchSize + 5}
+		n, err := NewRetentionJob(p, RetentionConfig{}).deleteExpired(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, int64(2*retentionBatchSize+5), n)
+		require.Len(t, p.before, 3)
+		assert.Equal(t, p.before[0], p.before[2], "one run keeps one cutoff")
+	})
+	t.Run("a failure keeps the batches before it", func(t *testing.T) {
+		p := &batchPurger{stored: 3 * retentionBatchSize, failAt: 2}
+		n, err := NewRetentionJob(p, RetentionConfig{}).deleteExpired(t.Context())
+		require.Error(t, err)
+		assert.Equal(t, int64(retentionBatchSize), n)
+	})
 }
 
 func TestRetentionJob_CloseCancelsInFlightRun(t *testing.T) {
@@ -75,10 +137,11 @@ func TestRetentionJob_CloseCancelsInFlightRun(t *testing.T) {
 }
 
 type blockingPurger struct {
+	noSinkCursors
 	started chan struct{}
 }
 
-func (p *blockingPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time) (int64, error) {
+func (p *blockingPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time, _ int) (int64, error) {
 	close(p.started)
 	<-ctx.Done()
 	return 0, ctx.Err()
@@ -232,9 +295,12 @@ func TestRetentionJob_TriggerAnswersAFailedPurgeWith500(t *testing.T) {
 
 // slowPurger takes its time, as a purge with a backlog does, unless its
 // context ends first.
-type slowPurger struct{ took time.Duration }
+type slowPurger struct {
+	noSinkCursors
+	took time.Duration
+}
 
-func (p slowPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time) (int64, error) {
+func (p slowPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time, _ int) (int64, error) {
 	select {
 	case <-time.After(p.took):
 		return 3, nil
@@ -268,12 +334,13 @@ func TestRetentionJob_TriggerOutlastsTheServerTimeouts(t *testing.T) {
 
 // countingPurger counts its calls and blocks each until its context ends.
 type countingPurger struct {
+	noSinkCursors
 	mu      sync.Mutex
 	calls   int
 	started chan struct{}
 }
 
-func (p *countingPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time) (int64, error) {
+func (p *countingPurger) DeleteEventsOlderThan(ctx context.Context, _ time.Time, _ int) (int64, error) {
 	p.mu.Lock()
 	p.calls++
 	p.mu.Unlock()

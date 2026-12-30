@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/api/client"
 	internalapi "github.com/zitadel/nextgen/internal/api"
+	platformbootstrap "github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -44,7 +45,6 @@ func (h *Harness) ensureProjectService(t testing.TB) service.ProjectService {
 			h.EnsureSchemaValidator(t),
 			h.EnsureKeyService(t),
 			h.EnsureHasherFactory(t),
-			domain.DefaultSharedHosts,
 		)
 	}
 	return h.projectService.value
@@ -62,8 +62,8 @@ type cleanupProjectService struct {
 // registered here, before anything the test itself registers, so under
 // t.Cleanup's last in, first out order it runs last: every cleanup the test
 // adds afterwards still sees the project.
-func (s cleanupProjectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error) {
-	project, err := s.ProjectService.Create(ctx, name, origins, seedDefaults)
+func (s cleanupProjectService) Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, linkTarget *string) (*domain.Project, error) {
+	project, err := s.ProjectService.Create(ctx, name, origins, seedDefaults, linkTarget)
 	if err != nil {
 		return project, err
 	}
@@ -113,13 +113,41 @@ func (h *Harness) EnsurePlatformProject(t testing.TB) *domain.Project {
 		if h.ReservedPlatformProject {
 			h.platformProject.value = h.ensureReservedPlatformProject(t)
 		} else {
-			project, err := h.ensureProjectService(t).Create(t.Context(), ProjectName(), nil, true)
+			project, err := h.ensureProjectService(t).Create(t.Context(), ProjectName(), nil, true, nil)
 			require.NoError(t, err)
 			h.platformProject.value = project
 		}
 		platformProjects.Store(h.platformProject.value.ID, true)
 	}
 	return h.platformProject.value
+}
+
+// BootstrapPlatformProject creates the harness's platform project the way a
+// server that seeds does (bootstrap/platform.Ensure): the reserved project
+// with its keys and nothing else. What the platform signs in with then comes
+// from the release the test deploys, as in a deployment; the project
+// EnsurePlatformProject creates starts with the built-in user schema and
+// login flow instead. Call it before anything asks for the platform project.
+// The project goes when t ends, so the harness has to be t's own.
+func (h *Harness) BootstrapPlatformProject(t testing.TB) *domain.Project {
+	t.Helper()
+	require.True(t, h.ReservedPlatformProject, "a server seeds the reserved platform project")
+	h.platformProject.mutex.Lock()
+	defer h.platformProject.mutex.Unlock()
+	require.Nil(t, h.platformProject.value, "the harness has its platform project already")
+
+	db, projects := h.EnsureServiceDB(t), h.ensureProjectService(t)
+	// Ensure keeps a project it finds, and one an earlier run left has keys
+	// another master key encrypts (see ensureReservedPlatformProject).
+	_, err := db.Statements().DeleteProjectByID(t.Context(), domain.PlatformProjectID)
+	require.NoError(t, err)
+	cleanupProject(t, db.Statements(), domain.PlatformProjectID)
+	require.NoError(t, platformbootstrap.Ensure(t.Context(), projects, db, true))
+	project, err := projects.Get(t.Context(), domain.PlatformProjectID, service.ProjectQueryOptions{})
+	require.NoError(t, err)
+	h.platformProject.value = project
+	platformProjects.Store(project.ID, true)
+	return project
 }
 
 // platformProjects are the harnesses' platform projects, which a client calls

@@ -37,6 +37,25 @@ func TestNewAuthorizeRedirect(t *testing.T) {
 		},
 	}
 	req := AuthorizeRequest{State: "state-1", Nonce: "nonce-1", PKCEVerifier: "verifier-1"}
+	// The max_age cases run without PKCE.
+	withStaticMaxAge := func(value string) func(c Connection) Connection {
+		return func(c Connection) Connection {
+			c.OIDC.PKCEEnabled = false
+			c.OIDC.StaticAuthorizeParameters = map[string]string{"max_age": value}
+			return c
+		}
+	}
+	withMaxAge := func(value string) url.Values {
+		return url.Values{
+			"client_id":     {"client"},
+			"redirect_uri":  {redirectURI},
+			"response_type": {"code"},
+			"scope":         {"openid email"},
+			"state":         {"state-1"},
+			"nonce":         {"nonce-1"},
+			"max_age":       {value},
+		}
+	}
 
 	tests := []struct {
 		name string
@@ -47,6 +66,18 @@ func TestNewAuthorizeRedirect(t *testing.T) {
 		wantRedirect AuthorizeRedirect
 		wantErr      error
 	}{
+		{
+			name:       "a reauthentication sends max_age=0 over a static one",
+			conn:       withStaticMaxAge("3600"),
+			req:        AuthorizeRequest{State: "state-1", Nonce: "nonce-1", Reauthenticate: true},
+			wantParams: withMaxAge("0"),
+			wantRedirect: AuthorizeRedirect{
+				State:       "state-1",
+				Nonce:       "nonce-1",
+				RedirectURI: redirectURI,
+				RevisionID:  "connrev_1",
+			},
+		},
 		{
 			name: "the engine sets every protocol parameter",
 			conn: func(c Connection) Connection { return c },
@@ -100,6 +131,18 @@ func TestNewAuthorizeRedirect(t *testing.T) {
 				PKCEVerifier: "verifier-1",
 				RedirectURI:  redirectURI,
 				RevisionID:   "connrev_1",
+			},
+		},
+		{
+			name:       "a static max_age is sent when the request has none",
+			conn:       withStaticMaxAge("3600"),
+			req:        AuthorizeRequest{State: "state-1", Nonce: "nonce-1"},
+			wantParams: withMaxAge("3600"),
+			wantRedirect: AuthorizeRedirect{
+				State:       "state-1",
+				Nonce:       "nonce-1",
+				RedirectURI: redirectURI,
+				RevisionID:  "connrev_1",
 			},
 		},
 		{

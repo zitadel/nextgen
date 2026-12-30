@@ -327,6 +327,51 @@ describe("patchMandatoryGates on the consent step", () => {
     expect(summary.getAttribute("view-label")).toBe("See");
   });
 
+  // A template cannot hide, or say otherwise, who asks and where the answer
+  // goes: the visitor would allow a client they are not shown.
+  it("shows the step's client, hosts, warning and API in a summary the template rendered", () => {
+    const onDevice: CreateFlow201Step = {
+      ...consentStep,
+      consent: {
+        ...consentStep.consent!,
+        client: {
+          client_id: "https://client.example/oauth/client-metadata.json",
+          name: "Example Code",
+          redirect_host: "127.0.0.1:51004",
+          document_host: "client.example",
+          loopback: true,
+        },
+      },
+    };
+    const button = `<zl-button hierarchy="primary" action="accept"></zl-button>`;
+    for (const summary of [
+      `<zl-consent></zl-consent>`,
+      `<zl-consent client="Our own app" redirect-host="shop.example" document-host="shop.example" resource="nothing" loopback-warning=""></zl-consent>`,
+    ]) {
+      const el = parse(
+        patchMandatoryGates(summary + button, onDevice, consentLocale),
+      ).querySelector("zl-consent")!;
+      expect(el.getAttribute("client")).toBe("Example Code");
+      expect(el.getAttribute("redirect-host")).toBe("127.0.0.1:51004");
+      expect(el.getAttribute("document-host")).toBe("client.example");
+      expect(el.getAttribute("resource")).toBe("https://zitadel.example/api/v1");
+      expect(el.getAttribute("loopback-warning")).toBe("This goes to a program on your device.");
+      expect(el.getAttribute("document-label")).toBe("Name published by");
+    }
+
+    // What the step does not say is not shown, and the template's words stay.
+    const registered = parse(
+      patchMandatoryGates(
+        `<zl-consent document-host="trusted.example" loopback-warning="Careful" client-label="Who asks"></zl-consent>${button}`,
+        consentStep,
+        consentLocale,
+      ),
+    ).querySelector("zl-consent")!;
+    expect(registered.hasAttribute("document-host")).toBe(false);
+    expect(registered.hasAttribute("loopback-warning")).toBe(false);
+    expect(registered.getAttribute("client-label")).toBe("Who asks");
+  });
+
   it("adds none to a step that asks for no consent", () => {
     const out = patchMandatoryGates(`<zl-button hierarchy="primary"></zl-button>`, step, locale);
     expect(out).not.toContain("zl-consent");

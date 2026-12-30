@@ -21,7 +21,7 @@ func (s *projectService) AddOrigin(ctx context.Context, projectID string, origin
 		return nil, domain.ErrProjectMissingID()
 	}
 	origin.Pattern = strings.TrimSpace(origin.Pattern)
-	if err := s.originValidator.Validate(origin); err != nil {
+	if err := origin.Validate(); err != nil {
 		return nil, err
 	}
 
@@ -115,11 +115,17 @@ func (s *projectService) RemoveOrigin(ctx context.Context, projectID, pattern st
 
 	return s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		// A primary deploy freezes the origins under this lock.
-		if err := tx.Statements().LockProject(ctx, projectID); err != nil {
+		project, err := tx.Statements().LockAndGetProject(ctx, projectID)
+		if err != nil {
 			if isNoRowFound(err) {
 				return nil
 			}
 			return domain.ErrInternal(err).WithMessage("failed to lock the project")
+		}
+		// Update checks a link target's origin under this lock. A removal
+		// here would leave the link target on an origin the project lost.
+		if project.LinkTarget != nil && project.LinkTarget.Origin() == pattern {
+			return domain.ErrOriginUsedByLinkTarget()
 		}
 		deleted, removed, err := tx.Statements().DeleteOriginByPattern(ctx, projectID, pattern)
 		if err != nil {

@@ -881,7 +881,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 }
 
 func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
-	lookupErr := errors.New("password missing")
+	lookupErr := database.NewNoRowFoundError(nil)
 
 	newPasswordChallengeAttempt := func() *domain.AuthAttempt {
 		return &domain.AuthAttempt{
@@ -980,18 +980,74 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 		assert.IsType(t, &domain.AuthFactorPassword{}, succeededFactor)
 	})
 
-	t.Run("missing password returns proof rejected and records failure", func(t *testing.T) {
+	t.Run("missing or wrong password returns proof rejected and records failure", func(t *testing.T) {
+		for _, tt := range []struct {
+			name         string
+			expectChecks func(*mocks.MockAllStatements, *cryptomock.MockPasswordHasher)
+		}{
+			{
+				name: "missing",
+				expectChecks: func(stmts *mocks.MockAllStatements, hasher *cryptomock.MockPasswordHasher) {
+					stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, lookupErr)
+					// One hash, so the refusal takes as long as that of a wrong password.
+					hasher.EXPECT().Hash(gomock.Any(), "secret").Return("", nil)
+				},
+			},
+			{
+				name: "wrong",
+				expectChecks: func(stmts *mocks.MockAllStatements, hasher *cryptomock.MockPasswordHasher) {
+					stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}, nil)
+					hasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "secret").Return("", crypto.ErrHashMismatch)
+				},
+			},
+		} {
+			t.Run(tt.name, func(t *testing.T) {
+				ctrl := gomock.NewController(t)
+				var (
+					failedChallenge domain.AuthChallenge
+					events          []domain.EventType
+				)
+				stmts := mocks.NewMockAllStatements(ctrl)
+				stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(newPasswordChallengeAttempt(), nil)
+				stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, c domain.AuthChallenge) error {
+					failedChallenge = c
+					return nil
+				})
+				// Registered before the service's catch-all InsertEvent so it sees every event.
+				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+					events = append(events, ev.EventType)
+					return nil
+				}).AnyTimes()
+				hasher := cryptomock.NewMockPasswordHasher(ctrl)
+				tt.expectChecks(stmts, hasher)
+
+				svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
+				got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
+					ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
+					Proof: service.PasswordProof{Password: "secret"},
+				})
+
+				assert.Nil(t, got)
+				assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+				assert.IsType(t, &domain.AuthChallengePassword{}, failedChallenge)
+				assert.Equal(t, []domain.EventType{domain.EventTypeAuthCheckFailed}, events)
+			})
+		}
+	})
+
+	t.Run("storage fault on the password read is a server fault, not a rejected proof", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		var failedChallenge domain.AuthChallenge
+		dbErr := errors.New("connection reset")
+		var events []domain.EventType
 		stmts := mocks.NewMockAllStatements(ctrl)
-		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
-			return newPasswordChallengeAttempt(), nil
-		})
-		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, lookupErr)
-		stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, c domain.AuthChallenge) error {
-			failedChallenge = c
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(newPasswordChallengeAttempt(), nil)
+		// No AuthAttemptChallengeFailed: nobody checked the password.
+		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, dbErr)
+		// Registered before the service's catch-all InsertEvent so it sees every event.
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			events = append(events, ev.EventType)
 			return nil
-		})
+		}).AnyTimes()
 
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
@@ -1000,8 +1056,10 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 		})
 
 		assert.Nil(t, got)
-		assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(lookupErr))
-		assert.IsType(t, &domain.AuthChallengePassword{}, failedChallenge)
+		assert.ErrorIs(t, err, dbErr)
+		assert.NotErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+		assert.True(t, domain.IsServerFault(err), "expected a server fault, got %v", err)
+		assert.Empty(t, events)
 	})
 }
 

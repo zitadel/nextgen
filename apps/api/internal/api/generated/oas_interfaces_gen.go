@@ -269,6 +269,14 @@ type CreateSessionRes interface {
 	createSessionRes()
 }
 
+type CreateSignInRes interface {
+	createSignInRes()
+}
+
+type CreateSignUpRes interface {
+	createSignUpRes()
+}
+
 type CreateTeamMembershipRes interface {
 	createTeamMembershipRes()
 }
@@ -331,6 +339,10 @@ type DeletePlatformUserRes interface {
 
 type DeletePlatformVariableRes interface {
 	deletePlatformVariableRes()
+}
+
+type DeleteProjectRes interface {
+	deleteProjectRes()
 }
 
 type DeleteRoleAssignmentRes interface {
@@ -1239,4 +1251,8 @@ type VerifyAuthAttemptChallengeRes interface {
 
 type VerifyPlatformAuthAttemptChallengeRes interface {
 	verifyPlatformAuthAttemptChallengeRes()
+}
+
+type VerifySignInRes interface {
+	verifySignInRes()
 }

@@ -34,9 +34,7 @@ func NewLogger(h slog.Handler, service, version string) *slog.Logger {
 }
 
 func WithStream(logger *slog.Logger, stream Stream) *slog.Logger {
-	return logger.
-		With(slog.String(StreamAttributeKey, stream.String())).
-		WithGroup(stream.group())
+	return logger.With(slog.String(StreamAttributeKey, stream.String()))
 }
 
 type AttributeReplacer func(groups []string, a slog.Attr) slog.Attr

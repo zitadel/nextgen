@@ -18,6 +18,9 @@ type AuthorizeRequest struct {
 	Nonce string
 	// PKCEVerifier is read only when the connection enables PKCE.
 	PKCEVerifier string
+	// Reauthenticate sends max_age=0, so the provider authenticates the user
+	// again. It replaces a max_age in the connection's static parameters.
+	Reauthenticate bool
 }
 
 // AuthorizeRedirect is the authorize URL to send the browser to, and what
@@ -61,7 +64,9 @@ var reservedAuthorizeParameters = []string{
 // sets every protocol parameter itself: client_id, redirect_uri,
 // response_type=code, scope, state, nonce, and an S256 code challenge when
 // PKCE is enabled. The connection's static parameters follow, minus the
-// reserved keys.
+// reserved keys. Of the request's max_age and one in the static parameters,
+// the smaller is sent: neither the server nor the connection loosens the
+// other.
 func NewAuthorizeRedirect(c *OIDCClient, req AuthorizeRequest) (AuthorizeRedirect, error) {
 	if req.State == "" {
 		return AuthorizeRedirect{}, domain.ErrInternal(errors.New("authorize request: state is empty"))
@@ -84,10 +89,13 @@ func NewAuthorizeRedirect(c *OIDCClient, req AuthorizeRequest) (AuthorizeRedirec
 		opts = append(opts, rp.WithCodeChallenge(oidc.NewSHACodeChallenge(req.PKCEVerifier)))
 	}
 	for key, value := range c.conn.OIDC.StaticAuthorizeParameters {
-		if slices.Contains(reservedAuthorizeParameters, key) {
+		if slices.Contains(reservedAuthorizeParameters, key) || key == "max_age" && req.Reauthenticate {
 			continue
 		}
 		opts = append(opts, rp.AuthURLOpt(rp.WithURLParam(key, value)))
+	}
+	if req.Reauthenticate {
+		opts = append(opts, rp.AuthURLOpt(rp.WithURLParam("max_age", "0")))
 	}
 	redirect.URL = rp.AuthURL(req.State, c.party, opts...)
 	return redirect, nil

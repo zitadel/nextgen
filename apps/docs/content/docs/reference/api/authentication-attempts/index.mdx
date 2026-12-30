@@ -4,8 +4,9 @@ description: Run one sign-in round by creating an attempt, issuing challenges, v
 ---
 
 An authentication attempt is one sign-in round, and it expires 15 minutes after
-creation. Call these operations to run a sign-in from your own client, or to
-add factors to an existing session (step-up authentication).
+creation. Call these operations from your server, with the project secret, to
+run a sign-in in your own interface or to add factors to an existing session
+(step-up authentication).
 
 The calls run in this order:
 

@@ -79,6 +79,9 @@ Same `JobStatements` either way. Take always receives the registered-handler
 - Heartbeat / Complete / Fail must send the token; mismatch is a no-op.
 - Queued past `not_after`: Take marks `dead` without Perform. After Take, Engine skips Perform when `not_after <= Take.now + host elapsed` (leave lease; a later Take may expire).
 - Heartbeat `applied=false` (expired / wrong token) cancels the Perform context; Complete / Fail stay token-fenced.
+- One Perform is bounded by `WorkerOpts.Timeout`, **4m** when unset: its context ends and the job Fails, so a stuck job gives its lease and slot back. A handler has to honor its context for this to work.
+- A handler that panics Fails like one that returns an error; the process and its other jobs go on.
+- Every failed Perform logs one `jobs: perform failed` line at Error with the job's name, attempt and cause.
 - Default lease **30s**, heartbeat **10s** — long Performs extend via Heartbeat.
 - Dialect claim SQL: Postgres `SKIP LOCKED`, SQLite single-writer.
 
@@ -120,10 +123,36 @@ Reap sessions with `expires_at` in the past; emit Path B `session.expired`
 (system actor); hard-delete after emit (unless a later PR changes that).
 `session.gc.batch_size` bounds each delete txn; one Perform may page until a
 short batch or ctx cancel (ADR 065: N deletes belong in the handler). Read-time
-expiry stays.
+expiry stays. The session's user agent, which holds the person's IP address,
+goes with it: a database trigger deletes it however the session ends.
+
+The same run then deletes authorization requests and refresh grants a day after
+they expired, in the same batches and without an event. Delegations stay: they
+record who gave which app access.
 
 **Local check:** short TTL exchange (or insert already-expired row) → wait →
 `RunDueOnce` → session gone + event present.
+
+## `projects.purge`
+
+`deleteProject` marks the project (`projects.deleted_at`) and answers `202`.
+This job looks for marked projects every minute and removes their rows. It
+has no configuration and is always registered: without it a deleted
+project's data would stay.
+
+- A marked project does not exist for the rest of the server. Every statement
+  that reads `projects` leaves it out, its tokens are refused, and the roles on
+  it are deleted with the mark. A way in that asks for none of these has to
+  ask for the project itself, as the flow, SSO callback and OAuth token
+  endpoints do.
+- The tables that can hold many rows are emptied first, in batches of 1,000,
+  in the order of `PurgedInBatches`
+  ([`purge.go`](../../../apps/api/internal/storage/project/purge.go)). Then
+  the project's own row goes, and cascades to the rest and to anything a
+  running request wrote meanwhile.
+- It is periodic, not queued, so it never runs out of attempts. A run that
+  fails or is cut off leaves the mark, and the next one goes on from there.
+- It writes no events: `project.deleted` was written with the mark.
 
 ## Coexistence with retention
 

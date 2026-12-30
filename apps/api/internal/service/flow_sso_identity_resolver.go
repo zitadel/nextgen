@@ -22,10 +22,11 @@ type FlowSSOIdentityResolver struct {
 	schemaStore domain.JSONSchemaStore
 	hashers     ProjectHasherResolver
 	passwords   PasswordGate
+	signUps     *UserCreatePolicy
 }
 
-func NewFlowSSOIdentityResolver(db StatementPool, connections IDPConnectionService, users UserService, schemaStore domain.JSONSchemaStore, hashers ProjectHasherResolver, passwords PasswordGate) *FlowSSOIdentityResolver {
-	return &FlowSSOIdentityResolver{db: db, connections: connections, users: users, schemaStore: schemaStore, hashers: hashers, passwords: passwords}
+func NewFlowSSOIdentityResolver(db StatementPool, connections IDPConnectionService, users UserService, schemaStore domain.JSONSchemaStore, hashers ProjectHasherResolver, passwords PasswordGate, signUps *UserCreatePolicy) *FlowSSOIdentityResolver {
+	return &FlowSSOIdentityResolver{db: db, connections: connections, users: users, schemaStore: schemaStore, hashers: hashers, passwords: passwords, signUps: signUps}
 }
 
 var _ flowengine.SSOIdentityService = (*FlowSSOIdentityResolver)(nil)
@@ -101,6 +102,7 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 		Subject:          result.Subject,
 		Claims:           result.Claims,
 		Verified:         result.Verified,
+		AuthTime:         result.AuthTime,
 		CreationDisabled: parsed.CreationDisabled,
 		AttemptUserID:    attemptUserID,
 	}
@@ -111,6 +113,13 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 		database.Equal(database.Col(domain.IDPIdentityLinkFieldSubject), result.Subject),
 	))
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+		// Asked before a step collects what the provider left out, so nobody
+		// fills in a form that cannot succeed.
+		if _, err := r.signUps.OpenChallenge(ctx, in.ProjectID); errors.Is(err, domain.ErrSignUpClosed()) {
+			parked.SignUpClosed = true
+		} else if err != nil {
+			return nil, fmt.Errorf("load parked sso identity: %w", err)
+		}
 		return parked, nil
 	}
 	if err != nil {
@@ -131,7 +140,8 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 	if !sameSchema {
 		// The flow validates against one schema and cannot continue with a
 		// user of another. The response stays generic; the cause says why.
-		return nil, domain.ErrFlowSSOUserSchemaMismatch().WithParent(fmt.Errorf(
+		// The identity comes with the error, without the link.
+		return parked, domain.ErrFlowSSOUserSchemaMismatch().WithParent(fmt.Errorf(
 			"%w: linked to a user of schema %s, the flow runs on %s", domain.ErrSSOParkedIdentityUnusable, user.SchemaURL, in.UserSchemaURL))
 	}
 	parked.Link = &flowengine.SSOLinkedUser{LinkID: link.ID, UserID: link.UserID}
@@ -183,6 +193,7 @@ func (r *FlowSSOIdentityResolver) LoadCollected(ctx context.Context, in flowengi
 		Subject:      result.Subject,
 		Claims:       result.Claims,
 		Verified:     result.Verified,
+		AuthTime:     result.AuthTime,
 	}, nil
 }
 
@@ -270,7 +281,18 @@ func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSO
 	if in.LinkID == "" {
 		return nil
 	}
-	ssoFactor := &domain.AuthFactorSSO{ConnectionID: in.ConnectionID, LinkID: in.LinkID, AttemptID: in.AttemptID}
+	ssoFactor := &domain.AuthFactorSSO{
+		ConnectionID: in.ConnectionID,
+		LinkID:       in.LinkID,
+		AttemptID:    in.AttemptID,
+		AuthTime:     in.AuthTime,
+		UserCreated:  in.UserCreated,
+	}
+	// A second bind in the attempt replaces the factor, and must keep the
+	// marker of the bind that created the user.
+	if earlier, ok := domain.CheckAs[*domain.AuthFactorSSO](attempt, domain.AuthCheckTypeSSO); ok && earlier.AttemptID == attempt.ID && earlier.UserCreated {
+		ssoFactor.UserCreated = true
+	}
 	// The add above, or the bound user it skipped for, is in.UserID unless a
 	// concurrent request changed the user since: then the write is refused
 	// and the flow restarts, as for a lost add.
@@ -284,8 +306,12 @@ func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSO
 
 // CreateLinked creates the user, links the subject to it and binds the
 // attempt, all in one transaction. A unique attribute or the subject already
-// taken returns ErrUserAlreadyExists.
+// taken returns ErrUserAlreadyExists, a project whose sign-up is closed
+// ErrSignUpClosed.
 func (r *FlowSSOIdentityResolver) CreateLinked(ctx context.Context, in flowengine.SSOCreateInput) (string, error) {
+	if _, err := r.signUps.OpenChallenge(ctx, in.ProjectID); err != nil {
+		return "", err
+	}
 	userID, err := r.db.Statements().NewManagedID(string(domain.PrefixUser))
 	if err != nil {
 		return "", fmt.Errorf("create sso user: mint user id: %w", err)
@@ -302,6 +328,8 @@ func (r *FlowSSOIdentityResolver) CreateLinked(ctx context.Context, in flowengin
 		CheckID:      in.CheckID,
 		UserID:       userID,
 		ConnectionID: in.ConnectionID,
+		AuthTime:     in.AuthTime,
+		UserCreated:  true,
 	}
 	// The parked row is claimed before the user is created, so a concurrent
 	// request on the same attempt loses on the row (ErrSSOStateInvalid), not on

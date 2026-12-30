@@ -92,6 +92,9 @@ and agent UIs may display stderr package-manager progress together with stdout.
 - `zitadel upgrade`: move the app's exactly-pinned `@zitadel/*` packages to
   the latest release (`--dry-run` previews only)
 - `zitadel status`: summarise the local runtime and project
+- `zitadel check`: check that people can still sign up and sign in under
+  `.zitadel/`, on a local server the run starts for itself; `--baseline
+  git:HEAD` also checks the people who signed up before the change
 - `zitadel deploy`: build a release from `.zitadel/` and deploy it to the
   project's primary origins (`--dry-run` validates and previews only)
 - `zitadel pull`: rebuild `.zitadel/` from the revisions a released snapshot
@@ -125,6 +128,7 @@ which ships in this package.
 * [`zitadel branding eject`](#zitadel-branding-eject)
 * [`zitadel branding get ID`](#zitadel-branding-get-id)
 * [`zitadel branding list`](#zitadel-branding-list)
+* [`zitadel check`](#zitadel-check)
 * [`zitadel claim`](#zitadel-claim)
 * [`zitadel commands`](#zitadel-commands)
 * [`zitadel connection add [PROVIDER]`](#zitadel-connection-add-provider)
@@ -249,7 +253,8 @@ USAGE
     GET|POST|PUT|PATCH|DELETE] [-F <value>...] [--file <value>] [--paginate]
 
 ARGUMENTS
-  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit it to choose one.
+  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit
+                  it to choose one.
 
 FLAGS
   -F, --field=<value>...                  A field: name=value, or name:=json for JSON, typed by the operation's schema.
@@ -628,6 +633,65 @@ EXAMPLES
   $ zitadel branding list --json
 
   $ zitadel branding list --all --json
+```
+
+## `zitadel check`
+
+Check that people can still sign up and sign in under your local configuration.
+
+```
+USAGE
+  $ zitadel check [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--telemetry] [--revert --baseline <value>] [--list | --accept <value>...]
+
+FLAGS
+  -c, --cwd=<value>        Project directory to operate on.
+  -n, --non-interactive    Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>     Override the resolved server URL.
+  -v, --verbose            Verbose logging.
+      --accept=<value>...  The id of a check that may fail or stay unverified, such as existing:password, for a change
+                           that means it; repeat it for several.
+      --baseline=<value>   The configuration from before the change: a folder that holds its .zitadel/ folder, or a
+                           commit as git:<ref>, such as git:HEAD for what is committed.
+      --[no-]color         Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug              Debug logging.
+      --input=<value>      The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                           positional arguments go under "args". Only the global flags may stand beside it.
+      --list               List the checks a run with the same flags would make and what each one asserts, without
+                           running any. It reads the files only: no server is started or reached.
+      --revert             Also apply the baseline again after the change, and check that everyone still gets in on the
+                           way back.
+      --[no-]telemetry     Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Check that people can still sign up and sign in under your local configuration.
+
+  Reads .zitadel/, works out what its login has to let people do, and walks it as each of them: someone new, with a
+  password and through each identity provider, and returning users by what they hold. That is the login Zitadel serves,
+  or the sign-in calls your app's server makes when no login flow is stored, or your app's own pages in a browser when
+  .zitadel/checks.json names an "app". With --baseline it also signs people up under the configuration from before the
+  change, so you see whether they still get in. What .zitadel/checks.json promises is checked as well.
+
+  The checks run on a local server, in a project they create for themselves. Without --server they start a server for
+  the run and stop it again. Nothing is deployed to your own project, and none of your files is changed.
+  https://preview.zitadel.com/docs/guides/check-login-changes explains each result.
+
+  With --list nothing runs: it prints every check a run with the same flags would make, and what each one asserts, from
+  the files alone.
+
+EXAMPLES
+  $ zitadel check
+
+  $ zitadel check --baseline git:HEAD
+
+  $ zitadel check --baseline git:main --revert
+
+  $ zitadel check --baseline ../before --accept existing:password
+
+  $ zitadel check --list --baseline git:HEAD
 ```
 
 ## `zitadel claim`
@@ -3421,7 +3485,7 @@ Create a project and link this folder to it.
 ```
 USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
-    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
+    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--link-target <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
     NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
 
@@ -3440,6 +3504,9 @@ FLAGS
       --force                   Replace the ZITADEL_ values the env files already hold, which name another project.
       --input=<value>           The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag
                                 names; positional arguments go under "args". Only the global flags may stand beside it.
+      --link-target=<value>     The URL of the login page that a link opens when the server creates the link outside a
+                                browser request: one of the --origin URLs followed by a path, like
+                                https://app.acme.com/login.
       --name=<value>            The project's name. Defaults to the folder's name.
       --origin=<value>...       (required) The URL the app is served from, admitted as a primary origin; repeat it for
                                 several. The first is the issuer the env files name.
@@ -3564,8 +3631,8 @@ USAGE
     [--dry-run] [-f] [--telemetry] [--name <value>] [--password-hash-algorithm
     argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>] [--password-hash-params-memory
     <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost <value>]
-    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512] [--data
-    <value> | --file <value>] [--set <value>...]
+    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
+    [--link-target <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
@@ -3594,7 +3661,9 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 OPTIONAL FIELD FLAGS
-  --name=<value>  The name of the project.
+  --link-target=<value>  The URL of the login page that a link opens when the server creates the link outside a browser
+                         request.
+  --name=<value>         The name of the project.
 
 PASSWORD HASH FIELD FLAGS
   --password-hash-algorithm=<option>      (required with password_hash.*) The hashing algorithm.

@@ -196,7 +196,7 @@ without pool parameters.
 | Sensitive variable | Connection | Production role | Preview role |
 | --- | --- | --- | --- |
 | `CLOUD_DATABASE_URL` | PgBouncer 6432 for serving and seeding | Server | Preview migrator |
-| `CLOUD_MIGRATOR_DATABASE_URL` | Direct 5432 for migrations and session locks | Migrator | Preview migrator |
+| `CLOUD_MIGRATOR_DATABASE_URL` | Direct 5432 for migrations and session locks; the launcher unsets it before the server or the daemon starts | Migrator | Preview migrator |
 
 The [launcher](../../apps/api/cmd/cloud-launcher/database.go) substitutes a
 `preview_<branch>_<hash>` database in both preview URLs. It stamps the database
@@ -361,7 +361,7 @@ activates **all** staged changes. `discard` drops the draft.
 | --- | --- |
 | 502 on a POST | Vercel's proxy sent it on a connection the server was closing. Keep `server.idle_timeout` at `0` |
 | `content security policy violation` | Read the page, directive and blocked source from `/csp-report` logs. Check [page hashes and 404s](../design/cloud/csp-docs-and-website.md) |
-| `failed to flush request audit event batch` | The batch was lost. Check `first_error`. A warning that a failed attempt wrote the batch means the database stored it |
+| `failed to flush request audit event batch` | `dropped` of the `batch_size` events were lost. Check `first_error`. The warnings `written by an attempt that reported a failure` and `retried one at a time` mean that none was |
 | Slow requests | Subtract handler duration from the request log time. Compare with the Unix milliseconds in the Vercel ID. A gap of 0.5–2 s suggests a new container. Long handler times can mean CPU or pool contention |
 
 Each instance shares one vCPU and four pooled connections across concurrent
@@ -431,16 +431,12 @@ curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
   "$PREVIEW_URL/cron/events-retention"
 ```
 
-A retention purge that exceeds 4½ minutes rolls back. For repeated timeouts,
-verify the target and [retention window](../quick-start/configuration.md#audit-event-retention).
-With the default 30 days, run as the server role in batches until zero rows
-are deleted.
-
-```sql
-DELETE FROM zitadel_nextgen.events WHERE (project_id, id) IN (
-  SELECT project_id, id FROM zitadel_nextgen.events
-  WHERE created_at < now() - interval '30 days' LIMIT 50000);
-```
+A retention purge deletes in batches of 10,000 events, each committed on its
+own. One that exceeds 4½ minutes answers 500 and keeps what it deleted
+(`deleted` on the log line); the next run goes on from there. Of two
+purges at once, one can answer 200 while the other still deletes. For repeated
+timeouts, verify the target and
+[retention window](../quick-start/configuration.md#audit-event-retention).
 
 ## Observability and alerting
 
@@ -453,7 +449,7 @@ datasets, dashboards and monitors in Axiom.
 | Dataset | Source |
 | --- | --- |
 | `vercel` | Axiom integration log drain for both environments, including edge, build, firewall and runtime. Keep retention shortest here because records carry IP, location and user agent |
-| `zitadel-server-traces` | Server OTLP and Vercel trace drain `axiom-traces` |
+| `zitadel-server-traces` | Vercel trace drain `axiom-traces`, with the server's and the daemon's spans |
 | `zitadel-server-metrics`, `zitadel-server-logs` | Server OTLP. Together with traces these form the `zitadel server` correlation group |
 | `vercel-speed-insights`, `vercel-web-analytics` | Drains `axiom-speed` and `axiom-web` |
 | `planetscale-metrics` | [Database metrics](#database-metrics) from cloud functions |
@@ -461,23 +457,38 @@ datasets, dashboards and monitors in Axiom.
 
 ### Server telemetry
 
-Set per-signal OTLP/HTTP URLs in Production. Leave `OTEL_EXPORTER_OTLP_ENDPOINT`
-unset. Enable preview exports only for the branch under investigation.
+Set these OTLP/HTTP URLs in Production. Leave `OTEL_EXPORTER_OTLP_ENDPOINT` and
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` unset. Enable preview exports of metrics
+and logs only for the branch under investigation.
 Keep ingest tokens in 1Password, scoped to their datasets. CI uses its own.
 
 | Variable | Value |
 | --- | --- |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-traces/traces` |
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-metrics/metrics` |
-| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-logs/logs`. Production duplicates the drain here. Remove once no readers depend on it |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-logs/logs`. The only copy of the daemon's logs in Axiom, since the `vercel` drain carries none. For the server it duplicates the drain |
 | `OTEL_EXPORTER_OTLP_HEADERS` (sensitive) | `Authorization=Bearer%20<ingest token>`. Check encoding on 401 and dataset rights on 403 |
+
+Without a traces URL the server and the daemon hand their spans to
+[Vercel's trace collector](../../apps/api/cmd/cloud-launcher/main.go) in the
+instance. Vercel shows them in the request's own trace, and `axiom-traces`
+forwards them to `zitadel-server-traces`. If the collector fails, set
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to
+`https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-traces/traces`
+and redeploy: spans then go straight to Axiom and are missing in Vercel.
+
+Vercel keeps only traces a rule in Settings → Tracing samples, and bills per
+span. The drain has sampling rules of its own. `/docs` is 95% of all requests
+and not worth tracing: keep a 0% rule for it first in both lists. It drops the
+edge spans of `/docs`; the drain still forwards the function and middleware
+spans (seen 2026-12-24), although Vercel documents one decision per trace.
 
 Filter `zitadel.server` by `deployment.environment.name` and `cloud.region`.
 Spans and logs carry the short commit as version and the full revision in
 OTLP. [Metrics omit both](../../apps/api/internal/instrumentation/zotel/resource.go)
 to avoid new series per build.
 
-- **Sampling.** The server and trace drain sample every request. Vercel can
+- **Sampling.** The server samples every request, and the trace drain every
+  request outside `/docs`, which never reach the server. Vercel can
   continue client-supplied trace IDs and sampling flags. Set
   `NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS=false` before lowering
   the server fraction. Sampling the drain alone orphans server spans

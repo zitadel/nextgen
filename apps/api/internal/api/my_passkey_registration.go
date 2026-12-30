@@ -94,7 +94,15 @@ func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header
 	if header.Hostname() == "" {
 		return url.URL{}, domain.ErrRequestInvalid().WithMessage("The Origin header must have a host.")
 	}
-	if _, err := h.admitOrigin(ctx, projectID, header.String()); err != nil {
+	// Unwired in unit tests only, as for resolveRuntime.
+	if h.runtime == nil {
+		return header, nil
+	}
+	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
+	if err != nil {
+		return url.URL{}, domain.ErrInternal(err)
+	}
+	if err := h.admitOrigin(ctx, project, header.String()); err != nil {
 		return url.URL{}, err
 	}
 	return header, nil

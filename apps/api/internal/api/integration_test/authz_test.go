@@ -35,9 +35,9 @@ import (
 func TestManagementAuthz(t *testing.T) {
 	t.Parallel()
 
-	victim, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	victim, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
-	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	// foreign holds a real, valid project secret — for the wrong project.
@@ -418,7 +418,7 @@ func TestManagementAuthz(t *testing.T) {
 // accumulated, 17.94s serial before project cleanup existed, and 5.32s serial
 // with cleanup. Do not give it t.Parallel() back.
 func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -485,17 +485,17 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 	}))
 
 	stmts := harness.EnsureServiceDB(t).Statements()
-	stampRSITeam := func(t *testing.T, resourceID, teamID string) {
+	stampRSITeam := func(t *testing.T, kind domain.ResourceKind, resourceID, teamID string) {
 		t.Helper()
-		scope, err := stmts.GetResourceScope(t.Context(), resourceID)
+		scope, err := stmts.GetResourceScope(t.Context(), kind, resourceID)
 		require.NoError(t, err)
 		scope.TeamID = &teamID
 		require.NoError(t, stmts.UpsertResourceScope(t.Context(), scope))
 	}
-	stampRSITeam(t, brandIn, team.ID)
-	stampRSITeam(t, brandOut, other.ID)
-	stampRSITeam(t, flowIn, team.ID)
-	stampRSITeam(t, flowOut, other.ID)
+	stampRSITeam(t, domain.ResourceKindBranding, brandIn, team.ID)
+	stampRSITeam(t, domain.ResourceKindBranding, brandOut, other.ID)
+	stampRSITeam(t, domain.ResourceKindFlowDefinition, flowIn, team.ID)
+	stampRSITeam(t, domain.ResourceKindFlowDefinition, flowOut, other.ID)
 
 	asgns, err := stmts.ListAuthzAssignments(t.Context(), project.ID, domain.AuthzPrincipalTypeSKProj, project.ID, false)
 	require.NoError(t, err)
@@ -583,7 +583,7 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 func TestGetAuthzTeamScopedOnlyAllow(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -715,7 +715,7 @@ func assertAuthzStatus(t *testing.T, resp any, wantStatus int, wantCode string) 
 func TestAPathProjectStandsForEveryCall(t *testing.T) {
 	t.Parallel()
 
-	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	customerUserID := harness.CreateUserWithTeam(t, customer.ID)
 	secret := harness.ProjectSecret(t, customer)

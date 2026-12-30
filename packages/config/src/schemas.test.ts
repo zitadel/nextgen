@@ -611,7 +611,7 @@ describe("policyConfigSchema", () => {
     ],
     [
       "a challenge the server cannot issue",
-      { policy: "sign_up", config: { challenge: "turnstile" } },
+      { policy: "sign_up", config: { challenge: "recaptcha" } },
     ],
     ["an unknown policy", { policy: "auth_check", config: {} }],
     [

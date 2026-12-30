@@ -49,6 +49,8 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   readyz: "readiness probe, not a resource",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
+  sign_ins: "the runtime sign-in of a login the app draws, called by the app's own server",
+  sign_ups: "the runtime sign-up of a login the app draws, called by the app's own server",
   // Deployments are acts, not files: creating one is `zitadel deploy`'s
   // orchestration (build the release, then make it live — ADR 035), and the
   // history is that command's to read. Registry CRUD would offer a `create`
@@ -79,6 +81,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   createProject: "unauthenticated bootstrap minting secrets; `zitadel project create` owns it",
   queryProjects:
     "answers with the one project the calling secret is bound to; `zitadel project list` lists the projects you can act on, as you",
+  deleteProject:
+    "no command of its own yet; `zitadel api deleteProject` sends it and asks first (#3832)",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
   // Making or ending a platform admin takes a fresh console sign-in and

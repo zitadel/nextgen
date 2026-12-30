@@ -114,6 +114,9 @@ type resourceAccess struct {
 	// A team's own roles open the team (ADR 099 §1), beside the roles on the
 	// project the team lives in.
 	orObject *objectRelations
+	// outlivesProject marks what stays readable to a platform admin once its
+	// project is deleted.
+	outlivesProject bool
 }
 
 // objectRelations are the relations a resource with relations of its own is
@@ -320,9 +323,10 @@ var originAccess = resourceAccess{
 // project-scoped (no RSI kind); credential ceiling is project.write like other
 // management resources until #420 mints a fine-grained events relation.
 var eventsAccess = resourceAccess{
-	readMiss:  domain.ErrEventNotFound,
-	writeMiss: domain.ErrEventNotFound,
-	denied:    domain.ErrEventPermissionDenied,
+	readMiss:        domain.ErrEventNotFound,
+	writeMiss:       domain.ErrEventNotFound,
+	denied:          domain.ErrEventPermissionDenied,
+	outlivesProject: true,
 }
 
 // roleAssignmentAccess gates create/get/query/revoke. Role assignments are not in resource_scope_index;
@@ -431,7 +435,7 @@ func lookupResourceScopeIn(ctx context.Context, stmts resourceAccessStmts, proje
 		projectHint = ""
 	}
 	if res.kind != "" && projectHint == "" && cred.PrincipalType == domain.AuthzPrincipalTypeUser {
-		scope, err := stmts.GetResourceScope(ctx, resourceID)
+		scope, err := stmts.GetResourceScope(ctx, res.kind, resourceID)
 		if !errors.Is(err, new(database.MultipleRowsFoundError)) {
 			return scope, err
 		}
@@ -446,7 +450,7 @@ func lookupResourceScopeIn(ctx context.Context, stmts resourceAccessStmts, proje
 			return stmts.LookupResourceScopeInProject(ctx, res.kind, home, resourceID)
 		}
 	}
-	return stmts.GetResourceScope(ctx, resourceID)
+	return stmts.GetResourceScope(ctx, res.kind, resourceID)
 }
 
 func requireResourceAccess(ctx context.Context, stmts resourceAccessStmts, projectHint, resourceID string, res resourceAccess, op accessOp) (string, error) {
@@ -646,15 +650,12 @@ func mapCeilingError(err error, res resourceAccess, op accessOp, rsi *domain.Res
 // through the caller's transaction, so it resolves the user's home itself.
 func ProjectRoleCheck(platformProjectID string) service.ProjectRoleCheck {
 	return func(ctx context.Context, stmts service.AllStatements, projectID, userID string) (string, error) {
-		home, err := stmts.GetResourceScope(ctx, userID)
+		home, err := stmts.GetResourceScope(ctx, domain.ResourceKindUser, userID)
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return "", nil
 			}
 			return "", err
-		}
-		if home.ResourceKind != domain.ResourceKindUser {
-			return "", nil
 		}
 		role, err := resolver.New().StrongestProjectRole(ctx, stmts, resolver.Request{
 			PrincipalType:     domain.AuthzPrincipalTypeUser,
@@ -738,7 +739,25 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 		}
 	}
 	if path == resolver.PathPlatformAdmin {
+		// Every other path is a role on the project, which its deletion ended.
+		if !res.outlivesProject {
+			deleted, err := stmts.IsProjectDeleted(ctx, projectID)
+			if err != nil {
+				return resolver.DecisionUnspecified, domain.ErrInternal(err).WithMessage("authz permission check failed")
+			}
+			if deleted {
+				return resolver.DecisionNotFound, nil
+			}
+		}
 		markPlatformAdmin(ctx, scope)
+	}
+	// A caller answered NotFound is not told that the project exists, so the
+	// event does not say so either. Forbidden is named too: a list goes on
+	// from it to what the caller does reach.
+	if dec != resolver.DecisionNotFound && projectID != scope.ProjectID {
+		if pathProject, ok := PathProject(ctx); ok && pathProject == projectID {
+			audit.MarkTargetProject(ctx, projectID)
+		}
 	}
 	return dec, nil
 }

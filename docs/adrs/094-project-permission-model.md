@@ -359,7 +359,10 @@ test holds.
     `x-zitadel-returns-secret` mark only words the tool's description. That
     is consistent with the decision only while those three are not
     destructive; marking any of them destructive brings it under the first
-    stage.
+    stage. **Amended 2026-12-25:** the calls that give somebody access,
+    `createProjectClaim` and `createInvitation` among them, are asked about
+    where the client can ask and sent where it cannot
+    ([ADR 092](092-mcp-server.md) §6).
 - **What stays with a person's own session.** `getMySession`,
   `revokeMySession` and `getMySessionCsrfToken` describe the browser session
   that calls them, so they stay cookie-only. The other session-cookie-only
@@ -437,7 +440,12 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
   Origins and deployments keep `admin`. A scope that reaches an operation
   marked `x-zitadel-takes-secret` is never remembered by a consent, the tool
   says what its body holds, and the question before a destructive call
-  leaves that body out.
+  leaves that body out. **Amended 2026-12-28:** where the body marks the
+  field that holds the secret `writeOnly`, the question shows the body's
+  other declared fields. It hides each top-level field that is marked
+  `writeOnly` or holds such a field at any depth, and any key the body does
+  not declare. A body that marks no such field is still left out whole. No
+  operation marks one yet.
   `createProjectClaim`, `getProjectClaimStatus` and `queryProjects` stay with
   the project secret: a claim is bound to the secret that started it, and
   `listMyProjects` is a person's list of projects.

@@ -140,14 +140,14 @@ func (h *Handler) requireEventsAccess(ctx context.Context, projectID string) (cl
 // need not reach admin.
 func checkEventsAccess(ctx context.Context, stmts service.AuthzResolverStatements, projectID string) (clientVisible bool, err error) {
 	r := resolverFromContext(ctx)
-	dec, err := checkProjectAccess(ctx, r, stmts, projectID, opRead, nil)
+	dec, err := checkAccess(ctx, r, stmts, projectID, eventsAccess, opRead, nil)
 	if err != nil {
 		return false, mapCeilingError(err, eventsAccess, opRead, nil)
 	}
 	if err := mapAuthzDecision(dec, eventsAccess, opRead); err != nil {
 		return false, err
 	}
-	admin, err := checkProjectAccess(ctx, r, stmts, projectID, opAdminRead, nil)
+	admin, err := checkAccess(ctx, r, stmts, projectID, eventsAccess, opAdminRead, nil)
 	if err != nil {
 		return false, err
 	}
@@ -168,8 +168,8 @@ func eventToAPIFor(e *domain.Event, clientVisible bool) (*api.Event, error) {
 }
 
 // withoutRequestClient is e with the IP and user agent dropped from its
-// metadata's client, and the name and version an MCP client gave from its
-// metadata's mcp, every other key kept as stored.
+// metadata's client and visitor, and the name and version an MCP client gave
+// from its metadata's mcp, every other key kept as stored.
 func withoutRequestClient(e *domain.Event) (*domain.Event, error) {
 	if len(e.Metadata) == 0 {
 		return e, nil
@@ -179,11 +179,15 @@ func withoutRequestClient(e *domain.Event) (*domain.Event, error) {
 		return nil, domain.ErrInternal(err).WithMessage("failed to decode event metadata")
 	}
 	_, hasClient := metadata["client"]
+	_, hasVisitor := metadata["visitor"]
 	_, hasMCP := metadata["mcp"]
-	if !hasClient && !hasMCP {
+	if !hasClient && !hasVisitor && !hasMCP {
 		return e, nil
 	}
 	if err := dropKeys(metadata, "client", "ip", "user_agent"); err != nil {
+		return nil, err
+	}
+	if err := dropKeys(metadata, "visitor", "ip", "user_agent"); err != nil {
 		return nil, err
 	}
 	if err := dropKeys(metadata, "mcp", "client_name", "client_version"); err != nil {
@@ -225,7 +229,7 @@ func dropKeys(metadata map[string]json.RawMessage, name string, keys ...string) 
 }
 
 // eventsPlatformAdmin is the events gate's question about a project nobody
-// has claimed: is the caller a platform admin, who reads every project's
+// has claimed, or that is deleted: is the caller a platform admin, who reads every project's
 // events (ADR 049 §4). Only a session homed in the platform project costs a
 // read (platformAdmin). An operator's read is marked on the request's
 // events, as the operator path's Check marks it (ADR 075 §5).

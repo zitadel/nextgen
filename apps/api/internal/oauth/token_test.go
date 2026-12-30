@@ -18,6 +18,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 const (
@@ -603,6 +604,31 @@ func TestTokenRefusesTheClient(t *testing.T) {
 			} else {
 				assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
 			}
+		})
+	}
+}
+
+// A deleted project's clients stay stored until its purge, and the endpoint
+// refuses them as those of a project that never was.
+func TestTokenRefusesADeletedProject(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantError  string
+	}{
+		{"deleted", database.NewNoRowFoundError(nil), http.StatusUnauthorized, "invalid_client"},
+		{"unreadable", errors.New("connection reset"), http.StatusInternalServerError, "server_error"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &codes{token: "the-access-token"}
+			mux := newMux(t, Config{Clients: shop, AuthRequests: store, Projects: &projects{err: tt.err}})
+			rec := postToken(t, mux, http.MethodPost, tokenPath, tokenForm(nil), "shop", clientSecret)
+			assert.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
+			assert.Equal(t, tt.wantError, decodeTokenError(t, rec).Error)
+			assert.Empty(t, store.got, "the code is not read")
 		})
 	}
 }

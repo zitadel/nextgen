@@ -421,6 +421,32 @@ sign in with their password or passkey instead. That happens on every Google
 sign-in, because the two accounts stay separate. A user who started with Google
 signs in with Google.
 
+## Add a passkey after a provider sign-in
+
+A user without a passkey who signed in only at a provider can add one in the
+same sign-in when the provider reports, in the `auth_time` claim of the ID
+token, that the user authenticated there during that sign-in. A provider can also return a
+user from an older session without a prompt, and that sign-in is not enough.
+
+When it is not enough, `<zitadel-login>` sends the user to the provider once
+more, and the server asks the provider to authenticate them again
+(`max_age=0`). After the return the login shows the passkey step again, and
+the user chooses to create the passkey once more.
+
+- A user who returns with a different provider account stays on the step with
+  a message that says so, and can go to the provider again.
+- When the provider still reports no recent authentication, the step shows
+  that more verification is needed, and no passkey is created. A user who
+  also verified a password in the same sign-in can add the passkey.
+- A user who already has a passkey is not sent to the provider, and the step
+  does not offer to create one. Another passkey needs a check with one of
+  the user's passkeys, with its PIN or biometric check.
+- A user whose account was created in the same sign-in adds a passkey without
+  the second trip.
+
+The server sends the smaller of its own `max_age` and one set in the
+connection's `static_authorize_parameters`.
+
 ## Limits
 
 - **OpenID Connect only.** The CLI knows Google, Claude and ChatGPT by name.

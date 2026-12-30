@@ -10,7 +10,8 @@ at most one policy of each name. `project create` writes two:
   It decides how long a new password must be.
   [Set the password policy](/docs/guides/password-policy) has its settings.
 - The sign-up policy, `sign_up`, checked before a sign-up in your login
-  creates a user. It names the challenge a sign-up must solve.
+  creates a user. It says whether strangers can sign up at all, and names the
+  challenge a sign-up must solve.
 
 A policy is a file in your repository, `.zitadel/policies/<policy>.json`,
 like your schemas and flows ([Configuration as code](/docs/concepts/repo-config)).
@@ -88,8 +89,9 @@ Zitadel does without a setting depends on the policy:
 - The password policy has no defaults: what the file sets is what applies. With
   no file, or with `"config": {}`, only Zitadel's fixed limits apply: a
   password may not be empty or longer than 64 characters.
-- The sign-up policy's protection applies with or without its file. Deleting it
-  changes nothing; the file shows the protection beside your other settings.
+- The sign-up policy's protection applies with or without its file: without
+  settings, sign-up is open and every sign-up solves Zitadel's built-in proof
+  of work.
 
 ## Releases
 

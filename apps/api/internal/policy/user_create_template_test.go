@@ -96,9 +96,9 @@ func TestUserCreate_Evaluate(t *testing.T) {
 func TestUserCreate_RejectsAChallengeTheServerCannotIssue(t *testing.T) {
 	e, err := policy.New()
 	require.NoError(t, err)
-	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"sign_up","config":{"challenge":"turnstile"}}`))
+	inst, err := policy.ParseInstance([]byte(`{"kind":"policy","policy":"sign_up","config":{"challenge":"recaptcha"}}`))
 	require.NoError(t, err)
 	err = e.ValidateInstance(t.Context(), inst)
 	require.ErrorIs(t, err, policy.ErrInvalidInstance)
-	assert.ErrorContains(t, err, `"turnstile" is not one of [zitadel_pow]`)
+	assert.ErrorContains(t, err, `"recaptcha" is not one of [zitadel_pow turnstile]`)
 }

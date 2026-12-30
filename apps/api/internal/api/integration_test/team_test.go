@@ -23,7 +23,7 @@ import (
 func TestCreateTeam(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -51,7 +51,7 @@ func TestCreateTeam(t *testing.T) {
 	t.Run("same name in another project", func(t *testing.T) {
 		t.Parallel()
 
-		otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		otherClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
@@ -145,7 +145,7 @@ func TestCreateTeam(t *testing.T) {
 func TestCreateTeamRawRequest(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -187,7 +187,7 @@ func TestCreateTeamRawRequest(t *testing.T) {
 
 func TestGetTeam(t *testing.T) {
 	t.Parallel()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		// Teams have no delete statement; they cascade with their project.
@@ -272,7 +272,7 @@ func TestUpdateTeam(t *testing.T) {
 	t.Parallel()
 
 	// Teams have no delete statement; they cascade with their project.
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), project.ID)
@@ -333,7 +333,7 @@ func TestUpdateTeam(t *testing.T) {
 	t.Run("same name in another project", func(t *testing.T) {
 		t.Parallel()
 
-		otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		t.Cleanup(func() {
 			_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), otherProject.ID)
@@ -515,7 +515,7 @@ func TestDeleteTeam(t *testing.T) {
 	t.Parallel()
 
 	// Teams have no delete statement; they cascade with their project.
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), project.ID)
@@ -632,7 +632,7 @@ func TestDeleteTeam(t *testing.T) {
 	t.Run("foreign project is denied", func(t *testing.T) {
 		t.Parallel()
 
-		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		t.Cleanup(func() {
 			_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), other.ID)
@@ -690,7 +690,7 @@ func TestDeleteTeam(t *testing.T) {
 	t.Run("refuses a team that owns a project", func(t *testing.T) {
 		t.Parallel()
 
-		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		t.Cleanup(func() {
 			_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), owned.ID)
@@ -721,7 +721,7 @@ func TestDeleteTeam(t *testing.T) {
 func TestQueryTeams(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		// Teams have no delete statement; they cascade with their project.
@@ -735,7 +735,7 @@ func TestQueryTeams(t *testing.T) {
 	params := api.QueryTeamsParams{ProjectID: api.ProjectID(project.ID)}
 
 	// A team in a second project must never surface in this project's results.
-	otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), otherProject.ID)
@@ -1051,7 +1051,7 @@ func TestQueryTeams(t *testing.T) {
 func TestUpdateTeamRawRequest(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), project.ID)
@@ -1108,7 +1108,7 @@ func TestUpdateTeamRawRequest(t *testing.T) {
 func TestQueryTeamsPageTokenRequiresMatchingSorting(t *testing.T) {
 	t.Parallel()
 
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), project.ID)

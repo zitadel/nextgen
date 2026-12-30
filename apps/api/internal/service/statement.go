@@ -148,9 +148,25 @@ type ProjectStatements interface {
 	// the project to the deployment default. Returns a [database.NoRowFoundError]
 	// when no project carries the id.
 	SetProjectPasswordHashPolicy(ctx context.Context, projectID string, policy *domain.PasswordHashPolicy) error
+	// SetProjectLinkTarget writes the link target set on the project. A nil
+	// target removes it. Returns a [database.NoRowFoundError] when no project
+	// carries the id.
+	SetProjectLinkTarget(ctx context.Context, projectID string, target *domain.LinkTarget) error
 	ListProjects(ctx context.Context, filter *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error)
 	// DeleteProjectByID removes the project. changed is false when no row matched.
 	DeleteProjectByID(ctx context.Context, id string) (changed bool, err error)
+	// MarkProjectDeleted makes the project unknown to every read of projects
+	// and refuses its tokens; its rows stay for the purge. changed is false
+	// when no project carries the id, or it is marked already.
+	MarkProjectDeleted(ctx context.Context, id string) (changed bool, err error)
+	// ListDeletedProjectIDs lists the projects marked deleted, the one marked
+	// first first.
+	ListDeletedProjectIDs(ctx context.Context) ([]string, error)
+	// DeleteDeletedProjectRows deletes at most limit rows of a project marked
+	// deleted from the tables that can hold many, and returns how many it
+	// deleted: zero once they are empty. It deletes nothing of any other
+	// project. Deleting the project's own row takes the rest.
+	DeleteDeletedProjectRows(ctx context.Context, projectID string, limit uint32) (deleted int64, err error)
 	// LockProject locks the project row until the transaction ends. Callers
 	// that lock several projects do it in project id order, one row at a time.
 	// Postgres takes FOR NO KEY UPDATE and Spanner FOR UPDATE; SQLite already
@@ -1102,6 +1118,10 @@ type AuthRequestStatements interface {
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
 	RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error)
+	// DeleteAuthRequestsExpiredBefore deletes up to limit requests of any
+	// project that expired before before, the first expired first, and
+	// returns how many.
+	DeleteAuthRequestsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 }
 
 // RefreshGrantVerification carries the row state AccessTokenVerifier needs to
@@ -1144,6 +1164,10 @@ type RefreshGrantStatements interface {
 	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+	// DeleteRefreshGrantsExpiredBefore deletes up to limit grants of any
+	// project that expired before before, the first expired first, and
+	// returns how many.
+	DeleteRefreshGrantsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082
@@ -1172,6 +1196,11 @@ type ConsentStatements interface {
 	// unknown or another person's is left as it is and returns a
 	// [database.NoRowFoundError].
 	RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error)
+	// EndClientGrants deletes every refresh grant clientID holds for userID,
+	// and every authorization request of the client for userID whose code is
+	// not redeemed yet, and returns how many refresh grants ended. The
+	// consent stays. A client that holds nothing is no error.
+	EndClientGrants(ctx context.Context, projectID, userID, clientID string) (grants int64, err error)
 	// EndUserGrants deletes every consent and refresh grant of userID, and
 	// every authorization request for userID whose code is not redeemed
 	// yet, whichever client holds it: a client that never asked for consent
@@ -1250,8 +1279,9 @@ type ClaimStatements interface {
 // Use cases:
 //   - UpsertResourceScope: dual-write on project/team/user/schema/branding/
 //     flow_definition/session create (build via domain.New*ResourceScope).
-//   - GetResourceScope: tests/oracle only when resource_id is known globally unique;
-//     must not be used by the HTTP management gate (schema $id URLs are not).
+//   - GetResourceScope: lookup by kind + id across projects. The server mints
+//     every id but a schema's, whose publisher may choose any `$id`: several
+//     projects may hold it ([database.MultipleRowsFoundError]).
 //   - GetResourceScopeInProject: gate lookup by kind + credential project + path.id.
 //   - GetResourceScopeByIDInProject: gate wrong-kind fallback (same project, any kind).
 //   - ExistsResourceScopeElsewhere: gate delete path — foreign presence without
@@ -1287,7 +1317,7 @@ type SearchEntryStatements interface {
 type ResourceScopeStatements interface {
 	Statements
 	UpsertResourceScope(ctx context.Context, scope *domain.ResourceScope) error
-	GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error)
+	GetResourceScope(ctx context.Context, kind domain.ResourceKind, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeInProject(ctx context.Context, kind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeByIDInProject(ctx context.Context, projectID, resourceID string) (*domain.ResourceScope, error)
 	// LookupResourceScopeInProject finds the scope row for resourceID within
@@ -1306,6 +1336,9 @@ type ResourceScopeStatements interface {
 // Create/Revoke are the write path; Get/List support admin and check-time lookup.
 type AuthzAssignmentStatements interface {
 	Statements
+	// DeleteAuthzAssignmentsOfProject deletes every assignment on the project,
+	// so nobody holds a role on it any more.
+	DeleteAuthzAssignmentsOfProject(ctx context.Context, projectID string) error
 	CreateAuthzAssignment(ctx context.Context, assignment *domain.AuthzAssignment) error
 	GetAuthzAssignment(ctx context.Context, projectID, id string) (*domain.AuthzAssignment, error)
 	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
@@ -1320,6 +1353,12 @@ type AuthzAssignmentStatements interface {
 	// grants sit on the projects it was granted on: it answers what adding a
 	// member to a team would confer (ADR 094 §7).
 	ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error)
+	// ListAuthzAssignmentsOnOtherProjects lists the unrevoked assignments that
+	// users and teams of the project hold on any other project, ordered by
+	// project and creation. Expiry is not consulted. No cascade reaches them
+	// when the project is deleted: they sit on the projects they were granted
+	// on.
+	ListAuthzAssignmentsOnOtherProjects(ctx context.Context, projectID string) ([]*domain.AuthzAssignment, error)
 	// ListManagedGrants lists unrevoked collaboration grants (user/team
 	// viewer|editor|admin) with cursor pagination. Setup and owning-team
 	// rows are excluded in SQL. projectID is required and always ANDed
@@ -1464,6 +1503,9 @@ type AuthzResolverStatements interface {
 	// trip, params.ProjectID ignored; the results follow projectIDs' order.
 	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)
 	CheckPlatformAdmin(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
+	// IsProjectDeleted reports whether the project is marked deleted and waits
+	// for its purge.
+	IsProjectDeleted(ctx context.Context, projectID string) (bool, error)
 	// CheckSessionUser reports whether a user, active in a session's project,
 	// is that session's own user (ADR 094 §2's implied session.user).
 	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)
@@ -1523,13 +1565,20 @@ type EventStatements interface {
 	// (events.ScanEach): how a filter no index holds is tried over a bounded
 	// number of rows.
 	ScanEvents(ctx context.Context, within *database.ListOptions[domain.EventField], match database.Filter[domain.EventField]) ([]events.Scanned, error)
-	// DeleteEventsOlderThan removes events with created_at before cutoff across
-	// all projects (retention job; includes orphaned project_id rows).
-	DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error)
+	// DeleteEventsOlderThan removes up to limit events with created_at before
+	// cutoff across all projects (retention job; includes orphaned project_id
+	// rows).
+	DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error)
 	EnsureEventSink(ctx context.Context, sink *domain.EventSink) error
 	// GetEventSinkCursor returns (nil, nil) when no cursor row exists.
 	GetEventSinkCursor(ctx context.Context, sinkID, projectID string) (*domain.EventSinkCursor, error)
 	UpsertEventSinkCursor(ctx context.Context, cursor *domain.EventSinkCursor) error
+	// ListDeletedProjectIDsToShip lists the projects that are gone and still
+	// have events after the sink's cursor, their project.deleted among them.
+	ListDeletedProjectIDsToShip(ctx context.Context, sinkID string) ([]string, error)
+	// DeleteOrphanedEventSinkCursors deletes the cursors of projects that are
+	// gone and have no event left.
+	DeleteOrphanedEventSinkCursors(ctx context.Context) error
 	// ListEventsAfterCursor lists the project's settled events after the
 	// cursor, oldest first (see EventsSettledBefore): once it has returned an
 	// event, no event that commits later sorts at or before it.

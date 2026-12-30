@@ -62,10 +62,14 @@ func TestProjectCreate_EventPayloadIncludesOrigins(t *testing.T) {
 	const baseURL = "https://example.com/api/schemas"
 	schemaValidator, err := domain.NewSchemaValidator(baseURL)
 	require.NoError(t, err)
-	svc := service.NewProjectService(service.NewPool(pool), baseURL, schemaValidator, keyService, testHasherFactory(t), domain.DefaultSharedHosts)
+	svc := service.NewProjectService(service.NewPool(pool), baseURL, schemaValidator, keyService, testHasherFactory(t))
 
 	ctx := middleware.WithRequestIDContext(t.Context(), "req_create")
-	got, err := svc.Create(ctx, "Acme", []domain.Origin{{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview}}, true)
+	origins := []domain.Origin{
+		{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary},
+		{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
+	}
+	got, err := svc.Create(ctx, "Acme", origins, true, new("https://app.acme.com/sign-in"))
 	require.NoError(t, err)
 	require.NotNil(t, got)
 
@@ -86,7 +90,8 @@ func TestProjectCreate_EventPayloadIncludesOrigins(t *testing.T) {
 	var payload domain.ProjectPayload
 	require.NoError(t, json.Unmarshal(created.Payload, &payload))
 	assert.Equal(t, "Acme", payload.Name)
-	assert.Equal(t, []domain.Origin{{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview}}, payload.Origins)
+	assert.Equal(t, origins, payload.Origins)
+	assert.Equal(t, new("https://app.acme.com/sign-in"), payload.LinkTarget)
 }
 
 func TestProjectUpdate_EventPayloadNameDelta(t *testing.T) {
@@ -121,7 +126,7 @@ func TestProjectUpdate_EventPayloadNameDelta(t *testing.T) {
 	const baseURL = "https://example.com/api/schemas"
 	schemaValidator, err := domain.NewSchemaValidator(baseURL)
 	require.NoError(t, err)
-	svc := service.NewProjectService(service.NewPool(pool), baseURL, schemaValidator, keyService, testHasherFactory(t), domain.DefaultSharedHosts)
+	svc := service.NewProjectService(service.NewPool(pool), baseURL, schemaValidator, keyService, testHasherFactory(t))
 
 	_, err = svc.Update(t.Context(), service.UpdateProjectRequest{ID: "proj_1", Name: new("renamed")})
 	require.NoError(t, err)
@@ -132,6 +137,7 @@ func TestProjectUpdate_EventPayloadNameDelta(t *testing.T) {
 	assert.Equal(t, "renamed", payload.Name)
 	assert.Nil(t, payload.Origins)
 	assert.Nil(t, payload.PasswordHashAlgorithm, "a rename says nothing about hashing")
+	assert.Nil(t, payload.LinkTarget, "an empty string would read as a removed link target")
 }
 
 // Changing how a project hashes passwords is a security decision, so the audit
@@ -167,7 +173,7 @@ func TestProjectUpdated_PayloadCarriesPasswordHashAlgorithm(t *testing.T) {
 		const baseURL = "https://example.com/api/schemas"
 		schemaValidator, err := domain.NewSchemaValidator(baseURL)
 		require.NoError(t, err)
-		return service.NewProjectService(service.NewPool(pool), baseURL, schemaValidator, keyService, testHasherFactory(t), domain.DefaultSharedHosts)
+		return service.NewProjectService(service.NewPool(pool), baseURL, schemaValidator, keyService, testHasherFactory(t))
 	}
 
 	payloadOf := func(t *testing.T, event *domain.Event) domain.ProjectPayload {
@@ -722,9 +728,9 @@ func TestProjectCreate_SchemaCreatedPayloadCarriesKind(t *testing.T) {
 	const baseURL = "https://example.com/api/schemas"
 	schemaValidator, err := domain.NewSchemaValidator(baseURL)
 	require.NoError(t, err)
-	svc := service.NewProjectService(service.NewPool(pool), baseURL, schemaValidator, keyService, testHasherFactory(t), domain.DefaultSharedHosts)
+	svc := service.NewProjectService(service.NewPool(pool), baseURL, schemaValidator, keyService, testHasherFactory(t))
 
-	_, err = svc.Create(middleware.WithRequestIDContext(t.Context(), "req_kind"), "Acme", nil, true)
+	_, err = svc.Create(middleware.WithRequestIDContext(t.Context(), "req_kind"), "Acme", nil, true, nil)
 	require.NoError(t, err)
 
 	var created *domain.Event

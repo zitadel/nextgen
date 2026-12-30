@@ -256,7 +256,9 @@ dependencies and runs the root `ci` script (`pnpm run ci`, in
     service, the server's SQLite lane included, and the release's npm and
     changesets checks.
   - the e2e lanes, the kit's real-instance suite
-    (`@zitadel/testing#test:integration`), the 13 CI journeys
+    (`@zitadel/testing#test:integration`), the cloud's login checks
+    (`@zitadel/cloud#test:checks`, [`apps/cloud/checks`](apps/cloud/checks/README.md)),
+    the 13 CI journeys
     (`@zitadel/e2e#journey:<id>`), the Postgres lane
     (`@zitadel/server#test:postgres`), the proof-of-work race run
     (`@zitadel/server#test:pow`) and the upgrade from the last release

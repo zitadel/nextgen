@@ -32,9 +32,12 @@ func _FlowDefinitionTransitionActionNoOp() {
 var _FlowDefinitionTransitionActionValues = []FlowDefinitionTransitionAction{Switch, Pivot}
 
 var _FlowDefinitionTransitionActionNameToValueMap = map[string]FlowDefinitionTransitionAction{
-	_FlowDefinitionTransitionActionName[0:6]:       Switch,
+	_FlowDefinitionTransitionActionName[0:6]:  Switch,
+	_FlowDefinitionTransitionActionName[6:11]: Pivot,
+}
+
+var _FlowDefinitionTransitionActionLowerNameToValueMap = map[string]FlowDefinitionTransitionAction{
 	_FlowDefinitionTransitionActionLowerName[0:6]:  Switch,
-	_FlowDefinitionTransitionActionName[6:11]:      Pivot,
 	_FlowDefinitionTransitionActionLowerName[6:11]: Pivot,
 }
 
@@ -50,7 +53,7 @@ func FlowDefinitionTransitionActionString(s string) (FlowDefinitionTransitionAct
 		return val, nil
 	}
 
-	if val, ok := _FlowDefinitionTransitionActionNameToValueMap[strings.ToLower(s)]; ok {
+	if val, ok := _FlowDefinitionTransitionActionLowerNameToValueMap[strings.ToLower(s)]; ok {
 		return val, nil
 	}
 	return 0, fmt.Errorf("%s does not belong to FlowDefinitionTransitionAction values", s)

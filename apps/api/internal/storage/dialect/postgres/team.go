@@ -26,7 +26,7 @@ const (
 	// this transaction waits on the project at its foreign key check (a
 	// deadlock). FOR KEY SHARE is the lock that check takes, and only a
 	// delete of the project conflicts with it.
-	lockTeamProjectStmt = `SELECT id FROM zitadel_nextgen.projects WHERE id = $1 FOR KEY SHARE`
+	lockTeamProjectStmt = `SELECT id FROM zitadel_nextgen.projects WHERE id = $1 AND deleted_at IS NULL FOR KEY SHARE`
 
 	deactivateTeamStmt = `
 UPDATE zitadel_nextgen.teams

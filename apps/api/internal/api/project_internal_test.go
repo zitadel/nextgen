@@ -26,10 +26,10 @@ type stubProjectService struct {
 	owned *[2]string
 }
 
-func (s stubProjectService) Create(context.Context, string, []domain.Origin, bool) (*domain.Project, error) {
+func (s stubProjectService) Create(context.Context, string, []domain.Origin, bool, *string) (*domain.Project, error) {
 	return s.created, nil
 }
-func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, userID string) (*domain.Project, error) {
+func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, userID string, _ *string) (*domain.Project, error) {
 	if s.owned == nil {
 		return nil, domain.ErrInternal(nil).WithMessage("CreateOwned was not expected")
 	}

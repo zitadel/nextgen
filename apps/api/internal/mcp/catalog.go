@@ -58,13 +58,19 @@ type operation struct {
 	unasked bool
 	// asksWhereItCan says the endpoint asks the person before this call
 	// where the client can answer, and sends it unasked where it cannot
-	// (x-zitadel-asks): a call that is not destructive but hands out a
-	// credential under a scope of its own, which the person ticked on
-	// purpose (ADR 094 §5, ADR 095 §5).
+	// (x-zitadel-asks): a call that is not destructive but gives somebody
+	// access, such as a role, or a credential under a scope of its own
+	// (ADR 092 §6, ADR 094 §5).
 	asksWhereItCan bool
-	returnsSecret  bool
-	takesSecret    bool
-	appPlane       bool
+	// longBody says the body holds one of [longFields], so the question
+	// before the call may be long too.
+	longBody      bool
+	returnsSecret bool
+	takesSecret   bool
+	// shownBody are the body's top-level properties a question shows on an
+	// operation that takes a secret; nil hides the whole body.
+	shownBody []string
+	appPlane  bool
 	// platformOf is, for one of the platform's own operations generated from
 	// a project operation (x-zitadel-platform-of), that operation's ID. The
 	// API serves and authorizes the platform's as that one, so a
@@ -237,6 +243,8 @@ func readCatalog(r io.Reader) (*catalog, error) {
 				return nil, err
 			}
 			op.bodyPages = c.bodyHas(op, pageToken)
+			op.longBody = slices.ContainsFunc(longFields, func(field string) bool { return c.bodyHas(op, field) })
+			op.shownBody = c.shownBodyOf(op)
 			op.answers = c.answerOf(declared.Responses, doc.Components.Responses)
 			if declared.Lists != "" {
 				listed, err := c.listedBy(op, declared.Lists, declared.Responses, doc.Components.Responses)
@@ -325,19 +333,84 @@ const (
 	nextPageToken = "next_page_token"
 )
 
+// longFields are the body fields that run long by nature: a deployment's
+// targets, a personal access token's scopes, a connection's document.
+var longFields = []string{"targets", "scopes", "connection"}
+
 // bodyHas reports whether an operation's JSON body declares a property, on
 // the body's own schema or the component schema it refers to.
 func (c *catalog) bodyHas(op operation, property string) bool {
+	_, found := c.bodyProperties(op)[property]
+	return found
+}
+
+// bodyProperties are the top-level properties an operation's JSON body
+// declares, on the body's own schema or the component schema it refers to.
+func (c *catalog) bodyProperties(op operation) map[string]any {
 	if op.body == nil {
-		return false
+		return nil
 	}
 	schema, _ := op.body.schema.(map[string]any)
 	if ref, ok := schema["$ref"].(string); ok {
 		schema, _ = c.schemas[strings.TrimPrefix(ref, schemaRefPrefix)].(map[string]any)
 	}
 	properties, _ := schema["properties"].(map[string]any)
-	_, found := properties[property]
-	return found
+	return properties
+}
+
+// shownBodyOf is what a question shows of the body of an operation that takes
+// a secret: the top-level properties beside the ones that hold a writeOnly
+// field, sorted. It is nil, and the question hides the whole body, when
+// the body marks none, since nothing then says where the secret is.
+// A top-level field that holds a secret anywhere inside is hidden whole.
+func (c *catalog) shownBodyOf(op operation) []string {
+	if !op.takesSecret {
+		return nil
+	}
+	var shown []string
+	writeOnly := false
+	for name, property := range c.bodyProperties(op) {
+		if c.holdsWriteOnly(property, map[string]bool{}) {
+			writeOnly = true
+			continue
+		}
+		shown = append(shown, name)
+	}
+	if !writeOnly {
+		return nil
+	}
+	slices.Sort(shown)
+	return shown
+}
+
+// holdsWriteOnly reports whether a schema, or any schema inside it, is
+// writeOnly: through a $ref, the members of allOf, oneOf and anyOf, its
+// properties, additionalProperties and items. seen holds the refs followed,
+// so a schema that refers to itself ends.
+func (c *catalog) holdsWriteOnly(schema any, seen map[string]bool) bool {
+	object, ok := schema.(map[string]any)
+	if !ok {
+		return false
+	}
+	if object["writeOnly"] == true {
+		return true
+	}
+	if ref, ok := object["$ref"].(string); ok && !seen[ref] {
+		seen[ref] = true
+		if c.holdsWriteOnly(c.schemas[strings.TrimPrefix(ref, schemaRefPrefix)], seen) {
+			return true
+		}
+	}
+	inner := []any{object["additionalProperties"], object["items"]}
+	for _, key := range []string{"allOf", "oneOf", "anyOf"} {
+		members, _ := object[key].([]any)
+		inner = append(inner, members...)
+	}
+	properties, _ := object["properties"].(map[string]any)
+	for _, property := range properties {
+		inner = append(inner, property)
+	}
+	return slices.ContainsFunc(inner, func(schema any) bool { return c.holdsWriteOnly(schema, seen) })
 }
 
 // listedBy is the answer of an operation that marks, in x-zitadel-lists, the

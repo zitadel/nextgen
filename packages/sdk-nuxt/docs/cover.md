@@ -47,6 +47,8 @@ On the server, the Nitro middleware runs before your routes. It answers `proxyPa
 
 Server-rendered markup carries the signed-in state, never the token: a plugin seeds `useAuth()` from the event with the raw JWT removed, so it is not serialised into the payload where scripts on the page could read it. The same plugin configures the API client with the proxy path and project id from the public runtime config, which is how the widgets find `/__nextgen` and the project without per-element attributes.
 
+A route with the route rule `swr`, `cache` or `isr` is the exception. Its stored answer goes to every visitor, so the server renders it signed out and sets no session cookie on it, and `useAuth()` stays signed out until the next full page load. Read who is signed in with `useSession` there, which asks in the browser.
+
 The custom element definitions exist only in the browser. They are loaded by a client-only plugin, because registering elements during SSR would fail, so the server renders the unupgraded tags and the browser upgrades them after hydration. In `nuxt dev` the plugin is also scanned by Vite's dependency optimiser, which pre-bundles the widgets' dependencies at startup instead of file by file on first use.
 
 ## Edge runtimes

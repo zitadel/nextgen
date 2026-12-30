@@ -29,7 +29,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 	t.Parallel()
 
 	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 	withPasswords := strings.Replace(harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema, `"password": {
       "enabled": false
@@ -435,7 +435,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 
 	t.Run("another project's id is refused", func(t *testing.T) {
 		t.Parallel()
-		elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 		require.NoError(t, err)
 		userID := withPassword(t)
 		session, client := signedIn(t, userID)

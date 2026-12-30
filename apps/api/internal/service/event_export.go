@@ -26,6 +26,15 @@ func (a EventExportAdapter) ListProjectIDs(ctx context.Context) (_ []string, err
 	return collectProjectIDs(ctx, a.Pool.Statements().ListProjects)
 }
 
+// ListDeletedProjectIDsToShip returns the deleted projects the sink has not
+// got every event of.
+func (a EventExportAdapter) ListDeletedProjectIDsToShip(ctx context.Context, sinkID string) (_ []string, err error) {
+	ctx, end := startSpan(ctx, "EventExportAdapter.ListDeletedProjectIDsToShip")
+	defer end(&err)
+
+	return a.Pool.Statements().ListDeletedProjectIDsToShip(ctx, sinkID)
+}
+
 // collectProjectIDs pages through ListProjects until NextCursor is empty.
 func collectProjectIDs(
 	ctx context.Context,
@@ -60,11 +69,18 @@ func collectProjectIDs(
 	return ids, nil
 }
 
-func (a EventExportAdapter) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (_ int64, err error) {
+func (a EventExportAdapter) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (_ int64, err error) {
 	ctx, end := startSpan(ctx, "EventExportAdapter.DeleteEventsOlderThan")
 	defer end(&err)
 
-	return a.Pool.Statements().DeleteEventsOlderThan(ctx, createdBefore)
+	return a.Pool.Statements().DeleteEventsOlderThan(ctx, createdBefore, limit)
+}
+
+func (a EventExportAdapter) DeleteOrphanedEventSinkCursors(ctx context.Context) (err error) {
+	ctx, end := startSpan(ctx, "EventExportAdapter.DeleteOrphanedEventSinkCursors")
+	defer end(&err)
+
+	return a.Pool.Statements().DeleteOrphanedEventSinkCursors(ctx)
 }
 
 func (a EventExportAdapter) EnsureSink(ctx context.Context, sink *domain.EventSink) (err error) {

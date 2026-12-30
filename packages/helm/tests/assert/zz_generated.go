@@ -12,18 +12,19 @@ import (
 	"github.com/stretchr/testify/require"
 	v12 "k8s.io/api/apps/v1"
 	v2 "k8s.io/api/autoscaling/v2"
-	v13 "k8s.io/api/batch/v1"
+	v14 "k8s.io/api/batch/v1"
 	v11 "k8s.io/api/core/v1"
-	v14 "k8s.io/api/networking/v1"
-	v15 "k8s.io/api/policy/v1"
-	v16 "k8s.io/api/storage/v1"
+	v15 "k8s.io/api/networking/v1"
+	v16 "k8s.io/api/policy/v1"
+	v13 "k8s.io/api/scheduling/v1"
+	v17 "k8s.io/api/storage/v1"
 	resource "k8s.io/apimachinery/pkg/api/resource"
-	v17 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	v18 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 	types1 "k8s.io/apimachinery/pkg/types"
 	intstr "k8s.io/apimachinery/pkg/util/intstr"
 	watch "k8s.io/apimachinery/pkg/watch"
-	v18 "sigs.k8s.io/gateway-api/apis/v1"
+	v19 "sigs.k8s.io/gateway-api/apis/v1"
 	"time"
 )
 
@@ -1493,6 +1494,16 @@ type DeploymentConditionAssertion struct {
 
 func (_ DeploymentConditionAssertion) isAssertable() {}
 
+// DeploymentSchedulingConfigurationAssertion is the assertion struct for DeploymentSchedulingConfiguration.
+type DeploymentSchedulingConfigurationAssertion struct {
+	SchedulingPolicy      Opt[*v13.WorkloadPodGroupSchedulingPolicy]
+	SchedulingConstraints Opt[*v13.WorkloadPodGroupSchedulingConstraints]
+	DisruptionMode        Opt[*v13.WorkloadPodGroupDisruptionMode]
+	ResourceClaims        Opt[[]v13.WorkloadPodGroupResourceClaim]
+}
+
+func (_ DeploymentSchedulingConfigurationAssertion) isAssertable() {}
+
 // DeploymentSpecAssertion is the assertion struct for DeploymentSpec.
 type DeploymentSpecAssertion struct {
 	Replicas                Opt[*int32]
@@ -1503,6 +1514,7 @@ type DeploymentSpecAssertion struct {
 	RevisionHistoryLimit    Opt[*int32]
 	Paused                  Opt[bool]
 	ProgressDeadlineSeconds Opt[*int32]
+	Scheduling              DeploymentSchedulingConfigurationAssertion
 }
 
 func (_ DeploymentSpecAssertion) isAssertable() {}
@@ -1709,6 +1721,7 @@ type HorizontalPodAutoscalerConditionAssertion struct {
 	LastTransitionTime TimeAssertion
 	Reason             Opt[string]
 	Message            Opt[string]
+	ObservedGeneration Opt[*int64]
 }
 
 func (_ HorizontalPodAutoscalerConditionAssertion) isAssertable() {}
@@ -1792,7 +1805,7 @@ type CronJobAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       CronJobSpecAssertion
-	Status     Opt[v13.CronJobStatus]
+	Status     Opt[v14.CronJobStatus]
 }
 
 func (_ CronJobAssertion) isAssertable() {}
@@ -1802,7 +1815,7 @@ type CronJobSpecAssertion struct {
 	Schedule                   Opt[string]
 	TimeZone                   Opt[*string]
 	StartingDeadlineSeconds    Opt[*int64]
-	ConcurrencyPolicy          Opt[v13.ConcurrencyPolicy]
+	ConcurrencyPolicy          Opt[v14.ConcurrencyPolicy]
 	Suspend                    Opt[*bool]
 	JobTemplate                JobTemplateSpecAssertion
 	SuccessfulJobsHistoryLimit Opt[*int32]
@@ -1816,14 +1829,14 @@ type JobAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       JobSpecAssertion
-	Status     Opt[v13.JobStatus]
+	Status     Opt[v14.JobStatus]
 }
 
 func (_ JobAssertion) isAssertable() {}
 
 // JobConditionAssertion is the assertion struct for JobCondition.
 type JobConditionAssertion struct {
-	Type               Opt[v13.JobConditionType]
+	Type               Opt[v14.JobConditionType]
 	Status             Opt[v11.ConditionStatus]
 	LastProbeTime      TimeAssertion
 	LastTransitionTime TimeAssertion
@@ -1832,6 +1845,16 @@ type JobConditionAssertion struct {
 }
 
 func (_ JobConditionAssertion) isAssertable() {}
+
+// JobSchedulingConfigurationAssertion is the assertion struct for JobSchedulingConfiguration.
+type JobSchedulingConfigurationAssertion struct {
+	SchedulingPolicy      Opt[*v13.WorkloadPodGroupSchedulingPolicy]
+	SchedulingConstraints Opt[*v13.WorkloadPodGroupSchedulingConstraints]
+	DisruptionMode        Opt[*v13.WorkloadPodGroupDisruptionMode]
+	ResourceClaims        Opt[[]v13.WorkloadPodGroupResourceClaim]
+}
+
+func (_ JobSchedulingConfigurationAssertion) isAssertable() {}
 
 // JobSpecAssertion is the assertion struct for JobSpec.
 type JobSpecAssertion struct {
@@ -1847,10 +1870,11 @@ type JobSpecAssertion struct {
 	ManualSelector          Opt[*bool]
 	Template                PodTemplateSpecAssertion
 	TTLSecondsAfterFinished Opt[*int32]
-	CompletionMode          Opt[*v13.CompletionMode]
+	CompletionMode          Opt[*v14.CompletionMode]
 	Suspend                 Opt[*bool]
-	PodReplacementPolicy    Opt[*v13.PodReplacementPolicy]
+	PodReplacementPolicy    Opt[*v14.PodReplacementPolicy]
 	ManagedBy               Opt[*string]
+	Scheduling              JobSchedulingConfigurationAssertion
 }
 
 func (_ JobSpecAssertion) isAssertable() {}
@@ -1873,7 +1897,7 @@ func (_ PodFailurePolicyAssertion) isAssertable() {}
 // PodFailurePolicyOnExitCodesRequirementAssertion is the assertion struct for PodFailurePolicyOnExitCodesRequirement.
 type PodFailurePolicyOnExitCodesRequirementAssertion struct {
 	ContainerName Opt[*string]
-	Operator      Opt[v13.PodFailurePolicyOnExitCodesOperator]
+	Operator      Opt[v14.PodFailurePolicyOnExitCodesOperator]
 	Values        Opt[[]int32]
 }
 
@@ -1889,9 +1913,10 @@ func (_ PodFailurePolicyOnPodConditionsPatternAssertion) isAssertable() {}
 
 // PodFailurePolicyRuleAssertion is the assertion struct for PodFailurePolicyRule.
 type PodFailurePolicyRuleAssertion struct {
-	Action          Opt[v13.PodFailurePolicyAction]
+	Action          Opt[v14.PodFailurePolicyAction]
 	OnExitCodes     PodFailurePolicyOnExitCodesRequirementAssertion
 	OnPodConditions Opt[[]PodFailurePolicyOnPodConditionsPatternAssertion]
+	Name            Opt[*string]
 }
 
 func (_ PodFailurePolicyRuleAssertion) isAssertable() {}
@@ -2068,6 +2093,13 @@ type CephFSVolumeSourceAssertion struct {
 
 func (_ CephFSVolumeSourceAssertion) isAssertable() {}
 
+// CgroupOptionsAssertion is the assertion struct for CgroupOptions.
+type CgroupOptionsAssertion struct {
+	MountMode Opt[*v11.CgroupMountMode]
+}
+
+func (_ CgroupOptionsAssertion) isAssertable() {}
+
 // CinderPersistentVolumeSourceAssertion is the assertion struct for CinderPersistentVolumeSource.
 type CinderPersistentVolumeSourceAssertion struct {
 	VolumeID  Opt[string]
@@ -2102,6 +2134,7 @@ type ClusterTrustBundleProjectionAssertion struct {
 	LabelSelector LabelSelectorAssertion
 	Optional      Opt[*bool]
 	Path          Opt[string]
+	User          Opt[*int64]
 }
 
 func (_ ClusterTrustBundleProjectionAssertion) isAssertable() {}
@@ -2170,6 +2203,7 @@ type ConfigMapVolumeSourceAssertion struct {
 	Items                Opt[[]KeyToPathAssertion]
 	DefaultMode          Opt[*int32]
 	Optional             Opt[*bool]
+	DefaultUser          Opt[*int64]
 }
 
 func (_ ConfigMapVolumeSourceAssertion) isAssertable() {}
@@ -2198,6 +2232,7 @@ type ContainerAssertion struct {
 	TerminationMessagePolicy Opt[v11.TerminationMessagePolicy]
 	ImagePullPolicy          Opt[v11.PullPolicy]
 	SecurityContext          SecurityContextAssertion
+	HostCgroupNamespace      Opt[*bool]
 	Stdin                    Opt[bool]
 	StdinOnce                Opt[bool]
 	TTY                      Opt[bool]
@@ -2321,6 +2356,7 @@ type DownwardAPIVolumeFileAssertion struct {
 	FieldRef         ObjectFieldSelectorAssertion
 	ResourceFieldRef ResourceFieldSelectorAssertion
 	Mode             Opt[*int32]
+	User             Opt[*int64]
 }
 
 func (_ DownwardAPIVolumeFileAssertion) isAssertable() {}
@@ -2329,6 +2365,7 @@ func (_ DownwardAPIVolumeFileAssertion) isAssertable() {}
 type DownwardAPIVolumeSourceAssertion struct {
 	Items       Opt[[]DownwardAPIVolumeFileAssertion]
 	DefaultMode Opt[*int32]
+	DefaultUser Opt[*int64]
 }
 
 func (_ DownwardAPIVolumeSourceAssertion) isAssertable() {}
@@ -2337,6 +2374,7 @@ func (_ DownwardAPIVolumeSourceAssertion) isAssertable() {}
 type EmptyDirVolumeSourceAssertion struct {
 	Medium    Opt[v11.StorageMedium]
 	SizeLimit QuantityAssertion
+	Mode      Opt[*int32]
 }
 
 func (_ EmptyDirVolumeSourceAssertion) isAssertable() {}
@@ -2440,6 +2478,7 @@ type EphemeralContainerCommonAssertion struct {
 	TerminationMessagePolicy Opt[v11.TerminationMessagePolicy]
 	ImagePullPolicy          Opt[v11.PullPolicy]
 	SecurityContext          SecurityContextAssertion
+	HostCgroupNamespace      Opt[*bool]
 	Stdin                    Opt[bool]
 	StdinOnce                Opt[bool]
 	TTY                      Opt[bool]
@@ -2492,12 +2531,29 @@ type EventSourceAssertion struct {
 
 func (_ EventSourceAssertion) isAssertable() {}
 
+// EvictionResponderAssertion is the assertion struct for EvictionResponder.
+type EvictionResponderAssertion struct {
+	Name     Opt[string]
+	Priority Opt[*int32]
+}
+
+func (_ EvictionResponderAssertion) isAssertable() {}
+
 // ExecActionAssertion is the assertion struct for ExecAction.
 type ExecActionAssertion struct {
 	Command Opt[[]string]
 }
 
 func (_ ExecActionAssertion) isAssertable() {}
+
+// ExtraNodeAllocatableResourceAssertion is the assertion struct for ExtraNodeAllocatableResource.
+type ExtraNodeAllocatableResourceAssertion struct {
+	ContainerName Opt[string]
+	Requests      Opt[v11.ResourceList]
+	Limits        Opt[v11.ResourceList]
+}
+
+func (_ ExtraNodeAllocatableResourceAssertion) isAssertable() {}
 
 // FCVolumeSourceAssertion is the assertion struct for FCVolumeSource.
 type FCVolumeSourceAssertion struct {
@@ -2564,6 +2620,7 @@ func (_ GCEPersistentDiskVolumeSourceAssertion) isAssertable() {}
 type GRPCActionAssertion struct {
 	Port    Opt[int32]
 	Service Opt[*string]
+	Mode    Opt[*v11.GRPCProbeMode]
 }
 
 func (_ GRPCActionAssertion) isAssertable() {}
@@ -2603,6 +2660,7 @@ type HTTPGetActionAssertion struct {
 	Host        Opt[string]
 	Scheme      Opt[v11.URIScheme]
 	HTTPHeaders Opt[[]CoreHTTPHeaderAssertion]
+	Protocol    Opt[*v11.HTTPProtocol]
 }
 
 func (_ HTTPGetActionAssertion) isAssertable() {}
@@ -2685,6 +2743,7 @@ type KeyToPathAssertion struct {
 	Key  Opt[string]
 	Path Opt[string]
 	Mode Opt[*int32]
+	User Opt[*int64]
 }
 
 func (_ KeyToPathAssertion) isAssertable() {}
@@ -2866,6 +2925,13 @@ type NodeFeaturesAssertion struct {
 
 func (_ NodeFeaturesAssertion) isAssertable() {}
 
+// NodePodPreemptionPolicyAssertion is the assertion struct for NodePodPreemptionPolicy.
+type NodePodPreemptionPolicyAssertion struct {
+	DisableResizePreemption Opt[[]string]
+}
+
+func (_ NodePodPreemptionPolicyAssertion) isAssertable() {}
+
 // NodeProxyOptionsAssertion is the assertion struct for NodeProxyOptions.
 type NodeProxyOptionsAssertion struct {
 	TypeMeta TypeMetaAssertion
@@ -2886,6 +2952,7 @@ func (_ NodeRuntimeHandlerAssertion) isAssertable() {}
 type NodeRuntimeHandlerFeaturesAssertion struct {
 	RecursiveReadOnlyMounts Opt[*bool]
 	UserNamespaces          Opt[*bool]
+	CgroupNamespaces        Opt[*bool]
 }
 
 func (_ NodeRuntimeHandlerFeaturesAssertion) isAssertable() {}
@@ -2916,13 +2983,14 @@ func (_ NodeSelectorTermAssertion) isAssertable() {}
 
 // NodeSpecAssertion is the assertion struct for NodeSpec.
 type NodeSpecAssertion struct {
-	PodCIDR            Opt[string]
-	PodCIDRs           Opt[[]string]
-	ProviderID         Opt[string]
-	Unschedulable      Opt[bool]
-	Taints             Opt[[]TaintAssertion]
-	ConfigSource       NodeConfigSourceAssertion
-	DoNotUseExternalID Opt[string]
+	PodCIDR             Opt[string]
+	PodCIDRs            Opt[[]string]
+	ProviderID          Opt[string]
+	Unschedulable       Opt[bool]
+	Taints              Opt[[]TaintAssertion]
+	ConfigSource        NodeConfigSourceAssertion
+	DoNotUseExternalID  Opt[string]
+	PodPreemptionPolicy NodePodPreemptionPolicyAssertion
 }
 
 func (_ NodeSpecAssertion) isAssertable() {}
@@ -2940,6 +3008,7 @@ type NodeSystemInfoAssertion struct {
 	OperatingSystem         Opt[string]
 	Architecture            Opt[string]
 	Swap                    Opt[*v11.NodeSwapStatus]
+	RunningInUserNamespace  Opt[*bool]
 }
 
 func (_ NodeSystemInfoAssertion) isAssertable() {}
@@ -3139,6 +3208,7 @@ type PodCertificateProjectionAssertion struct {
 	KeyPath              Opt[string]
 	CertificateChainPath Opt[string]
 	UserAnnotations      Opt[map[string]string]
+	User                 Opt[*int64]
 }
 
 func (_ PodCertificateProjectionAssertion) isAssertable() {}
@@ -3256,6 +3326,13 @@ type PodSchedulingGateAssertion struct {
 
 func (_ PodSchedulingGateAssertion) isAssertable() {}
 
+// PodSchedulingGroupAssertion is the assertion struct for PodSchedulingGroup.
+type PodSchedulingGroupAssertion struct {
+	PodGroupName Opt[*string]
+}
+
+func (_ PodSchedulingGroupAssertion) isAssertable() {}
+
 // PodSecurityContextAssertion is the assertion struct for PodSecurityContext.
 type PodSecurityContextAssertion struct {
 	SELinuxOptions           SELinuxOptionsAssertion
@@ -3325,19 +3402,12 @@ type PodSpecAssertion struct {
 	ResourceClaims                Opt[[]PodResourceClaimAssertion]
 	Resources                     ResourceRequirementsAssertion
 	HostnameOverride              Opt[*string]
-	WorkloadRef                   WorkloadReferenceAssertion
+	SchedulingGroup               PodSchedulingGroupAssertion
+	EvictionResponders            Opt[[]EvictionResponderAssertion]
+	PodNetwork                    Opt[*v11.PodNetwork]
 }
 
 func (_ PodSpecAssertion) isAssertable() {}
-
-// PodStatusResultAssertion is the assertion struct for PodStatusResult.
-type PodStatusResultAssertion struct {
-	TypeMeta   TypeMetaAssertion
-	ObjectMeta ObjectMetaAssertion
-	Status     Opt[v11.PodStatus]
-}
-
-func (_ PodStatusResultAssertion) isAssertable() {}
 
 // PodTemplateAssertion is the assertion struct for PodTemplate.
 type PodTemplateAssertion struct {
@@ -3417,6 +3487,7 @@ func (_ ProbeHandlerAssertion) isAssertable() {}
 type ProjectedVolumeSourceAssertion struct {
 	Sources     Opt[[]VolumeProjectionAssertion]
 	DefaultMode Opt[*int32]
+	DefaultUser Opt[*int64]
 }
 
 func (_ ProjectedVolumeSourceAssertion) isAssertable() {}
@@ -3523,6 +3594,7 @@ func (_ ResourceFieldSelectorAssertion) isAssertable() {}
 type ResourceHealthAssertion struct {
 	ResourceID Opt[v11.ResourceID]
 	Health     Opt[v11.ResourceHealthStatus]
+	Message    Opt[*string]
 }
 
 func (_ ResourceHealthAssertion) isAssertable() {}
@@ -3625,6 +3697,7 @@ func (_ ScopedResourceSelectorRequirementAssertion) isAssertable() {}
 type SeccompProfileAssertion struct {
 	Type             Opt[v11.SeccompProfileType]
 	LocalhostProfile Opt[*string]
+	OCI              SecurityProfileOCIAssertion
 }
 
 func (_ SeccompProfileAssertion) isAssertable() {}
@@ -3681,6 +3754,7 @@ type SecretVolumeSourceAssertion struct {
 	Items       Opt[[]KeyToPathAssertion]
 	DefaultMode Opt[*int32]
 	Optional    Opt[*bool]
+	DefaultUser Opt[*int64]
 }
 
 func (_ SecretVolumeSourceAssertion) isAssertable() {}
@@ -3699,9 +3773,26 @@ type SecurityContextAssertion struct {
 	ProcMount                Opt[*v11.ProcMountType]
 	SeccompProfile           SeccompProfileAssertion
 	AppArmorProfile          AppArmorProfileAssertion
+	CgroupOptions            CgroupOptionsAssertion
 }
 
 func (_ SecurityContextAssertion) isAssertable() {}
+
+// SecurityProfileOCIAssertion is the assertion struct for SecurityProfileOCI.
+type SecurityProfileOCIAssertion struct {
+	Ref         Opt[string]
+	BaseProfile SecurityProfileOCIBaseAssertion
+}
+
+func (_ SecurityProfileOCIAssertion) isAssertable() {}
+
+// SecurityProfileOCIBaseAssertion is the assertion struct for SecurityProfileOCIBase.
+type SecurityProfileOCIBaseAssertion struct {
+	Type             Opt[v11.SecurityProfileOCIBaseType]
+	LocalhostProfile Opt[*string]
+}
+
+func (_ SecurityProfileOCIBaseAssertion) isAssertable() {}
 
 // SerializedReferenceAssertion is the assertion struct for SerializedReference.
 type SerializedReferenceAssertion struct {
@@ -3737,6 +3828,7 @@ type ServiceAccountTokenProjectionAssertion struct {
 	Audience          Opt[string]
 	ExpirationSeconds Opt[*int64]
 	Path              Opt[string]
+	User              Opt[*int64]
 }
 
 func (_ ServiceAccountTokenProjectionAssertion) isAssertable() {}
@@ -3924,6 +4016,15 @@ type VolumeDeviceAssertion struct {
 
 func (_ VolumeDeviceAssertion) isAssertable() {}
 
+// VolumeHealthConditionAssertion is the assertion struct for VolumeHealthCondition.
+type VolumeHealthConditionAssertion struct {
+	Status  Opt[v11.VolumeHealthStatusType]
+	Reason  Opt[string]
+	Message Opt[string]
+}
+
+func (_ VolumeHealthConditionAssertion) isAssertable() {}
+
 // VolumeMountAssertion is the assertion struct for VolumeMount.
 type VolumeMountAssertion struct {
 	Name              Opt[string]
@@ -3933,6 +4034,7 @@ type VolumeMountAssertion struct {
 	SubPath           Opt[string]
 	MountPropagation  Opt[*v11.MountPropagationMode]
 	SubPathExpr       Opt[string]
+	BindMountOptions  Opt[[]string]
 }
 
 func (_ VolumeMountAssertion) isAssertable() {}
@@ -4028,19 +4130,10 @@ type WindowsSecurityContextOptionsAssertion struct {
 
 func (_ WindowsSecurityContextOptionsAssertion) isAssertable() {}
 
-// WorkloadReferenceAssertion is the assertion struct for WorkloadReference.
-type WorkloadReferenceAssertion struct {
-	Name               Opt[string]
-	PodGroup           Opt[string]
-	PodGroupReplicaKey Opt[string]
-}
-
-func (_ WorkloadReferenceAssertion) isAssertable() {}
-
 // HTTPIngressPathAssertion is the assertion struct for HTTPIngressPath.
 type HTTPIngressPathAssertion struct {
 	Path     Opt[string]
-	PathType Opt[*v14.PathType]
+	PathType Opt[*v15.PathType]
 	Backend  IngressBackendAssertion
 }
 
@@ -4082,7 +4175,7 @@ type IngressAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       IngressSpecAssertion
-	Status     Opt[v14.IngressStatus]
+	Status     Opt[v15.IngressStatus]
 }
 
 func (_ IngressAssertion) isAssertable() {}
@@ -4127,7 +4220,7 @@ func (_ IngressClassSpecAssertion) isAssertable() {}
 type IngressLoadBalancerIngressAssertion struct {
 	IP       Opt[string]
 	Hostname Opt[string]
-	Ports    Opt[[]v14.IngressPortStatus]
+	Ports    Opt[[]v15.IngressPortStatus]
 }
 
 func (_ IngressLoadBalancerIngressAssertion) isAssertable() {}
@@ -4221,7 +4314,7 @@ type NetworkPolicySpecAssertion struct {
 	PodSelector LabelSelectorAssertion
 	Ingress     Opt[[]NetworkPolicyIngressRuleAssertion]
 	Egress      Opt[[]NetworkPolicyEgressRuleAssertion]
-	PolicyTypes Opt[[]v14.PolicyType]
+	PolicyTypes Opt[[]v15.PolicyType]
 }
 
 func (_ NetworkPolicySpecAssertion) isAssertable() {}
@@ -4257,7 +4350,7 @@ type ServiceCIDRAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       ServiceCIDRSpecAssertion
-	Status     Opt[v14.ServiceCIDRStatus]
+	Status     Opt[v15.ServiceCIDRStatus]
 }
 
 func (_ ServiceCIDRAssertion) isAssertable() {}
@@ -4283,7 +4376,7 @@ type PodDisruptionBudgetAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       PodDisruptionBudgetSpecAssertion
-	Status     Opt[v15.PodDisruptionBudgetStatus]
+	Status     Opt[v16.PodDisruptionBudgetStatus]
 }
 
 func (_ PodDisruptionBudgetAssertion) isAssertable() {}
@@ -4293,7 +4386,7 @@ type PodDisruptionBudgetSpecAssertion struct {
 	MinAvailable               IntOrStringAssertion
 	Selector                   LabelSelectorAssertion
 	MaxUnavailable             IntOrStringAssertion
-	UnhealthyPodEvictionPolicy Opt[*v15.UnhealthyPodEvictionPolicyType]
+	UnhealthyPodEvictionPolicy Opt[*v16.UnhealthyPodEvictionPolicyType]
 }
 
 func (_ PodDisruptionBudgetSpecAssertion) isAssertable() {}
@@ -4403,14 +4496,15 @@ func (_ CSIDriverAssertion) isAssertable() {}
 type CSIDriverSpecAssertion struct {
 	AttachRequired                     Opt[*bool]
 	PodInfoOnMount                     Opt[*bool]
-	VolumeLifecycleModes               Opt[[]v16.VolumeLifecycleMode]
+	VolumeLifecycleModes               Opt[[]v17.VolumeLifecycleMode]
 	StorageCapacity                    Opt[*bool]
-	FSGroupPolicy                      Opt[*v16.FSGroupPolicy]
+	FSGroupPolicy                      Opt[*v17.FSGroupPolicy]
 	TokenRequests                      Opt[[]TokenRequestAssertion]
 	RequiresRepublish                  Opt[*bool]
 	SELinuxMount                       Opt[*bool]
 	NodeAllocatableUpdatePeriodSeconds Opt[*int64]
 	ServiceAccountTokenInSecrets       Opt[*bool]
+	PreventPodSchedulingIfMissing      Opt[*bool]
 }
 
 func (_ CSIDriverSpecAssertion) isAssertable() {}
@@ -4420,6 +4514,7 @@ type CSINodeAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       CSINodeSpecAssertion
+	Status     Opt[v17.CSINodeStatus]
 }
 
 func (_ CSINodeAssertion) isAssertable() {}
@@ -4434,9 +4529,18 @@ type CSINodeDriverAssertion struct {
 
 func (_ CSINodeDriverAssertion) isAssertable() {}
 
+// CSINodeDriverRegistrationAssertion is the assertion struct for CSINodeDriverRegistration.
+type CSINodeDriverRegistrationAssertion struct {
+	Name   Opt[string]
+	NodeID Opt[string]
+}
+
+func (_ CSINodeDriverRegistrationAssertion) isAssertable() {}
+
 // CSINodeSpecAssertion is the assertion struct for CSINodeSpec.
 type CSINodeSpecAssertion struct {
-	Drivers Opt[[]CSINodeDriverAssertion]
+	Drivers             Opt[[]CSINodeDriverAssertion]
+	DriverRegistrations Opt[[]CSINodeDriverRegistrationAssertion]
 }
 
 func (_ CSINodeSpecAssertion) isAssertable() {}
@@ -4470,11 +4574,31 @@ type StorageClassAssertion struct {
 	ReclaimPolicy        Opt[*v11.PersistentVolumeReclaimPolicy]
 	MountOptions         Opt[[]string]
 	AllowVolumeExpansion Opt[*bool]
-	VolumeBindingMode    Opt[*v16.VolumeBindingMode]
+	VolumeBindingMode    Opt[*v17.VolumeBindingMode]
 	AllowedTopologies    Opt[[]TopologySelectorTermAssertion]
 }
 
 func (_ StorageClassAssertion) isAssertable() {}
+
+// StorageHealthAssertion is the assertion struct for StorageHealth.
+type StorageHealthAssertion struct {
+	Name             Opt[string]
+	HealthConditions Opt[[]StorageHealthConditionAssertion]
+}
+
+func (_ StorageHealthAssertion) isAssertable() {}
+
+// StorageHealthConditionAssertion is the assertion struct for StorageHealthCondition.
+type StorageHealthConditionAssertion struct {
+	Status             Opt[v17.StorageHealthStatusType]
+	Reason             Opt[string]
+	Message            Opt[string]
+	AccessMode         Opt[*v11.PersistentVolumeAccessMode]
+	VolumeMode         Opt[*v11.PersistentVolumeMode]
+	LastTransitionTime TimeAssertion
+}
+
+func (_ StorageHealthConditionAssertion) isAssertable() {}
 
 // TokenRequestAssertion is the assertion struct for TokenRequest.
 type TokenRequestAssertion struct {
@@ -4489,7 +4613,7 @@ type VolumeAttachmentAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       VolumeAttachmentSpecAssertion
-	Status     Opt[v16.VolumeAttachmentStatus]
+	Status     Opt[v17.VolumeAttachmentStatus]
 }
 
 func (_ VolumeAttachmentAssertion) isAssertable() {}
@@ -4575,7 +4699,7 @@ type APIResourceAssertion struct {
 	Group              Opt[string]
 	Version            Opt[string]
 	Kind               Opt[string]
-	Verbs              Opt[v17.Verbs]
+	Verbs              Opt[v18.Verbs]
 	ShortNames         Opt[[]string]
 	Categories         Opt[[]string]
 	StorageVersionHash Opt[string]
@@ -4605,7 +4729,7 @@ func (_ ApplyOptionsAssertion) isAssertable() {}
 // MetaConditionAssertion is the assertion struct for Condition.
 type MetaConditionAssertion struct {
 	Type               Opt[string]
-	Status             Opt[v17.ConditionStatus]
+	Status             Opt[v18.ConditionStatus]
 	ObservedGeneration Opt[int64]
 	LastTransitionTime TimeAssertion
 	Reason             Opt[string]
@@ -4630,7 +4754,7 @@ type DeleteOptionsAssertion struct {
 	GracePeriodSeconds                               Opt[*int64]
 	Preconditions                                    MetaPreconditionsAssertion
 	OrphanDependents                                 Opt[*bool]
-	PropagationPolicy                                Opt[*v17.DeletionPropagation]
+	PropagationPolicy                                Opt[*v18.DeletionPropagation]
 	DryRun                                           Opt[[]string]
 	IgnoreStoreReadErrorWithClusterBreakingPotential Opt[*bool]
 }
@@ -4647,16 +4771,14 @@ func (_ DurationAssertion) isAssertable() {}
 // FieldSelectorRequirementAssertion is the assertion struct for FieldSelectorRequirement.
 type FieldSelectorRequirementAssertion struct {
 	Key      Opt[string]
-	Operator Opt[v17.FieldSelectorOperator]
+	Operator Opt[v18.FieldSelectorOperator]
 	Values   Opt[[]string]
 }
 
 func (_ FieldSelectorRequirementAssertion) isAssertable() {}
 
 // FieldsV1Assertion is the assertion struct for FieldsV1.
-type FieldsV1Assertion struct {
-	Raw Opt[[]byte]
-}
+type FieldsV1Assertion struct{}
 
 func (_ FieldsV1Assertion) isAssertable() {}
 
@@ -4737,7 +4859,7 @@ func (_ LabelSelectorAssertion) isAssertable() {}
 // LabelSelectorRequirementAssertion is the assertion struct for LabelSelectorRequirement.
 type LabelSelectorRequirementAssertion struct {
 	Key      Opt[string]
-	Operator Opt[v17.LabelSelectorOperator]
+	Operator Opt[v18.LabelSelectorOperator]
 	Values   Opt[[]string]
 }
 
@@ -4749,6 +4871,7 @@ type ListMetaAssertion struct {
 	ResourceVersion    Opt[string]
 	Continue           Opt[string]
 	RemainingItemCount Opt[*int64]
+	ShardInfo          ShardInfoAssertion
 }
 
 func (_ ListMetaAssertion) isAssertable() {}
@@ -4761,11 +4884,12 @@ type ListOptionsAssertion struct {
 	Watch                Opt[bool]
 	AllowWatchBookmarks  Opt[bool]
 	ResourceVersion      Opt[string]
-	ResourceVersionMatch Opt[v17.ResourceVersionMatch]
+	ResourceVersionMatch Opt[v18.ResourceVersionMatch]
 	TimeoutSeconds       Opt[*int64]
 	Limit                Opt[int64]
 	Continue             Opt[string]
 	SendInitialEvents    Opt[*bool]
+	ShardSelector        Opt[string]
 }
 
 func (_ ListOptionsAssertion) isAssertable() {}
@@ -4773,7 +4897,7 @@ func (_ ListOptionsAssertion) isAssertable() {}
 // ManagedFieldsEntryAssertion is the assertion struct for ManagedFieldsEntry.
 type ManagedFieldsEntryAssertion struct {
 	Manager     Opt[string]
-	Operation   Opt[v17.ManagedFieldsOperationType]
+	Operation   Opt[v18.ManagedFieldsOperationType]
 	APIVersion  Opt[string]
 	Time        TimeAssertion
 	FieldsType  Opt[string]
@@ -4878,9 +5002,16 @@ type ServerAddressByClientCIDRAssertion struct {
 
 func (_ ServerAddressByClientCIDRAssertion) isAssertable() {}
 
+// ShardInfoAssertion is the assertion struct for ShardInfo.
+type ShardInfoAssertion struct {
+	Selector Opt[string]
+}
+
+func (_ ShardInfoAssertion) isAssertable() {}
+
 // StatusCauseAssertion is the assertion struct for StatusCause.
 type StatusCauseAssertion struct {
-	Type    Opt[v17.CauseType]
+	Type    Opt[v18.CauseType]
 	Message Opt[string]
 	Field   Opt[string]
 }
@@ -4924,7 +5055,7 @@ func (_ TableColumnDefinitionAssertion) isAssertable() {}
 type TableOptionsAssertion struct {
 	TypeMeta      TypeMetaAssertion
 	NoHeaders     Opt[bool]
-	IncludeObject Opt[v17.IncludeObjectPolicy]
+	IncludeObject Opt[v18.IncludeObjectPolicy]
 }
 
 func (_ TableOptionsAssertion) isAssertable() {}
@@ -4940,8 +5071,8 @@ func (_ TableRowAssertion) isAssertable() {}
 
 // TableRowConditionAssertion is the assertion struct for TableRowCondition.
 type TableRowConditionAssertion struct {
-	Type    Opt[v17.RowConditionType]
-	Status  Opt[v17.ConditionStatus]
+	Type    Opt[v18.RowConditionType]
+	Status  Opt[v18.ConditionStatus]
 	Reason  Opt[string]
 	Message Opt[string]
 }
@@ -5023,11 +5154,11 @@ func (_ AllowedRoutesAssertion) isAssertable() {}
 
 // BackendObjectReferenceAssertion is the assertion struct for BackendObjectReference.
 type BackendObjectReferenceAssertion struct {
-	Group     Opt[*v18.Group]
-	Kind      Opt[*v18.Kind]
-	Name      Opt[v18.ObjectName]
-	Namespace Opt[*v18.Namespace]
-	Port      Opt[*v18.PortNumber]
+	Group     Opt[*v19.Group]
+	Kind      Opt[*v19.Kind]
+	Name      Opt[v19.ObjectName]
+	Namespace Opt[*v19.Namespace]
+	Port      Opt[*v19.PortNumber]
 }
 
 func (_ BackendObjectReferenceAssertion) isAssertable() {}
@@ -5045,7 +5176,7 @@ type BackendTLSPolicyAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       BackendTLSPolicySpecAssertion
-	Status     Opt[v18.PolicyStatus]
+	Status     Opt[v19.PolicyStatus]
 }
 
 func (_ BackendTLSPolicyAssertion) isAssertable() {}
@@ -5054,7 +5185,7 @@ func (_ BackendTLSPolicyAssertion) isAssertable() {}
 type BackendTLSPolicySpecAssertion struct {
 	TargetRefs Opt[[]LocalPolicyTargetReferenceWithSectionNameAssertion]
 	Validation BackendTLSPolicyValidationAssertion
-	Options    Opt[map[v18.AnnotationKey]v18.AnnotationValue]
+	Options    Opt[map[v19.AnnotationKey]v19.AnnotationValue]
 }
 
 func (_ BackendTLSPolicySpecAssertion) isAssertable() {}
@@ -5062,8 +5193,8 @@ func (_ BackendTLSPolicySpecAssertion) isAssertable() {}
 // BackendTLSPolicyValidationAssertion is the assertion struct for BackendTLSPolicyValidation.
 type BackendTLSPolicyValidationAssertion struct {
 	CACertificateRefs       Opt[[]ApisLocalObjectReferenceAssertion]
-	WellKnownCACertificates Opt[*v18.WellKnownCACertificatesType]
-	Hostname                Opt[v18.PreciseHostname]
+	WellKnownCACertificates Opt[*v19.WellKnownCACertificatesType]
+	Hostname                Opt[v19.PreciseHostname]
 	SubjectAltNames         Opt[[]SubjectAltNameAssertion]
 }
 
@@ -5072,14 +5203,14 @@ func (_ BackendTLSPolicyValidationAssertion) isAssertable() {}
 // CommonRouteSpecAssertion is the assertion struct for CommonRouteSpec.
 type CommonRouteSpecAssertion struct {
 	ParentRefs         Opt[[]ApisParentReferenceAssertion]
-	UseDefaultGateways Opt[v18.GatewayDefaultScope]
+	UseDefaultGateways Opt[v19.GatewayDefaultScope]
 }
 
 func (_ CommonRouteSpecAssertion) isAssertable() {}
 
 // CookieConfigAssertion is the assertion struct for CookieConfig.
 type CookieConfigAssertion struct {
-	LifetimeType Opt[*v18.CookieLifetimeType]
+	LifetimeType Opt[*v19.CookieLifetimeType]
 }
 
 func (_ CookieConfigAssertion) isAssertable() {}
@@ -5110,7 +5241,7 @@ func (_ FrontendTLSConfigAssertion) isAssertable() {}
 // FrontendTLSValidationAssertion is the assertion struct for FrontendTLSValidation.
 type FrontendTLSValidationAssertion struct {
 	CACertificateRefs Opt[[]ApisObjectReferenceAssertion]
-	Mode              Opt[v18.FrontendValidationModeType]
+	Mode              Opt[v19.FrontendValidationModeType]
 }
 
 func (_ FrontendTLSValidationAssertion) isAssertable() {}
@@ -5132,8 +5263,8 @@ func (_ GRPCBackendRefAssertion) isAssertable() {}
 
 // GRPCHeaderMatchAssertion is the assertion struct for GRPCHeaderMatch.
 type GRPCHeaderMatchAssertion struct {
-	Type  Opt[*v18.GRPCHeaderMatchType]
-	Name  Opt[v18.GRPCHeaderName]
+	Type  Opt[*v19.GRPCHeaderMatchType]
+	Name  Opt[v19.GRPCHeaderName]
 	Value Opt[string]
 }
 
@@ -5141,7 +5272,7 @@ func (_ GRPCHeaderMatchAssertion) isAssertable() {}
 
 // GRPCMethodMatchAssertion is the assertion struct for GRPCMethodMatch.
 type GRPCMethodMatchAssertion struct {
-	Type    Opt[*v18.GRPCMethodMatchType]
+	Type    Opt[*v19.GRPCMethodMatchType]
 	Service Opt[*string]
 	Method  Opt[*string]
 }
@@ -5153,14 +5284,14 @@ type GRPCRouteAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       GRPCRouteSpecAssertion
-	Status     Opt[v18.GRPCRouteStatus]
+	Status     Opt[v19.GRPCRouteStatus]
 }
 
 func (_ GRPCRouteAssertion) isAssertable() {}
 
 // GRPCRouteFilterAssertion is the assertion struct for GRPCRouteFilter.
 type GRPCRouteFilterAssertion struct {
-	Type                   Opt[v18.GRPCRouteFilterType]
+	Type                   Opt[v19.GRPCRouteFilterType]
 	RequestHeaderModifier  HTTPHeaderFilterAssertion
 	ResponseHeaderModifier HTTPHeaderFilterAssertion
 	RequestMirror          HTTPRequestMirrorFilterAssertion
@@ -5179,7 +5310,7 @@ func (_ GRPCRouteMatchAssertion) isAssertable() {}
 
 // GRPCRouteRuleAssertion is the assertion struct for GRPCRouteRule.
 type GRPCRouteRuleAssertion struct {
-	Name               Opt[*v18.SectionName]
+	Name               Opt[*v19.SectionName]
 	Matches            Opt[[]GRPCRouteMatchAssertion]
 	Filters            Opt[[]GRPCRouteFilterAssertion]
 	BackendRefs        Opt[[]GRPCBackendRefAssertion]
@@ -5191,7 +5322,7 @@ func (_ GRPCRouteRuleAssertion) isAssertable() {}
 // GRPCRouteSpecAssertion is the assertion struct for GRPCRouteSpec.
 type GRPCRouteSpecAssertion struct {
 	CommonRouteSpec CommonRouteSpecAssertion
-	Hostnames       Opt[[]v18.Hostname]
+	Hostnames       Opt[[]v19.Hostname]
 	Rules           Opt[[]GRPCRouteRuleAssertion]
 }
 
@@ -5202,7 +5333,7 @@ type GatewayAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       GatewaySpecAssertion
-	Status     Opt[v18.GatewayStatus]
+	Status     Opt[v19.GatewayStatus]
 }
 
 func (_ GatewayAssertion) isAssertable() {}
@@ -5219,14 +5350,14 @@ type GatewayClassAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       GatewayClassSpecAssertion
-	Status     Opt[v18.GatewayClassStatus]
+	Status     Opt[v19.GatewayClassStatus]
 }
 
 func (_ GatewayClassAssertion) isAssertable() {}
 
 // GatewayClassSpecAssertion is the assertion struct for GatewayClassSpec.
 type GatewayClassSpecAssertion struct {
-	ControllerName Opt[v18.GatewayController]
+	ControllerName Opt[v19.GatewayController]
 	ParametersRef  ParametersReferenceAssertion
 	Description    Opt[*string]
 }
@@ -5235,8 +5366,8 @@ func (_ GatewayClassSpecAssertion) isAssertable() {}
 
 // GatewayInfrastructureAssertion is the assertion struct for GatewayInfrastructure.
 type GatewayInfrastructureAssertion struct {
-	Labels        Opt[map[v18.LabelKey]v18.LabelValue]
-	Annotations   Opt[map[v18.AnnotationKey]v18.AnnotationValue]
+	Labels        Opt[map[v19.LabelKey]v19.LabelValue]
+	Annotations   Opt[map[v19.AnnotationKey]v19.AnnotationValue]
 	ParametersRef LocalParametersReferenceAssertion
 }
 
@@ -5244,20 +5375,20 @@ func (_ GatewayInfrastructureAssertion) isAssertable() {}
 
 // GatewaySpecAssertion is the assertion struct for GatewaySpec.
 type GatewaySpecAssertion struct {
-	GatewayClassName Opt[v18.ObjectName]
+	GatewayClassName Opt[v19.ObjectName]
 	Listeners        Opt[[]ListenerAssertion]
 	Addresses        Opt[[]GatewaySpecAddressAssertion]
 	Infrastructure   GatewayInfrastructureAssertion
 	AllowedListeners AllowedListenersAssertion
 	TLS              GatewayTLSConfigAssertion
-	DefaultScope     Opt[v18.GatewayDefaultScope]
+	DefaultScope     Opt[v19.GatewayDefaultScope]
 }
 
 func (_ GatewaySpecAssertion) isAssertable() {}
 
 // GatewaySpecAddressAssertion is the assertion struct for GatewaySpecAddress.
 type GatewaySpecAddressAssertion struct {
-	Type  Opt[*v18.AddressType]
+	Type  Opt[*v19.AddressType]
 	Value Opt[string]
 }
 
@@ -5265,7 +5396,7 @@ func (_ GatewaySpecAddressAssertion) isAssertable() {}
 
 // GatewayStatusAddressAssertion is the assertion struct for GatewayStatusAddress.
 type GatewayStatusAddressAssertion struct {
-	Type  Opt[*v18.AddressType]
+	Type  Opt[*v19.AddressType]
 	Value Opt[string]
 }
 
@@ -5306,11 +5437,11 @@ func (_ HTTPBackendRefAssertion) isAssertable() {}
 
 // HTTPCORSFilterAssertion is the assertion struct for HTTPCORSFilter.
 type HTTPCORSFilterAssertion struct {
-	AllowOrigins     Opt[[]v18.CORSOrigin]
+	AllowOrigins     Opt[[]v19.CORSOrigin]
 	AllowCredentials Opt[*bool]
-	AllowMethods     Opt[[]v18.HTTPMethodWithWildcard]
-	AllowHeaders     Opt[[]v18.HTTPHeaderName]
-	ExposeHeaders    Opt[[]v18.HTTPHeaderName]
+	AllowMethods     Opt[[]v19.HTTPMethodWithWildcard]
+	AllowHeaders     Opt[[]v19.HTTPHeaderName]
+	ExposeHeaders    Opt[[]v19.HTTPHeaderName]
 	MaxAge           Opt[int32]
 }
 
@@ -5318,7 +5449,7 @@ func (_ HTTPCORSFilterAssertion) isAssertable() {}
 
 // HTTPExternalAuthFilterAssertion is the assertion struct for HTTPExternalAuthFilter.
 type HTTPExternalAuthFilterAssertion struct {
-	ExternalAuthProtocol Opt[v18.HTTPRouteExternalAuthProtocol]
+	ExternalAuthProtocol Opt[v19.HTTPRouteExternalAuthProtocol]
 	BackendRef           BackendObjectReferenceAssertion
 	GRPCAuthConfig       GRPCAuthConfigAssertion
 	HTTPAuthConfig       HTTPAuthConfigAssertion
@@ -5329,7 +5460,7 @@ func (_ HTTPExternalAuthFilterAssertion) isAssertable() {}
 
 // ApisHTTPHeaderAssertion is the assertion struct for HTTPHeader.
 type ApisHTTPHeaderAssertion struct {
-	Name  Opt[v18.HTTPHeaderName]
+	Name  Opt[v19.HTTPHeaderName]
 	Value Opt[string]
 }
 
@@ -5346,8 +5477,8 @@ func (_ HTTPHeaderFilterAssertion) isAssertable() {}
 
 // HTTPHeaderMatchAssertion is the assertion struct for HTTPHeaderMatch.
 type HTTPHeaderMatchAssertion struct {
-	Type  Opt[*v18.HeaderMatchType]
-	Name  Opt[v18.HTTPHeaderName]
+	Type  Opt[*v19.HeaderMatchType]
+	Name  Opt[v19.HTTPHeaderName]
 	Value Opt[string]
 }
 
@@ -5355,7 +5486,7 @@ func (_ HTTPHeaderMatchAssertion) isAssertable() {}
 
 // HTTPPathMatchAssertion is the assertion struct for HTTPPathMatch.
 type HTTPPathMatchAssertion struct {
-	Type  Opt[*v18.PathMatchType]
+	Type  Opt[*v19.PathMatchType]
 	Value Opt[*string]
 }
 
@@ -5363,7 +5494,7 @@ func (_ HTTPPathMatchAssertion) isAssertable() {}
 
 // HTTPPathModifierAssertion is the assertion struct for HTTPPathModifier.
 type HTTPPathModifierAssertion struct {
-	Type               Opt[v18.HTTPPathModifierType]
+	Type               Opt[v19.HTTPPathModifierType]
 	ReplaceFullPath    Opt[*string]
 	ReplacePrefixMatch Opt[*string]
 }
@@ -5372,8 +5503,8 @@ func (_ HTTPPathModifierAssertion) isAssertable() {}
 
 // HTTPQueryParamMatchAssertion is the assertion struct for HTTPQueryParamMatch.
 type HTTPQueryParamMatchAssertion struct {
-	Type  Opt[*v18.QueryParamMatchType]
-	Name  Opt[v18.HTTPHeaderName]
+	Type  Opt[*v19.QueryParamMatchType]
+	Name  Opt[v19.HTTPHeaderName]
 	Value Opt[string]
 }
 
@@ -5391,9 +5522,9 @@ func (_ HTTPRequestMirrorFilterAssertion) isAssertable() {}
 // HTTPRequestRedirectFilterAssertion is the assertion struct for HTTPRequestRedirectFilter.
 type HTTPRequestRedirectFilterAssertion struct {
 	Scheme     Opt[*string]
-	Hostname   Opt[*v18.PreciseHostname]
+	Hostname   Opt[*v19.PreciseHostname]
 	Path       HTTPPathModifierAssertion
-	Port       Opt[*v18.PortNumber]
+	Port       Opt[*v19.PortNumber]
 	StatusCode Opt[*int]
 }
 
@@ -5404,14 +5535,14 @@ type HTTPRouteAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       HTTPRouteSpecAssertion
-	Status     Opt[v18.HTTPRouteStatus]
+	Status     Opt[v19.HTTPRouteStatus]
 }
 
 func (_ HTTPRouteAssertion) isAssertable() {}
 
 // HTTPRouteFilterAssertion is the assertion struct for HTTPRouteFilter.
 type HTTPRouteFilterAssertion struct {
-	Type                   Opt[v18.HTTPRouteFilterType]
+	Type                   Opt[v19.HTTPRouteFilterType]
 	RequestHeaderModifier  HTTPHeaderFilterAssertion
 	ResponseHeaderModifier HTTPHeaderFilterAssertion
 	RequestMirror          HTTPRequestMirrorFilterAssertion
@@ -5429,23 +5560,23 @@ type HTTPRouteMatchAssertion struct {
 	Path        HTTPPathMatchAssertion
 	Headers     Opt[[]HTTPHeaderMatchAssertion]
 	QueryParams Opt[[]HTTPQueryParamMatchAssertion]
-	Method      Opt[*v18.HTTPMethod]
+	Method      Opt[*v19.HTTPMethod]
 }
 
 func (_ HTTPRouteMatchAssertion) isAssertable() {}
 
 // HTTPRouteRetryAssertion is the assertion struct for HTTPRouteRetry.
 type HTTPRouteRetryAssertion struct {
-	Codes    Opt[[]v18.HTTPRouteRetryStatusCode]
+	Codes    Opt[[]v19.HTTPRouteRetryStatusCode]
 	Attempts Opt[*int]
-	Backoff  Opt[*v18.Duration]
+	Backoff  Opt[*v19.Duration]
 }
 
 func (_ HTTPRouteRetryAssertion) isAssertable() {}
 
 // HTTPRouteRuleAssertion is the assertion struct for HTTPRouteRule.
 type HTTPRouteRuleAssertion struct {
-	Name               Opt[*v18.SectionName]
+	Name               Opt[*v19.SectionName]
 	Matches            Opt[[]HTTPRouteMatchAssertion]
 	Filters            Opt[[]HTTPRouteFilterAssertion]
 	BackendRefs        Opt[[]HTTPBackendRefAssertion]
@@ -5459,7 +5590,7 @@ func (_ HTTPRouteRuleAssertion) isAssertable() {}
 // HTTPRouteSpecAssertion is the assertion struct for HTTPRouteSpec.
 type HTTPRouteSpecAssertion struct {
 	CommonRouteSpec CommonRouteSpecAssertion
-	Hostnames       Opt[[]v18.Hostname]
+	Hostnames       Opt[[]v19.Hostname]
 	Rules           Opt[[]HTTPRouteRuleAssertion]
 }
 
@@ -5467,15 +5598,15 @@ func (_ HTTPRouteSpecAssertion) isAssertable() {}
 
 // HTTPRouteTimeoutsAssertion is the assertion struct for HTTPRouteTimeouts.
 type HTTPRouteTimeoutsAssertion struct {
-	Request        Opt[*v18.Duration]
-	BackendRequest Opt[*v18.Duration]
+	Request        Opt[*v19.Duration]
+	BackendRequest Opt[*v19.Duration]
 }
 
 func (_ HTTPRouteTimeoutsAssertion) isAssertable() {}
 
 // HTTPURLRewriteFilterAssertion is the assertion struct for HTTPURLRewriteFilter.
 type HTTPURLRewriteFilterAssertion struct {
-	Hostname Opt[*v18.PreciseHostname]
+	Hostname Opt[*v19.PreciseHostname]
 	Path     HTTPPathModifierAssertion
 }
 
@@ -5483,10 +5614,10 @@ func (_ HTTPURLRewriteFilterAssertion) isAssertable() {}
 
 // ListenerAssertion is the assertion struct for Listener.
 type ListenerAssertion struct {
-	Name          Opt[v18.SectionName]
-	Hostname      Opt[*v18.Hostname]
-	Port          Opt[v18.PortNumber]
-	Protocol      Opt[v18.ProtocolType]
+	Name          Opt[v19.SectionName]
+	Hostname      Opt[*v19.Hostname]
+	Port          Opt[v19.PortNumber]
+	Protocol      Opt[v19.ProtocolType]
 	TLS           ListenerTLSConfigAssertion
 	AllowedRoutes AllowedRoutesAssertion
 }
@@ -5495,10 +5626,10 @@ func (_ ListenerAssertion) isAssertable() {}
 
 // ListenerEntryAssertion is the assertion struct for ListenerEntry.
 type ListenerEntryAssertion struct {
-	Name          Opt[v18.SectionName]
-	Hostname      Opt[*v18.Hostname]
-	Port          Opt[v18.PortNumber]
-	Protocol      Opt[v18.ProtocolType]
+	Name          Opt[v19.SectionName]
+	Hostname      Opt[*v19.Hostname]
+	Port          Opt[v19.PortNumber]
+	Protocol      Opt[v19.ProtocolType]
 	TLS           ListenerTLSConfigAssertion
 	AllowedRoutes AllowedRoutesAssertion
 }
@@ -5507,7 +5638,7 @@ func (_ ListenerEntryAssertion) isAssertable() {}
 
 // ListenerNamespacesAssertion is the assertion struct for ListenerNamespaces.
 type ListenerNamespacesAssertion struct {
-	From     Opt[*v18.FromNamespaces]
+	From     Opt[*v19.FromNamespaces]
 	Selector LabelSelectorAssertion
 }
 
@@ -5518,7 +5649,7 @@ type ListenerSetAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       ListenerSetSpecAssertion
-	Status     Opt[v18.ListenerSetStatus]
+	Status     Opt[v19.ListenerSetStatus]
 }
 
 func (_ ListenerSetAssertion) isAssertable() {}
@@ -5533,26 +5664,26 @@ func (_ ListenerSetSpecAssertion) isAssertable() {}
 
 // ListenerTLSConfigAssertion is the assertion struct for ListenerTLSConfig.
 type ListenerTLSConfigAssertion struct {
-	Mode            Opt[*v18.TLSModeType]
+	Mode            Opt[*v19.TLSModeType]
 	CertificateRefs Opt[[]SecretObjectReferenceAssertion]
-	Options         Opt[map[v18.AnnotationKey]v18.AnnotationValue]
+	Options         Opt[map[v19.AnnotationKey]v19.AnnotationValue]
 }
 
 func (_ ListenerTLSConfigAssertion) isAssertable() {}
 
 // ApisLocalObjectReferenceAssertion is the assertion struct for LocalObjectReference.
 type ApisLocalObjectReferenceAssertion struct {
-	Group Opt[v18.Group]
-	Kind  Opt[v18.Kind]
-	Name  Opt[v18.ObjectName]
+	Group Opt[v19.Group]
+	Kind  Opt[v19.Kind]
+	Name  Opt[v19.ObjectName]
 }
 
 func (_ ApisLocalObjectReferenceAssertion) isAssertable() {}
 
 // LocalParametersReferenceAssertion is the assertion struct for LocalParametersReference.
 type LocalParametersReferenceAssertion struct {
-	Group Opt[v18.Group]
-	Kind  Opt[v18.Kind]
+	Group Opt[v19.Group]
+	Kind  Opt[v19.Kind]
 	Name  Opt[string]
 }
 
@@ -5560,9 +5691,9 @@ func (_ LocalParametersReferenceAssertion) isAssertable() {}
 
 // LocalPolicyTargetReferenceAssertion is the assertion struct for LocalPolicyTargetReference.
 type LocalPolicyTargetReferenceAssertion struct {
-	Group Opt[v18.Group]
-	Kind  Opt[v18.Kind]
-	Name  Opt[v18.ObjectName]
+	Group Opt[v19.Group]
+	Kind  Opt[v19.Kind]
+	Name  Opt[v19.ObjectName]
 }
 
 func (_ LocalPolicyTargetReferenceAssertion) isAssertable() {}
@@ -5570,59 +5701,59 @@ func (_ LocalPolicyTargetReferenceAssertion) isAssertable() {}
 // LocalPolicyTargetReferenceWithSectionNameAssertion is the assertion struct for LocalPolicyTargetReferenceWithSectionName.
 type LocalPolicyTargetReferenceWithSectionNameAssertion struct {
 	LocalPolicyTargetReference LocalPolicyTargetReferenceAssertion
-	SectionName                Opt[*v18.SectionName]
+	SectionName                Opt[*v19.SectionName]
 }
 
 func (_ LocalPolicyTargetReferenceWithSectionNameAssertion) isAssertable() {}
 
 // NamespacedPolicyTargetReferenceAssertion is the assertion struct for NamespacedPolicyTargetReference.
 type NamespacedPolicyTargetReferenceAssertion struct {
-	Group     Opt[v18.Group]
-	Kind      Opt[v18.Kind]
-	Name      Opt[v18.ObjectName]
-	Namespace Opt[*v18.Namespace]
+	Group     Opt[v19.Group]
+	Kind      Opt[v19.Kind]
+	Name      Opt[v19.ObjectName]
+	Namespace Opt[*v19.Namespace]
 }
 
 func (_ NamespacedPolicyTargetReferenceAssertion) isAssertable() {}
 
 // ApisObjectReferenceAssertion is the assertion struct for ObjectReference.
 type ApisObjectReferenceAssertion struct {
-	Group     Opt[v18.Group]
-	Kind      Opt[v18.Kind]
-	Name      Opt[v18.ObjectName]
-	Namespace Opt[*v18.Namespace]
+	Group     Opt[v19.Group]
+	Kind      Opt[v19.Kind]
+	Name      Opt[v19.ObjectName]
+	Namespace Opt[*v19.Namespace]
 }
 
 func (_ ApisObjectReferenceAssertion) isAssertable() {}
 
 // ParametersReferenceAssertion is the assertion struct for ParametersReference.
 type ParametersReferenceAssertion struct {
-	Group     Opt[v18.Group]
-	Kind      Opt[v18.Kind]
+	Group     Opt[v19.Group]
+	Kind      Opt[v19.Kind]
 	Name      Opt[string]
-	Namespace Opt[*v18.Namespace]
+	Namespace Opt[*v19.Namespace]
 }
 
 func (_ ParametersReferenceAssertion) isAssertable() {}
 
 // ParentGatewayReferenceAssertion is the assertion struct for ParentGatewayReference.
 type ParentGatewayReferenceAssertion struct {
-	Group     Opt[*v18.Group]
-	Kind      Opt[*v18.Kind]
-	Name      Opt[v18.ObjectName]
-	Namespace Opt[*v18.Namespace]
+	Group     Opt[*v19.Group]
+	Kind      Opt[*v19.Kind]
+	Name      Opt[v19.ObjectName]
+	Namespace Opt[*v19.Namespace]
 }
 
 func (_ ParentGatewayReferenceAssertion) isAssertable() {}
 
 // ApisParentReferenceAssertion is the assertion struct for ParentReference.
 type ApisParentReferenceAssertion struct {
-	Group       Opt[*v18.Group]
-	Kind        Opt[*v18.Kind]
-	Namespace   Opt[*v18.Namespace]
-	Name        Opt[v18.ObjectName]
-	SectionName Opt[*v18.SectionName]
-	Port        Opt[*v18.PortNumber]
+	Group       Opt[*v19.Group]
+	Kind        Opt[*v19.Kind]
+	Namespace   Opt[*v19.Namespace]
+	Name        Opt[v19.ObjectName]
+	SectionName Opt[*v19.SectionName]
+	Port        Opt[*v19.PortNumber]
 }
 
 func (_ ApisParentReferenceAssertion) isAssertable() {}
@@ -5638,9 +5769,9 @@ func (_ ReferenceGrantAssertion) isAssertable() {}
 
 // ReferenceGrantFromAssertion is the assertion struct for ReferenceGrantFrom.
 type ReferenceGrantFromAssertion struct {
-	Group     Opt[v18.Group]
-	Kind      Opt[v18.Kind]
-	Namespace Opt[v18.Namespace]
+	Group     Opt[v19.Group]
+	Kind      Opt[v19.Kind]
+	Namespace Opt[v19.Namespace]
 }
 
 func (_ ReferenceGrantFromAssertion) isAssertable() {}
@@ -5655,24 +5786,24 @@ func (_ ReferenceGrantSpecAssertion) isAssertable() {}
 
 // ReferenceGrantToAssertion is the assertion struct for ReferenceGrantTo.
 type ReferenceGrantToAssertion struct {
-	Group Opt[v18.Group]
-	Kind  Opt[v18.Kind]
-	Name  Opt[*v18.ObjectName]
+	Group Opt[v19.Group]
+	Kind  Opt[v19.Kind]
+	Name  Opt[*v19.ObjectName]
 }
 
 func (_ ReferenceGrantToAssertion) isAssertable() {}
 
 // RouteGroupKindAssertion is the assertion struct for RouteGroupKind.
 type RouteGroupKindAssertion struct {
-	Group Opt[*v18.Group]
-	Kind  Opt[v18.Kind]
+	Group Opt[*v19.Group]
+	Kind  Opt[v19.Kind]
 }
 
 func (_ RouteGroupKindAssertion) isAssertable() {}
 
 // RouteNamespacesAssertion is the assertion struct for RouteNamespaces.
 type RouteNamespacesAssertion struct {
-	From     Opt[*v18.FromNamespaces]
+	From     Opt[*v19.FromNamespaces]
 	Selector LabelSelectorAssertion
 }
 
@@ -5688,10 +5819,10 @@ func (_ ApisSchemeGroupVersionAssertion) isAssertable() {}
 
 // SecretObjectReferenceAssertion is the assertion struct for SecretObjectReference.
 type SecretObjectReferenceAssertion struct {
-	Group     Opt[*v18.Group]
-	Kind      Opt[*v18.Kind]
-	Name      Opt[v18.ObjectName]
-	Namespace Opt[*v18.Namespace]
+	Group     Opt[*v19.Group]
+	Kind      Opt[*v19.Kind]
+	Name      Opt[v19.ObjectName]
+	Namespace Opt[*v19.Namespace]
 }
 
 func (_ SecretObjectReferenceAssertion) isAssertable() {}
@@ -5699,9 +5830,9 @@ func (_ SecretObjectReferenceAssertion) isAssertable() {}
 // SessionPersistenceAssertion is the assertion struct for SessionPersistence.
 type SessionPersistenceAssertion struct {
 	SessionName     Opt[*string]
-	AbsoluteTimeout Opt[*v18.Duration]
-	IdleTimeout     Opt[*v18.Duration]
-	Type            Opt[*v18.SessionPersistenceType]
+	AbsoluteTimeout Opt[*v19.Duration]
+	IdleTimeout     Opt[*v19.Duration]
+	Type            Opt[*v19.SessionPersistenceType]
 	CookieConfig    CookieConfigAssertion
 }
 
@@ -5709,16 +5840,16 @@ func (_ SessionPersistenceAssertion) isAssertable() {}
 
 // SubjectAltNameAssertion is the assertion struct for SubjectAltName.
 type SubjectAltNameAssertion struct {
-	Type     Opt[v18.SubjectAltNameType]
-	Hostname Opt[v18.Hostname]
-	URI      Opt[v18.AbsoluteURI]
+	Type     Opt[v19.SubjectAltNameType]
+	Hostname Opt[v19.Hostname]
+	URI      Opt[v19.AbsoluteURI]
 }
 
 func (_ SubjectAltNameAssertion) isAssertable() {}
 
 // SupportedFeatureAssertion is the assertion struct for SupportedFeature.
 type SupportedFeatureAssertion struct {
-	Name Opt[v18.FeatureName]
+	Name Opt[v19.FeatureName]
 }
 
 func (_ SupportedFeatureAssertion) isAssertable() {}
@@ -5732,7 +5863,7 @@ func (_ ApisTLSConfigAssertion) isAssertable() {}
 
 // TLSPortConfigAssertion is the assertion struct for TLSPortConfig.
 type TLSPortConfigAssertion struct {
-	Port Opt[v18.PortNumber]
+	Port Opt[v19.PortNumber]
 	TLS  ApisTLSConfigAssertion
 }
 
@@ -5743,14 +5874,14 @@ type TLSRouteAssertion struct {
 	TypeMeta   TypeMetaAssertion
 	ObjectMeta ObjectMetaAssertion
 	Spec       TLSRouteSpecAssertion
-	Status     Opt[v18.TLSRouteStatus]
+	Status     Opt[v19.TLSRouteStatus]
 }
 
 func (_ TLSRouteAssertion) isAssertable() {}
 
 // TLSRouteRuleAssertion is the assertion struct for TLSRouteRule.
 type TLSRouteRuleAssertion struct {
-	Name        Opt[*v18.SectionName]
+	Name        Opt[*v19.SectionName]
 	BackendRefs Opt[[]BackendRefAssertion]
 }
 
@@ -5759,7 +5890,7 @@ func (_ TLSRouteRuleAssertion) isAssertable() {}
 // TLSRouteSpecAssertion is the assertion struct for TLSRouteSpec.
 type TLSRouteSpecAssertion struct {
 	CommonRouteSpec CommonRouteSpecAssertion
-	Hostnames       Opt[[]v18.Hostname]
+	Hostnames       Opt[[]v19.Hostname]
 	Rules           Opt[[]TLSRouteRuleAssertion]
 }
 

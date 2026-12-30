@@ -16,16 +16,16 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/crypto/pow"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, params api.CreateFlowParams) (api.CreateFlowRes, error) {
-	audit.BindPublicRequest(ctx, string(params.ProjectID), "", "")
-
 	purpose, err := domain.FlowDefinitionPurposeString(string(req.Purpose))
 	if err != nil {
 		return nil, domain.ErrFlowInvalidPurpose().WithMessage(fmt.Sprintf("unknown purpose %q", req.Purpose))
@@ -39,6 +39,9 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if err != nil {
 		return nil, err
 	}
+	// Bound once the project serves the request: one it refuses, for its
+	// origin or for want of a deployment, is no event of the project.
+	audit.BindPublicRequest(ctx, string(params.ProjectID), "", "")
 
 	// An authorization request already carries the client's registered
 	// redirect URI, so a caller cannot replace it.
@@ -247,30 +250,33 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	// A forwarded host the server cannot vouch for is held to the project's
 	// origins as an Origin is: past a load balancer any caller sends one.
 	originStr := ""
-	var admitted *domain.Project
+	project, err := h.flowProject(ctx, state.ProjectID)
+	if err != nil {
+		return nil, err
+	}
 	if origin, ok := params.Origin.Get(); ok {
 		originStr = origin.String()
 		if originStr != "" {
-			if admitted, err = h.admitOrigin(ctx, state.ProjectID, originStr); err != nil {
+			if err := h.admitOrigin(ctx, project, originStr); err != nil {
 				return nil, err
 			}
 		}
 	} else if host, vouched, ok := claimedOriginFromContext(ctx); ok {
 		if !vouched {
-			if admitted, err = h.admitOrigin(ctx, state.ProjectID, host); err != nil {
+			if err := h.admitOrigin(ctx, project, host); err != nil {
 				return nil, err
 			}
 		}
 		originStr = host
 	}
 	ctx, err = h.withSealedRuntime(ctx, state.ProjectID, state.DeploymentID, state.ReleaseID)
-	if err == nil && admitted != nil {
-		// The project admitOrigin read rides along, so the submit does not
-		// read it again (the project's password hashing method, for one).
-		ctx = withResolvedProject(ctx, admitted)
-	}
 	if err != nil {
 		return nil, err
+	}
+	if project != nil {
+		// The project rides along, so the submit does not read it again (its
+		// password hashing method, for one).
+		ctx = withResolvedProject(ctx, project)
 	}
 
 	submitReq := service.SubmitFlowRequest{
@@ -331,34 +337,48 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	// redirect URI and the Strict flow cookie.
 	// Only the action selects the branch: a provider id on another action
 	// goes through to the engine, which refuses it as an invalid action.
-	if req.Action == domain.FlowActionSSO {
-		if requestOrigin == "" {
-			return nil, domain.ErrRequestInvalid().WithMessage("an sso submission needs a request origin")
-		}
-		rawTarget, ok := req.ReturnTarget.Get()
-		if !ok {
-			return nil, domain.ErrRequestInvalid().WithMessage("return_target is required for action sso")
-		}
+	//
+	// Any other action may carry a return_target as well: the engine sends
+	// the user to the provider they last left for when the action needs their
+	// sign-in there to be recent. The client sends the page it is on with
+	// such an action whether or not the engine will use it, so a target that
+	// fails a check there is dropped, and the action goes on without a trip
+	// to the provider. Only an sso submission is refused.
+	rawTarget, hasTarget := req.ReturnTarget.Get()
+	isSSO := req.Action == domain.FlowActionSSO
+	if isSSO && requestOrigin == "" {
+		return nil, domain.ErrRequestInvalid().WithMessage("an sso submission needs a request origin")
+	}
+	if isSSO && !hasTarget {
+		return nil, domain.ErrRequestInvalid().WithMessage("return_target is required for action sso")
+	}
+	if hasTarget {
 		// Parsed here, not by the generated decoder: a request-URI parse
 		// leaves a fragment in the path, and a hash-routed page needs it
 		// back as a fragment. ParseRedirectTarget is the one place that
 		// decides whether a caller-supplied URL is safe to send a browser to.
 		returnTarget, err := httputil.ParseRedirectTarget(rawTarget)
-		if err != nil {
+		if err != nil && isSSO {
 			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("return_target %q is %v", rawTarget, err))
 		}
 		// The target is a page on the origin that sent this request. The
 		// scheme and host are always set once it parses, so a relative target
 		// never gets this far.
-		if !strings.EqualFold(returnTarget.Scheme+"://"+returnTarget.Host, requestOrigin) {
+		onOrigin := err == nil && strings.EqualFold(returnTarget.Scheme+"://"+returnTarget.Host, requestOrigin)
+		if !onOrigin && isSSO {
 			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("return_target %q is not on the request origin %q", rawTarget, requestOrigin))
 		}
 		// The engine refuses a missing provider or one the step does not
 		// offer, so the URI is never issued for a slug outside the flow.
 		slug, _ := req.SSOProviderID.Get()
-		submitReq.SSOReturn = &domain.FlowSSOReturn{
-			RedirectURI:  requestOrigin + IDPCallbackPath(slug),
-			ReturnTarget: returnTarget.String(),
+		if !isSSO {
+			slug = state.SSOProviderID
+		}
+		if onOrigin && slug != "" {
+			submitReq.SSOReturn = &domain.FlowSSOReturn{
+				RedirectURI:  requestOrigin + IDPCallbackPath(slug),
+				ReturnTarget: returnTarget.String(),
+			}
 		}
 	}
 
@@ -409,6 +429,9 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 	if state.ID != params.FlowID || state.ProjectID != string(params.ProjectID) {
 		return mapFlowGetError(ctx, domain.ErrFlowNotFound())
 	}
+	if _, err := h.flowProject(ctx, state.ProjectID); err != nil {
+		return mapFlowGetError(ctx, err)
+	}
 	ctx, err = h.withSealedRuntime(ctx, state.ProjectID, state.DeploymentID, state.ReleaseID)
 	if err != nil {
 		return mapFlowGetError(ctx, err)
@@ -453,23 +476,32 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 	}, nil
 }
 
-// admitOrigin refuses a request Origin the project does not admit. When the
-// runtime resolver is unwired (unit tests), skip — same soft-skip as
+// flowProject reads the project of a flow. A flow's cookie outlives a deleted
+// project, whose flows are gone with it. When the runtime resolver is unwired
+// (unit tests) it reads none and returns nil, the same soft-skip as
 // resolveRuntime. Production always wires WithRuntimeResolver.
-//
-// It returns the project it read, nil when it read none.
-func (h *Handler) admitOrigin(ctx context.Context, projectID, origin string) (*domain.Project, error) {
+func (h *Handler) flowProject(ctx context.Context, projectID string) (*domain.Project, error) {
 	if h.runtime == nil {
 		return nil, nil
 	}
 	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, domain.ErrFlowNotFound()
+	}
 	if err != nil {
 		return nil, domain.ErrInternal(err)
 	}
-	if _, err = h.runtime.Gate(ctx, project, origin); err != nil {
-		return nil, err
-	}
 	return project, nil
+}
+
+// admitOrigin refuses a request Origin the project does not admit. Without a
+// project, which only unit tests have (see flowProject), it admits any.
+func (h *Handler) admitOrigin(ctx context.Context, project *domain.Project, origin string) error {
+	if project == nil {
+		return nil
+	}
+	_, err := h.runtime.Gate(ctx, project, origin)
+	return err
 }
 
 func (h *Handler) openState(ctx context.Context, raw string) (*flowengine.State, error) {
@@ -548,6 +580,10 @@ func (h *Handler) buildFlowResponse(ctx context.Context, result flowengine.StepR
 	return resp
 }
 
+func powChallengeToAPI(c *pow.PublicChallenge) api.PowChallenge {
+	return api.PowChallenge{Protocol: c.Protocol, ChallengeID: c.ChallengeID, ProfileID: c.ProfileID, Salt: c.Salt, Nonce: c.Nonce, KeyPrefix: c.KeyPrefix, ExpiresAt: c.ExpiresAt}
+}
+
 func toFlowStep(step *flowengine.Step) api.FlowStep {
 	if step == nil {
 		return api.FlowStep{}
@@ -564,7 +600,7 @@ func toFlowStep(step *flowengine.Step) api.FlowStep {
 		out.Gates[domain.SignupGate] = api.RuntimeGate{Kind: api.RuntimeGateKindCaptcha, Provider: domain.SignupGateProvider}
 	}
 	if c := step.SignupChallenge; c != nil {
-		out.Gates[domain.SignupGate] = api.RuntimeGate{Kind: api.RuntimeGateKindCaptcha, Provider: domain.SignupGateProvider, Challenge: api.NewOptPowChallenge(api.PowChallenge{Protocol: c.Protocol, ChallengeID: c.ChallengeID, ProfileID: c.ProfileID, Salt: c.Salt, Nonce: c.Nonce, KeyPrefix: c.KeyPrefix, ExpiresAt: c.ExpiresAt})}
+		out.Gates[domain.SignupGate] = api.RuntimeGate{Kind: api.RuntimeGateKindCaptcha, Provider: domain.SignupGateProvider, Challenge: api.NewOptPowChallenge(powChallengeToAPI(c))}
 	}
 	if len(step.SSOProviders) > 0 {
 		out.SSOProviders = toFlowStepSSOProviders(step.SSOProviders)
@@ -789,7 +825,10 @@ func ssoHintFor(hint string, providers []domain.FlowSSOProvider) string {
 func toFlowStepSSOProviders(providers []domain.FlowSSOProvider) []api.SSOProvider {
 	out := make([]api.SSOProvider, len(providers))
 	for i, p := range providers {
-		out[i] = api.SSOProvider{ID: p.ID, Name: p.Name, Template: p.Template}
+		out[i] = api.SSOProvider{ID: p.ID, Name: p.Name}
+		if p.Template != "" {
+			out[i].Template = api.NewOptString(p.Template)
+		}
 	}
 	return out
 }

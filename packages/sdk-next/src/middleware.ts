@@ -31,6 +31,7 @@ import {
   INTERNAL_HEADERS,
   filterResponseHeaders,
   loginRedirectUrl,
+  matchesProtectedRoutes,
   matchesRoutes,
   proxyRoute,
   proxySessionCookies,
@@ -384,7 +385,7 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  */
 async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<NextResponse> {
   const { protectedRoutes, loginPath, signInOptions, pathname, ...verification } = opts;
-  const isProtected = matchesRoutes(pathname, protectedRoutes);
+  const isProtected = matchesProtectedRoutes(pathname, protectedRoutes);
 
   const authHeader = req.headers.get("authorization");
   const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;

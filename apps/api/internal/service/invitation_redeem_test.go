@@ -16,7 +16,7 @@ import (
 )
 
 func expectUserHome(s *servicemocks.MockAllStatements, userID, projectID string) {
-	s.EXPECT().GetResourceScope(gomock.Any(), userID).Return(&domain.ResourceScope{
+	s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).Return(&domain.ResourceScope{
 		ResourceID:   userID,
 		ResourceKind: domain.ResourceKindUser,
 		ProjectID:    projectID,
@@ -335,7 +335,7 @@ func TestInvitationService_Accept(t *testing.T) {
 			setup: func(s *servicemocks.MockAllStatements, entity *domain.Invitation) {
 				expectClaimedProject(s, invitationProjectID)
 				expectStatusChange(s, entity, domain.InvitationStatusAccepted, accepter)
-				s.EXPECT().GetResourceScope(gomock.Any(), accepter).Return(&domain.ResourceScope{
+				s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, accepter).Return(&domain.ResourceScope{
 					ResourceID:   accepter,
 					ResourceKind: domain.ResourceKindUser,
 					ProjectID:    grantPlatformProjID,
@@ -412,6 +412,31 @@ func TestInvitationService_Accept(t *testing.T) {
 		_, err := svc.Accept(t.Context(), invitationToken, accepter)
 		require.NoError(t, err)
 	})
+}
+
+// A deleted project's invitations stay stored until its purge.
+func TestInvitationService_RedeemInADeletedProject(t *testing.T) {
+	t.Parallel()
+	for name, redeem := range map[string]func(*service.InvitationService, context.Context) error{
+		"accept": func(svc *service.InvitationService, ctx context.Context) error {
+			_, err := svc.Accept(ctx, invitationToken, "user_colleague")
+			return err
+		},
+		"reject": func(svc *service.InvitationService, ctx context.Context) error {
+			_, err := svc.Reject(ctx, invitationToken, "user_colleague")
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			svc, s, _, events := newMockedInvitationService(t, grantPlatformProjID)
+			expectActiveUserPrincipal(s, "user_colleague")
+			expectInvitationByToken(s, pendingInvitation(new("user_admin")))
+			s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(database.NewNoRowFoundError(nil))
+			require.ErrorIs(t, redeem(svc, t.Context()), domain.ErrInvitationNotFound())
+			assert.Empty(t, *events)
+		})
+	}
 }
 
 func TestInvitationService_Reject(t *testing.T) {

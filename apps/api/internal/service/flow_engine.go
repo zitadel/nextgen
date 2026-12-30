@@ -33,6 +33,8 @@ type FlowEngineDeps struct {
 	Hashers        ProjectHasherResolver
 	Passwords      *PasswordPolicy
 	Protection     SignupProtection
+	// SignUps says whether a provider identity without an account may get one.
+	SignUps *UserCreatePolicy
 	// HTTPClient makes the IdP calls of an SSO redirect.
 	HTTPClient *http.Client
 	// Root is the deployment's root account, which no flow enrolls a
@@ -64,7 +66,7 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 			deps.Protection),
 		AuthAttempts:  flowAttempts,
 		SSOProviders:  NewFlowSSOProviderResolver(deps.IDPConnections),
-		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords),
+		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords, deps.SignUps),
 		SSORedirects:  NewFlowSSORedirectIssuer(deps.IDPConnections, deps.AuthAttempts, deps.Keys, deps.Variables, deps.HTTPClient),
 		Passwords:     deps.Passwords,
 		AuthRequests:  authRequests,
