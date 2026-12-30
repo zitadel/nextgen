@@ -111,6 +111,30 @@ func TestCellsURLMapMatchesTheCommittedFile(t *testing.T) {
 	}
 }
 
+// The Vercel trial has a cell list of its own, and rewrites made from its map.
+func TestVercelTrialURLMapMatchesItsCells(t *testing.T) {
+	dir := filepath.Join(cellsDir(), "..", "cloud", "cells-vercel")
+	data, err := os.ReadFile(filepath.Join(dir, "cells.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cells, err := parseCellsConfig(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := marshalCellsURLMap(cellsURLMap(t, cells))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile(filepath.Join(dir, "urlmap.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("%s is out of date with its cells.json: run go run ./cmd/cloud-router cells-urlmap ../../deploy/cloud/cells-vercel/cells.json", dir)
+	}
+}
+
 func TestCellsURLMapSendsEachPathWhereTheRulesSay(t *testing.T) {
 	m := cellsURLMap(t, withAP1(t))
 	const us, eu, ap, xx = "proj_us1_01JABC", "proj_eu1_01JABC", "proj_ap1_01JABC", "proj_xx1_01JABC"

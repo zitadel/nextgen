@@ -1,0 +1,12 @@
+{
+  "platform": {
+    "service": "platform",
+    "builtin_cell": "eu1",
+    "jurisdiction": "eu",
+    "region": "fra1"
+  },
+  "cells": [
+    { "id": "us1", "jurisdiction": "us", "region": "cle1" },
+    { "id": "jp1", "jurisdiction": "jp", "region": "hnd1" }
+  ]
+}

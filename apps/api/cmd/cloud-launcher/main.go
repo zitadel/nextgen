@@ -69,6 +69,10 @@
 // a purge that finds nothing left deletes nothing. A daemon gets no traffic:
 // the server listens on loopback, for the liveness probe alone.
 //
+// `launcher cell <id>` before any of these runs them for one cell of a project
+// that serves several (ADR 104), from the variables that carry its name
+// (enterCell).
+//
 // `launcher drop-preview` removes preview databases from the preview cluster:
 // a closed pull request's branch's, or every one no deployment stamped for a
 // while (.github/workflows/preview-cleanup.yml).
@@ -101,6 +105,7 @@ import (
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
 	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/crypto"
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
 
@@ -142,6 +147,17 @@ func main() {
 	// Vercel hands an image build none of its own Git variables, so the image's
 	// binary has no commit stamped in; the running container has them.
 	build.StampCommit(os.Getenv("VERCEL_GIT_COMMIT_SHA"))
+	if len(os.Args) > 1 && os.Args[1] == "cell" {
+		if len(os.Args) < 3 {
+			fmt.Fprintln(os.Stderr, "launcher: usage: launcher cell <id> [migrate|seed|daemon]")
+			os.Exit(64)
+		}
+		if err := enterCell(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, "launcher:", err)
+			os.Exit(64)
+		}
+		os.Args = append(os.Args[:1:1], os.Args[3:]...)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		if err := runMigrate(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "launcher:", err)
@@ -237,6 +253,10 @@ func runSeed() error {
 	env := deploymentEnv()
 	if !deployed(env) {
 		fmt.Fprintln(os.Stderr, "launcher: not a deployment, nothing to seed here: a local run seeds its database when it starts")
+		return nil
+	}
+	if isCell() {
+		fmt.Fprintln(os.Stderr, "launcher: a cell holds no platform project, nothing to seed")
 		return nil
 	}
 	lockDSN, _, err := deploymentDatabase(env)
@@ -535,6 +555,49 @@ func deploymentEnv() string {
 	return os.Getenv("VERCEL_ENV")
 }
 
+// cellVarPrefix starts the variables of one cell in a project that runs
+// several: CELL_US1_CLOUD_DATABASE_URL is us1's CLOUD_DATABASE_URL.
+const cellVarPrefix = "CELL_"
+
+// enterCell makes the process the server of one cell of a Vercel project that
+// runs several (deploy/cloud/cells-vercel), whose services all receive every
+// variable of the project. It gives the cell's own variables their usual
+// names and removes every other cell's, so the server holds only its own
+// database login and master key.
+func enterCell(id string) error {
+	if !domain.ValidCellID(id) {
+		return fmt.Errorf("%q is not a cell id", id)
+	}
+	own := cellVarPrefix + strings.ToUpper(id) + "_"
+	found := false
+	for _, entry := range os.Environ() {
+		key, value, _ := strings.Cut(entry, "=")
+		if !strings.HasPrefix(key, cellVarPrefix) {
+			continue
+		}
+		if err := os.Unsetenv(key); err != nil {
+			return err
+		}
+		if name, ok := strings.CutPrefix(key, own); ok && name != "" {
+			found = true
+			if err := os.Setenv(name, value); err != nil {
+				return err
+			}
+		}
+	}
+	if !found {
+		return fmt.Errorf("no variable of the cell %s is set (%s…)", id, own)
+	}
+	return os.Setenv("NEXTGEN_CELL_ID", id)
+}
+
+// isCell reports whether the server is a remote cell (ADR 104 §1): it serves
+// its projects from its own database and asks the platform about the
+// platform's people. It holds no platform project, so nothing seeds it.
+func isCell() bool {
+	return os.Getenv("NEXTGEN_ROLE") == string(server.RoleCell)
+}
+
 // offVercel reports whether the launcher runs in a long-lived container off
 // Vercel (NEXTGEN_ENV is set) rather than on Vercel or in a local run.
 func offVercel() bool {
@@ -616,6 +679,11 @@ func prepareMigration(extra []string) ([]string, error) {
 		if err := os.Setenv("NEXTGEN_DATABASE_POSTGRES", dsn); err != nil {
 			return nil, err
 		}
+	}
+	// Every role has the same schema. The server checks a role's settings even
+	// to migrate, and a cell's platform URL exists only where it serves.
+	if err := os.Unsetenv("NEXTGEN_ROLE"); err != nil {
+		return nil, err
 	}
 	if err := setDefault("NEXTGEN_SERVER_DATA_DIR", defaultDataDir); err != nil {
 		return nil, err
@@ -847,7 +915,7 @@ func render(daemon bool) (*rendered, error) {
 	if offVercel() {
 		logFormat = "gcp"
 	}
-	for key, value := range map[string]string{
+	defaults := map[string]string{
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": logFormat,
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
@@ -868,7 +936,13 @@ func render(daemon bool) (*rendered, error) {
 		// ticked. The Console revokes a consent, so turning the skip on is a
 		// choice about how often people are asked.
 		"NEXTGEN_OAUTH_CONSENT_SKIP": "false",
-	} {
+	}
+	if isCell() {
+		// The server refuses a cell that names them: the platform has both.
+		delete(defaults, "NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT")
+		delete(defaults, "NEXTGEN_PLATFORM_ROOT_USER_ID")
+	}
+	for key, value := range defaults {
 		if err := setDefault(key, value); err != nil {
 			return nil, err
 		}
