@@ -16,6 +16,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("the mocks", () => {
+  it.each([
+    { NEXTGEN_ENV: "", VERCEL_ENV: "", mocks: true },
+    { NEXTGEN_ENV: "", VERCEL_ENV: "preview", mocks: true },
+    { NEXTGEN_ENV: "", VERCEL_ENV: "production", mocks: false },
+    // In a container, off Vercel.
+    { NEXTGEN_ENV: "preview", VERCEL_ENV: "", mocks: true },
+    { NEXTGEN_ENV: "staging", VERCEL_ENV: "", mocks: false },
+    { NEXTGEN_ENV: "production", VERCEL_ENV: "", mocks: false },
+  ])(
+    "answer with NEXTGEN_ENV '$NEXTGEN_ENV' and VERCEL_ENV '$VERCEL_ENV': $mocks",
+    async ({ mocks, ...env }) => {
+      for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+      vi.resetModules();
+      const { NotLiveError, currentSystems } = await import("./systems");
+      if (mocks) expect(currentSystems()).toBeDefined();
+      else expect(currentSystems).toThrow(NotLiveError);
+    },
+  );
+});
+
 describe("production, until the live adapters land", () => {
   it("runs onboarding's writes on the recorders, which send nothing anywhere", async () => {
     const fetch = vi.fn();

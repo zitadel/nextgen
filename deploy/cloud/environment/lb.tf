@@ -36,14 +36,19 @@ locals {
   #   /console/assets/      console (Vite)
   asset_prefixes = ["/_next/static/", "/docs/_next/static/", "/console/assets/"]
 
-  response_headers = [
-    # Whether the CDN served the response (hit, miss, revalidated, stale,
-    # uncacheable) and from which cache.
-    "X-Cache-Status: {cdn_cache_status}",
-    "X-Cache-Id: {cdn_cache_id}",
-    # Browsers keep to HTTPS for two years, as Vercel tells them.
-    "Strict-Transport-Security: max-age=63072000",
-  ]
+  response_headers = concat(
+    [
+      # Whether the CDN served the response (hit, miss, revalidated, stale,
+      # uncacheable) and from which cache.
+      "X-Cache-Status: {cdn_cache_status}",
+      "X-Cache-Id: {cdn_cache_id}",
+      # Browsers keep to HTTPS for two years, as Vercel tells them.
+      "Strict-Transport-Security: max-age=63072000",
+    ],
+    # Every environment runs the same images, whose robots.txt lets crawlers
+    # in. This keeps what they find on staging out of search results.
+    var.env == "production" ? [] : ["X-Robots-Tag: noindex"],
+  )
 }
 
 resource "google_compute_global_address" "lb" {

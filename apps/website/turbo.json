@@ -25,6 +25,7 @@
     "build": {
       "passThroughEnv": ["CLOUD_DEPLOYMENT_ID"],
       "env": [
+        "NEXTGEN_ENV",
         "NEXT_OUTPUT",
         "NODE_ENV",
         "VERCEL_DEPLOYMENT_ID",

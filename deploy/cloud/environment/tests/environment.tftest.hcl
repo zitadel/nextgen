@@ -48,6 +48,11 @@ run "staging" {
     condition     = google_certificate_manager_dns_authorization.own["staging-projects"].domain == "projects.staging.zitadel.io"
     error_message = "A wildcard is proven by the domain it stands under."
   }
+
+  assert {
+    condition     = alltrue([for service in google_compute_backend_service.service : contains(service.custom_response_headers, "X-Robots-Tag: noindex")])
+    error_message = "Staging stays out of search results."
+  }
 }
 
 run "production" {
@@ -68,5 +73,10 @@ run "production" {
   assert {
     condition     = keys(output.dns_records) == ["preview.zitadel.com"]
     error_message = "The output names the records of each hostname."
+  }
+
+  assert {
+    condition     = !anytrue([for service in google_compute_backend_service.service : contains(service.custom_response_headers, "X-Robots-Tag: noindex")])
+    error_message = "Search engines may index production."
   }
 }

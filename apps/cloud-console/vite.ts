@@ -27,7 +27,7 @@ export default function cloudConsole(): Plugin {
           // restored from the cache, which is why this folder's files need not
           // be inputs of the console's build.
           "import.meta.env.CONSOLE_VERSION": JSON.stringify(env.VERCEL_GIT_COMMIT_SHA ?? ""),
-          "import.meta.env.CLOUD_STAGE": JSON.stringify(env.VERCEL_ENV ?? ""),
+          "import.meta.env.CLOUD_STAGE": JSON.stringify(env.NEXTGEN_ENV || env.VERCEL_ENV || ""),
         },
         server:
           command === "serve" && !isPreview

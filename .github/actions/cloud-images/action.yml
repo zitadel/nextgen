@@ -22,6 +22,14 @@ inputs:
   branch:
     description: The branch the launcher is built for, which picks its database.
     required: true
+  environment:
+    # Not `preview`: that starts BotID in the console, which only a Vercel
+    # deployment answers (apps/cloud-console/src/index.ts).
+    description: >-
+      `production` for the images production runs: its robots.txt lets
+      crawlers in, and its console leaves out what waits for its functions.
+      A preview leaves it out.
+    default: ""
 
 runs:
   using: composite
@@ -56,6 +64,7 @@ runs:
         CONSOLE_BASE_PATH: /console/
         CONSOLE_ADDON: ../cloud-console
         NEXT_OUTPUT: standalone
+        NEXTGEN_ENV: ${{ inputs.environment }}
         # Next.js's deploymentId (version skew), see apps/website/next.config.ts.
         CLOUD_DEPLOYMENT_ID: ${{ inputs.commit }}
       run: >-

@@ -21,6 +21,10 @@ one global load balancer, and one database.
 - **Assets.** A bucket keeps every build's hashed assets (`_next/static`,
   `docs/_next/static`, `console/assets`), and the load balancer serves those
   paths from it, so an open tab of an older deploy still finds its chunks.
+- **Builds.** Both run the same images, built for production
+  (`NEXTGEN_ENV=production`): what waits for its functions is left out of the
+  console, and billing and support answer `cloud.not_live` instead of from
+  mocks. The load balancer tells search engines to leave staging out.
 - **Telemetry.** No collector runs: the server and the Next.js apps send their
   traces and metrics to Google themselves, and logs go to Cloud Logging
   through stdout.

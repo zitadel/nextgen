@@ -17,9 +17,11 @@ interface ImportMetaEnv {
    */
   readonly CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE: string;
   /**
-   * Vercel's `VERCEL_ENV` the build ran in (`production`, `preview`,
-   * `development`), empty outside Vercel; production leaves out the screens
-   * whose functions are still mocks (src/index.ts).
+   * The environment the build is for: Vercel's `VERCEL_ENV` (`production`,
+   * `preview`, `development`), `production` in the images Google's production
+   * runs (`NEXTGEN_ENV`, .github/actions/cloud-images), empty elsewhere.
+   * Production leaves out the screens whose functions are still mocks
+   * (src/index.ts).
    */
   readonly CLOUD_STAGE: string;
 }

@@ -13,13 +13,24 @@ let systems: Systems | undefined;
 let onboarding: Onboarding | undefined;
 
 /**
+ * Whether production's rules hold here. Off Vercel, in a container, NEXTGEN_ENV
+ * names the deployment, and any value but `preview` means production, as in
+ * the launcher (`deploymentEnv`, apps/api/cmd/cloud-launcher): a typo must
+ * not turn the mocks on.
+ */
+function inProduction(): boolean {
+  const { NEXTGEN_ENV, VERCEL_ENV } = process.env;
+  return NEXTGEN_ENV ? NEXTGEN_ENV !== "preview" : VERCEL_ENV === "production";
+}
+
+/**
  * The systems this deployment talks to (root ADR 084 §2). Only the mocks
  * exist yet; the live adapters replace them system by system. Production
  * refuses to answer from them, since billing no one and dropping tickets
  * would look like it worked.
  */
 export function currentSystems(): Systems {
-  if (process.env.VERCEL_ENV === "production") throw new NotLiveError();
+  if (inProduction()) throw new NotLiveError();
   systems ??= mockSystems();
   return systems;
 }
@@ -38,7 +49,7 @@ export interface Onboarding {
  * production only.
  */
 export function onboardingSystems(): Onboarding {
-  if (process.env.VERCEL_ENV !== "production") return currentSystems();
+  if (!inProduction()) return currentSystems();
   onboarding ??= mockSystems();
   return onboarding;
 }
@@ -51,7 +62,7 @@ export function onboardingSystems(): Onboarding {
  * `cloud.not_live`.
  */
 export function rpcSystems(zitadel: Directory): Systems {
-  if (process.env.VERCEL_ENV === "production") {
+  if (inProduction()) {
     return { zitadel, stripe: notLive<Billing>(), hubspot: notLive<Crm>() };
   }
   return { ...currentSystems(), zitadel };
