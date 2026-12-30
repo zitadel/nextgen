@@ -65,10 +65,6 @@ func ErrDeploymentNotFound() Error {
 	return newError(PrefixDeployment.ErrorCodePrefix("not_found"), "deployment: not found", nil, nil)
 }
 
-func ErrDeploymentPermissionDenied() Error {
-	return newError(PrefixDeployment.ErrorCodePrefix("permission_denied"), "deployment: requires an operator-grade token bound to the project (project.write or a deployment.* scope)", nil, nil)
-}
-
 // DeploymentConflictDetails carries the newest deployment to the origins, nil
 // when nothing was deployed there.
 type DeploymentConflictDetails struct {

@@ -160,28 +160,6 @@ func TestPlatformConfigResolvedProjectID(t *testing.T) {
 	})
 }
 
-func TestPlatformConfigProvisioningProjectID(t *testing.T) {
-	t.Parallel()
-	t.Run("bootstrap opts into platform provisioning", func(t *testing.T) {
-		t.Parallel()
-		assert.Equal(t, "proj_platform", PlatformConfig{BootstrapProject: true}.ProvisioningProjectID())
-	})
-
-	// The doctrine under test: platform.project_id alone keeps a platform
-	// project that predates seeding as it was (#527); it does not opt the
-	// deployment into provisioning, so registrations mint no personal teams
-	// (#605, #736).
-	t.Run("platform.project_id alone does NOT opt in", func(t *testing.T) {
-		t.Parallel()
-		assert.Empty(t, PlatformConfig{ProjectID: "proj_platform"}.ProvisioningProjectID())
-	})
-
-	t.Run("no bootstrap and no pin is empty", func(t *testing.T) {
-		t.Parallel()
-		assert.Empty(t, PlatformConfig{}.ProvisioningProjectID())
-	})
-}
-
 // A console path at or under the IdP callback's routes would overlap the
 // callback pattern, which ServeMux answers with a panic at boot.
 func TestServerConfigValidate(t *testing.T) {

@@ -21,6 +21,7 @@ const admin: LocalAdmin = {
 const signIns: number[] = [];
 const initAuths: (string | null)[] = [];
 const completes: { cookie: string | null; csrf: string | null; body: unknown }[] = [];
+const teams: unknown[] = [];
 
 /** Enough of the sign-in path to mint the admin's session cookie. */
 const sessionHandlers = [
@@ -62,6 +63,14 @@ it.beforeEach(({ server }) => {
         ? HttpResponse.json({ csrf_token: "csrf_admin" })
         : HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 }),
     ),
+    http.get(`${SERVER}/api/v1/platform/users/me/teams`, () => HttpResponse.json({ teams: [] })),
+    http.get(`${SERVER}/api/v1/platform/users/me`, () =>
+      HttpResponse.json({ id: "user_localadmin", identifier: "admin@zitadel.localhost" }),
+    ),
+    http.post(`${SERVER}/api/v1/platform/teams`, async ({ request }) => {
+      teams.push({ csrf: request.headers.get("x-zitadel-csrf"), body: await request.json() });
+      return HttpResponse.json({ id: "team_localadmin", name: "Local" }, { status: 201 });
+    }),
     http.post(`${SERVER}/api/v1/projects/${PROJECT}/claim/complete`, async ({ request }) => {
       completes.push({
         cookie: request.headers.get("cookie"),
@@ -80,6 +89,7 @@ afterEach(() => {
   signIns.length = 0;
   initAuths.length = 0;
   completes.length = 0;
+  teams.length = 0;
 });
 
 const claim = () => {
@@ -112,7 +122,17 @@ describe("claiming a project as the local admin", () => {
     expect(completes[0]?.cookie).toContain("zitadel_session=admin_session");
     // A cookie-authenticated write carries the session's CSRF token (ADR 053 §5).
     expect(completes[0]?.csrf).toBe("csrf_admin");
-    expect(completes[0]?.body).toEqual({ challenge_id: "claim_ch_1" });
+    expect(completes[0]?.body).toEqual({
+      challenge_id: "claim_ch_1",
+      team_id: "team_localadmin",
+    });
+    // The admin had no team, so they got one first.
+    expect(teams).toEqual([
+      {
+        csrf: "csrf_admin",
+        body: { name: "admin@zitadel.localhost's team" },
+      },
+    ]);
   });
 
   it("fails when claim/init opens no challenge", async ({ server }) => {

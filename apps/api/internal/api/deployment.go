@@ -306,8 +306,6 @@ func deploymentErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrDeploymentInvalid().Code, domain.ErrDeploymentVariablesMissing(domain.DeploymentOriginKindPrimary, nil).Code,
 		domain.ErrDeploymentVariablesNotSecret(domain.DeploymentOriginKindPrimary, nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrDeploymentPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	default:
 		return internalErrorResponse(err)
 	}

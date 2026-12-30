@@ -434,12 +434,6 @@ func ErrApplicationIdempotencyKeyReused() Error {
 	return newError(PrefixApplication.ErrorCodePrefix("idempotency_key_reused"), "application: the Idempotency-Key was sent before with another body", nil, nil)
 }
 
-// ErrApplicationPermissionDenied rejects a caller whose project role does not
-// allow the operation, such as a viewer revising an application.
-func ErrApplicationPermissionDenied() Error {
-	return newError(PrefixApplication.ErrorCodePrefix("permission_denied"), "application: the caller's project role does not allow this operation", nil, nil)
-}
-
 // ErrApplicationRevisionConflict reports a revision created at the same
 // instant as another revision of the same application, so neither is newest.
 func ErrApplicationRevisionConflict() Error {

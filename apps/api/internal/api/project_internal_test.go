@@ -23,19 +23,19 @@ type stubProjectService struct {
 	created *domain.Project
 	// owned records what CreateOwned was asked for: the platform project and
 	// the person. Nil, CreateOwned is not expected.
-	owned *[2]string
+	owned *[3]string
 }
 
 func (s stubProjectService) Create(context.Context, string, []domain.Origin, bool, *string) (*domain.Project, error) {
 	return s.created, nil
 }
-func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, userID string, _ *string) (*domain.Project, error) {
+func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, teamID, userID string, _ *string) (*domain.Project, error) {
 	if s.owned == nil {
 		return nil, domain.ErrInternal(nil).WithMessage("CreateOwned was not expected")
 	}
-	*s.owned = [2]string{platformProjectID, userID}
+	*s.owned = [3]string{platformProjectID, teamID, userID}
 	owned := *s.created
-	owned.OwningTeamID = "team_personal"
+	owned.OwningTeamID = teamID
 	return &owned, nil
 }
 func (s stubProjectService) CreateWithID(context.Context, string, string, []domain.Origin, bool) (*domain.Project, error) {
@@ -79,7 +79,6 @@ func TestProjectErrorResponse(t *testing.T) {
 		want int
 	}{
 		{"not_found", domain.ErrProjectNotFound(), http.StatusNotFound},
-		{"permission_denied", domain.ErrProjectPermissionDenied(), http.StatusForbidden},
 		{"name_invalid", domain.ErrProjectNameInvalid(), http.StatusBadRequest},
 		{"missing_id", domain.ErrProjectMissingID(), http.StatusBadRequest},
 		{"already_claimed", domain.ErrProjectAlreadyClaimed(), http.StatusConflict},
@@ -128,16 +127,16 @@ func TestCreateProject_StampsActorSlot(t *testing.T) {
 	assert.False(t, got.TeamID.IsSet(), "a project created without a credential has no owning team")
 }
 
-// A person's token creates the project under their personal team in the
-// platform project (ADR 094 §5): the handler asks for an owned project for
-// the token's principal and answers the team that owns it.
-func TestCreateProject_APersonsTokenOwnsIt(t *testing.T) {
+// A person creates the project for the team they name (ADR 094 §5): the
+// handler asks for an owned project for the credential's principal and answers
+// the team that owns it.
+func TestCreateProject_APersonNamesItsTeam(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	tokens := servicemocks.NewMockTokenService(ctrl)
 	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("jwe_proj", nil)
 	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("jwe_prev", nil)
 
-	var owned [2]string
+	var owned [3]string
 	h := Handler{
 		projectService: stubProjectService{
 			created: &domain.Project{ID: "proj_new", Name: "Acme", CreatedAt: time.Now().UTC()},
@@ -154,12 +153,12 @@ func TestCreateProject_APersonsTokenOwnsIt(t *testing.T) {
 		Limited:       true,
 	})
 
-	res, err := h.CreateProject(ctx, &api.CreateProjectRequest{Name: "Acme"})
+	res, err := h.CreateProject(ctx, &api.CreateProjectRequest{Name: "Acme", TeamID: api.NewOptTeamID("team_acme")})
 	require.NoError(t, err)
 	got, ok := res.(*api.CreateProjectResponse)
 	require.True(t, ok)
-	assert.Equal(t, [2]string{"proj_platform", "user_dev"}, owned)
-	assert.Equal(t, api.NewOptTeamID("team_personal"), got.TeamID)
+	assert.Equal(t, [3]string{"proj_platform", "team_acme", "user_dev"}, owned)
+	assert.Equal(t, api.NewOptTeamID("team_acme"), got.TeamID)
 	assert.Equal(t, "jwe_proj", got.ProjectSecret)
 }
 

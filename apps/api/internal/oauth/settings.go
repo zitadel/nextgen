@@ -19,7 +19,8 @@ type runtimeResolver interface {
 // to it: the newest deployment to the issuer's origin for a customer project
 // (ADR 085), the newest primary deployment for the platform project. The
 // release's `oauth` pin names the revision; no deployment, a revoked release
-// or no pin means the authorization server is off there.
+// or no pin means the authorization server is off there. The platform project
+// needs no pin.
 type ReleaseSettings struct {
 	runtime  runtimeResolver
 	settings service.OAuthSettingsReader
@@ -63,6 +64,17 @@ func (s *ReleaseSettings) Primary(ctx context.Context, projectID string) (Settin
 
 // settingsOf reads the OAuth settings the release of resolution pins.
 func (s *ReleaseSettings) settingsOf(ctx context.Context, projectID string, resolution *service.RuntimeResolution) (Settings, error) {
+	enabled := Settings{
+		Enabled:      true,
+		DeploymentID: resolution.Deployment.ID,
+		ReleaseID:    resolution.Release.ID,
+		Resolution:   resolution,
+	}
+	// The platform's issuer is the server's own oauth.enabled, without which
+	// nothing asks here.
+	if projectID == domain.PlatformProjectID {
+		return enabled, nil
+	}
 	settings, err := service.ResolveOAuthSettings(ctx, s.settings, projectID, resolution.Release.Pins(domain.ReleasePointerKindOauth))
 	if err != nil {
 		return Settings{}, err
@@ -70,12 +82,8 @@ func (s *ReleaseSettings) settingsOf(ctx context.Context, projectID string, reso
 	if settings == nil {
 		return Settings{}, nil
 	}
-	return Settings{
-		Enabled:      settings.Enabled,
-		DeploymentID: resolution.Deployment.ID,
-		ReleaseID:    resolution.Release.ID,
-		Resolution:   resolution,
-	}, nil
+	enabled.Enabled = settings.Enabled
+	return enabled, nil
 }
 
 // deployedToIssuer reports whether resolution is a primary deployment made

@@ -72,15 +72,10 @@ func (h *Harness) createUserInTeam(t testing.TB, projectID string, owned bool) (
 	}
 
 	if onPlatform && !owned {
-		// A person of the platform project as sign-in leaves them: their
-		// personal team, made by the product's own ensure, which names them
-		// its owner and admin.
+		// A person of the platform project as Console's sign-up leaves them:
+		// the admin of a team of their own.
 		require.NoError(t, h.EnsureUserFixture(t).Create(t.Context(), user))
-		require.NoError(t, service.NewPersonalTeamService(h.EnsureServiceDB(t), projectID).
-			EnsurePersonalTeam(t.Context(), projectID, userID))
-		membership, err := h.EnsureServiceDB(t).Statements().GetPersonalTeamMembership(t.Context(), projectID, userID)
-		require.NoError(t, err)
-		return userID, membership.TeamID
+		return userID, h.CreateTeamOf(t, projectID, userID).ID
 	}
 
 	team, err := h.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -218,14 +213,16 @@ func CreateSessionUsingPassword(t testing.TB,
 	return session, nil
 }
 
-// CreatePersonalTeam gives userID, who must exist, the personal team sign-in
-// makes for them in projectID through the product's own ensure: the team
-// names them its owner, and they are its active member and admin.
-func (h *Harness) CreatePersonalTeam(t testing.TB, projectID, userID string) *domain.Team {
+// CreateTeamOf gives userID, who must exist, a team of their own in projectID
+// as createTeam does for a person of the platform: they are its first member
+// and its admin.
+func (h *Harness) CreateTeamOf(t testing.TB, projectID, userID string) *domain.Team {
 	t.Helper()
-	require.NoError(t, service.NewPersonalTeamService(h.EnsureServiceDB(t), projectID).
-		EnsurePersonalTeam(t.Context(), projectID, userID))
-	team, err := h.EnsureServiceDB(t).Statements().GetPersonalTeamForUser(t.Context(), projectID, userID)
+	team, err := h.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
+		ProjectID:  projectID,
+		Name:       TeamName(),
+		FirstAdmin: userID,
+	})
 	require.NoError(t, err)
 	return team
 }

@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,10 +27,9 @@ func TestPlatformProjectSignsInFromTheConsole(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), domain.PlatformProjectID)
 	})
-	builtAt := time.Now()
 	deploy := func() error {
-		return platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL, builtAt,
-			helpers.ConsoleOrigin, platformbootstrap.OAuth{}, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t))
+		return platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL,
+			helpers.ConsoleOrigin, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t))
 	}
 	served := func() []domain.OriginDeployment {
 		t.Helper()

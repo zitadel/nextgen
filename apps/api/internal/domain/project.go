@@ -38,16 +38,18 @@ func ErrProjectNameInvalid() Error {
 	return newError(PrefixProject.ErrorCodePrefix("name_invalid"), "The project name is invalid. Expected a non-empty string.", nil, nil)
 }
 
+// ErrProjectTeamRequired refuses a create for a person that names no team:
+// a person's project always belongs to one of their teams.
+func ErrProjectTeamRequired() Error {
+	return newError(PrefixProject.ErrorCodePrefix("team_required"), "Name the team that owns the project in team_id.", nil, nil)
+}
+
 func ErrProjectMissingID() Error {
 	return newError(PrefixProject.ErrorCodePrefix("missing_id"), "project: missing id", nil, nil)
 }
 
 func ErrProjectNotFound() Error {
 	return newError(PrefixProject.ErrorCodePrefix("not_found"), "project not found", nil, nil)
-}
-
-func ErrProjectPermissionDenied() Error {
-	return newError(PrefixProject.ErrorCodePrefix("permission_denied"), "the project management API requires the project secret", nil, nil)
 }
 
 func ErrProjectAlreadyClaimed() Error {

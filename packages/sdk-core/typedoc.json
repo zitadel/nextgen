@@ -11,7 +11,8 @@
     "src/jwt.ts",
     "src/middleware.ts",
     "src/session.ts",
-    "src/me.ts"
+    "src/me.ts",
+    "src/zitadel.ts"
   ],
   "tsconfig": "tsconfig.lib.json",
   "readme": "docs/cover.md",

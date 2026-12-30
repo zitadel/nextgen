@@ -55,7 +55,7 @@ export const Route = createFileRoute("/_authed/releases/$releaseId")({
     return {
       release,
       groups: groupPointers(pointers),
-      oauth: pointersOAuthState(pointers),
+      oauth: pointersOAuthState(projectId, pointers),
       deployments,
     };
   },

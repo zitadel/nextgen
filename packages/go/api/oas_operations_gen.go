@@ -262,6 +262,7 @@ const (
 	AuthTokenRevokedOperation                        OperationName = "AuthTokenRevoked"
 	AuthzDelegationCreatedOperation                  OperationName = "AuthzDelegationCreated"
 	AuthzDelegationRevokedOperation                  OperationName = "AuthzDelegationRevoked"
+	AuthzDeniedOperation                             OperationName = "AuthzDenied"
 	BrandingCreatedOperation                         OperationName = "BrandingCreated"
 	ClaimChallengeCreatedOperation                   OperationName = "ClaimChallengeCreated"
 	ClaimCompletedOperation                          OperationName = "ClaimCompleted"

@@ -2,14 +2,22 @@ package middleware
 
 import (
 	"context"
+	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// InvokedByMCP names the MCP endpoint as what invoked a request: a tool call
-// it replays in-process as the operation's own request, for its caller
-// (ADR 092 §2).
-const InvokedByMCP = "mcp"
+// What a request came in through, as its events record it. A direct API call
+// has none.
+const (
+	// InvokedByMCP is the MCP endpoint: a tool call it replays in-process as
+	// the operation's own request, for its caller (ADR 092 §2).
+	InvokedByMCP = "mcp"
+	// InvokedByConsole is a browser session of the platform project.
+	InvokedByConsole = "console"
+	// InvokedByCLI is the zitadel CLI, by its User-Agent: its own word.
+	InvokedByCLI = "cli"
+)
 
 type invokedByKey struct{}
 
@@ -21,11 +29,18 @@ func WithInvokedBy(ctx context.Context, invoker string) context.Context {
 	return context.WithValue(ctx, invokedByKey{}, invoker)
 }
 
-// InvokedByFromContext is the invoker WithInvokedBy marked ctx with, empty
-// for a request a client sent the API itself.
+// InvokedByFromContext is the invoker WithInvokedBy marked ctx with, else the
+// CLI when the request names it, and empty for any other client's.
 func InvokedByFromContext(ctx context.Context) string {
-	invoker, _ := ctx.Value(invokedByKey{}).(string)
-	return invoker
+	if invoker, ok := ctx.Value(invokedByKey{}).(string); ok {
+		return invoker
+	}
+	if ua, ok := UserAgentFromContext(ctx); ok {
+		if header, _ := ua.Info["user_agent"].(string); strings.HasPrefix(header, "zitadel-cli/") {
+			return InvokedByCLI
+		}
+	}
+	return ""
 }
 
 type mcpCallKey struct{}

@@ -246,9 +246,8 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), domain.PlatformProjectID)
 	})
 	documents := harness.EnsureClientDocumentHost(t)
-	require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL, time.Now(),
-		helpers.ConsoleOrigin, platformbootstrap.OAuth{Enabled: true, ClientDocumentHosts: []string{documents.Host()}},
-		projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t)))
+	require.NoError(t, platformbootstrap.EnsureDeployed(t.Context(), helpers.BuiltinSchemaBaseURL,
+		helpers.ConsoleOrigin, projects, harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t)))
 	schema, err := service.LatestSchemaByObjectType(t.Context(), harness.EnsureServiceDB(t).Statements(), domain.PlatformProjectID, "human-user")
 	require.NoError(t, err)
 	require.NotNil(t, schema, "the platform user schema the bootstrap deployed")

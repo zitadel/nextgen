@@ -10067,7 +10067,7 @@ type GetPlatformUserParams struct {
 	//
 	// It reads the user's memberships, so it takes the same permission as the `team_id` filter on
 	// `POST /users/query`: `team_membership.read` for a project secret, read on the whole project for a
-	// console session. Otherwise the answer is `403 user.permission_denied`.
+	// console session. Otherwise the answer is `403 auth.permission_denied`.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
@@ -12042,7 +12042,7 @@ type GetUserParams struct {
 	//
 	// It reads the user's memberships, so it takes the same permission as the `team_id` filter on
 	// `POST /users/query`: `team_membership.read` for a project secret, read on the whole project for a
-	// console session. Otherwise the answer is `403 user.permission_denied`.
+	// console session. Otherwise the answer is `403 auth.permission_denied`.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.

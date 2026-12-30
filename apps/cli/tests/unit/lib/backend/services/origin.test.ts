@@ -346,7 +346,7 @@ describe("OriginService.remove", () => {
   });
 
   it("raises a removal the server refused, which removed nothing", async ({ server, client }) => {
-    answering(server, "removeProjectOrigin", refusal(403, "proj.permission_denied"));
+    answering(server, "removeProjectOrigin", refusal(403, "auth.permission_denied"));
 
     const error = await rejectionOf(() => new OriginService(client, PROJECT).remove(ISSUER));
 

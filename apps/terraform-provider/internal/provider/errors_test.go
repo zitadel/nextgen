@@ -43,9 +43,9 @@ func TestResponseError(t *testing.T) {
 		},
 		{
 			name:       "an error that is not a miss",
-			res:        &api.CreateTeamConflict{Type: api.TeamAlreadyExistsCreateTeamConflict, TeamAlreadyExists: api.TeamAlreadyExists{Code: "team.already_exists", Message: "team: already exists"}},
+			res:        &api.CreateTeamConflict{Type: api.TeamNotFirstCreateTeamConflict, TeamNotFirst: api.TeamNotFirst{Code: "team.not_first", Message: "The person has a team already."}},
 			wantStatus: http.StatusConflict,
-			wantCode:   "team.already_exists",
+			wantCode:   "team.not_first",
 		},
 	}
 	for _, tt := range tests {

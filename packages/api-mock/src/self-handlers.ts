@@ -238,7 +238,6 @@ function seedStore(session: GetMySession200, userId: string): SelfStore {
         id: "team_mock_research",
         name: "Research",
         membership_status: "active",
-        personal: false,
         role: "editor",
         created_at: shift(created, -15),
         updated_at: shift(created, -15),
@@ -691,7 +690,7 @@ export function createSelfHandlers(): SelfHandlers {
           ? undefined
           : HttpResponse.json(
               {
-                code: "sess.permission_denied",
+                code: "auth.permission_denied",
                 message: "session: requires a session scope bound to the project",
               },
               { status: 403, headers: PRIVATE },

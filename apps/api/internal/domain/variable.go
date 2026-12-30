@@ -47,10 +47,6 @@ func ErrNoVariableOwnerProjectID() Error {
 	return newError(PrefixVariable.ErrorCodePrefix("no_project_id"), "a variable must be owned by a project", nil, nil)
 }
 
-func ErrVariablePermissionDenied() Error {
-	return newError(PrefixVariable.ErrorCodePrefix("permission_denied"), "variable: permission denied", nil, nil)
-}
-
 // ErrVariableLimitExceeded refuses a write after which the variables of one
 // kind would not fit in the cell a deployment freezes them into. The details
 // name the kind, the size the write would have reached and the limit.

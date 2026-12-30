@@ -1287,6 +1287,7 @@ export function expireClaimWindow(projectId: string): void {
 export function completeClaimChallenge(
   challengeId: string,
   projectId: string,
+  teamId = `team-${shortId()}`,
 ): { status: number; body: CompleteProjectClaim200 | ErrorBody } {
   const challenge = store.claimChallenges.get(challengeId);
   if (!challenge || challenge.projectId !== projectId) {
@@ -1334,7 +1335,6 @@ export function completeClaimChallenge(
     };
   }
 
-  const teamId = `team-${shortId()}`;
   const claim: ClaimRecord = {
     teamId,
     claimedAt: nowIso(),
@@ -3503,7 +3503,7 @@ export function setupPlatformHandlers() {
       if (challenge.initiatingSecret !== token) {
         return HttpResponse.json(
           errorBody(
-            "proj.permission_denied",
+            "auth.permission_denied",
             "the presented project secret did not initiate this challenge",
           ),
           { status: 403 },
@@ -3677,9 +3677,6 @@ export function setupPlatformHandlers() {
                 id: team.id,
                 name: team.name,
                 membership_status: membership.status,
-                // The mock makes no personal teams: sign-in does, and the
-                // mock has none.
-                personal: false,
                 created_at: membership.createdAt,
                 updated_at: membership.updatedAt,
               };
@@ -4552,17 +4549,6 @@ export function setupPlatformHandlers() {
       const body = parse(CreateTeamBody, await readJson(request));
       if (!body.ok) {
         return body.response;
-      }
-      const taken = [...store.teams.values()].some((candidate) => {
-        return (
-          candidate.projectId === pathProject(params) &&
-          candidate.name.toLowerCase() === body.data.name.toLowerCase()
-        );
-      });
-      if (taken) {
-        return HttpResponse.json(errorBody("team.already_exists", "team name already exists"), {
-          status: 409,
-        });
       }
       const now = nowIso();
       const team: TeamRecord = {

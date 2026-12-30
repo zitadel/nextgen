@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"sync/atomic"
@@ -40,6 +41,9 @@ type ActorContext struct {
 	SessionID      *string
 	RequestID      *string
 	Authenticated  bool
+	// InvokedBy is what the request came in through when its credential says
+	// so: Console, for a browser session of the platform project.
+	InvokedBy string
 	// Visitor is whom an application's server signs in, as that server named
 	// them ([BindVisitor]).
 	Visitor *domain.EventClientMetadata
@@ -51,6 +55,8 @@ type ActorContext struct {
 type authorizationMark struct {
 	metadata      atomic.Pointer[domain.EventAuthorizationMetadata]
 	targetProject atomic.Pointer[string]
+	checked       atomic.Pointer[domain.ResourceScope]
+	denied        atomic.Bool
 }
 
 // WithActorSlot plants a mutable actor slot on ctx so net/http middleware can
@@ -207,6 +213,23 @@ func MarkTargetProject(ctx context.Context, projectID string) {
 	}
 }
 
+// MarkChecked records the resource of the last permission check that let the
+// caller know its project exists: where a refusal is logged (MarkDenied).
+func MarkChecked(ctx context.Context, resource *domain.ResourceScope) {
+	if mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark); ok {
+		mark.checked.Store(resource)
+	}
+}
+
+// MarkDenied records that the request was refused for lack of permission, so
+// it writes authz.denied. A caller who was not told that the project exists
+// leaves none.
+func MarkDenied(ctx context.Context) {
+	if mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark); ok {
+		mark.denied.Store(true)
+	}
+}
+
 func targetProjectFromContext(ctx context.Context) string {
 	if mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark); ok {
 		if id := mark.targetProject.Load(); id != nil {
@@ -279,10 +302,12 @@ func FromContext(ctx context.Context, eventType domain.EventType, category domai
 	if id := middleware.CorrelationFromContext(ctx).Chain(); id != "" {
 		ev.CorrelationID = &id
 	}
-	if authorization := AuthorizationFromContext(ctx); authorization != nil {
-		if meta, err := events.MarshalPayload(domain.EventMetadata{Authorization: authorization}); err == nil {
-			ev.Metadata = meta
-		}
+	meta := domain.EventMetadata{
+		Authorization: AuthorizationFromContext(ctx),
+		InvokedBy:     cmp.Or(ac.InvokedBy, middleware.InvokedByFromContext(ctx)),
+	}
+	if raw, err := events.MarshalPayload(meta); err == nil {
+		ev.Metadata = raw
 	}
 	return ev
 }

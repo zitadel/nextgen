@@ -78,7 +78,7 @@ describe("UserService.get", () => {
     server,
     client,
   }) => {
-    answering(server, "getUser", refusal(403, "user.permission_denied"));
+    answering(server, "getUser", refusal(403, "auth.permission_denied"));
 
     const error = await rejectionOf(() => {
       return new UserService(client, "proj_1").get("user_1");
@@ -195,7 +195,7 @@ describe("UserService.member", () => {
   });
 
   it("takes an id the server refuses to read as it is", async ({ server, client }) => {
-    answering(server, "getUser", refusal(403, "user.permission_denied"));
+    answering(server, "getUser", refusal(403, "auth.permission_denied"));
 
     await expect(new UserService(client, "proj_1").member("user_9")).resolves.toEqual({
       id: "user_9",
@@ -227,7 +227,7 @@ describe("UserService.member", () => {
   });
 
   it("refuses looking up by identifier when the search is refused", async ({ server, client }) => {
-    answering(server, "queryUsers", refusal(403, "user.permission_denied"));
+    answering(server, "queryUsers", refusal(403, "auth.permission_denied"));
 
     const error = await rejectionOf(() => {
       return new UserService(client, "proj_1").member("ada@example.com");

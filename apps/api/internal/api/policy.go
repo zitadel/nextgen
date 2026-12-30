@@ -13,7 +13,7 @@ import (
 )
 
 // WithPolicyService wires the operation policy endpoints (ADR 066). A
-// chainable setter like WithPersonalTeamEnsurer, so NewHandler's call sites
+// chainable setter like WithBuiltinSchemaBases, so NewHandler's call sites
 // stay unchanged; without it the endpoints answer an internal error.
 func (h *Handler) WithPolicyService(s *service.PolicyService) *Handler {
 	h.policyService = s
@@ -432,8 +432,6 @@ func policyErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrPolicyInvalid(nil, nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrPolicyPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrPolicyRevisionConflict().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:

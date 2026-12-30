@@ -36,10 +36,13 @@ type CreateTeamInput struct {
 	ProjectID string
 	Name      string
 	// FirstAdmin, when set, joins the team and becomes its admin in the
-	// transaction that creates it: a person who creates a team of the
-	// platform project without a role there manages it as its team admin
-	// (ADR 101), so a team without one would be nobody's.
+	// transaction that creates it: the person who creates a team of the
+	// platform project (ADR 101).
 	FirstAdmin string
+	// OnlyIfNone refuses the create (domain.ErrTeamNotFirst) when FirstAdmin
+	// has ever been on a team of the project, removed or not. It is read with
+	// their user row held, so two sign-ups of one person make one team.
+	OnlyIfNone bool
 	// TeamLimit, when above zero, refuses the create when FirstAdmin is
 	// already the admin of that many teams of the project
 	// (domain.AuthzRefusalTeamLimit). The count runs in the create's
@@ -59,6 +62,20 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 	}
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if input.FirstAdmin != "" && (input.OnlyIfNone || input.TeamLimit > 0) {
+			if err := tx.Statements().LockUserForTeamCreate(ctx, model.ProjectID, input.FirstAdmin); err != nil {
+				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+					// The person was deleted while signed in.
+					return domain.ErrPermissionDenied()
+				}
+				return domain.ErrInternal(err).WithMessage("failed to hold the person's teams")
+			}
+		}
+		if input.OnlyIfNone {
+			if err := requireNoTeam(ctx, tx.Statements(), model.ProjectID, input.FirstAdmin); err != nil {
+				return err
+			}
+		}
 		if input.FirstAdmin != "" && input.TeamLimit > 0 {
 			if err := requireUnderTeamLimit(ctx, tx.Statements(), model.ProjectID, input.FirstAdmin, input.TeamLimit); err != nil {
 				return err
@@ -111,12 +128,6 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 		return emitRoleAssignmentCreated(ctx, tx.Statements(), admin, nil, nil)
 	})
 	if err != nil {
-		if _, ok := errors.AsType[*database.UniqueError](err); ok {
-			// Also catches a (project_id, id) primary key collision, which is
-			// unreachable with generated IDs. Discriminating on the constraint
-			// name would need Spanner to report one; today it returns "".
-			return nil, domain.ErrTeamAlreadyExists().WithParent(err)
-		}
 		if de, ok := errors.AsType[domain.Error](err); ok {
 			return nil, de
 		}
@@ -125,19 +136,32 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 	return model, nil
 }
 
-// requireUnderTeamLimit holds userID's user row for the rest of the
-// transaction, then refuses when they are the admin of limit teams of projectID
-// or more. A team they are only a member of doesn't count: only its admins can
-// take them out of it. Holding the row first makes a second create by the same
-// person wait for this one's commit, and then count its team.
-func requireUnderTeamLimit(ctx context.Context, stmts AllStatements, projectID, userID string, limit int) error {
-	if err := stmts.LockUserForTeamCreate(ctx, projectID, userID); err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			// The person was deleted while signed in.
-			return domain.ErrTeamPermissionDenied()
-		}
-		return domain.ErrInternal(err).WithMessage("failed to hold the person's teams")
+// requireNoTeam refuses when userID has a membership of any team of projectID,
+// whatever its status: someone removed from a team, or whose team was
+// deactivated, is not signing up. The caller holds their user row.
+func requireNoTeam(ctx context.Context, stmts AllStatements, projectID, userID string) error {
+	teams, err := stmts.ListUserTeams(ctx, &database.ListOptions[domain.UserTeamField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserTeamFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserTeamFieldUserID), userID),
+		),
+		Pagination: database.Page[domain.UserTeamField]{Limit: 1},
+	})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the person's teams")
 	}
+	if len(teams.Items) > 0 {
+		return domain.ErrTeamNotFirst()
+	}
+	return nil
+}
+
+// requireUnderTeamLimit refuses when userID is the admin of limit teams of
+// projectID or more. A team they are only a member of doesn't count: only its
+// admins can take them out of it. The caller holds their user row, so a second
+// create by the same person waits for this one's commit, and then counts its
+// team.
+func requireUnderTeamLimit(ctx context.Context, stmts AllStatements, projectID, userID string, limit int) error {
 	held, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to count the person's teams")
@@ -150,7 +174,7 @@ func requireUnderTeamLimit(ctx context.Context, stmts AllStatements, projectID, 
 		}
 	}
 	if administered >= limit {
-		return domain.ErrTeamPermissionDenied().
+		return domain.ErrPermissionDenied().
 			WithMessage("you are the admin of as many teams as a person creates teams up to: deactivate or leave one first").
 			WithDetails(domain.AuthzRefusalDetails{Reason: domain.AuthzRefusalTeamLimit})
 	}
@@ -370,9 +394,6 @@ func (s *TeamService) Update(ctx context.Context, input UpdateTeamInput) (_ *dom
 		})
 	})
 	if err != nil {
-		if _, ok := errors.AsType[*database.UniqueError](err); ok {
-			return nil, domain.ErrTeamAlreadyExists().WithParent(err)
-		}
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrTeamNotFound()
 		}

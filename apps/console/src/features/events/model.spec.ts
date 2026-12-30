@@ -121,17 +121,26 @@ describe("eventFields", () => {
         entity_id: "user_2",
         request_id: "req_01KB2QY6C3M4N5P6Q7R8S9T0VW",
         correlation_id: "corr_6c1f0d2be4a94c0f9a3d5b7e8f102a4c",
+        metadata: { invoked_by: "cli" },
       }),
     );
     expect(fields).toEqual([
       { label: "Category", value: "entity" },
       { label: "Actor", value: "user_1", id: true },
       { label: "Actor type", value: "human" },
+      { label: "Came in through", value: "CLI" },
       { label: "Resource type", value: "user" },
       { label: "Resource ID", value: "user_2", id: true },
       { label: "Request ID", value: "req_01KB2QY6C3M4N5P6Q7R8S9T0VW", id: true },
       { label: "Correlation ID", value: "corr_6c1f0d2be4a94c0f9a3d5b7e8f102a4c", id: true },
     ]);
+  });
+
+  it("says API for a request that names no way in, and nothing without a request", () => {
+    const wayIn = (of: Partial<ProjectEvent>) =>
+      eventFields(event(of)).find(({ label }) => label === "Came in through")?.value;
+    expect(wayIn({ request_id: "req_1" })).toBe("API");
+    expect(wayIn({ request_id: null })).toBeUndefined();
   });
 });
 
@@ -888,6 +897,7 @@ describe("failures", () => {
       "auth.request.exchange.failed",
       "auth.sso.authorization.failed",
       "auth.sso.exchange.failed",
+      "authz.denied",
       "policy.evaluate.denied",
       "user.create.failed",
     ]);

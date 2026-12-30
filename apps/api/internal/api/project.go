@@ -13,10 +13,10 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// CreateProject creates a project for whoever asks. A person's token, the one
-// credential the security handler lets through here, makes it theirs: their
-// personal team owns it from the start (ADR 094 §5). With no credential it is
-// the cloud sign-up's project, unowned until it is claimed.
+// CreateProject creates a project for whoever asks. A person's credential
+// makes it their team's: the one team_id names owns it from the start (ADR 094
+// §5). With no credential it is the cloud sign-up's project, unowned until it
+// is claimed.
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
 	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
 	var (
@@ -28,7 +28,9 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		linkTarget = new(string(url))
 	}
 	if person, ok := projectCreator(ctx); ok {
-		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person, linkTarget)
+		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, string(req.TeamID.Or("")), person, linkTarget)
+	} else if req.TeamID.IsSet() {
+		return nil, domain.ErrPermissionDenied().WithMessage("Sign in as an admin of the team to give it a project.")
 	} else {
 		project, err = h.projectService.Create(ctx, req.Name, origins, seedDefaults, linkTarget)
 	}
@@ -63,7 +65,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 }
 
 // projectCreator is the person a request to create a project is made for: the
-// principal of a person's token. It is false for a request that carried no
+// principal of a person's token or session. It is false for a request that carried no
 // credential, which is the only other kind createProject takes.
 func projectCreator(ctx context.Context) (string, bool) {
 	scope, ok := GetScopeContext(ctx)
@@ -442,12 +444,11 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrProjectNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrProjectPermissionDenied().Code,
-		domain.ErrProjectOriginNotAllowed(nil).Code,
+	case domain.ErrProjectOriginNotAllowed(nil).Code,
 		domain.ErrProjectPreviewNotLive(nil).Code,
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
-	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
+	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code, domain.ErrProjectTeamRequired().Code,
 		domain.ErrProjectPasswordHashInvalid().Code, domain.ErrProjectLinkTargetInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
@@ -468,8 +469,6 @@ func originErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrOriginNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrOriginPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrOriginInvalid().Code, domain.ErrOriginPrimaryNotExact().Code,
 		domain.ErrOriginUnbounded().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)

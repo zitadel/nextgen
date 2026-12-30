@@ -52,9 +52,6 @@ type Handler struct {
 	// root is the deployment's root account (see WithRootAccount); the zero
 	// value is none.
 	root domain.RootAccount
-	// personalTeams is optional (see WithPersonalTeamEnsurer); nil skips the
-	// exchange-time ensure.
-	personalTeams service.PersonalTeamEnsurer
 	// builtinBases resolves a schema path id given as a built-in schema's
 	// `$id` under whichever base the project stores it (see
 	// WithBuiltinSchemaBases); the zero value resolves ids as written.
@@ -118,19 +115,10 @@ func (h *Handler) WithRuntimeResolver(runtime *service.RuntimeResolver) *Handler
 	return h
 }
 
-// WithPersonalTeamEnsurer wires the session-exchange self-heal for platform
-// personal teams (#527). A chainable setter rather than a constructor
-// parameter so the existing NewHandler call sites (tests included) stay
-// untouched; without it the exchange simply skips the ensure.
-func (h *Handler) WithPersonalTeamEnsurer(e service.PersonalTeamEnsurer) *Handler {
-	h.personalTeams = e
-	return h
-}
-
 // WithBuiltinSchemaBases wires the built-in schema namespace the schema
 // routes resolve a path id through, so `GET /schemas/{schema_id}` finds a built-in
-// named under another base than the one the project stores it at. Same
-// chainable shape as WithPersonalTeamEnsurer, for the same reason.
+// named under another base than the one the project stores it at. A chainable
+// setter, so the NewHandler call sites stay as they are.
 func (h *Handler) WithBuiltinSchemaBases(bases domain.BuiltinSchemaBases) *Handler {
 	h.builtinBases = bases
 	return h

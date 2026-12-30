@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { SIGNUP_WINDOW_MS, signedUpJustNow, signupAttribution } from "./attribution";
-import type { Team } from "./ports";
+import type { Caller } from "./ports";
 
 describe("a sign-up's source, as the browser sends it", () => {
   it("keeps the entry and the campaign parameters", () => {
@@ -46,30 +46,25 @@ describe("a sign-up's source, as the browser sends it", () => {
 
 describe("someone signing up just now", () => {
   const now = Date.parse("2026-11-06T12:00:00Z");
-  const team = (personal: boolean, joinedMsAgo: number): Team => ({
-    id: personal ? "team_personal" : "team_shared",
-    name: "Team",
-    personal,
-    joined_at: new Date(now - joinedMsAgo).toISOString(),
+  const person = (created_at: string): Caller => ({
+    user_id: "user_1",
+    email: "ada@example.com",
+    created_at,
   });
+  const ago = (ms: number) => person(new Date(now - ms).toISOString());
 
   it.each([
     ["younger than the window", 30_000],
     ["a few seconds ahead of the functions' clock", -5_000],
-  ])("is a person whose personal team is %s", (_, joinedMsAgo) => {
-    expect(signedUpJustNow([team(true, joinedMsAgo)], now)).toBe(true);
+  ])("is a person whose account is %s", (_, madeMsAgo) => {
+    expect(signedUpJustNow(ago(madeMsAgo), now)).toBe(true);
   });
 
   it.each([
-    ["whose personal team is as old as the window", [team(true, SIGNUP_WINDOW_MS)]],
-    ["whose personal team joins in the future", [team(true, -2 * 60_000)]],
-    ["whose personal team has no readable join time", [{ ...team(true, 0), joined_at: "soon" }]],
-    ["with no personal team", []],
-    [
-      "who only just joined a team that is not their own",
-      [team(false, 30_000), team(true, 86_400_000)],
-    ],
-  ])("is not a person %s", (_, teams) => {
-    expect(signedUpJustNow(teams, now)).toBe(false);
+    ["is as old as the window", ago(SIGNUP_WINDOW_MS)],
+    ["is made in the future", ago(-2 * 60_000)],
+    ["has no readable time", person("soon")],
+  ])("is not a person whose account %s", (_, caller) => {
+    expect(signedUpJustNow(caller, now)).toBe(false);
   });
 });

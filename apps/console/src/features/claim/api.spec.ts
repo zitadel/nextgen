@@ -10,7 +10,11 @@ import { server } from "@/test/msw";
 
 beforeEach(() => {
   _resetSessionForTesting();
-  _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_test" });
+  _setRuntimeForTesting({
+    mode: "standalone",
+    console_project_id: "proj_test",
+    platform_project_id: "proj_test",
+  });
   vi.spyOn(sessionPage, "reload").mockImplementation(() => undefined);
 });
 afterEach(() => {

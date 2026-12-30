@@ -2,44 +2,12 @@ package platform
 
 import (
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/service"
 )
-
-func TestDeployedByNewerBuild(t *testing.T) {
-	earlier := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
-	later := earlier.Add(time.Hour)
-	primary := func(message string) *domain.Deployment {
-		return &domain.Deployment{OriginKind: domain.DeploymentOriginKindPrimary, Metadata: domain.DeploymentMetadata{Message: &message}}
-	}
-	builtAt := func(when time.Time) string { return platformDeployPrefix + when.Format(time.RFC3339) }
-	preview := &domain.Deployment{OriginKind: domain.DeploymentOriginKindPreview}
-
-	for _, tt := range []struct {
-		name string
-		live []*domain.Deployment
-		own  time.Time
-		want bool
-	}{
-		{"nothing is live", nil, earlier, false},
-		{"a later build is live", []*domain.Deployment{primary(builtAt(later))}, earlier, true},
-		{"the same build is live", []*domain.Deployment{primary(builtAt(earlier))}, earlier, false},
-		{"an earlier build is live", []*domain.Deployment{primary(builtAt(earlier))}, later, false},
-		{"a development build always deploys", []*domain.Deployment{primary(builtAt(later))}, time.Time{}, false},
-		{"a release replaces a development build", []*domain.Deployment{primary(builtAt(time.Time{}))}, earlier, false},
-		{"a deployment of someone else's says nothing", []*domain.Deployment{primary("by hand")}, earlier, false},
-		{"a preview is not what the console is served", []*domain.Deployment{preview, primary(builtAt(later))}, earlier, true},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, deployedByNewerBuild(tt.live, tt.own))
-		})
-	}
-}
 
 // What a server that does not seed reports when it starts: only what keeps
 // the console from signing anyone in.
@@ -80,10 +48,10 @@ func TestDrift(t *testing.T) {
 	}
 }
 
-func TestPlatformBundleIsTheServersDefaults(t *testing.T) {
+func TestPlatformBundleIsWhatANewProjectStartsWith(t *testing.T) {
 	const builtinBase = "https://example.com/api/schemas"
 
-	bundle, err := platformBundle(builtinBase, OAuth{})
+	bundle, err := platformBundle(builtinBase)
 	require.NoError(t, err)
 
 	assert.Equal(t, domain.PlatformProjectID, bundle.ProjectID)
@@ -95,27 +63,4 @@ func TestPlatformBundleIsTheServersDefaults(t *testing.T) {
 	assert.InDelta(t, 15, bundle.Policies[0].Config["min_length"], 0)
 	assert.Equal(t, "sign_up", bundle.Policies[1].Name)
 	assert.Equal(t, map[string]any{"challenge": domain.SignupChallengeProofOfWork}, bundle.Policies[1].Config)
-	assert.Nil(t, bundle.OAuth, "oauth.enabled off: the platform issuer stays off")
-
-	bundle, err = platformBundle(builtinBase, OAuth{Enabled: true})
-	require.NoError(t, err)
-	assert.Equal(t, &service.CreateOAuthSettingsInput{ProjectID: domain.PlatformProjectID, Enabled: true}, bundle.OAuth)
-	assert.Len(t, bundle.Policies, 2, "no host named: no client admission policy, so a document from any host is admitted")
-}
-
-// oauth.client_document_hosts becomes the platform project's client
-// admission policy, and only where the platform issuer is on.
-func TestPlatformBundleCarriesTheClientAdmissionPolicy(t *testing.T) {
-	const builtinBase = "https://example.com/api/schemas"
-	hosts := []string{"claude.ai", "chatgpt.com"}
-
-	bundle, err := platformBundle(builtinBase, OAuth{Enabled: true, ClientDocumentHosts: hosts})
-	require.NoError(t, err)
-	require.Len(t, bundle.Policies, 3)
-	assert.Equal(t, domain.PolicyClientAdmission, bundle.Policies[2].Name)
-	assert.Equal(t, map[string]any{"document_hosts": hosts}, bundle.Policies[2].Config)
-
-	bundle, err = platformBundle(builtinBase, OAuth{ClientDocumentHosts: hosts})
-	require.NoError(t, err)
-	assert.Len(t, bundle.Policies, 2, "oauth.enabled off: no issuer admits a client")
 }

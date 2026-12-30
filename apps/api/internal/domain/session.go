@@ -41,10 +41,6 @@ func ErrSessionTokenInvalid() Error {
 	return newError("sess.token_invalid", "The session token is invalid (either malformed or expired).", nil, nil)
 }
 
-func ErrSessionPermissionDenied() Error {
-	return newError(PrefixSession.ErrorCodePrefix("permission_denied"), "session: requires a session scope bound to the project", nil, nil)
-}
-
 // ErrSessionProjectMismatch answers a request on the caller's own session (its
 // read, its CSRF token, sign-out) that names a project the session does not
 // belong to. The session itself is fine: it is a live session of another

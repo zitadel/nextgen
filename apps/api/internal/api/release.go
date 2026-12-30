@@ -137,7 +137,7 @@ func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle)
 		if buildKindAllowed(ctx, check.scope) {
 			continue
 		}
-		return domain.ErrReleasePermissionDenied().WithMessage(
+		return domain.ErrPermissionDenied().WithMessage(
 			fmt.Sprintf("release: building with %s needs %s", check.kind, check.scope))
 	}
 	return nil
@@ -429,8 +429,6 @@ func releaseErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrReleaseRevisionUnpinnable(nil).Code,
 		domain.ErrReleaseUnresolvedReference().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrReleasePermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrReleaseRevoked().Code, domain.ErrReleaseNotDeployed(nil).Code, domain.ErrReleaseNoDefault().Code, domain.ErrReleaseInUse(domain.ReleaseInUseDetails{}).Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:

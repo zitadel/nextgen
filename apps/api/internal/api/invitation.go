@@ -313,8 +313,7 @@ func invitationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, domain.ErrInvitationNotFound())
 	case domain.ErrInvitationNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrInvitationPermissionDenied().Code,
-		domain.ErrInvitationSelfAccept().Code,
+	case domain.ErrInvitationSelfAccept().Code,
 		domain.ErrInvitationSelfReject().Code,
 		domain.ErrInvitationInviterNotAdmin().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)

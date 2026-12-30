@@ -8,9 +8,7 @@ delete:
     Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 
     The caller needs the `admin` role on the team's project or on the team
-    itself. On the platform project nobody
-    but a platform admin takes a user out of the personal team sign-up gave them
-    (`403 team.permission_denied`, reason `personal_team`). The user keeps
+    itself. The user keeps
     their sessions and tokens, but they no longer carry the team's roles.
 
     The request is idempotent. Removing a user who is not a member, or who was
@@ -28,7 +26,7 @@ delete:
     ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
     for a team of the deployment's platform project, the caller must hold, on
     every project the team holds a role assignment on, at least the role it
-    gives (`403 team.permission_denied`, reason `target_holds_more`).
+    gives (`403 auth.permission_denied`, reason `target_holds_more`).
 
     The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
     are the people who sign in to the console and manage projects.

@@ -304,7 +304,7 @@ describe("customFetch through the client's fetch", () => {
 
   it("reads what it answers as the server's answer", async () => {
     const answered: typeof fetch = async () => {
-      return new Response(JSON.stringify({ code: "team.permission_denied" }), { status: 403 });
+      return new Response(JSON.stringify({ code: "auth.permission_denied" }), { status: 403 });
     };
 
     const error = await send(clientOf("http://127.0.0.1:1", { fetch: answered }), "/x").catch(
@@ -312,7 +312,7 @@ describe("customFetch through the client's fetch", () => {
     );
 
     expect(error).toBeInstanceOf(ApiError);
-    expect(apiErrorCode(error)).toBe("team.permission_denied");
+    expect(apiErrorCode(error)).toBe("auth.permission_denied");
   });
 });
 

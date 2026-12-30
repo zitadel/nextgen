@@ -78,7 +78,7 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 	includeInUse := slices.Contains(params.Expand, api.SchemaExpandInUse)
 	if includeInUse {
 		if !projectWide {
-			return nil, domain.ErrJSONSchemaPermissionDenied().
+			return nil, domain.ErrPermissionDenied().
 				WithMessage("expanding a schema's in_use flag requires read on the whole project")
 		}
 		if err := requireExpandCeiling(ctx, "schema-expand", string(api.SchemaExpandInUse)); err != nil {
@@ -86,7 +86,7 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 		}
 		scopeCtx, _ := GetScopeContext(ctx)
 		if scopeCtx.PrincipalType != domain.AuthzPrincipalTypeUser {
-			if err := requireExpandScope(ctx, "user.read", domain.ErrJSONSchemaPermissionDenied,
+			if err := requireExpandScope(ctx, "user.read",
 				"expanding a schema's in_use flag requires user.read"); err != nil {
 				return nil, err
 			}
@@ -171,8 +171,6 @@ func schemaErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrJSONSchemaFetchDowngrade().Code,
 		domain.ErrJSONSchemaFetchTimeout().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrJSONSchemaPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	default:
 		return internalErrorResponse(err)
 	}

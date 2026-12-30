@@ -27,6 +27,7 @@ oneOf:
   - $ref: types/auth-token-revoked-event.yaml
   - $ref: types/authz-delegation-created-event.yaml
   - $ref: types/authz-delegation-revoked-event.yaml
+  - $ref: types/authz-denied-event.yaml
   - $ref: types/branding-created-event.yaml
   - $ref: types/claim-challenge_created-event.yaml
   - $ref: types/claim-completed-event.yaml
@@ -103,6 +104,7 @@ discriminator:
     auth.token.revoked: types/auth-token-revoked-event.yaml
     authz.delegation.created: types/authz-delegation-created-event.yaml
     authz.delegation.revoked: types/authz-delegation-revoked-event.yaml
+    authz.denied: types/authz-denied-event.yaml
     branding.created: types/branding-created-event.yaml
     claim.challenge_created: types/claim-challenge_created-event.yaml
     claim.completed: types/claim-completed-event.yaml

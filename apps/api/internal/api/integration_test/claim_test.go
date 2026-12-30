@@ -130,8 +130,7 @@ func TestClaimHappyPath(t *testing.T) {
 	require.IsType(t, &api.ClaimStatusResponse{}, statusResp, helpers.MustMarshal(t, statusResp))
 	assert.True(t, statusResp.(*api.ClaimStatusResponse).IsClaimStatusPending(), helpers.MustMarshal(t, statusResp))
 
-	// The human on the platform project: the team sign-in made for them is
-	// the personal team the claim lands on.
+	// The human on the platform project, and the team the claim lands on.
 	platform := harness.EnsurePlatformProject(t)
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 	userID := "user_" + helpers.RandString(8)
@@ -146,7 +145,7 @@ func TestClaimHappyPath(t *testing.T) {
 		ID:         userID,
 		Attributes: domain.CreateAttributes{*emailAttr},
 	}))
-	team := harness.CreatePersonalTeam(t, platform.ID, userID)
+	team := harness.CreateTeamOf(t, platform.ID, userID)
 	encodedHash, err := harness.EnsureHasher(t).Hash(t.Context(), userPass)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
@@ -167,7 +166,7 @@ func TestClaimHappyPath(t *testing.T) {
 
 	client.SetSessionToken(sessionCookie.Value)
 	completeResp, err := client.CompleteProjectClaim(t.Context(),
-		&api.CompleteClaimRequest{ChallengeID: initOK.ChallengeID},
+		&api.CompleteClaimRequest{ChallengeID: initOK.ChallengeID, TeamID: api.TeamID(team.ID)},
 		api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.CompleteClaimResponse{}, completeResp, helpers.MustMarshal(t, completeResp))
@@ -295,7 +294,7 @@ func TestClaimExpiredChallenge(t *testing.T) {
 	userID := harness.CreateUserWithTeam(t, harness.EnsurePlatformProject(t).ID)
 	client.SetSessionToken(platformSessionCookie(t, userID).Value)
 	completeResp, err := client.CompleteProjectClaim(t.Context(),
-		&api.CompleteClaimRequest{ChallengeID: api.ChallengeID(plain)},
+		&api.CompleteClaimRequest{ChallengeID: api.ChallengeID(plain), TeamID: api.TeamID(teamsOf(t, harness.EnsurePlatformProject(t).ID, userID)[0])},
 		api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	completeGone, ok := completeResp.(*api.CompleteProjectClaimGone)
@@ -303,104 +302,51 @@ func TestClaimExpiredChallenge(t *testing.T) {
 	assert.True(t, completeGone.IsProjClaimExpired(), helpers.MustMarshal(t, completeResp))
 }
 
-// TestCompleteClaimNoPersonalTeam: the session user is authenticated but has
-// no team membership at all, so there is no personal team to attach the
-// project to — 403 with code claim.no_personal_team. Reachable until #527
-// auto-creates the personal team at registration.
-func TestCompleteClaimNoPersonalTeam(t *testing.T) {
+// TestCompleteClaimForATeamThatIsNotTheirs: a claim lands only on an active
+// team the session user is an admin of. Every other team answers the same 403.
+func TestCompleteClaimForATeamThatIsNotTheirs(t *testing.T) {
 	t.Parallel()
-
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
-	require.NoError(t, err)
-
-	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-	require.NoError(t, err)
-	harness.SetProjectSecretOnApiClient(t, client, project)
-	initOK := mustInitClaim(t, client, project.ID)
-
-	// A platform user without any team: created with no initial membership,
-	// unlike CreateUserWithTeam.
-	userID := "user_" + helpers.RandString(8)
-	emailAttr, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
-	require.NoError(t, err)
-	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:  harness.EnsurePlatformProject(t).ID,
-		SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-		ID:         userID,
-		Attributes: domain.CreateAttributes{*emailAttr},
-	}))
-
-	client.SetSessionToken(platformSessionCookie(t, userID).Value)
-	resp, err := client.CompleteProjectClaim(t.Context(),
-		&api.CompleteClaimRequest{ChallengeID: initOK.ChallengeID},
-		api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	// The 403 is a sum type over the two codes that carry it, so a client can
-	// tell "no team yet" (this case, cleared by the next sign-in) from
-	// "team deactivated", which needs an administrator.
-	forbidden, ok := resp.(*api.CompleteProjectClaimForbidden)
-	require.True(t, ok, helpers.MustMarshal(t, resp))
-	body, ok := forbidden.GetClaimNoPersonalTeam()
-	require.True(t, ok, "expected the no-team variant, got %q", forbidden.Type)
-	assert.Equal(t, "claim.no_personal_team", body.GetCode())
-}
-
-// TestCompleteClaimPersonalTeamNotActive: the session user's personal team,
-// the only team they admin, was deactivated, which cascades their membership to removed. The resolver refuses
-// the claim exactly as it does for a user with no team at all, but the code
-// must differ: no sign-in will provision around this one, so the client has to
-// be told an administrator is needed. Proves the second 403 variant survives
-// the error mapping and the generated sum-type decode, including the nested
-// producer details.
-func TestCompleteClaimPersonalTeamNotActive(t *testing.T) {
-	t.Parallel()
-
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
-	require.NoError(t, err)
-
-	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-	require.NoError(t, err)
-	harness.SetProjectSecretOnApiClient(t, client, project)
-	initOK := mustInitClaim(t, client, project.ID)
 
 	platformID := harness.EnsurePlatformProject(t).ID
-	userID := "user_" + helpers.RandString(8)
-	emailAttr, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
-	require.NoError(t, err)
-	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:  platformID,
-		SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-		ID:         userID,
-		Attributes: domain.CreateAttributes{*emailAttr},
+	userID := platformMember(t, platformID)
+	otherID := platformMember(t, platformID)
+
+	joined := harness.CreateTeamOf(t, platformID, otherID)
+	cleanupPlatformTeam(t, platformID, joined.ID)
+	require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateTeamMembership(t.Context(), &domain.TeamMembership{
+		ProjectID: platformID,
+		TeamID:    joined.ID,
+		UserID:    userID,
+		Status:    domain.MembershipStatusActive,
 	}))
-	team := harness.CreatePersonalTeam(t, platformID, userID)
+	deactivated := harness.CreateTeamOf(t, platformID, userID)
+	require.NoError(t, harness.EnsureTeamService(t).Delete(t.Context(), platformID, deactivated.ID))
 
-	// Deactivating the team cascades every membership it owns to removed, which
-	// is how this state arises in practice.
-	require.NoError(t, harness.EnsureTeamService(t).Delete(t.Context(), platformID, team.ID))
-
-	client.SetSessionToken(platformSessionCookie(t, userID).Value)
-	resp, err := client.CompleteProjectClaim(t.Context(),
-		&api.CompleteClaimRequest{ChallengeID: initOK.ChallengeID},
-		api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+	initOK := mustInitClaim(t, client, project.ID)
+	client.SetSessionToken(platformSessionCookie(t, userID).Value)
 
-	forbidden, ok := resp.(*api.CompleteProjectClaimForbidden)
-	require.True(t, ok, helpers.MustMarshal(t, resp))
-	body, ok := forbidden.GetClaimPersonalTeamNotActive()
-	require.True(t, ok, "expected the not-active variant, got %q", forbidden.Type)
-	assert.Equal(t, "claim.personal_team_not_active", body.GetCode())
-
-	// Producer payloads nest under details.details, so this is the path a client
-	// actually reads to tell a removed team from a pending invitation. Read the
-	// raw member rather than the marshalled envelope: Details is a
-	// map[string]jx.Raw, so a string match on the whole body would depend on how
-	// encoding/json happens to treat the raw bytes.
-	details, ok := body.GetDetails().Get()
-	require.True(t, ok, "the not-active variant must carry details")
-	producer, ok := details["details"]
-	require.True(t, ok, "producer payload nests under details.details: %v", details)
-	assert.JSONEq(t, `{"membership_status":"removed"}`, string(producer))
+	for name, teamID := range map[string]string{
+		"a team they are only a member of": joined.ID,
+		"a team of someone else":           teamsOf(t, platformID, otherID)[0],
+		"a deactivated team of theirs":     deactivated.ID,
+		"a team that does not exist":       unknownLike(joined.ID),
+	} {
+		t.Run(name, func(t *testing.T) {
+			resp, err := client.CompleteProjectClaim(t.Context(),
+				&api.CompleteClaimRequest{ChallengeID: initOK.ChallengeID, TeamID: api.TeamID(teamID)},
+				api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
+			require.NoError(t, err)
+			forbidden, ok := resp.(*api.CompleteProjectClaimForbidden)
+			require.True(t, ok, helpers.MustMarshal(t, resp))
+			assert.True(t, forbidden.IsAuthPermissionDenied(), helpers.MustMarshal(t, resp))
+		})
+	}
+	assert.Empty(t, owningTeam(t, project.ID), "a refused claim attaches nothing")
 }
 
 // TestClaimStatusBearerMismatch: a valid project.write bearer for the same
@@ -431,7 +377,7 @@ func TestClaimStatusBearerMismatch(t *testing.T) {
 	require.NoError(t, err)
 	forbidden, ok := statusResp.(*api.GetProjectClaimStatusForbidden)
 	require.True(t, ok, helpers.MustMarshal(t, statusResp))
-	assert.Equal(t, api.ProjPermissionDeniedGetProjectClaimStatusForbidden, forbidden.Type, "the secret of the same project that did not start the claim")
+	assert.Equal(t, api.AuthPermissionDeniedGetProjectClaimStatusForbidden, forbidden.Type, "the secret of the same project that did not start the claim")
 }
 
 // TestCompleteClaimConcurrent races two completes of the same challenge:
@@ -450,7 +396,9 @@ func TestCompleteClaimConcurrent(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, initClient, project)
 	initOK := mustInitClaim(t, initClient, project.ID)
 
-	userID := harness.CreateUserWithTeam(t, harness.EnsurePlatformProject(t).ID)
+	platformID := harness.EnsurePlatformProject(t).ID
+	userID := harness.CreateUserWithTeam(t, platformID)
+	teamID := teamsOf(t, platformID, userID)[0]
 	cookie := platformSessionCookie(t, userID)
 
 	const racers = 2
@@ -468,7 +416,7 @@ func TestCompleteClaimConcurrent(t *testing.T) {
 			defer wg.Done()
 			<-start // release together so the completes genuinely overlap
 			results[i], errs[i] = c.CompleteProjectClaim(t.Context(),
-				&api.CompleteClaimRequest{ChallengeID: initOK.ChallengeID},
+				&api.CompleteClaimRequest{ChallengeID: initOK.ChallengeID, TeamID: api.TeamID(teamID)},
 				api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
 		}()
 	}
@@ -511,7 +459,9 @@ func TestCompleteClaimCrossChallengeRace(t *testing.T) {
 		mustInitClaim(t, initClient, project.ID).ChallengeID,
 	}
 
-	userID := harness.CreateUserWithTeam(t, harness.EnsurePlatformProject(t).ID)
+	platformID := harness.EnsurePlatformProject(t).ID
+	userID := harness.CreateUserWithTeam(t, platformID)
+	teamID := teamsOf(t, platformID, userID)[0]
 	cookie := platformSessionCookie(t, userID)
 
 	results := make([]api.CompleteProjectClaimRes, len(challenges))
@@ -527,7 +477,7 @@ func TestCompleteClaimCrossChallengeRace(t *testing.T) {
 			defer wg.Done()
 			<-start // release together so the completes genuinely overlap
 			results[i], errs[i] = c.CompleteProjectClaim(t.Context(),
-				&api.CompleteClaimRequest{ChallengeID: challenges[i]},
+				&api.CompleteClaimRequest{ChallengeID: challenges[i], TeamID: api.TeamID(teamID)},
 				api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
 		}()
 	}

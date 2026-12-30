@@ -14,6 +14,7 @@ properties:
     type: string
     minLength: 1
     description: |
-      Team name, unique per project case-insensitively. Looked up in
-      the platform project. The team must be active.
+      Team name, matched case-insensitively. Looked up in the platform
+      project. Exactly one active team must have it, so name the team by its
+      id when several do.
     example: Acme AI Admins

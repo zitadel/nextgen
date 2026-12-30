@@ -19,7 +19,6 @@ func TestInvitationErrorResponse(t *testing.T) {
 		{"invalid", domain.ErrInvitationInvalid(), http.StatusBadRequest, domain.ErrInvitationInvalid().Code},
 		{"not_found", domain.ErrInvitationNotFound(), http.StatusNotFound, domain.ErrInvitationNotFound().Code},
 		{"not_pending_is_opaque_not_found", domain.ErrInvitationNotPending(), http.StatusNotFound, domain.ErrInvitationNotFound().Code},
-		{"permission_denied", domain.ErrInvitationPermissionDenied(), http.StatusForbidden, domain.ErrInvitationPermissionDenied().Code},
 		{"self_accept", domain.ErrInvitationSelfAccept(), http.StatusForbidden, domain.ErrInvitationSelfAccept().Code},
 		{"project_unclaimed", domain.ErrInvitationProjectUnclaimed(), http.StatusConflict, domain.ErrInvitationProjectUnclaimed().Code},
 		{"pending_limit", domain.ErrInvitationPendingLimit(), http.StatusConflict, domain.ErrInvitationPendingLimit().Code},

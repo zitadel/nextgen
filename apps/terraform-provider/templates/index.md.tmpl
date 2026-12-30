@@ -39,7 +39,7 @@ The provider authenticates with a bearer token:
 
 - a **project secret**, returned when a project is created, which manages that one project; or
 - a **personal access token**, which acts as its owner on every project the owner holds a role on, and can create
-  projects that the owner's personal team owns.
+  projects for the teams its owner is an admin of.
 
 Without a token, or with a project secret, the provider manages a project it creates with that project's own secret.
 Without a token it can do nothing else.

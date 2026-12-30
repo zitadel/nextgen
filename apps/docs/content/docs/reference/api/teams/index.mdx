@@ -11,8 +11,8 @@ Create a team, then read, rename and query it. Deactivating a team removes its
 memberships and keeps the team readable with status `deactivated`. A team that
 still owns a project cannot be deactivated yet.
 
-Team memberships are created when you create a user with `team_id`, or when the
-platform bootstraps a personal team. Read them with
+Team memberships are created when you create a user with `team_id`, or when a
+person signed in to the console creates a team. Read them with
 `GET /projects/{project_id}/users/{user_id}/teams`, `GET /projects/{project_id}/users/me/teams`, or
 `POST /projects/{project_id}/users/query` filtered by `team_id`. There is no standalone add or remove
 membership endpoint yet, and team-member invitations answer `501`. See

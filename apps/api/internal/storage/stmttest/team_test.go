@@ -82,27 +82,14 @@ func TestTeamStatements_Create(t *testing.T) {
 			assert.ErrorIs(t, err, new(database.UniqueError))
 		})
 
-		t.Run("duplicate name in the same project returns error", func(t *testing.T) {
-			for _, tc := range []struct {
-				name    string
-				nameFor func(string) string
-			}{
-				{"exact match", func(name string) string { return name }},
-				{"differing only in case", strings.ToUpper},
-			} {
-				t.Run(tc.name, func(t *testing.T) {
-					projectID := ensureProject(t, d.stmts)
-					teamID := uniqueTeamID(t)
-
-					team := newTestTeam(projectID, teamID)
-					require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
-
-					duplicate := newTestTeam(projectID, teamID+"-2")
-					duplicate.Name = tc.nameFor(team.Name)
-					err := d.stmts.CreateTeam(t.Context(), duplicate)
-					assert.ErrorIs(t, err, new(database.UniqueError))
-				})
-			}
+		t.Run("same name in the same project is allowed", func(t *testing.T) {
+			projectID := ensureProject(t, d.stmts)
+			teamID := uniqueTeamID(t)
+			team := newTestTeam(projectID, teamID)
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+			second := newTestTeam(projectID, teamID+"-2")
+			second.Name = team.Name
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), second))
 		})
 
 		t.Run("same name in different projects is allowed", func(t *testing.T) {
@@ -229,37 +216,12 @@ func TestTeamStatements_UpdateTeam(t *testing.T) {
 			)
 		})
 
-		t.Run("name violates uniqueness constraint", func(t *testing.T) {
-			projectID := ensureProject(t, d.stmts)
-			teamID := uniqueTeamID(t)
-			team := newTestTeam(projectID, teamID)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
-
-			taken := newTestTeam(projectID, teamID+"-taken")
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), taken))
-
-			team.Name = taken.Name
-			assert.ErrorIs(t,
-				d.stmts.UpdateTeam(t.Context(), team),
-				new(database.UniqueError),
-			)
-
-			// a case-only difference still collides.
-			team.Name = strings.ToUpper(taken.Name)
-			assert.ErrorIs(t,
-				d.stmts.UpdateTeam(t.Context(), team),
-				new(database.UniqueError),
-			)
-		})
-
 		t.Run("unchanged name", func(t *testing.T) {
 			projectID := ensureProject(t, d.stmts)
 			team := newTestTeam(projectID, uniqueTeamID(t))
 			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
 			name := team.Name
 
-			// The row already holds the name it is updated to, so the unique index
-			// must not read it as a collision.
 			require.NoError(t, d.stmts.UpdateTeam(t.Context(), team))
 			assert.Equal(t, name, team.Name)
 		})

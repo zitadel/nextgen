@@ -23,8 +23,7 @@ const (
 	// userTeamQuery is the roster read: memberships joined to the team they
 	// point at, so one page carries each team's name. The aliases `m` and `t`
 	// are the ones userteam.Schema qualifies its column names with.
-	userTeamQuery = `SELECT m.project_id, m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at,
-  COALESCE(t.personal_owner_user_id = m.user_id, false)
+	userTeamQuery = `SELECT m.project_id, m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at
 FROM zitadel_nextgen.team_memberships m
 JOIN zitadel_nextgen.teams t
   ON t.project_id = m.project_id AND t.id = m.team_id`
@@ -175,7 +174,6 @@ func (s teamMembershipStatements) scanUserTeam(row pgx.CollectableRow) (*domain.
 		&status,
 		&team.CreatedAt,
 		&team.UpdatedAt,
-		&team.Personal,
 	); err != nil {
 		return nil, err
 	}

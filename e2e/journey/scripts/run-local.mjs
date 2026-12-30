@@ -402,7 +402,7 @@ async function runFrameworkJourney(context) {
       JOURNEY_WORK_DIR: context.frameworkWorkDir,
       NPM_CONFIG_USERCONFIG: registryPaths.npmrcPath,
       // The claim spec needs a platform project (claim/complete 401s without
-      // one) and the personal teams provisioned at session exchange.
+      // one).
       // `zitadel start` now opts in by itself, so this is belt and braces for
       // the framework lane, and it keeps the intent explicit here. Reaches
       // the server through prepare-app's `start` step env.

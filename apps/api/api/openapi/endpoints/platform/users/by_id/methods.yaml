@@ -38,7 +38,7 @@ get:
         It reads the user's memberships, so it takes the same permission as the
         `team_id` filter on `POST /users/query`: `team_membership.read` for a
         project secret, read on the whole project for a console session.
-        Otherwise the answer is `403 user.permission_denied`.
+        Otherwise the answer is `403 auth.permission_denied`.
       schema:
         $ref: ../../../../components/schemas/team-id.yaml
     - $ref: ../../../../components/parameters/user-id.yaml
@@ -109,7 +109,7 @@ patch:
     an admin of the user's project. For a user of the deployment's platform
     project, the caller must also hold, on every other project, at least each
     role the user holds there, and be a platform admin when the user is
-    one. A caller who does not answers `403 user.permission_denied`, with
+    one. A caller who does not answers `403 auth.permission_denied`, with
     `details.details.reason` `target_holds_more` when the user holds more. On
     the reserved platform project only a platform admin changes another user's
     identifier (reason `platform_admins_only`). A dry run answers the same.
@@ -210,7 +210,7 @@ delete:
     an admin of the user's project. For a user of the deployment's platform
     project, the caller must also hold, on every other project, at least each
     role the user holds there, and be a platform admin when the user is one;
-    a caller who does not answers `403 user.permission_denied` with
+    a caller who does not answers `403 auth.permission_denied` with
     `details.details.reason` `target_holds_more`, without saying what the user
     holds. On the reserved platform project another user is a customer account,
     so only a platform admin may call it there (reason `platform_admins_only`). A

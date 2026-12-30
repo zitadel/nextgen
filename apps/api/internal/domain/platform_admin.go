@@ -54,8 +54,3 @@ func ErrPlatformAdminFromConfiguration() Error {
 func ErrRecentSignInRequired() Error {
 	return newError("auth.sign_in_required", "Sign in to the console again, then repeat the request: this operation needs your own session, signed in within the last 15 minutes.", nil, nil)
 }
-
-// ErrPlatformPermissionDenied refuses a caller who is no platform admin.
-func ErrPlatformPermissionDenied() Error {
-	return newError(PrefixPlatform.ErrorCodePrefix("permission_denied"), "Only a platform admin may do this.", nil, nil)
-}

@@ -94,11 +94,11 @@ func TestManagementAuthz(t *testing.T) {
 
 			resp, err := preview.PublishSchema(t.Context(), createReq, api.PublishSchemaParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzStatus(t, resp, 403, "sch.permission_denied")
+			assertAuthzStatus(t, resp, 403, "auth.permission_denied")
 
 			getResp, err := preview.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: victimID, SchemaID: realSchemaID})
 			require.NoError(t, err)
-			assertAuthzStatus(t, getResp, 403, "sch.permission_denied")
+			assertAuthzStatus(t, getResp, 403, "auth.permission_denied")
 		})
 	})
 
@@ -192,7 +192,7 @@ func TestManagementAuthz(t *testing.T) {
 			listResp, err := preview.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: victimID})
 			require.NoError(t, err)
 			require.IsType(t, &api.QueryUsersForbidden{}, listResp, helpers.MustMarshal(t, listResp))
-			assertAuthzError(t, listResp, "user.permission_denied")
+			assertAuthzError(t, listResp, "auth.permission_denied")
 		})
 
 		t.Run("preview secret cannot delete a real user", func(t *testing.T) {
@@ -208,7 +208,7 @@ func TestManagementAuthz(t *testing.T) {
 
 			delResp, err := preview.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: victimID, UserID: victimUserID})
 			require.NoError(t, err)
-			assertAuthzError(t, delResp, "user.permission_denied")
+			assertAuthzError(t, delResp, "auth.permission_denied")
 
 			ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 			require.NoError(t, err)
@@ -248,7 +248,7 @@ func TestManagementAuthz(t *testing.T) {
 			resp, err := preview.CreateTeam(t.Context(), &api.CreateTeamRequest{Name: helpers.TeamName()}, api.CreateTeamParams{ProjectID: victimID})
 			require.NoError(t, err)
 			require.IsType(t, &api.CreateTeamForbidden{}, resp, helpers.MustMarshal(t, resp))
-			assertAuthzError(t, resp, "team.permission_denied")
+			assertAuthzError(t, resp, "auth.permission_denied")
 
 			updateResp, err := preview.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(helpers.TeamName())}, api.UpdateTeamParams{ProjectID: victimID, TeamID: "team_irrelevant"})
 			require.NoError(t, err)
@@ -258,7 +258,7 @@ func TestManagementAuthz(t *testing.T) {
 			queryResp, err := preview.QueryTeams(t.Context(), &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: victimID})
 			require.NoError(t, err)
 			require.IsType(t, &api.QueryTeamsForbidden{}, queryResp, helpers.MustMarshal(t, queryResp))
-			assertAuthzError(t, queryResp, "team.permission_denied")
+			assertAuthzError(t, queryResp, "auth.permission_denied")
 		})
 
 		t.Run("unauthenticated create is a 401", func(t *testing.T) {
@@ -309,7 +309,7 @@ func TestManagementAuthz(t *testing.T) {
 
 			resp, err := preview.GetProject(t.Context(), api.GetProjectParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzStatus(t, resp, 403, "proj.permission_denied")
+			assertAuthzStatus(t, resp, 403, "auth.permission_denied")
 		})
 
 		t.Run("preview secret cannot patch", func(t *testing.T) {
@@ -320,7 +320,7 @@ func TestManagementAuthz(t *testing.T) {
 				api.UpdateProjectParams{ProjectID: victimID},
 			)
 			require.NoError(t, err)
-			assertAuthzStatus(t, resp, 403, "proj.permission_denied")
+			assertAuthzStatus(t, resp, 403, "auth.permission_denied")
 		})
 
 		t.Run("query projects", func(t *testing.T) {
@@ -357,7 +357,7 @@ func TestManagementAuthz(t *testing.T) {
 
 				resp, err := preview.QueryProjects(t.Context(), &api.QueryProjectsRequest{})
 				require.NoError(t, err)
-				assertAuthzError(t, resp, "proj.permission_denied")
+				assertAuthzError(t, resp, "auth.permission_denied")
 			})
 		})
 	})
@@ -477,7 +477,7 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 		Expand:    []api.SchemaExpand{api.SchemaExpandInUse},
 	})
 	require.NoError(t, err)
-	assertAuthzStatus(t, inUseResp, http.StatusForbidden, domain.ErrJSONSchemaPermissionDenied().Code)
+	assertAuthzStatus(t, inUseResp, http.StatusForbidden, domain.ErrPermissionDenied().Code)
 
 	teamsResp, err := client.QueryTeams(t.Context(), &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
@@ -558,7 +558,7 @@ func TestGetAuthzTeamScopedOnlyAllow(t *testing.T) {
 
 	createResp, err := client.CreateTeam(t.Context(), &api.CreateTeamRequest{Name: helpers.TeamName()}, api.CreateTeamParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
-	assertAuthzError(t, createResp, "team.permission_denied")
+	assertAuthzError(t, createResp, "auth.permission_denied")
 }
 
 // errorResponseParts pulls the status and error body out of any error-shaped

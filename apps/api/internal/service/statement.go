@@ -1221,31 +1221,6 @@ type ClaimStatements interface {
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
-	// GetPersonalTeamForUser resolves the user's personal team: the team
-	// sign-in made for them ([domain.Team.PersonalOwnerUserID]). Roles do not
-	// decide it, so no team someone else adds the user to, or makes them admin
-	// of, can become it. It returns NoRowFoundError when that team or the
-	// user's membership of it is not active, and never falls back to another
-	// team: a deactivated personal team is not silently replaced.
-	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
-	// GetPersonalTeamMembership returns the user's membership of the team
-	// sign-in made for them, regardless of its status and without joining the
-	// team. It exists to tell apart the two states GetPersonalTeamForUser
-	// deliberately collapses into NoRowFoundError: a user with no personal
-	// team (NoRowFoundError here too) from one whose personal team or
-	// membership of it is not active (a row with a non-active status).
-	// Provisioning must create a team for the first and leave the second alone.
-	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
-	// AdoptPersonalTeam records userID as the owner of the team named
-	// teamName, the name reserved for their personal team, when it has no
-	// owner yet and they hold a membership of it in any status: a personal
-	// team made before teams recorded their owner. It returns
-	// NoRowFoundError when there is no such team.
-	AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error
-	// ReleasePersonalTeam clears userID as the owner of their personal team,
-	// when they have one: the team becomes an ordinary one. Deleting a user
-	// calls it, so no team stays guarded for an owner who is gone.
-	ReleasePersonalTeam(ctx context.Context, projectID, userID string) error
 }
 
 // ResourceScopeStatements persists resource_scope_index rows (path.id → project/team).

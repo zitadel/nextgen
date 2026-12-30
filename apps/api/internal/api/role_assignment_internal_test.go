@@ -207,7 +207,6 @@ func TestRoleAssignmentErrorResponse(t *testing.T) {
 		{"not_found", domain.ErrRoleAssignmentNotFound(), http.StatusNotFound},
 		{"principal_not_found", domain.ErrRoleAssignmentPrincipalNotFound(), http.StatusNotFound},
 		{"already_exists", domain.ErrRoleAssignmentAlreadyExists(), http.StatusConflict},
-		{"permission_denied", domain.ErrRoleAssignmentPermissionDenied(), http.StatusForbidden},
 		{"project_unclaimed", domain.ErrRoleAssignmentProjectUnclaimed(), http.StatusForbidden},
 	}
 	for _, tt := range tests {
@@ -251,19 +250,19 @@ func TestQueryRoleAssignments_PrincipalExpandCeiling(t *testing.T) {
 	t.Run("project.write on the protected project does not expand", func(t *testing.T) {
 		h := queryRoleAssignmentsHandler(t, customerOnly, false, true)
 		_, err := h.QueryRoleAssignments(secretCtx, expand, params)
-		assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 	})
 
 	t.Run("session user without read on the home project does not expand", func(t *testing.T) {
 		h := queryRoleAssignmentsHandler(t, customerOnly, false, true)
 		_, err := h.QueryRoleAssignments(userCtx, expand, params)
-		assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 	})
 
 	t.Run("session user still needs Check before expand", func(t *testing.T) {
 		h := queryRoleAssignmentsHandler(t, nil, true, false)
 		_, err := h.QueryRoleAssignments(userCtx, expand, params)
-		assertDomainCode(t, err, domain.ErrRoleAssignmentPermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 	})
 
 	t.Run("session user without foothold is not found", func(t *testing.T) {

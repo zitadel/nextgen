@@ -35,7 +35,8 @@ export async function assignProjectAdmin(zitadel: ConnectedZitadel, userId: stri
  * Claims the instance's project for the person signed in on `page`, through
  * the endpoints `zitadel claim` uses: `claim/init` with the project secret
  * from the test process, then `claim/complete` on the page's session cookie
- * and its CSRF token. The claimer is then admin through the owning team. A
+ * and its CSRF token, for a team the claimer creates here. The claimer is then
+ * admin through that team. A
  * project must be claimed before it assigns a role to a platform user (ADR 054 §4).
  *
  * The lane runs without retries, so a second attempt would find the project
@@ -60,10 +61,16 @@ export async function claimProject(zitadel: ConnectedZitadel, page: Page): Promi
   const browser = createZitadelApi(new ZitadelClient({ baseUrl }));
   const headers = { origin, cookie: `${session.name}=${session.value}` };
   const { csrf_token } = await withErrorBody(browser.getMyPlatformSessionCsrfToken({ headers }));
+  const team = await withErrorBody(
+    browser.createPlatformTeam(
+      { name: "Claimers" },
+      { headers: { ...headers, [CSRF_HEADER]: csrf_token } },
+    ),
+  );
   await withErrorBody(
     browser.completeProjectClaim(
       projectId,
-      { challenge_id },
+      { challenge_id, team_id: team.id },
       { headers: { ...headers, [CSRF_HEADER]: csrf_token } },
     ),
   );

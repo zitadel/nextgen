@@ -1099,8 +1099,9 @@ describe("OAuth in the drawers", () => {
     );
     await renderAt("/deployments");
 
+    // On whatever the release pins, since the server's own setting decides.
     const drawer = await openDeploy("rel_off");
-    expect(await drawer.findByText("Disabled")).toBeInTheDocument();
+    expect(await drawer.findByText("Enabled")).toBeInTheDocument();
     expect(drawer.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

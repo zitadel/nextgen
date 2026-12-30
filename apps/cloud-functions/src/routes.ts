@@ -39,7 +39,7 @@ export const routes: Record<string, Handler> = {
     const auth = await authenticate(request, systems.zitadel);
     if (auth instanceof Response) return auth;
     const teams = await systems.zitadel.administeredTeams(auth.cookie);
-    const attribution = signedUpJustNow(teams, Date.now())
+    const attribution = signedUpJustNow(auth.caller, Date.now())
       ? signupAttribution(await jsonBody(request))
       : undefined;
     const started = await provisionOnce(auth.caller, teams, attribution);

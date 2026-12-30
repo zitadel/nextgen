@@ -121,6 +121,9 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   "backend-schema-unnamed": {
     hint: "Run `schema list` to see the object types this project has.",
   },
+  "backend-team-ambiguous": {
+    hint: "Name the team by its id instead. Run `team list` to find it.",
+  },
   "backend-team-unnamed": {
     hint: "Run `team list` to see the teams this project has.",
   },

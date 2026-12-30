@@ -717,9 +717,9 @@ func TestRoleAssignmentService_Get(t *testing.T) {
 			s.EXPECT().GetAuthzAssignment(gomock.Any(), "proj_customer", "asgn_1").Return(
 				testManagedGrant("asgn_1", "user_grant01"), nil)
 		})
-		check, homes := recordPrincipalReads(domain.ErrUserPermissionDenied())
+		check, homes := recordPrincipalReads(domain.ErrPermissionDenied())
 		got, err := svc.Get(t.Context(), "proj_customer", "asgn_1", true, check)
-		require.ErrorIs(t, err, domain.ErrUserPermissionDenied())
+		require.ErrorIs(t, err, domain.ErrPermissionDenied())
 		assert.Nil(t, got)
 		assert.Equal(t, []string{grantPlatformProjID}, *homes)
 	})
@@ -1209,9 +1209,9 @@ func TestRoleAssignmentService_List(t *testing.T) {
 				Items: []*domain.AuthzAssignment{userAsgn, teamAsgn},
 			}, nil)
 		})
-		check, homes := recordPrincipalReads(domain.ErrUserPermissionDenied())
+		check, homes := recordPrincipalReads(domain.ErrPermissionDenied())
 		got, err := svc.List(t.Context(), service.ListRoleAssignmentsRequest{ProjectID: "proj_customer", IncludePrincipal: true}, check)
-		require.ErrorIs(t, err, domain.ErrUserPermissionDenied())
+		require.ErrorIs(t, err, domain.ErrPermissionDenied())
 		assert.Nil(t, got)
 		assert.Equal(t, []string{grantPlatformProjID}, *homes)
 	})

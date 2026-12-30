@@ -123,8 +123,8 @@ type OAuthConfig struct {
 	// project's issuer admits: only one whose document is served by a host
 	// listed here, spelled as its client IDs spell it (`claude.ai`, with
 	// `:port` when they name one). Empty, the default, admits a document
-	// from any host. The list becomes the platform project's
-	// `client_admission` policy, deployed with its release at start.
+	// from any host. The list takes the place of the platform project's
+	// `client_admission` policy.
 	ClientDocumentHosts []string `mapstructure:"client_document_hosts"`
 	// ConsentSkip lets a remembered consent skip the consent step for a
 	// client whose identity is assured (ADR 082, amendment of 2026-12-02).
@@ -179,8 +179,8 @@ func (c OAuthConfig) validateFirstPartyClients() error {
 }
 
 // validateClientDocumentHosts holds the hosts to what the client_admission
-// policy takes, with the policy's own template, since the start makes that
-// policy of them. Checked here, a list the policy refuses stops the server
+// policy takes, with the policy's own template, since the
+// check makes that policy of them. Checked here, a list the policy refuses stops the server
 // before it touches the database, and the error names the setting.
 func (c OAuthConfig) validateClientDocumentHosts() error {
 	if len(c.ClientDocumentHosts) == 0 {
@@ -315,24 +315,6 @@ func (c PlatformConfig) ResolvedProjectID() string {
 		return domain.PlatformProjectID
 	}
 	return c.ProjectID
-}
-
-// ProvisioningProjectID is the project that receives platform-plane
-// provisioning side effects (personal teams, #527): the built-in platform id
-// when bootstrap_project opted in, empty otherwise — and an empty id turns
-// the provisioning into a universal no-op.
-//
-// Deliberately NOT ResolvedProjectID: a deployment that sets
-// platform.project_id without bootstrap_project keeps a platform project that
-// predates seeding as it was (#527), and does not opt into the platform
-// plane's provisioning. BootstrapProject is the one explicit opt-in (#736),
-// extending #605's rule that no environment gets platform provisioning
-// silently.
-func (c PlatformConfig) ProvisioningProjectID() string {
-	if c.BootstrapProject {
-		return domain.PlatformProjectID
-	}
-	return ""
 }
 
 func (c Config) Validate() error {

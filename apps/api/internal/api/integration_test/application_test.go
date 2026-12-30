@@ -133,7 +133,7 @@ func TestApplicationAccess(t *testing.T) {
 
 		denied := viewer.put(t, shopApplication(webClient("web", "")))
 		require.IsType(t, &api.PublishApplicationForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishApplicationForbidden).Type))
+		assert.Equal(t, api.ErrorCode(domain.ErrPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishApplicationForbidden).Type))
 	})
 
 	// The Console holds only its session cookie: the grant on the project is

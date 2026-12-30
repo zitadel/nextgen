@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { ZitadelTeam } from "@zitadel/sdk-core/zitadel";
 import { ExternalLink } from "lucide-react";
 
 import { STANDALONE_BODY, StandaloneMessage } from "@/components/standalone-screen";
@@ -9,18 +10,37 @@ import type { ClaimOutcome } from "@/features/claim/api";
  * The screen for one completion outcome. Every branch is a state the contract
  * enumerates (`claim/complete` in the OpenAPI source), not an exception.
  */
-export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; retry: () => void }) {
+export function ClaimOutcomeCard({
+  outcome,
+  retry,
+}: {
+  outcome: ClaimOutcome;
+  retry: (team?: ZitadelTeam) => void;
+}) {
   switch (outcome.kind) {
     case "claimed":
       return (
         <StandaloneMessage title="Project claimed">
           <p className={STANDALONE_BODY}>
-            Your project is now permanent. Open the console to manage it and start collaborating
-            with your team.
+            Your project is now permanent and belongs to {outcome.teamName}. Open the console to
+            manage it and start collaborating with your team.
           </p>
           <Button asChild className="mx-auto w-fit">
             <Link to="/">Open the console</Link>
           </Button>
+        </StandaloneMessage>
+      );
+    case "choose_team":
+      return (
+        <StandaloneMessage title="Which team gets this project?">
+          <p className={STANDALONE_BODY}>
+            Everyone on the team can open the project, and its admins can manage it.
+          </p>
+          {outcome.teams.map((team) => (
+            <Button key={team.id} onClick={() => retry(team)} variant="outline" className="mx-auto">
+              {team.name}
+            </Button>
+          ))}
         </StandaloneMessage>
       );
     case "already_claimed": {
@@ -48,28 +68,13 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
           </p>
         </StandaloneMessage>
       );
-    case "no_personal_team":
-      // The contract states this code clears itself: the next sign-in
-      // provisions the team. A retry is therefore honest here — unlike the
-      // not-active case below, where retrying can only fail again.
+    case "team_refused":
       return (
-        <StandaloneMessage title="Your account has no team yet">
+        <StandaloneMessage title="Your team cannot claim this project">
           <p className={STANDALONE_BODY}>{outcome.message}</p>
-          <p className={STANDALONE_BODY}>
-            Signing in again normally provisions one. Retry, or reopen the link from your terminal.
-          </p>
-          <Button onClick={retry} variant="outline" className="mx-auto w-fit">
+          <Button onClick={() => retry()} variant="outline" className="mx-auto w-fit">
             Try again
           </Button>
-        </StandaloneMessage>
-      );
-    case "personal_team_not_active":
-      // Deliberately no retry: the membership exists and is not active, and
-      // the contract says provisioning will not change that. Only a person can.
-      return (
-        <StandaloneMessage title="This account cannot claim projects">
-          <p className={STANDALONE_BODY}>{outcome.message}</p>
-          <p className={STANDALONE_BODY}>{membershipRemedy(outcome.membershipStatus)}</p>
         </StandaloneMessage>
       );
     case "invalid_challenge":
@@ -96,7 +101,7 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
             Then reopen the claim link from your terminal to create an account or sign in for this
             project.
           </p>
-          <Button onClick={retry} variant="outline" className="mx-auto w-fit">
+          <Button onClick={() => retry()} variant="outline" className="mx-auto w-fit">
             Try again
           </Button>
         </StandaloneMessage>
@@ -126,7 +131,7 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
       return (
         <StandaloneMessage title="The claim did not complete">
           <p className={STANDALONE_BODY}>{outcome.message}</p>
-          <Button onClick={retry} variant="outline" className="mx-auto w-fit">
+          <Button onClick={() => retry()} variant="outline" className="mx-auto w-fit">
             Try again
           </Button>
         </StandaloneMessage>
@@ -147,24 +152,5 @@ function safeHttpUrl(value: string | undefined): string | undefined {
     return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : undefined;
   } catch {
     return undefined;
-  }
-}
-
-/**
- * What actually unblocks each membership state, from the 403's contract text.
- * `removed` is the counter-intuitive one: deactivating a *user* cascades to
- * their memberships without touching the team, so the fix is the account's
- * access rather than the team's.
- */
-function membershipRemedy(status: string | undefined): string {
-  switch (status) {
-    case "removed":
-      return "The membership was withdrawn. Restoring this account's access is what unblocks the claim — the team itself may well still be active.";
-    case "inactive":
-      return "The membership is suspended. An administrator has to reactivate it before this account can claim a project.";
-    case "pending":
-      return "There is an invitation waiting to be accepted. Accept it, then reopen the claim link.";
-    default:
-      return "Ask an administrator to restore this account's team membership, then reopen the claim link.";
   }
 }

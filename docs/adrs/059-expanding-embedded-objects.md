@@ -181,7 +181,7 @@ and team grants.
 
 `project.write` on the protected project does not satisfy the check, and a
 user-bound session is not exempt from it. A caller who asks for `expand` and
-fails the check gets `403 user.permission_denied`; the extras are never
+fails the check gets `403 auth.permission_denied`; the extras are never
 dropped silently. Without `expand`, a grant reader still sees the label that
 [ADR 053 §8](053-cross-project-principals.md#8-audit-events-are-written-in-the-protected-project)
 allows. The degraded-ref rule for a principal that cannot be loaded is

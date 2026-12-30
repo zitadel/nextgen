@@ -43,6 +43,7 @@ post:
   security:
     - oauth2:
         - release.write
+    - sessionCookie: []
   requestBody:
     required: true
     content:

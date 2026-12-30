@@ -186,7 +186,7 @@ describe("project overview", () => {
       http.get(DEPLOYMENTS_URL, () =>
         HttpResponse.json(
           {
-            code: "user.permission_denied",
+            code: "auth.permission_denied",
             message: "You may not read this project's deployments.",
           },
           { status: 403 },

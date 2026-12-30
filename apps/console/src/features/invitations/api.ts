@@ -1,4 +1,4 @@
-import { InvNotFoundError, InvPermissionDeniedError } from "@zitadel/api/generated/errors";
+import { AuthPermissionDeniedError, InvNotFoundError } from "@zitadel/api/generated/errors";
 
 import { trackEvent } from "@/addon/analytics";
 import { api } from "@/api/zitadel";
@@ -30,7 +30,7 @@ export type InvitationsRead =
  * The page's first read, with a failure as a value: the Members tab stays
  * readable beside it. The effective permissions are not readable yet (console
  * ADR 0004 §5), so the refusal of this read is what says the viewer is no
- * admin: `inv.permission_denied` for a role that is too weak, and
+ * admin: `auth.permission_denied` for a role that is too weak, and
  * `inv.not_found` where the caller's access does not reach the project's
  * invitations at all (a narrower grant). A list names no invitation, so its
  * `not_found` can mean nothing else.
@@ -39,7 +39,7 @@ export async function readInvitationsForPage(projectId: string): Promise<Invitat
   try {
     return await readInvitations(projectId);
   } catch (cause) {
-    if (cause instanceof InvPermissionDeniedError || cause instanceof InvNotFoundError) {
+    if (cause instanceof AuthPermissionDeniedError || cause instanceof InvNotFoundError) {
       return { denied: true };
     }
     return { error: describeError(cause, "The invitations could not be read.") };

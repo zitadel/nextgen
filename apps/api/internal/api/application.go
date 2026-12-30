@@ -161,8 +161,6 @@ func applicationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusUnauthorized, err)
 	case domain.ErrApplicationFieldImmutable(nil).Code, domain.ErrApplicationInvalid(nil, nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrApplicationPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrApplicationIdempotencyKeyReused().Code:
 		return errorResponseWithStatusCode(http.StatusUnprocessableEntity, err)
 	case domain.ErrApplicationClientIDTaken().Code, domain.ErrApplicationRevisionConflict().Code,

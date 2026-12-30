@@ -3,6 +3,8 @@ import { CSRF_HEADER } from "@/lib/backend/transport";
 import { Runtime } from "@/lib/runtime";
 import { AdminSession, LocalRuntime, ZitadelRuntime } from "@/lib/server";
 
+import { ownerTeams } from "./owner-team";
+
 /**
  * How long to wait for the runtime document that says whether the server hosts the platform.
  */
@@ -60,8 +62,8 @@ export class AdminClaim {
    * one, and its public runtime document says so. That document fails closed:
    * unreadable, absent or hanging (past a short timeout) reads as no platform.
    * A server started by hand has no local admin anywhere, hence `no-admin`.
-   * The team is whichever one the platform attached the project to: the
-   * admin's earliest active membership.
+   * The team is the first one the admin is an admin of, made here when they
+   * have none.
    *
    * @param input - Where the run is, the server, the new project and the run's signal.
    * @returns What came of it.
@@ -125,10 +127,18 @@ export class AdminClaim {
     const { csrf_token } = await client.getMyPlatformSessionCsrfToken(
       this.sessionRequest({ cookie }),
     );
+    const write = this.sessionRequest({ cookie, [CSRF_HEADER]: csrf_token });
+    const [team] = await ownerTeams(
+      client,
+      async () => {
+        return write;
+      },
+      this.sessionRequest({ cookie }),
+    );
     const { team_id, claimed_at } = await client.completeProjectClaim(
       projectId,
-      { challenge_id },
-      this.sessionRequest({ cookie, [CSRF_HEADER]: csrf_token }),
+      { challenge_id, team_id: team.id },
+      write,
     );
 
     return { team_id, claimed_at };

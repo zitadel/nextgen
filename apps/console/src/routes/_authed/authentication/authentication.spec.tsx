@@ -87,7 +87,7 @@ function serve({
       bodies.push(body);
       if (idps === 403) {
         return HttpResponse.json(
-          { code: "conn.permission_denied", message: "no" },
+          { code: "auth.permission_denied", message: "no" },
           { status: 403 },
         );
       }

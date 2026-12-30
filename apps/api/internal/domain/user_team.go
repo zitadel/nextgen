@@ -17,9 +17,6 @@ type UserTeam struct {
 	Status    MembershipStatus
 	CreatedAt time.Time
 	UpdatedAt time.Time
-	// Personal reports that the team is the personal team sign-in made for
-	// this user (teams.personal_owner_user_id).
-	Personal bool
 	// Role is the role the user holds on the team (ProjectRoleAdmin, Editor
 	// or Viewer), or "" when they hold none.
 	Role string

@@ -16,7 +16,7 @@ post:
     `team_id`, also needs `team_membership.read`. Embedding
     `lifecycle_owner_team` needs `team.read`. A console session carries no
     scopes: it may do both when it may read the whole project, and gets
-    `403 user.permission_denied` otherwise.
+    `403 auth.permission_denied` otherwise.
 
     The platform's own `queryUsers`: the same operation for the platform project, whose users
     are the people who sign in to the console and manage projects.

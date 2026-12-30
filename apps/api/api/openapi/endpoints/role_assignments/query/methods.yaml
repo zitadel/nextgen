@@ -22,7 +22,7 @@ post:
     `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding
     requires read access to the principal's home project (the platform project
     when the server has one), for project secrets and for console sessions alike.
-    A caller without it gets `403` `user.permission_denied`.
+    A caller without it gets `403` `auth.permission_denied`.
 
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Cookie requests follow that scheme's CSRF rules.

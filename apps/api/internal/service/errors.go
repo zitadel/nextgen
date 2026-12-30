@@ -31,3 +31,8 @@ func mapStorageError(err error) error {
 	}
 	return err
 }
+
+func isNoRowFound(err error) bool {
+	_, ok := errors.AsType[*database.NoRowFoundError](err)
+	return ok
+}

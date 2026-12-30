@@ -17,6 +17,7 @@ import (
 	"github.com/ogen-go/ogen/validate"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/errorpage"
@@ -115,6 +116,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 	case e.Code == domain.ErrAuthUnauthorized(nil).Code:
 		return errorResponseWithStatusCode(http.StatusUnauthorized, e)
 	case e.Code == scopeInsufficientCode:
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
+	case e.Code == domain.ErrPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case e.Code == projectMismatchCode:
 		return errorResponseWithStatusCode(http.StatusForbidden, e)
@@ -277,6 +280,9 @@ func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 			errlog.LogLevel(ctx, slog.LevelWarn, logged)
 		default:
 			errlog.Log(ctx, logged)
+		}
+		if logged.Code == domain.ErrPermissionDenied().Code {
+			audit.MarkDenied(ctx)
 		}
 		if logged.Code == passwordHashingBusyCode {
 			w.Header().Set("Retry-After", seconds)

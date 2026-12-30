@@ -171,6 +171,7 @@ func (h *Harness) EnsureAPIServers(t testing.TB) api.Servers {
 		servers, err := api.NewServers(
 			h.EnsureHandler(t),
 			h.EnsureSecurityHandler(t),
+			generated.WithMiddleware(middleware.AddOperationIdToContext()),
 			generated.WithErrorHandler(api.OgenErrorHandler(0)),
 			generated.WithNotFound(api.OgenNotFound(nil)),
 			generated.WithMethodNotAllowed(api.OgenMethodNotAllowed),

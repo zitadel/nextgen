@@ -64,7 +64,7 @@ func TestCoverCheck(t *testing.T) {
 	t.Run("an admin of the platform project does not delete a customer's account", func(t *testing.T) {
 		status, body := consoleCall(t, platformAdmin, http.MethodDelete, "/platform/users/"+ownerID, "")
 		code, reason := coverRefusal(t, status, body)
-		assert.Equal(t, "user.permission_denied", code)
+		assert.Equal(t, "auth.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
 		assert.NotContains(t, body, customer.ID, "the refusal does not say what the target holds")
 
@@ -77,7 +77,7 @@ func TestCoverCheck(t *testing.T) {
 		status, body := consoleCall(t, platformAdmin, http.MethodPatch, "/platform/users/"+ownerID,
 			`{"attributes":{"email":"taken-over-`+helpers.RandString(6)+`@example.com"}}`)
 		code, reason := coverRefusal(t, status, body)
-		assert.Equal(t, "user.permission_denied", code)
+		assert.Equal(t, "auth.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
 	})
 
@@ -106,7 +106,7 @@ func TestCoverCheck(t *testing.T) {
 		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/platform/teams/"+owningTeam.ID+"/memberships",
 			`{"user_id":"`+platformUser(t)+`"}`)
 		code, reason := coverRefusal(t, status, body)
-		assert.Equal(t, "team.permission_denied", code)
+		assert.Equal(t, "auth.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 	})
 
@@ -114,7 +114,7 @@ func TestCoverCheck(t *testing.T) {
 		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/platform/users?team_id="+owningTeam.ID,
 			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
 		code, reason := coverRefusal(t, status, body)
-		assert.Equal(t, "user.permission_denied", code)
+		assert.Equal(t, "auth.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 	})
 
@@ -145,7 +145,7 @@ func TestCoverCheck(t *testing.T) {
 
 		status, body = consoleCall(t, platformAdmin, http.MethodDelete, "/platform/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
 		code, reason := coverRefusal(t, status, body)
-		assert.Equal(t, "team.permission_denied", code)
+		assert.Equal(t, "auth.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason, "removing a member ends the team roles they hold")
 
 		status, body = consoleCall(t, owner, http.MethodDelete, "/platform/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
@@ -227,7 +227,7 @@ func TestCredentialTierCoversTheTarget(t *testing.T) {
 	denied, ok := resp.(*api.SetUserPasswordForbidden)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
 	code, reason := coverRefusal(t, http.StatusForbidden, string(helpers.MustMarshal(t, denied)))
-	assert.Equal(t, "user.permission_denied", code)
+	assert.Equal(t, "auth.permission_denied", code)
 	assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
 }
 

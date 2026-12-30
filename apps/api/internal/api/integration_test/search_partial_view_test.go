@@ -180,7 +180,7 @@ func TestSearchRefusesThePreviewSecret(t *testing.T) {
 			}, api.SearchParams{})
 			require.NoError(t, err)
 			require.IsType(t, &api.SearchForbidden{}, resp, helpers.MustMarshal(t, resp))
-			assertAuthzError(t, resp, domain.ErrProjectPermissionDenied().Code)
+			assertAuthzError(t, resp, domain.ErrPermissionDenied().Code)
 		})
 	}
 }

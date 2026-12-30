@@ -29,7 +29,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 	// for the API carrying scopes.
 	member := func(t *testing.T, projectID string, seed func(testing.TB, string, string) *domain.AuthzAssignment, scopes ...string) (userID, token string) {
 		t.Helper()
-		session, _ := personWithPersonalTeam(t)
+		session, _ := personWithTeam(t)
 		userID = *session.UserID
 		seed(t, projectID, userID)
 		return userID, harness.AccessToken(t, session, helpers.APIAudience, scopes...)
@@ -56,7 +56,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		_, token := member(t, project.ID, harness.SeedProjectViewer, "variable.write")
 		status, answer := bearerCall(t, token, http.MethodPatch, "/projects/"+project.ID+"/variables", `{"`+variable()+`":"no"}`)
 		require.Equal(t, http.StatusForbidden, status, answer)
-		assert.Equal(t, "var.permission_denied", errorCode([]byte(answer)))
+		assert.Equal(t, "auth.permission_denied", errorCode([]byte(answer)))
 	})
 
 	t.Run("an admin's token lists the project's sessions and an editor's does not", func(t *testing.T) {
@@ -72,7 +72,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 
 	t.Run("through the MCP endpoint they are tools for a person's token", func(t *testing.T) {
 		t.Parallel()
-		session, _ := personWithPersonalTeam(t)
+		session, _ := personWithTeam(t)
 		bearer := harness.AccessToken(t, session, helpers.EndpointAudience,
 			"variable.write", "schema.write", "session.read", "session.delete", "connection.write", "application.write", "release.write", "user.set_password", "team.delete",
 			"project.write")

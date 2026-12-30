@@ -53,20 +53,30 @@ var platformOwnAccess = map[string]resourceAccess{
 	"platformAdminAccess":  platformAdminAccess,
 }
 
-// deniedCodes names resources by their denial, as the contract's rows do.
-func deniedCodes(resources map[string]resourceAccess) []string {
-	var codes []string
+// missPrefixes names resources by the prefix of what they answer a caller who
+// may not know them, as the contract's rows do.
+func missPrefixes(resources map[string]resourceAccess) []string {
+	var prefixes []string
 	for _, res := range resources {
-		codes = append(codes, res.denied().Code)
+		read, write := codePrefix(res.readMiss().Code), codePrefix(res.writeMiss().Code)
+		prefixes = append(prefixes, read)
+		if write != read {
+			prefixes = append(prefixes, write)
+		}
 	}
-	return codes
+	return prefixes
+}
+
+func codePrefix(code string) string {
+	prefix, _, _ := strings.Cut(code, ".")
+	return prefix
 }
 
 // PublishApplication is gated, and the contract's table has no row for it: it
 // still lists the operation as not implemented. This row holds it to the
 // platform project's admins until the table has one.
 var platformUnlistedWrites = []gateRow{
-	{op: "PublishApplication", relation: editor, target: onProject, denied: domain.ErrApplicationPermissionDenied().Code},
+	{op: "PublishApplication", relation: editor, target: onProject, denied: domain.ErrPermissionDenied().Code, miss: domain.ErrApplicationNotFound().Code},
 }
 
 // The configuration writes that ask editor on a project, and so ask admin on
@@ -168,18 +178,18 @@ func TestEveryGatedResourceIsClassedForThePlatformProject(t *testing.T) {
 		assert.Contains(t, declared, name, "%s is classed and no longer declared", name)
 	}
 
-	// Each has a denial of its own, which is how a row of the contract names it.
-	configurationDenied, ownDenied := deniedCodes(platformConfigurationAccess), deniedCodes(platformOwnAccess)
-	denials := slices.Sorted(slices.Values(slices.Concat(configurationDenied, ownDenied)))
-	assert.Len(t, slices.Compact(denials), len(classed), "two resources share a denial")
+	// Each has a miss of its own, which is how a row of the contract names it.
+	configurationMisses, ownMisses := missPrefixes(platformConfigurationAccess), missPrefixes(platformOwnAccess)
+	misses := slices.Sorted(slices.Values(slices.Concat(configurationMisses, ownMisses)))
+	assert.Len(t, slices.Compact(slices.Clone(misses)), len(misses), "two resources share a miss")
 
 	for _, row := range gateRows {
 		if row.denied == "" {
 			// A list gate narrows instead of refusing; its resource has other rows.
 			continue
 		}
-		configuration := slices.Contains(configurationDenied, row.denied)
-		own := slices.Contains(ownDenied, row.denied)
+		configuration := slices.Contains(configurationMisses, codePrefix(row.miss))
+		own := slices.Contains(ownMisses, codePrefix(row.miss)) || row.op == "DeactivateTeam"
 		assert.True(t, configuration != own, "%s: its resource: %s", rowName(row), class)
 	}
 }
@@ -189,11 +199,11 @@ func TestEveryGatedResourceIsClassedForThePlatformProject(t *testing.T) {
 func TestPlatformProjectConfigurationWritesRefuseAnEditor(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
-	configurationDenied := deniedCodes(platformConfigurationAccess)
+	configurationMisses := missPrefixes(platformConfigurationAccess)
 	var held []string
 
 	for _, row := range slices.Concat(gateRows, platformUnlistedWrites) {
-		if row.relation == viewer || !slices.Contains(configurationDenied, row.denied) {
+		if row.relation == viewer || !slices.Contains(configurationMisses, codePrefix(row.miss)) {
 			continue
 		}
 		if row.relation == admin {
@@ -267,9 +277,9 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 		return asked, err
 	}
 
-	for _, res := range platformConfigurationAccess {
-		denied := res.denied().Code
-		t.Run(denied, func(t *testing.T) {
+	denied := domain.ErrPermissionDenied().Code
+	for name, res := range platformConfigurationAccess {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			reserved := domain.PlatformProjectID
 
@@ -323,8 +333,8 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 				}
 			}
 		}), "the sign-in configuration only operators write on the platform project")
-	for _, res := range platformOwnAccess {
-		t.Run(res.denied().Code, func(t *testing.T) {
+	for name, res := range platformOwnAccess {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			asked, err := gate(t, domain.PlatformProjectID, domain.PlatformProjectID, res, opWrite, true)
 			assert.NoError(t, err)
@@ -337,7 +347,7 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 		f := newGateFixture(t, true, true, true)
 		f.handler.platformProjectID = domain.PlatformProjectID
 		err := f.handler.requireProjectAccess(ctx, domain.PlatformProjectID, schemaAccess, opWrite)
-		assertDomainCode(t, err, schemaAccess.denied().Code)
+		assertDomainCode(t, err, denied)
 		assert.Contains(t, err.Error(), "platform.root_user_id", "the refusal says where a deployment names one")
 	})
 

@@ -1,7 +1,4 @@
-import {
-  AuthCsrfInvalidError,
-  ClaimPersonalTeamNotActiveError,
-} from "@zitadel/api/generated/errors";
+import { AuthCsrfInvalidError } from "@zitadel/api/generated/errors";
 import {
   ApiError,
   HttpBadRequestError,
@@ -13,7 +10,11 @@ import {
 } from "@zitadel/api/runtime/fetch";
 
 import { api } from "@/api/zitadel";
+import type { ZitadelTeam } from "@zitadel/sdk-core/zitadel";
+
+import { teamsForClaim } from "@/features/onboarding/welcome";
 import { describeError } from "@/lib/api-error";
+import { getPlatformProjectId } from "@/runtime/runtime";
 
 /**
  * What one completion attempt came to. A discriminated union rather than a
@@ -22,25 +23,15 @@ import { describeError } from "@/lib/api-error";
  * `api/openapi/endpoints/projects/by_id/claim/complete/methods.yaml`).
  */
 export type ClaimOutcome =
-  | { kind: "claimed"; teamId: string; claimedAt: string }
+  | { kind: "claimed"; teamId: string; teamName: string; claimedAt: string }
+  /** Nothing was sent: they administer several teams, so they say which one gets it. */
+  | { kind: "choose_team"; teams: ZitadelTeam[] }
   /** 409 — single-use, first-claim-wins; `details` names the owning team. */
   | { kind: "already_claimed"; message: string; teamId?: string; dashboardUrl?: string }
   /** 410 — the challenge aged out; only `claim/init` (the CLI) can mint a new one. */
   | { kind: "expired"; message: string }
-  /**
-   * 403 `claim.no_personal_team` — no membership at all. The contract is
-   * explicit that this one clears itself: the next sign-in provisions the team
-   * (the exchange-time ensure), so the page may honestly offer a retry.
-   */
-  | { kind: "no_personal_team"; message: string }
-  /**
-   * 403 `claim.personal_team_not_active` — the membership exists but is not
-   * active, and the contract is equally explicit that provisioning will *not*
-   * clear it. `membershipStatus` (`removed` | `inactive` | `pending`) is the
-   * only thing that says who has to do what; it rides an otherwise untyped
-   * details object, so it is read defensively and may be absent.
-   */
-  | { kind: "personal_team_not_active"; message: string; membershipStatus?: string }
+  /** 403 `auth.permission_denied`: they stopped being an admin of the team meanwhile. */
+  | { kind: "team_refused"; message: string }
   /** 400/404 — the challenge id is malformed or unknown. */
   | { kind: "invalid_challenge"; message: string }
   /**
@@ -63,29 +54,42 @@ export type ClaimOutcome =
   | { kind: "error"; message: string };
 
 /**
- * Spend a claim challenge: `POST /projects/{project_id}/claim/complete`,
- * authenticated by the session cookie.
+ * Spend a claim challenge for the person's team ({@link teamsForClaim}), or for
+ * `team`, the one they chose of several:
+ * `POST /projects/{project_id}/claim/complete`, authenticated by the session
+ * cookie.
  *
  * Deliberately the **single** place the completion request is made (#615):
  * it carries ADR 053's `X-Zitadel-CSRF` token, which the claim route's loader
  * loaded with the session (`fetchSession()`) before rendering this step, and
- * which `SessionCsrf`'s re-check recovers if that read failed; and
- * if ADR 054 grows the contract a team-selection parameter, the body grows
- * here. Callers render the outcome; they do not build the request.
+ * which `SessionCsrf`'s re-check recovers if that read failed. Callers render the outcome; they do not build the request.
  */
 export async function completeProjectClaim(
   projectId: string,
   challengeId: string,
+  team?: ZitadelTeam,
 ): Promise<ClaimOutcome> {
+  // No platform project, so no teams to claim for (see `unauthenticated`).
+  if (!getPlatformProjectId()) return { kind: "unauthenticated" };
   try {
+    if (!team) {
+      const teams = await teamsForClaim();
+      if (teams.length > 1) return { kind: "choose_team", teams };
+      team = teams[0] as ZitadelTeam;
+    }
     const result = await api.completeProjectClaim(
       projectId,
-      { challenge_id: challengeId },
+      { challenge_id: challengeId, team_id: team.id },
       // Same-origin by design (Console ADR 0002), but say `include` like the
       // session helpers do rather than leaning on the browser default.
       { credentials: "include" },
     );
-    return { kind: "claimed", teamId: result.team_id, claimedAt: result.claimed_at };
+    return {
+      kind: "claimed",
+      teamId: result.team_id,
+      teamName: team.name,
+      claimedAt: result.claimed_at,
+    };
   } catch (cause) {
     if (cause instanceof ApiError) {
       // ADR 030: the API owns the human-facing copy; render it verbatim.
@@ -97,7 +101,7 @@ export async function completeProjectClaim(
         if (cause instanceof AuthCsrfInvalidError) {
           return { kind: "csrf_refused", message };
         }
-        return personalTeamOutcome(message, cause);
+        return { kind: "team_refused", message };
       }
       if (cause instanceof HttpBadRequestError || cause instanceof HttpNotFoundError) {
         return { kind: "invalid_challenge", message };
@@ -128,41 +132,6 @@ function alreadyClaimedDetails(body: unknown): { teamId?: string; dashboardUrl?:
     teamId: typeof record.team_id === "string" ? record.team_id : undefined,
     dashboardUrl: typeof record.dashboard_url === "string" ? record.dashboard_url : undefined,
   };
-}
-
-/**
- * Splits the 403's two team codes (`completeProjectClaim` declares them in its 403
- * `oneOf`, beside `auth.csrf_invalid`, which the caller has already handled).
- * They differ in the only thing the developer cares about: whether signing in
- * again fixes it.
- *
- * An unrecognised code degrades to the recoverable branch rather than the dead
- * end — the server never said this account is permanently stuck, and offering a
- * retry that fails is kinder than refusing one that would have worked.
- */
-function personalTeamOutcome(message: string, cause: ApiError): ClaimOutcome {
-  const body = cause.body;
-  const record = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  if (cause instanceof ClaimPersonalTeamNotActiveError) {
-    return {
-      kind: "personal_team_not_active",
-      message,
-      membershipStatus: membershipStatus(record),
-    };
-  }
-  return { kind: "no_personal_team", message };
-}
-
-/**
- * `details.membership_status` from the not-active 403. The details object is
- * documented but untyped, so read it the same way `alreadyClaimedDetails` reads
- * its block: a missing value costs the remedy sentence, not the screen.
- */
-function membershipStatus(body: Record<string, unknown>): string | undefined {
-  const details = body.details;
-  if (!details || typeof details !== "object") return undefined;
-  const value = (details as Record<string, unknown>).membership_status;
-  return typeof value === "string" ? value : undefined;
 }
 
 /**
@@ -241,7 +210,12 @@ export function _resetClaimAttemptsForTesting() {
   claimAttempts().clear();
 }
 
-export function spendClaim(projectId: string, challengeId: string, retrying: boolean) {
+export function spendClaim(
+  projectId: string,
+  challengeId: string,
+  retrying: boolean,
+  team?: ZitadelTeam,
+) {
   const key = `${projectId}:${challengeId}`;
   const attempts = claimAttempts();
   const attempt = attempts.get(key);
@@ -250,7 +224,7 @@ export function spendClaim(projectId: string, challengeId: string, retrying: boo
   // rather than reading it.
   if (attempt && !retrying) return attempt;
 
-  const started = completeProjectClaim(projectId, challengeId);
+  const started = completeProjectClaim(projectId, challengeId, team);
   attempts.set(key, started);
   return started;
 }

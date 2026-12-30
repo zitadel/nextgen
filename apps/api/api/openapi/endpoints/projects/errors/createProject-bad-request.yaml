@@ -10,6 +10,7 @@ content:
         - $ref: '../../../components/schemas/errors/origin-primary_not_exact.yaml'
         - $ref: '../../../components/schemas/errors/proj-link_target_invalid.yaml'
         - $ref: '../../../components/schemas/errors/proj-name_invalid.yaml'
+        - $ref: '../../../components/schemas/errors/proj-team_required.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
       discriminator:
         propertyName: code
@@ -20,6 +21,7 @@ content:
           origin.primary_not_exact: '../../../components/schemas/errors/origin-primary_not_exact.yaml'
           proj.link_target_invalid: '../../../components/schemas/errors/proj-link_target_invalid.yaml'
           proj.name_invalid: '../../../components/schemas/errors/proj-name_invalid.yaml'
+          proj.team_required: '../../../components/schemas/errors/proj-team_required.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
     examples:
       evt.invalid:
@@ -34,5 +36,7 @@ content:
         $ref: '../../../components/examples/errors/proj-link_target_invalid.yaml'
       proj.name_invalid:
         $ref: '../../../components/examples/errors/proj-name_invalid.yaml'
+      proj.team_required:
+        $ref: '../../../components/examples/errors/proj-team_required.yaml'
       req.invalid:
         $ref: '../../../components/examples/errors/req-invalid.yaml'

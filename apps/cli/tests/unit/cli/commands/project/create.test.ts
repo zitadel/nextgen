@@ -94,32 +94,51 @@ function aServerCreatingProjects(
 /** A personal access token a run is given in `ZITADEL_TOKEN`. */
 const PERSON_TOKEN = "zpat_person";
 
-/** The personal team the server makes the owner of a project a person's token creates. */
-const PERSONAL_TEAM = "team_personal";
+/** The team the person is an admin of. */
+const OWN_TEAM = "team_own";
 
 /** What a create sends that the server's answer repeats. */
-const CREATE_BODY = z.object({ name: z.string(), origins: z.array(z.unknown()) });
+const CREATE_BODY = z.object({
+  name: z.string(),
+  origins: z.array(z.unknown()),
+  team_id: z.string().optional(),
+});
 
 /** How the server refuses a create it was sent a person's token with. */
 type OwnerRefusal = { status: number; code: string };
 
 /**
  * Answers project creation as the server does: with a person's token the
- * project belongs to their personal team, which the answer names, and
- * without one it has no team. With `refusal`, a create that carries a token
+ * project belongs to the team the create names, and without one it has none. With `refusal`, a create that carries a token
  * is refused as that.
  *
  * @param server - The test's msw server.
- * @param options - How a create with a token is refused, if it is.
+ * @param options - How a create with a token is refused, if it is, and the person's teams.
  * @returns The `Authorization` header of each create, `null` for none.
  */
 function aServerCreatingOwnedProjects(
   server: SetupServer,
-  { refusal }: { refusal?: OwnerRefusal } = {},
+  {
+    refusal,
+    teams = [{ id: OWN_TEAM, name: "Own", role: "admin" }],
+  }: { refusal?: OwnerRefusal; teams?: Array<{ id: string; name: string; role?: string }> } = {},
 ): Array<string | null> {
   aServerCreatingProjects(server);
   const authorizations: Array<string | null> = [];
   server.use(
+    http.get("*/api/v1/platform/users/me/teams", () => {
+      return HttpResponse.json({ teams });
+    }),
+    http.get("*/api/v1/platform/users/me", () => {
+      return HttpResponse.json({ id: "user_ada", display: "Ada" });
+    }),
+    http.post("*/api/v1/platform/teams", async ({ request }) => {
+      const team = z
+        .object({ name: z.string() })
+        .loose()
+        .parse(await request.json());
+      return HttpResponse.json({ ...team, id: "team_made" }, { status: 201 });
+    }),
     http.post("*/api/v1/projects", async ({ request }) => {
       const body = CREATE_BODY.parse(await request.json());
       const authorization = request.headers.get("authorization");
@@ -138,7 +157,7 @@ function aServerCreatingOwnedProjects(
           preview_secret: PREVIEW_SECRET,
           origins: body.origins,
           created_at: "2026-01-01T00:00:00.000Z",
-          ...(authorization === null ? {} : { team_id: PERSONAL_TEAM }),
+          ...(authorization === null ? {} : { team_id: body.team_id }),
         },
         { status: 201 },
       );
@@ -384,6 +403,11 @@ function signingInTheAdmin(server: SetupServer, { failing = false } = {}): void 
     }),
     http.get(`${base}/api/v1/platform/sessions/me/csrf`, () => {
       return HttpResponse.json({ csrf_token: "csrf_admin" });
+    }),
+    http.get(`${base}/api/v1/platform/users/me/teams`, () => {
+      return HttpResponse.json({
+        teams: [{ id: "team_localadmin", name: "Local", role: "admin" }],
+      });
     }),
     http.post(`${base}/api/v1/projects/:projectId/claim/complete`, ({ request }) => {
       if (request.headers.get("x-zitadel-csrf") === "csrf_admin") {
@@ -901,20 +925,78 @@ describe("project create", () => {
       expect(authorizations).toEqual([`Bearer ${PERSON_TOKEN}`]);
     });
 
-    it("answers the personal team that owns the project", async ({ dir, server }) => {
+    it("answers the team that owns the project", async ({ dir, server }) => {
       aServerCreatingOwnedProjects(server);
 
       const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
 
-      expect(envelope.data.team_id).toBe(PERSONAL_TEAM);
+      expect(envelope.data.team_id).toBe(OWN_TEAM);
     });
 
-    it("records the personal team in the secret file", async ({ dir, server }) => {
+    it("records the team in the secret file", async ({ dir, server }) => {
       aServerCreatingOwnedProjects(server);
 
       await createOn(SERVER, dir, [], AS_PERSON);
 
-      expect((await Project.at(Folder.of(dir)).secret()).data.team_id).toBe(PERSONAL_TEAM);
+      expect((await Project.at(Folder.of(dir)).secret()).data.team_id).toBe(OWN_TEAM);
+    });
+
+    it("makes a person without a team one, and gives it the project", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server, { teams: [] });
+
+      const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect(envelope.data.team_id).toBe("team_made");
+    });
+
+    it("asks which team when the person is an admin of several", async ({ dir, server }) => {
+      const authorizations = aServerCreatingOwnedProjects(server, {
+        teams: [
+          { id: "team_a", name: "Acme", role: "admin" },
+          { id: "team_b", name: "Beta", role: "admin" },
+          { id: "team_c", name: "Viewed", role: "viewer" },
+        ],
+      });
+
+      const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_VALIDATION",
+        hint: "Pass --team with one of: team_a (Acme), team_b (Beta).",
+        next_commands: [expect.stringContaining("--team team_a")],
+      });
+      expect(authorizations).toEqual([]);
+    });
+
+    it("gives the project to the team --team names, without reading the teams", async ({
+      dir,
+      server,
+    }) => {
+      aServerCreatingOwnedProjects(server);
+      server.use(
+        http.get("*/api/v1/platform/users/me/teams", () => {
+          return HttpResponse.json({ code: "auth.scope_insufficient" }, { status: 403 });
+        }),
+      );
+
+      const { envelope } = await createOn(SERVER, dir, ["--team", "team_b"], AS_PERSON);
+
+      expect(envelope.data.team_id).toBe("team_b");
+    });
+
+    it("says when the person is no admin of the team --team names", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server, {
+        refusal: { status: 403, code: "auth.permission_denied" },
+      });
+
+      const { envelope } = await createOn(SERVER, dir, ["--team", "team_b"], AS_PERSON);
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_AUTH",
+        message: `You are not an admin of the team team_b on ${SERVER}, so no project was created`,
+      });
     });
 
     it("suggests only the deploy, with no claim left", async ({ dir, server }) => {
@@ -929,29 +1011,24 @@ describe("project create", () => {
       ]);
     });
 
-    it("leaves the project with the personal team, not the local admin's", async ({
+    it("leaves the project with the person's team, not the local admin's", async ({
       dir,
       server,
       daemon,
     }) => {
-      aServerCreatingOwnedProjects(server);
       hostingThePlatform(server);
       signingInTheAdmin(server);
+      aServerCreatingOwnedProjects(server);
       await aLocalAdminOf(dir, (await aServerOf(daemon, dir)).pid);
       const cwd = join(dir, "my-app");
       await mkdir(cwd);
 
       const { envelope } = await createOn(LOCAL_SERVER, cwd, [], { ...homeAt(dir), ...AS_PERSON });
 
-      expect(envelope.data.team_id).toBe(PERSONAL_TEAM);
+      expect(envelope.data.team_id).toBe(OWN_TEAM);
     });
 
-    it.for([
-      { status: 401, code: "auth.unauthorized" },
-      SCOPE_REFUSAL,
-      { status: 403, code: "claim.no_personal_team" },
-      { status: 403, code: "claim.personal_team_not_active" },
-    ] as const)(
+    it.for([{ status: 401, code: "auth.unauthorized" }, SCOPE_REFUSAL] as const)(
       "offers the same command with --anonymous when refused with %j",
       async (refusal, { dir, server }) => {
         aServerCreatingOwnedProjects(server, { refusal });
@@ -969,15 +1046,7 @@ describe("project create", () => {
       ],
       [
         { status: 403, code: "auth.scope_insufficient" },
-        `ZITADEL_TOKEN does not hold the project.write scope, so ${SERVER} created no project`,
-      ],
-      [
-        { status: 403, code: "claim.no_personal_team" },
-        `The account behind ZITADEL_TOKEN has no personal team on ${SERVER} yet, so no project was created`,
-      ],
-      [
-        { status: 403, code: "claim.personal_team_not_active" },
-        `The personal team of the account behind ZITADEL_TOKEN is not active on ${SERVER}, so no project was created`,
+        `ZITADEL_TOKEN does not hold every scope the command needs, so ${SERVER} created no project`,
       ],
     ] as const)(
       "says why the server refused it with %j",
@@ -1001,13 +1070,13 @@ describe("project create", () => {
       expect(authorizations).toEqual(["Bearer person_1"]);
     });
 
-    it("answers the personal team that owns the project", async ({ dir, other, server }) => {
+    it("answers the team that owns the project", async ({ dir, other, server }) => {
       aServerCreatingOwnedProjects(server);
       await aSignInKeptAt(other, SERVER);
 
       const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
 
-      expect(envelope.data.team_id).toBe(PERSONAL_TEAM);
+      expect(envelope.data.team_id).toBe(OWN_TEAM);
     });
 
     it("prefers ZITADEL_TOKEN to the sign-in", async ({ dir, other, server }) => {
@@ -1026,15 +1095,7 @@ describe("project create", () => {
       ],
       [
         { status: 403, code: "auth.scope_insufficient" },
-        `Your sign-in does not hold the project.write scope, so ${SERVER} created no project`,
-      ],
-      [
-        { status: 403, code: "claim.no_personal_team" },
-        `The account behind your sign-in has no personal team on ${SERVER} yet, so no project was created`,
-      ],
-      [
-        { status: 403, code: "claim.personal_team_not_active" },
-        `The personal team of the account behind your sign-in is not active on ${SERVER}, so no project was created`,
+        `Your sign-in does not hold every scope the command needs, so ${SERVER} created no project`,
       ],
     ] as const)(
       "says why the server refused it with %j",
@@ -1058,7 +1119,9 @@ describe("project create", () => {
 
       const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
 
-      expect(envelope.hint).toContain("project.write on the consent page");
+      expect(envelope.hint).toContain(
+        "project.write, team.read and team.write on the consent page",
+      );
     });
 
     it("suggests signing in again at the server, then the same command with --anonymous, for a sign-in without the scope", async ({

@@ -210,7 +210,7 @@ func TestProjectSessionCaller(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateProjectForbidden{}, patchResp, helpers.MustMarshal(t, patchResp))
 		denied := patchResp.(*api.UpdateProjectForbidden)
-		assert.Equal(t, api.UpdateProjectForbiddenType(domain.ErrProjectPermissionDenied().Code), denied.Type)
+		assert.Equal(t, api.UpdateProjectForbiddenType(domain.ErrPermissionDenied().Code), denied.Type)
 	})
 
 	t.Run("no foothold is not found", func(t *testing.T) {

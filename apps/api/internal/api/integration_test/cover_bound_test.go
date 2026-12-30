@@ -79,7 +79,7 @@ func TestCoverCheckIsBounded(t *testing.T) {
 
 		status, body := reidentify(t, admin, wide)
 		code, reason := coverRefusal(t, status, body)
-		assert.Equal(t, "user.permission_denied", code)
+		assert.Equal(t, "auth.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalPlatformAdminsOnly, reason, "beyond the limit only a platform admin acts")
 
 		status, body = reidentify(t, operator, wide)

@@ -51,7 +51,7 @@ func (r *teamResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"name": schema.StringAttribute{
-				MarkdownDescription: "The name of the team, unique within the project, ignoring case.",
+				MarkdownDescription: "The name of the team. Several teams can have the same name.",
 				Required:            true,
 				Validators:          []validator.String{noSurroundingSpace()},
 			},

@@ -40,8 +40,16 @@ interface EventField {
   id?: boolean;
 }
 
+const WAY_IN: Record<string, string> = { console: "Console", cli: "CLI", mcp: "MCP" };
+
+/** What the event's request came in through. An event without a request came in through nothing. */
+function wayIn({ metadata, request_id }: ProjectEvent): string | undefined {
+  const by = metadata?.invoked_by;
+  return by ? (WAY_IN[by] ?? by) : request_id ? "API" : undefined;
+}
+
 /**
- * The envelope values an event carries, in reading order: who, whose account,
+ * The values an event carries, in reading order: who, which way in, whose account,
  * through what, on what, and the ids that tie it to other events. A value the event does
  * not carry has no row, since the server stores an unset one as empty or
  * `null` and neither says anything.
@@ -51,6 +59,7 @@ export function eventFields(event: ProjectEvent): EventField[] {
     { label: "Category", value: event.category },
     { label: "Actor", value: event.actor_id, id: true },
     { label: "Actor type", value: event.actor_type },
+    { label: "Came in through", value: wayIn(event) },
     { label: "User", value: event.user_id, id: true },
     { label: "Application", value: event.client_id, id: true },
     { label: "Token", value: event.token_id, id: true },
@@ -202,6 +211,7 @@ export const EVENT_TYPES = [
   "auth.token.revoked",
   "authz.delegation.created",
   "authz.delegation.revoked",
+  "authz.denied",
   "branding.created",
   "claim.challenge_created",
   "claim.completed",
@@ -265,11 +275,12 @@ void EVERY_EVENT_TYPE;
 /**
  * The types that record something failing: a sign-in check or a single
  * sign-on step that did not pass, an authorization code that was refused, a
- * user that could not be created, an operation a policy refused. Each is one
+ * user that could not be created, an operation a policy or the
+ * caller's role refused. Each is one
  * range of the type index, so the preset fills its pages.
  */
 export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter(
-  (type) => /\.failed$/.test(type) || type === "policy.evaluate.denied",
+  (type) => /\.failed$/.test(type) || type === "policy.evaluate.denied" || type === "authz.denied",
 );
 
 /** Whether an event records a failure: a failure type, or a request the server answered with 5xx. */

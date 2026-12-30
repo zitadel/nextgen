@@ -9,9 +9,9 @@ import { expectNoErrorBoundary } from "../support/screens";
  * is, and admin of the instance's customer project by claiming it. Every
  * request the browser makes runs on the session cookie alone.
  *
- * The customer project is the only one the operator has access to, so the
- * console selects it on its own (`?project=`, #1299) and every screen below
- * reads it rather than the platform project the operator signed in to. What
+ * The operator starts with a project of their own as well, so every screen below
+ * names the customer project (`?project=`, #1299), and reads it rather than the
+ * platform project the operator signed in to. What
  * this pins is that each of them answers for the customer project without an
  * error state, and that the project is writable from its settings page.
  */
@@ -35,6 +35,8 @@ test("a platform admin reaches every management screen without an error", async 
   await claimProject(zitadel, page);
 
   const selected = new RegExp(`[?&]project=${zitadel.handle.projectId}(&|$)`);
+  const customer = (path: string) =>
+    `/ui/console/${path}${path.includes("?") ? "&" : "?"}project=${zitadel.handle.projectId}`;
   for (const [path, heading] of [
     ["users", "Users"],
     ["teams?status=active", "Teams"],
@@ -42,8 +44,7 @@ test("a platform admin reaches every management screen without an error", async 
     ["authentication", "Authentication"],
     ["branding", "Branding"],
   ] as const) {
-    await page.goto(`/ui/console/${path}`);
-    // Opened without a selection, so the guard picks the one granted project.
+    await page.goto(customer(path));
     await expect(page).toHaveURL(selected);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expectNoErrorBoundary(page);
@@ -52,7 +53,7 @@ test("a platform admin reaches every management screen without an error", async 
   // A refused connection read hides the Connections tab instead of
   // erroring, so the walk above cannot see it: the tab itself is the proof
   // that the connection query answered on the cookie.
-  await page.goto("/ui/console/authentication?tab=connections");
+  await page.goto(customer("authentication?tab=connections"));
   await expect(page.getByRole("tab", { name: "Connections", selected: true })).toBeVisible();
   await expectNoErrorBoundary(page);
 
@@ -63,7 +64,7 @@ test("a platform admin reaches every management screen without an error", async 
     (request) =>
       request.method() === "POST" && new URL(request.url()).pathname.endsWith("/sign_ups"),
   );
-  await page.goto("/ui/console/branding");
+  await page.goto(customer("branding"));
   expect(new URL((await signUpStart).url()).pathname).toBe(
     `/api/v1/projects/${zitadel.handle.projectId}/sign_ups`,
   );
@@ -84,17 +85,19 @@ test("a platform admin reaches every management screen without an error", async 
   // project (selects it, lands on its Overview, D35); its Settings open on
   // their first page, General (D40).
   await page.goto("/ui/console/projects");
-  const projectLink = page.getByRole("table").getByRole("link").first();
+  const projectLink = page
+    .getByRole("table")
+    .locator(`a[href*="project=${zitadel.handle.projectId}"]`);
   await expect(projectLink).toBeVisible();
   // Bootstrap names the platform project "Platform" (internal/bootstrap/platform).
   await expect(page.getByRole("table").getByRole("link", { name: "Platform" })).toHaveCount(0);
   // Its screens are not this operator's: the server answers the platform
-  // project's read with a refusal, so a URL that selects it goes on in their
-  // own project instead, and the root's sidebar lists none of its screens.
+  // project's read with a refusal, so a URL that selects it asks which of their
+  // own projects to go on in, and the root's sidebar lists none of its screens.
   // The embedded console has no add-on either, so Projects is the root's
   // only row.
   await page.goto(`/ui/console/users?project=${runtime.platform_project_id}`);
-  await expect(page).toHaveURL(new RegExp(`/users\\?project=${zitadel.handle.projectId}$`));
+  await expect(page).toHaveURL(/\/projects\?next=%2Fusers$/);
   await page.goto("/ui/console/projects");
   await expect(projectLink).toBeVisible();
   const root = page.getByRole("navigation", { name: "Account" });

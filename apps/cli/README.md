@@ -2459,7 +2459,7 @@ Create a platform team.
 ```
 USAGE
   $ zitadel platform team create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--name <value>] [--data <value> | --file <value>] [--set <value>...]
+    [--dry-run] [--telemetry] [--name <value>] [--only-if-none] [--data <value> | --file <value>] [--set <value>...]
 
 FLAGS
   -c, --cwd=<value>      Project directory to operate on.
@@ -2485,6 +2485,9 @@ GLOBAL FLAGS
 
 REQUIRED FIELD FLAGS
   --name=<value>  (required) The name of the team.
+
+OPTIONAL FIELD FLAGS
+  --[no-]only-if-none  Create the team only when the signed-in person has never been on a team of the platform project.
 
 DESCRIPTION
   Create a platform team.
@@ -3388,7 +3391,8 @@ Create a project and link this folder to it.
 USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
     [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--link-target <value>] [--use-case
-    minimal|consumer|business] [--public-prefix NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
+    minimal|consumer|business] [--public-prefix NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--team <value> |
+    --anonymous]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
@@ -3415,6 +3419,8 @@ FLAGS
                                 .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
                                 NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.
                                 <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
+      --team=<value>            The id of the team that owns the project, one you are an admin of. Needed only when you
+                                are an admin of several.
       --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
       --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the
                                 app.
@@ -3430,14 +3436,19 @@ DESCRIPTION
   default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.
 
   The project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login
-  kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with
-  --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local
-  admin's team.
+  kept. The team --team names owns it at once, else the one team you are an admin of; without one, the command makes you
+  one. The credential needs the project.write scope and, without --team, team.read, and team.write to make a team. With
+  neither, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server,
+  attached to the local admin's team.
 
 EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
   $ zitadel project create --name shop --origin http://localhost:5173 --use-case business --server local
+
+  Say which of your teams owns the project:
+
+    $ zitadel project create --origin http://localhost:3000 --team <team>
 
   Create the project without your credential, even when you are signed in:
 
@@ -3959,7 +3970,7 @@ REQUIRED FIELD FLAGS
                    <options: viewer|editor|admin>
 
 TEAM FIELD FLAGS
-  --team-name=<value>     Team name, unique per project case-insensitively.
+  --team-name=<value>     Team name, matched case-insensitively.
   --team-team-id=<value>
 
 USER FIELD FLAGS
@@ -4719,8 +4730,8 @@ Create a team.
 ```
 USAGE
   $ zitadel team create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--name <value>] [--data <value> |
-    --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--name <value>] [--only-if-none]
+    [--data <value> | --file <value>] [--set <value>...]
 
 FLAGS
   -c, --cwd=<value>           Project directory to operate on.
@@ -4753,6 +4764,9 @@ GLOBAL FLAGS
 
 REQUIRED FIELD FLAGS
   --name=<value>  (required) The name of the team.
+
+OPTIONAL FIELD FLAGS
+  --[no-]only-if-none  Create the team only when the signed-in person has never been on a team of the platform project.
 
 DESCRIPTION
   Create a team.

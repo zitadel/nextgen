@@ -198,9 +198,10 @@ var executeServer = func(args []string) error {
 // runMigrate prepares and runs deploy-time migrations. On a preview, when the
 // sticky branch database cannot remigrate after a version renumber (goose
 // out-of-order, ADD COLUMN colliding with columns left under the old version
-// number, or CREATE TABLE colliding with tables left under the old version
-// number), drop the preview database once, recreate it, and remigrate from
-// empty. Production is never dropped.
+// number, CREATE TABLE colliding with tables left under the old version
+// number, or DROP INDEX missing an index dropped under the old version number),
+// drop the preview database once, recreate it, and remigrate from empty.
+// Production is never dropped.
 func runMigrate(extra []string) error {
 	args, err := prepareMigration(extra)
 	if err != nil {
@@ -493,9 +494,10 @@ func idlePreviewDatabases(databases []previewDatabase, cutoff time.Time) (idle [
 
 // shouldRecreatePreviewOnMigrateError reports migrate failures that a fresh
 // empty preview database would clear after a migration renumber on the branch:
-// goose out-of-order versions, Postgres duplicate_column (42701), or
-// duplicate_table (42P07) when the sticky DB still has objects from the
-// migration under its previous number.
+// goose out-of-order versions, Postgres duplicate_column (42701),
+// duplicate_table (42P07) or undefined_object (42704, a DROP INDEX that already
+// ran) when the sticky DB still has the changes from the migration under its
+// previous number.
 func shouldRecreatePreviewOnMigrateError(err error) bool {
 	if err == nil {
 		return false
@@ -503,7 +505,8 @@ func shouldRecreatePreviewOnMigrateError(err error) bool {
 	msg := err.Error()
 	return strings.Contains(msg, "missing (out-of-order) migration") ||
 		strings.Contains(msg, "SQLSTATE 42701") ||
-		strings.Contains(msg, "SQLSTATE 42P07")
+		strings.Contains(msg, "SQLSTATE 42P07") ||
+		strings.Contains(msg, "SQLSTATE 42704")
 }
 
 // productionBranch is the branch production deploys from: main, unless

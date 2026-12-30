@@ -4,15 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
-	slogctx "github.com/veqryn/slog-context"
 
 	"github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
-	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -27,7 +24,7 @@ func newSeedCommand(configPath *string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "seed",
 		Short:         "Seed the database and exit",
-		Long:          "Create the platform project and deploy the configuration the server ships for it (platform.bootstrap_project), import the bootstrap users and reconcile the platform admins, then exit. Run it after migrate, with the master key the servers are configured with; it changes nothing that is already in place.",
+		Long:          "Create the platform project with a first configuration (platform.bootstrap_project), import the bootstrap users and reconcile the platform admins, then exit. Run it after migrate, with the master key the servers are configured with; it changes nothing that is already in place.",
 		Args:          noArguments,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -82,8 +79,7 @@ func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error 
 	// project. Before the user import, which needs the platform user schema
 	// this release stores.
 	if cfg.Platform.BootstrapProject {
-		if err := platform.EnsureDeployed(ctx, cfg.Schema.BuiltinPublicBase, build.Date(), s.consoleOrigin,
-			platform.OAuth{Enabled: cfg.OAuth.Enabled, ClientDocumentHosts: cfg.OAuth.ClientDocumentHosts}, s.projects, s.releases, s.deployments); err != nil {
+		if err := platform.EnsureDeployed(ctx, cfg.Schema.BuiltinPublicBase, s.consoleOrigin, s.projects, s.releases, s.deployments); err != nil {
 			return fmt.Errorf("failed to deploy the platform project: %w", err)
 		}
 	}
@@ -96,27 +92,5 @@ func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error 
 	if err := platform.ReconcilePlatformAdmins(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Admins()); err != nil {
 		return fmt.Errorf("failed to reconcile platform admins: %w", err)
 	}
-	ensurePersonalTeams(ctx, s.pool, cfg.Platform.ProvisioningProjectID(), userFiles)
 	return nil
-}
-
-// ensurePersonalTeams gives every bootstrap user of the platform project the
-// personal team sign-in would give them, so the local admin creates and
-// claims projects before their first sign-in. The team a user file names is
-// not it: other users may share that team. Best-effort, like the ensure at
-// sign-in: a user whose personal team is not active keeps that state.
-func ensurePersonalTeams(ctx context.Context, pool service.StatementPool, platformProjectID string, userFiles []string) {
-	if platformProjectID == "" {
-		return
-	}
-	ensurer := service.NewPersonalTeamService(pool, platformProjectID)
-	for _, path := range userFiles {
-		doc, err := users.ParseFile(path)
-		if err != nil || doc.Header.ProjectID != platformProjectID {
-			continue
-		}
-		if err := ensurer.EnsurePersonalTeam(ctx, platformProjectID, doc.Header.ID); err != nil {
-			slog.WarnContext(ctx, "bootstrap user has no personal team", "user_id", doc.Header.ID, slogctx.Err(err))
-		}
-	}
 }

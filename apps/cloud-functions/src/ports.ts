@@ -25,15 +25,15 @@ export interface Caller {
   user_id: string;
   email: string;
   display?: string;
+  /** When their account was made (RFC 3339). */
+  created_at: string;
 }
 
 /** A Zitadel team: what owns projects, and so what pays for them. */
 export interface Team {
   id: string;
   name: string;
-  /** The team Zitadel creates on a person's first session, as the server names it. */
-  personal: boolean;
-  /** When the person joined it (RFC 3339): for the personal team, their first session. */
+  /** When the person joined it (RFC 3339). */
   joined_at: string;
 }
 

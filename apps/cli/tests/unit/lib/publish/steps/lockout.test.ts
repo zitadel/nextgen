@@ -205,7 +205,7 @@ function aPlatform(server: SetupServer, platform: Platform = {}): Received {
   };
   const unreadable = (userId: string | readonly string[] | undefined) => {
     return credentialsUnreadableFor.includes(String(userId))
-      ? refusal(403, "user.permission_denied")
+      ? refusal(403, "auth.permission_denied")
       : undefined;
   };
   const pointers = pinned.map((revision_id) => {
@@ -282,7 +282,7 @@ function credentialsRead(received: Received) {
 function pageOf(platform: Platform, users: readonly AUser[], query: QueryUsersBody) {
   const filter = query.filter ?? [];
   if (platform.refuses?.(filter)) {
-    return refusal(403, "user.permission_denied");
+    return refusal(403, "auth.permission_denied");
   }
   const asked = (field: string) => {
     return filter.find((f) => {

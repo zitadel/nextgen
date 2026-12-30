@@ -3,7 +3,6 @@
 package integration_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -25,25 +24,9 @@ func TestProjectMembers(t *testing.T) {
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
 	require.NoError(t, err)
 
-	// Users and teams live in the shared platform project, outside the test's
-	// own project, so the test removes them itself: each user is deleted and
-	// the team created with them deactivated, as teams have no delete.
-	cleanupPlatformUser := func(t *testing.T, userID string) string {
-		t.Helper()
-		t.Cleanup(func() {
-			ctx := context.Background()
-			stmts := harness.EnsureServiceDB(t).Statements()
-			if membership, err := stmts.GetPersonalTeamMembership(ctx, platform.ID, userID); err == nil {
-				_, _ = stmts.DeactivateTeam(ctx, platform.ID, membership.TeamID)
-			}
-			_ = stmts.DeleteUserByID(ctx, platform.ID, userID)
-		})
-		return userID
-	}
-
 	// The local journey's shape: the claimer's team owns the project.
 	ownerID, owningTeamID := harness.CreateUserOwnedByTeam(t, platform.ID)
-	cleanupPlatformUser(t, ownerID)
+	cleanupPlatformUserAndTeam(t, ownerID)
 	harness.SeedOwningTeam(t, project.ID, owningTeamID)
 
 	owner, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -119,11 +102,11 @@ func TestProjectMembers(t *testing.T) {
 	assert.True(t, ownerRow.User.Identifier.IsSet(), "the row is a resolved user-ref")
 
 	// A granted colleague, a viewer, an editor, and a team granted admin.
-	colleagueID := cleanupPlatformUser(t, harness.CreateUserWithTeam(t, platform.ID))
-	viewerID := cleanupPlatformUser(t, harness.CreateUserWithTeam(t, platform.ID))
-	editorID := cleanupPlatformUser(t, harness.CreateUserWithTeam(t, platform.ID))
+	colleagueID := platformMember(t, platform.ID)
+	viewerID := platformMember(t, platform.ID)
+	editorID := platformMember(t, platform.ID)
 	teamMemberID, adminTeamID := harness.CreateUserOwnedByTeam(t, platform.ID)
-	cleanupPlatformUser(t, teamMemberID)
+	cleanupPlatformUserAndTeam(t, teamMemberID)
 	for _, grant := range []*api.CreateRoleAssignmentRequest{
 		userIDRoleAssignment(colleagueID, api.CreateRoleAssignmentRequestRoleAdmin),
 		userIDRoleAssignment(viewerID, api.CreateRoleAssignmentRequestRoleViewer),
@@ -176,7 +159,7 @@ func TestProjectMembers(t *testing.T) {
 
 	t.Run("only active admins of the owning team are listed", func(t *testing.T) {
 		// Membership writes project the edge the check reads.
-		memberID := cleanupPlatformUser(t, harness.CreateUserWithTeam(t, platform.ID))
+		memberID := platformMember(t, platform.ID)
 		require.NoError(t, harness.EnsureTeamMembershipFixture(t).Create(t.Context(), &domain.TeamMembership{
 			ProjectID: platform.ID, TeamID: owningTeamID, UserID: memberID, Status: domain.MembershipStatusActive,
 		}))
@@ -236,7 +219,7 @@ func TestProjectMembers(t *testing.T) {
 	t.Run("no foothold is not found", func(t *testing.T) {
 		stranger, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
-		stranger.SetSessionToken(platformSessionCookie(t, cleanupPlatformUser(t, harness.CreateUserWithTeam(t, platform.ID))).Value)
+		stranger.SetSessionToken(platformSessionCookie(t, platformMember(t, platform.ID)).Value)
 		resp, err := stranger.ListProjectMembers(t.Context(), memberParams)
 		require.NoError(t, err)
 		notFound, ok := resp.(*api.ListProjectMembersNotFound)

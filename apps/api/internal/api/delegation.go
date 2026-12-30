@@ -18,8 +18,6 @@ func delegationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrDelegationInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrDelegationPermissionDenied().Code:
-		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	default:
 		return internalErrorResponse(err)
 	}

@@ -30,12 +30,6 @@ func ErrIDPConnectionFieldImmutable(details any) Error {
 	return newError(PrefixIDPConnection.ErrorCodePrefix("field_immutable"), "connection: the field is fixed for the life of the connection", details, nil)
 }
 
-// ErrIDPConnectionPermissionDenied answers a caller whose project grant does
-// not reach the operation, such as a viewer revising a connection.
-func ErrIDPConnectionPermissionDenied() Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("permission_denied"), "connection: the caller's project role does not allow this operation", nil, nil)
-}
-
 // ErrIDPConnectionRevisionConflict reports a revision that landed on the same
 // instant as another revision of the same connection, so neither is newest.
 func ErrIDPConnectionRevisionConflict() Error {

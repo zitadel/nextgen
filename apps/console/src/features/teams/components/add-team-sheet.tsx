@@ -45,9 +45,7 @@ function AddTeamForm({
   const projectId = useRequiredProjectScope();
   const [name, setName] = useState("");
 
-  // ADR 030 makes the payload's `message` the human-facing string — most
-  // importantly the 409 when the name is already taken, since `name` is unique
-  // within the project.
+  // ADR 030 makes the payload's `message` the human-facing string.
   const create = useSubmit(async () => {
     const team = await api.createTeam(projectId, { name: name.trim() });
     // Raised here, once per create, so every entry point (list, search palette,

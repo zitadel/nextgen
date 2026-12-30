@@ -5,14 +5,14 @@ content:
     schema:
       oneOf:
         - $ref: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
-        - $ref: '../../../components/schemas/errors/platform-permission_denied.yaml'
+        - $ref: '../../../components/schemas/errors/auth-permission_denied.yaml'
       discriminator:
         propertyName: code
         mapping:
           auth.scope_insufficient: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
-          platform.permission_denied: '../../../components/schemas/errors/platform-permission_denied.yaml'
+          auth.permission_denied: '../../../components/schemas/errors/auth-permission_denied.yaml'
     examples:
       auth.scope_insufficient:
         $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
-      platform.permission_denied:
-        $ref: '../../../components/examples/errors/platform-permission_denied.yaml'
+      auth.permission_denied:
+        $ref: '../../../components/examples/errors/auth-permission_denied.yaml'

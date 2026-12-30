@@ -38,7 +38,7 @@ describe("TeamService.get", () => {
     await new TeamService(client, "proj_1").get("Support");
 
     expect(queried.map(({ body, url }) => [body, projectOf(url)])).toEqual([
-      [{ limit: 1, filter: [{ field: "name", operation: "equals", value: "Support" }] }, "proj_1"],
+      [{ limit: 2, filter: [{ field: "name", operation: "equals", value: "Support" }] }, "proj_1"],
     ]);
   });
 
@@ -70,11 +70,25 @@ describe("TeamService.get", () => {
     });
   });
 
+  it("refuses a name that more than one team has", async ({ server, client }) => {
+    answering(server, "queryTeams", { teams: [SUPPORT, { ...SUPPORT, id: "team_2" }] });
+
+    const error = await rejectionOf(() => {
+      return new TeamService(client, "proj_1").get("Support");
+    });
+
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error).toMatchObject({
+      message: 'More than one team is named "Support"',
+      refused: "backend-team-ambiguous",
+    });
+  });
+
   it("fails as the server failed when reading an id fails otherwise", async ({
     server,
     client,
   }) => {
-    answering(server, "getTeam", refusal(403, "team.permission_denied"));
+    answering(server, "getTeam", refusal(403, "auth.permission_denied"));
 
     const error = await rejectionOf(() => {
       return new TeamService(client, "proj_1").get("team_1");

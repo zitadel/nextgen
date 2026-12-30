@@ -10,7 +10,8 @@ import { getPlatformProjectId, isOAuthServerEnabled } from "@/runtime/runtime";
  * The setting is the `oauth` pointer a release pins (`enabled` on the
  * revision `GET /oauth_settings/{id}` serves). A release without one leaves
  * the server off. Deploying or rolling back applies the release's setting, so
- * the console only reads it.
+ * the console only reads it. The platform project's server is on whenever the
+ * runtime has one, whatever its releases pin.
  *
  * The server answers as an issuer on a primary origin only while it runs the
  * OAuth authorization server at all (`oauth.enabled`, which the runtime
@@ -31,11 +32,16 @@ export const OAUTH_LABEL: Record<OAuthState, string> = {
 /** The path the SDK proxy forwards to the server's OAuth namespace. */
 const PROXY_PREFIX = "/__nextgen";
 
+function platformOAuth(): OAuthState {
+  return isOAuthServerEnabled() ? "on" : "off";
+}
+
 /** The OAuth state the pointers pin. */
 async function pointersOAuth(
   projectId: string,
   pointers: readonly ReleasePointer[],
 ): Promise<OAuthState> {
+  if (projectId === getPlatformProjectId()) return platformOAuth();
   const pointer = pointers.find((candidate) => candidate.kind === "oauth");
   if (pointer === undefined) return "off";
   try {
@@ -47,7 +53,11 @@ async function pointersOAuth(
 }
 
 /** The OAuth state of pointers already resolved, as the release detail holds them. */
-export function pointersOAuthState(pointers: readonly ResolvedPointer[]): OAuthState {
+export function pointersOAuthState(
+  projectId: string,
+  pointers: readonly ResolvedPointer[],
+): OAuthState {
+  if (projectId === getPlatformProjectId()) return platformOAuth();
   const pointer = pointers.find((candidate) => candidate.kind === "oauth");
   if (pointer === undefined) return "off";
   const document = pointer.document as { enabled?: unknown } | undefined;

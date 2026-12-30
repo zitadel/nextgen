@@ -116,6 +116,9 @@ const (
 	EventTypeAuthzDelegationCreated EventType = "authz.delegation.created"
 	// A delegation ended before it expired.
 	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
+	// A caller who may see the project asked for something their role does not
+	// allow, and was answered 403.
+	EventTypeAuthzDenied EventType = "authz.denied"
 
 	EventTypeAuthTokenIssued  EventType = "auth.token.issued"
 	EventTypeAuthTokenRevoked EventType = "auth.token.revoked"
@@ -300,9 +303,9 @@ type EventMetadata struct {
 	// event of a sign-in call, as that server named them: Client is the server
 	// itself, and nothing verifies what it says (ADR 103 §2).
 	Visitor *EventClientMetadata `json:"visitor,omitempty"`
-	// InvokedBy names what made a request.api event's request for its
-	// caller, when it was no client's own HTTP request: "mcp" for a call the
-	// MCP endpoint made (ADR 092 §2). Set by the server, never by a header.
+	// InvokedBy names what the event's request came in through: "console",
+	// "cli" or "mcp" (ADR 048, amendment of 2026-12-29). Empty for any other
+	// call of the API, and without a request.
 	InvokedBy string `json:"invoked_by,omitempty"`
 	// MCP is the MCP client that made the tool call, on a request.api event
 	// whose InvokedBy is "mcp": what the client says it is, the protocol
@@ -386,10 +389,6 @@ func NewCorrelationID() (string, error) {
 
 func ErrEventNotFound() Error {
 	return newError(PrefixEvent.ErrorCodePrefix("not_found"), "event: not found", nil, nil)
-}
-
-func ErrEventPermissionDenied() Error {
-	return newError(PrefixEvent.ErrorCodePrefix("permission_denied"), "event: permission denied", nil, nil)
 }
 
 func ErrEventInvalid(details any, parent error) Error {

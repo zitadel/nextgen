@@ -67,6 +67,12 @@
       "types": "./dist/me.d.mts",
       "import": "./dist/me.mjs",
       "default": "./dist/me.mjs"
+    },
+    "./zitadel": {
+      "@zitadel/source": "./src/zitadel.ts",
+      "types": "./dist/zitadel.d.mts",
+      "import": "./dist/zitadel.mjs",
+      "default": "./dist/zitadel.mjs"
     }
   },
   "publishConfig": {

@@ -433,6 +433,11 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 		}
 		if s.platformProjectID != "" && token.ProjectID == s.platformProjectID {
 			scope.PlatformProjectID = s.platformProjectID
+			// The platform project's sessions are Console's.
+			if actor, ok := audit.ActorFromContext(ctx); ok {
+				actor.InvokedBy = middleware.InvokedByConsole
+				ctx = audit.WithActorContext(ctx, actor)
+			}
 		}
 		ctx = WithScopeContext(ctx, scope)
 	}
@@ -802,8 +807,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.CreateMyPersonalAccessTokenOperation: true,
 	api.ListMyPersonalAccessTokensOperation:  true,
 	api.RevokeMyPersonalAccessTokenOperation: true,
-	// A person creates a project their personal team owns (ADR 094 §5). No
-	// session cookie is taken on it yet: the Console does not create one.
+	// A person creates a project a team of theirs owns (ADR 094 §5).
 	api.CreateProjectOperation: true,
 	// What else ADR 094 §5 opens to a person, each at the gate its handler
 	// asks: the project's sessions (§3); its previews and a deployment's

@@ -63,9 +63,9 @@ func (h *heldRoles) hold(projectID, role string) {
 	}
 }
 
-// coverRefused is res's denial with the reason a caller does not cover.
-func coverRefused(res resourceAccess, reason, message string) error {
-	return res.denied().WithMessage(message).WithDetails(domain.AuthzRefusalDetails{Reason: reason})
+// coverRefused is the denial with the reason a caller does not cover.
+func coverRefused(reason, message string) error {
+	return domain.ErrPermissionDenied().WithMessage(message).WithDetails(domain.AuthzRefusalDetails{Reason: reason})
 }
 
 // platformHomed reports whether projectID is the deployment's platform
@@ -82,8 +82,8 @@ func (h *Handler) platformHomed(projectID string) bool {
 // are platform admins' only (ADR 094 §4, ADR 099 §3). A platform admin covers
 // every target, another platform admin included, so for one the check ends
 // there and the write's events carry the platform admin path.
-func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targetProjectID, targetUserID string) error {
-	return h.userCover(ctx, res, targetProjectID, targetUserID, false)
+func (h *Handler) requireUserCover(ctx context.Context, targetProjectID, targetUserID string) error {
+	return h.userCover(ctx, targetProjectID, targetUserID, false)
 }
 
 // requireUserCredentialCover is requireUserCover for a write that signs in as
@@ -92,14 +92,14 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 // included, so a platform admin makes it, their own account included, only
 // from their own console session, signed in within the last 15 minutes (ADR
 // 098 §3, own session only).
-func (h *Handler) requireUserCredentialCover(ctx context.Context, res resourceAccess, targetProjectID, targetUserID string) error {
-	return h.userCover(ctx, res, targetProjectID, targetUserID, true)
+func (h *Handler) requireUserCredentialCover(ctx context.Context, targetProjectID, targetUserID string) error {
+	return h.userCover(ctx, targetProjectID, targetUserID, true)
 }
 
-func (h *Handler) userCover(ctx context.Context, res resourceAccess, targetProjectID, targetUserID string, signsInAs bool) error {
+func (h *Handler) userCover(ctx context.Context, targetProjectID, targetUserID string, signsInAs bool) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
-		return res.denied()
+		return domain.ErrPermissionDenied()
 	}
 	// Configuration manages the root account: nobody covers it, a platform
 	// admin and the root account itself included (ADR 098 §2).
@@ -136,7 +136,7 @@ func (h *Handler) userCover(ctx context.Context, res resourceAccess, targetProje
 	if reserved := domain.ReservedPlatformProjectID(h.platformProjectID); reserved != "" && targetProjectID == reserved {
 		// The platform project has no admins of its own (ADR 099 §3), so
 		// nobody stands in for a platform admin here.
-		return coverRefused(res, domain.AuthzRefusalPlatformAdminsOnly,
+		return coverRefused(domain.AuthzRefusalPlatformAdminsOnly,
 			"another user of the platform project is a customer account: only a platform admin sets their credentials, changes their identifiers or deletes them"+platformAdminsHint)
 	}
 	target := resolver.Request{
@@ -154,16 +154,16 @@ func (h *Handler) userCover(ctx context.Context, res resourceAccess, targetProje
 		return domain.ErrInternal(err).WithMessage("authz permission check failed")
 	}
 	if targetOperator {
-		return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
+		return coverRefused(domain.AuthzRefusalTargetHoldsMore, coverMessage)
 	}
 	ids, err := authorizedProjectIDs(ctx, stmts, targetProjectID, targetUserID)
 	if err != nil {
 		return err
 	}
 	if len(ids) > coverLimit {
-		return h.coverRefusedBeyondLimit(res)
+		return h.coverRefusedBeyondLimit()
 	}
-	return requireCoversUser(ctx, r, stmts, scope, res, target, ids)
+	return requireCoversUser(ctx, r, stmts, scope, target, ids)
 }
 
 // coverMessage is the refusal of a caller who does not cover the target.
@@ -173,8 +173,8 @@ const coverMessage = "the target holds a role the caller does not: the caller mu
 // who holds roles on more than coverLimit projects. A platform admin covers
 // every target without the walk, so only one acts on such a target, and the
 // refusal says how a deployment names one.
-func (h *Handler) coverRefusedBeyondLimit(res resourceAccess) error {
-	return coverRefused(res, domain.AuthzRefusalPlatformAdminsOnly,
+func (h *Handler) coverRefusedBeyondLimit() error {
+	return coverRefused(domain.AuthzRefusalPlatformAdminsOnly,
 		"the target holds roles on more than "+strconv.Itoa(coverLimit)+" projects: only a platform admin makes this change"+platformAdminsHint)
 }
 
@@ -191,8 +191,8 @@ const platformAdminsHint = ": a deployment names its platform admins in platform
 // every project in it costs one statement. On the rest it asks whether the
 // target holds a role there at all and whether admin, then the caller and
 // target at editor, then the caller at viewer: at most six statements.
-func requireCoversUser(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, res resourceAccess, target resolver.Request, ids []string) error {
-	refused := coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
+func requireCoversUser(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, target resolver.Request, ids []string) error {
+	refused := coverRefused(domain.AuthzRefusalTargetHoldsMore, coverMessage)
 	for chunk := range slices.Chunk(ids, coverChunk) {
 		belowAdmin, err := callerBelow(ctx, r, stmts, scope, domain.ProjectRoleAdmin, chunk)
 		if err != nil {
@@ -334,9 +334,9 @@ func teamHoldings(ctx context.Context, stmts service.AllStatements, teamID strin
 // the first the caller lacks it on. A team that holds roles on more than
 // coverLimit projects is refused; an operator, who covers it without asking,
 // does not reach here.
-func (h *Handler) requireCovers(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, res resourceAccess, held heldRoles) error {
+func (h *Handler) requireCovers(ctx context.Context, r *resolver.Resolver, stmts service.AllStatements, scope ScopeContext, held heldRoles) error {
 	if len(held.byProject) > coverLimit {
-		return h.coverRefusedBeyondLimit(res)
+		return h.coverRefusedBeyondLimit()
 	}
 	for _, role := range domain.ProjectRoles {
 		var ids []string
@@ -354,7 +354,7 @@ func (h *Handler) requireCovers(ctx context.Context, r *resolver.Resolver, stmts
 				return domain.ErrInternal(err).WithMessage("authz permission check failed")
 			}
 			if slices.ContainsFunc(decisions, func(d resolver.Decision) bool { return d != resolver.DecisionAllow }) {
-				return coverRefused(res, domain.AuthzRefusalTargetHoldsMore, coverMessage)
+				return coverRefused(domain.AuthzRefusalTargetHoldsMore, coverMessage)
 			}
 		}
 	}
@@ -363,7 +363,7 @@ func (h *Handler) requireCovers(ctx context.Context, r *resolver.Resolver, stmts
 
 // requireTeamCover holds adding a member to, or deactivating, the team to
 // the roles it confers (ADR 094 §7), after the operation's gate allowed.
-func (h *Handler) requireTeamCover(ctx context.Context, res resourceAccess, teamProjectID, teamID string) error {
+func (h *Handler) requireTeamCover(ctx context.Context, teamProjectID, teamID string) error {
 	if !h.platformHomed(teamProjectID) {
 		return nil
 	}
@@ -374,7 +374,7 @@ func (h *Handler) requireTeamCover(ctx context.Context, res resourceAccess, team
 	if err != nil {
 		return err
 	}
-	return h.requireTeamHeld(ctx, res, teamProjectID, teamID, held, owned)
+	return h.requireTeamHeld(ctx, teamProjectID, teamID, held, owned)
 }
 
 // requireLifecycleOwner holds creating a user a team owns the lifecycle
@@ -386,23 +386,23 @@ func (h *Handler) requireLifecycleOwner(ctx context.Context, teamProjectID strin
 	if !h.platformHomed(teamProjectID) {
 		return nil
 	}
-	return h.requirePlatformAdmin(ctx, userAccess,
+	return h.requirePlatformAdmin(ctx,
 		"a team that owns the lifecycle of an account of the platform project deactivates it when the team is deactivated: only a platform admin creates such an account")
 }
 
 // requirePlatformAdmin refuses every caller who is not a platform admin, with
 // message, which goes on to say where a deployment names its platform admins.
-func (h *Handler) requirePlatformAdmin(ctx context.Context, res resourceAccess, message string) error {
+func (h *Handler) requirePlatformAdmin(ctx context.Context, message string) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
-		return res.denied()
+		return domain.ErrPermissionDenied()
 	}
 	operator, err := h.platformAdmin(ctx, scope)
 	if err != nil {
 		return err
 	}
 	if !operator {
-		return coverRefused(res, domain.AuthzRefusalPlatformAdminsOnly, message+platformAdminsHint)
+		return coverRefused(domain.AuthzRefusalPlatformAdminsOnly, message+platformAdminsHint)
 	}
 	markPlatformAdmin(ctx, scope)
 	return nil
@@ -433,10 +433,10 @@ func (h *Handler) requireTeamDeactivation(ctx context.Context, teamProjectID, te
 		return err
 	}
 	if ownsAccounts {
-		return h.requirePlatformAdmin(ctx, teamAccess,
+		return h.requirePlatformAdmin(ctx,
 			"the team owns the lifecycle of accounts of the platform project, which deactivating it deactivates: only a platform admin does")
 	}
-	return h.requireTeamHeld(ctx, teamAccess, teamProjectID, teamID, held, nil)
+	return h.requireTeamHeld(ctx, teamProjectID, teamID, held, nil)
 }
 
 // ownsActiveLifecycle reports whether the team owns the lifecycle of an
@@ -471,10 +471,10 @@ func ownsActiveLifecycle(ctx context.Context, stmts service.AllStatements, proje
 // projects. An active
 // member of the team already holds what membership confers, so needs no
 // walk; anyone else must hold each role the team's grants confer.
-func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamProjectID, teamID string, held heldRoles, owned []string) error {
+func (h *Handler) requireTeamHeld(ctx context.Context, teamProjectID, teamID string, held heldRoles, owned []string) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
-		return res.denied()
+		return domain.ErrPermissionDenied()
 	}
 	stmts := h.pool.Statements()
 	r := resolverFromContext(ctx)
@@ -494,7 +494,7 @@ func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamP
 			return err
 		}
 		if !admin {
-			return coverRefused(res, domain.AuthzRefusalTeamAdminsOnly,
+			return coverRefused(domain.AuthzRefusalTeamAdminsOnly,
 				"the team holds a project: only its admins or a platform admin change its members")
 		}
 	}
@@ -507,7 +507,7 @@ func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamP
 			return err
 		}
 	}
-	return h.requireCovers(ctx, r, stmts, scope, res, held)
+	return h.requireCovers(ctx, r, stmts, scope, held)
 }
 
 // teamAdmin reports whether the caller is a user of the team's project who

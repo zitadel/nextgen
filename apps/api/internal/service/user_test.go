@@ -1275,7 +1275,6 @@ func TestDeleteUserAction_KeepsAnAdminOnEveryTeam(t *testing.T) {
 					stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_1", "user_1").Return(&domain.UserAccess{}, nil),
 					stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1"),
 					stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1"),
-					stmts.EXPECT().ReleasePersonalTeam(gomock.Any(), "proj_1", "user_1"),
 					stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1"),
 				)
 			}
@@ -1313,8 +1312,6 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_platform", "user_1", gomock.Any()),
 			stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_platform", "user_1"),
-			// A deleted user's personal team becomes an ordinary one.
-			stmts.EXPECT().ReleasePersonalTeam(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1").
 				Return([]*domain.AuthzAssignment{
 					{ID: "asgn_a", ProjectID: "proj_a", PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_1", Relation: "admin"},
@@ -1370,7 +1367,6 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
 		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
 		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1")
-		stmts.EXPECT().ReleasePersonalTeam(gomock.Any(), "proj_1", "user_1")
 		stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1")
 
 		action := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_1", UserID: "user_1"})

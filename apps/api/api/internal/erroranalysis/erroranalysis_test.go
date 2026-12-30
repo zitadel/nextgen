@@ -226,14 +226,14 @@ func TestHandlerAuthzGatePropagatesResourceAccessErrors(t *testing.T) {
 	cases := map[string][]string{
 		"Handler.GetBranding": {
 			"domain.ErrBrandingNotFound",
-			"domain.ErrBrandingPermissionDenied",
+			"domain.ErrPermissionDenied",
 		},
 		"Handler.PublishBranding": {
-			"domain.ErrBrandingPermissionDenied",
+			"domain.ErrPermissionDenied",
 		},
 		"Handler.QueryUsers": {
 			"domain.ErrUserNotFound",
-			"domain.ErrUserPermissionDenied",
+			"domain.ErrPermissionDenied",
 		},
 	}
 	for key, want := range cases {

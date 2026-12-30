@@ -40,7 +40,7 @@ type operationCoverage struct {
 // operationId.
 var apiCoverage = map[string]operationCoverage{
 	"createProject": {
-		sends: []string{"name", "seed_defaults"},
+		sends: []string{"name", "seed_defaults", "team_id"},
 		skips: map[string]string{
 			"origins":     "zitadel_project_origin manages the origins",
 			"link_target": "zitadel_project has no link target attribute",
@@ -106,14 +106,17 @@ var apiCoverage = map[string]operationCoverage{
 			"sorting": "the data source looks for one user",
 		},
 	},
-	"createTeam": {sends: []string{"name"}},
+	"createTeam": {
+		sends: []string{"name"},
+		skips: map[string]string{"only_if_none": "it is for a person signing up"},
+	},
 	"updateTeam": {sends: []string{"name"}},
 	"getTeam":    {},
 	"queryTeams": {
 		sends: []string{"filter", "filter.field", "filter.operation", "filter.value"},
 		skips: map[string]string{
-			"limit":      "a team name is unique in a project, so the first page holds the match",
-			"page_token": "a team name is unique in a project, so the first page holds the match",
+			"limit":      "the first page tells whether one team or several have the name",
+			"page_token": "the first page tells whether one team or several have the name",
 			"sorting":    "the data source looks for one team",
 		},
 	},

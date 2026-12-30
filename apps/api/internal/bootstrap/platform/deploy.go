@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
-	"time"
 
 	"github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -15,84 +13,61 @@ import (
 	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
 )
 
-// platformDeployPrefix starts the message of a platform deployment, which ends
-// in when the server that made it was built.
-const platformDeployPrefix = "Platform configuration built "
-
 // maxBuildAttempts bounds how often a start builds the platform release.
 const maxBuildAttempts = 3
 
-// OAuth is what the server's oauth settings make of the platform project's
-// release.
-type OAuth struct {
-	// Enabled is oauth.enabled: the release carries the platform issuer's
-	// OAuth settings.
-	Enabled bool
-	// ClientDocumentHosts is oauth.client_document_hosts: when it names a
-	// host, the release carries the policy that admits a client's metadata
-	// document from those hosts only (ADR 082 §9).
-	ClientDocumentHosts []string
-}
-
-// EnsureDeployed deploys the platform project the way the CLI deploys any
-// project: the configuration this server ships (the platform user schema, the
-// recommended password policy and the default sign-up policy, and with oauth.Enabled the platform issuer's OAuth settings and the
-// client admission policy the server's settings ask for) is built
-// into one release and deployed to consoleOrigin, the project's one primary origin. It
-// runs on every seeding, so an upgrade's defaults go live. A seeding that changes
-// nothing deploys nothing, and a server built before the one that made the live
-// deployment leaves it alone.
+// EnsureDeployed makes the console's sign-in work: it deploys the platform
+// project to consoleOrigin, the project's one primary origin. The first time,
+// the release is what `zitadel project create` writes for a new project, with a
+// display name on the user schema. From then on the project's configuration is
+// its admins' to change, as any project's is, and a start keeps the release
+// that is live. A seeding that changes nothing deploys nothing.
 func EnsureDeployed(
 	ctx context.Context,
 	builtinBase string,
-	builtAt time.Time,
 	consoleOrigin string,
-	oauth OAuth,
 	projects service.ProjectService,
 	releases service.ReleaseService,
 	deployments *service.DeploymentService,
 ) error {
 	ctx = service.WithAuthzListUnrestricted(ctx)
-	live, err := deployments.List(ctx, service.ListDeploymentsInput{ProjectID: domain.PlatformProjectID, Live: true})
+	list, err := deployments.List(ctx, service.ListDeploymentsInput{ProjectID: domain.PlatformProjectID, Live: true})
 	if err != nil {
 		return fmt.Errorf("read the platform deployment: %w", err)
 	}
-	if deployedByNewerBuild(live.Items, builtAt) {
-		slog.Info("platform bootstrap: a newer server deployed the platform project")
-		return nil
+	deploy := service.DeployInput{
+		ProjectID: domain.PlatformProjectID,
+		To:        domain.DeployToPrimary(),
+		Reason:    domain.DeploymentReasonDeploy,
 	}
-
-	bundle, err := platformBundle(builtinBase, oauth)
-	if err != nil {
-		return err
-	}
-	built, err := buildRelease(ctx, releases, bundle)
-	if err != nil {
-		return fmt.Errorf("build platform release: %w", err)
+	if live := primaryDeployment(list.Items); live != nil {
+		deploy.ReleaseID, deploy.ExpectedDeploymentID = live.ReleaseID, &live.ID
+	} else {
+		bundle, err := platformBundle(builtinBase)
+		if err != nil {
+			return err
+		}
+		built, err := buildRelease(ctx, releases, bundle)
+		if err != nil {
+			return fmt.Errorf("build platform release: %w", err)
+		}
+		deploy.ReleaseID = built.Release.ID
 	}
 
 	// Last, and together: an origin with nothing deployed to it refuses sign-in.
 	if err := ownPrimaryOrigin(ctx, projects, consoleOrigin); err != nil {
 		return err
 	}
-	message := platformDeployPrefix + builtAt.UTC().Format(time.RFC3339)
-	_, err = deployments.Deploy(ctx, service.DeployInput{
-		ProjectID: domain.PlatformProjectID,
-		ReleaseID: built.Release.ID,
-		To:        domain.DeployToPrimary(),
-		Reason:    domain.DeploymentReasonDeploy,
-		Message:   &message,
-	})
+	_, err = deployments.Deploy(ctx, deploy)
 	if errors.Is(err, domain.ErrReleaseRevoked()) {
 		// Content someone revoked builds back to that release. What serves now
 		// keeps serving, which beats a server that cannot start.
-		slog.Warn("platform bootstrap: this server's configuration is a revoked release", slog.String("release_id", built.Release.ID))
+		slog.Warn("platform bootstrap: this server's configuration is a revoked release", slog.String("release_id", deploy.ReleaseID))
 		return nil
 	}
 	if errors.Is(err, domain.ErrDeploymentConflict(domain.DeploymentConflictDetails{})) {
-		// Replicas that start together can each mint a schema, so their releases
-		// differ and keep replacing each other. Another start is deploying.
-		slog.Info("platform bootstrap: another start deployed the platform project")
+		// Another start deployed it, or an admin did just now.
+		slog.Info("platform bootstrap: the platform project was deployed meanwhile")
 		return nil
 	}
 	if err != nil {
@@ -112,23 +87,6 @@ func buildRelease(ctx context.Context, releases service.ReleaseService, bundle s
 	}
 }
 
-// deployedByNewerBuild reports whether the newest primary deployment came from
-// a server built after builtAt: an older binary still starting, in a rollout or
-// on an old deployment's own URL, must not take the console back. A build with
-// no date, such as a development one, always deploys.
-func deployedByNewerBuild(live []*domain.Deployment, builtAt time.Time) bool {
-	primary := primaryDeployment(live)
-	if primary == nil || primary.Metadata.Message == nil || builtAt.IsZero() {
-		return false
-	}
-	stamp, ok := strings.CutPrefix(*primary.Metadata.Message, platformDeployPrefix)
-	if !ok {
-		return false
-	}
-	deployedBy, err := time.Parse(time.RFC3339, stamp)
-	return err == nil && deployedBy.After(builtAt)
-}
-
 // primaryDeployment is the newest primary deployment among live, what the
 // console is served; nil when there is none.
 func primaryDeployment(live []*domain.Deployment) *domain.Deployment {
@@ -141,7 +99,7 @@ func primaryDeployment(live []*domain.Deployment) *domain.Deployment {
 }
 
 // ownPrimaryOrigin makes consoleOrigin the platform project's one primary
-// origin: the server owns this project's configuration, and a public base it
+// origin: the console is served from the public base alone, and one the server
 // has since left must not stay admitted. Preview origins are left alone.
 func ownPrimaryOrigin(ctx context.Context, projects service.ProjectService, consoleOrigin string) error {
 	if _, err := projects.AddOrigin(ctx, domain.PlatformProjectID, domain.Origin{Pattern: consoleOrigin, Kind: domain.OriginKindPrimary}); err != nil {
@@ -165,13 +123,10 @@ func ownPrimaryOrigin(ctx context.Context, projects service.ProjectService, cons
 	return nil
 }
 
-// platformBundle is the configuration this server ships for the platform
-// project, as a release bundle: the documents a `.zitadel/` directory would
-// hold, so the build stores them under ids it mints, as for any project. The
-// OAuth settings and the client admission policy come from the server's
-// oauth settings, so a restart keeps the platform issuer as configured and
-// no admin has to deploy them.
-func platformBundle(builtinBase string, oauth OAuth) (service.BuildReleaseInput, error) {
+// platformBundle is what the platform project starts with, as a release bundle:
+// the documents a `.zitadel/` directory would hold, so the build stores them
+// under ids it mints, as for any project.
+func platformBundle(builtinBase string) (service.BuildReleaseInput, error) {
 	schema, err := schemas.PlatformHumanUserSchema(builtinBase)
 	if err != nil {
 		return service.BuildReleaseInput{}, fmt.Errorf("platform user schema: %w", err)
@@ -184,17 +139,6 @@ func platformBundle(builtinBase string, oauth OAuth) (service.BuildReleaseInput,
 		ProjectID: domain.PlatformProjectID,
 		Schemas:   []service.BuildSchema{{Document: schema}},
 		Policies:  policies,
-	}
-	if oauth.Enabled {
-		bundle.OAuth = &service.CreateOAuthSettingsInput{ProjectID: domain.PlatformProjectID, Enabled: true}
-		// No host named admits a document from any: the policy is left out,
-		// not published empty, which would admit none.
-		if len(oauth.ClientDocumentHosts) > 0 {
-			bundle.Policies = append(bundle.Policies, service.BuildPolicy{
-				Name:   domain.PolicyClientAdmission,
-				Config: service.ClientAdmissionConfig(oauth.ClientDocumentHosts),
-			})
-		}
 	}
 	return bundle, nil
 }

@@ -32,12 +32,7 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 
 	if teamID != nil {
 		// A membership in the team confers its roles (ADR 094 §7).
-		if err := h.requireTeamCover(ctx, userAccess, string(params.ProjectID), *teamID); err != nil {
-			return nil, err
-		}
-		// A new user is never a personal team's owner, so this keeps
-		// everyone but a platform admin from creating one into it.
-		if err := h.refuseJoiningPersonalTeam(ctx, userAccess, string(params.ProjectID), *teamID, ""); err != nil {
+		if err := h.requireTeamCover(ctx, string(params.ProjectID), *teamID); err != nil {
 			return nil, err
 		}
 	}
@@ -75,7 +70,7 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 	if err := h.refuseRoot(projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
-	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
+	if err := h.requireUserCover(ctx, projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
 
@@ -431,7 +426,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 			if _, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opAdminWrite); err != nil {
 				return err
 			}
-			return h.requireUserCredentialCover(ctx, userAccess, projectID, string(params.UserID))
+			return h.requireUserCredentialCover(ctx, projectID, string(params.UserID))
 		},
 	}
 	if req.Schema.IsSet() {
@@ -825,7 +820,6 @@ func apiUserTeam(team domain.UserTeam) api.UserTeam {
 		ID:               team.TeamID,
 		Name:             team.TeamName,
 		MembershipStatus: api.UserTeamMembershipStatus(team.Status),
-		Personal:         team.Personal,
 		CreatedAt:        team.CreatedAt,
 		UpdatedAt:        team.UpdatedAt,
 	}
@@ -863,7 +857,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrUserLastSignInMethod().Code,
 		domain.ErrUserPasskeysNotEnabled().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code,
+	case domain.ErrUserRootProtected().Code,
 		// The session is still good, so no 401: an SDK clears its cookie on one.
 		domain.ErrUserSignInRequired().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
@@ -916,7 +910,7 @@ func (h *Handler) requireCredentialTier(ctx context.Context, userID string) (str
 	if err != nil {
 		return "", err
 	}
-	if err := h.requireUserCredentialCover(ctx, userAccess, projectID, userID); err != nil {
+	if err := h.requireUserCredentialCover(ctx, projectID, userID); err != nil {
 		return "", err
 	}
 	return projectID, nil

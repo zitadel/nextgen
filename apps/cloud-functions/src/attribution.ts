@@ -1,5 +1,5 @@
 import { type SignupAttribution, campaignValue } from "./contract";
-import type { Team } from "./ports";
+import type { Caller } from "./ports";
 
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign"] as const;
 
@@ -22,22 +22,19 @@ export function signupAttribution(body: unknown): SignupAttribution | undefined 
   return attribution;
 }
 
-/** How long after a person's first session `ensure` still takes them for someone signing up. */
+/** How long after a person's account was made `ensure` still takes them for someone signing up. */
 export const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
 
-/** How far Zitadel's clock may run ahead of the functions' before a join time is taken for bad data. */
+/** How far Zitadel's clock may run ahead of the functions' before a time is taken for bad data. */
 const CLOCK_SKEW_MS = 60 * 1000;
 
 /**
- * Whether the person made their account just now. Zitadel makes the personal
- * team on their first session, so joining it is when they signed up. Anyone
- * older is signing in again: the page they came back through says nothing
- * about how they first found Zitadel, and would stamp a sign-up source on a
- * contact made from a form or the CRM's own adoption of them.
+ * Whether the person made their account just now. Anyone older is signing in
+ * again: the page they came back through says nothing about how they first
+ * found Zitadel, and would stamp a sign-up source on a contact made from a
+ * form or the CRM's own adoption of them.
  */
-export function signedUpJustNow(teams: Team[], now: number): boolean {
-  const personal = teams.find((team) => team.personal);
-  if (!personal) return false;
-  const age = now - Date.parse(personal.joined_at);
+export function signedUpJustNow(person: Caller, now: number): boolean {
+  const age = now - Date.parse(person.created_at);
   return age > -CLOCK_SKEW_MS && age < SIGNUP_WINDOW_MS;
 }

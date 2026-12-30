@@ -45,9 +45,9 @@ func TestReleaseAccessRow(t *testing.T) {
 	// Releases are management-plane, so a browser credential is denied rather
 	// than served a read: project.read alone never reaches the resolver.
 	assertDomainCode(t, requireProjectAccess(preview, stmts, "proj_a", releaseAccess, opWrite),
-		domain.ErrReleasePermissionDenied().Code)
+		domain.ErrPermissionDenied().Code)
 	assertDomainCode(t, requireProjectAccess(preview, stmts, "proj_a", releaseAccess, opRead),
-		domain.ErrReleasePermissionDenied().Code)
+		domain.ErrPermissionDenied().Code)
 
 	// No credential at all answers as a miss, not as a denial, for the same
 	// reason the foreign-project case does.
@@ -61,7 +61,7 @@ func TestReleaseAccessRow(t *testing.T) {
 		foothold := true
 		narrow := stubAuthzStmts{allowCheck: &deny, foothold: &foothold}
 		assertDomainCode(t, requireProjectAccess(operator, narrow, "proj_a", releaseAccess, opWrite),
-			domain.ErrReleasePermissionDenied().Code)
+			domain.ErrPermissionDenied().Code)
 	})
 
 	// Listing runs a different gate, so the codes it refuses with are worth
@@ -72,7 +72,7 @@ func TestReleaseAccessRow(t *testing.T) {
 		assertDomainCode(t, err, domain.ErrReleaseNotFound().Code)
 
 		_, _, err = requireProjectListAccess(preview, stmts, "proj_a", releaseAccess, domain.ResourceKindRelease)
-		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 
 		_, _, err = requireProjectListAccess(context.Background(), stmts, "proj_a", releaseAccess, domain.ResourceKindRelease)
 		assertDomainCode(t, err, domain.ErrReleaseNotFound().Code)
@@ -192,7 +192,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		}
 		require.NoError(t, requireBuildKindScopes(person("release.write", "connection.write", "branding.write"), bundle))
 		err := requireBuildKindScopes(person("release.write", "connection.write"), bundle)
-		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 		assert.Contains(t, err.Error(), "branding.write")
 	})
 
@@ -212,7 +212,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		})
 		err := requireBuildKindScopes(ctx, bundle)
 		require.Error(t, err)
-		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 		assert.Contains(t, err.Error(), "branding.write")
 	})
 
@@ -223,7 +223,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		})
 		err := requireBuildKindScopes(ctx, bundle)
 		require.Error(t, err)
-		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 		assert.Contains(t, err.Error(), "connection.write")
 	})
 
@@ -238,7 +238,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 			})},
 		})
 		require.Error(t, err)
-		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 		assert.Contains(t, err.Error(), "policy.write")
 	})
 
@@ -251,7 +251,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 			OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true}),
 		})
 		require.Error(t, err)
-		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assertDomainCode(t, err, domain.ErrPermissionDenied().Code)
 		assert.Contains(t, err.Error(), "oauth_settings.write")
 	})
 
@@ -292,7 +292,7 @@ func TestOAuthSettingsResponses(t *testing.T) {
 	assert.True(t, resp.OAuth.Enabled)
 
 	assert.Equal(t, http.StatusNotFound, oauthSettingsErrorResponse(domain.ErrOAuthSettingsNotFound()).StatusCode)
-	assert.Equal(t, http.StatusForbidden, oauthSettingsErrorResponse(domain.ErrOAuthSettingsPermissionDenied()).StatusCode)
+	assert.Equal(t, http.StatusForbidden, errorResponse(domain.ErrPermissionDenied()).StatusCode)
 	assert.Equal(t, http.StatusBadRequest, oauthSettingsErrorResponse(domain.ErrOAuthSettingsMissingProjectID()).StatusCode)
 	assert.Equal(t, http.StatusNotFound, errorResponse(domain.ErrOAuthSettingsNotFound()).StatusCode, "errorResponse routes the prefix")
 }

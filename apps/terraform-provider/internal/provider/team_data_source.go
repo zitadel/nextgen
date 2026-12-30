@@ -102,6 +102,9 @@ func (d *teamDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		if err == nil && len(page.Teams) == 0 {
 			err = fmt.Errorf("project %s has no team named %q", projectID, config.Name.ValueString())
 		}
+		if err == nil && len(page.Teams) > 1 {
+			err = fmt.Errorf("project %s has more than one team named %q, so set id instead", projectID, config.Name.ValueString())
+		}
 		if err == nil {
 			team = &page.Teams[0]
 		}

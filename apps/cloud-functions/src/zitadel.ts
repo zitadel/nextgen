@@ -30,6 +30,7 @@ interface MyUser {
   attributes?: Record<string, unknown>;
   identifier?: string;
   display?: string;
+  metadata: { created_at: string };
 }
 
 /** One page of `GET /platform/users/me/teams`, as far as the functions read it. */
@@ -38,8 +39,6 @@ interface MyTeams {
     id: string;
     name: string;
     membership_status: string;
-    /** The team sign-in made for the person (`teams.personal_owner_user_id`). */
-    personal: boolean;
     /** The person's role on the team, absent when they hold none. */
     role?: "admin" | "editor" | "viewer";
     created_at: string;
@@ -73,6 +72,7 @@ export function liveDirectory(server: string): Directory {
         user_id: user.id,
         email: typeof email === "string" ? email : (user.identifier ?? ""),
         ...(user.display ? { display: user.display } : {}),
+        created_at: user.metadata.created_at,
       };
     },
 
@@ -89,28 +89,13 @@ export function liveDirectory(server: string): Directory {
         memberships.push(...page.teams);
         pageToken = page.next_page_token ?? undefined;
       } while (pageToken);
-      // A server older than the team roles names neither: every team would
-      // read as one the person does not admin, and billing would go quiet
-      // instead of failing.
-      if (memberships.some((membership) => typeof membership.personal !== "boolean")) {
-        throw new Error(
-          "Zitadel's team list names no personal team: the server predates team roles.",
-        );
-      }
       // Billing is the team admins' (ADR 099 §1): an editor or a viewer of a
-      // team neither sees nor changes what it pays. The server names the
-      // personal team itself, so a person who joined another team first still
-      // has theirs.
+      // team neither sees nor changes what it pays.
       return memberships
         .filter(
           (membership) => membership.membership_status === "active" && membership.role === "admin",
         )
-        .map(({ id, name, personal, created_at }) => ({
-          id,
-          name,
-          personal,
-          joined_at: created_at,
-        }));
+        .map(({ id, name, created_at }) => ({ id, name, joined_at: created_at }));
     },
 
     async usage() {

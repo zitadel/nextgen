@@ -1425,7 +1425,7 @@ var operationExcludedErrors = map[string][]string{
 	"getMyPasswordState":  {"domain.ErrSessionTokenInvalid"},
 	"listMyProjects":      {"domain.ErrSessionTokenInvalid"},
 	// requirePrincipalRead turns a resolver miss on the principal's home
-	// project into user.permission_denied; only server faults pass through
+	// project into auth.permission_denied; only server faults pass through
 	// unchanged.
 	"getRoleAssignment":    {"domain.ErrUserNotFound"},
 	"queryRoleAssignments": {"domain.ErrUserNotFound"},

@@ -890,7 +890,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const res = await claimStatus(project.id, challenge_id, other.projectSecret);
     expect(res.status).toBe(403);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(body.code).toBe("proj.permission_denied");
+    expect(body.code).toBe("auth.permission_denied");
   });
 
   test("full flow: init → complete with session cookie → status completed", async () => {
@@ -902,7 +902,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
     expect(complete.status).toBe(200);
     const completeBody = await complete.json();
@@ -929,7 +929,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
 
     const res = await createProjectClaim(project.id, project.projectSecret);
@@ -955,7 +955,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
     expect(complete.status).toBe(410);
     const completeBody = (await complete.json()) as Record<string, unknown>;
@@ -986,7 +986,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
     expect(complete.status).toBe(410);
     const completeBody = (await complete.json()) as Record<string, unknown>;
@@ -1003,7 +1003,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const bothComplete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
     expect(bothComplete.status).toBe(410);
     expect(((await bothComplete.json()) as Record<string, unknown>).code).toBe(
@@ -1019,7 +1019,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
     expect(res.status).toBe(401);
     const body = (await res.json()) as Record<string, unknown>;
@@ -1035,7 +1035,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
     expect(res.status).toBe(403);
     const body = (await res.json()) as Record<string, unknown>;
@@ -1048,7 +1048,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
-      body: JSON.stringify({ challenge_id: "ch_doesnotexist" }),
+      body: JSON.stringify({ challenge_id: "ch_doesnotexist", team_id: "team_ada" }),
     });
     expect(res.status).toBe(404);
   });
@@ -1097,7 +1097,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie, project.id),
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
     expect(res.status).toBe(401);
     const body = (await res.json()) as Record<string, unknown>;
@@ -1114,7 +1114,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const res = await fetch(`${API}/projects/${other.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
     expect(res.status).toBe(404);
   });
@@ -1125,7 +1125,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const { challenge_id } = (await init.json()) as { challenge_id: string };
     const cookie = await platformSessionCookie();
     const url = `${API}/projects/${project.id}/claim/complete`;
-    const body = JSON.stringify({ challenge_id });
+    const body = JSON.stringify({ challenge_id, team_id: "team_ada" });
     const headers = await claimHeaders(cookie);
 
     const first = await fetch(url, { method: "POST", headers, body });
@@ -1149,7 +1149,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
-      body: JSON.stringify({ challenge_id }),
+      body: JSON.stringify({ challenge_id, team_id: "team_ada" }),
     });
     expect(complete.status).toBe(200);
 
@@ -1176,7 +1176,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
-      body: JSON.stringify({ challenge_id: winner }),
+      body: JSON.stringify({ challenge_id: winner, team_id: "team_ada" }),
     });
     expect(complete.status).toBe(200);
     expireClaimWindow(project.id);
@@ -4226,19 +4226,6 @@ describe("api-mock teams, users and role assignments", () => {
     }).toEqual({ deletes: [204, 204], team: "active", user: 200 });
   });
 
-  test("refuses a second active team with the same name", async () => {
-    const project = await newProject("teams-duplicate");
-    await created(project, `/projects/${project.id}/teams`, { name: "Support" });
-
-    const res = await fetch(`${API}/projects/${project.id}/teams`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...project.auth },
-      body: JSON.stringify({ name: "support" }),
-    });
-
-    expect(res.status).toBe(409);
-  });
-
   test("refuses a user with an invalid body", async () => {
     const project = await newProject("users-invalid");
 
@@ -4249,23 +4236,6 @@ describe("api-mock teams, users and role assignments", () => {
     });
 
     expect(res.status).toBe(400);
-  });
-
-  test("keeps a deactivated team's name taken", async () => {
-    const project = await newProject("teams-deactivated-name");
-    const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
-    await fetch(`${API}/projects/${project.id}/teams/${teamId}`, {
-      method: "DELETE",
-      headers: project.auth,
-    });
-
-    const res = await fetch(`${API}/projects/${project.id}/teams`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...project.auth },
-      body: JSON.stringify({ name: "Support" }),
-    });
-
-    expect(res.status).toBe(409);
   });
 
   test("refuses a second user with the same email", async () => {
@@ -5729,7 +5699,7 @@ describe("api-mock self-scoped user endpoints", () => {
     expect(after.sessions).toHaveLength(1);
   });
 
-  test("DELETE sessions/{id} refuses a bearer next to the session cookie with 403 sess.permission_denied", async () => {
+  test("DELETE sessions/{id} refuses a bearer next to the session cookie with 403 auth.permission_denied", async () => {
     signIn();
     const session = currentSession();
     const res = await fetch(`${API}/projects/${PROJECT}/sessions/${session?.session_id}`, {
@@ -5738,7 +5708,7 @@ describe("api-mock self-scoped user endpoints", () => {
     });
     expect({ status: res.status, code: ((await res.json()) as { code: string }).code }).toEqual({
       status: 403,
-      code: "sess.permission_denied",
+      code: "auth.permission_denied",
     });
   });
 

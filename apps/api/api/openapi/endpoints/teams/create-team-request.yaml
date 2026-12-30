@@ -3,7 +3,13 @@ required:
   - name
 properties:
   name:
-    description: The name of the team. Must be unique within the project, ignoring case.
+    description: The name of the team.
     type: string
     minLength: 1
     maxLength: 200
+  only_if_none:
+    description: |
+      Create the team only when the signed-in person has never been on a team
+      of the platform project. It is what makes a sign-up run once, however
+      many times or tabs it is started in.
+    type: boolean

@@ -29,6 +29,7 @@
     "@zitadel/components": "workspace:*",
     "@zitadel/config": "workspace:*",
     "@zitadel/design-tokens": "workspace:*",
+    "@zitadel/sdk-core": "workspace:*",
     "@zitadel/sdk-react": "workspace:*",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",

@@ -755,7 +755,7 @@ func TestDeploymentsCheckAccessBeforeNotImplemented(t *testing.T) {
 			Expand:    []api.DeploymentExpand{api.DeploymentExpandRelease},
 		})
 		require.NoError(t, err)
-		expectError(t, resp, http.StatusForbidden, domain.ErrDeploymentPermissionDenied().Code)
+		expectError(t, resp, http.StatusForbidden, domain.ErrPermissionDenied().Code)
 	})
 }
 

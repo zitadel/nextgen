@@ -162,41 +162,6 @@ func TestImport_concurrentReplicas(t *testing.T) {
 	require.Equal(t, userID, got.ID)
 }
 
-func TestImport_teamPlaceholderNameTaken(t *testing.T) {
-	ctx := t.Context()
-	v2Pool := testPool(t)
-	stmts := v2Pool.Statements()
-
-	suffix := rand.Text()
-	projectID := "proj_" + suffix
-	teamID := "team_" + suffix
-
-	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
-		ID:      projectID,
-		Name:    "project-" + projectID,
-		Origins: []domain.Origin{},
-	}))
-	t.Cleanup(func() { _, _ = stmts.DeleteProjectByID(context.Background(), projectID) })
-
-	// The placeholder name is derived from the team ID, so parking it on another
-	// team makes the insert fail on the name index instead of the primary key.
-	require.NoError(t, stmts.CreateTeam(ctx, &domain.Team{
-		ProjectID: projectID,
-		ID:        teamID + "_other",
-		Name:      "team-" + teamID,
-	}))
-
-	path := writeUserFile(t, projectID, teamID, "user_"+suffix)
-
-	// The import fails either way; what matters is that it names the team it
-	// could not create, rather than a later team_memberships insert tripping
-	// over the missing team's foreign key.
-	err := users.Import(ctx, v2Pool, testHasher(t), "postgres", testBuiltinBases, []string{path})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), `ensure team "`+teamID+`"`)
-	require.Contains(t, err.Error(), "uq_teams_project_name")
-}
-
 // A user file must not create an active membership in a deactivated team.
 func TestImport_refusesADeactivatedTeam(t *testing.T) {
 	ctx := t.Context()

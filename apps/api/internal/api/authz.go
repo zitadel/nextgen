@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -91,7 +92,6 @@ type resourceAccess struct {
 	// writeMiss also covers nonexistent projects on create/list.
 	readMiss  func() domain.Error
 	writeMiss func() domain.Error
-	denied    func() domain.Error
 	// configuration marks what a project deploys or registers: what a release
 	// ships, a deployment serves, an origin admits, and an application whose
 	// clients sign in to it. On the reserved platform project only its admins
@@ -147,7 +147,6 @@ var schemaAccess = resourceAccess{
 	kind:          domain.ResourceKindSchema,
 	readMiss:      domain.ErrJSONSchemaNotFound,
 	writeMiss:     func() domain.Error { return domain.ErrJSONSchemaInvalid().WithDetails("project does not exist") },
-	denied:        domain.ErrJSONSchemaPermissionDenied,
 	configuration: true,
 	signsIn:       true,
 }
@@ -156,7 +155,6 @@ var userAccess = resourceAccess{
 	kind:      domain.ResourceKindUser,
 	readMiss:  domain.ErrUserNotFound,
 	writeMiss: func() domain.Error { return domain.ErrUserInvalid().WithDetails("project does not exist") },
-	denied:    domain.ErrUserPermissionDenied,
 }
 
 var teamAccess = resourceAccess{
@@ -164,7 +162,6 @@ var teamAccess = resourceAccess{
 	readMiss: domain.ErrTeamNotFound,
 	// team.project_not_found matches the service's nonexistent-project answer.
 	writeMiss: domain.ErrTeamProjectNotFound,
-	denied:    domain.ErrTeamPermissionDenied,
 	// A team's admin manages it, its editor changes it, its viewer reads it
 	// (ADR 099 §1), as the same roles on the team's project do.
 	orObject: &objectRelations{
@@ -188,7 +185,6 @@ var sessionAccess = resourceAccess{
 	kind:      domain.ResourceKindSession,
 	readMiss:  domain.ErrSessionNotFound,
 	writeMiss: domain.ErrSessionNotFound,
-	denied:    domain.ErrSessionPermissionDenied,
 	object: &objectRelations{
 		objectType: domain.AuthzObjectTypeSession,
 		relations: map[accessOp]string{
@@ -202,7 +198,6 @@ var brandingAccess = resourceAccess{
 	kind:          domain.ResourceKindBranding,
 	readMiss:      domain.ErrBrandingNotFound,
 	writeMiss:     func() domain.Error { return domain.ErrBrandingInvalid("project does not exist", nil) },
-	denied:        domain.ErrBrandingPermissionDenied,
 	configuration: true,
 	signsIn:       true,
 }
@@ -214,7 +209,6 @@ var oauthSettingsAccess = resourceAccess{
 	kind:          domain.ResourceKindOAuthSettings,
 	readMiss:      domain.ErrOAuthSettingsNotFound,
 	writeMiss:     domain.ErrOAuthSettingsNotFound,
-	denied:        domain.ErrOAuthSettingsPermissionDenied,
 	configuration: true,
 }
 
@@ -228,7 +222,6 @@ var policyAccess = resourceAccess{
 	writeMiss: func() domain.Error {
 		return domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: project does not exist")
 	},
-	denied:        domain.ErrPolicyPermissionDenied,
 	configuration: true,
 	signsIn:       true,
 }
@@ -240,7 +233,6 @@ var policyAccess = resourceAccess{
 var variableAccess = resourceAccess{
 	readMiss:      domain.ErrVariableNotFound,
 	writeMiss:     domain.ErrVariableNotFound,
-	denied:        domain.ErrVariablePermissionDenied,
 	configuration: true,
 	signsIn:       true,
 }
@@ -253,7 +245,6 @@ var releaseAccess = resourceAccess{
 	kind:          domain.ResourceKindRelease,
 	readMiss:      domain.ErrReleaseNotFound,
 	writeMiss:     domain.ErrReleaseProjectNotFound,
-	denied:        domain.ErrReleasePermissionDenied,
 	configuration: true,
 	signsIn:       true,
 }
@@ -268,7 +259,6 @@ var idpAccess = resourceAccess{
 	kind:          domain.ResourceKindIDPConnection,
 	readMiss:      domain.ErrIDPConnectionNotFound,
 	writeMiss:     domain.ErrIDPConnectionNotFound,
-	denied:        domain.ErrIDPConnectionPermissionDenied,
 	configuration: true,
 	signsIn:       true,
 }
@@ -279,7 +269,6 @@ var applicationAccess = resourceAccess{
 	kind:          domain.ResourceKindApplication,
 	readMiss:      domain.ErrApplicationNotFound,
 	writeMiss:     domain.ErrApplicationNotFound,
-	denied:        domain.ErrApplicationPermissionDenied,
 	configuration: true,
 	signsIn:       true,
 }
@@ -293,7 +282,6 @@ var deploymentAccess = resourceAccess{
 	kind:          domain.ResourceKindDeployment,
 	readMiss:      domain.ErrDeploymentNotFound,
 	writeMiss:     domain.ErrEnvironmentProjectNotFound,
-	denied:        domain.ErrDeploymentPermissionDenied,
 	configuration: true,
 }
 
@@ -303,7 +291,6 @@ var deploymentAccess = resourceAccess{
 var originAccess = resourceAccess{
 	readMiss:      domain.ErrOriginNotFound,
 	writeMiss:     domain.ErrOriginNotFound,
-	denied:        domain.ErrOriginPermissionDenied,
 	configuration: true,
 }
 
@@ -313,7 +300,6 @@ var originAccess = resourceAccess{
 var eventsAccess = resourceAccess{
 	readMiss:  domain.ErrEventNotFound,
 	writeMiss: domain.ErrEventNotFound,
-	denied:    domain.ErrEventPermissionDenied,
 }
 
 // roleAssignmentAccess gates create/get/query/revoke. Role assignments are not in resource_scope_index;
@@ -321,7 +307,6 @@ var eventsAccess = resourceAccess{
 var roleAssignmentAccess = resourceAccess{
 	readMiss:  domain.ErrRoleAssignmentNotFound,
 	writeMiss: domain.ErrRoleAssignmentNotFound,
-	denied:    domain.ErrRoleAssignmentPermissionDenied,
 }
 
 // delegationAccess gates the delegation operations, all of them for the
@@ -330,7 +315,6 @@ var roleAssignmentAccess = resourceAccess{
 var delegationAccess = resourceAccess{
 	readMiss:  domain.ErrDelegationNotFound,
 	writeMiss: domain.ErrDelegationNotFound,
-	denied:    domain.ErrDelegationPermissionDenied,
 }
 
 // invitationAccess gates invitation admin ops. Invitations are not in
@@ -338,14 +322,12 @@ var delegationAccess = resourceAccess{
 var invitationAccess = resourceAccess{
 	readMiss:  domain.ErrInvitationNotFound,
 	writeMiss: domain.ErrInvitationNotFound,
-	denied:    domain.ErrInvitationPermissionDenied,
 }
 
 var projectAccess = resourceAccess{
 	kind:      domain.ResourceKindProject,
 	readMiss:  domain.ErrProjectNotFound,
 	writeMiss: domain.ErrProjectNotFound,
-	denied:    domain.ErrProjectPermissionDenied,
 }
 
 // resourceAccessStmts is the statement surface requireResourceAccess needs.
@@ -544,13 +526,13 @@ func (h *Handler) requirePlatformConfigurationAdmin(ctx context.Context, project
 		return nil
 	}
 	err := requireProjectAccess(ctx, h.pool.Statements(), projectID, res, opDelete)
-	if denied := res.denied(); errors.Is(err, denied) {
-		return denied.WithMessage(denied.Message + ": the platform project's configuration is written with its admin role")
+	if errors.Is(err, domain.ErrPermissionDenied()) {
+		return domain.ErrPermissionDenied().WithMessage("The platform project's configuration is written with its admin role.")
 	}
 	if err != nil || !res.signsIn {
 		return err
 	}
-	return h.requirePlatformAdminForSignIn(ctx, res)
+	return h.requirePlatformAdminForSignIn(ctx)
 }
 
 // requirePlatformAdminForSignIn holds a person's write to the platform
@@ -559,7 +541,7 @@ func (h *Handler) requirePlatformConfigurationAdmin(ctx context.Context, project
 // (ADR 099 §3), so this only says so in the refusal. A credential that is no
 // person keeps the admin check above; the platform project mints no secret
 // (ADR 053 §9).
-func (h *Handler) requirePlatformAdminForSignIn(ctx context.Context, res resourceAccess) error {
+func (h *Handler) requirePlatformAdminForSignIn(ctx context.Context) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType != domain.AuthzPrincipalTypeUser {
 		return nil
@@ -569,8 +551,7 @@ func (h *Handler) requirePlatformAdminForSignIn(ctx context.Context, res resourc
 		return err
 	}
 	if !operator {
-		denied := res.denied()
-		return denied.WithMessage(denied.Message + ": the platform project's sign-in configuration is written by platform admins" + platformAdminsHint)
+		return domain.ErrPermissionDenied().WithMessage("The platform project's sign-in configuration is written by platform admins" + platformAdminsHint)
 	}
 	// ADR 098 §3 puts this write in the own-session class; it stays open to
 	// a platform admin's token until the Console writes the sign-in
@@ -624,7 +605,7 @@ func mapCeilingError(err error, res resourceAccess, op accessOp, rsi *domain.Res
 		}
 		return res.miss(op)
 	case errors.Is(err, errAuthzPreviewDenied):
-		return res.denied()
+		return domain.ErrPermissionDenied()
 	default:
 		return err
 	}
@@ -727,6 +708,9 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 	}
 	if path == resolver.PathPlatformAdmin {
 		markPlatformAdmin(ctx, scope)
+	}
+	if dec != resolver.DecisionNotFound {
+		audit.MarkChecked(ctx, cmp.Or(rsi, domain.NewProjectResourceScope(projectID)))
 	}
 	// A caller answered NotFound is not told that the project exists, so the
 	// event does not say so either. Forbidden is named too: a list goes on
@@ -834,11 +818,11 @@ func scopeGranted(granted []string, scope string) bool {
 // requireExpandScope gates an ADR 059 expand that reads a related resource.
 // The operator project.write fallback is interim until #420 mints granular
 // scopes. WithMessage keeps the sentinel code so errors.Is still matches.
-func requireExpandScope(ctx context.Context, scope string, denied func() domain.Error, msg string) error {
+func requireExpandScope(ctx context.Context, scope string, msg string) error {
 	if hasGranularOrOperator(ctx, scope) {
 		return nil
 	}
-	return denied().WithMessage(msg)
+	return domain.ErrPermissionDenied().WithMessage(msg)
 }
 
 // expandScopes names, for each expand the API declares, the scope of the
@@ -927,17 +911,17 @@ func requireMembershipReadUnless(ctx context.Context, sessionReadsProject bool) 
 }
 
 func requireMembershipRead(ctx context.Context) error {
-	return requireExpandScope(ctx, "team_membership.read", domain.ErrUserPermissionDenied,
+	return requireExpandScope(ctx, "team_membership.read",
 		"reading a user's team memberships requires team_membership.read")
 }
 
 func requireTeamRead(ctx context.Context) error {
-	return requireExpandScope(ctx, "team.read", domain.ErrUserPermissionDenied,
+	return requireExpandScope(ctx, "team.read",
 		"expanding a user's lifecycle owner team requires team.read")
 }
 
 func requireReleaseRead(ctx context.Context) error {
-	return requireExpandScope(ctx, "release.read", domain.ErrDeploymentPermissionDenied,
+	return requireExpandScope(ctx, "release.read",
 		"expanding a deployment's release requires release.read")
 }
 
@@ -946,7 +930,7 @@ func mapAuthzDecision(dec resolver.Decision, res resourceAccess, op accessOp) er
 	case resolver.DecisionAllow:
 		return nil
 	case resolver.DecisionForbidden:
-		return res.denied()
+		return domain.ErrPermissionDenied()
 	case resolver.DecisionNotFound, resolver.DecisionUnspecified:
 		return res.miss(op)
 	default:
@@ -1025,7 +1009,7 @@ func mapAuthzDecisionAfterRSI(dec resolver.Decision, res resourceAccess) error {
 	case resolver.DecisionAllow:
 		return nil
 	case resolver.DecisionForbidden:
-		return res.denied()
+		return domain.ErrPermissionDenied()
 	case resolver.DecisionNotFound, resolver.DecisionUnspecified:
 		return res.readMiss()
 	default:
@@ -1069,7 +1053,7 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 		if errors.Is(err, domain.ErrInternal(nil)) {
 			return "", err
 		}
-		return "", domain.ErrTeamPermissionDenied().WithParent(err)
+		return "", domain.ErrPermissionDenied().WithParent(err)
 	}
 	return projectID, nil
 }
@@ -1093,7 +1077,7 @@ func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string
 	if err != nil {
 		return "", err
 	}
-	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owned); err != nil {
+	if err := h.requireTeamHeld(ctx, projectID, teamID, held, owned); err != nil {
 		return "", err
 	}
 	return projectID, nil

@@ -17,7 +17,6 @@ import (
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -28,11 +27,9 @@ type createdProject struct {
 	TeamID        *string `json:"team_id"`
 }
 
-// personWithPersonalTeam is a person of the platform project whose personal
-// team, the one sign-in makes for them, is teamID: the team a claim of
-// theirs, and a project they create, lands on. Both are removed when the
-// test ends.
-func personWithPersonalTeam(t *testing.T) (session *domain.Session, teamID string) {
+// personWithTeam is a person of the platform project who is the admin of
+// teamID, the only team they are on. Both are removed when the test ends.
+func personWithTeam(t *testing.T) (session *domain.Session, teamID string) {
 	t.Helper()
 	platform := harness.EnsurePlatformProject(t)
 	userID := "user_" + helpers.RandString(8)
@@ -44,7 +41,7 @@ func personWithPersonalTeam(t *testing.T) (session *domain.Session, teamID strin
 		ID:         userID,
 		Attributes: domain.CreateAttributes{*email},
 	}))
-	team := harness.CreatePersonalTeam(t, platform.ID, userID)
+	team := harness.CreateTeamOf(t, platform.ID, userID)
 	cleanupPlatformUserAndTeam(t, userID)
 	return harness.CreateActiveSession(t, platform.ID, userID), team.ID
 }
@@ -72,20 +69,23 @@ func owningTeam(t *testing.T, projectID string) string {
 }
 
 // TestCreateProjectForAPerson pins ADR 094 §5: createProject takes a person's
-// token and makes the project theirs from the start, owned by their personal
-// team as a claim would attach it. Without a credential it stays the cloud
-// sign-up's unowned project, and a project secret counts as no credential.
+// credential and makes the project theirs from the start, owned by the team
+// they name as a claim would attach it. Without a credential it stays an
+// unowned project, and a project secret counts as no credential.
 func TestCreateProjectForAPerson(t *testing.T) {
 	t.Parallel()
 	body := func() string { return `{"name":"` + helpers.ProjectName() + `","seed_defaults":false}` }
+	bodyFor := func(teamID string) string {
+		return `{"name":"` + helpers.ProjectName() + `","seed_defaults":false,"team_id":"` + teamID + `"}`
+	}
 
-	t.Run("a person's token: their personal team owns it", func(t *testing.T) {
+	t.Run("a person's token: the team they name owns it", func(t *testing.T) {
 		t.Parallel()
-		session, teamID := personWithPersonalTeam(t)
+		session, teamID := personWithTeam(t)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
 
 		status, answer := bearerCall(t, token, http.MethodPost, "/projects", `{"name":"`+helpers.ProjectName()+
-			`","origins":[{"pattern":"https://app.example.com","kind":"primary"}],"link_target":"https://app.example.com/sign-in","seed_defaults":false}`)
+			`","origins":[{"pattern":"https://app.example.com","kind":"primary"}],"link_target":"https://app.example.com/sign-in","seed_defaults":false,"team_id":"`+teamID+`"}`)
 		require.Equal(t, http.StatusCreated, status, answer)
 		created := decodeCreatedProject(t, answer)
 		require.NotNil(t, created.TeamID, answer)
@@ -102,86 +102,73 @@ func TestCreateProjectForAPerson(t *testing.T) {
 
 	t.Run("a person's token: a link target on another origin is refused", func(t *testing.T) {
 		t.Parallel()
-		session, _ := personWithPersonalTeam(t)
+		session, teamID := personWithTeam(t)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
 
 		status, answer := bearerCall(t, token, http.MethodPost, "/projects", `{"name":"`+helpers.ProjectName()+
-			`","origins":[{"pattern":"https://app.example.com","kind":"primary"}],"link_target":"https://other.example.com/sign-in","seed_defaults":false}`)
+			`","origins":[{"pattern":"https://app.example.com","kind":"primary"}],"link_target":"https://other.example.com/sign-in","seed_defaults":false,"team_id":"`+teamID+`"}`)
 		require.Equal(t, http.StatusBadRequest, status, answer)
 		assert.Equal(t, "proj.link_target_invalid", errorCode([]byte(answer)))
 	})
 
 	t.Run("a person's token without project.write is refused, not taken as no credential", func(t *testing.T) {
 		t.Parallel()
-		session, _ := personWithPersonalTeam(t)
+		session, teamID := personWithTeam(t)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
 
-		status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
+		status, answer := bearerCall(t, token, http.MethodPost, "/projects", bodyFor(teamID))
 		require.Equal(t, http.StatusForbidden, status, answer)
 		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(answer)))
 	})
 
-	t.Run("a person without a personal team is refused, and nothing is created", func(t *testing.T) {
+	t.Run("a person's session creates it as their token does", func(t *testing.T) {
 		t.Parallel()
-		userID := platformUser(t)
-		session := harness.CreateActiveSession(t, harness.EnsurePlatformProject(t).ID, userID)
+		platform := harness.EnsurePlatformProject(t)
+		userID := platformMember(t, platform.ID)
+		teamID := teamsOf(t, platform.ID, userID)[0]
+
+		status, answer := consoleCall(t, platformSessionCookie(t, userID), http.MethodPost, "/projects", bodyFor(teamID))
+		require.Equal(t, http.StatusCreated, status, answer)
+		assert.Equal(t, teamID, owningTeam(t, decodeCreatedProject(t, answer).ID))
+	})
+
+	t.Run("a person who names no team is told to", func(t *testing.T) {
+		t.Parallel()
+		session, _ := personWithTeam(t)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
 
 		status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
-		require.Equal(t, http.StatusForbidden, status, answer)
-		assert.Equal(t, "claim.no_personal_team", errorCode([]byte(answer)))
+		require.Equal(t, http.StatusBadRequest, status, answer)
+		assert.Equal(t, "proj.team_required", errorCode([]byte(answer)))
 	})
 
-	// ADR 099 §2: a person whose first team is one they were only added to
-	// holds no role on it, so a project attached there would not be theirs.
-	// That team is not their personal team: sign-in gives them one of their
-	// own, and their projects go there.
-	for _, made := range []struct {
-		name  string
-		admin bool
-	}{
-		{"a person added to another's team before their own gets their own at sign-in", false},
-		{"a person made admin of another's team before their own gets their own at sign-in", true},
-	} {
-		t.Run(made.name, func(t *testing.T) {
-			t.Parallel()
-			platform := harness.EnsurePlatformProject(t)
-			team := createLastOwnerTeam(t, platform.ID, platformMember(t, platform.ID))
-			cleanupPlatformTeam(t, platform.ID, team.ID)
-			userID := "user_" + helpers.RandString(8)
-			email, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
-			require.NoError(t, err)
-			require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-				ProjectID:               platform.ID,
-				SchemaURL:               apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-				ID:                      userID,
-				InitialMembershipTeamID: &team.ID,
-				Attributes:              domain.CreateAttributes{*email},
-			}))
-			if made.admin {
-				// A team admin may make any member admin: that does not make
-				// the team theirs either.
-				harness.SeedTeamRole(t, platform.ID, team.ID, userID, domain.ProjectRoleAdmin)
-			}
-			cleanupPlatformUserAndTeam(t, userID)
-			token := harness.AccessToken(t, harness.CreateActiveSession(t, platform.ID, userID), helpers.APIAudience, "project.write")
+	// ADR 099 §2: a member holds no role on a team they were only added to,
+	// so a project they put there would not be theirs to give.
+	t.Run("a team they are only a member of is refused", func(t *testing.T) {
+		t.Parallel()
+		platform := harness.EnsurePlatformProject(t)
+		session, _ := personWithTeam(t)
+		_, teamID := personWithTeam(t)
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateTeamMembership(t.Context(), &domain.TeamMembership{
+			ProjectID: platform.ID,
+			TeamID:    teamID,
+			UserID:    *session.UserID,
+			Status:    domain.MembershipStatusActive,
+		}))
+		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
 
-			status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
-			require.Equal(t, http.StatusForbidden, status, answer)
-			assert.Equal(t, "claim.no_personal_team", errorCode([]byte(answer)))
+		status, answer := bearerCall(t, token, http.MethodPost, "/projects", bodyFor(teamID))
+		require.Equal(t, http.StatusForbidden, status, answer)
+		assert.Equal(t, "auth.permission_denied", errorCode([]byte(answer)))
+	})
 
-			ensurer := service.NewPersonalTeamService(harness.EnsureServiceDB(t), platform.ID)
-			require.NoError(t, ensurer.EnsurePersonalTeam(t.Context(), platform.ID, userID))
-			own, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamForUser(t.Context(), platform.ID, userID)
-			require.NoError(t, err)
-			require.NotEqual(t, team.ID, own.ID, "the team they were added to is not theirs")
-
-			status, answer = bearerCall(t, token, http.MethodPost, "/projects", body())
-			require.Equal(t, http.StatusCreated, status, answer)
-			created := decodeCreatedProject(t, answer)
-			assert.Equal(t, own.ID, owningTeam(t, created.ID), "the project is theirs, not the other team's")
-		})
-	}
+	t.Run("without a credential nobody names a team", func(t *testing.T) {
+		t.Parallel()
+		_, teamID := personWithTeam(t)
+		status, answer := anonymousCreateProject(t, "", bodyFor(teamID))
+		require.Equal(t, http.StatusForbidden, status, answer)
+		assert.Equal(t, "auth.permission_denied", errorCode([]byte(answer)))
+	})
 
 	t.Run("no credential: unowned until claimed", func(t *testing.T) {
 		t.Parallel()
@@ -237,13 +224,13 @@ func TestCreateProjectThroughTheMCPEndpoint(t *testing.T) {
 
 	t.Run("a person's token with project.write creates a project their team owns", func(t *testing.T) {
 		t.Parallel()
-		person, teamID := personWithPersonalTeam(t)
+		person, teamID := personWithTeam(t)
 		session := connect(t, harness.AccessToken(t, person, helpers.EndpointAudience, "project.write"))
 		require.True(t, lists(t, session, "createProject"))
 
 		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 			Name:      "createProject",
-			Arguments: map[string]any{"body": map[string]any{"name": helpers.ProjectName(), "seed_defaults": false}},
+			Arguments: map[string]any{"body": map[string]any{"name": helpers.ProjectName(), "seed_defaults": false, "team_id": teamID}},
 		})
 		require.NoError(t, err)
 		require.False(t, result.IsError, mcpText(t, result))
@@ -255,7 +242,7 @@ func TestCreateProjectThroughTheMCPEndpoint(t *testing.T) {
 
 	t.Run("a person's token without project.write is not shown it", func(t *testing.T) {
 		t.Parallel()
-		person, _ := personWithPersonalTeam(t)
+		person, _ := personWithTeam(t)
 		assert.False(t, lists(t, connect(t, harness.AccessToken(t, person, helpers.EndpointAudience, "user.read")), "createProject"))
 	})
 

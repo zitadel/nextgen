@@ -105,7 +105,7 @@ func TestClassifiesDefaultErrorResponse(t *testing.T) {
 		call   func(c *api.Client) error
 		op     string
 	}{
-		{"get_user 403", 403, "user.permission_denied", func(c *api.Client) error {
+		{"get_user 403", 403, "auth.permission_denied", func(c *api.Client) error {
 			_, err := GetUser(t.Context(), c, Target{UserID: "user_1"})
 			return err
 		}, OpGetUser},

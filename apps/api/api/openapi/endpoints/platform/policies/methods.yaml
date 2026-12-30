@@ -111,6 +111,7 @@ post:
   security:
     - oauth2:
         - policy.write
+    - sessionCookie: []
   requestBody:
     required: true
     content:

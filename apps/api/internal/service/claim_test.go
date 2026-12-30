@@ -232,7 +232,7 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	stmts.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
-	stmts.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: "team_1"}, nil)
+	stmts.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ID: "team_1"}, nil)
 	stmts.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 		Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, "team_1", "usr_1")}, nil)
 	stmts.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
@@ -255,7 +255,7 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	)
 
 	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).
-		Complete(t.Context(), "proj_1", claimToken, "usr_1")
+		Complete(t.Context(), "proj_1", claimToken, "team_1", "usr_1")
 	require.NoError(t, err)
 	require.Equal(t, "team_1", got.TeamID)
 
@@ -312,7 +312,7 @@ func TestClaimService_Status(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 			},
-			wantErr: domain.ErrProjectPermissionDenied(),
+			wantErr: domain.ErrPermissionDenied(),
 		},
 		{
 			name:       "secret mismatch wins over expiry",
@@ -320,7 +320,7 @@ func TestClaimService_Status(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, past), nil)
 			},
-			wantErr: domain.ErrProjectPermissionDenied(),
+			wantErr: domain.ErrPermissionDenied(),
 		},
 		{
 			name:       "pending",
@@ -470,7 +470,7 @@ func TestClaimService_Complete(t *testing.T) {
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
-				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
+				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
@@ -551,77 +551,34 @@ func TestClaimService_Complete(t *testing.T) {
 			wantConflict: "team_1",
 		},
 		{
-			// No membership at all: the user is provisioned a team on the next
-			// sign-in (#527), so the refusal clears itself.
-			name: "no personal team",
+			// ADR 099 §2: the project would then be the team's admins', not
+			// theirs.
+			name: "a member who is not the team's admin is refused",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
-				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
-				s.EXPECT().GetPersonalTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
-			},
-			wantErr: domain.ErrClaimNoPersonalTeam(),
-		},
-		{
-			// Same not-found from the resolver, different cause: the team is
-			// there but deactivated, so no sign-in will fix it and the client
-			// must be told something else.
-			name: "personal team exists but is not active",
-			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
-				unclaimedProjectStmts(s)
-				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
-				s.EXPECT().GetPersonalTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").
-					Return(&domain.TeamMembership{
-						ProjectID: claimPlatformProjID,
-						TeamID:    "team_gone",
-						UserID:    "usr_1",
-						Status:    domain.MembershipStatusRemoved,
-					}, nil)
-			},
-			wantErr: domain.ErrPersonalTeamNotActive(string(domain.MembershipStatusRemoved)),
-		},
-		{
-			// The two reads take separate snapshots under read-committed, so a
-			// provisioning commit in between can show an active membership after
-			// the resolver has already refused. Reporting "not active: active"
-			// would be self-contradictory; the original verdict is the honest
-			// one and the next attempt succeeds.
-			name: "membership turned active between the two reads",
-			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
-				unclaimedProjectStmts(s)
-				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
-				s.EXPECT().GetPersonalTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").
-					Return(&domain.TeamMembership{
-						ProjectID: claimPlatformProjID,
-						TeamID:    "team_fresh",
-						UserID:    "usr_1",
-						Status:    domain.MembershipStatusActive,
-					}, nil)
-			},
-			wantErr: domain.ErrClaimNoPersonalTeam(),
-		},
-		{
-			// ADR 099 §2: a platform admin may have taken admin on their
-			// personal team from its owner; the project would then be its
-			// admins', not theirs.
-			name: "an owner who no longer admins their personal team is refused",
-			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
-				unclaimedProjectStmts(s)
-				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamRoleAssignment(claimPlatformProjID, teamID, "usr_1", domain.ProjectRoleViewer)}, nil)
 			},
-			wantErr: domain.ErrClaimNoPersonalTeam(),
+			wantErr: domain.ErrPermissionDenied(),
+		},
+		{
+			name: "a deactivated team is refused",
+			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
+				unclaimedProjectStmts(s)
+				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
+					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
+				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+			},
+			wantErr: domain.ErrPermissionDenied(),
 		},
 		{
 			name: "lost the same-challenge race",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
-				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
+				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(database.NewNoRowFoundError(nil))
@@ -636,7 +593,7 @@ func TestClaimService_Complete(t *testing.T) {
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
-				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
+				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
@@ -654,7 +611,7 @@ func TestClaimService_Complete(t *testing.T) {
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
-				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
+				s.EXPECT().GetTeam(gomock.Any(), gomock.Any()).Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
@@ -672,7 +629,7 @@ func TestClaimService_Complete(t *testing.T) {
 				tc.setupStmt(t, s)
 			})
 
-			got, err := svc.Complete(t.Context(), "proj_1", claimToken, "usr_1")
+			got, err := svc.Complete(t.Context(), "proj_1", claimToken, "team_1", "usr_1")
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)

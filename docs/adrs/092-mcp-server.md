@@ -667,8 +667,7 @@ takes an access token the platform project's issuer signed for a person
   the client to the project's current policy, since the deployment a code
   names is its sender's word until the code is redeemed. Without the policy
   a document from any host is admitted. The
-  platform project's policy is the server's `oauth.client_document_hosts`,
-  deployed with the platform's release at start: an operator who wants
+  platform project's policy is the server's `oauth.client_document_hosts`: an operator who wants
   Claude and ChatGPT and nobody else names `claude.ai` and `chatgpt.com`.
 - **The hosted cloud serves it.** `vercel.json` sends `/oauth/*`,
   `/.well-known/oauth-authorization-server/*` and

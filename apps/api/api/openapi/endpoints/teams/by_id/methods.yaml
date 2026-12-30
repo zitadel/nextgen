@@ -70,16 +70,15 @@ delete:
     a project is refused with `409 proj.last_owner`, which names those
     projects: make another member that team's admin first. On the deployment's
     platform project, a team that owns the lifecycle of an active account is
-    deactivated only by a platform admin (`403 team.permission_denied`, reason
+    deactivated only by a platform admin (`403 auth.permission_denied`, reason
     `platform_admins_only`). A team is also deactivated by its own
-    admins, and the roles held on it end with it. Nobody but a platform admin deactivates the
-    personal team sign-up gave a user (reason `personal_team`).
+    admins, and the roles held on it end with it.
 
     Deactivating a team ends the roles its members hold through it
     ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
     for a team of the deployment's platform project, the caller must hold, on
     every project the team holds a role assignment on, at least the role it gives, or
-    the call answers `403 team.permission_denied` with
+    the call answers `403 auth.permission_denied` with
     `details.details.reason` `target_holds_more`.
   tags:
     - Teams
@@ -129,11 +128,8 @@ patch:
   description: |
     Renames an active team.
 
-    Only active teams can be updated. A deactivated team answers `404`. The new
-    name must be unique within the project, and a taken name answers `409`:
-    choose another name. On the platform project, the team's admins rename it
-    too, and no team takes a name of the form the server gives a personal team
-    (`400 team.name_invalid`).
+    Only active teams can be updated. A deactivated team answers `404`. On the
+    platform project, the team's admins rename it too.
   tags:
     - Teams
   parameters:
@@ -169,9 +165,6 @@ patch:
     '404':
       $ref: errors/updateTeam-not-found.yaml
       description: Team not found or not active, or the project does not exist.
-    '409':
-      $ref: errors/updateTeam-conflict.yaml
-      description: A team with the same name already exists.
     '500':
       $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
