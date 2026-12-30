@@ -176,7 +176,9 @@ domains:
   # Env: NEXTGEN_DOMAINS_REQUIRE_DNS_PROOF.
   require_dns_proof: true
   # Serve a project's login on its verified hostnames, and nothing else there.
-  # The proxy in front terminates TLS for them and has to pass Host on.
+  # The proxy in front terminates TLS for them and has to pass Host on. The
+  # console and the API then answer only at public_base, console_origins, IP
+  # addresses, localhost and names without a dot; any other hostname is 404.
   # Env: NEXTGEN_DOMAINS_HOSTED_LOGIN.
   hosted_login: false
 

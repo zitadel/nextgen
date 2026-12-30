@@ -937,6 +937,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			return fmt.Errorf("domains.hosted_login: %w", err)
 		}
 		mux = hostedlogin.New(hostedlogin.Config{
+			Origins:        consoleHosts,
 			Serving:        projectDomainService.Serving,
 			SignedIn:       api.SignedIn(tokenService),
 			PublishableKey: projectPublishableKey(projectService, tokenService, keyService),

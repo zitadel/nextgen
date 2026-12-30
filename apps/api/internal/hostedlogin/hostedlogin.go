@@ -13,6 +13,9 @@ import (
 	"html/template"
 	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -54,6 +57,8 @@ var policy = securityheaders.Policy(
 
 // Config is what the hosted login needs of the server.
 type Config struct {
+	// Origins are the server's own, where it answers with all it serves.
+	Origins []string
 	// Serving looks up the verified domain a request's Host names, nil for
 	// none.
 	Serving func(ctx context.Context, host string) (*domain.ProjectDomain, error)
@@ -78,8 +83,10 @@ type handler struct {
 
 // New puts the hosted login in front of next, the server's own mux. A request
 // whose Host is a project's verified domain gets that project's login and the
-// calls the login makes, and nothing else the server serves. Any other request
-// goes to next as it came.
+// calls the login makes, and nothing else the server serves. A request to the
+// server's own address goes to next as it came. Any other hostname is one that
+// no project has proved, or no longer has: nothing answers there, or the
+// console and the API would, on a name that a customer points at this server.
 //
 // Only Host decides, never X-Forwarded-Host, which any caller can send: a
 // proxy in front of the server has to pass Host on.
@@ -113,28 +120,55 @@ func New(cfg Config, next http.Handler) http.Handler {
 	mux.Handle(api.IDPCallbackUpstreamPattern, next)
 	mux.Handle(securityheaders.ReportPath, next)
 
+	ownHosts := hostsOf(cfg.Origins)
 	hosted := securityheaders.Middleware(middleware.WithMuxRoute(mux, "/"))
+	unknown := securityheaders.Middleware(own(api.OgenNotFound(nil)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// A probe asks about the server, whatever name it reached it by, and
 		// has to answer while the database does not.
-		if api.IsProbePath(r.URL.Path) {
+		if api.IsProbePath(r.URL.Path) || isOwn(ownHosts, r.Host) {
 			next.ServeHTTP(w, r)
 			return
 		}
 		serving, err := cfg.Serving(r.Context(), r.Host)
 		if err != nil {
-			// Falling through would serve the console on a customer's hostname.
-			securityheaders.Middleware(cfg.Observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// It may be a customer's hostname.
+			securityheaders.Middleware(own(func(w http.ResponseWriter, r *http.Request) {
 				fail(w, r, err)
-			}))).ServeHTTP(w, r)
+			})).ServeHTTP(w, r)
 			return
 		}
 		if serving == nil {
-			next.ServeHTTP(w, r)
+			unknown.ServeHTTP(w, r)
 			return
 		}
 		hosted.ServeHTTP(w, arrivedOn(r, serving))
 	})
+}
+
+func hostsOf(origins []string) []string {
+	var hosts []string
+	for _, origin := range origins {
+		if u, err := url.Parse(origin); err == nil {
+			hosts = append(hosts, u.Hostname())
+		}
+	}
+	return hosts
+}
+
+// isOwn reports whether a request's Host is the server's: one of ownHosts, or
+// what no project can have, which is an address, a name without a dot (as
+// containers call each other) or one of the local machine.
+func isOwn(ownHosts []string, host string) bool {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if !strings.Contains(host, ".") || strings.HasSuffix(host, ".localhost") || slices.Contains(ownHosts, host) {
+		return true
+	}
+	_, err := netip.ParseAddr(strings.Trim(host, "[]"))
+	return err == nil
 }
 
 // arrivedOn is r as a request to serving's hostname and to nothing else. What

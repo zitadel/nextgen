@@ -125,8 +125,17 @@ The server resolves the project from the hostname, never from a parameter, and
 only from a verified domain. It reads the request's own `Host`. It does not
 read `X-Forwarded-Host`, which any caller can send, so a proxy in front of the
 server has to pass `Host` on. The issuer in the metadata comes from the same
-hostname, and `auth.acme.com:443` is the same address as `auth.acme.com`. When the lookup fails, the request fails: falling
-through would show the Console on a customer's hostname.
+hostname, and `auth.acme.com:443` is the same address as `auth.acme.com`.
+
+A customer points a hostname at the server before it is proved, and may leave
+it there after the domain or the project is gone. The Console and the API must
+not appear on it. The server therefore knows its own addresses, and answers
+`404` on every hostname that is neither one of them nor a verified domain. Its
+own are `server.public_base`, `server.console_origins`, and what no project
+can have: an IP address, `localhost` and a name without a dot. An internal
+name with a dot, such as `zitadel.default.svc.cluster.local`, goes into
+`server.console_origins`. The health checks answer under any name. When the
+lookup fails, the request fails.
 
 A verified hostname needs no entry in the project's origins. A sign-in opens
 there, and the hostname is an OAuth issuer, because the request arrived on it.
@@ -201,6 +210,11 @@ no token of one.
   Vercel, which issues the certificate.
 - **Self-hosted**, the proxy in front does it. It can ask the server whether a
   hostname is verified before it requests a certificate.
+
+In our cloud the server is one of several services behind Vercel's routes,
+which choose by path: `/` is the website's. Before the first customer domain,
+a rule in front of them has to send every hostname that is not ours to the
+server, which then decides as §5 says.
 
 The `CNAME` record a customer needs for our cloud joins `dns_records` with
 that service. The field is a list for this reason.

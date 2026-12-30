@@ -44,7 +44,7 @@ func TestHostedLogin(t *testing.T) {
 
 	added, err := domains.Add(t.Context(), project.ID, hostname)
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusForbidden, do(t, hosted, http.MethodPost, flows, login).StatusCode, "a pending hostname serves nothing")
+	assert.Equal(t, http.StatusNotFound, do(t, hosted, http.MethodPost, flows, login).StatusCode, "a pending hostname serves nothing")
 	_, err = domains.Verify(t.Context(), project.ID, added.ID)
 	require.NoError(t, err)
 
@@ -89,7 +89,7 @@ func TestHostedLogin(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, do(t, server, http.MethodPost, flows, login).StatusCode)
 
 	require.NoError(t, domains.Remove(t.Context(), project.ID, added.ID))
-	assert.Equal(t, http.StatusForbidden, do(t, hosted, http.MethodPost, flows, login).StatusCode, "a removed hostname serves nothing")
+	assert.Equal(t, http.StatusNotFound, do(t, hosted, http.MethodPost, flows, login).StatusCode, "a removed hostname serves nothing")
 }
 
 // The page at / is for somebody who is signed in. A browser whose session has
@@ -193,6 +193,7 @@ func newHostedLogin(t *testing.T) (http.Handler, service.ProjectDomainService) {
 	t.Helper()
 	domains := service.NewProjectDomainService(harness.EnsureServiceDB(t), service.ProjectDomainConfig{TrustUnproven: true})
 	return hostedlogin.New(hostedlogin.Config{
+		Origins:        []string{helpers.ConsoleOrigin},
 		Serving:        domains.Serving,
 		SignedIn:       internalapi.SignedIn(harness.EnsureTokenService(t)),
 		PublishableKey: func(_ context.Context, _ string) (string, error) { return "key", nil },

@@ -20,10 +20,12 @@ const (
 	script   = "customElements.define()"
 )
 
-// newTestHandler serves proj_1's login on hostname, in front of a server that
-// answers everything with 418 and the custom domain it was told of.
+// newTestHandler serves proj_1's login on hostname, in front of a server at
+// zitadel.example that answers everything with 418 and the custom domain it was
+// told of.
 func newTestHandler(keyErr error) http.Handler {
 	return New(Config{
+		Origins: []string{"https://zitadel.example", "http://console.zitadel.example:8080"},
 		Serving: func(_ context.Context, host string) (*domain.ProjectDomain, error) {
 			switch host {
 			case hostname, hostname + ":443", hostname + ":8443", "AUTH.example.com.:443":
@@ -89,16 +91,43 @@ func TestTheHostnameIsTheOnlyAddress(t *testing.T) {
 	}
 }
 
-// The server's other addresses keep all they serve, and a forwarded host,
-// which any caller sends, moves nobody to a project's hostname.
-func TestOtherHostsReachTheServer(t *testing.T) {
+// The server's own addresses keep all they serve, and a forwarded host, which
+// any caller sends, moves nobody to a project's hostname.
+func TestTheServersOwnHostsReachTheServer(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(nil)
+	forwarded := map[string]string{"X-Forwarded-Host": hostname}
 	for _, target := range []string{"/", "/login", "/hosted-login.js", "/ui/console/", "/api/v1/projects"} {
-		w := serve(h, http.MethodGet, "zitadel.example", target, map[string]string{"X-Forwarded-Host": hostname})
+		w := serve(h, http.MethodGet, "zitadel.example", target, forwarded)
 		assert.Equal(t, http.StatusTeapot, w.Code, target)
 		assert.Empty(t, w.Header().Get("X-Test-Hosted"), target)
 	}
+	for _, host := range []string{
+		"zitadel.example:443", "Zitadel.Example.", "console.zitadel.example",
+		// No project can have these.
+		"localhost:8080", "app.localhost:8080", "zitadel:8080", "10.0.0.7:8080", "127.0.0.1", "[::1]:8080", "[::ffff:10.0.0.7]", "",
+	} {
+		assert.Equal(t, http.StatusTeapot, serve(h, http.MethodGet, host, "/ui/console/", forwarded).Code, host)
+	}
+}
+
+// A customer points a hostname here before it is proved, and leaves it here
+// after its domain or project is gone.
+func TestAHostnameNoProjectHasServesNothing(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+	for _, target := range []string{
+		"/", "/login", "/hosted-login.js", "/ui/console/", "/console/runtime.json", "/mcp", "/csp-report",
+		"/api/v1/projects", "/api/v1/projects/proj_1/flows", "/oauth/proj_1/authorize", "/idp/google/callback",
+	} {
+		w := serve(h, http.MethodGet, "unproved.example.com", target, map[string]string{"X-Forwarded-Host": "zitadel.example"})
+		assert.Equal(t, http.StatusNotFound, w.Code, target)
+		assert.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"), target)
+	}
+	for _, host := range []string{"unproved.example.com:8080", "app.zitadel.example", "zitadel.example.com", "not_a_name.example.com"} {
+		assert.Equal(t, http.StatusNotFound, serve(h, http.MethodGet, host, "/ui/console/", nil).Code, host)
+	}
+	assert.Equal(t, http.StatusTeapot, serve(h, http.MethodGet, "unproved.example.com", "/livez", nil).Code, "a probe asks about the server")
 }
 
 func TestOnlyTheLoginAnswersOnTheHostname(t *testing.T) {
