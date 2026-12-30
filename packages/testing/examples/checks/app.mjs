@@ -319,7 +319,8 @@ async function answer(request, visitor) {
         return { status: 404, page: "<h1>Not found</h1>" };
       }
       // The provider's answer goes on to Zitadel with the cookie of the browser it came from.
-      const response = await fetch(`${ZITADEL_URL}/idp/${slug}/callback${search}`, {
+      const provider = `${ZITADEL_URL}/idp/${encodeURIComponent(slug)}`;
+      const response = await fetch(`${provider}/callback?${new URLSearchParams(search)}`, {
         redirect: "manual",
         headers: { origin, cookie: request.headers.cookie ?? "" },
       });
