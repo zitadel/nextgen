@@ -1,0 +1,10 @@
+# What production runs (deploy/cloud/release/README.md): each component
+# names a commit or a version. cloud-promote.yml writes the commits from a
+# green staging run; merging deploys (cloud-production.yml), reverting rolls
+# back.
+#
+# Empty until production exists: zitadel-cloud-production holds no services
+# yet, and cloud-production.yml stays off until the repository variable
+# CLOUD_PRODUCTION is "on".
+schema: 2
+components: {}

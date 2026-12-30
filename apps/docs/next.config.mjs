@@ -51,6 +51,18 @@ const enforcedPolicy = [
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  // A container image of the app (deploy/cloud/web): `next build` with
+  // NEXT_OUTPUT=standalone writes a server that needs no node_modules of the
+  // workspace beside it, traced from the repository's root.
+  ...(process.env.NEXT_OUTPUT === "standalone" && {
+    output: "standalone",
+    outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
+    // The build's commit, so a tab open across a deploy reloads instead of
+    // asking the new revision for chunks it lacks (version skew). Vercel sets
+    // its own. Turbo passes it through unhashed: a cache hit keeps the ID of
+    // the unchanged build it restores.
+    deploymentId: process.env.CLOUD_DEPLOYMENT_ID || undefined,
+  }),
   // Keeps `next dev` from writing Next's agent rules into AGENTS.md when an
   // AI coding agent runs it (apps/AGENTS.md).
   agentRules: false,
