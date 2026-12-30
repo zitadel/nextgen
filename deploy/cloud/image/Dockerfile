@@ -14,7 +14,7 @@
 FROM mirror.gcr.io/library/debian:12-slim
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates libicu72 libssl3 \
+  && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --system --gid 65532 nonroot \
   && useradd --system --uid 65532 --gid 65532 --home-dir /nonexistent --shell /usr/sbin/nologin nonroot
