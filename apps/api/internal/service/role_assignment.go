@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -350,7 +351,7 @@ func (s *RoleAssignmentService) locatorHome(roleAssignmentProjectID string) stri
 func (s *RoleAssignmentService) resolveLocator(ctx context.Context, stmts AllStatements, input CreateRoleAssignmentInput) (domain.AuthzPrincipalType, string, error) {
 	switch {
 	case input.UserID != "":
-		return s.resolveByID(ctx, stmts, domain.AuthzPrincipalTypeUser, input.UserID)
+		return s.resolveByID(ctx, stmts, input.ProjectID, domain.AuthzPrincipalTypeUser, input.UserID)
 	case input.Identifier != "":
 		id, err := s.resolveUserByIdentifier(ctx, stmts, s.locatorHome(input.ProjectID), input.Identifier)
 		if err != nil {
@@ -358,7 +359,7 @@ func (s *RoleAssignmentService) resolveLocator(ctx context.Context, stmts AllSta
 		}
 		return domain.AuthzPrincipalTypeUser, id, nil
 	case input.TeamID != "":
-		return s.resolveByID(ctx, stmts, domain.AuthzPrincipalTypeTeam, input.TeamID)
+		return s.resolveByID(ctx, stmts, input.ProjectID, domain.AuthzPrincipalTypeTeam, input.TeamID)
 	case input.TeamName != "":
 		id, err := s.resolveTeamByName(ctx, stmts, s.locatorHome(input.ProjectID), input.TeamName)
 		if err != nil {
@@ -370,10 +371,26 @@ func (s *RoleAssignmentService) resolveLocator(ctx context.Context, stmts AllSta
 	}
 }
 
-func (s *RoleAssignmentService) resolveByID(ctx context.Context, stmts AllStatements, principalType domain.AuthzPrincipalType, id string) (domain.AuthzPrincipalType, string, error) {
+func (s *RoleAssignmentService) resolveByID(ctx context.Context, stmts AllStatements, roleAssignmentProjectID string, principalType domain.AuthzPrincipalType, id string) (domain.AuthzPrincipalType, string, error) {
 	home, err := s.resolvePrincipalHome(ctx, stmts, principalType, id)
 	if err != nil {
 		return "", "", err
+	}
+	// A deleted project keeps its users and teams until its purge, and its
+	// delete revokes only the roles it finds. The lock refuses a principal of a
+	// deleted project, and makes a delete wait until the role is written. The
+	// platform project is never deleted, so its principals need no lock.
+	if s.platformProjectID == "" && home != roleAssignmentProjectID {
+		projectIDs := []string{home, roleAssignmentProjectID}
+		slices.Sort(projectIDs)
+		for _, projectID := range projectIDs {
+			if err := stmts.LockProject(ctx, projectID); err != nil {
+				if projectID == home && isNoRowFound(err) {
+					return "", "", domain.ErrRoleAssignmentPrincipalNotFound()
+				}
+				return "", "", err
+			}
+		}
 	}
 	if err := s.loadPrincipal(ctx, stmts, home, principalType, id); err != nil {
 		return "", "", err
