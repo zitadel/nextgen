@@ -11,7 +11,7 @@
 - [ ] **Admin vs. end-user permissions** — separation of instance/Zitadel-admin roles from end-user roles, tied to the same permissions work. *(owner: eng)*
 - [x] **Schema status & versions** — confirm with Vitor (Mon): backend currently has only a "latest" flag — no active/inactive status and no revisions object. Is active/inactive available? *(owner: Julia)* → Resolved by D10 and D25: a schema keeps its revisions, and the revision menu badges the newest `Latest` and any a user is still on `In use`.
 - [x] **Projects in navigation** — main nav (key-resource consistency) vs. top context dropdown only. Depends on whether the API can list multiple projects (no API design yet); may be skipped for MVP since there's only one project. *(owner: Julia / eng)* → Resolved by D27: the account sidebar, with the top context dropdown and the logo.
-- [x] **"Team" naming** — overloaded (customer-portal team vs. organization/tenant); consider "organization" or "tenant" instead. Note: a Teams API is already built. *(owner: team)* → Resolved by D49 (tenant for the organization), which is not carried out: the console and the API still say "team".
+- [x] **"Team" naming** — overloaded (customer-portal team vs. organization/tenant); consider "organization" or "tenant" instead. Note: a Teams API is already built. *(owner: team)* → Resolved by D93: it stays "team", and its team type says what it is. D49 (tenant for the organization) was never carried out.
 - [ ] **Project name scheme** — nature words (e.g. "River") vs. random words for generated project names. *(owner: Julia)*
 - [x] **Environment lifecycle & default set** — `dev`, `staging`, and `prod` are currently seeded as a temporary implementation detail, not a required deployment pipeline. Define whether projects can start with one or multiple environments, custom names, and how create / rename / retire works. See #528 / #965. *(owner: product / eng)* → Resolved by [ADR 068](../adrs/068-project-is-the-data-boundary.md): the server has no environment entity and no seeded set, and data that must stay apart is a second project.
 - [x] **When are environment-specific IDP credentials captured?** — the connection is environment-independent and credential values belong to the target environment, but it is still open whether the CLI asks for them during provider setup, after selecting an environment, or only when a deploy finds required values missing. This must also work when production credentials do not exist yet during initial setup. *(owner: CLI / eng / design)* → Resolved by ADR 068 and [ADR 069](../adrs/069-variables-per-kind-frozen-per-deployment.md): the connection names its secret as a project variable (`${{ NAME }}`), and a deploy is refused while that variable has no value.
@@ -43,6 +43,33 @@
 ## Decisions
 
 Numbers are ids, not dates: D49 to D92 record the design reviews of August and September 2026 and were numbered after D48. Read a decision's date for when it was made, and cite it by its id.
+
+### D96 · An application may hold only APIs — 2026-12-30 · [needs the author of #1283 to agree]
+Somebody who has only an MCP server or a REST API should not have to create a client that never asks for a token. Such an application holds one or more APIs and no client, and an API can list clients of the developer's other applications that may ask for its tokens. Setup and the console show APIs next to clients. Amends [ADR 082](../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-30-an-application-may-hold-only-apis).
+
+→ Who may call an API is part of a follow-up specification of [#1283](https://github.com/zitadel/nextgen/issues/1283). Before it is built, coding agents that know neither shape try both, an API inside its application and an API as a resource of its own, and protect an MCP server with each.
+
+### D95 · Team names may repeat, and team fields go into tokens early — 2026-12-30 · [needs the author of #1170 to agree]
+A team's name is unique in its project today ([ADR 046 §4](../adrs/046-claim-lifecycle-v2.md#4-the-personal-team-is-created-at-registration-not-at-claim)), and the spec for team types keeps it that way for the default type. But two customers may both be called Acme, and a refusal tells the second one that the first exists. So the name is only shown, and a type that needs a unique key declares one with `x-identifier`, such as a customer number. [ADR 084 §8](../adrs/084-hosted-cloud-business-systems.md#8-what-the-server-needs-all-of-it-generic) plans the same, and says how a person's own team is still created only once.
+
+The spec leaves a team's fields in tokens for the future. They come right after the first version of team types, because a customer's application finds the account by its own number, not by our team ID.
+
+→ The spec's author agrees first, then the spec ([#1170](https://github.com/zitadel/nextgen/issues/1170)) and ADR 046 change.
+
+### D94 · `type` names the kind, `schema` one revision — 2026-12-30
+For users and teams alike, `type` picks the kind by its name (`employee`, `customer`), and an optional `schema` pins one exact revision. Inside the schema file the key stays `objectType`, because `type` is a keyword of JSON Schema. Today a user's kind is called `object_type`, `schema_object_type`, `user_schema` or `schema`, depending on the operation. D8 stands: the document is a user schema or a team schema.
+
+→ Users: with [#4247](https://github.com/zitadel/nextgen/pull/4247), which changes the same calls. Teams: from their first version.
+
+### D93 · Words for team types, destinations and applications — 2026-12-30
+- **Team** stays the word for a group of users in a project. Its **team type** says what it is: a customer, a workspace, a department. "Tenant" (D49, D50, D52) and "organization" each fit only one type.
+- A project sends its events to **destinations**, and a webhook is a type of destination. A call whose answer Zitadel waits for is a **hook**, such as the claims hook. They have two words because they fail in two ways: a destination that was down gets its events later, a hook that is down can stop a token.
+- An **application** is the whole product. A **client** is the part that asks for tokens, an **API** the part that checks them. A service account is an application whose client acts as itself, and one client may do that and sign people in too.
+- "Integration" names none of these, because it fits all of them.
+
+Definitions, and rules for the next name: [glossary §12](glossary.md#12-naming-rules).
+
+→ The reserved permissions change with this decision, from `webhook.*` to `destination.*`. Everything else takes the words when it is built. *Sink* stays the operator's word for the export of a whole deployment ([ADR 049](../adrs/049-events-api-retention-export.md#amendment-2026-12-30-a-projects-own-export-is-a-destination)).
 
 ### D92 · Enterprise SSO configuration must reach the customer's customer — 2026-09-09
 B2B / Enterprise SSO has a different configuration boundary from social login. The ZITADEL operator can configure or enable the capability, but a downstream customer's admin must be able to configure their own SAML/OIDC connection without using the ZITADEL CLI.
@@ -207,7 +234,7 @@ Amended (ADR 055): the login atoms read the shared shadcn role tokens (`--zl-for
 ### D53 · Schema nested attributes show the whole schema — 2026-08-05
 Clicking a nested attribute (e.g. `address`) does not drill into a partial view or scroll to just that attribute — always display the full schema, because a schema is applied as a whole. Refines D14. Schemas stay view-only / apply-locally (D0b).
 
-### D52 · Tenant list & detail (renamed from teams) — 2026-08-05 · [not carried out: the console and the API still say "team"]
+### D52 · Tenant list & detail (renamed from teams) — 2026-08-05 · [the word "tenant" superseded by D93, never carried out]
 Tenants reuse the user-list pattern: name, status, creation date; searchable; toggle by active/inactive status; "add tenant" opens the right-side drawer (D15) and lands back on the list with a success toast. The three-dot context menu is minimal for now — "view resource" only (delete, turnkey, and other sub-actions come later, consistently everywhere). Tenant detail: tenant name (editable), tenant ID (renamed from "team ID"), primary domain, creation date. Generate an identicon-style icon for tenants (à la GitHub / Vercel) rather than picking a fixed org glyph.
 
 Amended: built as Teams, without the rename: the list's name, status and created columns, Active and Inactive tabs, Add team in a drawer that leaves you on the list with a success toast, and a row menu holding View team only; the detail's editable name, Team ID and created date. Not built: search, the primary domain (it needs a domain model first) and the identicon (rows and the detail carry the Teams glyph).
@@ -215,10 +242,10 @@ Amended: built as Teams, without the rename: the list's name, status and created
 ### D51 · Projects: drop "owning team"; claiming ≠ new tenant — 2026-08-05 · [amended by D21]
 Confirms D11's "no owning-team label": ownership is implicit (single context, one visible team), so the field is removed and not editable. Keep the (now lighter) info box — more fields will come later. Project detail keeps project ID, issuer URL, created date, and an editable project name. Claiming another project via onboarding adds that project to your account/team; it does **not** create a new tenant — a tenant belongs to a project. MVP: multiple tenants are possible, but only one project.
 
-### D50 · Term / data model: project = instance, tenant = organization, team = account — 2026-08-05 · [not carried out: the console and the API still say "team"]
+### D50 · Term / data model: project = instance, tenant = organization, team = account — 2026-08-05 · [superseded by D93, never carried out]
 Same backend JSON model as today — only the words change. Hierarchy: a project (the instance, e.g. "River") contains one or more tenants (organizations, e.g. "Acme"); the account "team" (the Zitadel cloud account, shown bottom-left, holding account users / billing) sits above. "Multi-tenancy" = a project is multi-tenant-capable; tenants live within a project. → The team wants a glossary (term → real mechanic) and an ER / data-model diagram generated from the DB once it's settled (see open questions).
 
-### D49 · Naming: "tenant" for the organization; "team" reserved for the account side — 2026-08-05 · [not carried out: the console and the API still say "team"]
+### D49 · Naming: "tenant" for the organization; "team" reserved for the account side — 2026-08-05 · [superseded by D93, never carried out]
 Resolves the parked "Team" naming question. The organization concept (the multi-tenant org living inside a project) is now called **tenant** everywhere in the UI — "organization" was the alternative, but "tenant" matches how we sell it (multi-tenancy) and how customers already think. "Team" stays reserved for the account / cloud-account side (account users: owner, admin, billing), shown bottom-left. Renaming teams → tenants in the UI does not touch the underlying model, only the labels (tenant ID, add tenant, etc.). Going with it now per the "if you're opinionated, ship it and we can change it later" guidance; will still surface it as a Slack mention/poll, but proceeding so MVP work isn't blocked. → Design updates the UI and this MD; flag if a root problem surfaces.
 
 ### D48 · Users table exposes Columns and uses schema-resolved identity — 2026-11-23 · [standing]
@@ -450,7 +477,7 @@ Users/teams/projects are resources; schemas are configuration, not resources —
 
 ---
 
-<!-- New decision: copy this and give it the next free id, D93 (then bump this note).
+<!-- New decision: copy this and give it the next free id, D97 (then bump this note).
 
 ### D<next> · <decision> — YYYY-MM-DD
 <one line on why>
