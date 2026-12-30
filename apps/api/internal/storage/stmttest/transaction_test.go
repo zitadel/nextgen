@@ -24,7 +24,10 @@ func TestTransaction_RollsBackWhenCallbackPanics(t *testing.T) {
 
 		require.PanicsWithValue(t, "callback panicked", func() {
 			_ = d.pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-				require.NoError(t, tx.Statements().CreateProject(ctx, newTestProject(projectID)))
+				// require would exit the goroutine here, which commits the transaction.
+				if err := tx.Statements().CreateProject(ctx, newTestProject(projectID)); !assert.NoError(t, err) {
+					return err
+				}
 				panic("callback panicked")
 			})
 		})
