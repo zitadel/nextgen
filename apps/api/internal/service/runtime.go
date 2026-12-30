@@ -34,7 +34,8 @@ func (res *RuntimeResolution) logAttrs() []any {
 	attrs := []any{
 		slog.String("matched_origin", res.Origin),
 		slog.String("target", res.Target),
-		slog.String("source", res.Source),
+		// Not "source": that is the code location of the line.
+		slog.String("resolved_by", res.Source),
 	}
 	if res.Deployment != nil {
 		attrs = append(attrs,
@@ -296,8 +297,9 @@ func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, ori
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the preview")
 	}
 	if row.Expired(r.now()) {
-		return nil, domain.ErrProjectPreviewNotLive(map[string]string{"origin": normalized}).
-			WithMessage("no live preview for " + normalized + "; run zitadel preview on this branch")
+		expiredAt := row.ExpiresAt.UTC().Format(time.RFC3339)
+		return nil, domain.ErrProjectPreviewNotLive(map[string]string{"origin": normalized, "expired_at": expiredAt}).
+			WithMessage("the preview for " + normalized + " expired at " + expiredAt + "; run zitadel preview on this branch to publish it again")
 	}
 	return &matchedOrigin{origin: normalized, pattern: entry.Pattern}, nil
 }
