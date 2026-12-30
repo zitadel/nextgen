@@ -10,8 +10,9 @@ one global load balancer, and one database.
 - **Routes.** On the environment's own hostname the load balancer's URL map
   routes as `vercel.json` does. Every other hostname is a
   [project's](#projects-hostnames) and goes to the server. Cloud CDN caches
-  what the services mark cacheable; Cloud Armor throttles each address. The
-  services take traffic from the load balancer only.
+  what the services mark cacheable; Cloud Armor limits each address as
+  [Vercel's firewall](../../../docs/runbooks/cloud.md#4-firewall-rules) does.
+  The services take traffic from the load balancer only.
 - **`routes.json`** is generated from `vercel.json` by the router's `urlmap`
   command. A test fails when the two drift; in `apps/api`,
   `go test ./cmd/cloud-router -update` writes it again.

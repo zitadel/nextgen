@@ -230,16 +230,66 @@ resource "google_compute_global_forwarding_rule" "http" {
   target                = google_compute_target_http_proxy.http.id
 }
 
-# Abuse protection only (counts are approximate and per region): an address
-# that sends more than 3,000 requests a minute, as many as on Vercel
-# (docs/runbooks/cloud.md, "Firewall rules"), gets 429 until it slows down.
-# One address can be a whole office, or an app's server that sends all of
-# its visitors' sign-ins. Per-project limits belong in the server.
+# Abuse protection only: what one address may send in a minute, as on Vercel
+# (docs/runbooks/cloud.md, "Firewall rules"). More gets 429 until it slows
+# down. Counts are approximate, per region and per service. Per-project
+# limits belong in the server.
+locals {
+  # Ahead of the limit on everything: the first rule that matches a request
+  # counts it.
+  limits = [
+    {
+      # createProject and getProjectClaimWindow take no credential.
+      name  = "credential-free operations"
+      count = 30
+      match = join(" || ", [
+        "(request.method == 'POST' && request.path.urlDecode().matches(r'^(/api/v1)?/projects$'))",
+        "request.path.urlDecode().matches(r'^(/api/v1)?/projects/[^/]+/claim/window$')",
+      ])
+    },
+    {
+      name  = "account provisioning"
+      count = 20
+      match = "request.method == 'POST' && request.path.urlDecode().matches(r'^/cloud/api/account/ensure$')"
+    },
+    {
+      name  = "telemetry proxy"
+      count = 300
+      match = "request.path.urlDecode().startsWith('/telemetry/mixpanel/')"
+    },
+  ]
+}
+
 resource "google_compute_security_policy" "lb" {
   project = local.project
   name    = var.env
   type    = "CLOUD_ARMOR"
 
+  dynamic "rule" {
+    for_each = local.limits
+    content {
+      priority    = (rule.key + 1) * 100
+      action      = "throttle"
+      description = "${rule.value.name}: ${rule.value.count} requests a minute per address"
+      match {
+        expr {
+          expression = rule.value.match
+        }
+      }
+      rate_limit_options {
+        conform_action = "allow"
+        exceed_action  = "deny(429)"
+        enforce_on_key = "IP"
+        rate_limit_threshold {
+          count        = rule.value.count
+          interval_sec = 60
+        }
+      }
+    }
+  }
+
+  # One address can be a whole office, or an app's server that sends all of
+  # its visitors' sign-ins.
   rule {
     priority = 1000
     action   = "throttle"
@@ -258,7 +308,7 @@ resource "google_compute_security_policy" "lb" {
         interval_sec = 60
       }
     }
-    description = "Throttle any one IP above 3000 requests a minute"
+    description = "everything else: 3000 requests a minute per address"
   }
 
   rule {
