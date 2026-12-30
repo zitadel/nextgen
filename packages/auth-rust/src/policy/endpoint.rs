@@ -1367,7 +1367,7 @@ impl ZitadelMcpEndpoint {
         response
     }
 
-    fn entry(&self, message: &Message, server: &Backend) -> std::result::Result<Found, RuleError> {
+    fn entry(message: &Message, server: &Backend) -> std::result::Result<Found, RuleError> {
         let bad = RuleError::Malformed;
         let none = Found {
             rules: Vec::new(),
@@ -1524,7 +1524,7 @@ impl ZitadelMcpEndpoint {
         let everyone =
             |rule: &ZitadelPolicy| rule.visible_to_everyone.unwrap_or(self.inner.visible);
         // The table of resources cannot say "no rule", so an empty rule there means that.
-        let found = self.entry(&entry, server).map(|mut found| {
+        let found = Self::entry(&entry, server).map(|mut found| {
             if method == "resources/read" {
                 found.rules.retain(|r| *r != ZitadelPolicy::new());
             }
@@ -1693,7 +1693,7 @@ impl ZitadelMcpEndpoint {
         }
         for target in targets {
             // The list filter shares `entry`, and shows an entry that cannot be proven.
-            let found = self.entry(&target, server).and_then(|found| {
+            let found = Self::entry(&target, server).and_then(|found| {
                 for rule in &found.rules {
                     self.provable(rule).map_err(RuleError::Malformed)?;
                 }

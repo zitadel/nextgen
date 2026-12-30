@@ -598,8 +598,8 @@ final class FilterTest extends McpTestCase
     public static function thePolicyFiltersListsCases(): iterable
     {
         yield 'a list as a stream' => [static fn(self $t) => $t->filtersAListThatComesAsAStream()];
-        yield 'tools' => [static fn(self $t) => $t->listsWhatThePolicyAllows('tools/list', 'tools', 'name', ['admin', 'plain', 'public', 'roled'])];
-        yield 'resources' => [static fn(self $t) => $t->listsWhatThePolicyAllows('resources/list', 'resources', 'uri', ['doc://admin', 'doc://plain', 'doc://public', 'doc://roled'])];
+        yield 'tools' => [static fn(self $t) => $t->listsWhatThePolicyAllows('tools/list', 'tools', 'name', ['admin', 'open', 'plain', 'public', 'roled'])];
+        yield 'resources' => [static fn(self $t) => $t->listsWhatThePolicyAllows('resources/list', 'resources', 'uri', ['doc://admin', 'doc://open', 'doc://plain', 'doc://public', 'doc://roled'])];
         yield 'templates' => [static fn(self $t) => $t->listsTheTemplates()];
     }
 
@@ -930,14 +930,14 @@ final class FilterTest extends McpTestCase
         $user = ['client_id' => 'app', 'sid' => 's'];
         $role = [...$user, 'urn:zitadel:iam:user:resourceowner:id' => 'o', 'urn:zitadel:iam:org:project:roles' => ['admin' => ['o' => 'o']]];
         // A scope can be asked for at the call, so the entry stays in the list.
-        yield 'tools' => ['tools/list', 'tools', 'name', $user, ['plain', 'public', 'admin']];
-        yield 'tools with the role' => ['tools/list', 'tools', 'name', $role, ['plain', 'public', 'admin', 'roled']];
-        yield 'tools with the role and no team' => ['tools/list', 'tools', 'name', array_diff_key($role, ['urn:zitadel:iam:user:resourceowner:id' => 0]), ['plain', 'public', 'admin']];
+        yield 'tools' => ['tools/list', 'tools', 'name', $user, ['plain', 'open', 'public', 'admin']];
+        yield 'tools with the role' => ['tools/list', 'tools', 'name', $role, ['plain', 'open', 'public', 'admin', 'roled']];
+        yield 'tools with the role and no team' => ['tools/list', 'tools', 'name', array_diff_key($role, ['urn:zitadel:iam:user:resourceowner:id' => 0]), ['plain', 'open', 'public', 'admin']];
         // An entry without a rule is shown before the login.
-        yield 'tools without a token' => ['tools/list', 'tools', 'name', null, ['plain', 'public']];
-        yield 'resources without a token' => ['resources/list', 'resources', 'uri', null, ['doc://plain', 'doc://public']];
-        yield 'prompts' => ['prompts/list', 'prompts', 'name', $user, ['plain', 'public', 'admin']];
-        yield 'resources' => ['resources/list', 'resources', 'uri', $user, ['doc://plain', 'doc://public', 'doc://admin']];
+        yield 'tools without a token' => ['tools/list', 'tools', 'name', null, ['plain', 'open', 'public']];
+        yield 'resources without a token' => ['resources/list', 'resources', 'uri', null, ['doc://plain', 'doc://open', 'doc://public']];
+        yield 'prompts' => ['prompts/list', 'prompts', 'name', $user, ['plain', 'open', 'public', 'admin']];
+        yield 'resources' => ['resources/list', 'resources', 'uri', $user, ['doc://plain', 'doc://open', 'doc://public', 'doc://admin']];
         yield 'templates' => ['resources/templates/list', 'resourceTemplates', 'uriTemplate', $user, ['db://{id}']];
     }
 
