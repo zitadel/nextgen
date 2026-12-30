@@ -1,5 +1,7 @@
 ---
-"@zitadel/server": patch
+"@zitadel/server": minor
 ---
 
-The server's log lines keep all their fields at the top level. Fields of service log lines were nested under `svc`, and those of `migrate` under `runtime`, so an error logged there was not reported to Google Cloud Error Reporting. A log query on `svc.service_name` now reads `service_name`, and the `source` of a "runtime resolved" line is now `resolved_by`.
+The server's log lines keep all their fields at the top level, so Google Cloud Error Reporting now also finds the errors logged by services and by `migrate`.
+
+**Breaking:** Update saved log queries, alerts and dashboards. Fields that were nested under `svc` or `runtime` are now at the top level: `svc.service_name` is `service_name`, and `svc.error` is `error`. The `source` of a "runtime resolved" line is now `resolved_by`.
