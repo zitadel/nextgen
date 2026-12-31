@@ -95,6 +95,13 @@ They are not a load test.
 - An AuthZEN question is about a `user`, a `client` or an `identity`. The last
   one can be either: an ID that starts with `user_` is a person's, so no
   client ID may start with it.
+- What only the app knows goes along with the question as a property of the
+  thing, such as `"properties": { "owner": "user_maya" }` on a list. When the
+  permissions file has a relation of that name on the type, and a person can be
+  given it directly, the property counts as that fact for this one question.
+  Nothing is stored, and a fact about a team is refused (§4). OpenFGA's own
+  AuthZEN endpoint, which is experimental, reads properties only as values for
+  conditions.
 - The browser calls neither API ([ADR 036](036-api-credential-planes.md)).
   Whoever may ask can find out every role and share of the project, one
   question at a time, so a third-party client may not ask.
@@ -282,6 +289,8 @@ type list
 - An agent that the project itself declares is one of its own clients, so its
   token carries both. There, too, a check of a role needs a scope beside it, or
   the agent may do all that the person may.
+- A token that a client gets by token exchange, once that exists (ADR 082 §11),
+  carries neither.
 - **Only the server sets them.** Claim rules, the claims hook and a user
   property's `x-claim` cannot, also in a project without teams (ADR 082 §6).
 - **An app that signs people in with our SDKs holds no access token.** It has a
@@ -316,9 +325,14 @@ front of the test program, and a tool that does both answered right. A library
 that guards tools therefore has to insist on a scope wherever a tool asks about
 the person.
 
-The token names no team either. A tool that works on a whole team, such as
-"create a list", takes the team as an argument and asks about it in the same
-way.
+The token names no team either, and the question is only yes or no:
+
+- A tool that works on a whole team, such as "create a list", takes the team as
+  an argument and puts it into its question. The app's server can read the
+  person's teams (`listUserTeams`) and offer them.
+- A tool that lists things gets them over OpenFGA's API.
+- A token that a client got for itself names no person, so the tool asks about
+  the client. The file that a project starts with gives a client nothing.
 
 ### 7. What stays on ADR 032's engine
 
@@ -420,8 +434,9 @@ list of 500 things then took 3,513 statements instead of 15.
 ### The team and the roles in every client's token
 
 A tool would need no request. But an API that looks at `roles` and never at the
-scope would let every agent do what the person can, and the test with #4298 did
-exactly that. Without the claims the same API refuses the agent.
+scope would then let Claude do all that the person may. With the claims in the
+token, the library of #4298 did so on 2026-12-30. Without them the same API
+refuses Claude.
 
 ## Open questions
 

@@ -555,9 +555,8 @@ What an API does with such a token is its own. The management API resolves
 and records it as
 [ADR 033 §3](033-internal-permission-management.md#3-delegation) and
 [§5](033-internal-permission-management.md#5-audit-trail-and-grant-provenance)
-say. A customer's API reads it from the token, which holds no permission
-claims: only the project's own clients get those, for the person who signed in
-to them (Amended 2026-12-31, Proposed,
+say. A customer's API reads it from the token. A third-party client's token
+holds no permission claims (Amended 2026-12-31, Proposed,
 [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 ### 8. Consent
