@@ -25,8 +25,10 @@ const appWith = (mistake = "") => ({
 
 // The checks of checks.test.ts, walked through an app's own pages in a
 // browser. Run via `turbo run test:integration --filter=@zitadel/testing`,
-// which installs Chromium.
-describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real instance)", () => {
+// which installs Chromium. The tests go side by side: each has a project and an
+// app of its own, and spends most of its time waiting for a page to settle, so
+// one after another they were the last thing CI waited for.
+describe.skipIf(!serverBinary)("checks of an app's own login (real)", { concurrent: true }, () => {
   let server: Awaited<ReturnType<typeof bootLocalServer>>;
   const folders: { remove(): Promise<void> }[] = [];
 

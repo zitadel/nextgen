@@ -2,7 +2,7 @@ import { tmpdir } from "node:os";
 
 import { describe, expect } from "vitest";
 
-import { defaultClaimsDir, TcpPorts } from "@/lib/server/local/internal/probes";
+import { defaultClaimsDir, systemPort, TcpPorts } from "@/lib/server/local/internal/probes";
 import { it } from "@tests/unit/lib/server/local/occupied-port";
 
 describe("defaultClaimsDir", () => {
@@ -20,6 +20,12 @@ describe("defaultClaimsDir", () => {
     expect(defaultClaimsDir().endsWith(uid === undefined ? "zitadel-local-ports" : `-${uid}`)).toBe(
       true,
     );
+  });
+});
+
+describe("systemPort", () => {
+  it("names a port that is free", async ({ dir }) => {
+    await expect(new TcpPorts(dir).isFree(await systemPort())).resolves.toBe(true);
   });
 });
 

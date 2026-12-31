@@ -879,6 +879,20 @@ describe("LocalRuntime launch", () => {
     await expect(launching).rejects.toMatchObject({ detail: "no daemon" });
   });
 
+  it("keeps a sealed server off the ports other programs are likely to want", async ({
+    dir,
+    daemon,
+  }) => {
+    vi.stubEnv("ZITADEL_SERVER_BINARY", await aFakeServerBinary("plain"));
+
+    const { runtime } = await at(dir).launch({ shell: {}, sealed: true });
+
+    daemon.adopt(runtime.backend === "binary" ? runtime.pid : 0);
+    // Where an ordinary start looks: the first free port from the default one.
+    const looked = Array.from({ length: 100 }, (_, index) => 8080 + index);
+    expect(looked).not.toContain(runtime.port);
+  });
+
   it("refuses a Docker start when the daemon answers with a failure", async ({ dir }) => {
     const docker = aDockerEngine({
       available: async () => ({ status: 1, stdout: "", stderr: "daemon is down" }),

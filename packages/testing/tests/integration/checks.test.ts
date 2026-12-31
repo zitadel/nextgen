@@ -14,7 +14,8 @@ const serverBinary = process.env.ZITADEL_SERVER_BINARY;
 
 // Run via `turbo run test:integration --filter=@zitadel/testing`: the task
 // builds the server binary and the CLI, and injects ZITADEL_SERVER_BINARY.
-describe.skipIf(!serverBinary)("login outcome checks (real instance)", () => {
+// The tests go side by side: each run has a project of its own on the server.
+describe.skipIf(!serverBinary)("login outcome checks (real instance)", { concurrent: true }, () => {
   let server: Awaited<ReturnType<typeof bootLocalServer>>;
 
   beforeAll(async () => {
@@ -25,7 +26,7 @@ describe.skipIf(!serverBinary)("login outcome checks (real instance)", () => {
     await server?.stop();
   });
 
-  it.concurrent.each(all)("$id: $change", async (scenario) => {
+  it.each(all)("$id: $change", async (scenario) => {
     const { report, listed } = await run(scenario, server.baseUrl);
     expect(report.login).toBe("calls");
     expectListedAsRun(listed, report);
