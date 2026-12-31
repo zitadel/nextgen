@@ -461,6 +461,7 @@ func (s *userService) ListUsers(ctx context.Context, input ListUsersInput) (_ *L
 
 	filters := make([]database.Filter[domain.UserField], 0, len(columnFilters)+1)
 	filters = append(filters, database.Equal(database.Col(domain.UserFieldProjectID), input.ProjectID))
+	matchesNobody := false
 	for _, f := range columnFilters {
 		if f.Field == userFieldIdentifier {
 			// The storage option holds one search and ADR 031 ANDs filters,
@@ -474,6 +475,38 @@ func (s *userService) ListUsers(ctx context.Context, input ListUsersInput) (_ *L
 				return nil, err
 			}
 			continue
+		}
+		// The storage binding of the object type reads it per user row. For
+		// equals, the type's revision URLs replace it, so the database can seek
+		// the index on schema_url; a revision published after this read can
+		// miss its users for one page. "" stays on the binding: it also selects
+		// users without a schema row.
+		if f.Field == userFieldSchemaObjectType && f.Value != "" &&
+			(f.Operation == filterOpEquals || f.Operation == filterOpNotEquals) {
+			objectType, err := stringFilterValue(f)
+			if err != nil {
+				return nil, err
+			}
+			urls, err := userSchemaURLsOfObjectType(ctx, s.v2Pool.Statements(), input.ProjectID, objectType)
+			if err != nil {
+				return nil, err
+			}
+			onObjectType := database.Or(equalIDFilters(domain.UserFieldSchemaURL, urls)...)
+			if f.Operation == filterOpEquals {
+				// An empty Or compiles to no SQL, which would match everyone.
+				if len(urls) == 0 {
+					matchesNobody = true
+				} else {
+					filters = append(filters, onObjectType)
+				}
+				continue
+			}
+			// For not_equals the URLs only spare most excluded users the per-row
+			// read. The binding is still added below: it excludes the users of
+			// a revision published after this read.
+			if len(urls) > 0 {
+				filters = append(filters, database.Not[domain.UserField](onObjectType))
+			}
 		}
 		filter, err := userFilter(f, s.builtinBases)
 		if err != nil {
@@ -499,13 +532,22 @@ func (s *userService) ListUsers(ctx context.Context, input ListUsersInput) (_ *L
 		orderBy = v2user.SearchOrder()
 	}
 
+	page := database.Page[domain.UserField]{
+		Limit:   uint32(normalizeLimit(input.Limit)),
+		Cursor:  []byte(input.PageToken),
+		OrderBy: orderBy,
+	}
+	if matchesNobody {
+		// The read would have refused a bad page token.
+		if _, err := v2user.ApplyCursor(v2user.NewSchema(v2user.SchemaSQL{}), database.And(filters...), page); err != nil {
+			return nil, mapListError(err, "failed to read the page token")
+		}
+		return &ListUsersOutput{}, nil
+	}
+
 	result, err := s.v2Pool.Statements().ListUsers(ctx, &database.ListOptions[domain.UserField]{
-		Filter: database.And(filters...),
-		Pagination: database.Page[domain.UserField]{
-			Limit:   uint32(normalizeLimit(input.Limit)),
-			Cursor:  []byte(input.PageToken),
-			OrderBy: orderBy,
-		},
+		Filter:     database.And(filters...),
+		Pagination: page,
 	}, queryOpts)
 	if err != nil {
 		return nil, mapListError(err, "failed to list users from database")

@@ -204,6 +204,76 @@ func TestQueryUsersByIdentifier(t *testing.T) {
 	}
 }
 
+// The object type filter end to end: users on every revision of a type, on
+// every other type, and on a type the project does not have.
+func TestQueryUsersBySchemaObjectType(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true, nil)
+	require.NoError(t, err)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+
+	users := harness.EnsureUserService(t)
+	revision := func(objectType, title string) (schemaID, user string) {
+		schemaID = harness.CreateUserSchema(t, project, fmt.Sprintf(`{
+			"title": %q,
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"objectType": %q,
+			"metaSchema": "%s/user-schema.json",
+			"kind": "user-schema",
+			"type": "object",
+			"x-identifier": "email",
+			"x-auth-methods": {"password": {"enabled": true}},
+			"properties": {"email": {"type": "string", "format": "email", "x-unique": "project"}}
+		}`, title, objectType, helpers.BuiltinSchemaBaseURL))
+		created, err := users.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  project.ID,
+			SchemaURL:  schemaID,
+			Attributes: map[string]any{"email": title + "@example.com"},
+		})
+		require.NoError(t, err)
+		return schemaID, created.ID
+	}
+	_, consumerV1 := revision("consumer", "consumer-v1")
+	newest, consumerV2 := revision("consumer", "consumer-v2")
+	_, business := revision("business", "business-v1")
+
+	filter := func(field api.UserFilterField, operation api.FilterOperation, value string) api.QueryUsersRequestFilterItem {
+		return api.QueryUsersRequestFilterItem{
+			Field: field, Operation: operation, Value: api.NewOptFilterValue(api.NewStringFilterValue(value)),
+		}
+	}
+	objectType := api.UserFilterFieldSchemaObjectType
+	for _, tc := range []struct {
+		name    string
+		filters []api.QueryUsersRequestFilterItem
+		want    []string
+	}{
+		{"every revision of a type", []api.QueryUsersRequestFilterItem{filter(objectType, api.FilterOperationEquals, "consumer")}, []string{consumerV1, consumerV2}},
+		{"left to migrate", []api.QueryUsersRequestFilterItem{
+			filter(objectType, api.FilterOperationEquals, "consumer"),
+			filter(api.UserFilterFieldSchema, api.FilterOperationNotEquals, newest),
+		}, []string{consumerV1}},
+		{"every other type", []api.QueryUsersRequestFilterItem{filter(objectType, api.FilterOperationNotEquals, "consumer")}, []string{business}},
+		{"unknown type", []api.QueryUsersRequestFilterItem{filter(objectType, api.FilterOperationEquals, "nope")}, []string{}},
+		{"not an unknown type", []api.QueryUsersRequestFilterItem{filter(objectType, api.FilterOperationNotEquals, "nope")}, []string{consumerV1, consumerV2, business}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{Filter: tc.filters}, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
+			require.NoError(t, err)
+			listed, ok := res.(*api.QueryUsersResponse)
+			require.True(t, ok, helpers.MustMarshal(t, res))
+			ids := make([]string, 0, len(listed.Users))
+			for _, user := range listed.Users {
+				ids = append(ids, userID(t, user))
+			}
+			assert.ElementsMatch(t, tc.want, ids)
+		})
+	}
+}
+
 // userID reads the listed user's id, which the API carries on the envelope
 // rather than as part of the schema-defined content.
 func userID(t *testing.T, user api.User) string {
