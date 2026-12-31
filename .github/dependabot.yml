@@ -30,8 +30,9 @@ updates:
       prefix: build
       include: scope
 
-  # Every module in go.work. Dependabot bumps each go.mod alone; run
-  # `node scripts/check-go-work.mjs --fix` on the branch if check-go-work fails.
+  # Every module in go.work. Dependabot bumps each go.mod alone; the
+  # dependabot-go-work workflow runs `node scripts/check-go-work.mjs --fix` on
+  # the branch and pushes the result.
   - package-ecosystem: gomod
     directories:
       - /apps/api
