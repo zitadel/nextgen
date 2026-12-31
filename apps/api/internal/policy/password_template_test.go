@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/policy"
 )
@@ -45,10 +46,16 @@ func TestPasswordTemplate_BoundsMatchDomain(t *testing.T) {
 	tpl, err := e.Template(passwordSet)
 	require.NoError(t, err)
 
-	for _, name := range []string{"min_length", "max_length"} {
-		require.NotNil(t, tpl.Config[name].Maximum, name)
-		assert.EqualValues(t, domain.MaxPasswordLength, *tpl.Config[name].Maximum, name)
-	}
+	require.NotNil(t, tpl.Config["max_length"].Maximum)
+	assert.EqualValues(t, domain.MaxPasswordLength, *tpl.Config["max_length"].Maximum)
+
+	// A minimum has to leave room for a password every hashing method takes.
+	bcrypt, err := (&crypto.HashConfig{
+		Hasher: crypto.HasherConfig{Algorithm: crypto.HashNameBcrypt, Params: map[string]any{"cost": 4}},
+	}).NewHasher()
+	require.NoError(t, err)
+	require.NotNil(t, tpl.Config["min_length"].Maximum)
+	assert.LessOrEqual(t, *tpl.Config["min_length"].Maximum, int64(bcrypt.PasswordByteLimit()))
 
 	// history_depth counts the current password; UserPasswordHistoryDepth
 	// counts the previous ones storage returns, without the current one. The
@@ -197,7 +204,7 @@ func TestPasswordSet_ValidateInstance(t *testing.T) {
 	valid := []string{
 		`{}`,
 		`{"min_length":1}`,
-		`{"min_length":64,"max_length":64}`,
+		`{"min_length":64,"max_length":200}`,
 		`{"min_length":12,"max_length":32,"history_depth":4}`,
 		`{"max_length":8}`,
 	}
@@ -210,13 +217,14 @@ func TestPasswordSet_ValidateInstance(t *testing.T) {
 	invalid := map[string]string{
 		"unknown setting":           `{"min_lenght":12}`,
 		"min below the bound":       `{"min_length":0}`,
-		"max above the domain cap":  `{"max_length":65}`,
+		"min above the bound":       `{"min_length":65}`,
+		"max above the domain cap":  `{"max_length":201}`,
 		"history above the cap":     `{"history_depth":5}`,
 		"history zero":              `{"history_depth":0}`,
 		"not an integer":            `{"min_length":"12"}`,
 		"fractional":                `{"min_length":12.5}`,
 		"min above max":             `{"min_length":20,"max_length":10}`,
-		"several problems reported": `{"min_length":0,"max_length":99}`,
+		"several problems reported": `{"min_length":0,"max_length":999}`,
 	}
 	for name, config := range invalid {
 		t.Run(name, func(t *testing.T) {
@@ -224,7 +232,7 @@ func TestPasswordSet_ValidateInstance(t *testing.T) {
 		})
 	}
 
-	err = e.ValidateInstance(t.Context(), passwordInstance(t, `{"min_length":0,"max_length":99}`))
+	err = e.ValidateInstance(t.Context(), passwordInstance(t, `{"min_length":0,"max_length":999}`))
 	assert.ErrorContains(t, err, `"min_length"`)
 	assert.ErrorContains(t, err, `"max_length"`)
 }

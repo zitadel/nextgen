@@ -360,6 +360,26 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 	_, hasToken := badStep.HandoffToken.Get()
 	require.False(t, hasToken, "no handoff token on a refused password")
 
+	// Few enough characters, but more bytes than bcrypt takes: refused on the
+	// step as well, not as a failed request.
+	submitResp, err = client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, badResp.SetCookie)), &api.FlowSubmitRequest{
+		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, badResp.SetCookie)),
+		Action:     "submit",
+		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
+			"email":                   jx.Raw(`"pwregister-overcap@example.com"`),
+			"x-auth-methods#password": jx.Raw(`"` + strings.Repeat("ü", 37) + `"`),
+		}),
+	}, api.SubmitFlowStepParams{
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
+	})
+	require.NoError(t, err)
+	require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
+	badResp = submitResp.(*api.SubmitFlowStepBadRequestHeaders)
+	badStep = badRequestStep(t, submitResp)
+	require.Equal(t, "signup", badStep.Step.Name)
+	require.Equal(t, "error.x-auth-methods#password_max_bytes", badStep.Step.Error.Or(""))
+
 	retryResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, badResp.SetCookie)), &api.FlowSubmitRequest{
 		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, badResp.SetCookie)),
 		Action:     "submit",

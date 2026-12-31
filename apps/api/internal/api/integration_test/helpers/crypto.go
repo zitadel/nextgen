@@ -57,13 +57,14 @@ func (h *Harness) EnsureProjectHashers(t testing.TB) service.ProjectHasherResolv
 func (h *Harness) EnsurePolicyService(t testing.TB) *service.PolicyService {
 	t.Helper()
 	db := h.EnsureServiceDB(t)
+	hashers := h.EnsureProjectHashers(t)
 	h.policyService.mutex.Lock()
 	defer h.policyService.mutex.Unlock()
 
 	if h.policyService.value == nil {
 		engine, err := policy.New()
 		require.NoError(t, err)
-		h.policyService.value = service.NewPolicyService(db, engine)
+		h.policyService.value = service.NewPolicyService(db, engine, service.WithPolicyProjectHashers(hashers))
 	}
 	return h.policyService.value
 }
@@ -82,7 +83,7 @@ func (h *Harness) EnsurePasswordPolicy(t testing.TB) *service.PasswordPolicy {
 	if h.passwordPolicy.value == nil {
 		engine, err := policy.New()
 		require.NoError(t, err)
-		h.passwordPolicy.value, err = service.NewPasswordPolicy(service.NewPolicyGates(engine, policies, policyDecisions(db)), hasherFactory.Default(), db)
+		h.passwordPolicy.value, err = service.NewPasswordPolicy(service.NewPolicyGates(engine, policies, policyDecisions(db)), hasherFactory.Default(), db, service.NewProjectHasherResolver(db, hasherFactory))
 		require.NoError(t, err)
 	}
 	return h.passwordPolicy.value

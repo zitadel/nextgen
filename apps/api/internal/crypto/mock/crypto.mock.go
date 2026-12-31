@@ -267,6 +267,44 @@ func (c *MockPasswordHasherHashCall) DoAndReturn(f func(context.Context, string)
 	return c
 }
 
+// PasswordByteLimit mocks base method.
+func (m *MockPasswordHasher) PasswordByteLimit() int {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PasswordByteLimit")
+	ret0, _ := ret[0].(int)
+	return ret0
+}
+
+// PasswordByteLimit indicates an expected call of PasswordByteLimit.
+func (mr *MockPasswordHasherMockRecorder) PasswordByteLimit() *MockPasswordHasherPasswordByteLimitCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PasswordByteLimit", reflect.TypeOf((*MockPasswordHasher)(nil).PasswordByteLimit))
+	return &MockPasswordHasherPasswordByteLimitCall{Call: call}
+}
+
+// MockPasswordHasherPasswordByteLimitCall wrap *gomock.Call
+type MockPasswordHasherPasswordByteLimitCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockPasswordHasherPasswordByteLimitCall) Return(arg0 int) *MockPasswordHasherPasswordByteLimitCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockPasswordHasherPasswordByteLimitCall) Do(f func() int) *MockPasswordHasherPasswordByteLimitCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockPasswordHasherPasswordByteLimitCall) DoAndReturn(f func() int) *MockPasswordHasherPasswordByteLimitCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // VerifyAndRehash mocks base method.
 func (m *MockPasswordHasher) VerifyAndRehash(ctx context.Context, encoded, target string) (string, error) {
 	m.ctrl.T.Helper()

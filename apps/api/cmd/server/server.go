@@ -473,7 +473,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build policy revision cache: %w", err)
 	}
-	policyService := service.NewPolicyService(serviceDBPool, policyEngine, service.WithPolicyRevisionCache(policyRevisionCache))
+	policyService := service.NewPolicyService(serviceDBPool, policyEngine,
+		service.WithPolicyRevisionCache(policyRevisionCache), service.WithPolicyProjectHashers(projectHashers))
 	// A release build publishes the policies its bundle carries.
 	releaseService := service.NewReleaseService(
 		serviceDBPool,
@@ -520,7 +521,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
 	policyGates := service.NewPolicyGates(policyEngine, policyService, policyDecisions)
-	passwordPolicy, err := service.NewPasswordPolicy(policyGates, passwordHasher, serviceDBPool)
+	passwordPolicy, err := service.NewPasswordPolicy(policyGates, passwordHasher, serviceDBPool, projectHashers)
 	if err != nil {
 		return err
 	}

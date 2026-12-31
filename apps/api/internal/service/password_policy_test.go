@@ -29,15 +29,73 @@ func noPolicyGate(t *testing.T) *service.PasswordPolicy {
 
 func newGate(t testing.TB, resolver service.PolicyResolver, verifier crypto.HashVerifier, pool service.StatementPool) *service.PasswordPolicy {
 	t.Helper()
-	gate, err := service.NewPasswordPolicy(service.NewPolicyGates(mustPolicyEngine(t), resolver, nil), verifier, pool)
+	gate, err := service.NewPasswordPolicy(service.NewPolicyGates(mustPolicyEngine(t), resolver, nil), verifier, pool, nil)
 	require.NoError(t, err)
 	return gate
+}
+
+// newBcryptGate is the gate of a project that hashes passwords with bcrypt.
+func newBcryptGate(t testing.TB, resolver service.PolicyResolver) *service.PasswordPolicy {
+	t.Helper()
+	hasher, err := (&crypto.HashConfig{
+		Hasher: crypto.HasherConfig{Algorithm: crypto.HashNameBcrypt, Params: map[string]any{"cost": 4}},
+	}).NewHasher()
+	require.NoError(t, err)
+	gate, err := service.NewPasswordPolicy(service.NewPolicyGates(mustPolicyEngine(t), resolver, nil), nil, nil,
+		service.FixedProjectHasherResolver{Hasher: hasher})
+	require.NoError(t, err)
+	return gate
+}
+
+func TestPasswordPolicy_Bcrypt(t *testing.T) {
+	maxLength := func(n int) service.PolicyResolver {
+		return fixedPolicy{config: map[string]any{"max_length": n}}
+	}
+	for name, tt := range map[string]struct {
+		policy   service.PolicyResolver
+		password string
+		want     map[string]any
+	}{
+		"72 bytes fit":                           {service.NoPolicyResolver{}, strings.Repeat("a", 72), nil},
+		"72 bytes of two each fit":               {service.NoPolicyResolver{}, strings.Repeat("ü", 36), nil},
+		"too many characters":                    {service.NoPolicyResolver{}, strings.Repeat("a", 73), map[string]any{"max_length": int64(72)}},
+		"few characters, too many bytes":         {service.NoPolicyResolver{}, strings.Repeat("ü", 37), map[string]any{"max_bytes": int64(72)}},
+		"too many characters for a lower policy": {maxLength(20), strings.Repeat("ü", 37), map[string]any{"max_length": int64(20)}},
+		"between bcrypt and a higher policy":     {maxLength(150), strings.Repeat("a", 100), map[string]any{"max_length": int64(72)}},
+		"above a higher policy":                  {maxLength(150), strings.Repeat("a", 151), map[string]any{"max_length": int64(72)}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := checkErr(t, newBcryptGate(t, tt.policy), service.SetPasswordInput{ProjectID: "p", UserID: "u", Password: tt.password})
+			if tt.want == nil {
+				require.NoError(t, err)
+				return
+			}
+			assert.Equal(t, tt.want, violations(t, err))
+		})
+	}
+}
+
+// A project whose hashing method cannot be resolved cannot set a password, but
+// a sign-up step still renders, so its other ways to sign up keep working.
+func TestPasswordPolicy_UnresolvableHashingMethod(t *testing.T) {
+	want := domain.ErrInternal(errors.New("storage down"))
+	hashers := servicemocks.NewMockProjectHasherResolver(gomock.NewController(t))
+	hashers.EXPECT().HasherForProject(gomock.Any(), "p").Return(nil, want).Times(2)
+	resolver := fixedPolicy{config: map[string]any{"min_length": 12}}
+	gate, err := service.NewPasswordPolicy(service.NewPolicyGates(mustPolicyEngine(t), resolver, nil), nil, nil, hashers)
+	require.NoError(t, err)
+
+	assert.ErrorIs(t, checkErr(t, gate, service.SetPasswordInput{ProjectID: "p", Password: "a-long-enough-one"}), want)
+	minLength, maxLength, err := gate.PasswordLengthBounds(t.Context(), "p")
+	require.NoError(t, err)
+	assert.Equal(t, 12, minLength)
+	assert.Equal(t, domain.MaxPasswordLength, maxLength)
 }
 
 func TestNewPasswordPolicy_RequiresTheOperationTemplate(t *testing.T) {
 	empty, err := policy.New(policy.WithTemplates())
 	require.NoError(t, err)
-	_, err = service.NewPasswordPolicy(service.NewPolicyGates(empty, service.NoPolicyResolver{}, nil), nil, nil)
+	_, err = service.NewPasswordPolicy(service.NewPolicyGates(empty, service.NoPolicyResolver{}, nil), nil, nil, nil)
 	require.ErrorIs(t, err, policy.ErrUnknownPolicy)
 }
 
@@ -91,11 +149,11 @@ func TestPasswordPolicy_NoInstance(t *testing.T) {
 	require.NoError(t, checkErr(t, gate, service.SetPasswordInput{ProjectID: "p", UserID: "u", Password: "a"}),
 		"no policy: any length within the cap is accepted")
 
-	err := checkErr(t, gate, service.SetPasswordInput{ProjectID: "p", UserID: "u", Password: strings.Repeat("ä", 65)})
-	assert.Equal(t, map[string]any{"max_length": int64(64)}, violations(t, err), "the domain cap is reported like the max_length rule")
+	err := checkErr(t, gate, service.SetPasswordInput{ProjectID: "p", UserID: "u", Password: strings.Repeat("ä", domain.MaxPasswordLength+1)})
+	assert.Equal(t, map[string]any{"max_length": int64(domain.MaxPasswordLength)}, violations(t, err), "the domain cap is reported like the max_length rule")
 
-	require.NoError(t, checkErr(t, gate, service.SetPasswordInput{Password: strings.Repeat("ä", 64)}),
-		"64 code points (128 bytes) fit the cap")
+	require.NoError(t, checkErr(t, gate, service.SetPasswordInput{Password: strings.Repeat("ä", domain.MaxPasswordLength)}),
+		"the cap counts code points, not bytes")
 }
 
 func TestPasswordPolicy_EmptyIsADomainGuard(t *testing.T) {
@@ -121,7 +179,7 @@ func TestPasswordPolicy_LengthRules(t *testing.T) {
 		{"too short", "short", map[string]any{"min_length": int64(12)}},
 		{"long enough", "correct horse", nil},
 		{"too long for the policy", strings.Repeat("x", 33), map[string]any{"max_length": int64(32)}},
-		{"over the cap reports the policy's max", strings.Repeat("x", 65), map[string]any{"max_length": int64(32)}},
+		{"over the cap reports the policy's max", strings.Repeat("x", domain.MaxPasswordLength+1), map[string]any{"max_length": int64(32)}},
 		{"counted after NFC", strings.Repeat("é", 11), map[string]any{"min_length": int64(12)}},
 	}
 	for _, tt := range tests {
@@ -327,6 +385,9 @@ func TestPasswordPolicy_LengthBounds(t *testing.T) {
 		"no policy: no minimum, the cap as maximum": {gate: noPolicyGate(t), max: domain.MaxPasswordLength},
 		"both bounds":            {gate: newGate(t, fixedPolicy{config: map[string]any{"min_length": 12, "max_length": 32}}, nil, nil), min: 12, max: 32},
 		"only a minimum":         {gate: newGate(t, fixedPolicy{config: map[string]any{"min_length": 12}}, nil, nil), min: 12, max: domain.MaxPasswordLength},
+		"bcrypt":                 {gate: newBcryptGate(t, service.NoPolicyResolver{}), max: 72},
+		"bcrypt under a policy":  {gate: newBcryptGate(t, fixedPolicy{config: map[string]any{"min_length": 12, "max_length": 32}}), min: 12, max: 32},
+		"bcrypt below a policy":  {gate: newBcryptGate(t, fixedPolicy{config: map[string]any{"max_length": 150}}), max: 72},
 		"history is not a bound": {gate: newGate(t, fixedPolicy{config: map[string]any{"history_depth": 4}}, nil, nil), max: domain.MaxPasswordLength},
 	} {
 		t.Run(name, func(t *testing.T) {

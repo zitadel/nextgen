@@ -1209,6 +1209,15 @@ describe("localiseFlowErrorKeys", () => {
     ).toEqual([{ message: "Password must be at most 64 characters." }]);
   });
 
+  it("says why a password of few characters is too long for the hashing method", () => {
+    expect(localiseFlowErrorKeys("error.x-auth-methods#password_max_bytes", ctx)).toEqual([
+      {
+        message:
+          "Password is too long. Letters with accents and emoji take up more space than plain letters.",
+      },
+    ]);
+  });
+
   it("says singular when the bound is one, in a language whose plural rules do", () => {
     const validations = { "x-auth-methods#password": { min_length: 1 } };
     expect(

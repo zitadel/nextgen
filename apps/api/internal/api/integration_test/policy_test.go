@@ -392,8 +392,8 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 		require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 		flowHeaders := createResp.(*api.FlowResponseHeaders)
 
-		// The step that sets the password shows the policy's bounds, with the
-		// cap as the maximum the policy leaves unset.
+		// The step that sets the password shows the policy's bounds, with what
+		// bcrypt takes as the maximum the policy leaves unset.
 		var shown api.FieldValidation
 		for _, f := range flowHeaders.Response.Step.Fields {
 			if f.Name == "x-auth-methods#password" {
@@ -401,7 +401,7 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 			}
 		}
 		assert.Equal(t, api.NewOptInt(12), shown.MinLength)
-		assert.Equal(t, api.NewOptInt(domain.MaxPasswordLength), shown.MaxLength)
+		assert.Equal(t, api.NewOptInt(72), shown.MaxLength)
 
 		// Ten characters are refused on the step that collects them.
 		submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flowHeaders.SetCookie)), &api.FlowSubmitRequest{
@@ -688,6 +688,14 @@ func TestEvaluatePolicy(t *testing.T) {
 		assert.False(t, got.Allowed)
 		violations, _ := got.Violations.Get()
 		assert.Contains(t, violations, "history_depth")
+	})
+
+	t.Run("a maximum above what the project's hashing method takes", func(t *testing.T) {
+		// The harness hashes with bcrypt.
+		got := decision(t, evaluatePasswordPolicy(t, client, project.ID, api.PasswordSetConfig{MaxLength: api.NewOptInt(200)}, strings.Repeat("a", 200), api.OptPasswordSetEvaluateFacts{}))
+		assert.False(t, got.Allowed)
+		violations, _ := got.Violations.Get()
+		assert.JSONEq(t, `72`, string(violations["max_length"]))
 	})
 
 	t.Run("an empty password answers the live guard", func(t *testing.T) {

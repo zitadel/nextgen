@@ -81,7 +81,8 @@ password handling lives:
   administrator learning that a guess matches an old password would be an
   oracle on the user's previous passwords. No self-service path sets the flag
   yet; the password change and reset journeys will. A candidate over the
-  64 code-point cap is refused without reading or verifying anything. The
+  server's cap (200 code points, 72 bytes with bcrypt) is refused without
+  reading or verifying a kept password. The
   comparison runs before the write's transaction, so the write checks that
   the password it replaces is still the one the comparison saw as current;
   when another change landed in between, it fails with `user.conflict` (409)

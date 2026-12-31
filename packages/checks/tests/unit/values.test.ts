@@ -238,7 +238,7 @@ describe("generate", () => {
     { min: 15, max: 20, length: 20 },
     { min: 16, max: 16, length: 16 },
     { max: 12, length: 12 },
-    // The server takes no more than 64, whether or not the policy says so.
+    // No made-up password is longer than 64, whether or not the policy says so.
     { min: 62, length: 64 },
     { min: 15, max: Infinity, length: 22 },
   ])("makes no password longer than it may be: $min to $max", ({ length, ...bounds }) => {

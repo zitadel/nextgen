@@ -5,6 +5,7 @@ import {
   IdpService,
   OriginService,
   type Origins,
+  PolicyService,
   type Release,
   type ReleaseInput,
   ReleaseService,
@@ -32,6 +33,7 @@ import {
 } from "./pipeline";
 import { diffStep } from "./steps/diff";
 import { lockoutStep } from "./steps/lockout";
+import { passwordMaximumStep } from "./steps/password-maximum";
 import { DEPLOYED_DEPENDENT_RULE, validateStep } from "./steps/validate";
 
 /**
@@ -186,6 +188,7 @@ export class Publisher {
   private readonly variables: VariableService;
   private readonly origins: OriginService;
   private readonly schemas: SchemaService;
+  private readonly policies: PolicyService;
   private readonly users: UserService;
   private readonly connections: IdpService;
 
@@ -201,6 +204,7 @@ export class Publisher {
     this.variables = new VariableService(client, projectId);
     this.origins = new OriginService(client, projectId);
     this.schemas = new SchemaService(client, projectId);
+    this.policies = new PolicyService(client, projectId);
     this.users = new UserService(client, projectId);
     this.connections = new IdpService(client, projectId);
   }
@@ -303,6 +307,7 @@ export class Publisher {
       deployments: this.deployments,
       variables: this.variables,
       schemas: this.schemas,
+      policies: this.policies,
       users: this.users,
       env: request.env,
       mode: request.mode,
@@ -317,16 +322,19 @@ export class Publisher {
       // an earlier one found rather than reading it again.
       learned: {},
     };
-    // Validate, then diff, which `--json` reports as `diff` on a dry run and a
+    // Validate, then what the password policy allows against what the project
+    // takes, then diff, which `--json` reports as `diff` on a dry run and a
     // deploy alike, then the lockout check, which only matters when the diff
     // found schemas or flows changed.
     //
-    // Both run only against a release compared with what is live. A project's
+    // The last two run only against a release compared with what is live. A project's
     // first release has no users to lock out and no live release to compare
     // with, so asking after them would cost requests to answer nothing, and a
     // read refused on a project created moments ago would warn about a check
     // that was never worth running.
-    const steps = request.compare ? [validateStep, diffStep, lockoutStep] : [validateStep];
+    const steps = request.compare
+      ? [validateStep, passwordMaximumStep, diffStep, lockoutStep]
+      : [validateStep, passwordMaximumStep];
     const outcome = await runSteps(steps, context);
     // Together: neither answer depends on the other and each spawns git, so
     // asking in turn would cost a whole process for nothing.

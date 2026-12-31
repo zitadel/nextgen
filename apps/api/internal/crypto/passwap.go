@@ -45,10 +45,13 @@ var (
 )
 
 // MaxPasswordBytes is the longest password that is checked against a hash. It
-// holds the 64 characters a user may set, of up to four bytes each. SHA-crypt
+// holds the 200 characters a user may set, of up to four bytes each. SHA-crypt
 // and the methods built on MD5 hash the whole password again in every round, so
 // the limits do not bound a check without it.
-const MaxPasswordBytes = 256
+const MaxPasswordBytes = 800
+
+// bcryptPasswordBytes is the longest password bcrypt hashes.
+const bcryptPasswordBytes = 72
 
 type PasswapHasher struct {
 	// swapper is not embedded: its Verify hashes again on every outdated match
@@ -69,6 +72,17 @@ type PasswapHasher struct {
 	// hashMemory is what one hash with this hasher's own parameters costs,
 	// computed once: a hasher is built per call for a project with a policy.
 	hashMemory int64
+	// passwordByteLimit is the method's own limit, 0 for a method without one.
+	passwordByteLimit int
+}
+
+// PasswordByteLimit implements [PasswordHasher]: 72 for bcrypt, and
+// [MaxPasswordBytes] for a method that has no limit of its own.
+func (h *PasswapHasher) PasswordByteLimit() int {
+	if h.passwordByteLimit == 0 {
+		return MaxPasswordBytes
+	}
+	return h.passwordByteLimit
 }
 
 func (h *PasswapHasher) Hash(ctx context.Context, password string) (string, error) {
@@ -477,14 +491,19 @@ func (f *HasherFactory) New(cfg HasherConfig) (*PasswapHasher, error) {
 		verifiers = append(slices.Clone(verifiers), f.defaultHasher.verifiers[0])
 		verifierPrefixes = f.defaultHasher.prefixes
 	}
+	var passwordByteLimit int
+	if cfg.Algorithm == HashNameBcrypt {
+		passwordByteLimit = bcryptPasswordBytes
+	}
 	return &PasswapHasher{
-		swapper:      passwap.NewSwapper(hasher, verifiers...),
-		prefixes:     append(prefixes, verifierPrefixes...),
-		hexSupported: f.hexSupported,
-		verifiers:    append([]verifier.Verifier{hasher}, verifiers...),
-		ceilings:     f.ceilings,
-		limiter:      f.limiter,
-		hashMemory:   cfg.hashMemory(),
+		passwordByteLimit: passwordByteLimit,
+		swapper:           passwap.NewSwapper(hasher, verifiers...),
+		prefixes:          append(prefixes, verifierPrefixes...),
+		hexSupported:      f.hexSupported,
+		verifiers:         append([]verifier.Verifier{hasher}, verifiers...),
+		ceilings:          f.ceilings,
+		limiter:           f.limiter,
+		hashMemory:        cfg.hashMemory(),
 	}, nil
 }
 

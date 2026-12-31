@@ -1,4 +1,10 @@
-import type { DeploymentService, SchemaService, UserService, VariableService } from "@/lib/backend";
+import type {
+  DeploymentService,
+  PolicyService,
+  SchemaService,
+  UserService,
+  VariableService,
+} from "@/lib/backend";
 import type { Suggestion } from "@/lib/suggestion";
 import type { ConfigStore, ConfigurationBundle, ZitadelConfig } from "@/lib/zitadel";
 
@@ -56,6 +62,7 @@ export type StepContext = {
   readonly deployments: DeploymentService;
   readonly variables: VariableService;
   readonly schemas: SchemaService;
+  readonly policies: PolicyService;
   readonly users: UserService;
   readonly env: RunEnvironment;
   readonly mode: PipelineMode;

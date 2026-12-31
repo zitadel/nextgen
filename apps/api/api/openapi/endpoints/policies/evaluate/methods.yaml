@@ -9,7 +9,9 @@ post:
     project's rules for the operations that evaluate it, such as setting a
     password.
 
-    Nothing is read from or written to the project. The config is the one in
+    Nothing is written to the project. A password is checked against what the
+    project's password hashing method takes, and nothing else is read from the
+    project. The config is the one in
     the body, checked exactly as a publish checks it, so an invalid config
     answers `pol.invalid` with the same violations. Fix the settings the
     violations list and send the request again.

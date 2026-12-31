@@ -1742,9 +1742,10 @@ type Invoker interface {
 	// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
 	// setting a password.
 	//
-	// Nothing is read from or written to the project. The config is the one in the body, checked exactly
-	// as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
-	// settings the violations list and send the request again.
+	// Nothing is written to the project. A password is checked against what the project's password hashing
+	// method takes, and nothing else is read from the project. The config is the one in the body, checked
+	// exactly as a publish checks it, so an invalid config answers `pol.invalid` with the same violations.
+	// Fix the settings the violations list and send the request again.
 	//
 	// `input` is what the operation's request carries, in the operation's own terms (a password, not its
 	// length). The server derives what the policy checks with the code the live operation runs, guards
@@ -1777,9 +1778,10 @@ type Invoker interface {
 	// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
 	// setting a password.
 	//
-	// Nothing is read from or written to the project. The config is the one in the body, checked exactly
-	// as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
-	// settings the violations list and send the request again.
+	// Nothing is written to the project. A password is checked against what the project's password hashing
+	// method takes, and nothing else is read from the project. The config is the one in the body, checked
+	// exactly as a publish checks it, so an invalid config answers `pol.invalid` with the same violations.
+	// Fix the settings the violations list and send the request again.
 	//
 	// `input` is what the operation's request carries, in the operation's own terms (a password, not its
 	// length). The server derives what the policy checks with the code the live operation runs, guards
@@ -15806,9 +15808,10 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 // operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
 // setting a password.
 //
-// Nothing is read from or written to the project. The config is the one in the body, checked exactly
-// as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
-// settings the violations list and send the request again.
+// Nothing is written to the project. A password is checked against what the project's password hashing
+// method takes, and nothing else is read from the project. The config is the one in the body, checked
+// exactly as a publish checks it, so an invalid config answers `pol.invalid` with the same violations.
+// Fix the settings the violations list and send the request again.
 //
 // `input` is what the operation's request carries, in the operation's own terms (a password, not its
 // length). The server derives what the policy checks with the code the live operation runs, guards
@@ -15972,9 +15975,10 @@ func (c *Client) sendEvaluatePlatformPolicy(ctx context.Context, request Evaluat
 // operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
 // setting a password.
 //
-// Nothing is read from or written to the project. The config is the one in the body, checked exactly
-// as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
-// settings the violations list and send the request again.
+// Nothing is written to the project. A password is checked against what the project's password hashing
+// method takes, and nothing else is read from the project. The config is the one in the body, checked
+// exactly as a publish checks it, so an invalid config answers `pol.invalid` with the same violations.
+// Fix the settings the violations list and send the request again.
 //
 // `input` is what the operation's request carries, in the operation's own terms (a password, not its
 // length). The server derives what the policy checks with the code the live operation runs, guards

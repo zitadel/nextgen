@@ -88,7 +88,8 @@ Zitadel does without a setting depends on the policy:
 
 - The password policy has no defaults: what the file sets is what applies. With
   no file, or with `"config": {}`, only Zitadel's fixed limits apply: a
-  password may not be empty or longer than 64 characters.
+  password may not be empty or longer than 200 characters. In a project that
+  hashes passwords with bcrypt it may not be longer than 72 bytes.
 - The sign-up policy's protection applies with or without its file: without
   settings, sign-up is open and every sign-up solves Zitadel's built-in proof
   of work.

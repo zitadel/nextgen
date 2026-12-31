@@ -304,6 +304,8 @@ export const it: Locale = {
   "error.field_min_length_value.one": "{0} deve contenere almeno {1} carattere.",
   "error.field_max_length_value": "{0} può contenere al massimo {1} caratteri.",
   "error.field_max_length_value.one": "{0} può contenere al massimo {1} carattere.",
+  "error.field_max_bytes":
+    "{0} è troppo lungo. Le lettere accentate e le emoji occupano più spazio delle lettere semplici.",
   "error.field_invalid": "Controlla {0}.",
 
   // --- Suggerimenti dalle regole di validazione ({0} = limite della regola) ---

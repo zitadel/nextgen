@@ -25,6 +25,8 @@ type RehashingVerifier interface {
 type PasswordHasher interface {
 	Hasher
 	RehashingVerifier
+	// PasswordByteLimit is the longest password the method hashes, in bytes.
+	PasswordByteLimit() int
 }
 
 type HashValidator interface {

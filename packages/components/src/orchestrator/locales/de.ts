@@ -314,6 +314,8 @@ export const de: Locale = {
   "error.field_min_length_value.one": "{0} muss mindestens {1} Zeichen lang sein.",
   "error.field_max_length_value": "{0} darf höchstens {1} Zeichen lang sein.",
   "error.field_max_length_value.one": "{0} darf höchstens {1} Zeichen lang sein.",
+  "error.field_max_bytes":
+    "{0} ist zu lang. Umlaute, Buchstaben mit Akzent und Emojis brauchen mehr Platz als einfache Buchstaben.",
   "error.field_invalid": "Bitte überprüfe {0}.",
 
   // --- Feldhinweise aus Validierungsregeln ({0} = Grenzwert der Regel) ---

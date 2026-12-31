@@ -17,7 +17,7 @@ are active, for the operation to proceed.
   },
   "config": {
     "min_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
-    "max_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
+    "max_length":    { "type": "integer", "minimum": 1, "maximum": 200 },
     "history_depth": { "type": "integer", "minimum": 1, "maximum": 4 }
   },
   "config_rules": [
@@ -79,10 +79,11 @@ a value: the rule is on and holds for nothing
   in the server nor in the CLI: setup scaffolds the instance empty and sets a
   value only when the developer gives one.
 - Bounds are technical. A bound exists only where the server cannot go
-  further: 64 code points is the domain's password cap
-  (`domain.MaxPasswordLength`), and 4 passwords, the current one included,
+  further: 200 code points is the domain's password cap
+  (`domain.MaxPasswordLength`), a minimum of 64 is one that a project can meet
+  with every hashing method (bcrypt takes 72 bytes), and 4 passwords, the current one included,
   is what one save can afford to verify. A test ties each bound to its Go
-  constant: the length bounds equal `domain.MaxPasswordLength`, and the
+  constant: the bound of `max_length` equals `domain.MaxPasswordLength`, and the
   history bound may not exceed the current password plus the
   `domain.UserPasswordHistoryDepth` kept ones storage returns. Raising a limit later
   widens what an instance may set and breaks none; lowering one would, so a
@@ -93,7 +94,8 @@ a value: the rule is on and holds for nothing
   changes a config rule, is the signal that stored instances need a
   migration first.
 - What the server enforces regardless of any policy stays in the domain. The
-  64 cap is checked by `domain.HashPassword` whether or not a policy exists;
+  200 cap is checked by `domain.HashPassword` whether or not a policy exists,
+  and the gate checks the 72 bytes of a project that hashes with bcrypt;
   `max_length` only lets a project go lower.
 
 ## `config_rules`

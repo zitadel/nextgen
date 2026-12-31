@@ -1106,14 +1106,15 @@ function evaluateClientAdmit(
 }
 
 /** The server's length cap on a password (`domain.MaxPasswordLength`). */
-const MAX_PASSWORD_LENGTH = 64;
+const MAX_PASSWORD_LENGTH = 200;
 
 /**
  * What `POST /policies/evaluate` answers for a password set: the server's
  * `CheckPassword` (internal/service/password_policy.go) on the given config.
  * The empty guard comes first, then the template's rules on the length in
  * code points after NFC, the history only for a user's own set within the
- * cap, and the cap as `max_length`. A rule the template gains must be added
+ * cap, and the cap as `max_length`. The mock has no password hashing methods,
+ * so it leaves out bcrypt's 72 bytes. A rule the template gains must be added
  * here.
  */
 function evaluatePasswordSet(

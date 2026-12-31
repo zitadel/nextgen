@@ -40,7 +40,7 @@ func newDecisionFixture(t *testing.T, resolver service.PolicyResolver) *decision
 	}).AnyTimes()
 
 	f.recorder = service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsAll}, pool)
-	gate, err := service.NewPasswordPolicy(service.NewPolicyGates(mustPolicyEngine(t), resolver, f.recorder), nil, pool)
+	gate, err := service.NewPasswordPolicy(service.NewPolicyGates(mustPolicyEngine(t), resolver, f.recorder), nil, pool, nil)
 	require.NoError(t, err)
 	f.gate = gate
 	return f

@@ -31,6 +31,9 @@ type PolicyService struct {
 	v2Pool    *DB
 	engine    *policy.Engine
 	revisions cache.Cache[PolicyRevisionKey, *domain.Policy]
+	// hashers says how long a password the project's hashing method takes, for
+	// a dry run of the password policy.
+	hashers ProjectHasherResolver
 }
 
 // PolicyRevisionKey names one stored policy revision.
@@ -49,6 +52,13 @@ type PolicyServiceOption func(*PolicyService)
 // again.
 func WithPolicyRevisionCache(revisions cache.Cache[PolicyRevisionKey, *domain.Policy]) PolicyServiceOption {
 	return func(s *PolicyService) { s.revisions = revisions }
+}
+
+// WithPolicyProjectHashers makes a dry run of the password policy refuse what
+// the project's hashing method does not take, as a real password set does.
+// Without it a dry run only knows [domain.MaxPasswordLength].
+func WithPolicyProjectHashers(hashers ProjectHasherResolver) PolicyServiceOption {
+	return func(s *PolicyService) { s.hashers = hashers }
 }
 
 func NewPolicyService(v2Pool *DB, engine *policy.Engine, opts ...PolicyServiceOption) *PolicyService {

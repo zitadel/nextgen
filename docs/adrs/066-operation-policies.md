@@ -102,7 +102,7 @@ ever used with a second factor needs 8, which the wizard offers too and
 becomes the fitting choice once a project can require multi-factor sign-in. The value is
 visible and reviewable in `.zitadel/policies/`, so it is the project's
 configuration, not a hidden default. A project without a `min_length` has no
-length policy; the domain guards (non-empty, at most 64 code points) still
+length policy; the domain guards (non-empty, at most 200 code points, 72 bytes with bcrypt) still
 apply.
 
 ### Terminology
@@ -127,7 +127,7 @@ One template per operation, defined by Zitadel and versioned with the server.
   "operation": "auth.factor.password.set",
   "config": {
     "min_length": { "type": "integer", "minimum": 1, "maximum": 64 },
-    "max_length": { "type": "integer", "minimum": 1, "maximum": 64 },
+    "max_length": { "type": "integer", "minimum": 1, "maximum": 200 },
     "history_depth": { "type": "integer", "minimum": 1, "maximum": 4 }
   },
   "config_rules": [
@@ -225,7 +225,9 @@ discriminator that says which template that is.
   key that operation does not have. A test will keep every branch in parity
   with its template once the wire schema exists (the resource PR).
 - A bound that mirrors a server limit is tied to the Go constant by a test:
-  the length bounds equal `domain.MaxPasswordLength` (64 code points), and
+  the bound of `max_length` equals `domain.MaxPasswordLength` (200 code
+  points), the bound of `min_length` (64) may not exceed the 72 bytes bcrypt
+  takes, and
   the history bound (four passwords, the current one included) may not
   exceed what storage returns. Raising a limit later widens what instances
   may set and breaks none.
@@ -378,8 +380,10 @@ For `auth.factor.password.set` a denial is the error
 `{ "violations": { "min_length": 12 } }`; like every domain error's details,
 they sit in the response's `details.details` slot (ADR 030). A password over the
 server's cap is reported the same way, as `max_length` with the effective
-maximum (the instance's `max_length` when set, 64 otherwise), whether or not a
-policy exists, so a client handles one shape. An empty password is a domain
+maximum (the lowest of the instance's `max_length`, 200, and 72 when the project
+hashes with bcrypt), whether or not a policy exists, so a client handles one
+shape. bcrypt counts bytes, so a password can have few enough characters and
+still not fit; that is reported as `max_bytes`. An empty password is a domain
 guard and keeps `user.password_empty`. In a flow, at registration and at SSO
 sign-up, the gate's denial becomes field errors on the step that creates the
 user (`error.x-auth-methods#password_min_length`). In the default flows that
@@ -710,7 +714,7 @@ than the link.
 
 ### Password specifics
 
-- [NIST SP 800-63B-4 password verifier requirements](https://pages.nist.gov/800-63-4/sp800-63b.html#passwordver): the at-least-64 maximum the domain cap meets, code-point counting after NFC, and the prohibition on composition rules. Its 15-character single-factor minimum is a value a project configures, not a server default.
+- [NIST SP 800-63B-4 password verifier requirements](https://pages.nist.gov/800-63-4/sp800-63b.html#passwordver): the at-least-64 maximum the domain cap meets (with bcrypt, for passwords of single-byte characters), code-point counting after NFC, and the prohibition on composition rules. Its 15-character single-factor minimum is a value a project configures, not a server default.
 
 ## Alternatives rejected
 

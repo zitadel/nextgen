@@ -181,6 +181,19 @@ export class PasswordPolicy extends Policy {
   }
 
   /**
+   * The maximum password length the policy sets.
+   *
+   * @returns The length, or `undefined` when it sets none.
+   */
+  get maxLength(): number | undefined {
+    const value = this.value;
+    if (value.policy !== PASSWORD_POLICY_NAME) {
+      return undefined;
+    }
+    return value.config.max_length;
+  }
+
+  /**
    * The policy with the minimum password length `project create` was given.
    *
    * @remarks

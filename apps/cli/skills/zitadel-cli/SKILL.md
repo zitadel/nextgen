@@ -650,6 +650,10 @@ Each invocation prints one JSON object:
   when no identifier step comes before it. A step reached through a
   `user_already_exists` collision, such as `sso-conflict`, is exempt: the
   collision names the user.
+- `deploy`, `deploy --dry-run` and `preview` add a `warnings` line when the
+  password policy's `max_length` is above what the project takes: 72 bytes when
+  it hashes passwords with bcrypt. The deploy goes ahead, and the server refuses
+  longer passwords. Lower `max_length`, or change the project's hashing method.
 - `deploy`, `deploy --dry-run` and `preview` probe the branding image URLs
   (`logo_url`, `hero_url`, `theme.light.logo_url`, `theme.dark.logo_url`) and
   add one `warnings` line per field whose public `https` URL is unreachable,

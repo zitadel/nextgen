@@ -71,9 +71,9 @@ func TestHashPassword(t *testing.T) {
 		assert.Equal(t, Hashed{hash: "plain$" + composed}, hash)
 	})
 
-	t.Run("accepts 64 code points and hashes all of them", func(t *testing.T) {
+	t.Run("accepts the most code points and hashes all of them", func(t *testing.T) {
 		t.Parallel()
-		// 64 code points but 128 bytes: the limit counts code points.
+		// Two bytes each: the limit counts code points.
 		password := strings.Repeat("ü", MaxPasswordLength)
 		hash, err := HashPassword(t.Context(), password, plainHasher{})
 		require.NoError(t, err)
@@ -82,14 +82,14 @@ func TestHashPassword(t *testing.T) {
 
 	t.Run("counts the length after normalization", func(t *testing.T) {
 		t.Parallel()
-		// 128 code points as typed, 64 once each pair composes.
+		// Twice the limit as typed, the limit once each pair composes.
 		password := strings.Repeat("ü", MaxPasswordLength)
 		hash, err := HashPassword(t.Context(), password, plainHasher{})
 		require.NoError(t, err)
 		assert.Equal(t, Hashed{hash: "plain$" + strings.Repeat("ü", MaxPasswordLength)}, hash)
 	})
 
-	t.Run("rejects more than 64 code points", func(t *testing.T) {
+	t.Run("rejects more code points than the limit", func(t *testing.T) {
 		t.Parallel()
 		_, err := HashPassword(t.Context(), strings.Repeat("a", MaxPasswordLength+1), plainHasher{})
 		assert.ErrorIs(t, err, ErrUserPasswordTooLong())
@@ -97,7 +97,7 @@ func TestHashPassword(t *testing.T) {
 
 	t.Run("rejects what the hashing algorithm cannot take in full", func(t *testing.T) {
 		t.Parallel()
-		// 64 code points, accepted by the length rule, but 128 bytes.
+		// Accepted by the length rule, but more bytes than the method takes.
 		_, err := HashPassword(t.Context(), strings.Repeat("ü", MaxPasswordLength), limitedHasher{maxBytes: 72})
 		assert.ErrorIs(t, err, ErrUserPasswordTooLong())
 	})

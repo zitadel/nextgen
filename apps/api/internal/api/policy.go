@@ -42,8 +42,9 @@ func (h *Handler) PublishPolicy(ctx context.Context, req api.PublishPolicyReques
 	return toAPIPolicy(entity)
 }
 
-// EvaluatePolicy is a dry run: it reads and writes nothing of the project,
-// but still needs read access to it, as the policy reads do.
+// EvaluatePolicy is a dry run: it writes nothing, and reads only the project's
+// password hashing method. It needs read access to the project, as the policy
+// reads do.
 func (h *Handler) EvaluatePolicy(ctx context.Context, req api.EvaluatePolicyRequest, params api.EvaluatePolicyParams) (api.EvaluatePolicyRes, error) {
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), policyAccess, opRead); err != nil {
 		return nil, err
@@ -55,6 +56,7 @@ func (h *Handler) EvaluatePolicy(ctx context.Context, req api.EvaluatePolicyRequ
 	if err != nil {
 		return nil, err
 	}
+	in.ProjectID = string(params.ProjectID)
 	decision, err := h.policyService.Evaluate(ctx, in)
 	if err != nil {
 		return nil, err

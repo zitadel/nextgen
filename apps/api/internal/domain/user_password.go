@@ -15,8 +15,9 @@ import (
 const PrefixUserPassword ResourcePrefix = "upw"
 
 // MaxPasswordLength is the most Unicode code points a password can have after
-// [NormalizePassword].
-const MaxPasswordLength = 64
+// [NormalizePassword]. A project that hashes with bcrypt allows fewer: bcrypt
+// takes 72 bytes.
+const MaxPasswordLength = 200
 
 const UserPasswordHistoryDepth = 4
 
@@ -113,11 +114,11 @@ func HashPassword(ctx context.Context, password string, hasher crypto.Hasher) (H
 	// The password gate reports this as a max_length violation before a
 	// password gets here; the check stays as the backstop no path can skip.
 	if utf8.RuneCountInString(normalized) > MaxPasswordLength {
-		return Hashed{}, ErrUserPasswordTooLong().WithMessage("The password is too long. It can be at most 64 characters.")
+		return Hashed{}, ErrUserPasswordTooLong().WithMessage("The password is too long. It can be at most 200 characters.")
 	}
 	hash, err := hasher.Hash(ctx, normalized)
 	if errors.Is(err, crypto.ErrPasswordTooLong) {
-		// bcrypt takes 72 bytes, fewer than 64 code points can need.
+		// bcrypt takes 72 bytes. The password gate reports this too.
 		return Hashed{}, ErrUserPasswordTooLong().
 			WithMessage("The password is too long for the project's password hashing method. Choose a shorter password.").
 			WithParent(err)
