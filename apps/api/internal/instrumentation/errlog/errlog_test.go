@@ -153,6 +153,7 @@ func TestPlainErrorIsLocatedAtTheCaller(t *testing.T) {
 			require.NoError(t, json.Unmarshal(out.Bytes(), &record), "one line: %q", out.String())
 			location := record["error"].(map[string]any)["reportLocation"].(map[string]any)
 			require.Contains(t, location["filePath"], "errlog_test.go")
+			require.Contains(t, location["functionName"], "TestPlainErrorIsLocatedAtTheCaller.func", "the closure that called errlog")
 		})
 	}
 }

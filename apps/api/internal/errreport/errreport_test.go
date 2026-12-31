@@ -188,3 +188,14 @@ func TestCapture_emptyParentStackIsNone(t *testing.T) {
 
 	assert.False(t, ok)
 }
+
+// The location is the call site callerSkip names, as runtime.Caller counts it:
+// one frame too many would blame the caller's caller.
+func TestCapture_locatesTheCallSite(t *testing.T) {
+	errreport.EnableLocation(true)
+
+	loc := raise(nil).ReportLocation() // raise skips itself
+
+	require.NotNil(t, loc)
+	assert.Contains(t, loc.FunctionName, "TestCapture_locatesTheCallSite")
+}
