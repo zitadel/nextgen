@@ -214,7 +214,7 @@
           "format": "password",
           "writeOnly": true,
           "maxLength": 4096,
-          "description": "The candidate password. It is evaluated and dropped: never stored,\nlogged or returned. Anything above the server's cap of 64 characters is\nrefused as `max_length`, as on a real set. The 4096 bound only keeps a\ndry run's body small.\n"
+          "description": "The candidate password. It is evaluated and dropped: never stored,\nlogged or returned. Anything above the server's cap of 200 characters is\nrefused as `max_length`, as on a real set. In a project that hashes\npasswords with bcrypt, so is anything above 72 characters, and a shorter\npassword above 72 bytes is refused as `max_bytes`. The 4096 bound only keeps a dry run's body small.\n"
         }
       }
     },

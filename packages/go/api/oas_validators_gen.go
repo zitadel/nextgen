@@ -17522,7 +17522,7 @@ func (s *PasswordSetConfig) Validate() error {
 					MinSet:        true,
 					Min:           1,
 					MaxSet:        true,
-					Max:           64,
+					Max:           200,
 					MinExclusive:  false,
 					MaxExclusive:  false,
 					MultipleOfSet: false,

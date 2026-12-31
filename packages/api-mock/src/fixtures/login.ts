@@ -258,7 +258,7 @@ export function registerPasswordStep(input: StepFixtureInput): CreateFlow201 {
         required: true,
         // A project without a password policy: no minimum, the server's cap
         // as the maximum (ADR 066).
-        validation: { max_length: 64 },
+        validation: { max_length: 200 },
       },
     ],
     identifier: collectedIdentifier(input),

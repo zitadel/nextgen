@@ -11,8 +11,9 @@ import (
 // EvaluatePolicyInput is one dry run: the config to evaluate and what the
 // operation's request carries and would look up, for the operation named.
 type EvaluatePolicyInput struct {
-	Name   string
-	Config map[string]any
+	ProjectID string
+	Name      string
+	Config    map[string]any
 	// PasswordSet is the request of an [domain.PolicyPassword] dry run.
 	PasswordSet *PasswordSetEvaluation
 	// UserCreate is the request of an [domain.PolicySignUp] dry run.
@@ -62,7 +63,8 @@ type PolicyDecision struct {
 }
 
 // Evaluate runs an operation's policy check on a config the caller passes,
-// without reading or writing anything. The config is checked as a publish
+// without writing anything. Of the project it reads only the hashing method,
+// which bounds how long a password may be. The config is checked as a publish
 // checks it, and the check is the live operation's own code with the
 // policy and the looked-up facts swapped in, so a refusal carries the code
 // and violations the operation would answer.
@@ -92,8 +94,10 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 		gate := &PasswordPolicy{
 			operationGate: shared,
 			history:       statedPasswordHistory(in.PasswordSet.HistoryMatches),
+			hashers:       s.hashers,
 		}
 		_, err = gate.CheckPassword(ctx, SetPasswordInput{
+			ProjectID:   in.ProjectID,
 			Password:    in.PasswordSet.Password,
 			SelfService: in.PasswordSet.SelfService,
 		})

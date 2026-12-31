@@ -340,6 +340,8 @@ export const en: Record<string, string> = {
   "error.field_min_length_value.one": "{0} must be at least {1} character.",
   "error.field_max_length_value": "{0} must be at most {1} characters.",
   "error.field_max_length_value.one": "{0} must be at most {1} character.",
+  "error.field_max_bytes":
+    "{0} is too long. Letters with accents and emoji take up more space than plain letters.",
   "error.field_invalid": "Please check {0}.",
 
   // --- Field hints from validation rules ({0} = the rule's bound) ---

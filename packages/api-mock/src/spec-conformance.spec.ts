@@ -2299,8 +2299,8 @@ describe("api-mock releases and deployments", () => {
       allowed: false,
       code: "user.password_empty",
     });
-    expect(await decision({ config: {}, input: { password: "a".repeat(65) } })).toMatchObject({
-      violations: { max_length: 64 },
+    expect(await decision({ config: {}, input: { password: "a".repeat(201) } })).toMatchObject({
+      violations: { max_length: 200 },
     });
     expect(
       await decision({

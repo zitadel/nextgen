@@ -27,7 +27,7 @@ file sets is what applies.
 | Setting | What it does | Bounds |
 | --- | --- | --- |
 | `min_length` | The fewest characters a new password may have, counted as Unicode code points after NFC normalization. | 1 to 64 |
-| `max_length` | The most characters a new password may have. A password above 64 characters is refused either way. | `min_length` to 64 |
+| `max_length` | The most characters a new password may have. A password above 200 characters is refused either way, and so is one above 72 bytes in a project that hashes passwords with bcrypt. | `min_length` to 200 |
 | `history_depth` | How many of the user's passwords, the current one included, a new one may not repeat. Checked only when users set their own password, which no sign-up or API call does yet: set it now, and it applies once users can change their own password. | 1 to 4 |
 
 The bounds are technical limits, not recommendations.

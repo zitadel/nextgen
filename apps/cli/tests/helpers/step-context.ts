@@ -1,4 +1,10 @@
-import { DeploymentService, SchemaService, UserService, VariableService } from "@/lib/backend";
+import {
+  DeploymentService,
+  PolicyService,
+  SchemaService,
+  UserService,
+  VariableService,
+} from "@/lib/backend";
 import type { StepContext } from "@/lib/publish/pipeline";
 import { type ConfigStore, type ConfigurationBundle, ZitadelConfig } from "@/lib/zitadel";
 import { MemoryStore } from "@tests/helpers/storage/backend/memory";
@@ -19,7 +25,7 @@ export type StepContextOverrides = Partial<StepContext>;
  * up with, unless the overrides give one; without a configuration it is empty,
  * as a release of nothing cannot be built.
  *
- * The deployment, variable, schema and user services run on a real
+ * The deployment, variable, schema, policy and user services run on a real
  * {@link testClient}, so a test answers what they send through its `server`
  * fixture, and a request it did not answer fails it.
  *
@@ -35,6 +41,7 @@ export function aStepContext(fields: StepContextOverrides = {}): StepContext {
     deployments: new DeploymentService(client, PROJECT_ID),
     variables: new VariableService(client, PROJECT_ID),
     schemas: new SchemaService(client, PROJECT_ID),
+    policies: new PolicyService(client, PROJECT_ID),
     users: new UserService(client, PROJECT_ID),
     env: {},
     mode: "deploy",

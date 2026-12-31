@@ -24,7 +24,7 @@ one per policy and named after it. A file is the publish body
   value lands in the project's own file, so it is configuration the project
   can read and change, not a server default
   ([ADR 066, No server defaults](../../adrs/066-operation-policies.md#no-server-defaults)).
-  Without a minimum only the domain guards (non-empty, at most 64 code points)
+  Without a minimum only the domain guards (non-empty, at most 200 code points)
   apply. An existing policy
   file holds a project's chosen rules: setup refuses it, and `--force` keeps
   it and publishes it to the new project instead of replacing it; a minimum
@@ -66,8 +66,11 @@ CEL has no `opa test`, and the CLI never evaluates CEL itself: it is
 TypeScript, there is no official CEL implementation for JavaScript, and a
 second evaluator would drift. The server evaluates instead.
 
-- `POST /policies/evaluate` is a dry run, a pure function of its body: it
-  reads and writes nothing of the project. It takes `policy`, `config`
+- `POST /policies/evaluate` is a dry run: it writes nothing, and the only
+  thing it reads of the project is its password hashing method, which bounds
+  how long a password may be. `zitadel deploy` asks it about a password of
+  `max_length` characters, to warn about a maximum the project does not take. It
+  takes `policy`, `config`
   (required, checked exactly as a publish checks it), `input` and `facts`,
   and answers `allowed`, plus on a refusal the live operation's error `code`
   and `violations`. The `authentication` policy takes `operation` and `facts`
@@ -77,7 +80,7 @@ second evaluator would drift. The server evaluates instead.
   (`error.x-auth-methods#password_<rule>`, from `PasswordPolicyStepError`).
 - `input` is what the operation's request carries, in the operation's terms:
   the password, not its length. The server runs the live operation's own
-  check on it (NFC, code points, the empty and 64-character guards), so the
+  check on it (NFC, code points, the empty and 200-character guards), so the
   derivation is tested too, and the template's context stays internal.
 - `facts` is what the live operation looks up and a dry run cannot:
   `self_service` and `history_matches` for a password set. It is a working

@@ -514,6 +514,7 @@ const FLOW_ERROR_RULE_FALLBACKS: ReadonlyArray<{
     generic: "error.field_max_length",
     withBound: { key: "error.field_max_length_value", bound: (v) => v.max_length },
   },
+  { suffix: "_max_bytes", generic: "error.field_max_bytes" },
   { suffix: "_format", generic: "error.field_format" },
   { suffix: "_invalid", generic: "error.field_format" },
   { suffix: "_unknown_field", generic: "error.field_invalid" },

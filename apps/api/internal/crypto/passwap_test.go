@@ -573,7 +573,7 @@ func TestPasswapHasher_PasswordTooLongToCheck(t *testing.T) {
 	}).NewHasher()
 	require.NoError(t, err)
 
-	for length, want := range map[int]error{64: nil, 257: ErrHashMismatch} {
+	for length, want := range map[int]error{64: nil, MaxPasswordBytes + 1: ErrHashMismatch} {
 		password := strings.Repeat("p", length)
 		encoded, err := sha2.New256(1000, nil).Hash(password)
 		require.NoError(t, err)
@@ -1316,4 +1316,25 @@ func TestPasswapHasher_HashRejectsWhatBcryptCannotTake(t *testing.T) {
 	_, err = h.VerifyAndRehash(t.Context(), encoded, strings.Repeat("a", 73))
 	assert.ErrorIs(t, err, ErrRehashFailed)
 	assert.NotErrorIs(t, err, ErrHashMismatch)
+}
+
+func TestPasswapHasher_PasswordByteLimit(t *testing.T) {
+	config := &HashConfig{
+		Verifiers: []HashName{HashNameArgon2, HashNameBcrypt},
+		Hasher: HasherConfig{
+			Algorithm: HashNameArgon2id,
+			Params:    map[string]any{"time": 1, "memory": 8 * 1024, "threads": 1},
+		},
+	}
+	factory, err := config.NewHasherFactory()
+	require.NoError(t, err)
+	assert.Equal(t, MaxPasswordBytes, factory.Default().PasswordByteLimit())
+
+	bcrypt, err := factory.New(HasherConfig{Algorithm: HashNameBcrypt, Params: map[string]any{"cost": 4}})
+	require.NoError(t, err)
+	limit := bcrypt.PasswordByteLimit()
+	_, err = bcrypt.Hash(t.Context(), strings.Repeat("a", limit))
+	require.NoError(t, err)
+	_, err = bcrypt.Hash(t.Context(), strings.Repeat("a", limit+1))
+	assert.ErrorIs(t, err, ErrPasswordTooLong)
 }

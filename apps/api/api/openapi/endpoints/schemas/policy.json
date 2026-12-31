@@ -198,13 +198,13 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 64,
-          "description": "The fewest Unicode code points a new password may have, counted after\nNFC normalization. At most `max_length` when both are set.\n"
+          "description": "The fewest Unicode code points a new password may have, counted after\nNFC normalization. At most `max_length` when both are set. At most 64,\nso that a project can meet it with every password hashing method.\n"
         },
         "max_length": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 64,
-          "description": "The most Unicode code points a new password may have. A password above\n64 code points is refused whether or not this is set.\n"
+          "maximum": 200,
+          "description": "The most Unicode code points a new password may have. A password above\n200 code points is refused whether or not this is set. So is one above\n72 bytes in a project that hashes passwords with bcrypt.\n"
         },
         "history_depth": {
           "type": "integer",

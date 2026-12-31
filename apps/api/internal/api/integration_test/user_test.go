@@ -609,12 +609,12 @@ func TestSetUserPassword(t *testing.T) {
 			assert.ErrorAs(t, err, new(domain.ErrAuthAttemptProofRejected(nil)))
 		})
 
-		t.Run("64 characters", func(t *testing.T) {
+		t.Run("as many characters as bcrypt takes", func(t *testing.T) {
 			t.Parallel()
 
 			params, userEmail := createUser(t, "testsetuserpassword.max@example.com")
 
-			password := strings.Repeat("a", domain.MaxPasswordLength)
+			password := strings.Repeat("a", 72)
 			resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: password}, params)
 			assert.NoError(t, err)
 			assert.IsType(t, &api.SetUserPasswordNoContent{}, resp, helpers.MustMarshal(t, resp))
@@ -661,17 +661,18 @@ func TestSetUserPassword(t *testing.T) {
 			assert.Equal(t, code, string(resp.(*api.SetUserPasswordBadRequest).Type))
 		}
 
-		t.Run("longer than 64 characters", func(t *testing.T) {
+		t.Run("more characters than bcrypt takes", func(t *testing.T) {
 			t.Parallel()
-			// The server's cap is reported in the password policy's shape,
-			// as a max_length violation, whether or not a policy exists.
+			// The harness hashes with bcrypt, which stops at 72 bytes. The cap
+			// is reported in the password policy's shape, as a max_length
+			// violation, whether or not a policy exists.
 			params, _ := createUser(t, "testsetuserpassword.toolong@example.com")
-			resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: strings.Repeat("a", domain.MaxPasswordLength+1)}, params)
+			resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: strings.Repeat("a", 73)}, params)
 			assert.NoError(t, err)
 			require.IsType(t, &api.SetUserPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
 			body := resp.(*api.SetUserPasswordBadRequest)
 			assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(body.Type))
-			assert.JSONEq(t, `{"policy":"password","operation":"auth.factor.password.set","violations":{"max_length":64}}`, string(body.UserPasswordPolicyViolation.Details.Value["details"]))
+			assert.JSONEq(t, `{"policy":"password","operation":"auth.factor.password.set","violations":{"max_length":72}}`, string(body.UserPasswordPolicyViolation.Details.Value["details"]))
 		})
 
 		t.Run("empty", func(t *testing.T) {
@@ -681,13 +682,14 @@ func TestSetUserPassword(t *testing.T) {
 
 		t.Run("more bytes than bcrypt takes", func(t *testing.T) {
 			t.Parallel()
-			// The harness hashes with bcrypt, which stops at 72 bytes: 64
-			// code points pass the length rule but are 128 bytes here.
+			// Few enough characters, of two bytes each.
 			params, _ := createUser(t, "testsetuserpassword.bcrypt@example.com")
-			resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: strings.Repeat("ü", domain.MaxPasswordLength)}, params)
+			resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: strings.Repeat("ü", 37)}, params)
 			assert.NoError(t, err)
 			require.IsType(t, &api.SetUserPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, domain.ErrUserPasswordTooLong().Code, string(resp.(*api.SetUserPasswordBadRequest).Type))
+			body := resp.(*api.SetUserPasswordBadRequest)
+			assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(body.Type))
+			assert.JSONEq(t, `{"policy":"password","operation":"auth.factor.password.set","violations":{"max_bytes":72}}`, string(body.UserPasswordPolicyViolation.Details.Value["details"]))
 		})
 
 		t.Run("user not found", func(t *testing.T) {

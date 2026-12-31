@@ -136,6 +136,8 @@ func (s *signInStore) Hash(_ context.Context, password string) (string, error) {
 	return "", s.checkPassword(password)
 }
 
+func (s *signInStore) PasswordByteLimit() int { return crypto.MaxPasswordBytes }
+
 func (s *signInStore) VerifyAndRehash(ctx context.Context, encoded, password string) (string, error) {
 	return "", s.VerifyHash(ctx, encoded, password)
 }

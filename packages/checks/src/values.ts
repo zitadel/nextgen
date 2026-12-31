@@ -50,7 +50,7 @@ export interface NumberLimits {
   whole?: boolean;
 }
 
-/** The longest password the server takes, whatever a policy allows. */
+/** The longest made-up password. Every password hashing method takes it: bcrypt stops at 72 bytes. */
 const LONGEST_PASSWORD = 64;
 
 /** How a field asks for what is not typed as text. */

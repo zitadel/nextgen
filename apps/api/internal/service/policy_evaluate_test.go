@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -85,6 +86,29 @@ func TestPolicyService_Evaluate(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, *got)
 		})
+	}
+}
+
+// A dry run knows the project's hashing method, so it refuses what a real
+// password set in that project would.
+func TestPolicyService_EvaluateKnowsTheHashingMethod(t *testing.T) {
+	hasher, err := (&crypto.HashConfig{
+		Hasher: crypto.HasherConfig{Algorithm: crypto.HashNameBcrypt, Params: map[string]any{"cost": 4}},
+	}).NewHasher()
+	require.NoError(t, err)
+	svc := service.NewPolicyService(service.NewPool(servicemocks.NewMockPool(gomock.NewController(t))), mustPolicyEngine(t),
+		service.WithPolicyProjectHashers(service.FixedProjectHasherResolver{Hasher: hasher}))
+	config := map[string]any{"max_length": int64(200)}
+
+	for password, want := range map[string]map[string]any{
+		strings.Repeat("a", 72):  nil,
+		strings.Repeat("a", 200): {"max_length": int64(72)},
+		strings.Repeat("ü", 37):  {"max_bytes": int64(72)},
+	} {
+		got, err := svc.Evaluate(t.Context(), evaluatePassword(config, password, true))
+		require.NoError(t, err)
+		assert.Equal(t, want == nil, got.Allowed)
+		assert.Equal(t, want, got.Violations)
 	}
 }
 

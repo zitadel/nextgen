@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"time"
 	"unicode/utf8"
 
@@ -44,14 +46,18 @@ type PasswordCheck struct {
 type PasswordPolicy struct {
 	operationGate
 	history passwordHistory
+	// hashers says how long a password the project's hashing method takes. Nil
+	// leaves only the domain cap.
+	hashers ProjectHasherResolver
 }
 
 // NewPasswordPolicy builds the gate. verifier is the deployment-wide hash
 // verifier, which can check every stored hash whatever method wrote it; pool
-// reads the passwords a history check compares against. It fails when the
+// reads the passwords a history check compares against; hashers resolves the
+// method that will hash the candidate, which bounds its length. It fails when the
 // catalog has no template for [domain.PolicyPassword], so a renamed
 // template stops the server at startup instead of failing every password set.
-func NewPasswordPolicy(gates *PolicyGates, verifier crypto.HashVerifier, pool StatementPool) (*PasswordPolicy, error) {
+func NewPasswordPolicy(gates *PolicyGates, verifier crypto.HashVerifier, pool StatementPool, hashers ProjectHasherResolver) (*PasswordPolicy, error) {
 	gate, err := gates.Gate(domain.PolicyPassword, domain.OperationPasswordSet)
 	if err != nil {
 		return nil, err
@@ -59,6 +65,7 @@ func NewPasswordPolicy(gates *PolicyGates, verifier crypto.HashVerifier, pool St
 	return &PasswordPolicy{
 		operationGate: gate,
 		history:       storedPasswordHistory{verifier: verifier, pool: pool},
+		hashers:       hashers,
 	}, nil
 }
 
@@ -69,8 +76,13 @@ var _ flowengine.PasswordPolicy = (*PasswordPolicy)(nil)
 // PasswordLengthBounds implements [flowengine.PasswordPolicy]: the length
 // bounds of the project's policy, which a flow step that asks for a new
 // password shows and checks before the gate does. Without a policy, or for a
-// bound it leaves unset, the minimum is 0 and the maximum is the domain cap.
-// Like the gate, it fails closed when the policy cannot be read.
+// bound it leaves unset, the minimum is 0 and the maximum is the server's cap:
+// [domain.MaxPasswordLength], or the byte limit of the project's hashing method
+// when that is lower. A password of that many characters can still hold more
+// bytes than the method takes, which only the gate refuses. Like the gate, it
+// fails closed when the policy cannot be read. A hashing method that cannot be
+// resolved only leaves its limit out: the gate still refuses every password
+// then, but the step's other ways to sign up keep working.
 func (p *PasswordPolicy) PasswordLengthBounds(ctx context.Context, projectID string) (minLength, maxLength int, err error) {
 	bound, err := p.bind(ctx, projectID)
 	if err != nil {
@@ -81,6 +93,14 @@ func (p *PasswordPolicy) PasswordLengthBounds(ctx context.Context, projectID str
 		return 0, 0, domain.ErrInternal(err).WithMessage("failed to read the password policy")
 	}
 	maxLength = domain.MaxPasswordLength
+	if byteLimit, err := p.passwordByteLimit(ctx, projectID); err != nil {
+		getLoggingContext(ctx, "password_policy").WarnContext(ctx, "resolving the project's password hasher failed, showing the general maximum password length",
+			slog.String("project_id", projectID),
+			slog.Any("error", err),
+		)
+	} else {
+		maxLength = min(maxLength, byteLimit)
+	}
 	if v, set, err := intSetting(constraints.Rules, "min_length"); err != nil {
 		return 0, 0, err
 	} else if set {
@@ -110,10 +130,24 @@ func intSetting(rules map[string]any, name string) (value int64, set bool, err e
 	return v, true, nil
 }
 
+// passwordByteLimit is the longest password, in bytes, that the project's
+// hashing method takes.
+func (p *PasswordPolicy) passwordByteLimit(ctx context.Context, projectID string) (int, error) {
+	if p.hashers == nil {
+		return crypto.MaxPasswordBytes, nil
+	}
+	hasher, err := p.hashers.HasherForProject(ctx, projectID)
+	if err != nil {
+		return 0, err
+	}
+	return hasher.PasswordByteLimit(), nil
+}
+
 // CheckPassword evaluates the candidate. A denied candidate returns
 // [domain.ErrUserPasswordPolicyViolation] naming every failed rule; a
 // candidate over the server's cap is reported the same way, as max_length,
-// so a client renders both alike. A failure to resolve, bind or build the
+// so a client renders both alike. One that has few enough characters but more
+// bytes than the project's hashing method takes is reported as max_bytes. A failure to resolve, bind or build the
 // context fails the operation closed.
 func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput) (PasswordCheck, error) {
 	normalized := domain.NormalizePassword(in.Password)
@@ -123,6 +157,12 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 		return PasswordCheck{}, domain.ErrUserPasswordEmpty()
 	}
 	length := utf8.RuneCountInString(normalized)
+	byteLimit, err := p.passwordByteLimit(ctx, in.ProjectID)
+	if err != nil {
+		return PasswordCheck{}, err
+	}
+	maxLength := min(domain.MaxPasswordLength, byteLimit)
+	overCap := length > maxLength || len(normalized) > byteLimit
 
 	bound, err := p.bind(ctx, in.ProjectID)
 	if err != nil {
@@ -135,13 +175,13 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 	// an internal error.
 	var check PasswordCheck
 	matches := []bool{}
-	if in.SelfService && length <= domain.MaxPasswordLength {
+	if in.SelfService && !overCap {
 		matches, check, err = p.historyMatches(ctx, bound.policy, in)
 		if err != nil {
 			return PasswordCheck{}, err
 		}
 	}
-	decision, err := bound.evaluate(ctx, passwordSubject(in), passwordRecording(in, length), map[string]any{
+	decision, err := bound.evaluate(ctx, passwordSubject(in), passwordRecording(in, overCap), map[string]any{
 		"candidate":       map[string]any{"length": length},
 		"self_service":    in.SelfService,
 		"history_matches": matches,
@@ -153,11 +193,16 @@ func (p *PasswordPolicy) CheckPassword(ctx context.Context, in SetPasswordInput)
 	// The server's cap is a domain guard: it refuses like a rule and is not
 	// part of the decision that was recorded.
 	violations := decision.Violations
-	if _, reported := violations["max_length"]; !reported && length > domain.MaxPasswordLength {
-		if violations == nil {
-			violations = make(map[string]any, 1)
+	if overCap {
+		violations = make(map[string]any, len(decision.Violations)+1)
+		maps.Copy(violations, decision.Violations)
+		policyMax, reported := violations["max_length"].(int64)
+		switch {
+		case length > maxLength && (!reported || policyMax > int64(maxLength)):
+			violations["max_length"] = int64(maxLength)
+		case !reported:
+			violations["max_bytes"] = int64(byteLimit)
 		}
-		violations["max_length"] = int64(domain.MaxPasswordLength)
 	}
 	if len(violations) > 0 {
 		return PasswordCheck{}, domain.ErrUserPasswordPolicyViolation(violations)
@@ -279,11 +324,11 @@ func passwordSubject(in SetPasswordInput) decisionSubject {
 	return decisionSubject{userID: in.UserID, confirmed: in.SelfService}
 }
 
-func passwordRecording(in SetPasswordInput, length int) decisionRecording {
+func passwordRecording(in SetPasswordInput, overCap bool) decisionRecording {
 	switch {
 	case in.EarlyCheck:
 		return recordNothing
-	case length > domain.MaxPasswordLength:
+	case overCap:
 		// The server's cap refuses the candidate whatever the policy says.
 		return recordDenial
 	default:

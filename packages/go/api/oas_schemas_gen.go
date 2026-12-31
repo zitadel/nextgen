@@ -100023,10 +100023,11 @@ func (s *PasswordProof) SetPassword(val string) {
 // Ref: #
 type PasswordSetConfig struct {
 	// The fewest Unicode code points a new password may have, counted after NFC normalization. At most
-	// `max_length` when both are set.
+	// `max_length` when both are set. At most 64, so that a project can meet it with every password
+	// hashing method.
 	MinLength OptInt `json:"min_length"`
-	// The most Unicode code points a new password may have. A password above 64 code points is refused
-	// whether or not this is set.
+	// The most Unicode code points a new password may have. A password above 200 code points is refused
+	// whether or not this is set. So is one above 72 bytes in a project that hashes passwords with bcrypt.
 	MaxLength OptInt `json:"max_length"`
 	// How many of the user's passwords a new one may not repeat, the current one included. Checked only
 	// when users set their own password.
@@ -100100,8 +100101,9 @@ func (s *PasswordSetEvaluateFacts) SetHistoryMatches(val []bool) {
 // Ref: #
 type PasswordSetEvaluateInput struct {
 	// The candidate password. It is evaluated and dropped: never stored, logged or returned. Anything
-	// above the server's cap of 64 characters is refused as `max_length`, as on a real set. The 4096 bound
-	// only keeps a dry run's body small.
+	// above the server's cap of 200 characters is refused as `max_length`, as on a real set. In a project
+	// that hashes passwords with bcrypt, so is anything above 72 characters, and a shorter password above
+	// 72 bytes is refused as `max_bytes`. The 4096 bound only keeps a dry run's body small.
 	Password string `json:"password"`
 }
 
