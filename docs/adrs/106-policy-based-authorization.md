@@ -1,11 +1,22 @@
 # ADR 106: Authorization for APIs and MCP Servers 2: Policy-based
 
 > **Status:** Proposed
-> **Blocked by:** the Zitadel server does not yet issue tokens for a customer’s own API
+>
+> **Needs:**
+>
+> - Zitadel issues tokens for a customer’s own API
+> - A policy store with its own ADR (step 2)
+> - An audit endpoint (step 2)
+>
 > **Date:** 2026-12-30
 > **Context:** Token roles and scopes cannot answer questions about one particular thing.
-> **Related:** [ADR 105 (token-based authorization)](105-token-based-authorization.md); [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md); [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md); [ADR 066 (operation policies)](066-operation-policies.md), on rules for Zitadel’s own operations
-> **Amends:** [ADR 034 (external permission management)](034-external-permission-management.md): customers write their own policies in Rego, and OPA checks them; [ADR 032 (permission catalogs)](032-permission-catalogs.md): the server’s permission engine is no longer planned for customers’ policies
+>
+> **Related:**
+>
+> - [ADR 105 (token-based authorization)](105-token-based-authorization.md)
+> - [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md)
+> - [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md)
+> - [ADR 066 (operation policies)](066-operation-policies.md), on rules for Zitadel’s own operations
 
 ## Context
 
@@ -61,14 +72,6 @@ flowchart LR
 | Records of decisions | are already on one server | each PDP must send them to a central server |
 
 ## Decision
-
-### What this needs before it works
-
-| Needed | For what | Exists today |
-|---|---|---|
-| The Zitadel server issues tokens for a customer’s own API | Checking the caller before the policy | No |
-| A policy store, which needs its own ADR | Step 2: managing policies in Zitadel | No |
-| An audit endpoint | Step 2: keeping decision logs | No |
 
 ### 1. What the SDKs do
 
