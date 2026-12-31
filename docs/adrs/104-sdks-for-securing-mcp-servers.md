@@ -129,10 +129,13 @@ API keys do not say which person is calling. A login method of our own would wor
 
 ## Consequences
 
+**What we gain**
+
 - A customer secures an MCP server with a few lines of code.
 - Any agent that follows the specification can connect without custom work.
 - The customer’s server never sees a password.
-- The SDKs can do no more than the backend does.
+
+**What it costs**
+
+- We must keep several SDKs in step with a specification that still changes.
 - In the first version, every caller needs a person to log in.
-- We must keep several SDKs in step with each other, and with a specification that still changes. Parts of what it builds on are drafts.
-- The full login has not yet been run from the SDKs against the Zitadel server.
