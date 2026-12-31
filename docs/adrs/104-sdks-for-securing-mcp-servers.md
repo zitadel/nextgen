@@ -1,4 +1,4 @@
-# ADR 105: SDKs for Securing MCP Servers: Authentication
+# ADR 104: SDKs for Securing MCP Servers: Authentication
 
 > **Status:** Proposed
 > **Date:** 2026-12-28
@@ -115,7 +115,7 @@ By default such a caller can see the list of tools that have no restriction, but
 - Unattended programs, such as a nightly job. The backend does not support their login (client credentials) yet.
 - Approval through a customer’s own company login system. Zitadel supports this only for its own MCP server.
 
-What a logged-in caller is allowed to do is a separate decision, in ADR 106 and ADR 107.
+What a logged-in caller is allowed to do is a separate decision, in ADR 105 and ADR 106.
 
 Which way an agent registers itself is decided by the Zitadel server (ADR 082). The SDKs work with each way.
 
