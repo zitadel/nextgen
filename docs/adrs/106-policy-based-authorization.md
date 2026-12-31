@@ -54,7 +54,7 @@ Two kinds of thing appear in discussions of this topic:
 
 ## Decision
 
-We use [Open Policy Agent](https://www.openpolicyagent.org/docs/) (OPA) as the policy engine. Policies are written in Rego, the language of OPA.
+We will use [Open Policy Agent](https://www.openpolicyagent.org/docs/) (OPA) as the policy engine. Policies are written in Rego, the language of OPA.
 
 **Who runs OPA.** Our customer runs their own OPA server. Zitadel could later host OPA for customers, but that is optional: this decision does not need it, and we have not decided to build it. When they run their own, the normal setup is a sidecar: OPA in a second container beside their application. OPA publishes an [official container image](https://hub.docker.com/r/openpolicyagent/opa) and documents how to deploy it with [Docker](https://www.openpolicyagent.org/docs/deploy/docker) and on [Kubernetes](https://www.openpolicyagent.org/docs/deploy/k8s).
 
@@ -140,12 +140,19 @@ ADR 032 stays in place for the permissions of Zitadel itself.
 
 ## Consequences
 
-- The SDKs stay small. Bundling a policy engine such as Cedar would add a WebAssembly runtime to most of them.
-- Customers who use policies run OPA. Where they cannot run it beside the application, as on many edge platforms, they reach it over the network or use scopes and roles only.
-- We move away from OpenFGA, which the server uses (ADR 032), so the product gets a second rule language. OpenFGA cannot be built into our SDKs, except in Go. As a sidecar it would need its own database, with a copy of each application’s facts kept current.
-- Only checks that OPA decides are in the audit trail. Scope and role checks are not.
+### Positive
 
-**A policy store is required.** This approach needs Zitadel to build a policy store that exposes the endpoints OPA expects: one where OPA downloads policies, and the audit endpoint where it sends its decisions. A separate policy store ADR (to do) will describe it.
+The SDKs stay small, because OPA runs outside them. Bundling a policy engine such as Cedar would add a WebAssembly runtime to most SDKs. Rules can later change without a release of the application, and each decision that OPA makes can be recorded for audit.
+
+### Negative
+
+Customers who use policies must run OPA. Where they cannot run it beside the application, as on many edge platforms, they reach it over the network or use scopes and roles only. Zitadel must build a policy store before rules and audit records can be managed in Zitadel.
+
+The product also gets a second rule language, because the server uses OpenFGA (ADR 032). We accept this because OpenFGA can be built into Go programs only. As a sidecar it would need its own database, with a copy of each application’s facts kept current.
+
+### Neutral
+
+Only checks that OPA decides are in the audit trail. Scope and role checks are not. A separate policy store ADR (to do) will describe where OPA downloads policies and where it sends its decisions.
 
 Still open:
 
