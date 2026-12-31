@@ -29942,8 +29942,9 @@ func (s *Server) handleListMyPasskeysRequest(args [1]string, argsEscaped bool, w
 
 // handleListMyPersonalAccessTokensRequest handles listMyPersonalAccessTokens operation.
 //
-// Lists the personal access tokens of the person the credential belongs to, newest first, expired ones
-// included, paginated with `limit` and `page_token`. A record never holds the token.
+// Lists the personal access tokens of the person the credential belongs to, newest first, paginated
+// with `limit` and `page_token`. An expired one stays in the list for about a day. A record never
+// holds the token.
 //
 // Authenticate with a console session cookie, an access token issued for the person, or one of their
 // personal access tokens; a token needs the scope `personal_access_token.read`.

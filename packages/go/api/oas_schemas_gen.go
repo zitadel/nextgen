@@ -67830,7 +67830,8 @@ func NewUserNotFoundListMyTeamsNotFound(v UserNotFound) ListMyTeamsNotFound {
 func (*ListMyTeamsNotFound) listMyPlatformTeamsRes() {}
 func (*ListMyTeamsNotFound) listMyTeamsRes()         {}
 
-// A page of the caller's personal access tokens, newest first, expired ones included.
+// A page of the caller's personal access tokens, newest first, with those that expired within about
+// the last day.
 // Ref: #
 type ListPersonalAccessTokensResponse struct {
 	PersonalAccessTokens []PersonalAccessToken `json:"personal_access_tokens"`

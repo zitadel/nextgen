@@ -156,8 +156,8 @@ policy later.
     break jobs. Giving such an account a password is a password set, and
     ends them.
 - A person holds at most 50 PATs that have not expired; creating one more is
-  refused until they revoke one. Expired records stay until a purge, which
-  is a follow-up, and are not counted.
+  refused until they revoke one. Expired records are not counted; the
+  `sessions.gc` job deletes them a day after they expired.
 - **PATs are off until a server switches them on**:
   `personal_access_tokens.enabled`, off by default as `oauth.enabled` is.
   Off, their three operations answer `not_implemented` and no `zpat_`
@@ -383,7 +383,7 @@ policy only if PATs are opened to customer projects.
   ended; nothing tells the job's owner beforehand.
 - Every call with a PAT reads the token record and the owner's status.
 - `tokens` gains three nullable columns that only PATs fill, and keeps the
-  rows of expired PATs until a purge, a follow-up.
+  row of an expired PAT for a day, until `sessions.gc` deletes it.
 
 ## Rejected alternatives
 

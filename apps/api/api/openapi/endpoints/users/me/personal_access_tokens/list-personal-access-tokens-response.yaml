@@ -1,7 +1,7 @@
 type: object
 description: |
-  A page of the caller's personal access tokens, newest first, expired ones
-  included.
+  A page of the caller's personal access tokens, newest first, with those
+  that expired within about the last day.
 required:
   - personal_access_tokens
 properties:

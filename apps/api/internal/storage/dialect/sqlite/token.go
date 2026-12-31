@@ -26,6 +26,9 @@ const (
 	deleteUnexpiredByUserIDAndTypeTokenStmt = `DELETE FROM tokens WHERE project_id = ? AND user_id = ? AND token_type = ?
 	AND (expires_at IS NULL OR expires_at > ?)`
 
+	deleteTokensExpiredBeforeStmt = `DELETE FROM tokens WHERE (project_id, token_id) IN (` +
+		`SELECT project_id, token_id FROM tokens WHERE expires_at < ? ORDER BY expires_at LIMIT ?)`
+
 	tokenQuery = `SELECT project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,
 	scope, expires_at, created_at, name, secret_hash, client_id
@@ -132,6 +135,11 @@ func (ts tokenStatements) DeleteTokensBySessionID(ctx context.Context, projectID
 func (ts tokenStatements) DeletePersonalAccessTokensByUserID(ctx context.Context, projectID, userID string, now time.Time) (int64, error) {
 	return execAffected(ctx, ts.client, deleteUnexpiredByUserIDAndTypeTokenStmt,
 		projectID, userID, domain.TokenTypePersonalAccessToken.String(), now.UnixNano())
+}
+
+// DeleteTokensExpiredBefore implements [service.TokenStatements].
+func (ts tokenStatements) DeleteTokensExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	return execAffected(ctx, ts.client, deleteTokensExpiredBeforeStmt, before.UnixNano(), limit)
 }
 
 // GetTokenByID implements [service.TokenStatements].
