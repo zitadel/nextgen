@@ -5,7 +5,7 @@ import {
   type ProjectIssuers,
   readProjectIssuers,
 } from "@/features/deployments/oauth";
-import { MAX_PAGE_SIZE, readAllPages } from "@/lib/paging";
+import { MAX_PAGE_SIZE } from "@/lib/paging";
 
 import type { RoleAssignment, Member } from "./members";
 import type { PasswordPolicyConfig } from "./password-policy";
@@ -81,20 +81,8 @@ export async function readProjectMembers(
   projectId: string,
 ): Promise<{ members: Member[]; roleAssignments: RoleAssignment[] }> {
   const [members, roleAssignments] = await Promise.all([
-    readAllPages(async (pageToken) => {
-      const page = await api.listProjectMembers(projectId, {
-        limit: MAX_PAGE_SIZE,
-        page_token: pageToken,
-      });
-      return { items: page.members, next: page.next_page_token };
-    }),
-    readAllPages(async (pageToken) => {
-      const page = await api.queryRoleAssignments(projectId, {
-        limit: MAX_PAGE_SIZE,
-        page_token: pageToken,
-      });
-      return { items: page.role_assignments, next: page.next_page_token };
-    }),
+    api.listProjectMembers.all(projectId, { limit: MAX_PAGE_SIZE }),
+    api.queryRoleAssignments.all(projectId, { limit: MAX_PAGE_SIZE }),
   ]);
   return { members, roleAssignments };
 }

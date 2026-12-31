@@ -1,7 +1,6 @@
 import { api } from "@/api/zitadel";
 import { getConsoleProjectId } from "@/runtime/runtime";
 import { nullOnForbidden } from "@/lib/api-error";
-import { readAllPages } from "@/lib/paging";
 import type { IdpConnection, UserIdentityLink, Passkey } from "./model";
 
 /**
@@ -17,14 +16,10 @@ import type { IdpConnection, UserIdentityLink, Passkey } from "./model";
  */
 export function fetchAllIdps(projectId: string): Promise<IdpConnection[] | null> {
   return nullOnForbidden(
-    readAllPages(async (pageToken) => {
+    api.queryConnections.all(projectId, {
+      limit: 100,
       // The API sorts ascending by default.
-      const page = await api.queryConnections(projectId, {
-        limit: 100,
-        page_token: pageToken,
-        sorting: { field: "created_at", direction: "desc" },
-      });
-      return { items: page.connections, next: page.next_page_token };
+      sorting: { field: "created_at", direction: "desc" },
     }),
   );
 }
@@ -34,13 +29,7 @@ export function fetchUserIdentityLinks(
   projectId: string,
   userId: string,
 ): Promise<UserIdentityLink[]> {
-  return readAllPages(async (pageToken) => {
-    const page = await api.listUserIdentityLinks(projectId, userId, {
-      limit: 100,
-      page_token: pageToken,
-    });
-    return { items: page.identity_links, next: page.next_page_token };
-  });
+  return api.listUserIdentityLinks.all(projectId, userId, { limit: 100 });
 }
 
 /**
@@ -49,13 +38,7 @@ export function fetchUserIdentityLinks(
  * answers for a platform user who holds none.
  */
 export function fetchMyIdentityLinks(): Promise<UserIdentityLink[]> {
-  return readAllPages(async (pageToken) => {
-    const page = await api.listMyIdentityLinks(getConsoleProjectId(), {
-      limit: 100,
-      page_token: pageToken,
-    });
-    return { items: page.identity_links, next: page.next_page_token };
-  });
+  return api.listMyIdentityLinks.all(getConsoleProjectId(), { limit: 100 });
 }
 
 /**
@@ -64,13 +47,7 @@ export function fetchMyIdentityLinks(): Promise<UserIdentityLink[]> {
  * platform user who holds none.
  */
 export function fetchMyPasskeys(): Promise<Passkey[]> {
-  return readAllPages(async (pageToken) => {
-    const page = await api.listMyPasskeys(getConsoleProjectId(), {
-      limit: 100,
-      page_token: pageToken,
-    });
-    return { items: page.passkeys, next: page.next_page_token };
-  });
+  return api.listMyPasskeys.all(getConsoleProjectId(), { limit: 100 });
 }
 
 /**
