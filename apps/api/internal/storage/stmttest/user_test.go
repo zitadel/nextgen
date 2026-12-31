@@ -5,6 +5,7 @@ package stmttest
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -378,6 +379,44 @@ func TestUserStatements_ListUsersBySchemaRevision(t *testing.T) {
 			assert.Equal(t, []string{"user_rev_consumer_v1_a", "user_rev_consumer_v1_b", "user_rev_consumer_v2"},
 				list(t, database.StringContainsFold(objectType, "CONSUMER")))
 		})
+	})
+}
+
+// A schema gains a revision with every publish, and a sign-in accepts the users
+// of them all, so neither read may have a limit on how many it is given.
+func TestUserStatements_ManySchemaRevisions(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		user := newTestUser(t, projectID, schemaURL, "user_many_revisions", "many@example.com", "Many")
+		require.NoError(t, d.stmts.CreateUser(t.Context(), user))
+
+		var revisions []database.Filter[domain.UserField]
+		for i := range 2000 {
+			revisions = append(revisions, database.Equal(database.Col(domain.UserFieldSchemaURL), fmt.Sprintf("https://example.com/schemas/other-%d", i)))
+		}
+		project := database.Equal(database.Col(domain.UserFieldProjectID), projectID)
+		others := database.And(project, database.Or(revisions...))
+		// The user's own revision is one in the middle.
+		withOwn := database.And(project, database.Or(slices.Insert(slices.Clone(revisions), 1000,
+			database.Filter[domain.UserField](database.Equal(database.Col(domain.UserFieldSchemaURL), schemaURL)))...))
+
+		list := func(filter database.Filter[domain.UserField]) []string {
+			result, err := d.stmts.ListUsers(unfilteredListCtx(t), &database.ListOptions[domain.UserField]{Filter: filter}, service.UserQueryOptions{})
+			require.NoError(t, err)
+			return userIDs(result.Items)
+		}
+		assert.Equal(t, []string{user.ID}, list(withOwn))
+		assert.Empty(t, list(others))
+
+		signIn := service.UserQueryOptions{
+			Attributes:           []domain.Attribute{{Key: "email", Value: "many@example.com"}},
+			UniqueAttributesOnly: true,
+		}
+		got, err := d.stmts.GetUser(t.Context(), withOwn, signIn)
+		require.NoError(t, err)
+		assert.Equal(t, user.ID, got.ID)
+		_, err = d.stmts.GetUser(t.Context(), others, signIn)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }
 

@@ -21,6 +21,11 @@ type statementCompiler struct {
 // EscapeLikePattern uses backslash.
 const likeEscape = ` ESCAPE '\'`
 
+// maxFlatOrTerms is how many terms of an OR are written side by side. SQLite
+// parses a flat OR one level deeper per term and refuses an expression more
+// than 1000 levels deep.
+const maxFlatOrTerms = 100
+
 func (c *statementCompiler) Reset() {
 	c.Builder.Reset()
 	c.args = nil
@@ -197,6 +202,12 @@ func compileOrFilter[F ~uint8, T any](c *statementCompiler, filter database.OrFi
 	if len(filter.Filters) == 1 {
 		compileFilter(c, filter.Filters[0], schema)
 		return
+	}
+	if len(filter.Filters) > maxFlatOrTerms {
+		// Halving keeps the depth logarithmic. The planner flattens nested ORs
+		// again, so the indexes still apply.
+		half := len(filter.Filters) / 2
+		filter = database.Or[F](database.Or(filter.Filters[:half]...), database.Or(filter.Filters[half:]...))
 	}
 
 	c.WriteString("(")
