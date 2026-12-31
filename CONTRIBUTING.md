@@ -593,23 +593,17 @@ sections:
 ### Asking Claude for a review
 
 This is a trial of Claude on Amazon Bedrock, beside the managed Claude Code
-Review that answers `@claude review`. Both follow [`REVIEW.md`](REVIEW.md).
-With write access to the repository, comment on the pull request:
+Review that answers `@claude review`. With write access, comment on a pull
+request:
 
 ```text
 /claude-review
-/claude-review the migration and its rollback
 ```
 
-Text after the command is what Claude reviews first. Findings arrive as inline
-comments and a summary in one conversation comment. Claude never pushes or
-approves. Asking again replaces a review that is still running. Pull requests
-from forks are refused.
-
-If no review arrives, the `claude-bedrock-review` run says why.
-
-One review can cost at most about $10. What it did cost is `total_cost_usd` in
-that run's log. Setup and the off switch: [`deploy/aws`](deploy/aws/README.md).
+Claude follows [`REVIEW.md`](REVIEW.md), comments on the lines and sums up in
+one comment, which links to the run. It skips pull requests from forks, and
+cannot read a diff of over 300 files or 20,000 lines. One review costs at most
+about $10. Setup and off switch: [`deploy/aws`](deploy/aws/README.md).
 
 ### Merging
 
