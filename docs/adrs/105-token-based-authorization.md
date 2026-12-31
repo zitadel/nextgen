@@ -3,7 +3,7 @@
 > **Status:** Proposed
 > **Date:** 2026-12-30
 > **Context:** A valid login token shows who the caller is, not what the caller can do.
-> **Related:** ADR 082 (OAuth and OIDC server), ADR 092 (MCP server)
+> **Related:** ADR 082 (the OAuth and OpenID Connect server), section 5 on protected APIs and scopes; ADR 034 (external permission management); ADR 104 (securing MCP servers)
 
 ## Context
 
@@ -13,11 +13,11 @@ A valid login token shows who the caller is. It does not show that this caller c
 
 Two limits apply to a call. Roles say what the user can do. Scopes say what the app or agent was granted. A user who can delete lists can still connect an agent that only reads them.
 
-Login tokens from the new Zitadel server carry scopes today. They do not carry roles yet, which is tracked in [issue 425](https://github.com/zitadel/nextgen/issues/425). Rules about one particular thing, such as who owns list 7, are not in a token at all.
+The new Zitadel server does not yet accept a customer’s own API, so a token cannot carry the customer’s own scopes. Tokens do not carry roles yet either, which is tracked in [issue 425](https://github.com/zitadel/nextgen/issues/425). Rules about one particular thing, such as who owns list 7, are not in a token at all.
 
 ## Decision
 
-The SDKs will authorize each call with the scopes and roles in the login token. Scope rules work today. A rule that requires a role refuses every call until tokens carry roles.
+The SDKs will authorize each call with the scopes and roles in the login token. Scope rules work once the server accepts a customer’s API, and role rules once tokens carry roles. Until then such a rule refuses every call.
 
 - The developer names the roles and scopes on each tool or route.
 - The SDK checks them before the handler runs.
