@@ -103,10 +103,6 @@ None.
 
 ## Alternatives considered
 
-### Rules written in each tool
-
-Developers write the checks as code inside each tool or route. The checks are then spread across the application, they are hard to review, and one is easy to forget.
-
 ### Policies only
 
 Every check goes to a policy engine (ADR 106, policy-based authorization). The customer would then have to run a policy engine even for a simple role check.
