@@ -258,6 +258,32 @@ func (s *State) PopBackStack() (BackEntry, bool) {
 	return prev, true
 }
 
+// DropProvisionalUser forgets the user a pending provisional registration
+// would create. Called before [State.ClearPendingChallenge] when the ceremony
+// ends without creating them, so the flow does not take them for a real user.
+func (s *State) DropProvisionalUser() {
+	if s.PendingChallenge != nil && s.PendingChallenge.Provisional {
+		s.CollectedData.UserID = ""
+	}
+}
+
+// verifiesPassword reports whether a password submitted now is checked
+// against the one the user has. A sign-in always checks it. A sign-up checks
+// it once the flow has its user, such as one a provider signed in: until then
+// the password is the one the new user chooses. A provisional user does not
+// exist yet, so they have none to check.
+func (s *State) verifiesPassword() bool {
+	switch s.CurrentPurpose {
+	case domain.FlowDefinitionPurposeLogin:
+		return true
+	case domain.FlowDefinitionPurposeRegister:
+		provisional := s.PendingChallenge != nil && s.PendingChallenge.Provisional
+		return s.CollectedData.UserID != "" && !provisional
+	default:
+		return false
+	}
+}
+
 // ClearPendingChallenge drops any outstanding ceremony binding on the
 // state. Called when the challenge is superseded (verify succeeded, or
 // the user navigated away).

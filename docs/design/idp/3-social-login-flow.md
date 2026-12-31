@@ -329,6 +329,23 @@ transitions route it:
 | **Unknown subject** | `sso_user_not_found` | **Targets the data collection step** ([New Users: Prefill and Confirm](#new-users-prefill-and-confirm); `register-sso` in area 4's scaffold), except on the `password` step under `creation: auto`, where the attempt is already bound to the identified user, so the engine restarts the flow instead of creating anyone. Under `creation: disabled`, `sso_user_not_found` is not raised; the unknown subject is an error on the originating step ([Failures and Recovery](#failures-and-recovery)). |
 | **Unknown subject with unique-property collision** | `user_already_exists` | **Targets the conflict resolution step** ([Conflict Resolution Flow](#conflict-resolution-flow); `sso-conflict` in area 4's scaffold), including from the `password` step, where the attempt is already bound to the identified user. The engine binds it to the colliding account either way, and a correct password or passkey on the conflict step signs that account in. |
 
+### Password After a Provider Sign-In
+
+`sso_authenticated` targets the terminal step or another step. A flow from
+`--preset password-passkey` routes it to the `passkey` step. The outcome does
+not change the purpose, so a sign-up reports `register` to the end, for a
+linked user and for a new one.
+
+A password step after `sso_authenticated` checks the password of the user the
+provider signed in, under `register` as under `login`. The same holds for a
+password step after the data collection step (`create_user_with_sso`), which
+checks the password of the user that step created.
+
+A user created without a password has none to check, so the step rejects every
+password with `error.invalid_credentials`, and it does not set one. Do not put
+a password step there when the connection can create users. To let a new user
+choose a password, put the password field on the data collection step.
+
 ### Creation Without Collection (`creation: auto`)
 
 Under `creation: auto` (the default), the engine **creates the account

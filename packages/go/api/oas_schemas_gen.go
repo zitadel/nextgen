@@ -49223,7 +49223,9 @@ type FlowDefinitionStep struct {
 	//    to `register`.
 	//  - `user_already_exists`: an identifier that has an account, typed on a sign-up or returned by a
 	//    provider's sign-in. Following this transition also switches the flow to `login`.
-	//  - `sso_authenticated`: a provider's sign-in matched an account.
+	//  - `sso_authenticated`: a provider's sign-in matched an account, or created one. The flow keeps its
+	//    purpose. A password step after it checks the account's password. An account created without one
+	//    has none to check, so that step refuses every password.
 	//  - `sso_user_not_found`: a provider's sign-in matched no account.
 	//
 	// Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;
@@ -49431,7 +49433,9 @@ func (s *FlowDefinitionStepOnSuccess) UnmarshalText(data []byte) error {
 //     to `register`.
 //   - `user_already_exists`: an identifier that has an account, typed on a sign-up or returned by a
 //     provider's sign-in. Following this transition also switches the flow to `login`.
-//   - `sso_authenticated`: a provider's sign-in matched an account.
+//   - `sso_authenticated`: a provider's sign-in matched an account, or created one. The flow keeps its
+//     purpose. A password step after it checks the account's password. An account created without one
+//     has none to check, so that step refuses every password.
 //   - `sso_user_not_found`: a provider's sign-in matched no account.
 //
 // Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;

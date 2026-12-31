@@ -114,6 +114,9 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 				if err := r.dropResolvedUser(pc, "unmet authentication requirements"); err != nil {
 					return StepResult{}, err
 				}
+				if err := r.applyPasswordPolicy(pc.ctx, pc.state, pc.currentStep, resolved.Fields); err != nil {
+					return StepResult{}, err
+				}
 			}
 			return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorUnmetAuthenticationRequirements, nil))
 		}
@@ -137,6 +140,9 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		}
 		// The password goes with the identity, as on back.
 		delete(pc.state.CollectedData.AuthMethods, domain.AuthMethodPassword)
+		if err := r.applyPasswordPolicy(pc.ctx, pc.state, nextStep, nextResolved.Fields); err != nil {
+			return StepResult{}, err
+		}
 	}
 	if err := r.prefillStep(pc.ctx, pc.state, nextStep, &nextResolved); err != nil {
 		return StepResult{}, err
@@ -237,6 +243,8 @@ func identifierFieldsOnly(resolved domain.FlowResolvedFields, values map[string]
 // applyOutcomeFlip flips CurrentPurpose on resolution outcomes:
 // login + user_not_found → register; login + sso_user_not_found → register;
 // register + user_already_exists → login, typed or SSO. Recovery never flips.
+// sso_authenticated does not flip: a client tells a sign-up from a sign-in by
+// the purpose, and [State.verifiesPassword] covers a password step after it.
 func applyOutcomeFlip(state *State, outcome string) {
 	switch {
 	case state.CurrentPurpose == domain.FlowDefinitionPurposeLogin &&
@@ -248,9 +256,10 @@ func applyOutcomeFlip(state *State, outcome string) {
 }
 
 // dispatchChallenges submits field-shaped challenges in
-// [challengeDispatchOrder]. CurrentPurpose decides verify-vs-skip. What
-// reaches it is what the action submitted, so a leg that consumes a subset
-// (see [identifierFieldsOnly]) dispatches a subset.
+// [challengeDispatchOrder]. CurrentPurpose decides verify-vs-skip, for a
+// password with the flow's user ([State.verifiesPassword]). What reaches it is
+// what the action submitted, so a leg that consumes a subset (see
+// [identifierFieldsOnly]) dispatches a subset.
 func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolvedFields) (dispatchResult, error) {
 	ctx, state, fields := pc.ctx, pc.state, pc.in.Fields
 	for _, challenge := range challengeDispatchOrder {
@@ -290,7 +299,7 @@ func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolve
 				return dispatchResult{Outcome: domain.FlowImplicitOutcomeUserAlreadyExists}, nil
 			}
 		case domain.FlowFieldChallengePassword:
-			if state.CurrentPurpose != domain.FlowDefinitionPurposeLogin {
+			if !state.verifiesPassword() {
 				continue
 			}
 			failure, err := r.verifySignInPassword(pc, value)

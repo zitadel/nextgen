@@ -167,17 +167,17 @@ func (r *Runtime) resolveStepFields(ctx context.Context, state *State, step *dom
 	return resolved, nil
 }
 
-// applyPasswordPolicy sets the length rules of a step's password fields for
-// the purpose the flow runs under, so the rendered step and the submit check
-// carry the same ones. Where the user chooses a password (register,
-// recovery), the field carries the project's policy bounds: the form can show
-// them, and a candidate the gate would refuse is refused on this step. Where
-// the user enters one they have, the field carries none: a stored password
+// applyPasswordPolicy sets the length rules of a step's password fields, so
+// the rendered step and the submit check carry the same ones. Where the user
+// chooses a password (recovery, and register until the flow has its user),
+// the field carries the project's policy bounds: the form can show them, and
+// a candidate the gate would refuse is refused on this step. Where the user
+// enters one they have ([State.verifiesPassword]), the field carries none: a stored password
 // may predate a stricter policy, and verifying it is the only check. The
 // bounds are public on purpose: a user cannot choose a valid password without
 // them (ADR 066, What a step discloses).
 func (r *Runtime) applyPasswordPolicy(ctx context.Context, state *State, step *domain.FlowDefinitionStep, fields []domain.FlowField) error {
-	if !domain.ChoosesPassword(state.CurrentPurpose) {
+	if state.verifiesPassword() || !domain.ChoosesPassword(state.CurrentPurpose) {
 		return nil
 	}
 	read := false

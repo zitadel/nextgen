@@ -336,6 +336,15 @@ a definition error. The copy change the UI owes on a switch is the step's
 `notice.sso_user_not_found`), which the engine sets on the step right after an
 automatic switch (#2373).
 
+**Amendment (2026-12-30, #1466, SSO on a sign-up).** `CurrentPurpose` alone no
+longer decides verify-vs-skip for a password. Under `register`, the engine also
+verifies a password once the flow has its user: one a provider signed in, or
+one an earlier step created. Until then the password is the one the new user
+chooses. The user of an unfinished passkey registration does not count, because
+they do not exist yet. `sso_authenticated` does not switch the purpose, so a
+sign-up reports `register` to the end. See
+[Password after a provider sign-in](../design/idp/3-social-login-flow.md#password-after-a-provider-sign-in).
+
 A transition that declares `purpose` may leave out `target`: it goes to that
 purpose's entry step, the only step it may name. The definition keeps what the
 author wrote, and the engine and both validators resolve the step where they

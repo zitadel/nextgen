@@ -1373,6 +1373,23 @@ func TestFlowStateMachine_SessionFlow_PasskeyRegisterChecksThePasswordOnItsStep(
 		assert.Nil(t, refused.Step.Challenge)
 	})
 
+	// A sign-up that has its user, such as one a provider signed in, checks
+	// the password as a sign-in does.
+	t.Run("a register step checks the password of the flow's user", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowTestWorld(t)
+		state := startSessionFlowFor(t, w, domain.FlowDefinitionPurposeRegister, attemptID, "")
+		state.CollectedData.UserID = userID
+		w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).Return(domain.ErrAuthAttemptProofRejected(nil))
+		w.authAttemptService.EXPECT().IssueChallenge(gomock.Any(), gomock.Any()).Times(0)
+
+		refused, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, register)
+		require.NoError(t, err)
+		require.NotNil(t, refused.Step.Error)
+		assert.Equal(t, flowengine.StepErrorInvalidCredentials, *refused.Step.Error)
+		assert.Nil(t, refused.Step.Challenge)
+	})
+
 	// A sign-up step's password is the one the new user chooses, not one to
 	// sign in with: it is kept, not checked.
 	t.Run("a register step keeps the password it collects", func(t *testing.T) {
