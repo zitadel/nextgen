@@ -58,7 +58,7 @@ const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com
 export default wrap(orders.guard(), handler);
 ```
 
-ADR 106 covers rules that change without a release of the application.
+ADR 106 (policy-based authorization) covers rules that change without a release of the application.
 
 ## Consequences
 
@@ -72,7 +72,7 @@ A removed role stays in effect until the token expires. A change to a rule needs
 
 ### Neutral
 
-Rules about one particular thing, such as who owns a list, stay in application code until a customer adds policies (ADR 106).
+Rules about one particular thing, such as who owns a list, stay in application code until a customer adds policies (ADR 106, policy-based authorization).
 
 ## Alternatives considered
 
@@ -82,4 +82,4 @@ Developers write the checks as code inside each tool or route. The checks are th
 
 ### Policies only
 
-Every check goes to a policy engine (ADR 106). The customer must then run one more program, also for a rule as simple as a role.
+Every check goes to a policy engine (ADR 106, policy-based authorization). The customer must then run one more program, also for a rule as simple as a role.
