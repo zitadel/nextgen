@@ -10,17 +10,10 @@
 >
 > **Date:** 2026-12-30
 > **Context:** Token roles and scopes cannot answer questions about one particular thing.
->
-> **Related:**
->
-> - [ADR 105 (token-based authorization)](105-token-based-authorization.md)
-> - [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md)
-> - [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md)
-> - [ADR 066 (operation policies)](066-operation-policies.md), on rules for Zitadel’s own operations
 
 ## Context
 
-This is the second of two ADRs on authorization (deciding what a caller may do). The first is ADR 105 (token-based authorization).
+This is the second of two ADRs on authorization (deciding what a caller may do). The first is [ADR 105 (token-based authorization)](105-token-based-authorization.md).
 
 In ADR 105, the SDK decides access from the roles and scopes in the login token. That answers “can this user delete lists?”. It cannot answer “can this user delete list 7?”, because only the application knows who owns list 7.
 
@@ -28,7 +21,7 @@ ADR 105 leaves such rules in application code. Today a developer writes them ins
 
 Zitadel wants rules that are written as policies, checked next to the application, and recorded for audit. A check must work without a call across the internet.
 
-The Zitadel server already has a permission engine (ADR 032, permission catalogs). It reads rules in the language of OpenFGA, an open source permission system. It keeps its facts, such as who owns what, in the Zitadel database. It does not check rules inside a customer’s application, and it does not know that application’s data.
+The Zitadel server already has a permission engine ([ADR 032](032-permission-catalogs.md), permission catalogs). It reads rules in the language of [OpenFGA](https://openfga.dev/docs), an open source permission system. It keeps its facts, such as who owns what, in the Zitadel database. It does not check rules inside a customer’s application, and it does not know that application’s data.
 
 ### Terminology
 
@@ -77,7 +70,7 @@ flowchart LR
 
 Approving this ADR approves step 1: OPA as the policy engine, and a connector to it in each SDK. Step 2 needs its own ADR.
 
-Zitadel will use [Open Policy Agent](https://www.openpolicyagent.org/docs/) (OPA) as the policy engine. For each call, the SDK asks an OPA server whether the call is allowed.
+Zitadel will use Open Policy Agent (OPA) as the policy engine. For each call, the SDK asks an OPA server whether the call is allowed.
 
 The SDK uses the OPA [REST API](https://www.openpolicyagent.org/docs/rest-api), which is JSON over HTTP. It does not use [AuthZEN](https://openid.net/specs/authorization-api-1_0.html), the OpenID standard for such questions, because OPA [does not support it](https://github.com/open-policy-agent/opa/issues/8449).
 
@@ -89,7 +82,7 @@ Zitadel chose OPA for these reasons:
 
 ### 2. Which SDKs
 
-The same SDKs as in ADR 104 (securing MCP servers): TypeScript, Python, C#, Go, Rust, Swift, Java, PHP and Kotlin.
+The same SDKs as in [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md): TypeScript, Python, C#, Go, Rust, Swift, Java, PHP and Kotlin.
 
 ### 3. What a customer writes
 
@@ -154,9 +147,9 @@ Zitadel delivers this in two steps:
 
 **Policy store (step 2).** A policy store is a server that holds the customer’s policies. OPA fetches them as one compressed file and checks for a newer one from time to time. The store serves the file over HTTPS and [signs it](https://www.openpolicyagent.org/docs/management-bundles#signing). OPA rejects a file whose signature does not match.
 
-**Audit endpoint (step 2).** OPA records each decision: who asked, what for, and the answer. It [sends these records](https://www.openpolicyagent.org/docs/management-decision-logs), called decision logs, to a Zitadel web address. The customer turns this on in the OPA configuration. A decision log includes the facts that the application sent, which can be sensitive. OPA must [hide sensitive fields](https://www.openpolicyagent.org/docs/management-decision-logs#masking-sensitive-data) before it sends a log. The policy store ADR will decide which fields OPA hides by default.
+**Audit endpoint (step 2).** OPA records each decision: who asked, what for, and the answer. It sends these records, called decision logs, to a Zitadel web address. The customer turns this on in the OPA configuration. A decision log includes the facts that the application sent, which can be sensitive. OPA must [hide sensitive fields](https://www.openpolicyagent.org/docs/management-decision-logs#masking-sensitive-data) before it sends a log. The policy store ADR will decide which fields OPA hides by default.
 
-**What this changes in earlier ADRs.** ADR 034 (external permission management) says that customers write permission rules in the OpenFGA language and need no separate authorization service. ADR 032 (permission catalogs) planned one engine for Zitadel’s and customers’ rules. This ADR changes both for policies: the customer writes them in Rego and runs OPA. Customers still give users access to apps, and tokens still carry the result. The Zitadel server still uses its engine for Zitadel’s own permissions.
+**What this changes in earlier ADRs.** [ADR 034 (external permission management)](034-external-permission-management.md) says that customers write permission rules in the OpenFGA language and need no separate authorization service. ADR 032 (permission catalogs) planned one engine for Zitadel’s and customers’ rules. This ADR changes both for policies: the customer writes them in Rego and runs OPA. Customers still give users access to apps, and tokens still carry the result. The Zitadel server still uses its engine for Zitadel’s own permissions.
 
 ### 5. Rules that always apply
 
@@ -181,11 +174,11 @@ Customers who use policies must run OPA. Zitadel also moves away from OpenFGA fo
 
 ## Alternatives considered
 
-Zitadel looked at two other engines. The Cedar project offers no server. OpenFGA needs a copy of each application’s data.
+Zitadel looked at two other engines. The [Cedar](https://docs.cedarpolicy.com/) project offers no server. OpenFGA needs a copy of each application’s data.
 
 ### Cedar
 
-[Cedar](https://docs.cedarpolicy.com/) is an open source policy language and a library that decides.
+Cedar is an open source policy language and a library that decides.
 
 - The Cedar project publishes no official server and no sidecar container. The one sidecar that Zitadel found, [cedar-agent](https://github.com/permitio/cedar-agent), comes from another company.
 - There is therefore no official remote protocol. For remote checks, Zitadel would have to build and run a policy service itself.
@@ -195,8 +188,31 @@ Zitadel looked at two other engines. The Cedar project offers no server. OpenFGA
 
 ### OpenFGA
 
-[OpenFGA](https://openfga.dev/docs) is a server that answers questions from relationships it stores, such as “Anna owns list 7”.
+OpenFGA is a server that answers questions from relationships it stores, such as “Anna owns list 7”.
 
 - It decides from facts in its own database. An application can send a few facts with each question. For real use, it must copy its facts into that database and keep them up to date.
 - It can be built into Go programs only. Every other SDK would need it as a second service with a database.
 - It is a good fit for rules that follow long chains of relationships, which most Zitadel customers do not need to start with.
+
+## References
+
+- [ADR 032 (permission catalogs)](032-permission-catalogs.md)
+- [ADR 034 (external permission management)](034-external-permission-management.md)
+- [ADR 066 (operation policies)](066-operation-policies.md)
+- [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md)
+- [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md)
+- [ADR 105 (token-based authorization)](105-token-based-authorization.md)
+- [Open Policy Agent](https://www.openpolicyagent.org/docs/)
+- [Open Policy Agent REST API](https://www.openpolicyagent.org/docs/rest-api)
+- [AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html)
+- [Open Policy Agent issue 8449: AuthZEN support](https://github.com/open-policy-agent/opa/issues/8449)
+- [Open Policy Agent bundles](https://www.openpolicyagent.org/docs/management-bundles)
+- [Open Policy Agent decision logs](https://www.openpolicyagent.org/docs/management-decision-logs)
+- [Open Policy Agent container image](https://hub.docker.com/r/openpolicyagent/opa)
+- [Open Policy Agent on Docker](https://www.openpolicyagent.org/docs/deploy/docker)
+- [Open Policy Agent on Kubernetes](https://www.openpolicyagent.org/docs/deploy/k8s)
+- [Open Policy Agent bundle signing](https://www.openpolicyagent.org/docs/management-bundles#signing)
+- [Open Policy Agent decision log masking](https://www.openpolicyagent.org/docs/management-decision-logs#masking-sensitive-data)
+- [Cedar](https://docs.cedarpolicy.com/)
+- [cedar-agent](https://github.com/permitio/cedar-agent)
+- [OpenFGA](https://openfga.dev/docs)
