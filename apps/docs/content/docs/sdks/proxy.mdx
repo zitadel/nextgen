@@ -43,6 +43,22 @@ The session cookies Zitadel used before, `__nextgen_session` and `__nextgen_sess
 
 The dev proxies the SDK pages show for single-page apps pass cookies through unchanged: they add no cookie handling, so the session is the cookie Zitadel sets, and on `localhost` the app shares it with the console. In production, an SPA's own proxy passes Zitadel's session cookie through, which is fine there: a production host serves one project.
 
+## Behind another proxy
+
+The server reads the address a browser used from `X-Forwarded-Host` and
+`X-Forwarded-Proto`. The SDK proxy sets each one only when the request has none,
+so the values of a CDN or load balancer in front of your app are kept. So are
+values a client sent, unless the proxy in front replaces them.
+
+Configure the proxy in front of your app to overwrite both headers, never to
+append to them. The server uses the first entry of a list, which behind a proxy
+that appends can be the client's. A proxy that passes `Host` on unchanged can
+remove `X-Forwarded-Host` instead.
+
+The same holds for a proxy in front of a Zitadel server you run yourself. The
+[configuration guide](https://github.com/zitadel/nextgen/blob/main/docs/quick-start/configuration.md#behind-a-proxy)
+lists what the server accepts and shows an nginx example.
+
 ## OAuth issuer and metadata
 
 A project's [OAuth authorization server](/docs/guides/enable-oauth) is reached through the proxy, so its issuer is your app's own address: `{origin}/__nextgen/oauth/{project_id}`, such as `https://app.acme.com/__nextgen/oauth/<project-id>`. An OAuth client checks that the metadata it fetched names the issuer it asked for. So Zitadel must build that same URL from the request the proxy forwarded.

@@ -2,6 +2,7 @@ package httputil
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"sync/atomic"
 )
@@ -16,9 +17,11 @@ const ProxyPrefix = "/__nextgen"
 // connection has TLS and http otherwise, and the first X-Forwarded-Host,
 // else the request's Host. A chain of proxies may send either forwarded
 // header as a comma-separated list; its first entry is the one the
-// client's request arrived with. It returns "" when no host is known.
+// client's request arrived with. A forwarded host that is no plain
+// host[:port], or a scheme other than http and https, counts as not sent. It
+// returns "" when no host is known.
 func ForwardedOrigin(r *http.Request) string {
-	host := firstForwarded(r.Header.Get("X-Forwarded-Host"))
+	host := forwardedHost(r)
 	if host == "" {
 		host = r.Host
 	}
@@ -28,10 +31,24 @@ func ForwardedOrigin(r *http.Request) string {
 	return forwardedProto(r) + "://" + host
 }
 
-// forwardedProto is the first X-Forwarded-Proto, else https when the
-// connection has TLS and http otherwise.
+// forwardedHost is the first X-Forwarded-Host, or "" when there is none or it
+// is not a plain host[:port].
+func forwardedHost(r *http.Request) string {
+	host := firstForwarded(r.Header.Get("X-Forwarded-Host"))
+	u, err := url.Parse("http://" + host)
+	// The parsed host differs from the header when the header also carries
+	// userinfo, a path, a query or a fragment.
+	if err != nil || u.Host != host || strings.HasSuffix(host, ":") || checkHost(u) != nil {
+		return ""
+	}
+	return host
+}
+
+// forwardedProto is the first X-Forwarded-Proto in lower case when that is
+// http or https, else https when the connection has TLS and http otherwise.
 func forwardedProto(r *http.Request) string {
-	if proto := firstForwarded(r.Header.Get("X-Forwarded-Proto")); proto != "" {
+	proto := strings.ToLower(firstForwarded(r.Header.Get("X-Forwarded-Proto")))
+	if proto == "http" || proto == "https" {
 		return proto
 	}
 	if r.TLS != nil {
@@ -77,16 +94,16 @@ func canonicalHost(host string) string {
 // without asking a project. X-Forwarded-Host is any caller's to send: a
 // proxy in front may set it (Vercel, a scaffolded app's SDK proxy), but a
 // caller that reaches the server past such a proxy (a load balancer passes
-// the header through) chooses it. It is vouched for when there is none,
-// when it repeats Host, or when it names the host of an origin
-// SetKnownOrigins named, with or without a default port; the origin is then
-// that configured origin, whatever scheme the proxy forwarded. Anything else
-// is a claim: a caller that needs the origin to hold for a project holds it
-// to the project's registered origins, as the issuer and a flow's passkey
-// origin do, and one that cannot uses DirectOrigin.
+// the header through) chooses it. It is vouched for when there is none that
+// ForwardedOrigin accepts, when it repeats Host, or when it names the host of
+// an origin SetKnownOrigins named, with or without a default port; the origin
+// is then that configured origin, whatever scheme the proxy forwarded.
+// Anything else is a claim: a caller that needs the origin to hold for a
+// project holds it to the project's registered origins, as the issuer and a
+// flow's passkey origin do, and one that cannot uses DirectOrigin.
 func RequestOrigin(r *http.Request) (origin string, vouched bool) {
 	origin = ForwardedOrigin(r)
-	host := firstForwarded(r.Header.Get("X-Forwarded-Host"))
+	host := forwardedHost(r)
 	if host == "" || strings.EqualFold(host, r.Host) {
 		return origin, true
 	}

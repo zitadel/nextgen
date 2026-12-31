@@ -26,6 +26,34 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.tls.address` | `NEXTGEN_SERVER_TLS_ADDRESS` | `:8443` | Listen address of the HTTPS listener. |
 | `server.tls.plain_disabled` | `NEXTGEN_SERVER_TLS_PLAIN_DISABLED` | `false` | Turn the plain HTTP listener on `server.address` off, to serve HTTPS only. Needs the certificate and key. |
 
+### Behind a proxy
+
+The server learns the address a browser used from the headers of the proxy in
+front of it. It uses that address for passkeys, the OAuth issuer, the `Secure`
+attribute of cookies and the origin check on requests. The proxy must:
+
+- **Set `X-Forwarded-Proto`** to `http` or `https`, the scheme the browser used,
+  when it ends TLS. Overwrite any value the client sent.
+- **Set `X-Forwarded-Host`** to the `host[:port]` the browser used, overwriting
+  any value the client sent. Or pass `Host` on unchanged and remove
+  `X-Forwarded-Host`: the server prefers that header to `Host`.
+
+Never append to either header. The server reads the first entry of a
+comma-separated list, so behind a proxy that appends, that entry can be a value
+the client sent.
+
+In nginx, `proxy_set_header` overwrites:
+
+```nginx
+proxy_set_header X-Forwarded-Host $http_host;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
+The server ignores an `X-Forwarded-Host` that is not a plain `host[:port]` and
+uses `Host`. It ignores an `X-Forwarded-Proto` other than `http` or `https` and
+uses the scheme of the connection it received. It does not read the `Forwarded`
+header. For `X-Forwarded-For`, see `server.trusted_proxy_hops` above.
+
 ## Console
 
 | YAML key                    | Environment                          | Default | Description |
