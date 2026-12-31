@@ -30,7 +30,7 @@ Today each customer has to build this security alone. It takes expert knowledge,
 
 We build SDKs that add authentication to MCP servers. A customer keeps the server they already have, adds our SDK, and Zitadel handles the login.
 
-- We follow the standard. The SDKs follow the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) and add no login method of our own.
+- We follow the standard. The SDKs follow the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) and add no login method of our own. Section 6 describes the one exception.
 - We extend, we do not replace. The SDKs plug into the official MCP SDKs.
 - Safe by default. If the SDK cannot check a caller, the call is refused.
 
@@ -68,7 +68,7 @@ function read_list(request):
 
 ### 4. How a login works
 
-1. The agent calls the MCP server without a token. The SDK refuses and returns a header with an address. Covered by the MCP specification and Protected Resource Metadata.
+1. The agent calls the MCP server without a token. The SDK refuses and returns a header with an address. If the list in section 6 is on, this happens at the first call that needs a token. Covered by the MCP specification and Protected Resource Metadata.
 2. The agent calls that address and learns that Zitadel handles login. The SDK serves this answer. Covered by Protected Resource Metadata.
 3. The agent asks Zitadel for its addresses. Covered by Authorization Server Metadata.
 4. The agent says who it is. It was registered in advance, or it gives a web address that describes it. Covered by Client ID Metadata Documents.
@@ -109,6 +109,8 @@ If a check fails, the customer’s tool does not run.
 ### 6. What a caller without a token can see
 
 By default such a caller can see the list of tools that have no restriction, but cannot run any of them. This helps an agent see what a server offers before it asks a person to log in. A customer can turn it off.
+
+This is a deliberate exception to the MCP specification, which says that a client sends authorization with [every request](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#access-token-usage). A customer who needs strict conformance turns it off.
 
 ### 7. Not in the first version
 
