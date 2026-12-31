@@ -233,6 +233,8 @@ export const it: Locale = {
   // --- Suggerimenti dalle regole di validazione ({0} = limite della regola) ---
   "hint.field_min_length": "Almeno {0} caratteri.",
   "hint.field_min_length.one": "Almeno {0} carattere.",
+  "hint.field_max_length": "Al massimo {0} caratteri.",
+  "hint.field_max_length.one": "Al massimo {0} carattere.",
 
   // --- Alert a livello di modulo ---
   "error.sign_in_server.title": "Non è stato possibile completare l'accesso.",

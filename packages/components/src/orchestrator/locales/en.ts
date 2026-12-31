@@ -261,6 +261,8 @@ export const en: Record<string, string> = {
   // (liquid.ts), when the field has no `.help` text of its own.
   "hint.field_min_length": "At least {0} characters.",
   "hint.field_min_length.one": "At least {0} character.",
+  "hint.field_max_length": "At most {0} characters.",
+  "hint.field_max_length.one": "At most {0} character.",
 
   // --- Sign-in form-level alert ---
   "error.sign_in_server.title": "We couldn't complete your sign in.",
