@@ -73,3 +73,13 @@ A removed role stays in effect until the token expires. A change to a rule needs
 ### Neutral
 
 Rules about one particular thing, such as who owns a list, stay in application code until a customer adds policies (ADR 106).
+
+## Alternatives considered
+
+### Rules written in each tool
+
+Developers write the checks as code inside each tool or route. The checks are then spread across the application, they are hard to review, and one is easy to forget.
+
+### Policies only
+
+Every check goes to a policy engine (ADR 106). The customer must then run one more program, also for a rule as simple as a role.
