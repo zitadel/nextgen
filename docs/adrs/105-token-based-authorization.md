@@ -39,7 +39,7 @@ The SDKs will authorize each call with the scopes and roles in the login token. 
 
 ### 2. Which SDKs
 
-The same SDKs as in [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md): TypeScript, Python, C#, Go, Rust, Swift, Java, PHP and Kotlin.
+The same supported SDKs as in [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md).
 
 ### 3. What a customer writes
 
