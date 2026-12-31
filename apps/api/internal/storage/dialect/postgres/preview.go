@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -95,7 +96,7 @@ func (ps previewStatements) DeleteExpiredPreview(ctx context.Context, projectID,
 func (ps previewStatements) delete(ctx context.Context, query string, args ...any) (bool, error) {
 	tag, err := ps.client.Exec(ctx, query, args...)
 	if err != nil {
-		return false, wrapError(err)
+		return false, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return tag.RowsAffected() > 0, nil
 }

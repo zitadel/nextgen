@@ -7,6 +7,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -111,7 +112,7 @@ func (s cryptoKeyStatements) GetProjectEncryptionKeyWithKEKs(ctx context.Context
 func (s cryptoKeyStatements) collectEncryptionKeyWithKEKs(ctx context.Context, query string, args ...any) (*domain.EncryptionKey, []*domain.EncryptionKey, error) {
 	rows, err := s.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, nil, wrapError(err)
+		return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	defer rows.Close()
 
@@ -131,7 +132,7 @@ func (s cryptoKeyStatements) collectEncryptionKeyWithKEKs(ctx context.Context, q
 			&key.ID, &key.ProjectID, &key.Key, &algorithmStr, &stateStr,
 			&createdNano, &activatedNano, &retiredNano, &purposeStr, &isTarget,
 		); err != nil {
-			return nil, nil, wrapError(err)
+			return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 		}
 		key.Algorithm = jose.ContentEncryption(algorithmStr)
 		key.State = domain.KeyState(stateStr)
@@ -145,7 +146,7 @@ func (s cryptoKeyStatements) collectEncryptionKeyWithKEKs(ctx context.Context, q
 		}
 		if isTarget == 1 {
 			if target != nil {
-				return nil, nil, wrapError(errTooManyRows)
+				return nil, nil, wrapError(errreport.WithOrigin(errTooManyRows, 1))
 			}
 			target = key
 		} else {
@@ -153,7 +154,7 @@ func (s cryptoKeyStatements) collectEncryptionKeyWithKEKs(ctx context.Context, q
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, wrapError(err)
+		return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	if target == nil {
 		return nil, nil, database.NewNoRowFoundError(nil)

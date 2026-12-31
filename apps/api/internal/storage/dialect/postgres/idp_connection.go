@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -159,11 +160,11 @@ func (s idpConnectionStatements) getOne(ctx context.Context, filter database.Fil
 
 	rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	entity, err := pgx.CollectExactlyOneRow(rows, scanIDPConnection)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return entity, nil
 }
@@ -212,11 +213,11 @@ func (s idpConnectionStatements) list(ctx context.Context, opts *database.ListOp
 
 		rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
 		if err != nil {
-			return nil, wrapError(err)
+			return nil, wrapError(errreport.WithOrigin(err, 1))
 		}
 		items, err := pgx.CollectRows(rows, scanIDPConnection)
 		if err != nil {
-			return nil, wrapError(err)
+			return nil, wrapError(errreport.WithOrigin(err, 1))
 		}
 
 		return items, nil

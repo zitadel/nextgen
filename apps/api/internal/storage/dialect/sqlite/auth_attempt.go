@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/authattempt"
@@ -266,7 +267,7 @@ func (as authAttemptStatements) getAttempt(ctx context.Context, query string, ar
 func (as authAttemptStatements) getAttemptWithChecks(ctx context.Context, query string, args ...any) (*domain.AuthAttempt, []v2session.StoredCheck, error) {
 	rows, err := as.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, nil, wrapError(err)
+		return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	defer rows.Close()
 	attempt := new(domain.AuthAttempt)
@@ -524,7 +525,7 @@ func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt
 	var returnedID string
 	args := append([]any{projectID, authAttemptID, checkID, int64(factor.Type()), now.UnixNano(), payloadArg}, extra...)
 	if err := as.client.QueryRow(ctx, stmt, args...).Scan(&returnedID); err != nil {
-		return "", fmt.Errorf("failed to set factor: %w", wrapError(err))
+		return "", fmt.Errorf("failed to set factor: %w", wrapError(errreport.WithOrigin(err, 1)))
 	}
 	factor.SetLastVerifiedAt(now)
 	return returnedID, nil

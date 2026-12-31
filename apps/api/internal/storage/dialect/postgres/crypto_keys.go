@@ -6,6 +6,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/jackc/pgx/v5"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -115,7 +116,7 @@ func (s cryptoKeyStatements) GetProjectEncryptionKeyWithKEKs(ctx context.Context
 func (s cryptoKeyStatements) collectEncryptionKeyWithKEKs(ctx context.Context, query string, args ...any) (*domain.EncryptionKey, []*domain.EncryptionKey, error) {
 	rows, err := s.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, nil, wrapError(err)
+		return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	defer rows.Close()
 
@@ -127,11 +128,11 @@ func (s cryptoKeyStatements) collectEncryptionKeyWithKEKs(ctx context.Context, q
 		key := new(domain.EncryptionKey)
 		var isTarget bool
 		if err := rows.Scan(&key.ID, &key.ProjectID, &key.Key, &key.Algorithm, &key.State, &key.CreatedAt, &key.ActivatedAt, &key.RetiredAt, &key.Purpose, &isTarget); err != nil {
-			return nil, nil, wrapError(err)
+			return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 		}
 		if isTarget {
 			if target != nil {
-				return nil, nil, wrapError(pgx.ErrTooManyRows)
+				return nil, nil, wrapError(errreport.WithOrigin(pgx.ErrTooManyRows, 1))
 			}
 			target = key
 		} else {
@@ -139,10 +140,10 @@ func (s cryptoKeyStatements) collectEncryptionKeyWithKEKs(ctx context.Context, q
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, wrapError(err)
+		return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	if target == nil {
-		return nil, nil, wrapError(pgx.ErrNoRows)
+		return nil, nil, wrapError(errreport.WithOrigin(pgx.ErrNoRows, 1))
 	}
 	return target, keks, nil
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -471,16 +472,16 @@ func (s jobStatements) execLease(ctx context.Context, build func(now int64) (str
 		stmt, args := build(nowUnixNano())
 		res, err := tx.Exec(ctx, stmt, args...)
 		if err != nil {
-			return wrapError(err)
+			return err
 		}
 		n, err := res.RowsAffected()
 		if err != nil {
-			return wrapError(err)
+			return err
 		}
 		applied = n > 0
 		return nil
 	})
-	return applied, err
+	return applied, wrapError(errreport.WithOrigin(err, 1))
 }
 
 // DeleteCompleted implements [service.JobStatements].
@@ -495,14 +496,14 @@ func (s jobStatements) DeleteCompleted(ctx context.Context, completedBefore time
 func (s jobStatements) queryJob(ctx context.Context, stmt string, args ...any) (*domain.Job, error) {
 	rows, err := s.client.Query(ctx, stmt, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	job, err := collectExactlyOneRow(rows, scanJob)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return job, nil
 }
@@ -510,11 +511,11 @@ func (s jobStatements) queryJob(ctx context.Context, stmt string, args ...any) (
 func (s jobStatements) querySchedule(ctx context.Context, stmt string, args ...any) (*domain.JobSchedule, error) {
 	rows, err := s.client.Query(ctx, stmt, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	sch, err := collectExactlyOneRow(rows, scanJobSchedule)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return sch, nil
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -137,12 +138,12 @@ func (s invitationStatements) CountPendingInvitations(ctx context.Context, proje
 func (s invitationStatements) queryOne(ctx context.Context, query string, args ...any) (*domain.Invitation, error) {
 	rows, err := s.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	defer rows.Close()
 	entity, err := collectExactlyOneRow(rows, scanInvitation)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return entity, nil
 }

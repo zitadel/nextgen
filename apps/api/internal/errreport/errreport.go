@@ -159,6 +159,25 @@ func Capture(parent error, callerSkip int) Origin {
 	return origin
 }
 
+// WithOrigin returns err carrying the origin [Capture] records for it, so an
+// error that wraps it inherits that origin instead of its own construction
+// site. A function that translates errors for many callers uses it to report
+// the caller: callerSkip 1 is the caller of the function calling WithOrigin.
+// It returns nil for a nil err.
+func WithOrigin(err error, callerSkip int) error {
+	if err == nil {
+		return nil
+	}
+	return originError{error: err, Origin: Capture(err, callerSkip)}
+}
+
+type originError struct {
+	error
+	Origin
+}
+
+func (e originError) Unwrap() error { return e.error }
+
 const captureFrames = 2 // Capture and NewReportLocation between caller and runtime.Caller.
 
 func deepestReportLocation(err error) *sloggcp.ReportLocation {

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/authattempt"
@@ -305,7 +306,7 @@ func (as authAttemptStatements) getWithChecks(ctx context.Context, query string,
 	attempt := new(domain.AuthAttempt)
 	rows, err := as.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, nil, wrapError(err)
+		return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	defer rows.Close()
 	verified, err := as.scan(rows, attempt)
@@ -524,7 +525,7 @@ func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt
 	args := append([]any{projectID, authAttemptID, factor.Type(), checkID, payload}, extra...)
 	err = as.client.QueryRow(ctx, stmt, args...).Scan(&id, &lastVerifiedAt)
 	if err != nil {
-		return "", wrapError(err)
+		return "", wrapError(errreport.WithOrigin(err, 1))
 	}
 	factor.SetLastVerifiedAt(lastVerifiedAt)
 	return id, nil
