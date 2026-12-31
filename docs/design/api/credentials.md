@@ -59,7 +59,7 @@ sk_team_… MUST NEVER:
   feature.*
   origin.*
   signing_key.*
-  webhook.*
+  destination.*
   team.create, team.write, team.delete
                                      (creating/renaming/deleting the team is
                                       human/team_admin territory; team.read of
@@ -77,7 +77,7 @@ sk_team_… MUST NEVER:
   platform.*                         (cross-project — note: the platform itself is a project)
 ```
 
-Permission names follow the flat `{resource}.{verb}` convention in [`system-permission-catalog.md`](system-permission-catalog.md). Multi-word types use `_` (`team_membership`, not `team.membership`). Project-scoped configuration resources have independent permissions (`branding.*`, `domain.*`, `feature.*`, `origin.*`, `signing_key.*`, `webhook.*`); all are explicitly denied to `sk_team_`.
+Permission names follow the flat `{resource}.{verb}` convention in [`system-permission-catalog.md`](system-permission-catalog.md). Multi-word types use `_` (`team_membership`, not `team.membership`). Project-scoped configuration resources have independent permissions (`branding.*`, `domain.*`, `feature.*`, `origin.*`, `signing_key.*`, `destination.*`); all are explicitly denied to `sk_team_`.
 
 Flat `user.*` / `team_membership.*` no longer encode the team boundary in the
 permission string (old `team.users.*` did). Compensating requirement: every

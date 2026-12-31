@@ -27,6 +27,10 @@
 > project, `project.deleted` among them, and platform admins read its events.
 > See
 > [the amendment](#amendment-2026-12-29-a-deleted-projects-last-events-ship).
+>
+> **Amendment (2026-12-30):** a project's own export is called a
+> **destination**, not a sink or a webhook. See
+> [the amendment](#amendment-2026-12-30-a-projects-own-export-is-a-destination).
 
 ## Context
 
@@ -611,3 +615,62 @@ before and after the `projects.purge` job
   who deleted a project. Everyone else's access ends with the project. This
   replaces the [amendment of 2026-11-10](#amendment-2026-11-10-platform-operators-see-every-project),
   under which a project that is gone showed nothing to an operator either.
+
+## Amendment (2026-12-30): a project's own export is a destination
+
+§3 plans a webhook that a project's admin sets up: an event sink with
+`scope=project` at `POST /projects/{id}/event_sinks`. The resource map called
+the same thing `/projects/{id}/webhooks`, and the permission catalog
+`webhook.*`. None of it is built on `main`, where every sink is the
+operator's, set in the server's configuration. So the three names can still
+become one.
+
+**Decision.** A project's own export is a **destination**, at
+`/projects/{id}/destinations`, with the permissions `destination.read`,
+`destination.write` and `destination.delete`. The contract reserves these in
+place of `webhook.*`. §3's `scope=project`, its limit of one webhook per
+project and its path are withdrawn. Where §3 and the
+[amendment of 2026-11-10](#amendment-2026-11-10-platform-operators-see-every-project)
+speak of a project-scoped sink, read destination: it sends only what the
+project's own readers see, and nothing before the claim.
+
+- A destination receives the project's events and has a `type`: `webhook` is
+  built first, `otlp` for an OpenTelemetry collector next. Another place that
+  takes events is another type, not another resource.
+- No sign-in and no API call waits for a destination. What it missed is sent
+  again for as long as Zitadel keeps the event.
+- A **hook** is the other case: Zitadel waits for the answer, because the
+  answer changes what happens next. The claims hook of
+  [ADR 082 §6](082-oauth-and-oidc-server.md#6-claims) is the only one planned.
+  It is a field of the API it runs for, so a slow backend holds up that API
+  and not every sign-in. A later hook, such as a check during sign-up, has to
+  say first what happens when it is down.
+- A **sink** stays what the server's configuration calls it, under
+  `events.export.sinks`: the operator's export of the whole deployment. It
+  sends one unsigned event per request, a destination sends signed batches.
+  Once both send the same format, a sink can be called a destination as well.
+- The MVP branch has a first version of destinations
+  ([#3849](https://github.com/zitadel/nextgen/pull/3849)). Two things have to
+  change before it moves to `main`: its path, which is `/destinations` there,
+  and the five seconds for which it holds every event back, a lag that the
+  [amendment of 2026-10-30](#amendment-2026-10-30-no-cursor-skips-a-late-commit)
+  rejects.
+- Two things are neither. SCIM keeps another system's users in step and is a
+  config of an application
+  ([identity model](../design/api/identity-model.md#applications)). A mail
+  provider brings messages to people ([ADR 050](050-dev-inbox.md)).
+
+**Rejected:**
+
+- *Webhook,* as the resource's name. An OpenTelemetry collector is not a
+  webhook, so it would need a second resource for the same job. Stripe sends
+  events to webhooks, Amazon EventBridge and Azure Event Grid, and calls all
+  three [event destinations](https://docs.stripe.com/event-destinations). The
+  docs can keep "webhooks" in a page's title, the word people search for.
+- *Integration,* one word for destinations and hooks. It hides whether Zitadel
+  waits, which decides what breaks when the other side is down, and one
+  permission would cover both. The word is also taken: in
+  [#1283](https://github.com/zitadel/nextgen/issues/1283) a client of an
+  application is an integration, and so is the software a customer connects.
+- *Target,* v4's word for both. Here it says what a deployment points at
+  ([glossary §4](../design/glossary.md#4-resources)).

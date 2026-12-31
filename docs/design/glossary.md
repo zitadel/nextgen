@@ -18,7 +18,7 @@ Three layers. Long-form in [`api/hierarchy.md`](api/hierarchy.md).
 | Term | Meaning |
 |---|---|
 | **Project** | A tenant. Owns branding, connections, origins (§4), a custom domain for hosted login (§6), feature flags, teams, users, apps, flows, sessions. One project is reserved as the **platform project** — Zitadel's own project, where the accounts that pay Zitadel live. **LOCKED rename** from today's "instance". |
-| **Team** | A tenant-grouping inside any project. Two canonical shapes: (a) a team inside the **platform project** represents a paying customer / developer account; (b) a team inside a **customer project** represents a B2B end-customer tenant. Same resource, different project context. |
+| **Team** | A tenant-grouping inside any project. Two canonical shapes: (a) a team inside the **platform project** represents a paying customer / developer account; (b) a team inside a **customer project** represents a B2B end-customer tenant, or another group the product has, which its **team type** names (§4). Same resource, different project context. |
 | **User** | An identity inside any project. A user inside the platform project is what used to be called a "platform_user" (a developer/admin). A user inside a customer project is an end-user. Team participation attaches users to teams; lifecycle ownership is explicit policy. |
 
 A client never names the platform project by its id: the platform's operations live under `/api/v1/platform/…` and have operation ids of their own (`queryPlatformUsers` beside `queryUsers`, `getMyPlatformUser` beside `getMyUser`), the CLI reaches them with `zitadel platform …`, and `/api/v1/projects/<platform id>/…` answers 404 ([ADR 101](../adrs/101-project-in-the-path-and-the-platform-tree.md)). Responses still carry the id where a resource names its project. In the console the platform is the **root**: its screens are `/users`, `/teams` and the rest with no `?project=`, for someone who may act on it.
@@ -66,8 +66,10 @@ Core nouns used across the API. Full endpoint map in [`api/resource-map.md`](api
 |---|---|
 | **project** | See §1. Top-level tenant. |
 | **team** | See §1. Tenant-grouping inside a project. |
-| **application** | Anything that uses Zitadel, agents included: the software, which holds its clients, SAML and SCIM configs and the APIs it serves; lives in a project. Replaces *app*. See the [identity model](api/identity-model.md#applications). |
-| **client** | A technical integration of an application: its credentials and at most one OAuth config. A confidential client can be a principal, acting as itself or for a user. |
+| **team type** | A kind of team a product has, such as `customer`, `workspace` or `department`, with fields of its own. A team **schema** describes it, and the team's `type` names it. A product's own word for a group, such as *workspace*, becomes a team type, never a resource. It gives no access, owns no users and turns on no policy. **LOCKED**, not built: every team has the same fields today ([#1170](https://github.com/zitadel/nextgen/issues/1170)). |
+| **application** | Anything that uses Zitadel, agents included: the software, which holds its clients, SAML and SCIM configs and the APIs it serves; lives in a project. It is the whole product: its website, its CLI or its agent is a **client** of it, its REST API or its MCP server an **API**. Replaces *app*. See the [identity model](api/identity-model.md#applications). |
+| **client** | The part of an application that asks for tokens: a website, a CLI, a job, an agent. It has its credentials and at most one OAuth config. A confidential client can be a principal, acting as itself or for a user, and the same client may sign people in too. |
+| **API** | The part of an application that checks tokens: a REST API or an MCP server. An identifier, which is the `aud` of its tokens, and scopes; [ADR 082 §5](../adrs/082-oauth-and-oidc-server.md#5-protected-apis-and-scopes) calls it a *protected API*. **RECOMMENDED**: an application may hold an API and no client ([amendment](../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-30-an-application-may-hold-only-apis)). |
 | **app_group** | A bundle of related apps that share a role/grant container. **LOCKED rename** from today's "project" (the authz container — not the tenant). |
 | **connection** | External identity provider the project federates **to**, revisioned. The API, CLI and events call it a connection; `idp` survives in `idp_hint`, the `/idp/{slug}/callback` path and the `idp` kind of a release pointer. Zitadel is the OIDC client of the provider, so the provider is upstream (see **upstream / downstream**). Its `protocol` (`oidc`, with the `oidc` block) is how users sign in with it. A connection may also carry an `id_jag` block for **Cross App Access**; without a `protocol` it has only that block and signs nobody in. |
 | **team connection** | A **connection** that belongs to exactly one **team**. It is written through the API and is in no **release**. A connection without a team is a **project connection** and serves the whole **project**. Avoid: "Enterprise SSO connection", "organization IdP". |
@@ -75,7 +77,12 @@ Core nouns used across the API. Full endpoint map in [`api/resource-map.md`](api
 | **Enterprise SSO** | The feature name for sign-in through **team connections**. A product term only: no resource or field carries it. |
 | **Cross App Access** | Industry name (Okta, Auth0, WorkOS: XAA) for what the IETF draft calls the Identity Assertion JWT Authorization Grant and MCP calls Enterprise-Managed Authorization. An issuer the project trusts, such as a company's Okta or a Claude organization, signs an identity assertion (**ID-JAG**) for a user, and a client trades it for a token with the JWT bearer grant (RFC 7523), each under its own **delegation**. Zitadel is the draft's resource authorization server, the issuer is its IdP authorization server. Configured as the `id_jag` block of a **connection**; use "Cross App Access" in UI and docs, `id_jag` in the API. |
 | **upstream / downstream** | Which side of a protocol Zitadel is on. In short: **applications** are what trust Zitadel, **connections** are what Zitadel trusts. In copy say "application" and "connection" (in full "identity provider connection"), not "app", "client" or "provider" alone. **Upstream** is what Zitadel trusts, configured as a **connection**: with `oidc` Zitadel is the OIDC client (relying party) of the provider, with `id_jag` it is the resource authorization server that accepts the provider's ID-JAGs. **Downstream** is what trusts Zitadel, configured as an **application** and its **client**: Zitadel is the OAuth/OIDC server (OpenID Provider, [ADR 082](../adrs/082-oauth-and-oidc-server.md)). Issuing ID-JAGs for other applications, Zitadel as the IdP authorization server, would be downstream too, and is not built. Never call a connection a client, or an application's client a provider. |
+| **destination** | Where a project sends its events, with a `type` such as `webhook` or `otlp`. No sign-in and no API call waits for it, and what it missed is sent again for as long as Zitadel keeps the event. **LOCKED**, not built: the permissions `destination.*` are reserved ([ADR 049](../adrs/049-events-api-retention-export.md#amendment-2026-12-30-a-projects-own-export-is-a-destination)). |
+| **hook** | A call to the customer's backend that Zitadel waits for, because the answer changes what happens next. Always named by its moment: the **claims hook** runs while a token for an API is made, and when it fails, the token request fails, unless the API's entry calls its claims optional ([ADR 082 §6](../adrs/082-oauth-and-oidc-server.md#6-claims)). The claims hook is a field of its API and not a resource, so a slow backend holds up one API and not every sign-in. Not a webhook, which is a type of **destination**. **LOCKED**, not built. |
+| **sink** | The event export of a whole deployment, to `stdout` or to a webhook, which its operator sets in the server's configuration (`events.export.sinks`). A project's own is a **destination**. |
 | **user** | See §1. Identity inside a project. |
+| **user type** | A kind of user, such as `employee` or `shopper`, with fields and ways to sign in of its own. A user **schema** describes it. **LOCKED**, not built: the user's `type` will name it, in place of the names the API has for it today (§9). |
+| **schema** | The document that describes a user type or a team type. Always say which: user schema, team schema ([D8](decisions.md)). A change is a new revision. Inside the document the type's name is `objectType`, since `type` is a keyword of JSON Schema. |
 | **session** | Durable post-auth container, carries verified factors and every currently satisfied `assurance_levels[]` value. Produced by a completed auth_attempt. Detail in [`flowengine/session-api.md`](flowengine/session-api.md). |
 | **role** | `admin`, `editor` or `viewer`, the same three on the platform, on a team and on a project ([ADR 099](../adrs/099-roles-at-every-level.md)); given to a user (on a project also to a team's members). A role on something holds on what belongs to it. **admin**: everything on the object, including who holds its roles; **editor**: changes the object and what belongs to it, gives no roles; **viewer**: reads it. Inside an app_group, a customer's own named permission bundle. |
 | **role assignment** | One given role: who, which role, on what, by whom, until when. `/role_assignments` in the API, `role_assignment.created` / `.deleted` events. Replaces *grant* for a role (§9). Long-form in [ADR 032](../adrs/032-permission-catalogs.md). |
@@ -182,7 +189,19 @@ Four independent axes the system moves on.
 | `sk_org_…` | **`sk_team_…`** | One team-scoped service token prefix. |
 | `zp_…` | **`sk_proj_…`** | Pre-claim anonymous secret is `sk_proj_` with `pre_claim: true`. |
 | `zpp_…` | **`sk_proj_…`** (origin-scoped) | Origin-scoped variant for preview deploys. Status now **OPEN**: see `preview_secret` in §3. |
+| app *(v4: a website, an API)* | **client** or **API** | What signs people in is a client, what only checks tokens is an API. Both belong to an **application**. |
+| machine user, service user *(v4)* | **client** | A client that acts as itself holds the rights, so no user stands in for software ([identity model](api/identity-model.md#applications)). |
 | no path version segment *(header only)* | **`/api/v1/` prefix** | Shipped by [ADR 077](../adrs/077-api-path-prefix.md); the root paths answer, deprecated, until 1.0.0 (§7). |
+
+### Types and destinations (LOCKED, 2026-12)
+
+From [D93 and D94](decisions.md). So far only the reserved permissions have changed.
+
+| Was | Now | Notes |
+|---|---|---|
+| webhook *(as a resource)*, `/projects/{id}/webhooks`, a project's own event sink | **destination** | `webhook` is its first `type`. The reserved `webhook.*` permissions are `destination.*`. |
+| `object_type`, `schema_object_type`, `user_schema`, and `schema` in `createSignUp`, for a user's kind | **`type`** | The name of the user type. `schema` is left for one exact revision, as in `createUser`. The `object_type` of a role assignment is another thing and stays. |
+| tenant *(for a team, in the console: D49, D50, D52)* | **team** | Never carried out: the console and the API say "team". |
 
 ### "Instance" disambiguation
 
@@ -219,7 +238,9 @@ From the spike in [#1427](https://github.com/zitadel/nextgen/pull/1427) and its 
 ## 10. Prose exceptions
 
 - **developer** — allowed in audience/marketing prose ("developer-first audience"). Not the API resource term.
-- **organization** (plain English) — avoid. Use "team" even in prose.
+- **organization** (plain English) — avoid. Use "team" even in prose. The docs and the tool descriptions say once that a team is what other products call an organization or a tenant, because people search for those words.
+- **service account** — allowed in the docs and the console, for an application whose client acts as itself, such as a nightly job or a bot. Not a resource, a field or an ID.
+- **integration** — avoid for one thing, because a Google login, a website and a webhook are all integrations: say connection, client, destination or hook. Allowed for a page that lists several of them, and for software that a customer connects to a product's API, which is an application the customer's team owns.
 - **platform_user** — never in prose. Say "a user in the platform project" or "a developer".
 
 ---
@@ -235,7 +256,20 @@ From the spike in [#1427](https://github.com/zitadel/nextgen/pull/1427) and its 
 
 ---
 
-## 12. See also
+## 12. Naming rules
+
+From [D93](decisions.md). Read them before adding a resource, a field or a screen.
+
+1. **One thing has one word** in the API, the CLI, the console, the docs and the events. A rename reaches all of them, as *idp* to *connection* did (§4).
+2. **A thing that comes in kinds says which in `type`:** a team's `customer`, a destination's `webhook`. A more exact word stays where there is one, such as a connection's `protocol`.
+3. **A product's own word becomes a type,** never a resource, a path or a menu item of ours. "Workspace" is a team type.
+4. **In a permission check `type` says what an object is,** as in AuthZEN. A team stays a `team` there, and its team type is a property beside it.
+5. **Buttons and page titles name what somebody has:** website, CLI, MCP server. *Client* is a word for the API and the settings page.
+6. **Verbs come in pairs:** create and delete a resource, add and remove an entry of a list (`add` / `rm` in the CLI, §11), enable and disable a switch.
+
+---
+
+## 13. See also
 
 - [`api/README.md`](api/README.md) — API design guide index
 - [`platform/README.md`](platform/README.md) — platform lifecycle, claim, configuration

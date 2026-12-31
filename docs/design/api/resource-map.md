@@ -23,7 +23,7 @@ A project is a tenant / deployment. One project is reserved as the **platform pr
 /projects/{id}/origins/remove
 /projects/{id}/signing_keys
 /projects/{id}/api_keys
-/projects/{id}/webhooks
+/projects/{id}/destinations
 ```
 
 Branding is project-scoped but flat by revision id — see [Branding](#branding).

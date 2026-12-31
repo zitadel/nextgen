@@ -117,6 +117,11 @@
 > with DPoP. A client that sends no proof gets bearer tokens as before. A
 > bound token is refused without a proof of its key, at the API and at the
 > MCP endpoint.
+>
+> **Amended 2026-12-30, Proposed** (§3, §5):
+> [an application may hold only APIs](#amendment-2026-12-30-an-application-may-hold-only-apis),
+> and an API can list clients of other applications that may ask for its
+> tokens.
 
 ## TL;DR
 
@@ -1341,3 +1346,86 @@ Not decided here:
   covers a stolen code until then.
 - **Who sends proofs of ours:** the SDKs, the CLI, and how a customer's own
   API checks them.
+
+## Amendment 2026-12-30: an application may hold only APIs
+
+**Status:** Proposed, and not built: the application document has no `apis`
+yet (step 5 of the [recommended sequence](#recommended-sequence)).
+[#1283](https://github.com/zitadel/nextgen/issues/1283) plans a specification
+of protected APIs that covers who may call one, so this is accepted only after
+its author agrees.
+
+§3 and §5 put an API into the application that serves it, beside the clients
+that call it. That suits a product with a website and a backend. It does not
+suit somebody who has only an MCP server or a REST API to protect:
+
+- The application document asks for at least one client, so they would create
+  one that never asks for a token.
+- §5 lets a first-party client call only the APIs of its own application. The
+  same company's website, in another application, cannot call this API at all.
+
+**Decision.**
+
+- **An application may hold no client.** `clients` becomes optional, and a
+  document that holds nothing at all is refused. The whole file of a lone MCP
+  server is its slug, its name and one entry in `apis`. A server that checks a
+  token's signature needs no client. One that introspects tokens (§2) has to
+  authenticate, so its application holds a client as well.
+- **An API can list callers:** clients of other declared applications that may
+  ask for its tokens. The clients its own document lists need no mention, and
+  third-party clients keep §5's rule: the API is open to them and the person
+  consents. Any other client that names the API as its `resource` is refused
+  with `invalid_target`.
+- **Setup and the console show APIs beside clients.** The first question of
+  `zitadel application create`, "What are you connecting first?", also offers
+  an API and an MCP server.
+
+**The list of callers** can take any shape that keeps these rules:
+
+- It is on the API's side. §3's "the APIs it may call" means the `apis` of
+  the same document, not a second list.
+- Only an API of a declared application can list callers. A first-party client
+  skips consent (§3), so an API that a customer registered could otherwise
+  receive a person's data, through its claims hook (§6), without that person
+  being asked.
+- It names a caller by its `client_id`, which is never reused (§3), and not by
+  a slug, which can become free and go to somebody else. The release build
+  refuses an id that no client of the release has, so an application that
+  leaves the release leaves no caller behind.
+- It applies to every grant type, so also to a client that acts as itself.
+- A client taken off the list is refused at its next token request or refresh,
+  and its grant for the API ends. That adds one case to
+  [what ends a grant](#amendment-2026-12-03-what-ends-a-grant).
+- It says who may ask for a token. What the holder may do with it is a matter
+  of roles.
+
+`resource` names an API by its identifier. So an identifier is unique in the
+project, across declared and registered applications, and the release build
+refuses one that a registered application holds, as it does with a slug (§3).
+
+**Rejected: APIs as a resource of their own,** beside applications, as
+[Auth0](https://auth0.com/docs/get-started/auth0-overview/set-up-apis), Logto
+and Kinde have them. They are easy to find there. But one product would again
+be spread over several records, which
+[#2785](https://github.com/zitadel/nextgen/issues/2785) moved away from, and
+giving a customer access to a product once, as #1283 asks, would have to reach
+across them.
+
+**Open:**
+
+- Whether coding agents find their way with this, or better with APIs as a
+  resource of their own. Before it is built, agents that know neither try each
+  of the two and protect an MCP server with it, as agents built a login for
+  [ADR 103](103-sign-in-calls-for-an-app-drawn-login.md). If the separate
+  resource wins clearly, the rejection above deserves a second look.
+- Whether a caller can be limited to some of the API's scopes, and whether the
+  list stays once a client can hold a role on another application
+  ([identity model](../design/api/identity-model.md#principals)).
+- Whether a person needs access to both applications when a client of one
+  calls an API of the other.
+- Which identifiers a registered application may claim. One that takes the
+  address of the developer's own API could put its claims into tokens for it.
+- Whether a third-party client that acts as itself may get a token for an API
+  that is open to third parties, since there is nobody to consent.
+- How the console shows an application that holds a single client or a single
+  API. #1283 asks the same.

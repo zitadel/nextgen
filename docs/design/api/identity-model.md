@@ -25,6 +25,11 @@
 > 4. An agent that must be a user gets a linked user, one to one, owned by
 >    the client's owner (open question 6).
 >
+> **Amended 2026-12-30, Proposed:** an application may hold APIs and no
+> client, and an API can list clients of other applications that may ask for
+> its tokens
+> ([ADR 082](../../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-30-an-application-may-hold-only-apis)).
+>
 > **Builds on:** [#1283](https://github.com/zitadel/nextgen/issues/1283)
 > (the resource and access model),
 > [#1425](https://github.com/zitadel/nextgen/issues/1425)
@@ -94,12 +99,13 @@ a config before it deploys it.
 An application is one piece of software, and it holds as many configs as it
 needs:
 
-- **Clients**, any number: a web client, a mobile client, a backend, a deploy
-  job. Each has its own type, credentials and grants, and at most one OAuth
-  config, with its grant types and redirect URIs; an OIDC client is an OAuth
-  client that asks for `openid`. A confidential client without one holds
-  only credentials, such as PATs for a tool that accepts nothing else, and
-  can turn on client credentials later without becoming a new principal.
+- **Clients**, any number, or none when it only serves an API: a web client,
+  a mobile client, a backend, a deploy job. Each has its own type,
+  credentials and grants, and at most one OAuth config, with its grant types
+  and redirect URIs; an OIDC client is an OAuth client that asks for
+  `openid`. A confidential client without one holds only credentials, such
+  as PATs for a tool that accepts nothing else, and can turn on client
+  credentials later without becoming a new principal.
 - **SAML IdP configs**, for a service provider that signs its users in
   through SAML.
 - **SCIM provisioning configs**, for an application with its own user store:
@@ -157,6 +163,10 @@ token exchange on a public client.
 That covers machines without machine users:
 
 - A **service account** is an application whose client is a principal.
+- A **website that also runs jobs** needs no second account. Its client signs
+  people in and, with client credentials turned on, gets tokens in its own
+  name too. A job that needs other rights than the website gets a client of
+  its own in the same application.
 - A **backend that serves an API and calls others** is one application, with
   an API and a client, not v4's two apps and a machine user.
 
@@ -553,8 +563,9 @@ metadata, verifies the domain, checks the mapping and runs a test sign-in.
 | --- | --- | --- | --- |
 | **User** | A person who signs in | "human user", "identity" | Everyone's word |
 | **Application** (decided, [#2785](https://github.com/zitadel/nextgen/issues/2785)) | Anything that uses Zitadel, agents and service accounts included | "App", v4's project, app and machine user; the glossary's `app_group` | Auth0, Okta, Entra and GitHub all say app or application |
-| **Client** (decided, [#2785](https://github.com/zitadel/nextgen/issues/2785)) | A technical integration of an application: its credentials and at most one OAuth config; can be a principal | the glossary's `app`, the app kinds ADR 082 proposed | The protocol's word, which developers and agents already know |
+| **Client** (decided, [#2785](https://github.com/zitadel/nextgen/issues/2785)) | The part of an application that asks for tokens: its credentials and at most one OAuth config; can be a principal | the glossary's `app`, the app kinds ADR 082 proposed | The protocol's word, which developers and agents already know |
 | **API** | What an application serves: an identifier and scopes | "resource server", v4's API app | Auth0's word |
+| **Service account** | An application whose client acts as itself. A word for the docs and the console, not a resource | v4's machine user | The word people look for |
 | **Connection** | Anything Zitadel trusts upstream, with its configs and mappings | "IdP", "provider", v4's identity providers | Auth0's and WorkOS's word. "Provider" already names Zitadel itself, the OIDC provider, and the server side of SCIM |
 | **WIF config** | A connection's trust in the tokens workloads get from CI systems, clusters and clouds | keys and secrets stored in CI | The clouds' name: workload identity federation |
 | **Mapping** | How claims, attributes and SCIM translate to and from user properties, and which client a workload becomes | the IdP connection's `claim_mapping`, v4's actions for mapping | Says what it does |
