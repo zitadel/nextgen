@@ -109720,8 +109720,11 @@ type ProjectDomain struct {
 	Status ProjectDomainStatus `json:"status"`
 	// The records to create at the hostname's DNS provider. The `TXT` record proves that the hostname is
 	// yours. The `CNAME` record sends the hostname to the server; it is there on a server that gives
-	// projects names, and elsewhere the server's operator says where a hostname has to point. Empty for a
-	// name the server gave the project, and for one under `.localhost`, which DNS does not know.
+	// projects names, and elsewhere the server's operator says where a hostname has to point. A whole
+	// domain such as `example.com` takes no `CNAME` record: use a name under it.
+	//
+	// Empty for a name the server gave the project, and for one under `.localhost`, which DNS does not
+	// know.
 	DNSRecords []DomainDNSRecord `json:"dns_records"`
 	// The project's login page on this domain. Null while the domain is pending, and on a server that
 	// serves no logins on custom domains.

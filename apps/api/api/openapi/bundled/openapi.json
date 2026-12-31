@@ -36926,7 +36926,7 @@
           },
           "dns_records": {
             "type": "array",
-            "description": "The records to create at the hostname's DNS provider. The `TXT` record\nproves that the hostname is yours. The `CNAME` record sends the hostname\nto the server; it is there on a server that gives projects names, and\nelsewhere the server's operator says where a hostname has to point. Empty\nfor a name the server gave the project, and for one under `.localhost`,\nwhich DNS does not know.\n",
+            "description": "The records to create at the hostname's DNS provider. The `TXT` record\nproves that the hostname is yours. The `CNAME` record sends the hostname\nto the server; it is there on a server that gives projects names, and\nelsewhere the server's operator says where a hostname has to point. A\nwhole domain such as `example.com` takes no `CNAME` record: use a name\nunder it.\n\nEmpty for a name the server gave the project, and for one under\n`.localhost`, which DNS does not know.\n",
             "items": {
               "$ref": "#/components/schemas/domain-dns-record"
             }

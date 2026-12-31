@@ -133,7 +133,7 @@ func New(cfg Config, next http.Handler) http.Handler {
 
 	ownHosts := hostsOf(cfg.Origins)
 	hosted := securityheaders.Middleware(middleware.WithMuxRoute(mux, "/"))
-	unknown := securityheaders.Middleware(own(api.OgenNotFound(nil)))
+	unknown := securityheaders.Middleware(own(nobodys))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// A probe asks about the server, whatever name it reached it by, and
 		// has to answer while the database does not.
@@ -262,6 +262,13 @@ func (h *handler) elsewhere(w http.ResponseWriter, r *http.Request) {
 		APIURL:    h.cfg.Addresses.API,
 		MCPURL:    h.cfg.Addresses.MCP,
 	}).WithMessage(message+"."))
+}
+
+// nobodys answers on a hostname that is neither the server's own nor a
+// project's. The message is for who set up the DNS record or the server.
+func nobodys(w http.ResponseWriter, r *http.Request) {
+	api.NotFound(w, r, nil, domain.ErrRequestNotFound().WithMessage(
+		"Nothing answers on this hostname: no project has verified it, and the server's own are in server.public_base and server.console_origins."))
 }
 
 // passedOnTo passes a call on to where the server serves it for any project,

@@ -35,9 +35,12 @@ properties:
       The records to create at the hostname's DNS provider. The `TXT` record
       proves that the hostname is yours. The `CNAME` record sends the hostname
       to the server; it is there on a server that gives projects names, and
-      elsewhere the server's operator says where a hostname has to point. Empty
-      for a name the server gave the project, and for one under `.localhost`,
-      which DNS does not know.
+      elsewhere the server's operator says where a hostname has to point. A
+      whole domain such as `example.com` takes no `CNAME` record: use a name
+      under it.
+
+      Empty for a name the server gave the project, and for one under
+      `.localhost`, which DNS does not know.
     items:
       $ref: domain-dns-record.yaml
   login_url:

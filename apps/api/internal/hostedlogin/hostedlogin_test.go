@@ -158,7 +158,9 @@ func TestAHostnameNoProjectHasServesNothing(t *testing.T) {
 		assert.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"), target)
 	}
 	for _, host := range []string{"unproved.example.com:8080", "app.zitadel.example", "zitadel.example.com", "not_a_name.example.com"} {
-		assert.Equal(t, http.StatusNotFound, serve(h, http.MethodGet, host, "/ui/console/", nil).Code, host)
+		w := serve(h, http.MethodGet, host, "/ui/console/", nil)
+		assert.Equal(t, http.StatusNotFound, w.Code, host)
+		assert.Contains(t, w.Body.String(), "server.console_origins", "an operator whose own hostname this is learns what to set")
 	}
 	assert.Equal(t, http.StatusTeapot, serve(h, http.MethodGet, "unproved.example.com", "/livez", nil).Code, "a probe asks about the server")
 }

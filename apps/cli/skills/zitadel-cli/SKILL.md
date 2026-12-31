@@ -263,7 +263,8 @@ connected to it always reads the ones that match the server.
 - **Custom domains.** `zitadel domain add <hostname>` adds a hostname the
   project's login is to be served on and answers the DNS records it needs
   (`data.dns_records`): the TXT record that proves it and, where the server
-  names one, the CNAME record that leads visitors to it. Give the person those
+  names one, the CNAME record that leads visitors to it. A whole domain such as
+  `acme.com` takes no CNAME record, so add a name under it. Give the person the
   records: only they can create them at their DNS provider. `domain verify <id>`
   has the server look for the TXT record. Until it is visible the command fails
   with `E_CONFLICT`, and `details.dns_records` repeats the record: wait a few

@@ -294,7 +294,8 @@ The setting is empty by default, and then such a request is refused.
   own hostname then has a second record, with the project's given name as its
   target, whether or not the project asked for that name. A target of its own
   for each project lets a project move without a change to the customer's DNS,
-  which neither a shared name nor the hosting provider's does.
+  which neither a shared name nor the hosting provider's does. A whole domain
+  such as `acme.com` takes no `CNAME`, so the hostname is one under it.
 - **It offers passkeys.** One made there does not work on another hostname
   later, which the API, the CLI and its skill say where they give the name. An
   earlier version of this record switched them off instead. That would show
