@@ -1,11 +1,20 @@
 # ADR 104: SDKs for Securing MCP Servers: Authentication
 
 > **Status:** Proposed
-> **Blocked by:** the Zitadel server does not yet issue tokens for a customer’s own API, and does not yet accept unknown agents in a customer’s project
+>
+> **Needs:**
+>
+> - Zitadel issues tokens for a customer’s own API
+> - Zitadel accepts agents that nobody registered, in a customer’s project
+>
 > **Date:** 2026-12-28
 > **Context:** Customers build MCP servers and each has to secure them alone. MCP (Model Context Protocol) is a standard way for AI agents to use a product.
-> **Amends:** [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md), section 5: the SDK serves the metadata at the standard address, not under `/__nextgen`
-> **Related:** [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md), section 10 on MCP; [ADR 105 (token-based authorization)](105-token-based-authorization.md); [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
+>
+> **Related:**
+>
+> - [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md), section 10 on MCP
+> - [ADR 105 (token-based authorization)](105-token-based-authorization.md)
+> - [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
 
 ## Context
 
@@ -29,13 +38,6 @@ Today each customer has to build this security alone. It takes expert knowledge,
 | OAuth | The common standard for giving an app access without sharing a password. |
 
 ## Decision
-
-### What this needs before it works
-
-| Needed | For what | Exists today |
-|---|---|---|
-| The Zitadel server issues tokens for a customer’s own API | Logging in to a customer’s MCP server | No |
-| The Zitadel server accepts agents that describe themselves at a web address (Client ID Metadata Documents) | Agents that nobody registered in advance | Only for Zitadel’s own project |
 
 ### 1. What the SDKs do
 
