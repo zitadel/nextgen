@@ -141,12 +141,9 @@ ADR 032 stays in place for the permissions of Zitadel itself.
 ## Consequences
 
 - The SDKs stay small. Bundling a policy engine such as Cedar would add a WebAssembly runtime to most of them.
-- Customers who use policies run one more program.
-- Applications that cannot run a second program, such as many edge and serverless applications, use scopes and roles, or reach their own OPA over the network.
-- A local check adds a call on the same machine or cluster, not across the internet.
+- Customers who use policies run OPA. Where they cannot run it beside the application, as on many edge platforms, they reach it over the network or use scopes and roles only.
 - The product gets a second rule language beside the one in ADR 032.
-- The audit trail covers only checks that OPA decides, and only if decision logs are turned on. Scope and role checks do not reach OPA.
-- The connector and the server parts are not built or tested yet.
+- Only checks that OPA decides are in the audit trail. Scope and role checks are not.
 
 **A policy store is required.** This approach needs Zitadel to build a policy store that exposes the endpoints OPA expects: one where OPA downloads policies, and the audit endpoint where it sends its decisions. A separate policy store ADR (to do) will describe it.
 
