@@ -99,7 +99,7 @@ A check needs no extra service and no network call. Once roles and scopes exist 
 
 ### Negative
 
-A removed role stays in effect until the token expires, normally within five minutes. A change to a rule needs a new release of the application.
+None.
 
 ## Alternatives considered
 
