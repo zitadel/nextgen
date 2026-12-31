@@ -232,6 +232,21 @@ func TestValidateFlowDefinition(t *testing.T) {
 			},
 		},
 	}
+	// teamFlow is ssoFlow with the given steps: "identify" is its entry step,
+	// and the steps collect the email the user schema requires.
+	teamFlow := func(steps ...domain.FlowDefinitionStep) domain.FlowDefinition {
+		flow := ssoFlow
+		flow.Steps = steps
+		return flow
+	}
+	submit := []domain.FlowStepAction{{Name: "submit", Kind: domain.FlowActionKindSubmit, Primary: true}}
+	collect := domain.FlowDefinitionStep{
+		Name:        "collect",
+		Fields:      []domain.Field{"email"},
+		Actions:     submit,
+		Transitions: map[string]domain.FlowStepTransition{"submit": {Target: "done"}},
+	}
+	done := domain.FlowDefinitionStep{Name: "done", Complete: gu.Ptr(domain.FlowStepCompleteRedirect)}
 
 	type args struct {
 		userSchema     *jsonschema.Schema
@@ -440,7 +455,49 @@ func TestValidateFlowDefinition(t *testing.T) {
 					},
 				},
 			},
-			wantErr: domain.ErrFlowDefinitionInvalid(`step "identify": has sso_providers but is missing transitions.sso_authenticated`, nil),
+			wantErr: domain.ErrFlowDefinitionInvalid(`step "identify": has sso_providers or sso_team_connection but is missing transitions.sso_authenticated`, nil),
+		},
+		{
+			name: "valid with only the team connection switch",
+			args: args{userSchema: &userSchema, flowDefinition: teamFlow(domain.FlowDefinitionStep{
+				Name:              "identify",
+				SSOTeamConnection: true,
+				Transitions:       map[string]domain.FlowStepTransition{"sso_authenticated": {Target: "collect"}},
+			}, collect, done)},
+		},
+		{
+			name: "team connection switch without sso_authenticated",
+			args: args{userSchema: &userSchema, flowDefinition: teamFlow(domain.FlowDefinitionStep{
+				Name:              "identify",
+				Fields:            []domain.Field{"email"},
+				Actions:           submit,
+				SSOTeamConnection: true,
+				Transitions:       map[string]domain.FlowStepTransition{"submit": {Target: "done"}},
+			}, done)},
+			wantErr: domain.ErrFlowDefinitionInvalid(`step "identify": has sso_providers or sso_team_connection but is missing transitions.sso_authenticated`, nil),
+		},
+		{
+			name: "terminal step with the team connection switch",
+			args: args{userSchema: &userSchema, flowDefinition: teamFlow(domain.FlowDefinitionStep{
+				Name:        "identify",
+				Fields:      []domain.Field{"email"},
+				Actions:     submit,
+				Transitions: map[string]domain.FlowStepTransition{"submit": {Target: "done"}},
+			}, domain.FlowDefinitionStep{
+				Name:              "done",
+				Complete:          gu.Ptr(domain.FlowStepCompleteRedirect),
+				SSOTeamConnection: true,
+			})},
+			wantErr: domain.ErrFlowDefinitionInvalid(`step "done" is terminal (complete is set) but has fields, actions, transitions, gates, sso_providers, or sso_team_connection`, nil),
+		},
+		{
+			name: "the team connection switch off does nothing",
+			args: args{userSchema: &userSchema, flowDefinition: teamFlow(domain.FlowDefinitionStep{
+				Name:              "identify",
+				SSOTeamConnection: false,
+				Transitions:       map[string]domain.FlowStepTransition{"next": {Target: "collect"}},
+			}, collect, done)},
+			wantErr: domain.ErrFlowDefinitionInvalid(`step "identify" is non-terminal but has no fields, actions, sso_providers, sso_team_connection, gates, or transitions.sso_authenticated`, nil),
 		},
 		{
 			name: "invalid with inescapable cycle",
@@ -596,7 +653,7 @@ func TestValidateFlowDefinition(t *testing.T) {
 					},
 				},
 			},
-			wantErr: domain.ErrFlowDefinitionInvalid(`step "doing_nothing" is non-terminal but has no fields, actions, sso_providers, gates, or transitions.sso_authenticated`, nil),
+			wantErr: domain.ErrFlowDefinitionInvalid(`step "doing_nothing" is non-terminal but has no fields, actions, sso_providers, sso_team_connection, gates, or transitions.sso_authenticated`, nil),
 		},
 		{
 			name: "invalid flow with missing entry point in steps",
@@ -1004,7 +1061,7 @@ func TestValidateFlowDefinition(t *testing.T) {
 					},
 				},
 			},
-			wantErr: domain.ErrFlowDefinitionInvalid(`step "step_2" is terminal (complete is set) but has fields, actions, transitions, gates, or sso_providers`, nil),
+			wantErr: domain.ErrFlowDefinitionInvalid(`step "step_2" is terminal (complete is set) but has fields, actions, transitions, gates, sso_providers, or sso_team_connection`, nil),
 		},
 		{
 			name: "invalid flow - action without a matching transition",

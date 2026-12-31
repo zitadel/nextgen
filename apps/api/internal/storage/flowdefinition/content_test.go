@@ -1,6 +1,7 @@
 package flowdefinition_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -154,6 +155,46 @@ func TestContent_SSOProvidersRoundTrip_StoresSlugs(t *testing.T) {
 	)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"google", "corp_idp"}, got.Steps[0].SSOProviders)
+}
+
+// The team connection switch survives the round trip, and a step without it
+// stores no key, so revisions written before the switch read back the same.
+func TestContent_SSOTeamConnectionRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	now := time.Unix(1700000000, 0).UTC()
+	def := &domain.FlowDefinition{
+		ProjectID:  "proj-1",
+		ID:         "flow-1",
+		Name:       "login",
+		UserSchema: "https://tenant.com/schemas/user.json",
+		Purposes: map[domain.FlowDefinitionPurpose]string{
+			domain.FlowDefinitionPurposeLogin: "identifier",
+		},
+		Steps: []domain.FlowDefinitionStep{
+			{
+				Name:              "identifier",
+				SSOTeamConnection: true,
+				Transitions: map[string]domain.FlowStepTransition{
+					"sso_authenticated": {Target: "done"},
+				},
+			},
+			{Name: "done", Complete: gu.Ptr(domain.FlowStepCompleteRedirect)},
+		},
+	}
+
+	raw, err := flowdefinition.Marshal(def)
+	require.NoError(t, err)
+	assert.Equal(t, 1, strings.Count(string(raw), `"sso_team_connection"`), "only the step with the switch stores it")
+	assert.Contains(t, string(raw), `"sso_team_connection":true`)
+
+	got, err := flowdefinition.ToDomain(
+		def.ProjectID, def.ID, def.Name, "1",
+		now, now, raw,
+	)
+	require.NoError(t, err)
+	assert.True(t, got.Steps[0].SSOTeamConnection)
+	assert.False(t, got.Steps[1].SSOTeamConnection)
 }
 
 // Revisions are immutable, and those stored before steps referenced

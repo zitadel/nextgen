@@ -974,6 +974,29 @@ func TestQuestionShowsABodyBesideItsSecret(t *testing.T) {
 	assert.NotContains(t, asked, "declared-secret")
 }
 
+// A person confirms a connection's document, the issuer and domains it trusts
+// included, while its client secret, and any key the body does not declare,
+// stays out of the question. A password still hides its whole body.
+func TestQuestionShowsAConnectionBesideItsClientSecret(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	publish := operationNamed(t, c, "publishConnection")
+	inner := httptest.NewRequest(http.MethodPost, apiPrefix+"/projects/proj_1/connections", nil)
+
+	asked := question(publish, inner, json.RawMessage(`{"project_id":"proj_1","body":{`+
+		`"connection":{"slug":"claude","display_name":"Claude","id_jag":{"issuer":"https://identity.anthropic.com/issuers/example","domains":["example.com"]}},`+
+		`"client_secret":"declared-secret","clientSecret":"undeclared-secret"}}`))
+	assert.Contains(t, asked, `"issuer":"https://identity.anthropic.com/issuers/example"`)
+	assert.Contains(t, asked, `"domains":["example.com"]`)
+	assert.NotContains(t, asked, "declared-secret")
+	assert.NotContains(t, asked, "undeclared-secret")
+
+	password := operationNamed(t, c, "setUserPassword")
+	asked = question(password, inner, json.RawMessage(`{"user_id":"user_1","body":{"password":"correct horse"}}`))
+	assert.Contains(t, asked, `"body":"`+hiddenSecretBody+`"`)
+	assert.NotContains(t, asked, "correct horse")
+}
+
 // A number is shown, and bound to its question, as it was written: read as a
 // float, an integer past 2^53 would be another number than the API receives.
 func TestConfirmationKeepsNumbersAsWritten(t *testing.T) {

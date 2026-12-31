@@ -43,9 +43,12 @@ func TestIdPConnectionMirrorMatchesSchema(t *testing.T) {
 
 	// A root allOf turns the whole object into an untyped field, so the mirror
 	// does not state it. That `protocol` and the `oidc` block come together,
-	// and that a connection without them needs `id_jag` and takes no sign-in
-	// field, is enforced by the server against the schema. The body is pinned
-	// because the mirror header restates it in prose.
+	// that a connection without them needs `id_jag` and takes no sign-in
+	// field, and that a connection with `team_id` states `enabled`, writes its
+	// client id out and takes neither `oidc.client_secret` nor `id_jag` while
+	// one without it takes no `enabled` and needs `oidc.client_secret`, is
+	// enforced by the server against the schema. The body is pinned because
+	// the mirror header restates it in prose.
 	require.Equal(t, []any{
 		map[string]any{
 			"if":   map[string]any{"required": []any{"protocol"}},
@@ -64,6 +67,29 @@ func TestIdPConnectionMirrorMatchesSchema(t *testing.T) {
 					"claim_mapping":   false,
 					"verified_claims": false,
 					"provisioning":    false,
+				},
+			},
+		},
+		map[string]any{
+			"if": map[string]any{"required": []any{"team_id"}},
+			"then": map[string]any{
+				"required": []any{"enabled"},
+				"properties": map[string]any{
+					"id_jag": false,
+					"oidc": map[string]any{
+						"properties": map[string]any{
+							"client_secret": false,
+							"client_id": map[string]any{
+								"not": map[string]any{"pattern": `\$\{\{ *\w+ *\}\}`},
+							},
+						},
+					},
+				},
+			},
+			"else": map[string]any{
+				"properties": map[string]any{
+					"enabled": false,
+					"oidc":    map[string]any{"required": []any{"client_secret"}},
 				},
 			},
 		},

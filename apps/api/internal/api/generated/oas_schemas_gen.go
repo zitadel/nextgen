@@ -22852,6 +22852,16 @@ type Connection struct {
 	Template OptString `json:"template"`
 	// Shown to the user on the sign-in button.
 	DisplayName string `json:"display_name"`
+	// The Team the connection belongs to, which makes it a team connection. The login page offers a team
+	// connection to a visitor whose flow names its Team, and a person who registers through it joins the
+	// Team. A team connection is written only with `publishConnection` and has no file in
+	// `.zitadel/connections/`. A connection without `team_id` is a project connection. Team connections
+	// are not available yet.
+	TeamID OptString `json:"team_id"`
+	// Whether people can sign in and register through a team connection. Required on a team connection,
+	// with no default, and refused on a project connection. A change takes effect for every sign-in that
+	// starts after the write, without a deployment. This field is not available yet.
+	Enabled OptBool `json:"enabled"`
 	// The claim (a named piece of user data the provider returns) that carries the provider's stable
 	// subject identifier. Optional; the server uses `sub`, as the OIDC specification defines. Override it
 	// where `sub` is pairwise, for example Entra `oid`.
@@ -22919,6 +22929,16 @@ func (s *Connection) GetDisplayName() string {
 	return s.DisplayName
 }
 
+// GetTeamID returns the value of TeamID.
+func (s *Connection) GetTeamID() OptString {
+	return s.TeamID
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *Connection) GetEnabled() OptBool {
+	return s.Enabled
+}
+
 // GetSubjectClaim returns the value of SubjectClaim.
 func (s *Connection) GetSubjectClaim() OptString {
 	return s.SubjectClaim
@@ -22972,6 +22992,16 @@ func (s *Connection) SetTemplate(val OptString) {
 // SetDisplayName sets the value of DisplayName.
 func (s *Connection) SetDisplayName(val string) {
 	s.DisplayName = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *Connection) SetTeamID(val OptString) {
+	s.TeamID = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *Connection) SetEnabled(val OptBool) {
+	s.Enabled = val
 }
 
 // SetSubjectClaim sets the value of SubjectClaim.
@@ -24678,13 +24708,16 @@ type ConnectionOidc struct {
 	// needed when id_token_mapping is set.
 	UserinfoEndpoint OptString `json:"userinfo_endpoint"`
 	// Either a literal, when all environments use the same client, or a `${{ NAME }}` reference to a
-	// variable, when each environment has its own client.
+	// variable, when each environment has its own client. A team connection writes the client id out and
+	// takes no reference.
 	ClientID string `json:"client_id"`
-	// A reference to the variable holding the client secret, never the secret itself. A secret may only be
-	// referenced as the entire value: text around the placeholder would be rendered into the resolved
-	// credential, so it is rejected. The server resolves it against the environment serving the request,
-	// and a deploy is refused while the variable has no value or holds a plain value instead of a secret.
-	ClientSecret string `json:"client_secret"`
+	// A reference to the variable holding the client secret, never the secret itself. Required on a
+	// project connection and not allowed on a team connection, whose secret is sent beside the document as
+	// the `client_secret` of `publishConnection`. A secret may only be referenced as the entire value:
+	// text around the placeholder would be rendered into the resolved credential, so it is rejected. The
+	// server resolves it against the environment serving the request, and a deploy is refused while the
+	// variable has no value or holds a plain value instead of a secret.
+	ClientSecret OptString `json:"client_secret"`
 	// How the client authenticates at the token endpoint.
 	TokenEndpointAuthMethod OptConnectionOidcTokenEndpointAuthMethod `json:"token_endpoint_auth_method"`
 	// Must contain `openid`: without it the provider returns no id_token and the sign-in is not OIDC. An
@@ -24740,7 +24773,7 @@ func (s *ConnectionOidc) GetClientID() string {
 }
 
 // GetClientSecret returns the value of ClientSecret.
-func (s *ConnectionOidc) GetClientSecret() string {
+func (s *ConnectionOidc) GetClientSecret() OptString {
 	return s.ClientSecret
 }
 
@@ -24800,7 +24833,7 @@ func (s *ConnectionOidc) SetClientID(val string) {
 }
 
 // SetClientSecret sets the value of ClientSecret.
-func (s *ConnectionOidc) SetClientSecret(val string) {
+func (s *ConnectionOidc) SetClientSecret(val OptString) {
 	s.ClientSecret = val
 }
 
@@ -49437,6 +49470,12 @@ type FlowDefinitionStep struct {
 	// flow. The rendered step the client receives carries the resolved `{id, name, template}` objects
 	// instead. A step offers at most 20 providers.
 	SSOProviders []string `json:"sso_providers"`
+	// Offers the connection of the visitor's Team, a team connection, beside `sso_providers`. The Team is
+	// the one the flow names (`hint.team_id`), and the user schema must allow it with `team_connections`.
+	// A step with this switch on is an SSO step, the same as a step with `sso_providers`. An absent field
+	// means `false`, and a read returns the field only when it is `true`. Team connections are not
+	// available yet.
+	SSOTeamConnection OptBool `json:"sso_team_connection"`
 	// Server-side mutation to execute when this step completes successfully. Runs after field validation
 	// passes, before the transition fires.
 	//
@@ -49462,12 +49501,12 @@ type FlowDefinitionStep struct {
 	//  - `sso_authenticated`: a provider's sign-in matched an account.
 	//  - `sso_user_not_found`: a provider's sign-in matched no account.
 	//
-	// Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;
-	// the server requires no other outcome. `zitadel deploy` also requires `sso_user_not_found` and
-	// `user_already_exists` on a step that offers a provider that creates users, since a provider's
-	// sign-in can raise both. An outcome the step has no transition for leaves the user on the step with
-	// that outcome's error (for example `error.user_not_found`), so a flow that leaves out
-	// `user_not_found` signs in only users that already exist.
+	// Each action needs its transition, and a step that offers `sso_providers` or `sso_team_connection`
+	// needs `sso_authenticated`; the server requires no other outcome. `zitadel deploy` also requires
+	// `sso_user_not_found` and `user_already_exists` on a step that offers a provider that creates users,
+	// since a provider's sign-in can raise both. An outcome the step has no transition for leaves the user
+	// on the step with that outcome's error (for example `error.user_not_found`), so a flow that leaves
+	// out `user_not_found` signs in only users that already exist.
 	Transitions OptFlowDefinitionStepTransitions `json:"transitions"`
 }
 
@@ -49494,6 +49533,11 @@ func (s *FlowDefinitionStep) GetGates() OptFlowDefinitionStepGates {
 // GetSSOProviders returns the value of SSOProviders.
 func (s *FlowDefinitionStep) GetSSOProviders() []string {
 	return s.SSOProviders
+}
+
+// GetSSOTeamConnection returns the value of SSOTeamConnection.
+func (s *FlowDefinitionStep) GetSSOTeamConnection() OptBool {
+	return s.SSOTeamConnection
 }
 
 // GetOnSuccess returns the value of OnSuccess.
@@ -49534,6 +49578,11 @@ func (s *FlowDefinitionStep) SetGates(val OptFlowDefinitionStepGates) {
 // SetSSOProviders sets the value of SSOProviders.
 func (s *FlowDefinitionStep) SetSSOProviders(val []string) {
 	s.SSOProviders = val
+}
+
+// SetSSOTeamConnection sets the value of SSOTeamConnection.
+func (s *FlowDefinitionStep) SetSSOTeamConnection(val OptBool) {
+	s.SSOTeamConnection = val
 }
 
 // SetOnSuccess sets the value of OnSuccess.
@@ -49670,12 +49719,12 @@ func (s *FlowDefinitionStepOnSuccess) UnmarshalText(data []byte) error {
 //   - `sso_authenticated`: a provider's sign-in matched an account.
 //   - `sso_user_not_found`: a provider's sign-in matched no account.
 //
-// Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;
-// the server requires no other outcome. `zitadel deploy` also requires `sso_user_not_found` and
-// `user_already_exists` on a step that offers a provider that creates users, since a provider's
-// sign-in can raise both. An outcome the step has no transition for leaves the user on the step with
-// that outcome's error (for example `error.user_not_found`), so a flow that leaves out
-// `user_not_found` signs in only users that already exist.
+// Each action needs its transition, and a step that offers `sso_providers` or `sso_team_connection`
+// needs `sso_authenticated`; the server requires no other outcome. `zitadel deploy` also requires
+// `sso_user_not_found` and `user_already_exists` on a step that offers a provider that creates users,
+// since a provider's sign-in can raise both. An outcome the step has no transition for leaves the user
+// on the step with that outcome's error (for example `error.user_not_found`), so a flow that leaves
+// out `user_not_found` signs in only users that already exist.
 type FlowDefinitionStepTransitions map[string]FlowDefinitionStepTransitionsItem
 
 func (s *FlowDefinitionStepTransitions) init() FlowDefinitionStepTransitions {
@@ -108058,6 +108107,10 @@ type PublishConnectionRequest struct {
 	// new revision of it. The document is validated against the `connection.json` schema, and returned as
 	// the `definition` in the response.
 	Connection Connection `json:"connection"`
+	// The client secret the provider issued, for a team connection. It is never returned and never part of
+	// a revision. This field is not available yet: a write that carries it is refused with
+	// `501 not_implemented`.
+	ClientSecret OptString `json:"client_secret"`
 }
 
 // GetConnection returns the value of Connection.
@@ -108065,9 +108118,19 @@ func (s *PublishConnectionRequest) GetConnection() Connection {
 	return s.Connection
 }
 
+// GetClientSecret returns the value of ClientSecret.
+func (s *PublishConnectionRequest) GetClientSecret() OptString {
+	return s.ClientSecret
+}
+
 // SetConnection sets the value of Connection.
 func (s *PublishConnectionRequest) SetConnection(val Connection) {
 	s.Connection = val
+}
+
+// SetClientSecret sets the value of ClientSecret.
+func (s *PublishConnectionRequest) SetClientSecret(val OptString) {
+	s.ClientSecret = val
 }
 
 // PublishFlowDefinitionBadRequest represents sum type.
@@ -121125,6 +121188,12 @@ type SSOAuthMethod struct {
 	// schema can sign in with. Each entry must match the `slug` of a connection document under
 	// `.zitadel/connections/`; an identity provider existing does not by itself make it available here.
 	Providers []string `json:"providers"`
+	// Whether users of this schema can sign in with the connection of their Team, a team connection. It is
+	// offered only on a flow step with `sso_team_connection`, to a visitor whose flow names the Team. It
+	// adds to `providers` and does not replace it. With `enabled: true`, set `providers`,
+	// `team_connections: true`, or both; with `enabled: false`, set neither. Team connections are not
+	// available yet.
+	TeamConnections OptBool `json:"team_connections"`
 }
 
 // GetEnabled returns the value of Enabled.
@@ -121137,6 +121206,11 @@ func (s *SSOAuthMethod) GetProviders() []string {
 	return s.Providers
 }
 
+// GetTeamConnections returns the value of TeamConnections.
+func (s *SSOAuthMethod) GetTeamConnections() OptBool {
+	return s.TeamConnections
+}
+
 // SetEnabled sets the value of Enabled.
 func (s *SSOAuthMethod) SetEnabled(val bool) {
 	s.Enabled = val
@@ -121145,6 +121219,11 @@ func (s *SSOAuthMethod) SetEnabled(val bool) {
 // SetProviders sets the value of Providers.
 func (s *SSOAuthMethod) SetProviders(val []string) {
 	s.Providers = val
+}
+
+// SetTeamConnections sets the value of TeamConnections.
+func (s *SSOAuthMethod) SetTeamConnections(val OptBool) {
+	s.TeamConnections = val
 }
 
 // An identity provider (an external sign-in such as Google) that a step offers.

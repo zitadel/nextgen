@@ -170,6 +170,7 @@ func TestSecretScopes(t *testing.T) {
 	assert.Contains(t, scopes, "role_assignment.create", "createInvitation answers with an invitation link")
 	assert.Contains(t, scopes, "user.set_password", "setUserPassword takes a password")
 	assert.Contains(t, scopes, "variable.write", "setVariables takes a secret variable's value")
+	assert.Contains(t, scopes, "connection.write", "publishConnection takes a team connection's client secret")
 	assert.NotContains(t, scopes, "user.read")
 }
 

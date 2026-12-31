@@ -1258,7 +1258,10 @@ with `deploy`; use them to offer a provider on the login. `connection list`,
 `connection get` and `connection create` are resource commands that read and
 write connections on the server directly and touch no schema or flow;
 `connection create` takes the client secret only as a `${{ NAME }}` variable
-reference.
+reference, in `oidc.client_secret`. It writes project connections only: a
+document with `team_id`, `enabled` or a top-level `client_secret`, also under
+`connection` in a whole request body, fails with `E_NOT_IMPLEMENTED` before
+anything is sent.
 
 In a flow from the `password-passkey` preset, `connection add` sends a provider
 sign-in to a passkey step, because a provider alone is one factor:

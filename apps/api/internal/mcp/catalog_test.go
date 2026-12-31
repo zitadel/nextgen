@@ -47,7 +47,7 @@ func operationNamed(t *testing.T, c *catalog, id string) operation {
 
 // An operation that takes a secret shows its body only where the body says
 // which of its fields holds the secret (writeOnly), and then only the fields
-// beside it. No body says so yet, so every such question hides its body.
+// beside it: today a connection's document, beside its client secret.
 func TestCatalogShowsOnlyTheBodyBesideASecret(t *testing.T) {
 	t.Parallel()
 	shown := map[string][]string{}
@@ -57,10 +57,12 @@ func TestCatalogShowsOnlyTheBodyBesideASecret(t *testing.T) {
 		}
 	}
 	assert.Equal(t, map[string][]string{
-		"setUserPassword":         nil,
-		"setPlatformUserPassword": nil,
-		"setVariables":            nil,
-		"setPlatformVariables":    nil,
+		"publishConnection":         {"connection"},
+		"publishPlatformConnection": {"connection"},
+		"setUserPassword":           nil,
+		"setPlatformUserPassword":   nil,
+		"setVariables":              nil,
+		"setPlatformVariables":      nil,
 	}, shown)
 }
 

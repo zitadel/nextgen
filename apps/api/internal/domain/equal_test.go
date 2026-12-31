@@ -64,6 +64,15 @@ func TestFlowDefinition_Equal(t *testing.T) {
 		assert.False(t, base.Equal(&other))
 	})
 
+	t.Run("team connection switch difference", func(t *testing.T) {
+		t.Parallel()
+		other := *base
+		other.Steps = []domain.FlowDefinitionStep{
+			{Name: "credentials", Fields: []domain.Field{"email"}, SSOTeamConnection: true},
+		}
+		assert.False(t, base.Equal(&other))
+	})
+
 	t.Run("nil receivers", func(t *testing.T) {
 		t.Parallel()
 		var nilDef *domain.FlowDefinition

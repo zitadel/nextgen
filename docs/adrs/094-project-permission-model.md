@@ -33,7 +33,8 @@
 > one. For a team connection, `publishIdp` takes the provider's client secret
 > and gets the mark `x-zitadel-takes-secret` (§5). The mark is on the
 > operation, so `idp.write` becomes a secret scope for every `publishIdp`
-> call.
+> call. The question before the call still shows the connection document and
+> hides the `client_secret` field beside it (§5, amended 2026-12-28).
 
 ## Context
 
@@ -444,8 +445,8 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
   field that holds the secret `writeOnly`, the question shows the body's
   other declared fields. It hides each top-level field that is marked
   `writeOnly` or holds such a field at any depth, and any key the body does
-  not declare. A body that marks no such field is still left out whole. No
-  operation marks one yet.
+  not declare. A body that marks no such field is still left out whole.
+  `publishConnection` marks `client_secret` ([ADR 102](102-team-connections.md) §1).
   `createProjectClaim`, `getProjectClaimStatus` and `queryProjects` stay with
   the project secret: a claim is bound to the secret that started it, and
   `listMyProjects` is a person's list of projects.

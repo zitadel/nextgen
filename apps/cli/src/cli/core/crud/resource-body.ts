@@ -109,6 +109,8 @@ type ResourceBodySource = Readonly<{
   document: ZodLike | undefined;
   fields: readonly BodyField[];
   references: References | undefined;
+  /** The write's own refusal of a document it cannot write ({@link WriteShape.refuse}). */
+  refuse?: ((document: unknown) => void) | undefined;
   /** The run again with `--file <path>`, which a refusal to read stdin suggests. */
   retry: Suggested;
 }>;
@@ -146,6 +148,7 @@ export const resourceBody = async (source: ResourceBodySource, flags: Json): Pro
   const merged = [fromFlags, ...assignments.map(fragmentOf)].reduce<unknown>((body, overlay) => {
     return overlay === undefined ? body : mergeDocuments(body, overlay);
   }, base ?? {});
+  source.refuse?.(merged);
   const missing = source.fields.filter((field) => {
     return isMissing(field, merged);
   });

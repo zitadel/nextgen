@@ -107,7 +107,7 @@ func (s *ssoProviderStub) connection() api.Connection {
 	oidcConn := conn.Oidc.Value
 	oidcConn.Issuer = s.srv.URL
 	oidcConn.ClientID = "${{ GOOGLE_CLIENT_ID }}"
-	oidcConn.ClientSecret = "${{ GOOGLE_SECRET }}"
+	oidcConn.ClientSecret = api.NewOptString("${{ GOOGLE_SECRET }}")
 	oidcConn.AuthorizationEndpoint = api.NewOptString(s.srv.URL + "/authorize")
 	oidcConn.TokenEndpoint = api.NewOptString(s.srv.URL + "/token")
 	oidcConn.UserinfoEndpoint = api.NewOptString(s.srv.URL + "/userinfo")

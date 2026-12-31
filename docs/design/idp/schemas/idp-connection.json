@@ -45,6 +45,15 @@
       "maxLength": 256,
       "description": "Shown to the user on the sign-in button."
     },
+    "team_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+$",
+      "description": "The Team the connection belongs to, which makes it a team connection. A team connection is written only through the API and has no file in `.zitadel/connections/`. It cannot change once written."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether people can sign in and register through a team connection. Required on a team connection, with no default, and refused on a project connection."
+    },
     "subject_claim": {
       "type": "string",
       "minLength": 1,
@@ -103,7 +112,6 @@
       "required": [
         "issuer",
         "client_id",
-        "client_secret",
         "scopes"
       ],
       "properties": {
@@ -231,6 +239,41 @@
         "required": [
           "oidc"
         ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "team_id"
+        ]
+      },
+      "then": {
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "id_jag": false,
+          "oidc": {
+            "properties": {
+              "client_secret": false,
+              "client_id": {
+                "not": {
+                  "pattern": "\\$\\{\\{ *\\w+ *\\}\\}"
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "enabled": false,
+          "oidc": {
+            "required": [
+              "client_secret"
+            ]
+          }
+        }
       }
     }
   ]

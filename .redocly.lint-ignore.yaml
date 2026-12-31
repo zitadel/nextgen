@@ -10,11 +10,13 @@ apps/api/api/openapi/endpoints/schemas/user-schema.yaml:
     - '#/properties/metaSchema'
 apps/api/api/openapi/endpoints/schemas/sso-auth-method.yaml:
   no-required-schema-properties-undefined:
-    # `providers` is defined at the schema root; the if/then/else arms only
-    # require or forbid it depending on `enabled`, which is what gives editors
-    # a precise error instead of an "all arms failed" oneOf.
-    - '#/then/required/0'
-    - '#/else/not/required/0'
+    # `providers` and `team_connections` are defined at the schema root; the
+    # if/then/else arms only require or forbid them depending on `enabled`,
+    # which is what gives editors a precise error instead of an "all arms
+    # failed" oneOf.
+    - '#/then/anyOf/0/required/0'
+    - '#/else/not/anyOf/0/required/0'
+    - '#/else/not/anyOf/1/required/0'
 apps/api/api/openapi/openapi-spec.yaml:
   no-ambiguous-paths:
     # Redocly compares templates and does not know the id format. Exactly one
@@ -45,9 +47,11 @@ apps/api/api/openapi/components/flows/flow-definition-step.yaml:
     # states the step shapes the engine cannot run without breaking codegen.
     - '#/not/anyOf/0/anyOf/0/not/required/0'
     - '#/not/anyOf/0/anyOf/1/properties/transitions/not/required/0'
-    - '#/not/anyOf/1/required/0'
-    - '#/not/anyOf/2/not/required/0'
-    - '#/not/anyOf/2/properties/transitions/not/required/0'
+    - '#/not/anyOf/1/anyOf/0/not/required/0'
+    - '#/not/anyOf/1/anyOf/1/properties/transitions/not/required/0'
+    - '#/not/anyOf/2/required/0'
+    - '#/not/anyOf/3/not/required/0'
+    - '#/not/anyOf/3/properties/transitions/not/required/0'
 # rule/path-id-parameter-pattern: ID path parameters that predate the rule and
 # take any string. Each entry goes when its resource gets an ID schema with a
 # pattern (components/schemas/<resource>-id.yaml) and the parameter $refs it.

@@ -221,6 +221,13 @@ export type WriteShape = Readonly<{
    */
   example?: string;
   /**
+   * Refuses a document the command cannot write, by throwing, before its
+   * required fields are checked and before any request. It sees the document
+   * the flags, `--data`, `--file` and `--set` gave, under `root`, before the
+   * schema drops a key it does not declare.
+   */
+  refuse?(document: unknown): void;
+  /**
    * What the write knows about its run from the body it sends: enums and
    * counts only, never a value the developer typed.
    */

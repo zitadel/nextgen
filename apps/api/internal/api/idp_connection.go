@@ -19,6 +19,10 @@ func (h *Handler) PublishConnection(ctx context.Context, req *api.PublishConnect
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), idpAccess, opWrite); err != nil {
 		return nil, err
 	}
+	// TODO(#3414): store the secret and drop this refusal.
+	if req.ClientSecret.Set {
+		return nil, domain.ErrNotImplemented().WithMessage("client_secret is not available yet")
+	}
 	// The stored document is the decoded request written back out, so the
 	// defaults the decoder filled in are part of the revision.
 	document, err := req.Connection.MarshalJSON()

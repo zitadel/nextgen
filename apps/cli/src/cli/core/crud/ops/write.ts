@@ -259,6 +259,7 @@ abstract class WriteOperation extends Previewable(ResourceCommand) {
         document: documentSchemaOf(spec.schema, spec.root),
         fields,
         references: options.references,
+        refuse: spec.refuse,
         retry: await this.rerun<{
           file: Interfaces.OptionFlag<string | undefined>;
           data: Interfaces.OptionFlag<string | undefined>;

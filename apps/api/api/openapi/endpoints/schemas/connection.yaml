@@ -37,6 +37,16 @@ properties:
     minLength: 1
     maxLength: 256
     description: Shown to the user on the sign-in button.
+  team_id:
+    type: string
+    pattern: ^[a-zA-Z0-9_-]+$
+    x-zitadel-pattern-message: "must be one or more letters, digits, _ or -"
+    examples:
+    - team_01KZZY8PX8K8ATNVDSMRCZY4N1
+    description: "The Team the connection belongs to, which makes it a team connection. The login page offers a team connection to a visitor whose flow names its Team, and a person who registers through it joins the Team. A team connection is written only with `publishConnection` and has no file in `.zitadel/connections/`. A connection without `team_id` is a project connection. Team connections are not available yet."
+  enabled:
+    type: boolean
+    description: "Whether people can sign in and register through a team connection. Required on a team connection, with no default, and refused on a project connection. A change takes effect for every sign-in that starts after the write, without a deployment. This field is not available yet."
   subject_claim:
     type: string
     minLength: 1
@@ -55,7 +65,7 @@ properties:
       - const: true
       # No x-zitadel-pattern-message here: the OpenAPI mirror widens this branch
       # (endpoints/connections/connection.yaml), so the pattern never reaches the
-      # spec, and idp_connection_mirror_test.go pins this branch exactly.
+      # spec, and connection_mirror_test.go pins this branch exactly.
       - type: string
         pattern: ^[^$]
     description: "Maps a verifiable user schema property to its verification source: a claim name (read the claim) or the literal `true` (trust this provider unconditionally). Values starting with `$` are reserved for future sources. Distinct from `claim_mapping`, which carries values, not verification state."
@@ -83,7 +93,6 @@ properties:
     required:
     - issuer
     - client_id
-    - client_secret
     - scopes
     properties:
       issuer:
@@ -129,13 +138,14 @@ properties:
         type: string
         minLength: 1
         maxLength: 512
-        description: "Either a literal, when all environments use the same client, or a `${{ NAME }}` reference to a variable, when each environment has its own client."
+        description: "Either a literal, when all environments use the same client, or a `${{ NAME }}` reference to a variable, when each environment has its own client. A team connection writes the client id out and takes no reference."
       client_secret:
         type: string
         pattern: ^\$\{\{ *[A-Za-z0-9_]{1,255} *\}\}$
         x-zitadel-pattern-message: "must be a variable reference such as ${{ CLIENT_SECRET }}, not the secret itself, naming a variable of at most 255 characters"
         description: 'A reference to the variable holding the client secret, never the secret itself.
-          A secret may only be referenced as the entire value: text around the placeholder would be rendered
+          Required on a project connection and not allowed on a team connection, whose secret is sent
+          beside the document as the `client_secret` of `publishConnection`. A secret may only be referenced as the entire value: text around the placeholder would be rendered
           into the resolved credential, so it is rejected. The server resolves it against the environment
           serving the request, and a deploy is refused while the variable has no value or holds a plain
           value instead of a secret.'
@@ -216,7 +226,10 @@ properties:
         description: "Whether assertions of the issuer get tokens. `false` turns the connection off; the revision that does so also revokes its delegations."
 # A connection signs people in (`protocol` with its `oidc` block), trusts an
 # issuer for Cross App Access (`id_jag`), or both. The sign-in fields mean
-# nothing on a connection that signs nobody in.
+# nothing on a connection that signs nobody in. A team connection (`team_id`)
+# states `enabled`, has no `id_jag` block, writes `oidc.client_id` out and has
+# no `oidc.client_secret`, since its secret is sent beside the document. A
+# project connection takes no `enabled` and needs `oidc.client_secret`.
 allOf:
 - if:
     required:
@@ -242,3 +255,23 @@ allOf:
       claim_mapping: false
       verified_claims: false
       provisioning: false
+- if:
+    required:
+    - team_id
+  then:
+    required:
+    - enabled
+    properties:
+      id_jag: false
+      oidc:
+        properties:
+          client_secret: false
+          client_id:
+            not:
+              pattern: '\$\{\{ *\w+ *\}\}'
+  else:
+    properties:
+      enabled: false
+      oidc:
+        required:
+        - client_secret

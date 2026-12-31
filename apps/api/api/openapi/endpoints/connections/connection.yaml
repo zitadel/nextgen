@@ -2,13 +2,16 @@
 # typed connection body. Two keywords differ from the JSON because ogen
 # cannot express them: the root `allOf` (`protocol` and the `oidc` block come
 # together, a connection without them needs `id_jag` and takes no sign-in
-# fields) would turn the object into an untyped field, and the `verified_claims`
-# `anyOf` of a const and a pattern aborts generation, so it is written as a
-# boolean-or-string `oneOf`.
+# fields; a connection with `team_id` needs `enabled`, writes `oidc.client_id`
+# out and takes neither `oidc.client_secret` nor `id_jag`, and one without
+# `team_id` takes no `enabled` and needs `oidc.client_secret`) would turn the
+# object into an untyped field, and the `verified_claims` `anyOf` of a const
+# and a pattern aborts generation, so it is written as a boolean-or-string
+# `oneOf`.
 # `format: uri` is left off the endpoint fields on purpose: with it ogen
 # drops the URL patterns and parses the value into url.URL. The server
 # validates every body against the JSON before storing it. The mirror test in
-# endpoints/schemas/idp_connection_mirror_test.go keeps the two in step.
+# endpoints/schemas/connection_mirror_test.go keeps the two in step.
 title: Connection
 "$schema": https://json-schema.org/draft/2020-12/schema
 type: object
@@ -43,6 +46,16 @@ properties:
     minLength: 1
     maxLength: 256
     description: Shown to the user on the sign-in button.
+  team_id:
+    type: string
+    pattern: '^[a-zA-Z0-9_-]+$'
+    x-zitadel-pattern-message: "must be one or more letters, digits, _ or -"
+    examples:
+      - team_01KZZY8PX8K8ATNVDSMRCZY4N1
+    description: "The Team the connection belongs to, which makes it a team connection. The login page offers a team connection to a visitor whose flow names its Team, and a person who registers through it joins the Team. A team connection is written only with `publishConnection` and has no file in `.zitadel/connections/`. A connection without `team_id` is a project connection. Team connections are not available yet."
+  enabled:
+    type: boolean
+    description: "Whether people can sign in and register through a team connection. Required on a team connection, with no default, and refused on a project connection. A change takes effect for every sign-in that starts after the write, without a deployment. This field is not available yet."
   subject_claim:
     type: string
     minLength: 1
@@ -85,7 +98,6 @@ properties:
     required:
       - issuer
       - client_id
-      - client_secret
       - scopes
     properties:
       issuer:
@@ -121,12 +133,12 @@ properties:
         type: string
         minLength: 1
         maxLength: 512
-        description: "Either a literal, when all environments use the same client, or a `${{ NAME }}` reference to a variable, when each environment has its own client."
+        description: "Either a literal, when all environments use the same client, or a `${{ NAME }}` reference to a variable, when each environment has its own client. A team connection writes the client id out and takes no reference."
       client_secret:
         type: string
         pattern: '^\$\{\{ *[A-Za-z0-9_]{1,255} *\}\}$'
         x-zitadel-pattern-message: "must be a variable reference such as ${{ CLIENT_SECRET }}, not the secret itself, naming a variable of at most 255 characters"
-        description: "A reference to the variable holding the client secret, never the secret itself. A secret may only be referenced as the entire value: text around the placeholder would be rendered into the resolved credential, so it is rejected. The server resolves it against the environment serving the request, and a deploy is refused while the variable has no value or holds a plain value instead of a secret."
+        description: "A reference to the variable holding the client secret, never the secret itself. Required on a project connection and not allowed on a team connection, whose secret is sent beside the document as the `client_secret` of `publishConnection`. A secret may only be referenced as the entire value: text around the placeholder would be rendered into the resolved credential, so it is rejected. The server resolves it against the environment serving the request, and a deploy is refused while the variable has no value or holds a plain value instead of a secret."
       token_endpoint_auth_method:
         type: string
         enum:

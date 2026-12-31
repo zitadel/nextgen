@@ -1,5 +1,6 @@
 import type { Interfaces } from "@oclif/core";
 import { isVariableReference } from "@zitadel/config/idp";
+import { connectionConfigSchema } from "@zitadel/config/schemas";
 
 import {
   BrandingService,
@@ -74,7 +75,9 @@ import {
   UpdateTeamBody,
 } from "@/lib/backend/schemas";
 import { ZitadelError } from "@/lib/errors";
+import { isObject } from "@/lib/json";
 import type { LooseArgs } from "@/lib/suggestion";
+import { type Refusal, refusalError } from "@/cli/core/refusal";
 import {
   buildResourceCommands,
   type CreateSpec,
@@ -102,6 +105,45 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** A user update's body as its flags write it: `--dry-run` sets `dry_run`. */
 const USER_UPDATE_BODY = UpdateUserBody.omit({ dry_run: true });
+
+/**
+ * `connection create`'s body: a project connection, as a file declares it.
+ * The schema drops `team_id` and `enabled`, so {@link refuseTeamConnection}
+ * refuses a document that sets either before it is parsed.
+ */
+export const CONNECTION_CREATE_BODY = PublishConnectionBody.extend({
+  connection: connectionConfigSchema.omit({ team_id: true, enabled: true }),
+});
+
+const TEAM_CONNECTION_REFUSAL = {
+  code: "E_NOT_IMPLEMENTED",
+  message:
+    "connection create cannot write a team connection or its client secret yet: the document sets {fields}",
+  hint: "Leave out team_id, enabled and client_secret to create a project connection; it names its secret in oidc.client_secret.",
+  details: {
+    fields: "{names}",
+  },
+} as const satisfies Refusal;
+
+/**
+ * Refuses a document with `team_id`, `enabled` or `client_secret`, what a
+ * team connection's write sends, which `connection create` cannot write yet.
+ * A document given as the whole request body is checked under `connection`
+ * too: the command would otherwise read it as the connection and drop them.
+ *
+ * @param document - The connection document the command line gave.
+ * @throws {ZitadelError} E_NOT_IMPLEMENTED when the document sets one of them.
+ */
+const refuseTeamConnection = (document: unknown): void => {
+  const inner = isObject(document) ? document.connection : undefined;
+  const names = ["team_id", "enabled", "client_secret"].filter((key) => {
+    return [document, inner].some((part) => isObject(part) && Object.hasOwn(part, key));
+  });
+  if (names.length > 0) {
+    const fields = new Intl.ListFormat("en", { type: "conjunction" }).format(names);
+    throw refusalError(TEAM_CONNECTION_REFUSAL, { fields, names });
+  }
+};
 
 /**
  * The platform connection every resource verb calls through: the typed
@@ -961,13 +1003,16 @@ const PROJECT_RESOURCES = {
       },
       response: GetConnectionResponse,
     }),
+    // A project connection, as a file declares it: the team connection's
+    // fields get their flags with the commands that write one.
     create: create(
-      PublishConnectionBody,
+      CONNECTION_CREATE_BODY,
       ({ client, projectId }, body) => {
         return client.publishConnection(projectId, body);
       },
       {
         root: "connection",
+        refuse: refuseTeamConnection,
         example:
           "--slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email",
       },

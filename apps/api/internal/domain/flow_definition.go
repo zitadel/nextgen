@@ -204,6 +204,7 @@ func flowDefinitionStepEqual(a, b FlowDefinitionStep) bool {
 		slices.Equal(a.Actions, b.Actions) &&
 		nilEmptyMapsEqual(a.Gates, b.Gates) &&
 		slices.Equal(a.SSOProviders, b.SSOProviders) &&
+		a.SSOTeamConnection == b.SSOTeamConnection &&
 		reflect.DeepEqual(a.OnSuccess, b.OnSuccess) &&
 		reflect.DeepEqual(a.Complete, b.Complete) &&
 		nilEmptyMapsEqual(a.Transitions, b.Transitions)
@@ -344,6 +345,9 @@ type FlowDefinitionStep struct {
 	// name and template; rendering resolves each slug into a
 	// [FlowSSOProvider] for the client.
 	SSOProviders []string
+	// SSOTeamConnection offers the enabled connection of the flow's Team
+	// context beside [SSOProviders] (ADR 102 §3).
+	SSOTeamConnection bool
 	// OnSuccess names the server-side mutation to run after field
 	// validation passes, before the transition fires. Nil means advance
 	// directly with no side effect.

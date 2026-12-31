@@ -249,6 +249,10 @@ func mapDomainStepsToAPI(domainSteps []domain.FlowDefinitionStep) []api.FlowDefi
 				Set:   gates != nil,
 			},
 			SSOProviders: nilIfEmpty(step.SSOProviders),
+			SSOTeamConnection: api.OptBool{
+				Value: true,
+				Set:   step.SSOTeamConnection,
+			},
 			Transitions: api.OptFlowDefinitionStepTransitions{
 				Value: transitions,
 				Set:   transitions != nil,

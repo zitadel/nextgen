@@ -605,9 +605,14 @@ describe("forward compatibility (1-resource-model.md · Forward compatibility)",
         string,
         { required: string[]; properties: Record<string, unknown>; allOf?: unknown[] }
       >;
+      allOf: Array<{ else?: { properties?: { oidc?: { required?: string[] } } } }>;
     };
     const b = extended.properties.oidc!;
-    b.required = b.required.filter((r) => r !== "client_secret");
+    // A project connection needs client_secret through the root allOf, where
+    // the team connection rule states it.
+    for (const rule of extended.allOf) {
+      delete rule.else?.properties?.oidc?.required;
+    }
     b.properties.secret_strategy = {
       type: "string",
       enum: ["static", "apple_jwt"],

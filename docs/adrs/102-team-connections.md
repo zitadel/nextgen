@@ -93,8 +93,8 @@ POST /projects/proj_01K9…/connections HTTP/1.1
 - A slug stays unique in the Project, across both kinds of connection. The
   caller of `POST /projects/{project_id}/connections` chooses it. In the first iteration that is the developer, not the customer. A slug names the Team and the provider, such as `acme-okta`, so two customers with the same provider do not clash. `deploy` refuses a file with a slug matching a team connection.
 
-- Writing requires `editor` role on the Project. The operation also carries the client secret of the provider, in a field
-  beside the `connection` document. The server stores it encrypted with the
+- Writing requires `editor` role on the Project. The operation also carries the client secret of the provider, in the field
+  `client_secret` beside the `connection` document. The server stores it encrypted with the
   project's `secret` key, beside the connection, and never returns it.
 
 - The secret is never inside the `connection` document, so no revision holds it. In
@@ -107,7 +107,8 @@ POST /projects/proj_01K9…/connections HTTP/1.1
   `x-zitadel-takes-secret` in the API contract, which ADR 094 §5 requires
   for such an operation. With this marker, a consent for the operation is
   never remembered: the person sees the consent step each time a client
-  asks for it.
+  asks for it. The question before the call still shows the connection
+  document and hides the `client_secret` field beside it.
 
 - The first write must carry the secret, and so must a write that changes
   `client_id` or an endpoint of the `oidc` block. Otherwise a write could
@@ -317,8 +318,6 @@ explains each one.
 
 ## Open questions
 
-- The name of the secret field in the body of `POST /projects/{project_id}/connections` (§1). The API
-  contract story decides it.
 - How to switch a project connection off at once, without a deployment
   ("imperative runtime disable",
   [IdP notes](../design/idp/1-resource-model.md#open-points)). A team

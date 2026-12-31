@@ -37638,6 +37638,18 @@ func (s *Connection) encodeFields(e *jx.Encoder) {
 		e.Str(s.DisplayName)
 	}
 	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
+	{
+		if s.Enabled.Set {
+			e.FieldStart("enabled")
+			s.Enabled.Encode(e)
+		}
+	}
+	{
 		if s.SubjectClaim.Set {
 			e.FieldStart("subject_claim")
 			s.SubjectClaim.Encode(e)
@@ -37675,18 +37687,20 @@ func (s *Connection) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConnection = [11]string{
+var jsonFieldsNameOfConnection = [13]string{
 	0:  "$schema",
 	1:  "slug",
 	2:  "protocol",
 	3:  "template",
 	4:  "display_name",
-	5:  "subject_claim",
-	6:  "claim_mapping",
-	7:  "verified_claims",
-	8:  "provisioning",
-	9:  "oidc",
-	10: "id_jag",
+	5:  "team_id",
+	6:  "enabled",
+	7:  "subject_claim",
+	8:  "claim_mapping",
+	9:  "verified_claims",
+	10: "provisioning",
+	11: "oidc",
+	12: "id_jag",
 }
 
 // Decode decodes Connection from json.
@@ -37751,6 +37765,26 @@ func (s *Connection) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"display_name\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
+			}
+		case "enabled":
+			if err := func() error {
+				s.Enabled.Reset()
+				if err := s.Enabled.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"enabled\"")
 			}
 		case "subject_claim":
 			if err := func() error {
@@ -40251,8 +40285,10 @@ func (s *ConnectionOidc) encodeFields(e *jx.Encoder) {
 		e.Str(s.ClientID)
 	}
 	{
-		e.FieldStart("client_secret")
-		e.Str(s.ClientSecret)
+		if s.ClientSecret.Set {
+			e.FieldStart("client_secret")
+			s.ClientSecret.Encode(e)
+		}
 	}
 	{
 		if s.TokenEndpointAuthMethod.Set {
@@ -40382,11 +40418,9 @@ func (s *ConnectionOidc) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"client_id\"")
 			}
 		case "client_secret":
-			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
-				v, err := d.Str()
-				s.ClientSecret = string(v)
-				if err != nil {
+				s.ClientSecret.Reset()
+				if err := s.ClientSecret.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -40453,7 +40487,7 @@ func (s *ConnectionOidc) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11000001,
+		0b01000001,
 		0b00000010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -86751,6 +86785,12 @@ func (s *FlowDefinitionStep) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.SSOTeamConnection.Set {
+			e.FieldStart("sso_team_connection")
+			s.SSOTeamConnection.Encode(e)
+		}
+	}
+	{
 		if s.OnSuccess.Set {
 			e.FieldStart("on_success")
 			s.OnSuccess.Encode(e)
@@ -86770,15 +86810,16 @@ func (s *FlowDefinitionStep) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFlowDefinitionStep = [8]string{
+var jsonFieldsNameOfFlowDefinitionStep = [9]string{
 	0: "name",
 	1: "fields",
 	2: "actions",
 	3: "gates",
 	4: "sso_providers",
-	5: "on_success",
-	6: "complete",
-	7: "transitions",
+	5: "sso_team_connection",
+	6: "on_success",
+	7: "complete",
+	8: "transitions",
 }
 
 // Decode decodes FlowDefinitionStep from json.
@@ -86786,7 +86827,7 @@ func (s *FlowDefinitionStep) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode FlowDefinitionStep to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 	s.setDefaults()
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
@@ -86868,6 +86909,16 @@ func (s *FlowDefinitionStep) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"sso_providers\"")
 			}
+		case "sso_team_connection":
+			if err := func() error {
+				s.SSOTeamConnection.Reset()
+				if err := s.SSOTeamConnection.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sso_team_connection\"")
+			}
 		case "on_success":
 			if err := func() error {
 				s.OnSuccess.Reset()
@@ -86907,8 +86958,9 @@ func (s *FlowDefinitionStep) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00000001,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -164800,10 +164852,17 @@ func (s *PublishConnectionRequest) encodeFields(e *jx.Encoder) {
 		e.FieldStart("connection")
 		s.Connection.Encode(e)
 	}
+	{
+		if s.ClientSecret.Set {
+			e.FieldStart("client_secret")
+			s.ClientSecret.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPublishConnectionRequest = [1]string{
+var jsonFieldsNameOfPublishConnectionRequest = [2]string{
 	0: "connection",
+	1: "client_secret",
 }
 
 // Decode decodes PublishConnectionRequest from json.
@@ -164825,8 +164884,18 @@ func (s *PublishConnectionRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"connection\"")
 			}
+		case "client_secret":
+			if err := func() error {
+				s.ClientSecret.Reset()
+				if err := s.ClientSecret.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_secret\"")
+			}
 		default:
-			return d.Skip()
+			return errors.Errorf("unexpected field %q", k)
 		}
 		return nil
 	}); err != nil {
@@ -188929,11 +188998,18 @@ func (s *SSOAuthMethod) encodeFields(e *jx.Encoder) {
 			e.ArrEnd()
 		}
 	}
+	{
+		if s.TeamConnections.Set {
+			e.FieldStart("team_connections")
+			s.TeamConnections.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfSSOAuthMethod = [2]string{
+var jsonFieldsNameOfSSOAuthMethod = [3]string{
 	0: "enabled",
 	1: "providers",
+	2: "team_connections",
 }
 
 // Decode decodes SSOAuthMethod from json.
@@ -188975,6 +189051,16 @@ func (s *SSOAuthMethod) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"providers\"")
+			}
+		case "team_connections":
+			if err := func() error {
+				s.TeamConnections.Reset()
+				if err := s.TeamConnections.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_connections\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)

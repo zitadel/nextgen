@@ -47,6 +47,19 @@ func TestNewTenantSchemaValidator(t *testing.T) {
 	})
 }
 
+// ssoSlot is a user schema whose only authentication method is the given sso
+// slot.
+func ssoSlot(slot string) []byte {
+	return []byte(`{
+		"metaSchema": "` + testBuiltinBase + `/user-schema.json",
+		"$id": "https://example.test/schemas/my-user.json",
+		"kind": "user-schema",
+		"objectType": "human-user",
+		"title": "My User",
+		"x-auth-methods": { "sso": ` + slot + ` }
+	}`)
+}
+
 func TestTenantSchemaValidator_ValidateAgainstMetaSchema(t *testing.T) {
 	v := newTestValidator(t)
 
@@ -385,6 +398,28 @@ func TestTenantSchemaValidator_ValidateAgainstMetaSchema(t *testing.T) {
 			wantErr: domain.ErrSchemaValidationFailed,
 		},
 		{
+			name:  "sso enabled with team connections",
+			input: ssoSlot(`{ "enabled": true, "team_connections": true }`),
+		},
+		{
+			name:  "sso enabled with providers and team connections",
+			input: ssoSlot(`{ "enabled": true, "providers": ["google"], "team_connections": true }`),
+		},
+		{
+			name:  "sso enabled with providers and team connections off",
+			input: ssoSlot(`{ "enabled": true, "providers": ["google"], "team_connections": false }`),
+		},
+		{
+			name:    "sso enabled with only team connections off rejected",
+			input:   ssoSlot(`{ "enabled": true, "team_connections": false }`),
+			wantErr: domain.ErrSchemaValidationFailed,
+		},
+		{
+			name:    "sso disabled with team connections off rejected",
+			input:   ssoSlot(`{ "enabled": false, "team_connections": false }`),
+			wantErr: domain.ErrSchemaValidationFailed,
+		},
+		{
 			name: "sso providers must be slugs",
 			input: []byte(`{
 				"metaSchema": "https://raw.githubusercontent.com/zitadel/nextgen/refs/heads/main/api/openapi/endpoints/schemas/user-schema.json",
@@ -506,6 +541,84 @@ func TestTenantSchemaValidator_SchemaKeywords(t *testing.T) {
 			}
 			require.ErrorIs(t, err, domain.ErrSchemaValidationFailed)
 			assert.Contains(t, err.Error(), tt.refused)
+		})
+	}
+}
+
+// A connection with a team_id is a team connection (ADR 102 §1 and §2): it
+// states enabled, writes its client id out, and carries neither a secret
+// reference nor an id_jag block. Without a team_id it is a project connection,
+// which takes no enabled and names its secret.
+func TestSchemaValidator_TeamConnection(t *testing.T) {
+	v := newTestValidator(t)
+	uri, err := v.LatestSchemaURI(domain.SchemaKindIDPConnection)
+	require.NoError(t, err)
+	schema, err := v.GetBuiltinSchema(uri)
+	require.NoError(t, err)
+
+	connection := func(change func(doc, oidc map[string]any)) map[string]any {
+		oidc := map[string]any{
+			"issuer":    "https://acme.okta.com",
+			"client_id": "0oa1b2c3d4",
+			"scopes":    []any{"openid"},
+		}
+		doc := map[string]any{
+			"slug":         "acme-okta",
+			"protocol":     "oidc",
+			"display_name": "Acme Okta",
+			"team_id":      "team_01KZZY8PX8K8ATNVDSMRCZY4N1",
+			"enabled":      true,
+			"oidc":         oidc,
+		}
+		change(doc, oidc)
+		return doc
+	}
+	project := func(doc, oidc map[string]any) {
+		delete(doc, "team_id")
+		delete(doc, "enabled")
+		oidc["client_secret"] = "${{ ACME_CLIENT_SECRET }}"
+	}
+
+	tests := []struct {
+		name  string
+		doc   map[string]any
+		valid bool
+	}{
+		{name: "a team connection switched on", doc: connection(func(_, _ map[string]any) {}), valid: true},
+		{name: "a team connection switched off", doc: connection(func(doc, _ map[string]any) { doc["enabled"] = false }), valid: true},
+		{name: "a project connection", doc: connection(project), valid: true},
+		{name: "a team_id without enabled", doc: connection(func(doc, _ map[string]any) { delete(doc, "enabled") })},
+		{name: "enabled without a team_id", doc: connection(func(doc, oidc map[string]any) {
+			project(doc, oidc)
+			doc["enabled"] = true
+		})},
+		{name: "a team connection with a secret reference", doc: connection(func(_, oidc map[string]any) {
+			oidc["client_secret"] = "${{ ACME_CLIENT_SECRET }}"
+		})},
+		{name: "a team connection with an id_jag block", doc: connection(func(doc, _ map[string]any) {
+			doc["id_jag"] = map[string]any{"issuer": "https://acme.okta.com", "domains": []any{"acme.example"}}
+		})},
+		{name: "a team connection with a client id reference", doc: connection(func(_, oidc map[string]any) {
+			oidc["client_id"] = "${{ CLIENT_ID }}"
+		})},
+		{name: "a team connection without an oidc block", doc: connection(func(doc, _ map[string]any) {
+			delete(doc, "oidc")
+			delete(doc, "protocol")
+		})},
+		{name: "a project connection without a secret reference", doc: connection(func(doc, oidc map[string]any) {
+			project(doc, oidc)
+			delete(oidc, "client_secret")
+		})},
+		{name: "a team_id that is not an id", doc: connection(func(doc, _ map[string]any) { doc["team_id"] = "team 1" })},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := schema.Validate(tt.doc)
+			if tt.valid {
+				assert.NoError(t, err)
+				return
+			}
+			assert.Error(t, err)
 		})
 	}
 }

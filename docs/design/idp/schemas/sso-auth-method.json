@@ -26,6 +26,10 @@
         ]
       },
       "description": "Slugs of the Project-level identity provider connections available to users of this schema. Each entry must match the `slug` of a connection under `.zitadel/connections/`; a connection existing does not by itself make it available here."
+    },
+    "team_connections": {
+      "type": "boolean",
+      "description": "Whether users of this schema can sign in with the connection of their Team. It adds to `providers` and does not replace it."
     }
   },
   "if": {
@@ -39,14 +43,37 @@
     ]
   },
   "then": {
-    "required": [
-      "providers"
+    "anyOf": [
+      {
+        "required": [
+          "providers"
+        ]
+      },
+      {
+        "required": [
+          "team_connections"
+        ],
+        "properties": {
+          "team_connections": {
+            "const": true
+          }
+        }
+      }
     ]
   },
   "else": {
     "not": {
-      "required": [
-        "providers"
+      "anyOf": [
+        {
+          "required": [
+            "providers"
+          ]
+        },
+        {
+          "required": [
+            "team_connections"
+          ]
+        }
       ]
     }
   }
