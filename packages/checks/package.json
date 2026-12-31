@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/checks",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Outcome checks for project configuration: derives what a change must still let people do, walks the Flow API as those people on a throwaway project, and explains what broke. Never published on its own: `@zitadel/cli` bundles it as `zitadel check`, `@zitadel/testing` as its `checks` entry.",
   "license": "MIT",
