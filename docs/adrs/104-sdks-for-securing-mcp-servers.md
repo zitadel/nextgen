@@ -3,7 +3,7 @@
 > **Status:** Proposed
 > **Date:** 2026-12-28
 > **Context:** Customers build MCP (Model Context Protocol) servers that act on real data, and each has to secure them alone.
-> **Related:** ADR 082 (OAuth and OIDC server), ADR 092 (MCP server)
+> **Related:** ADR 082 (the OAuth and OpenID Connect server), section 10 on MCP; ADR 092 (the MCP server), section 9 on customers’ MCP servers
 
 ## Context
 
@@ -131,7 +131,7 @@ A customer secures an MCP server with a few lines of code and does not need to b
 
 ### Negative
 
-Zitadel must keep several SDKs in step with a specification that still changes. In the first version, every caller needs a person to log in, so unattended programs cannot connect.
+Zitadel must keep several SDKs in step with a specification that still changes. In the first version, every caller needs a person to log in, so unattended programs cannot connect. The login does not work for a customer’s project yet, because the server accepts only its own API as the target of a token.
 
 ## Alternatives considered
 
