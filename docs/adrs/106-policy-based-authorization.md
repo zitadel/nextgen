@@ -82,7 +82,7 @@ Zitadel chose OPA for these reasons:
 
 ### 2. Which SDKs
 
-The same SDKs as in [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md): TypeScript, Python, C#, Go, Rust, Swift, Java, PHP and Kotlin.
+The same supported SDKs as in [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md).
 
 ### 3. What a customer writes
 
@@ -112,6 +112,20 @@ function delete_list(request):
 ### 4. How it works
 
 The check runs inside the route or tool, after the application loads the facts and before it changes or returns data.
+
+The SDK calls the OPA REST API. It sends the question under `input` and reads the answer under `result`. Zitadel chooses the fields `subject`, `action` and `resource`:
+
+```json
+{
+  "input": {
+    "subject": { "id": "user-1", "scopes": ["lists:write"] },
+    "action": "delete_list",
+    "resource": { "type": "list", "id": "7", "owner": "user-1" }
+  }
+}
+```
+
+Only the answer `{"result": true}` allows the call.
 
 The customer runs the OPA server. The normal setup is a sidecar. OPA publishes an [official container image](https://hub.docker.com/r/openpolicyagent/opa) and documents how to deploy it with [Docker](https://www.openpolicyagent.org/docs/deploy/docker) and on [Kubernetes](https://www.openpolicyagent.org/docs/deploy/k8s). Zitadel does not host OPA.
 
@@ -186,14 +200,14 @@ Cedar is an open source policy language and a library that decides.
 - There is therefore no official remote protocol. For remote checks, Zitadel would have to build and run a policy service itself.
 - Cedar downloads no policies and records no decisions. Zitadel would have to build both.
 - It can run inside the application, but then every SDK has to carry the engine and a WebAssembly runtime, and keep them up to date.
-- The Cedar engine adds about 30 MB to the .NET and Python SDKs. In a Zitadel test, it did not work for PHP or for .NET on Alpine Linux.
+- The Cedar engine makes some SDKs about 30 MB larger. In a Zitadel test, it did not work in every language.
 
 ### OpenFGA
 
 OpenFGA is a server that answers questions from relationships it stores, such as “Anna owns list 7”.
 
-- It decides from facts in its own database. An application can send a few facts with each question. For real use, it must copy its facts into that database and keep them up to date.
-- It can be built into Go programs only. Every other SDK would need it as a second service with a database.
+- It is possible to use it, but customers would have to copy their facts into its database, as records called tuples, and keep them current. That would tie customers to OpenFGA, and choosing it later means a rethink.
+- It can be built into Go programs only. Applications in other languages would need it as a second service with a database.
 - It is a good fit for rules that follow long chains of relationships, which most Zitadel customers do not need to start with.
 
 ## References
