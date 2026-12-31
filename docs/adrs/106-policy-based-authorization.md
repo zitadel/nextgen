@@ -154,8 +154,4 @@ The product also gets a second rule language, because the server uses OpenFGA (A
 
 Only checks that OPA decides are in the audit trail. Scope and role checks are not. A separate policy store ADR (to do) will describe where OPA downloads policies and where it sends its decisions.
 
-Still open:
-
-- Does the audit trail have to be complete for compliance?
-
 Optional, and not decided: an OPA server that Zitadel hosts, for customers who do not want to run one.
