@@ -391,7 +391,7 @@ func TestUserService_ListUsers_TranslatesQuery(t *testing.T) {
 	t.Run("every filter field maps and reaches storage", func(t *testing.T) {
 		t.Parallel()
 
-		svc, stmts := newMockedUserService(t)
+		svc, stmts := newUserServiceWithSchemaRevisions(t, map[string][]string{"consumer": {"sch_consumer"}})
 		stmts.EXPECT().
 			ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&database.ListResult[*domain.User]{}, nil)
@@ -442,7 +442,7 @@ func TestUserService_ListUsers_TranslatesQuery(t *testing.T) {
 	t.Run("schema and object type filters compile to row filters", func(t *testing.T) {
 		t.Parallel()
 
-		svc, stmts := newMockedUserService(t)
+		svc, stmts := newUserServiceWithSchemaRevisions(t, map[string][]string{"business": {"sch_business"}})
 		var got *database.ListOptions[domain.UserField]
 		stmts.EXPECT().
 			ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -465,6 +465,7 @@ func TestUserService_ListUsers_TranslatesQuery(t *testing.T) {
 		assert.Equal(t, database.And(
 			database.Equal(database.Col(domain.UserFieldProjectID), "proj_1"),
 			database.StringContainsFold(objectType, "consum"),
+			database.Not[domain.UserField](database.Or[domain.UserField](database.Equal(database.Col(domain.UserFieldSchemaURL), "sch_business"))),
 			database.Not[domain.UserField](database.StringEqual(objectType, "business")),
 			database.Not[domain.UserField](database.StringEqual(database.Col(domain.UserFieldSchemaURL), "https://example.test/consumer-v2.json")),
 		), got.Filter)
@@ -486,6 +487,95 @@ func TestUserService_ListUsers_TranslatesQuery(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.Nil(t, gotOpts.MembershipTeamID)
+	})
+}
+
+// equals matches an object type by the URLs of its revisions, which the index on
+// the user's schema URL answers. not_equals keeps the object type itself beside
+// them, so a revision published after the URLs were read is excluded too.
+func TestUserService_ListUsers_ObjectTypeFilter(t *testing.T) {
+	t.Parallel()
+
+	revisions := map[string][]string{"consumer": {"sch_v1", "sch_v2", "sch_v3"}}
+	project := database.Equal(database.Col(domain.UserFieldProjectID), "proj_1")
+	schemaURL := database.Col(domain.UserFieldSchemaURL)
+	objectType := database.Col(domain.UserFieldSchemaObjectType)
+	onConsumer := database.Or[domain.UserField](
+		database.Equal(schemaURL, "sch_v1"), database.Equal(schemaURL, "sch_v2"), database.Equal(schemaURL, "sch_v3"))
+
+	for _, tc := range []struct {
+		name             string
+		operation, value string
+		want             database.Filter[domain.UserField]
+	}{
+		{"equals", "equals", "consumer", database.And[domain.UserField](project, onConsumer)},
+		{"not_equals", "not_equals", "consumer", database.And[domain.UserField](project, database.Not[domain.UserField](onConsumer), database.Not[domain.UserField](database.StringEqual(objectType, "consumer")))},
+		{"not_equals without revisions", "not_equals", "nope", database.And[domain.UserField](project, database.Not[domain.UserField](database.StringEqual(objectType, "nope")))},
+		{"equals empty", "equals", "", database.And[domain.UserField](project, database.StringEqual(objectType, ""))},
+		{"not_equals empty", "not_equals", "", database.And[domain.UserField](project, database.Not[domain.UserField](database.StringEqual(objectType, "")))},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, stmts := newUserServiceWithSchemaRevisions(t, revisions)
+			var got *database.ListOptions[domain.UserField]
+			stmts.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.UserField], _ service.UserQueryOptions) (*database.ListResult[*domain.User], error) {
+					got = opts
+					return &database.ListResult[*domain.User]{}, nil
+				})
+
+			_, err := svc.ListUsers(t.Context(), service.ListUsersInput{
+				ProjectID: "proj_1",
+				Filters:   []service.Filter{{Field: "schema_object_type", Operation: tc.operation, Value: tc.value}},
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got.Filter)
+		})
+	}
+
+	// No ListUsers expectation below: gomock flags a read of the users.
+	unknownType := service.Filter{Field: "schema_object_type", Operation: "equals", Value: "nope"}
+
+	t.Run("equals without revisions is an empty page", func(t *testing.T) {
+		t.Parallel()
+
+		svc, _ := newUserServiceWithSchemaRevisions(t, revisions)
+		out, err := svc.ListUsers(t.Context(), service.ListUsersInput{ProjectID: "proj_1", Filters: []service.Filter{unknownType}})
+		require.NoError(t, err)
+		assert.Empty(t, out.Items)
+		assert.Empty(t, out.NextPageToken)
+	})
+
+	for name, input := range map[string]service.ListUsersInput{
+		"filter": {Filters: []service.Filter{unknownType, {Field: "nope", Operation: "equals", Value: "x"}}},
+		"sort":   {Filters: []service.Filter{unknownType}, Sorting: &service.Sorting{Field: "nope", Direction: "asc"}},
+		"token":  {Filters: []service.Filter{unknownType}, PageToken: "not a token"},
+		"value":  {Filters: []service.Filter{{Field: "schema_object_type", Operation: "equals", Value: 42}}},
+	} {
+		t.Run("equals without revisions refuses an invalid "+name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, _ := newUserServiceWithSchemaRevisions(t, revisions)
+			input.ProjectID = "proj_1"
+			_, err := svc.ListUsers(t.Context(), input)
+			require.ErrorIs(t, err, domain.ErrRequestInvalid())
+		})
+	}
+
+	t.Run("a failed revision read is a server fault", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		pool := servicemocks.NewMockPool(ctrl)
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		pool.EXPECT().Statements().Return(stmts).AnyTimes()
+		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, assert.AnError)
+		svcPool := service.NewPool(pool)
+		svc := service.NewUserService(svcPool, nil, nil, nil, service.StatementsUserRefResolver{Pool: svcPool}, domain.BuiltinSchemaBases{})
+
+		_, err := svc.ListUsers(t.Context(), service.ListUsersInput{ProjectID: "proj_1", Filters: []service.Filter{unknownType}})
+		require.ErrorIs(t, err, domain.ErrInternal(nil))
 	})
 }
 
@@ -709,6 +799,42 @@ func TestUserService_GetMyUserSchema(t *testing.T) {
 	schema, err := svc.GetMyUserSchema(t.Context(), service.GetMyUserInput{Self: self})
 	require.NoError(t, err)
 	assert.Equal(t, "https://example.test/schema.json", schema.URL)
+}
+
+// newUserServiceWithSchemaRevisions is newMockedUserService for a project with
+// these schema revision URLs per object type, listed one per page.
+func newUserServiceWithSchemaRevisions(t *testing.T, revisions map[string][]string) (service.UserService, *servicemocks.MockAllStatements) {
+	t.Helper()
+
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().ListJSONSchemas(gomock.Cond(func(ctx context.Context) bool {
+		return service.AuthzListUnrestricted(ctx)
+	}), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.JSONSchemaField], _ service.JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error) {
+			for objectType, urls := range revisions {
+				if !assert.ObjectsAreEqual(database.And(
+					database.Equal(database.Col(domain.JSONSchemaFieldProjectID), "proj_1"),
+					database.Equal(database.Col(domain.JSONSchemaFieldKind), domain.JSONSchemaKindUserSchema.String()),
+					database.Equal(database.Col(domain.JSONSchemaFieldObjectType), objectType),
+				), opts.Filter) {
+					continue
+				}
+				// The cursor is as long as the number of revisions listed.
+				listed := len(opts.Pagination.Cursor)
+				page := &database.ListResult[*domain.JSONSchema]{Items: []*domain.JSONSchema{{URL: urls[listed]}}}
+				if listed+1 < len(urls) {
+					page.NextCursor = make([]byte, listed+1)
+				}
+				return page, nil
+			}
+			return &database.ListResult[*domain.JSONSchema]{}, nil
+		}).AnyTimes()
+
+	svcPool := service.NewPool(pool)
+	return service.NewUserService(svcPool, nil, nil, nil, service.StatementsUserRefResolver{Pool: svcPool}, domain.BuiltinSchemaBases{}), stmts
 }
 
 func newMockedUserService(t *testing.T) (service.UserService, *servicemocks.MockAllStatements) {

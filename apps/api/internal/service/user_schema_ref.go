@@ -179,6 +179,26 @@ func userSchemaRevisionURLs(ctx context.Context, stmts userSchemaStatements, pro
 	return urls, nil
 }
 
+// userSchemaURLsOfObjectType returns the id of every revision of the project's
+// user schema with this objectType, none when the project has no such schema.
+func userSchemaURLsOfObjectType(ctx context.Context, stmts userSchemaStatements, projectID, objectType string) ([]string, error) {
+	// Which revisions exist does not depend on what the caller may list.
+	list := listUserSchemas(WithAuthzListUnrestricted(ctx), stmts, projectID,
+		database.Equal(database.Col(domain.JSONSchemaFieldObjectType), objectType))
+	first, err := list(nil)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to list schemas from database")
+	}
+	var urls []string
+	for schema, err := range first.Iterate(list) {
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to list schemas from database")
+		}
+		urls = append(urls, schema.URL)
+	}
+	return urls, nil
+}
+
 func isUserSchemaID(ref string) bool {
 	if domain.PrefixJSONSchema.Matches(ref) {
 		return true
