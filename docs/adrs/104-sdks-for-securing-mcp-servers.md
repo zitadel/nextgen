@@ -9,12 +9,6 @@
 >
 > **Date:** 2026-12-28
 > **Context:** Customers build MCP servers and each has to secure them alone. MCP (Model Context Protocol) is a standard way for AI agents to use a product.
->
-> **Related:**
->
-> - [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md), section 10 on MCP
-> - [ADR 105 (token-based authorization)](105-token-based-authorization.md)
-> - [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
 
 ## Context
 
@@ -51,7 +45,7 @@ Zitadel follows this standard because it is built on OAuth, which agents already
 
 This applies to MCP servers reached over HTTP. A server that runs on the user’s own machine and talks over standard input and output is outside the specification, and outside this ADR.
 
-This ADR does not decide what a logged-in caller may do. See ADR 105 (token-based authorization) and ADR 106 (policy-based authorization).
+This ADR does not decide what a logged-in caller may do. See [ADR 105 (token-based authorization)](105-token-based-authorization.md) and [ADR 106 (policy-based authorization)](106-policy-based-authorization.md).
 
 ### 2. Which SDKs
 
@@ -150,3 +144,23 @@ An API key is a fixed secret that a program sends with each call. It does not sa
 ### A login method specific to Zitadel
 
 It would work only with agents that were written for it.
+
+## References
+
+- [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md)
+- [ADR 105 (token-based authorization)](105-token-based-authorization.md)
+- [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
+- [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+- [MCP official SDKs](https://modelcontextprotocol.io/docs/sdk)
+- [OAuth Protected Resource Metadata (RFC 9728)](https://datatracker.ietf.org/doc/html/rfc9728)
+- [OAuth Authorization Server Metadata (RFC 8414)](https://datatracker.ietf.org/doc/html/rfc8414)
+- [OAuth Client ID Metadata Documents](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/)
+- [Resource Indicators for OAuth (RFC 8707)](https://www.rfc-editor.org/rfc/rfc8707.html)
+- [OAuth 2.1](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/)
+- [DPoP (RFC 9449)](https://www.rfc-editor.org/rfc/rfc9449)
+- [MCP authorization specification: sending the token](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#access-token-usage)
+- [OAuth client credentials grant (RFC 6749)](https://www.rfc-editor.org/rfc/rfc6749#section-4.4)
+- [MCP OAuth Client Credentials extension](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials)
+- [MCP Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization)
+- [Identity Assertion Authorization Grant (ID-JAG)](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/)
+- [OAuth Token Exchange (RFC 8693)](https://www.rfc-editor.org/rfc/rfc8693)
