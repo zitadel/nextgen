@@ -17,7 +17,7 @@ Login tokens from the new Zitadel server carry scopes today. They do not carry r
 
 ## Decision
 
-The SDKs authorize each call with the scopes and roles in the login token. Scope rules work today. A rule that requires a role refuses every call until tokens carry roles.
+The SDKs will authorize each call with the scopes and roles in the login token. Scope rules work today. A rule that requires a role refuses every call until tokens carry roles.
 
 - The developer names the roles and scopes on each tool or route.
 - The SDK checks them before the handler runs.
@@ -62,8 +62,14 @@ ADR 106 covers rules that change without a release of the application.
 
 ## Consequences
 
-- A check needs no extra service and no network call.
-- A removed role stays in effect until the token expires.
-- A change to a rule needs a new release of the application.
-- The SDK cannot enforce ownership checks, so a developer can forget one.
-- Role rules depend on [issue 425](https://github.com/zitadel/nextgen/issues/425), which nobody is assigned to.
+### Positive
+
+A check needs no extra service and no network call. A customer adds it to a tool or route with one line.
+
+### Negative
+
+A removed role stays in effect until the token expires. A change to a rule needs a new release of the application. Role rules do not work until tokens carry roles ([issue 425](https://github.com/zitadel/nextgen/issues/425)), which nobody is assigned to.
+
+### Neutral
+
+Rules about one particular thing, such as who owns a list, stay in application code until a customer adds policies (ADR 106).
