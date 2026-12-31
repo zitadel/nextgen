@@ -319,6 +319,8 @@ export const de: Locale = {
   // --- Feldhinweise aus Validierungsregeln ({0} = Grenzwert der Regel) ---
   "hint.field_min_length": "Mindestens {0} Zeichen.",
   "hint.field_min_length.one": "Mindestens {0} Zeichen.",
+  "hint.field_max_length": "Höchstens {0} Zeichen.",
+  "hint.field_max_length.one": "Höchstens {0} Zeichen.",
 
   // --- Formular-Alerts ---
   "error.sign_in_server.title": "Anmeldung konnte nicht abgeschlossen werden.",

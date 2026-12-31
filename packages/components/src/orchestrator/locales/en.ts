@@ -61,8 +61,9 @@ export const en: Record<string, string> = {
   "collect-credentials.field.email.placeholder": "you@example.com",
   "collect-credentials.field.password": "Password",
   // No static password rule hint: the template builds it from the field's own
-  // `validation.min_length` (`fieldRuleHint`, "hint.field_min_length"), which
-  // the server sets from the project's password policy.
+  // `validation` (`fieldRuleHint`, "hint.field_min_length" and
+  // "hint.field_max_length"), which the server sets from the project's password
+  // policy.
   "collect-credentials.action.submit": "Sign up",
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -346,6 +347,8 @@ export const en: Record<string, string> = {
   // (liquid.ts), when the field has no `.help` text of its own.
   "hint.field_min_length": "At least {0} characters.",
   "hint.field_min_length.one": "At least {0} character.",
+  "hint.field_max_length": "At most {0} characters.",
+  "hint.field_max_length.one": "At most {0} character.",
 
   // --- Sign-in form-level alert ---
   "error.sign_in_server.title": "We couldn't complete your sign in.",
