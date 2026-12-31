@@ -17,7 +17,7 @@
 # the preview did.
 #
 # Off until the repository variable GOOGLE_CLOUD is `on`
-# (deploy/cloud/base/README.md, "Turning it on").
+# (deploy/cloud/AGENTS.md, "Previews").
 name: cloud-preview-maintenance
 
 on:

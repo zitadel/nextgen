@@ -27,7 +27,7 @@
 # access: fork and Dependabot pull requests get no token, so no preview.
 #
 # Off until the repository variable GOOGLE_CLOUD is `on`
-# (deploy/cloud/base/README.md, "Turning it on").
+# (deploy/cloud/AGENTS.md, "Previews").
 name: cloud-preview
 
 on:

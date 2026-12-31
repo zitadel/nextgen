@@ -1,6 +1,7 @@
 # Builds what the cloud's images hold (deploy/cloud/image, deploy/cloud/web)
-# from the checked-out commit, for cloud-preview.yml and cloud-staging.yml,
-# which then build and push their images from the same layout:
+# from the checked-out commit, for cloud-preview.yml and for the releases
+# (deploy/cloud/AGENTS.md), which then build and push their images from the
+# same layout:
 #
 #   - the console at /console with the cloud's add-on, as vercel.json builds
 #     it, into the server's embed directory;
