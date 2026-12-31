@@ -132,8 +132,8 @@ We looked at two other engines. Cedar gives us no server to run or host, and Ope
 
 **[OpenFGA](https://openfga.dev/docs)** is a server that answers questions from relationships it stores, such as “Anna owns list 7”.
 
-- It keeps its own database of facts. Every application would have to copy its facts into it and keep them current.
-- It runs as a separate service, so it cannot be built into the SDKs.
+- It decides from facts in its own database. An application can send a few facts with a question, but for real use it has to copy its facts into that database and keep them current.
+- It can be built into Go programs only. Every other SDK would need it as a second service with a database.
 - It is a good fit for rules that follow long chains of relationships, which most of our customers do not need to start with.
 
 ADR 032 stays in place for the permissions of Zitadel itself.
@@ -142,7 +142,7 @@ ADR 032 stays in place for the permissions of Zitadel itself.
 
 - The SDKs stay small. Bundling a policy engine such as Cedar would add a WebAssembly runtime to most of them.
 - Customers who use policies run OPA. Where they cannot run it beside the application, as on many edge platforms, they reach it over the network or use scopes and roles only.
-- The product gets a second rule language beside the one in ADR 032.
+- We move away from OpenFGA, which the server uses (ADR 032), so the product gets a second rule language. OpenFGA cannot be built into our SDKs, except in Go. As a sidecar it would need its own database, with a copy of each application’s facts kept current.
 - Only checks that OPA decides are in the audit trail. Scope and role checks are not.
 
 **A policy store is required.** This approach needs Zitadel to build a policy store that exposes the endpoints OPA expects: one where OPA downloads policies, and the audit endpoint where it sends its decisions. A separate policy store ADR (to do) will describe it.
