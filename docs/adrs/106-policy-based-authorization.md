@@ -7,13 +7,13 @@
 
 ## Context
 
-ADR 105 decides access with the roles and scopes in the login token. That answers “can this user delete lists?”. It cannot answer “can this user delete list 7?”, because only the application knows who owns list 7.
+ADR 105 (token-based authorization) decides access with the roles and scopes in the login token. That answers “can this user delete lists?”. It cannot answer “can this user delete list 7?”, because only the application knows who owns list 7.
 
 Today a developer writes such rules as code inside each tool. The rules are then spread across the application, they are hard to review, and every change needs a new release.
 
 Zitadel needs rules that are written as policies, checked next to the application, and recorded for audit. A customer must be able to run checks without a call across the internet. In the future, the policies must come from a remote server, so that they can change without a release.
 
-Zitadel already has a permission engine on the server (ADR 032), which reads rules in the OpenFGA language and keeps the facts in the Zitadel database. It does not check rules inside a customer’s application, and it does not know the things of that application.
+Zitadel already has a permission engine on the server (ADR 032, permission catalogs), which reads rules in the OpenFGA language and keeps the facts in the Zitadel database. It does not check rules inside a customer’s application, and it does not know the things of that application.
 
 ### Background
 
@@ -71,7 +71,7 @@ A decision log holds the facts sent with the question. OPA must [mask sensitive 
 **Rules that always apply.**
 
 - The SDK refuses a call unless OPA answers that it is allowed. An empty answer counts as a refusal.
-- Scope and role rules from ADR 105 still apply.
+- Scope and role rules from ADR 105 (token-based authorization) still apply.
 
 ### Where the SDK sits
 
@@ -128,7 +128,7 @@ The SDKs stay small, because OPA runs outside them. Bundling a policy engine suc
 
 Customers who use policies must run OPA. Where they cannot run it beside the application, as on many edge platforms, they reach it over the network or use scopes and roles only. Zitadel must build a policy store before rules and audit records can be managed in Zitadel.
 
-The product also gets a second rule language, because the server uses OpenFGA (ADR 032). Zitadel accepts this because OpenFGA can be built into Go programs only. As a sidecar it would need its own database, with a copy of each application’s facts kept current.
+The product also gets a second rule language, because the server uses OpenFGA (ADR 032, permission catalogs). Zitadel accepts this because OpenFGA can be built into Go programs only. As a sidecar it would need its own database, with a copy of each application’s facts kept current.
 
 ### Neutral
 
@@ -156,4 +156,4 @@ Zitadel looked at two other engines. Cedar gives Zitadel no server to run or hos
 - It can be built into Go programs only. Every other SDK would need it as a second service with a database.
 - It is a good fit for rules that follow long chains of relationships, which most Zitadel customers do not need to start with.
 
-ADR 032 stays in place for the permissions of Zitadel itself.
+ADR 032 (permission catalogs) stays in place for the permissions of Zitadel itself.
