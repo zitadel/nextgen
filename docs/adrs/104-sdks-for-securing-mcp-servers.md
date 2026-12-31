@@ -50,7 +50,7 @@ This ADR does not decide what a logged-in caller may do. See [ADR 105 (token-bas
 
 ### 2. Which SDKs
 
-The SDKs are for TypeScript (the Zitadel Node SDK), Python, C#, Go, Rust, Swift, Java, PHP and Kotlin. MCP has [official SDKs](https://modelcontextprotocol.io/docs/sdk) for each of these. The same settings and behavior apply in each language.
+Zitadel will support commonly used languages that have an MCP [official SDK](https://modelcontextprotocol.io/docs/sdk). The same settings and behavior apply in every supported SDK.
 
 ### 3. What a customer writes
 
@@ -128,7 +128,6 @@ A customer can mark a tool as public. A public tool runs without a token. No too
 
 ### 6. Not in the first version
 
-- **A Ruby SDK.** MCP also has an official Ruby SDK.
 - **Unattended programs**, such as a nightly job, where no person logs in. Such a program logs in with its own credentials. OAuth calls this the [client credentials grant](https://www.rfc-editor.org/rfc/rfc6749#section-4.4), and MCP describes it in the [OAuth Client Credentials extension](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials). The Zitadel server does not support it yet.
 - **Login through a company’s own login system**, where an administrator approves access once for all employees. MCP calls this [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization). The company’s login system gives the agent a signed statement, called an [ID-JAG](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/), through [token exchange](https://www.rfc-editor.org/rfc/rfc8693). The agent trades it at Zitadel for an access token. Today the Zitadel server accepts an ID-JAG only for its own MCP server.
 
@@ -140,7 +139,7 @@ A customer secures the MCP server itself with a few lines of code and does not n
 
 ### Negative
 
-Zitadel maintains security code in nine languages. A customer with only an MCP server must also run a small login app.
+A customer with only an MCP server must also run a small login app.
 
 ## Alternatives considered
 
