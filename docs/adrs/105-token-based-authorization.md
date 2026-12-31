@@ -1,0 +1,115 @@
+# ADR 105: Authorization for APIs and MCP Servers 1: Token-based
+
+> **Status:** Proposed
+>
+> **Needs:**
+>
+> - Zitadel issues tokens for a customer’s own API
+> - Tokens carry roles ([issue 425](https://github.com/zitadel/nextgen/issues/425))
+> - [ADR 034 (external permission management)](034-external-permission-management.md) decides which roles an agent’s token carries
+>
+> **Date:** 2026-12-30
+> **Context:** A valid login token shows who the caller is, not what the caller can do.
+
+## Context
+
+This is the first of two ADRs on authorization (deciding what a caller may do). The second is [ADR 106 (policy-based authorization)](106-policy-based-authorization.md).
+
+Zitadel SDKs let developers add login to an application and protect its APIs and MCP servers. An API takes calls from apps. An MCP (Model Context Protocol) server offers tools that an AI agent calls on behalf of a user. A route is one address of an API. Some routes and tools only read data. Others change or delete it.
+
+A login token alone does not tell the application which routes or tools this caller may use. Without a further check, every signed-in user, and every app or agent that they connect, can use all of them.
+
+Two limits apply to a call. For example, a user’s role allows deleting lists. The user can still connect an agent whose scope allows only reading them.
+
+A token never says who owns one particular thing, such as list 7.
+
+### Terminology
+
+| Term | Meaning |
+|---|---|
+| Token | A short-lived proof of login that is sent with each call. |
+| Role | What the user can do. |
+| Scope | What the app or agent was granted. |
+
+## Decision
+
+### 1. What the SDKs do
+
+The SDKs will authorize each call with the scopes and roles in the login token. The SDKs ship with both rules. Each rule starts to work when the server supports it, and until then it refuses every call.
+
+### 2. Which SDKs
+
+The same supported SDKs as in [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md).
+
+### 3. What a customer writes
+
+The following is pseudocode. Names differ slightly in each language.
+
+```text
+server.add_tool("delete_list", delete_list, roles = ["list_manager"], scopes = ["lists:write"])
+```
+
+An API names the scopes that a route needs in the same way. The customer also defines the roles and scopes in Zitadel, and gives the roles to users.
+
+### 4. How it works
+
+The developer names the roles and scopes on each tool or route. The SDK checks them before the code of the tool or route runs.
+
+```mermaid
+flowchart LR
+  c[Client app]
+  subgraph api[Customer's API]
+    s[Zitadel SDK: checks roles and scopes]
+    h[Route]
+  end
+  c -->|request + token| s
+  s -->|allowed| h
+```
+
+```mermaid
+flowchart LR
+  a[AI agent]
+  subgraph mcp[Customer's MCP server]
+    s[Zitadel SDK: checks roles and scopes]
+    t[Tool]
+  end
+  a -->|tool call + token| s
+  s -->|allowed| t
+```
+
+### 5. Rules that always apply
+
+- The caller needs all of the named roles and all of the named scopes. Otherwise the SDK refuses the call with HTTP status code 403. If a scope is missing, the answer names it, so the agent can ask for it.
+- A tool without a rule still needs a valid token. Any logged-in caller can use it.
+- A role or scope that is taken away stays in an issued token until the token expires, five minutes by default.
+
+### 6. Not in the first version
+
+- Rules about one particular thing, such as who owns a list. They stay in application code.
+- Rules that change without a new release.
+
+ADR 106 (policy-based authorization) covers both.
+
+## Consequences
+
+### Positive
+
+A check needs no extra service and no network call. Once roles and scopes exist in Zitadel, a customer adds a check with one line.
+
+### Negative
+
+None.
+
+## Alternatives considered
+
+### Policies only
+
+Every check goes to a policy engine (ADR 106, policy-based authorization). The customer would then have to run a policy engine even for a simple role check.
+
+## References
+
+- [ADR 034 (external permission management)](034-external-permission-management.md)
+- [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md)
+- [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md)
+- [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
+- [Issue 425: roles in tokens](https://github.com/zitadel/nextgen/issues/425)
