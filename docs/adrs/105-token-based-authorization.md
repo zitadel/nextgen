@@ -6,21 +6,14 @@
 >
 > - Zitadel issues tokens for a customer’s own API
 > - Tokens carry roles ([issue 425](https://github.com/zitadel/nextgen/issues/425))
-> - ADR 034 (external permission management) decides which roles an agent’s token carries
+> - [ADR 034 (external permission management)](034-external-permission-management.md) decides which roles an agent’s token carries
 >
 > **Date:** 2026-12-30
 > **Context:** A valid login token shows who the caller is, not what the caller can do.
->
-> **Related:**
->
-> - [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md), section 5 on protected APIs and scopes
-> - [ADR 034 (external permission management)](034-external-permission-management.md)
-> - [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md)
-> - [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
 
 ## Context
 
-This is the first of two ADRs on authorization (deciding what a caller may do). The second is ADR 106 (policy-based authorization).
+This is the first of two ADRs on authorization (deciding what a caller may do). The second is [ADR 106 (policy-based authorization)](106-policy-based-authorization.md).
 
 Zitadel SDKs let developers add login to an application and protect its APIs and MCP servers. An API takes calls from apps. An MCP (Model Context Protocol) server offers tools that an AI agent calls on behalf of a user. A route is one address of an API. Some routes and tools only read data. Others change or delete it.
 
@@ -46,7 +39,7 @@ The SDKs will authorize each call with the scopes and roles in the login token.
 
 ### 2. Which SDKs
 
-The same SDKs as in ADR 104 (securing MCP servers): TypeScript, Python, C#, Go, Rust, Swift, Java, PHP and Kotlin.
+The same SDKs as in [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md): TypeScript, Python, C#, Go, Rust, Swift, Java, PHP and Kotlin.
 
 ### 3. What a customer writes
 
@@ -111,3 +104,11 @@ None.
 ### Policies only
 
 Every check goes to a policy engine (ADR 106, policy-based authorization). The customer would then have to run a policy engine even for a simple role check.
+
+## References
+
+- [ADR 034 (external permission management)](034-external-permission-management.md)
+- [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md)
+- [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md)
+- [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
+- [Issue 425: roles in tokens](https://github.com/zitadel/nextgen/issues/425)
