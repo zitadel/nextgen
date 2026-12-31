@@ -117,9 +117,9 @@ This is a deliberate exception to the MCP specification, which says that a clien
 - Unattended programs, such as a nightly job. The backend does not support their login (client credentials) yet.
 - Approval through a customer’s own company login system. Zitadel supports this only for its own MCP server.
 
-What a logged-in caller is allowed to do is a separate decision, in ADR 105 and ADR 106.
+What a logged-in caller is allowed to do is a separate decision, in ADR 105 (token-based authorization) and ADR 106 (policy-based authorization).
 
-Which way an agent registers itself is decided by the Zitadel server (ADR 082). The SDKs work with each way.
+Which way an agent registers itself is decided by the Zitadel server (ADR 082, the OAuth and OpenID Connect server). The SDKs work with each way.
 
 Zitadel chose the standard because the MCP specification describes it and it is built on OAuth, which agents already use. A customer’s server therefore works with agents that neither they nor Zitadel have seen before.
 
