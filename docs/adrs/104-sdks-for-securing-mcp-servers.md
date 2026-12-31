@@ -114,8 +114,8 @@ This is a deliberate exception to the MCP specification, which says that a clien
 
 ### 7. Not in the first version
 
-- Unattended programs, such as a nightly job. The backend does not support their login (client credentials) yet.
-- Approval through a customer’s own company login system. Zitadel supports this only for its own MCP server.
+- **Unattended programs**, such as a nightly job, where no person logs in. The program logs in as itself with the [client credentials grant](https://www.rfc-editor.org/rfc/rfc6749#section-4.4). MCP describes it in the [OAuth Client Credentials extension](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials). The Zitadel server does not support it yet.
+- **Login through a company’s own login system**, where an administrator approves access once for all employees. MCP calls this [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization). The agent gets an [ID-JAG](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/) (a signed statement from the company’s login system) through [token exchange](https://www.rfc-editor.org/rfc/rfc8693), and trades it at Zitadel for an access token. The Zitadel server accepts an ID-JAG only for its own API, not for a customer’s.
 
 What a logged-in caller is allowed to do is a separate decision, in ADR 105 (token-based authorization) and ADR 106 (policy-based authorization).
 
