@@ -35,7 +35,7 @@ A token never says who owns one particular thing, such as list 7.
 
 ### 1. What the SDKs do
 
-The SDKs will authorize each call with the scopes and roles in the login token.
+The SDKs will authorize each call with the scopes and roles in the login token. The SDKs ship with both rules. Each rule starts to work when the server supports it, and until then it refuses every call.
 
 ### 2. Which SDKs
 
@@ -81,6 +81,7 @@ flowchart LR
 
 - The caller needs all of the named roles and all of the named scopes. Otherwise the SDK refuses the call with HTTP status code 403. If a scope is missing, the answer names it, so the agent can ask for it.
 - A tool without a rule still needs a valid token. Any logged-in caller can use it.
+- A role or scope that is taken away stays in an issued token until the token expires, five minutes by default.
 
 ### 6. Not in the first version
 
