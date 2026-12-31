@@ -121,11 +121,7 @@ What a logged-in caller is allowed to do is a separate decision, in ADR 105 and 
 
 Which way an agent registers itself is decided by the Zitadel server (ADR 082). The SDKs work with each way.
 
-### Why this approach
-
-It is the standard one. The MCP specification describes it, and it is built on OAuth, which agents already use. A customer’s server therefore works with agents that neither they nor we have seen before.
-
-API keys do not say which person is calling. A login method of our own would work only with agents that were written for it.
+We chose the standard because the MCP specification describes it and it is built on OAuth, which agents already use. A customer’s server therefore works with agents that neither they nor we have seen before.
 
 ## Consequences
 
@@ -136,3 +132,13 @@ A customer secures an MCP server with a few lines of code and does not need to b
 ### Negative
 
 We must keep several SDKs in step with a specification that still changes. In the first version, every caller needs a person to log in, so unattended programs cannot connect.
+
+## Alternatives considered
+
+### API keys
+
+An API key does not say which person is calling.
+
+### A login method of our own
+
+It would work only with agents that were written for it.
