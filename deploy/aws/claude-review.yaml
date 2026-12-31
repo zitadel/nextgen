@@ -10,12 +10,19 @@ Parameters:
     Type: String
     Default: anthropic.claude-opus-5-6
     Description: The model in the workflow's --model, without "global.".
+  GitHubProvider:
+    Type: String
+    Default: ""
+    Description: The ARN of GitHub's OIDC provider, if the account already has it.
+
+Conditions:
+  NoProvider: !Equals [!Ref GitHubProvider, ""]
 
 Resources:
-  # An account holds one of these per address. If it already has GitHub's,
-  # delete this resource and put that one's ARN in the role below.
+  # An account can hold only one of these per address.
   GitHub:
     Type: AWS::IAM::OIDCProvider
+    Condition: NoProvider
     Properties:
       Url: https://token.actions.githubusercontent.com
       ClientIdList: [sts.amazonaws.com]
@@ -29,12 +36,16 @@ Resources:
         Statement:
           - Effect: Allow
             Principal:
-              Federated: !Ref GitHub
+              Federated: !If [NoProvider, !Ref GitHub, !Ref GitHubProvider]
             Action: sts:AssumeRoleWithWebIdentity
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: repo:zitadel/nextgen:ref:refs/heads/main
+                # GitHub adds the numbers once immutable subject claims are on
+                # for the repository or the organization.
+                token.actions.githubusercontent.com:sub:
+                  - repo:zitadel/nextgen:ref:refs/heads/main
+                  - repo:zitadel@70011121/nextgen@1213375111:ref:refs/heads/main
                 # The number stays with the repository if the name changes hands.
                 token.actions.githubusercontent.com:repository_id: "1213375111"
       Policies:

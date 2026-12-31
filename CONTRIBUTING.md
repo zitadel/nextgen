@@ -604,11 +604,12 @@ With write access to the repository, comment on the pull request:
 Text after the command is what Claude reviews first. Findings arrive as inline
 comments and a summary in one conversation comment. Claude never pushes or
 approves. Asking again replaces a review that is still running. Pull requests
-from forks are skipped.
+from forks are refused.
+
+If no review arrives, the `claude-bedrock-review` run says why.
 
 One review can cost at most about $10. What it did cost is `total_cost_usd` in
-the log of the `claude-bedrock-review` run. Setup and the off switch:
-[`deploy/aws`](deploy/aws/README.md).
+that run's log. Setup and the off switch: [`deploy/aws`](deploy/aws/README.md).
 
 ### Merging
 
