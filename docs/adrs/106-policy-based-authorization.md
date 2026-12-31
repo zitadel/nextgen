@@ -56,9 +56,9 @@ Two kinds of thing appear in discussions of this topic:
 
 We use [Open Policy Agent](https://www.openpolicyagent.org/docs/) (OPA) as the policy engine. Policies are written in Rego, the language of OPA.
 
-**Who runs OPA.** Our customer either runs their own OPA server or uses one that Zitadel hosts. When they run their own, the normal setup is a sidecar: OPA in a second container beside their application. OPA publishes an [official container image](https://hub.docker.com/r/openpolicyagent/opa) and documents how to deploy it with [Docker](https://www.openpolicyagent.org/docs/deploy/docker) and on [Kubernetes](https://www.openpolicyagent.org/docs/deploy/k8s).
+**Who runs OPA.** Our customer runs their own OPA server. Zitadel could later host OPA for customers, but that is optional: this decision does not need it, and we have not decided to build it. When they run their own, the normal setup is a sidecar: OPA in a second container beside their application. OPA publishes an [official container image](https://hub.docker.com/r/openpolicyagent/opa) and documents how to deploy it with [Docker](https://www.openpolicyagent.org/docs/deploy/docker) and on [Kubernetes](https://www.openpolicyagent.org/docs/deploy/k8s).
 
-**How the SDK talks to it.** The SDK sends each question to that OPA server, whether it is the customer's or ours, through its [REST API](https://www.openpolicyagent.org/docs/rest-api), JSON over HTTP. The application sends the facts with the question, such as the owner of a list.
+**How the SDK talks to it.** The SDK sends each question to that OPA server, whether it is the customer's or a hosted one, through its [REST API](https://www.openpolicyagent.org/docs/rest-api), JSON over HTTP. The application sends the facts with the question, such as the owner of a list.
 
 **Switching between them.** The SDK code is the same for both, and only the address and the credentials change. An OPA server reached over a network needs authentication and encryption turned on.
 
@@ -142,7 +142,7 @@ ADR 032 stays in place for the permissions of Zitadel itself.
 
 - The SDKs stay small.
 - Customers who use policies run one more program.
-- Applications that cannot run a second program, such as many edge and serverless applications, use scopes and roles, or use the OPA that Zitadel hosts.
+- Applications that cannot run a second program, such as many edge and serverless applications, use scopes and roles, or reach their own OPA over the network.
 - A local check adds a call on the same machine or cluster, not across the internet.
 - Customers learn Rego. A later move to another policy language would mean rewriting their policies.
 - The product gets a second rule language beside the one in ADR 032.
@@ -156,3 +156,5 @@ ADR 032 stays in place for the permissions of Zitadel itself.
 Still open:
 
 - Does the audit trail have to be complete for compliance?
+
+Optional, and not decided: an OPA server that Zitadel hosts, for customers who do not want to run one.
