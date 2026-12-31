@@ -1,4 +1,4 @@
-# ADR 106: Authorization for APIs and MCP Servers 1: Token-based
+# ADR 105: Authorization for APIs and MCP Servers 1: Token-based
 
 > **Status:** Proposed
 > **Date:** 2026-12-30
@@ -58,7 +58,7 @@ const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com
 export default wrap(orders.guard(), handler);
 ```
 
-ADR 107 covers rules that change without a release of the application.
+ADR 106 covers rules that change without a release of the application.
 
 ## Consequences
 
