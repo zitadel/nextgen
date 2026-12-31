@@ -126,6 +126,7 @@ func TestOracle_PlatformAdmin(t *testing.T) {
 		team.PrincipalType = domain.AuthzPrincipalTypeTeam
 		g := graph(team)
 		g.Memberships = []*domain.AuthzMembershipEdge{domain.NewUserTeamMembershipEdge(platform, "team_ops", "user_op")}
+		g.ActiveTeams = activeTeams(platform, "team_ops")
 		assert.False(t, g.OraclePlatformAdmin(ask("user_op", "viewer")))
 	})
 

@@ -130,7 +130,66 @@ func TestWriteUserMembershipInTeamStaysACorrelatedExists(t *testing.T) {
           AND e.set_id = a.principal_id
           AND e.member_type = 'user'
           AND e.member_id = ?
+          AND EXISTS (
+            SELECT 1
+            FROM zitadel_nextgen.teams active_team
+            WHERE active_team.project_id = e.project_id
+              AND active_team.id = e.set_id
+              AND active_team.status = 'active'
+          )
     )`)
+}
+
+// Every read of a membership edge or of a role held on a team requires the
+// team to be active (#1240). A new reader that forgets it breaks the count.
+func TestEveryTeamPathReadsTheTeamStatus(t *testing.T) {
+	t.Parallel()
+	params := domain.AuthzCheckParams{
+		CatalogID:              "cat_sys_1",
+		ProjectID:              "proj_customer",
+		PrincipalHomeProjectID: "proj_platform",
+		PrincipalType:          domain.AuthzPrincipalTypeUser,
+		PrincipalID:            "user_a",
+		ObjectType:             "project",
+		Relation:               "viewer",
+	}
+	byID := params
+	byID.ResourceID, byID.ResourceTeamID = "team_1", "team_1"
+	constrained := byID
+	constrained.ConstraintTeamID = "team_1"
+	list := domain.AuthzListObjectsParams{AuthzCheckParams: params, ResourceKind: domain.ResourceKindTeam}
+
+	for name, write := range map[string]func(authz.ArgWriter, authz.Env){
+		"check":             func(w authz.ArgWriter, env authz.Env) { authz.WriteCheckAuthz(w, env, params) },
+		"check by id":       func(w authz.ArgWriter, env authz.Env) { authz.WriteCheckAuthz(w, env, byID) },
+		"check constrained": func(w authz.ArgWriter, env authz.Env) { authz.WriteCheckAuthz(w, env, constrained) },
+		"foothold": func(w authz.ArgWriter, env authz.Env) {
+			authz.WriteHasAuthzProjectFoothold(w, env, "proj_customer", "proj_platform", domain.AuthzPrincipalTypeUser, "user_a")
+		},
+		"list": func(w authz.ArgWriter, env authz.Env) { authz.WriteListAuthzObjectIDs(w, env, list) },
+		"list predicate": func(w authz.ArgWriter, env authz.Env) {
+			authz.WriteListAuthzExistsPredicate(w, env, "zitadel_nextgen.teams.id", list)
+		},
+		"authorized projects": func(w authz.ArgWriter, env authz.Env) {
+			authz.WriteAuthorizedProjectIDs(w, env, "proj_platform", "user_a")
+		},
+		"project members": func(w authz.ArgWriter, env authz.Env) {
+			authz.WriteProjectMemberSources(w, env, "proj_customer", domain.ProjectRoles, "", false, 10)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var w recordingWriter
+			write(&w, testEnv(&w))
+			sql := w.b.String()
+			edges := strings.Count(sql, "authz_membership_edges e")
+			require.Positive(t, edges)
+			assert.Equal(t, edges, strings.Count(sql, "active_team.id = e.set_id"), "membership edges")
+			roles := strings.Count(sql, ".object_type = 'team'") + strings.Count(sql, ".object_type <> 'team'")
+			require.Positive(t, roles)
+			assert.Equal(t, roles, strings.Count(sql, "active_team.id = tr.scope_team_id")+strings.Count(sql, "active_team.id = a.scope_team_id"), "team roles")
+		})
+	}
 }
 
 func TestWriteActiveSystemCatalogID(t *testing.T) {

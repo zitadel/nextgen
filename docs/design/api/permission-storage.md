@@ -451,7 +451,12 @@ CREATE INDEX idx_authz_membership_edges_member
 **Dual-write contract:** membership statements update `team_memberships` and,
 in the same `withTransaction`, upsert/delete the corresponding edge when roster
 status is authz-active (e.g. `active`). Transitions to `inactive` / `removed`
-delete the edge. Authz never interprets lifecycle `status` itself.
+delete the edge. Authz never interprets the membership's `status` itself.
+
+**Principal status:** the resolver does read the `status` of the user and of
+the team, each with one primary-key probe (ADR 053 §4). A user principal must
+be `active` in their home project. An edge, or a role held on a team, counts
+only while that team is `active`, even if the row outlives the deactivation.
 
 Agency / cross-project team grants: membership edges live in the **principal
 home** project (e.g. platform), not copied into the protected customer project.

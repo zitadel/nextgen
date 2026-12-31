@@ -64,7 +64,9 @@ func ProjectMembersCursorUserID(page database.Page[domain.ProjectMemberField]) (
 // membership edges the resolver expands, with the resolver's own edge match,
 // grant expiry is compared to the dialect clock, and a grant to a user only
 // counts while the user is active in their home project, as
-// writePrincipalActiveAnd requires of every user the resolver checks.
+// writePrincipalActiveAnd requires of every user the resolver checks. A team
+// gives its members and role holders nothing unless it is active
+// (writeTeamActiveExists).
 // Deactivation deletes a user's membership edges, so it takes them off the
 // team sources by itself.
 //
@@ -161,7 +163,8 @@ owning_roles AS (
 	w.WriteString(` u ON u.project_id = a.project_id AND u.id = a.principal_id AND u.status = `)
 	w.WriteArg(domain.UserStatusActive.String())
 	w.WriteString(`
-  WHERE TRUE`)
+  WHERE `)
+	writeTeamActiveExists(w, env, "a.project_id", "a.scope_team_id")
 	writeAfter("a.principal_id")
 	w.WriteString(`
 ),
@@ -199,7 +202,7 @@ people AS (
     JOIN `)
 	writeTable(w, env, "authz_membership_edges")
 	w.WriteString(` e ON `)
-	writeMembershipEdgeMatchIn(w, "th.home_project_id", "", "th.team_id", "", "", "")
+	writeMembershipEdgeMatchIn(w, env, "th.home_project_id", "", "th.team_id", "", "", "")
 	w.WriteString(`
     WHERE TRUE`)
 	writeAfter("e.member_id")
@@ -222,7 +225,7 @@ sources AS (
   JOIN `)
 	writeTable(w, env, "authz_membership_edges")
 	w.WriteString(` e ON `)
-	writeMembershipEdgeMatchIn(w, "th.home_project_id", "", "th.team_id", "", "p.user_id", "")
+	writeMembershipEdgeMatchIn(w, env, "th.home_project_id", "", "th.team_id", "", "p.user_id", "")
 	w.WriteString(`
   UNION ALL
   SELECT o.user_id, o.home_project_id, 0, o.role_assignment_id, o.team_id, o.relation

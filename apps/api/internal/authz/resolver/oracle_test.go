@@ -20,6 +20,16 @@ func activeIn(home string, users ...string) map[UserKey]bool {
 	return m
 }
 
+// activeTeams marks teams active in their home project. A membership or a role
+// on a team missing from Graph.ActiveTeams gives nothing (ADR 053 §4).
+func activeTeams(home string, teams ...string) map[TeamKey]bool {
+	m := make(map[TeamKey]bool, len(teams))
+	for _, team := range teams {
+		m[TeamKey{ProjectID: home, TeamID: team}] = true
+	}
+	return m
+}
+
 func TestOracle_HandBuilt(t *testing.T) {
 	closure := []compiler.Implication{
 		{Source: compiler.Relation{Type: "project", Name: "viewer"}, Implied: compiler.Relation{Type: "project", Name: "viewer"}, Depth: 0},
@@ -63,6 +73,7 @@ func TestOracle_HandBuilt(t *testing.T) {
 				ObjectType: "project", Relation: "viewer",
 				ScopeKind: domain.AuthzScopeKindProject,
 			}},
+			ActiveTeams: activeTeams("p1", "eng"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("p1", "eng", "alice"),
 			},
@@ -82,6 +93,7 @@ func TestOracle_HandBuilt(t *testing.T) {
 				ObjectType: "project", Relation: "team",
 				ScopeKind: domain.AuthzScopeKindProject,
 			}},
+			ActiveTeams: activeTeams("p1", "eng"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("p1", "eng", "alice"),
 			},
@@ -144,6 +156,7 @@ func TestOracle_HandBuilt(t *testing.T) {
 	t.Run("foothold membership only", func(t *testing.T) {
 		g := Graph{
 			ActiveUsers: activeIn("p1", "alice"),
+			ActiveTeams: activeTeams("p1", "eng"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("p1", "eng", "alice"),
 			},
@@ -162,6 +175,7 @@ func TestOracle_HandBuilt(t *testing.T) {
 				ObjectType: "project", Relation: "viewer",
 				ScopeKind: domain.AuthzScopeKindProject,
 			}},
+			ActiveTeams: activeTeams("platform", "agency"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("platform", "agency", "alice"),
 			},
@@ -179,6 +193,7 @@ func TestOracle_HandBuilt(t *testing.T) {
 		assert.Empty(t, g.OracleList("customer", "", domain.AuthzPrincipalTypeUser, "alice", domain.ResourceKindUser, "project", "viewer"))
 
 		noGrant := Graph{
+			ActiveTeams: activeTeams("platform", "agency"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("platform", "agency", "alice"),
 			},
@@ -198,6 +213,7 @@ func TestOracle_HandBuilt(t *testing.T) {
 				{ProjectID: "p1", PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "wide",
 					ScopeKind: domain.AuthzScopeKindProject},
 			},
+			ActiveTeams: activeTeams("p1", "team_m"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("p1", "team_m", "member"),
 			},
@@ -229,6 +245,7 @@ func TestOracle_HandBuilt(t *testing.T) {
 	t.Run("local membership shortcut ignores distinct home", func(t *testing.T) {
 		g := Graph{
 			ActiveUsers: activeIn("platform", "alice"),
+			ActiveTeams: activeTeams("customer", "local"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("customer", "local", "alice"),
 			},
@@ -257,6 +274,7 @@ func TestOracle_HandBuilt(t *testing.T) {
 					ScopeKind: domain.AuthzScopeKindProject,
 				},
 			},
+			ActiveTeams: activeTeams("platform", "agency"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("platform", "agency", "bob"),
 			},
@@ -291,6 +309,42 @@ func TestOracle_HandBuilt(t *testing.T) {
 		assert.Equal(t, none, decide("bob"), "tuple-to-userset through a team")
 	})
 
+	// ADR 053 §4: a team gives a user something only while it is active, through
+	// a membership and through a role on it alike (#1240).
+	t.Run("an inactive team gives nothing", func(t *testing.T) {
+		g := Graph{
+			ActiveUsers: activeIn("platform", "member", "admin"),
+			Closure: append([]compiler.Implication{
+				{Source: compiler.Relation{Type: "team", Name: "admin"}, Implied: compiler.Relation{Type: "team", Name: "member"}, Depth: 1},
+			}, closure...),
+			Edges: edges,
+			Assignments: []*domain.AuthzAssignment{
+				{
+					ProjectID: "customer", CatalogID: "c1",
+					PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "agency",
+					ObjectType: "project", Relation: "team",
+					ScopeKind: domain.AuthzScopeKindProject,
+				},
+				domain.NewTeamRoleAssignment("platform", "agency", "admin", "admin"),
+			},
+			Memberships: []*domain.AuthzMembershipEdge{
+				domain.NewUserTeamMembershipEdge("platform", "agency", "member"),
+			},
+		}
+		for _, user := range []string{"member", "admin"} {
+			g.ActiveTeams = activeTeams("platform", "agency")
+			assert.True(t, g.OracleCheck("customer", "platform", domain.AuthzPrincipalTypeUser, user, "project", "viewer"), user)
+			assert.True(t, g.OracleFoothold("customer", "platform", domain.AuthzPrincipalTypeUser, user), user)
+
+			g.ActiveTeams = activeTeams("customer", "agency")
+			assert.False(t, g.OracleCheck("customer", "platform", domain.AuthzPrincipalTypeUser, user, "project", "viewer"), "%s: active in the target, not the home project", user)
+
+			g.ActiveTeams = nil
+			assert.False(t, g.OracleCheck("customer", "platform", domain.AuthzPrincipalTypeUser, user, "project", "viewer"), user)
+			assert.False(t, g.OracleFoothold("customer", "platform", domain.AuthzPrincipalTypeUser, user), user)
+		}
+	})
+
 	t.Run("sk_team constraint", func(t *testing.T) {
 		g := Graph{
 			Closure: closure,
@@ -300,6 +354,7 @@ func TestOracle_HandBuilt(t *testing.T) {
 				ObjectType: "project", Relation: "viewer",
 				ScopeKind: domain.AuthzScopeKindProject,
 			}},
+			ActiveTeams: activeTeams("p1", "eng"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("p1", "eng", "alice"),
 			},
@@ -405,6 +460,7 @@ func TestOracle_FootholdPrincipalMatch(t *testing.T) {
 				ScopeKind: domain.AuthzScopeKindProject,
 				RevokedAt: &revoked,
 			}},
+			ActiveTeams: activeTeams("platform", "agency"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("platform", "agency", "alice"),
 			},
@@ -416,6 +472,7 @@ func TestOracle_FootholdPrincipalMatch(t *testing.T) {
 	t.Run("non-user principal skips local membership shortcut", func(t *testing.T) {
 		g := Graph{
 			ActiveUsers: activeIn("platform", "agency"),
+			ActiveTeams: activeTeams("customer", "local"),
 			Memberships: []*domain.AuthzMembershipEdge{
 				domain.NewUserTeamMembershipEdge("customer", "local", "agency"),
 			},

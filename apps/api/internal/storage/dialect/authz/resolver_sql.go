@@ -168,6 +168,24 @@ func writeUserActiveExists(w ArgWriter, env Env, projectID, userID string) {
     )`)
 }
 
+// writeTeamActiveExists emits EXISTS (…) for "the team is active in its
+// project": one primary-key read on teams (project_id, id). A team gives a user
+// something only while it is active (ADR 053 §4), whether through a membership
+// edge or a role held on it. Deactivating a team also deletes its edges and
+// revokes its roles; this read keeps the rule true for rows that survive.
+// Both arguments are raw SQL column references.
+func writeTeamActiveExists(w ArgWriter, env Env, projectIDExpr, teamIDExpr string) {
+	w.WriteString(`EXISTS (
+            SELECT 1
+            FROM `)
+	writeTable(w, env, "teams")
+	w.WriteString(` active_team
+            WHERE active_team.project_id = ` + projectIDExpr + `
+              AND active_team.id = ` + teamIDExpr + `
+              AND active_team.status = '` + domain.TeamStatusActive.String() + `'
+          )`)
+}
+
 func writeCheckAllowed(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	w.WriteString("(")
 	writeProjectScopedClosureExists(w, env, params)
@@ -405,30 +423,28 @@ func writeUserMembershipInTeam(w ArgWriter, env Env, projectID, setIDExpr, setID
 	writeTable(w, env, "authz_membership_edges")
 	w.WriteString(` e
         WHERE `)
-	writeMembershipEdgeMatch(w, projectID, setIDExpr, setID, memberIDExpr, memberID)
+	writeMembershipEdgeMatch(w, env, projectID, setIDExpr, setID, memberIDExpr, memberID)
 	w.WriteString(`
     )`)
 }
 
 // writeMembershipEdgeMatch emits the authz_membership_edges row conditions that
-// decide team membership, on the fixed alias e. Membership is read in one
+// decide team membership, on the fixed alias e, the team being active among
+// them (writeTeamActiveExists). Membership is read in one
 // project only: ADR 053 §3 makes that the principal's home project, never the
 // project being authorized.
 //
 // An empty setIDExpr and setID pair omits the set filter. That is the discovery
 // arm, which selects e.set_id instead of testing it; every other caller passes a
 // set and gets the full match.
-//
-// It takes no Env: the caller writes the FROM clause, so nothing here needs the
-// schema qualifier or the dialect clock.
-func writeMembershipEdgeMatch(w ArgWriter, projectID, setIDExpr, setID, memberIDExpr, memberID string) {
-	writeMembershipEdgeMatchIn(w, "", projectID, setIDExpr, setID, memberIDExpr, memberID)
+func writeMembershipEdgeMatch(w ArgWriter, env Env, projectID, setIDExpr, setID, memberIDExpr, memberID string) {
+	writeMembershipEdgeMatchIn(w, env, "", projectID, setIDExpr, setID, memberIDExpr, memberID)
 }
 
 // writeMembershipEdgeMatchIn is writeMembershipEdgeMatch with the home project
 // as an expression or an argument, like the set. An empty member pair omits
 // the member filter, for a caller that ranges over members itself.
-func writeMembershipEdgeMatchIn(w ArgWriter, projectIDExpr, projectID, setIDExpr, setID, memberIDExpr, memberID string) {
+func writeMembershipEdgeMatchIn(w ArgWriter, env Env, projectIDExpr, projectID, setIDExpr, setID, memberIDExpr, memberID string) {
 	w.WriteString(`e.project_id = `)
 	writeExprOrArg(w, projectIDExpr, projectID)
 	w.WriteString(`
@@ -445,6 +461,9 @@ func writeMembershipEdgeMatchIn(w ArgWriter, projectIDExpr, projectID, setIDExpr
           AND e.member_id = `)
 		writeExprOrArg(w, memberIDExpr, memberID)
 	}
+	w.WriteString(`
+          AND `)
+	writeTeamActiveExists(w, env, "e.project_id", "e.set_id")
 }
 
 // writeDirectPrincipal emits the principal identity test on an assignment row:
@@ -504,6 +523,9 @@ func writeFoothold(w ArgWriter, env Env, projectID, homeProjectID string, princi
           AND `)
 	w.WriteArg(ptype)
 	w.WriteString(` = 'user'
+          AND `)
+	writeTeamActiveExists(w, env, "e.project_id", "e.set_id")
+	w.WriteString(`
     )
     OR `)
 	writeTeamRoleFoothold(w, env, projectID, home, ptype, principalID)
@@ -546,6 +568,9 @@ func writeTeamRoleFoothold(w ArgWriter, env Env, projectID, homeProjectID, princ
           AND ts.relation = 'team'
           AND ts.principal_type = 'team'
           AND ts.revoked_at IS NULL
+          AND `)
+	writeTeamActiveExists(w, env, "tr.project_id", "tr.scope_team_id")
+	w.WriteString(`
     ))`)
 }
 
@@ -606,6 +631,9 @@ func writeTargetFoothold(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 		w.WriteArg(params.ResourceTeamID)
 	}
 	w.WriteString(`)
+          AND `)
+	writeTeamActiveExists(w, env, "e.project_id", "e.set_id")
+	w.WriteString(`
     )
     OR (`)
 	w.WriteArg(ptype)
@@ -792,7 +820,7 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 // closes to toTypeExpr.toRelationExpr on the team teamIDExpr" (ADR 099 §1): a
 // direct, unrevoked, unexpired user assignment on object type team, scoped to
 // that team, in the team's own project, which is the principal's home project
-// as for membership edges (ADR 053 §3).
+// as for membership edges (ADR 053 §3), while that team is active.
 func writeTeamRoleExists(w ArgWriter, env Env, catalogID, homeProjectID, teamIDExpr, userID, toTypeExpr, toRelationExpr string) {
 	w.WriteString(`EXISTS (
                     SELECT 1
@@ -824,6 +852,9 @@ func writeTeamRoleExists(w ArgWriter, env Env, catalogID, homeProjectID, teamIDE
                       AND `)
 	writeExpiresActive(w, env, "tr")
 	w.WriteString(`
+                      AND `)
+	writeTeamActiveExists(w, env, "tr.project_id", "tr.scope_team_id")
+	w.WriteString(`
                 )`)
 }
 
@@ -847,6 +878,12 @@ func writePrincipalMatch(w ArgWriter, env Env, alias, principalType, principalID
 	w.WriteString(`(
                 (`)
 	writeDirectPrincipal(w, alias, principalType, principalID)
+	// A role held on a team is a direct assignment too, and counts only while
+	// that team is active (ADR 053 §4). It lives in the team's own project.
+	w.WriteString(`
+                AND (` + alias + `.object_type <> 'team' OR ` + alias + `.scope_kind <> 'team' OR `)
+	writeTeamActiveExists(w, env, alias+".project_id", alias+".scope_team_id")
+	w.WriteString(`)`)
 	w.WriteString(`)
              OR (
                     `)
