@@ -189050,8 +189050,10 @@ func (s *SSOProvider) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
-		e.FieldStart("template")
-		e.Str(s.Template)
+		if s.Template.Set {
+			e.FieldStart("template")
+			s.Template.Encode(e)
+		}
 	}
 }
 
@@ -189095,11 +189097,9 @@ func (s *SSOProvider) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "template":
-			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := d.Str()
-				s.Template = string(v)
-				if err != nil {
+				s.Template.Reset()
+				if err := s.Template.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -189116,7 +189116,7 @@ func (s *SSOProvider) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

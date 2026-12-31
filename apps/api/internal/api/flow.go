@@ -825,7 +825,10 @@ func ssoHintFor(hint string, providers []domain.FlowSSOProvider) string {
 func toFlowStepSSOProviders(providers []domain.FlowSSOProvider) []api.SSOProvider {
 	out := make([]api.SSOProvider, len(providers))
 	for i, p := range providers {
-		out[i] = api.SSOProvider{ID: p.ID, Name: p.Name, Template: p.Template}
+		out[i] = api.SSOProvider{ID: p.ID, Name: p.Name}
+		if p.Template != "" {
+			out[i].Template = api.NewOptString(p.Template)
+		}
 	}
 	return out
 }
