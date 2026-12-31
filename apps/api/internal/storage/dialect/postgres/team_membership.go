@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -226,11 +227,11 @@ func (s teamMembershipStatements) LockActiveTeamAdmins(ctx context.Context, proj
 func (s teamMembershipStatements) teamAdmins(ctx context.Context, stmt string, args []any) ([]string, error) {
 	rows, err := s.client.Query(ctx, stmt, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	admins, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return admins, nil
 }

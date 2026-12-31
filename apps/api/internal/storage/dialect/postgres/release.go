@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -82,11 +83,11 @@ func (rs releaseStatements) getOne(ctx context.Context, filter database.Filter[d
 
 	rows, err := rs.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	entity, err := pgx.CollectExactlyOneRow(rows, scanRelease)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return entity, nil
 }

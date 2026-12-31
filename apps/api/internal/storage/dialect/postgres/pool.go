@@ -63,14 +63,16 @@ func (p *Pool) Migrate(ctx context.Context) error {
 	defer db.Close()
 	err := migration.Migrate(ctx, db)
 	p.isMigrated = err == nil
-	return wrapError(err)
+	// Not wrapped: whoever runs the migration needs the text of its failure,
+	// which a storage error withholds.
+	return err
 }
 
 // CheckSchema implements [database.Pool].
 func (p *Pool) CheckSchema(ctx context.Context) error {
 	db := stdlib.OpenDBFromPool(p.pool)
 	defer db.Close()
-	return wrapError(migration.CheckCurrent(ctx, db))
+	return migration.CheckCurrent(ctx, db)
 }
 
 func (p *Pool) Statements() service.AllStatements {

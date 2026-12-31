@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -450,14 +451,14 @@ func (s jobStatements) DeleteCompleted(ctx context.Context, completedBefore time
 func (s jobStatements) queryJob(ctx context.Context, stmt string, args ...any) (*domain.Job, error) {
 	rows, err := s.client.Query(ctx, stmt, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	job, err := pgx.CollectOneRow(rows, scanJob)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return job, nil
 }
@@ -465,11 +466,11 @@ func (s jobStatements) queryJob(ctx context.Context, stmt string, args ...any) (
 func (s jobStatements) querySchedule(ctx context.Context, stmt string, args ...any) (*domain.JobSchedule, error) {
 	rows, err := s.client.Query(ctx, stmt, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	sch, err := pgx.CollectExactlyOneRow(rows, scanJobSchedule)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return sch, nil
 }

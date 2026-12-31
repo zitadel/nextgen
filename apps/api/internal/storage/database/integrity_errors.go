@@ -1,24 +1,37 @@
 package database
 
-import "fmt"
+import (
+	"fmt"
+	"log/slog"
+
+	"github.com/zitadel/nextgen/internal/errreport"
+)
+
+// The errors in this file wrap driver errors, whose text and fields can quote
+// stored values. Error and LogValue therefore render only what [logSafeCause]
+// takes from the original; Unwrap still returns it whole (ADR 030).
 
 // NoRowFoundError is returned when QueryRow does not find any row.
 // It wraps the dialect specific original error to provide more context.
 type NoRowFoundError struct {
 	original error
+	errreport.Origin
 }
 
 func NewNoRowFoundError(original error) error {
 	return &NoRowFoundError{
 		original: original,
+		Origin:   errreport.Capture(original, 1),
 	}
 }
 
 func (e *NoRowFoundError) Error() string {
-	if e.original != nil {
-		return fmt.Sprintf("no row found: %v", e.original)
-	}
-	return "no row found"
+	return messageWithCause("no row found", e.original)
+}
+
+// LogValue implements [slog.LogValuer].
+func (e *NoRowFoundError) LogValue() slog.Value {
+	return logSafeValue("no_row_found", e.original, e.Origin)
 }
 
 func (e *NoRowFoundError) Is(target error) bool {
@@ -34,19 +47,23 @@ func (e *NoRowFoundError) Unwrap() error {
 // It wraps the dialect specific original error to provide more context.
 type MultipleRowsFoundError struct {
 	original error
+	errreport.Origin
 }
 
 func NewMultipleRowsFoundError(original error) error {
 	return &MultipleRowsFoundError{
 		original: original,
+		Origin:   errreport.Capture(original, 1),
 	}
 }
 
 func (e *MultipleRowsFoundError) Error() string {
-	if e.original != nil {
-		return fmt.Sprintf("multiple rows found: %v", e.original)
-	}
-	return "multiple rows found"
+	return messageWithCause("multiple rows found", e.original)
+}
+
+// LogValue implements [slog.LogValuer].
+func (e *MultipleRowsFoundError) LogValue() slog.Value {
+	return logSafeValue("multiple_rows_found", e.original, e.Origin)
 }
 
 func (e *MultipleRowsFoundError) Is(target error) bool {
@@ -74,6 +91,7 @@ type IntegrityViolationError struct {
 	table         string
 	constraint    string
 	original      error
+	errreport.Origin
 }
 
 func newIntegrityViolationError(typ IntegrityType, table, constraint string, original error) IntegrityViolationError {
@@ -82,14 +100,25 @@ func newIntegrityViolationError(typ IntegrityType, table, constraint string, ori
 		table:         table,
 		constraint:    constraint,
 		original:      original,
+		// Skips the exported constructor as well.
+		Origin: errreport.Capture(original, 2),
 	}
 }
 
 func (e *IntegrityViolationError) Error() string {
-	if e.original != nil {
-		return fmt.Sprintf("integrity violation of type %q on %q (constraint: %q): %v", e.integrityType, e.table, e.constraint, e.original)
-	}
-	return fmt.Sprintf("integrity violation of type %q on %q (constraint: %q)", e.integrityType, e.table, e.constraint)
+	return messageWithCause(
+		fmt.Sprintf("integrity violation of type %q on %q (constraint: %q)", e.integrityType, e.table, e.constraint),
+		e.original,
+	)
+}
+
+// LogValue implements [slog.LogValuer].
+func (e *IntegrityViolationError) LogValue() slog.Value {
+	return logSafeValue("integrity_violation", e.original, e.Origin,
+		slog.String("integrity_type", string(e.integrityType)),
+		slog.String("table", e.table),
+		slog.String("constraint", e.constraint),
+	)
 }
 
 func (e *IntegrityViolationError) Constraint() string {
@@ -188,16 +217,23 @@ func (e *NotNullError) Unwrap() error {
 // ScanError is returned when scanning rows into objects failed.
 type ScanError struct {
 	original error
+	errreport.Origin
 }
 
 func NewScanError(original error) error {
 	return &ScanError{
 		original: original,
+		Origin:   errreport.Capture(original, 1),
 	}
 }
 
 func (e *ScanError) Error() string {
-	return fmt.Sprintf("Scan error: %v", e.original)
+	return messageWithCause("scan error", e.original)
+}
+
+// LogValue implements [slog.LogValuer].
+func (e *ScanError) LogValue() slog.Value {
+	return logSafeValue("scan", e.original, e.Origin)
 }
 
 func (e *ScanError) Is(target error) bool {
@@ -220,16 +256,23 @@ func (e *ScanError) Unwrap() error {
 // retries while it can still find the gRPC status on the error (#788).
 type UnavailableError struct {
 	original error
+	errreport.Origin
 }
 
 func NewUnavailableError(original error) error {
 	return &UnavailableError{
 		original: original,
+		Origin:   errreport.Capture(original, 1),
 	}
 }
 
 func (e *UnavailableError) Error() string {
-	return fmt.Sprintf("database unavailable: %v", e.original)
+	return messageWithCause("database unavailable", e.original)
+}
+
+// LogValue implements [slog.LogValuer].
+func (e *UnavailableError) LogValue() slog.Value {
+	return logSafeValue("unavailable", e.original, e.Origin)
 }
 
 func (e *UnavailableError) Is(target error) bool {
@@ -244,16 +287,23 @@ func (e *UnavailableError) Unwrap() error {
 // UnknownError is returned when an unknown error occurs.
 type UnknownError struct {
 	original error
+	errreport.Origin
 }
 
 func NewUnknownError(original error) error {
 	return &UnknownError{
 		original: original,
+		Origin:   errreport.Capture(original, 1),
 	}
 }
 
 func (e *UnknownError) Error() string {
-	return fmt.Sprintf("unknown database error: %v", e.original)
+	return messageWithCause("unknown database error", e.original)
+}
+
+// LogValue implements [slog.LogValuer].
+func (e *UnknownError) LogValue() slog.Value {
+	return logSafeValue("unknown", e.original, e.Origin)
 }
 
 func (e *UnknownError) Is(target error) bool {
@@ -269,19 +319,23 @@ func (e *UnknownError) Unwrap() error {
 // for the active dialect.
 type UnimplementedError struct {
 	original error
+	errreport.Origin
 }
 
 func NewUnimplementedError(original error) error {
 	return &UnimplementedError{
 		original: original,
+		Origin:   errreport.Capture(original, 1),
 	}
 }
 
 func (e *UnimplementedError) Error() string {
-	if e.original != nil {
-		return fmt.Sprintf("unimplemented: %v", e.original)
-	}
-	return "unimplemented"
+	return messageWithCause("unimplemented", e.original)
+}
+
+// LogValue implements [slog.LogValuer].
+func (e *UnimplementedError) LogValue() slog.Value {
+	return logSafeValue("unimplemented", e.original, e.Origin)
 }
 
 func (e *UnimplementedError) Is(target error) bool {
@@ -295,16 +349,23 @@ func (e *UnimplementedError) Unwrap() error {
 
 type PermissionError struct {
 	original error
+	errreport.Origin
 }
 
 func NewPermissionError(original error) error {
 	return &PermissionError{
 		original: original,
+		Origin:   errreport.Capture(original, 1),
 	}
 }
 
 func (e *PermissionError) Error() string {
-	return fmt.Sprintf("permission error: %v", e.original)
+	return messageWithCause("permission error", e.original)
+}
+
+// LogValue implements [slog.LogValuer].
+func (e *PermissionError) LogValue() slog.Value {
+	return logSafeValue("permission", e.original, e.Origin)
 }
 
 func (e *PermissionError) Is(target error) bool {

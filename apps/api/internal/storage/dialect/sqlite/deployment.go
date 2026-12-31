@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/deployment"
@@ -179,7 +180,7 @@ func (ds deploymentStatements) GetDeploymentWithRelease(ctx context.Context, pro
 func (ds deploymentStatements) getOneWithRelease(ctx context.Context, query string, args ...any) (*domain.Deployment, *domain.Release, error) {
 	rows, err := ds.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, nil, wrapError(err)
+		return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	type pair struct {
 		dep *domain.Deployment
@@ -225,7 +226,7 @@ func (ds deploymentStatements) getOneWithRelease(ctx context.Context, query stri
 		return pair{dep: dep, rel: rel}, nil
 	})
 	if err != nil {
-		return nil, nil, wrapError(err)
+		return nil, nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return res.dep, res.rel, nil
 }
@@ -305,11 +306,11 @@ func (ds deploymentStatements) GetPrimaryRuntime(ctx context.Context, projectID 
 func (ds deploymentStatements) getOne(ctx context.Context, query string, args ...any) (*domain.Deployment, error) {
 	rows, err := ds.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	entity, err := collectExactlyOneRow(rows, scanDeployment)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return entity, nil
 }
@@ -372,11 +373,11 @@ func writeDeploymentSelect(c *statementCompiler, liveAt *time.Time) {
 func (ds deploymentStatements) collect(ctx context.Context, query string, args ...any) ([]*domain.Deployment, error) {
 	rows, err := ds.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	items, err := collectRows(rows, scanDeployment)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return items, nil
 }
@@ -384,7 +385,7 @@ func (ds deploymentStatements) collect(ctx context.Context, query string, args .
 func (ds deploymentStatements) collectOrigins(ctx context.Context, query string, args ...any) ([]domain.OriginDeployment, error) {
 	rows, err := ds.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	items, err := collectRows(rows, func(rows *sql.Rows) (domain.OriginDeployment, error) {
 		var (
@@ -399,7 +400,7 @@ func (ds deploymentStatements) collectOrigins(ctx context.Context, query string,
 		return deployment.WithKind(scanned, kind)
 	})
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return items, nil
 }

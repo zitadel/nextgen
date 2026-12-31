@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/application"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -204,12 +205,12 @@ func (s applicationStatements) getOne(ctx context.Context, filter database.Filte
 	}
 	rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	defer rows.Close()
 	entity, err := collectExactlyOneRow(rows, scanApplication)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return entity, nil
 }

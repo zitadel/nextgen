@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -151,12 +152,12 @@ func (s idpConnectionStatements) getOne(ctx context.Context, filter database.Fil
 	}
 	rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	defer rows.Close()
 	entity, err := collectExactlyOneRow(rows, scanIDPConnection)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return entity, nil
 }
@@ -208,12 +209,12 @@ func (s idpConnectionStatements) list(ctx context.Context, opts *database.ListOp
 		}
 		rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
 		if err != nil {
-			return nil, wrapError(err)
+			return nil, wrapError(errreport.WithOrigin(err, 1))
 		}
 		defer rows.Close()
 		items, err := collectRows(rows, scanIDPConnection)
 		if err != nil {
-			return nil, wrapError(err)
+			return nil, wrapError(errreport.WithOrigin(err, 1))
 		}
 
 		return items, nil

@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
@@ -133,11 +134,11 @@ func (s invitationStatements) CountPendingInvitations(ctx context.Context, proje
 func (s invitationStatements) queryOne(ctx context.Context, sql string, args ...any) (*domain.Invitation, error) {
 	rows, err := s.client.Query(ctx, sql, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	entity, err := pgx.CollectExactlyOneRow(rows, scanInvitation)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, wrapError(errreport.WithOrigin(err, 1))
 	}
 	return entity, nil
 }
@@ -145,7 +146,7 @@ func (s invitationStatements) queryOne(ctx context.Context, sql string, args ...
 func (s invitationStatements) execOne(ctx context.Context, sql string, args ...any) error {
 	tag, err := s.client.Exec(ctx, sql, args...)
 	if err != nil {
-		return wrapError(err)
+		return wrapError(errreport.WithOrigin(err, 1))
 	}
 	if tag.RowsAffected() == 0 {
 		return database.NewNoRowFoundError(nil)

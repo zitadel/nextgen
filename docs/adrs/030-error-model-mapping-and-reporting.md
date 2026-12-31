@@ -347,10 +347,9 @@ Policy:
 
 #### Known current leaks to remediate
 
-The canonical mapper (`domainErrorDetails` → only `Code` + `Message`) is clean. With `Error()` trimmed (Decision 4 → Messages), `domain.Error` chains rendered via `Error()` become safe too. Two files remain:
+The canonical mapper (`domainErrorDetails` → only `Code` + `Message`) is clean. With `Error()` trimmed (Decision 4 → Messages), `domain.Error` chains rendered via `Error()` become safe too. One file remains:
 
 - `internal/api/flow.go`: three client messages are built from request inputs. In `Handler.SubmitFlowStep`, the origin validation branch composes the message from the request origin and the project's allowed origin patterns, and the two `return_target` branches echo the raw `return_target`, one of them with the text of a non-domain parse error from `httputil.ParseRedirectTarget` (Decision 4 forbids rendering a non-domain `Error()`). `Handler.CreateFlow` echoes an unknown `purpose` the same way. None of it is PII, but the messages should move to fixed sentinel messages, with the field and the allowed patterns in `details` if clients need them.
-- `internal/storage/database/integrity_errors.go` — `IntegrityViolationError.Error()` (and `NoRowFoundError` / `ScanError` / `UnknownError`) render the wrapped `original` driver error with `%v`. For a `23505` the pg dialect stores `*pgconn.PgError` as `original` (the `23505` case in `wrapPgError`), whose `Detail` embeds the offending row — for the unique-attribute schema, `Key (project_id, team_id, key, value_hash)=(…, …, email, \x9f86d0…) already exists.`, exposing the sensitive `value_hash`. This is **log-safe-at-source** work: add a `LogValue` that emits typed fields only and stops carrying the driver `Detail` into logged output. **Log leak — must fix.**
 
 ### 7. Backwards compatibility and migration
 
@@ -374,7 +373,7 @@ The canonical mapper (`domainErrorDetails` → only `Code` + `Message`) is clean
 
 - Service-layer mapping remains explicit (intentionally — constraint-to-semantics is resource-specific).
 - `domain.Error` stays a value type; `Unwrap`, embedded `errreport.Origin`, and `slog.LogValuer` do not require a pointer, so existing value-return patterns are unchanged.
-- `domain.Error.Error()` returns only the public `Message`; diagnostics live in `Unwrap()` / structured `LogValue` logging (Decision 4 → Messages). Storage and framework errors still carry their cause in `Error()`, so non-domain `Error()` rendering still needs call-site discipline (Decision 6).
+- `domain.Error.Error()` returns only the public `Message`; diagnostics live in `Unwrap()` / structured `LogValue` logging (Decision 4 → Messages). The typed storage errors render only a log-safe cause in `Error()` and `LogValue` (`logSafeCause` in `internal/storage/database/log_safe.go`): a driver code, or text known not to quote a stored value. Framework errors still carry their cause in `Error()`, so other non-domain `Error()` rendering still needs call-site discipline (Decision 6).
 - Reporting toggles are **process-global atomics** in `errreport` (matching `zerrors`), not per-request config. This is the accepted trade-off for constructing errors deep in the stack without a config handle.
 - Storage participates in capture (`wrapError` records an `Origin`). Location is cheap; gated stack capture may run for frequently-expected errors (for example `NoRowFoundError`) while the debug toggle is on.
 - A new `internal/errreport` leaf package and embedding `Origin` across `domain` and `storage` error types is upfront churn.
@@ -387,8 +386,8 @@ The canonical mapper (`domainErrorDetails` → only `Code` + `Message`) is clean
 | `internal/errreport` leaf (global toggles + `Capture`/`Origin`) | Instrumentation / shared | Done, #521 |
 | `domain.Error`: add `Unwrap`, trim `Error()` to `Message`, drop `Parent`→`Details` fallback, embed `Origin`, `LogValuer` | Domain | Done, #521 |
 | Remediate the remaining API leak sites (`internal/api/flow.go` origin, `return_target` and `purpose` messages, Decision 6) | API | No open tracker (#367 closed) |
-| `database.*Error`: embed `Origin`, capture in `wrapError` | Storage | Partial, #521: `database.Error` only; the typed errors `wrapError` returns (`NoRowFoundError`, `IntegrityViolationError`, `ScanError`, ...) carry no `Origin`, [#2343](https://github.com/zitadel/nextgen/issues/2343) |
-| `database.*Error`: log-safe `LogValue` (typed fields; drop driver `Detail`/value) | Storage | [#2343](https://github.com/zitadel/nextgen/issues/2343) |
+| `database.*Error`: embed `Origin`, capture in `wrapError` | Storage | Done, #521 (`database.Error`) and [#2343](https://github.com/zitadel/nextgen/issues/2343) (the typed errors `wrapError` returns) |
+| `database.*Error`: log-safe `LogValue` (typed fields; drop driver `Detail`/value) | Storage | Done, [#2343](https://github.com/zitadel/nextgen/issues/2343) |
 | Wire `errreport` toggles + `GCPReporting` from `log.errors.*` / format | Instrumentation | Done, #521 |
 | Flow error sentinels + OpenAPI schemas | API / domain | Done, #583 |
 | Shared storage error detection helpers | Storage / service | Dropped: #48 closed; services match the typed errors with `errors.AsType`, no shared helper is needed |
