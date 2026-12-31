@@ -43,7 +43,7 @@ flowchart LR
 | | Remote | Local |
 |---|---|---|
 | Each check crosses | the network | only your machine or cluster |
-| A slow or failing policy server | slows or stops every application | does not stop checks |
+| A slow or failing server far away | slows or stops every application | does not stop checks, but a failing OPA beside the application does |
 | Who runs the PDP | the provider | the customer |
 | Decision records | arrive at one server | must be sent back by each PDP |
 
@@ -62,9 +62,11 @@ We use [Open Policy Agent](https://www.openpolicyagent.org/docs/) (OPA) as the p
 
 **Switching between them.** The SDK code is the same for both, and only the address and the credentials change. An OPA server reached over a network needs authentication and encryption turned on.
 
-**Policies from a web server.** OPA can [download its policies](https://www.openpolicyagent.org/docs/management-bundles) from a remote web server. It fetches one compressed file over plain HTTP and checks for a newer one from time to time. A policy store of ours only has to serve that file.
+**Policies from a web server.** OPA can [download its policies](https://www.openpolicyagent.org/docs/management-bundles) from a remote web server. It fetches one compressed file and checks for a newer one from time to time. A policy store of ours serves that file over HTTPS and [signs it](https://www.openpolicyagent.org/docs/management-bundles#signing), and OPA rejects a file whose signature does not match.
 
 **Audit logging.** Zitadel provides an audit endpoint. OPA records each decision (who asked, what for, and the answer) and [sends these decision logs](https://www.openpolicyagent.org/docs/management-decision-logs) to that endpoint as compressed JSON. A customer who runs their own OPA turns this on in its configuration.
+
+A decision log holds the facts sent with the question. OPA must [mask sensitive fields](https://www.openpolicyagent.org/docs/management-decision-logs#masking-sensitive-data) before it sends a log. The policy store ADR decides which fields are masked by default.
 
 **Rules that always apply.**
 
