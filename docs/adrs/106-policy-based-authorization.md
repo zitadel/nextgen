@@ -4,8 +4,8 @@
 > **Blocked by:** the Zitadel server does not yet issue tokens for a customer’s own API
 > **Date:** 2026-12-30
 > **Context:** Token roles and scopes cannot answer questions about one particular thing.
-> **Related:** [ADR 105 (token-based authorization)](105-token-based-authorization.md), [ADR 032 (permission catalogs)](032-permission-catalogs.md)
-> **Amends:** [ADR 034 (external permission management)](034-external-permission-management.md): customers write their own policies in Rego, and OPA checks them
+> **Related:** [ADR 105 (token-based authorization)](105-token-based-authorization.md); [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md); [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md); [ADR 066 (operation policies)](066-operation-policies.md), on rules for Zitadel’s own operations
+> **Amends:** [ADR 034 (external permission management)](034-external-permission-management.md): customers write their own policies in Rego, and OPA checks them; [ADR 032 (permission catalogs)](032-permission-catalogs.md): the server’s permission engine is no longer planned for customers’ policies
 
 ## Context
 
@@ -15,7 +15,7 @@ In ADR 105, the SDK decides access from the roles and scopes in the login token.
 
 ADR 105 leaves such rules in application code. Today a developer writes them inside each tool. The rules are then spread across the application, they are hard to review, and every change needs a new release.
 
-Zitadel wants rules that are written as policies, checked next to the application, and recorded for audit. A check must work without a call across the internet. Later, the application must get policies from a remote server, so that rules can change without a release.
+Zitadel wants rules that are written as policies, checked next to the application, and recorded for audit. A check must work without a call across the internet.
 
 The Zitadel server already has a permission engine (ADR 032, permission catalogs). It reads rules in the language of OpenFGA, an open source permission system. It keeps its facts, such as who owns what, in the Zitadel database. It does not check rules inside a customer’s application, and it does not know that application’s data.
 
@@ -67,15 +67,16 @@ flowchart LR
 | Needed | For what | Exists today |
 |---|---|---|
 | The Zitadel server issues tokens for a customer’s own API | Checking the caller before the policy | No |
-| An OPA connector in each SDK | Step 1 | No |
 | A policy store, which needs its own ADR | Step 2: managing policies in Zitadel | No |
 | An audit endpoint | Step 2: keeping decision logs | No |
 
 ### 1. What the SDKs do
 
+Approving this ADR approves step 1: OPA as the policy engine, and a connector to it in each SDK. Step 2 needs its own ADR.
+
 Zitadel will use [Open Policy Agent](https://www.openpolicyagent.org/docs/) (OPA) as the policy engine. For each call, the SDK asks an OPA server whether the call is allowed.
 
-The SDK uses the OPA [REST API](https://www.openpolicyagent.org/docs/rest-api), which is JSON over HTTP. It does not use [AuthZEN](https://openid.net/specs/authorization-api-1_0.html), the OpenID standard for such questions.
+The SDK uses the OPA [REST API](https://www.openpolicyagent.org/docs/rest-api), which is JSON over HTTP. It does not use [AuthZEN](https://openid.net/specs/authorization-api-1_0.html), the OpenID standard for such questions, because OPA [does not support it](https://github.com/open-policy-agent/opa/issues/8449). Customers would have to add a plugin to OPA.
 
 Zitadel chose OPA for these reasons:
 
@@ -89,7 +90,7 @@ The same SDKs as in ADR 104 (securing MCP servers): TypeScript, Python, C#, Go, 
 
 ### 3. What a customer writes
 
-A customer writes policies in Rego. This example lets only the owner delete a list. `input` is what the SDK sends: the action, the list and the user.
+A customer writes policies in Rego. This example lets only the owner delete a list. `input` is what the SDK sends to OPA. The SDK fills in the user and the action. The application must supply the facts, such as who owns the list.
 
 ```rego
 package app.lists
@@ -103,9 +104,18 @@ allow if {
 }
 ```
 
+The application passes those facts to the SDK. In pseudocode:
+
+```text
+function delete_list(request):
+    list = load_list(request.id)
+    require_allowed(request, "delete_list", resource = { id: list.id, owner: list.owner })
+    delete(list)
+```
+
 ### 4. How it works
 
-The customer runs the OPA server. The normal setup is a sidecar. OPA publishes an [official container image](https://hub.docker.com/r/openpolicyagent/opa) and documents how to deploy it with [Docker](https://www.openpolicyagent.org/docs/deploy/docker) and on [Kubernetes](https://www.openpolicyagent.org/docs/deploy/k8s). Zitadel does not host OPA. It could do so later, but has not decided to.
+The customer runs the OPA server. The normal setup is a sidecar. OPA publishes an [official container image](https://hub.docker.com/r/openpolicyagent/opa) and documents how to deploy it with [Docker](https://www.openpolicyagent.org/docs/deploy/docker) and on [Kubernetes](https://www.openpolicyagent.org/docs/deploy/k8s). Zitadel does not host OPA.
 
 ```mermaid
 flowchart LR
@@ -143,40 +153,40 @@ Zitadel delivers this in two steps:
 
 **Audit endpoint (step 2).** OPA records each decision: who asked, what for, and the answer. It [sends these records](https://www.openpolicyagent.org/docs/management-decision-logs), called decision logs, to a Zitadel web address. The customer turns this on in the OPA configuration. A decision log includes the facts that the application sent, which can be sensitive. OPA must [hide sensitive fields](https://www.openpolicyagent.org/docs/management-decision-logs#masking-sensitive-data) before it sends a log. The policy store ADR will decide which fields OPA hides by default.
 
-**What this changes in ADR 034 (external permission management).** ADR 034 says that customers write permission rules in the OpenFGA language and need no separate authorization service. This ADR changes that for policies: the customer writes them in Rego and runs OPA. The rest of ADR 034 stays. ADR 032 (permission catalogs) does not change, and the Zitadel server still uses it for Zitadel’s own permissions.
+**What this changes in earlier ADRs.** ADR 034 (external permission management) says that customers write permission rules in the OpenFGA language and need no separate authorization service. ADR 032 (permission catalogs) planned one engine for Zitadel’s and customers’ rules. This ADR changes both for policies: the customer writes them in Rego and runs OPA. Customers still give users access to apps, and tokens still carry the result. The Zitadel server still uses its engine for Zitadel’s own permissions.
 
 ### 5. Rules that always apply
 
-- The SDK refuses a call unless OPA clearly allows it. If OPA gives an empty answer, the SDK refuses the call.
+- The SDK refuses a call unless OPA clearly allows it. If OPA is down, too slow or gives an empty answer, the SDK refuses the call.
 - Scope and role rules from ADR 105 (token-based authorization) still apply. A policy does not replace them.
-- If the SDK reaches OPA over a network, authentication and encryption must be turned on.
+- Only the application may reach OPA. OPA accepts calls without a login by default, and anyone who can change its policies controls access.
+- If the SDK reaches OPA over a network, the customer must turn on authentication and encryption.
 
 ### 6. Not in the first version
 
 - The policy store and the audit endpoint (step 2).
-- An OPA server that Zitadel hosts. It is optional and not decided.
 
 ## Consequences
 
 ### Positive
 
-The SDKs stay small, because OPA runs outside them. Bundling a policy engine such as Cedar would add a WebAssembly runtime to most SDKs. After step 2, rules can change without a release of the application, and Zitadel can keep a record of each OPA decision.
+The SDKs stay small, because OPA runs outside them. Rules can change without a release of the application, because OPA loads them separately. After step 2, Zitadel can keep a record of each OPA decision.
 
 ### Negative
 
-Customers who use policies must run OPA. Some hosting platforms, such as many edge platforms, cannot run it beside the application. There, customers reach OPA over the network or use only scopes and roles.
+Customers who use policies must run OPA, and their developers must load the facts for each question. If OPA stops, every call that needs a policy is refused. Some hosting platforms, such as many edge platforms, cannot run OPA beside the application. There, customers reach OPA over the network or use only scopes and roles. The SDKs work only with OPA.
 
-Zitadel will then have two rule languages. The server uses OpenFGA (ADR 032, permission catalogs), and customers’ policies use Rego. Zitadel accepts this because OpenFGA can be built only into Go programs. As a sidecar, it would need its own database with an up-to-date copy of each application’s facts.
+Zitadel will then have three rule languages. The server uses OpenFGA (ADR 032, permission catalogs) and CEL (ADR 066, operation policies). Customers’ policies use Rego.
 
 The audit trail holds only the checks that OPA decides. It does not hold scope and role checks.
 
-### Neutral
-
-Zitadel will write a separate ADR on the policy store. It will say where OPA downloads policies and where it sends its decisions.
-
 ## Alternatives considered
 
-Zitadel looked at two other engines. The Cedar project offers no server. OpenFGA needs a copy of each application’s data.
+Zitadel looked at the engine in its own server, Cedar and OpenFGA.
+
+### The permission engine in the Zitadel server
+
+Each check would cross the internet, and Zitadel would need a copy of the application’s facts.
 
 ### Cedar
 
@@ -185,7 +195,7 @@ Zitadel looked at two other engines. The Cedar project offers no server. OpenFGA
 - The Cedar project publishes no official server and no sidecar container. The one sidecar that Zitadel found, [cedar-agent](https://github.com/permitio/cedar-agent), comes from another company.
 - There is therefore no official remote protocol. For remote checks, Zitadel would have to build and run a policy service itself.
 - Cedar downloads no policies and records no decisions. Zitadel would have to build both.
-- It can run inside the application, but then every SDK has to carry the engine and keep it up to date.
+- It can run inside the application, but then every SDK has to carry the engine and a WebAssembly runtime, and keep them up to date.
 - The Cedar engine adds about 30 MB to the .NET and Python SDKs. In a Zitadel test, it did not work for PHP or for .NET on Alpine Linux.
 
 ### OpenFGA
