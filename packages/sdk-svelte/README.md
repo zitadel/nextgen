@@ -221,8 +221,6 @@ Removing a passkey takes `remove(id, { authAttemptId? })`. Without an auth attem
 <ZitadelLogin {project} class="login" data-testid="login" aria-label="Sign in" />
 ```
 
-In Svelte, removing the `title` prop leaves `title="null"` on the element, because Svelte assigns it as a property.
-
 ## Server rendering
 
 If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. The server markup also carries the `url` and `publishable-key` of a `project` handle (the key is browser-safe), the `flowPurpose`, `accountName` and `teamId` props, the `variant`, `theme`, `lang`, `heading` and `logoutLabel` props and the `suppressHeader`, `suppressPasswordToggle` and `forcePostSignInUrl` flags as attributes, in every SDK alike. An unset, empty or `null` `resumeFlowId`, `postSignInUrl` and `postSignOutUrl` write no attribute, a `false` flag writes none, and an empty `proxyPath` is written as `/`.

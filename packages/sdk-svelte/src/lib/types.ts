@@ -34,9 +34,7 @@ export type {
  * These are `class`, `style`, `id`, `title`, `slot`, `hidden`, `role`,
  * `tabindex`, `data-*` and `aria-*`. The wrapper passes them to the widget
  * element, so a page can position, style and label the widget without an extra
- * wrapper element. Any other prop is ignored. A Svelte quirk applies: removing
- * the `title` prop leaves `title="null"` on the element, because Svelte assigns
- * it as a property.
+ * wrapper element. Any other prop is ignored.
  */
 type ZitadelWidgetAttributes = ZitadelStandardAttributeProps<HTMLAttributes<HTMLElement>>;
 
