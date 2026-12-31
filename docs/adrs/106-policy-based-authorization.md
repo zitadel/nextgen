@@ -174,19 +174,11 @@ The SDKs stay small, because OPA runs outside them. Rules can change without a r
 
 ### Negative
 
-Customers who use policies must run OPA, and their developers must load the facts for each question. If OPA stops, every call that needs a policy is refused. Some hosting platforms, such as many edge platforms, cannot run OPA beside the application. There, customers reach OPA over the network or use only scopes and roles. The SDKs work only with OPA.
-
-Zitadel will then have three rule languages. The server uses OpenFGA (ADR 032, permission catalogs) and CEL (ADR 066, operation policies). Customers’ policies use Rego.
-
-The audit trail holds only the checks that OPA decides. It does not hold scope and role checks.
+Customers who use policies must run OPA. Zitadel also moves away from OpenFGA for customers’ policies: the server keeps OpenFGA, and customers write Rego.
 
 ## Alternatives considered
 
-Zitadel looked at the engine in its own server, Cedar and OpenFGA.
-
-### The permission engine in the Zitadel server
-
-Each check would cross the internet, and Zitadel would need a copy of the application’s facts.
+Zitadel looked at two other engines. The Cedar project offers no server. OpenFGA needs a copy of each application’s data.
 
 ### Cedar
 
