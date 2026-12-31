@@ -105,6 +105,10 @@ func TestAuthzResolver_OracleAgreement(t *testing.T) {
 		g.Memberships = kept
 		g.Resources = resources
 		g.ActiveUsers = active
+		g.ActiveTeams = map[resolver.TeamKey]bool{
+			{ProjectID: projectID, TeamID: teamA}: true,
+			{ProjectID: projectID, TeamID: teamB}: true,
+		}
 
 		// Agreement on denials alone would prove nothing: the deactivated
 		// user's grant must be one that allows while the user is active.
@@ -223,6 +227,7 @@ func TestAuthzResolver_OracleAgreementForeignTeamGrant(t *testing.T) {
 		g.Memberships = memberships
 		g.Resources = []*domain.ResourceScope{domain.NewUserResourceScope(grant.customer, res)}
 		g.ActiveUsers = map[resolver.UserKey]bool{{ProjectID: grant.platform, UserID: grant.userID}: true}
+		g.ActiveTeams = map[resolver.TeamKey]bool{{ProjectID: grant.platform, TeamID: grant.teamID}: true}
 
 		r := resolver.New()
 		viewer := resolver.Request{

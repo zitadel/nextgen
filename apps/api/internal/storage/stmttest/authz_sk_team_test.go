@@ -97,6 +97,10 @@ func TestAuthzSKTeam_OutsideTeamDeny(t *testing.T) {
 			domain.NewUserTeamMembershipEdge(projectID, teamIn, usrIn),
 			domain.NewUserTeamMembershipEdge(projectID, teamOut, usrOut),
 		}
+		g.ActiveTeams = map[resolver.TeamKey]bool{
+			{ProjectID: projectID, TeamID: teamIn}:  true,
+			{ProjectID: projectID, TeamID: teamOut}: true,
+		}
 		g.Resources = []*domain.ResourceScope{
 			domain.NewUserResourceScope(projectID, usrIn),
 			domain.NewUserResourceScope(projectID, usrOut),

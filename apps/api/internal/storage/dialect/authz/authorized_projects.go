@@ -59,7 +59,7 @@ UNION ALL
 	writeTable(w, env, "authz_membership_edges")
 	w.WriteString(` e
         WHERE `)
-	writeMembershipEdgeMatch(w, homeProjectID, "", "", "", userID)
+	writeMembershipEdgeMatch(w, env, homeProjectID, "", "", "", userID)
 	w.WriteString(`
     )
 UNION ALL
@@ -122,6 +122,9 @@ func writeAuthorizedProjectIDsTeamRoles(w ArgWriter, env Env, homeProjectID, use
 	w.WriteString(`
           AND `)
 	writeDirectPrincipal(w, "tr", domain.AuthzPrincipalTypeUser.String(), userID)
+	w.WriteString(`
+          AND `)
+	writeTeamActiveExists(w, env, "tr.project_id", "tr.scope_team_id")
 }
 
 // writeAuthorizedProjectIDsTTU is the third arm: the bounded tuple-to-userset
@@ -181,8 +184,13 @@ func writeAuthorizedProjectIDsTTU(w ArgWriter, env Env, homeProjectID, userID st
 	writeExpiresActive(w, env, "a")
 	w.WriteString(`
           AND (`)
+	w.WriteString(`(`)
 	writeDirectPrincipal(w, "a", domain.AuthzPrincipalTypeUser.String(), userID)
+	// The team status rule writePrincipalMatch applies to a direct assignment.
 	w.WriteString(`
+              AND (a.object_type <> 'team' OR a.scope_kind <> 'team' OR `)
+	writeTeamActiveExists(w, env, "a.project_id", "a.scope_team_id")
+	w.WriteString(`))
                OR (a.principal_type = 'team'
               AND a.principal_id IN (
         SELECT e.set_id
@@ -190,7 +198,7 @@ func writeAuthorizedProjectIDsTTU(w ArgWriter, env Env, homeProjectID, userID st
 	writeTable(w, env, "authz_membership_edges")
 	w.WriteString(` e
         WHERE `)
-	writeMembershipEdgeMatch(w, homeProjectID, "", "", "", userID)
+	writeMembershipEdgeMatch(w, env, homeProjectID, "", "", "", userID)
 	w.WriteString(`
     )))`)
 }

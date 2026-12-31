@@ -20,6 +20,9 @@ type Graph struct {
 	// operator path in the platform project (ADR 075 §3). A user missing from
 	// it holds nothing.
 	ActiveUsers map[UserKey]bool
+	// ActiveTeams are the teams whose status is active. A membership or a role
+	// on a team missing from it gives its holder nothing (ADR 053 §4).
+	ActiveTeams map[TeamKey]bool
 	// Sessions are the session rows the implied session tuplesets are read
 	// from (ADR 094 §2): each lives in a project and may belong to a user.
 	Sessions []OracleSession
@@ -37,6 +40,12 @@ type OracleSession struct {
 type UserKey struct {
 	ProjectID string
 	UserID    string
+}
+
+// TeamKey names a team in its home project.
+type TeamKey struct {
+	ProjectID string
+	TeamID    string
 }
 
 // OracleCheck applies MVP rules: direct+closure, team membership expand, bounded TTU.
@@ -247,7 +256,8 @@ func (g *Graph) OracleFoothold(projectID, homeProjectID string, principalType do
 		return false
 	}
 	for _, e := range g.Memberships {
-		if e.ProjectID == projectID && e.MemberType == domain.AuthzMemberTypeUser && e.MemberID == principalID {
+		if e.ProjectID == projectID && e.MemberType == domain.AuthzMemberTypeUser && e.MemberID == principalID &&
+			g.ActiveTeams[TeamKey{ProjectID: e.ProjectID, TeamID: e.SetID}] {
 			return true
 		}
 	}
@@ -285,6 +295,7 @@ func (g *Graph) OracleFootholdParams(p domain.AuthzCheckParams) bool {
 	}
 	for _, e := range g.Memberships {
 		if e.ProjectID == p.ProjectID && e.MemberType == domain.AuthzMemberTypeUser && e.MemberID == p.PrincipalID &&
+			g.ActiveTeams[TeamKey{ProjectID: e.ProjectID, TeamID: e.SetID}] &&
 			e.SetType == domain.AuthzSetTypeTeam && (e.SetID == p.ResourceID || (p.ResourceTeamID != "" && e.SetID == p.ResourceTeamID)) {
 			return true
 		}
@@ -384,8 +395,12 @@ func (g *Graph) ttuAllows(projectID, home string, pType domain.AuthzPrincipalTyp
 }
 
 // teamRoleAllows mirrors writeTeamRoleExists: userID holds a team role on
-// teamID, in the team's own project (home), that closes to toType.toRel.
+// teamID, in the team's own project (home), that closes to toType.toRel, and
+// the team is active.
 func (g *Graph) teamRoleAllows(home, teamID, userID, toType, toRel string, now time.Time) bool {
+	if !g.ActiveTeams[TeamKey{ProjectID: home, TeamID: teamID}] {
+		return false
+	}
 	for _, tr := range g.Assignments {
 		if tr.ProjectID == home && assignmentActive(tr, now) &&
 			tr.ObjectType == domain.AuthzObjectTypeTeam &&
@@ -404,7 +419,8 @@ func (g *Graph) teamRoleFoothold(projectID, home, userID string, now time.Time) 
 	for _, ts := range g.Assignments {
 		if ts.ProjectID != projectID || ts.RevokedAt != nil ||
 			ts.ObjectType != "project" || ts.Relation != domain.AuthzTuplesetTeam ||
-			ts.PrincipalType != domain.AuthzPrincipalTypeTeam {
+			ts.PrincipalType != domain.AuthzPrincipalTypeTeam ||
+			!g.ActiveTeams[TeamKey{ProjectID: home, TeamID: ts.PrincipalID}] {
 			continue
 		}
 		for _, tr := range g.Assignments {
@@ -438,7 +454,9 @@ func (g *Graph) principalActive(home string, pType domain.AuthzPrincipalType, pI
 
 func (g *Graph) principalMatches(home string, pType domain.AuthzPrincipalType, pID string, a *domain.AuthzAssignment) bool {
 	if a.PrincipalType == pType && a.PrincipalID == pID {
-		return true
+		// A role held on a team counts only while that team is active.
+		return a.ObjectType != domain.AuthzObjectTypeTeam || a.ScopeKind != domain.AuthzScopeKindTeam ||
+			(a.ScopeTeamID != nil && g.ActiveTeams[TeamKey{ProjectID: a.ProjectID, TeamID: *a.ScopeTeamID}])
 	}
 	if pType == domain.AuthzPrincipalTypeUser && a.PrincipalType == domain.AuthzPrincipalTypeTeam {
 		return g.isMember(home, a.PrincipalID, pID)
@@ -447,6 +465,9 @@ func (g *Graph) principalMatches(home string, pType domain.AuthzPrincipalType, p
 }
 
 func (g *Graph) isMember(projectID, teamID, userID string) bool {
+	if !g.ActiveTeams[TeamKey{ProjectID: projectID, TeamID: teamID}] {
+		return false
+	}
 	for _, e := range g.Memberships {
 		if e.ProjectID == projectID &&
 			e.SetType == domain.AuthzSetTypeTeam && e.SetID == teamID &&

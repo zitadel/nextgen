@@ -110,6 +110,7 @@ func TestAuthzResolver_SessionOracleAgreement(t *testing.T) {
 		for _, u := range []string{operator, owner} {
 			g.ActiveUsers[resolver.UserKey{ProjectID: platform, UserID: u}] = true
 		}
+		g.ActiveTeams = map[resolver.TeamKey]bool{{ProjectID: platform, TeamID: ownerTeam}: true}
 		g.Sessions = []resolver.OracleSession{
 			{ProjectID: projectID, SessionID: mine.ID, UserID: alice},
 			{ProjectID: projectID, SessionID: anonymous.ID},

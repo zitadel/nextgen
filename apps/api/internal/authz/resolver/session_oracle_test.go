@@ -65,6 +65,7 @@ func TestOracle_Session(t *testing.T) {
 	g.ActiveUsers[UserKey{ProjectID: platform, UserID: "user_op"}] = true
 	g.ActiveUsers[UserKey{ProjectID: platform, UserID: "user_owner"}] = true
 	g.ActiveUsers[UserKey{ProjectID: platform, UserID: "user_member"}] = true
+	g.ActiveTeams = activeTeams(platform, owningTeam)
 	g.Sessions = []OracleSession{
 		{ProjectID: project, SessionID: "sess_alice", UserID: "user_alice"},
 		{ProjectID: project, SessionID: "sess_building"},
