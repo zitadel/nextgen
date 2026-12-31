@@ -112,11 +112,12 @@
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
 >
-> **Amended 2026-12-30, Proposed** (§5, §6, §7, §11, Non-goals, and what ends no
-> grant): in a customer project, an access token for a first-party client
-> carries the person's team and their roles there, as `team_id` and `roles`,
-> and then lives for five minutes at most
-> ([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
+> **Amended 2026-12-30, Proposed** (§5, §6, §7, §10, §11, Non-goals, and what
+> ends no grant): in a customer project, an access token for a first-party
+> client carries the person's team and their roles there, as `team_id` and
+> `roles`, and then lives for five minutes at most. A third-party client's
+> token carries neither (added 2026-12-31,
+> [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 >
 > **Amended 2026-12-22** (§2, §7, §10, §11):
 > [a client may bind its tokens to a key](#amendment-2026-12-22-tokens-bound-to-a-clients-key)
@@ -431,8 +432,9 @@ Rules and the hook cannot set reserved claims (`iss`, `sub`, `aud`, `exp`,
 `amr`, `sid`, `cnf`, `team_id`, `roles`), and what they add has a size limit.
 
 **Amended 2026-12-30, Proposed.** The server itself sets `team_id` and `roles`
-in an access token, from the person's team and their roles there. No rule is
-needed for them. A property's `x-claim` cannot name a reserved claim either: a
+in a first-party client's access token, from the person's team and their roles
+there. No rule is needed for them, and nothing puts them into a third-party
+client's token. A property's `x-claim` cannot name a reserved claim either: a
 person may fill in that property themselves, and an API trusts `roles`. An
 access token that carries `team_id` lives for five minutes at most, whatever
 lifetime its API or its application names
@@ -553,9 +555,10 @@ What an API does with such a token is its own. The management API resolves
 and records it as
 [ADR 033 §3](033-internal-permission-management.md#3-delegation) and
 [§5](033-internal-permission-management.md#5-audit-trail-and-grant-provenance)
-say. A customer's API reads it from the token; which permission claims that
-token holds is open in
-[ADR 034](034-external-permission-management.md#open-questions).
+say. A customer's API reads it from the token, which holds no permission
+claims: only the project's own clients get those, for the person who signed in
+to them (Amended 2026-12-31, Proposed,
+[ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 ### 8. Consent
 
@@ -666,6 +669,11 @@ with a client ID metadata document on a login-only issuer (§9), and gets a
 token for the MCP server's URI with PKCE and `resource`. MCP's
 enterprise-managed authorization builds on token exchange and comes with it
 (§11).
+
+**Amended 2026-12-31, Proposed.** The scopes in that token say what the person
+lets the client do. The token does not say what the person may do, so the MCP
+server asks Zitadel
+([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 ### 11. Later
 

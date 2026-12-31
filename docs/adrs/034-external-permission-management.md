@@ -7,8 +7,9 @@
 > **Context:** Who may do what in an app that a customer builds on Zitadel:
 > where that is stored, how the app asks, and what an access token says.
 > **Amends:** [ADR 032](032-permission-catalogs.md) (customers' permissions
-> leave its engine), [ADR 082](082-oauth-and-oidc-server.md) §5, §6, §7, §11
-> and Non-goals (an access token carries a team and roles),
+> leave its engine), [ADR 082](082-oauth-and-oidc-server.md) §5, §6, §7, §10,
+> §11 and Non-goals (an access token for one of the project's own clients
+> carries a team and roles),
 > [ADR 099](099-roles-at-every-level.md) §5 (a customer project's teams have
 > roles)
 > **Related:** [ADR 024](024-user-team-lifecycle-ownership.md),
@@ -60,6 +61,11 @@ The owner decided on 2026-12-30:
 - **The access token carries them:** one team per token, and the person's
   roles there. A role that is taken away counts for up to five more minutes.
 
+And on 2026-12-31:
+
+- **Only for the project's own clients.** The token of somebody else's client,
+  such as Claude or ChatGPT, carries scopes, and neither a team nor a role.
+
 None of this is in the server yet. The numbers below come from a test program
 with OpenFGA 1.23.1 inside, on PostgreSQL 16 and on SQLite, on one machine.
 They are not a load test.
@@ -71,8 +77,8 @@ They are not a load test.
 | Way in | Who uses it | For what |
 |---|---|---|
 | **OpenFGA's API**, at `/api/v1/projects/{project_id}/openfga/…` with OpenFGA's own paths behind it | the app's backend, with the project secret as its bearer token | giving and taking roles, sharing one thing, listing what a person may see, asking |
-| **AuthZEN**, at `POST /api/v1/projects/{project_id}/access/v1/evaluation` and `/evaluations` | an MCP server or a gateway; step 3 (§9) decides with which credential | asking one question or several |
-| **The access token** (§6) | an API that receives one | reading the team and the roles without asking |
+| **AuthZEN**, at `POST /api/v1/projects/{project_id}/access/v1/evaluation` and `/evaluations` | an MCP server or a gateway; step 2 (§9) decides with which credential | asking one question or several |
+| **The access token** (§6) | an API that one of the project's own clients calls | reading the team and the roles without asking |
 
 - The store holds single facts, such as "Maya is admin of Globex"
   (`team:team_…#admin@user:user_…`) or "Ben may edit list 7"
@@ -108,7 +114,7 @@ They are not a load test.
   as long as it walks through the rows, and for "and" it holds two at once. On
   four connections, as each instance of our hosted server has, four such
   questions at once never got an answer. A read of more than 20,000 rows is an
-  error (open question 3).
+  error (open question 2).
 - **A list that takes longer than three seconds is an error.** OpenFGA answers
   with what it has by then, and does not say so. It also ends every list at
   1,000 things without saying so. An app must not read a missing one as a no.
@@ -135,7 +141,7 @@ They are not a load test.
 - Deleting a person or a team, which deactivates them first (ADR 024), deletes
   their facts and the record of the changes. A deleted project's facts are
   removed with its other rows by the `projects.purge` job. OpenFGA itself only
-  marks a store as deleted. Step 3 (§9) decides about a deleted client's facts.
+  marks a store as deleted. Step 2 (§9) decides about a deleted client's facts.
 
 ### 4. What OpenFGA's API does not do here
 
@@ -237,7 +243,7 @@ type list
   that scope it is the person's only team, or the one they pick on a step after
   sign-in. Somebody in the team without a role gets `team_id` and an empty
   `roles`. Somebody without a team gets neither claim.
-- A third-party client's request has no team. It shows no such step.
+- A third-party client's request has no team, and shows no such step.
 - The scope is not a choice on the consent step and never a reason to show it,
   and a refresh cannot drop it. The token's `scope` names the team also when
   the person picked it.
@@ -252,7 +258,7 @@ type list
 | names two teams | `invalid_scope` |
 | names a team the person is not an active member of, or one that does not exist | `access_denied` |
 | needs the choice of a team but may show no page (`prompt=none`) | `interaction_required`, beside ADR 081's `login_required` and `consent_required` |
-| names a team, and comes from a third-party client (open question 1) or goes to the platform's issuer | `invalid_scope` |
+| names a team, and comes from a third-party client or goes to the platform's issuer | `invalid_scope` |
 
 **How long it counts**
 
@@ -269,20 +275,50 @@ type list
 
 **Who gets the claims**
 
-- **First-party clients only,** as ADR 082 §3 defines them, with the
-  authorization code grant and its refreshes. An application created through
-  the API is third-party, unless the role that registers it says otherwise. A
-  token that a client gets for itself carries neither claim.
+- **The project's own clients only,** which ADR 082 §3 calls first-party, with
+  the authorization code grant and its refreshes. An application created
+  through the API is third-party, unless the role that registers it says
+  otherwise. A token that a client gets for itself carries neither claim.
+- An agent that the project itself declares is one of its own clients, so its
+  token carries both. There, too, a check of a role needs a scope beside it, or
+  the agent may do all that the person may.
 - **Only the server sets them.** Claim rules, the claims hook and a user
   property's `x-claim` cannot, also in a project without teams (ADR 082 §6).
 - **An app that signs people in with our SDKs holds no access token.** It has a
   session token, which is opaque and checked at our server (ADR 037). It reads
   the roles where it reads the person's teams: `listMyTeams` and
   `listUserTeams` name the role on each of the platform's teams today and, from
-  step 2 (§9), the `roles` on each team of a customer project. They are current
+  step 3 (§9), the `roles` on each team of a customer project. They are current
   at every read. A third-party client does not see them there either.
 - An app without teams defines a type of its own, for example `type app` with a
   `moderator`, and asks.
+
+**When somebody else's client calls**
+
+Maya connects Claude to the MCP server of Acme's app. Claude's token says who
+Maya is and what Maya lets Claude do. It does not say what Maya may do. So a
+tool needs two answers, and both have to be yes:
+
+| Question | Who answers |
+|---|---|
+| Does Maya let Claude delete lists? | the scope in the token |
+| May Maya delete this list? | Zitadel (§1), asked about the list, or about the team it belongs to |
+
+- **A tool that checks only the scope** lets Claude delete for Ben, who may
+  only read.
+- **A tool that only asks** lets a Claude that Maya allowed to read delete
+  everything that Maya may delete.
+- **A tool that wants a role from the token** refuses. So a check written for
+  the project's own clients never lets somebody else's in.
+
+All three came out this way with the Node library of #4298 (2026-12-31) in
+front of the test program, and a tool that does both answered right. A library
+that guards tools therefore has to insist on a scope wherever a tool asks about
+the person.
+
+The token names no team either. A tool that works on a whole team, such as
+"create a list", takes the team as an argument and asks about it in the same
+way.
 
 ### 7. What stays on ADR 032's engine
 
@@ -304,11 +340,12 @@ engine is not asked for them, and its tables hold none of them.
 ### 9. Order of work
 
 1. The engine, OpenFGA's API and the permissions file.
-2. Roles in the token, the choice of a team at sign-in, and `roles` in the
+2. The AuthZEN endpoint, together with tokens and scopes for a customer's own
+   API or MCP server and with service logins. This is what a customer's MCP
+   server needs before Claude can use it safely (§6).
+3. Roles in the token, the choice of a team at sign-in, and `roles` in the
    team lists. Until then the libraries of #4298 refuse every call that needs
    a role.
-3. The AuthZEN endpoint, together with tokens and scopes for a customer's own
-   MCP server and with service logins.
 4. Roles and shares in the Console, and a role that comes with an invitation
    to a team.
 
@@ -318,7 +355,11 @@ engine is not asked for them, and its tables hold none of them.
 
 - Customers get OpenFGA's whole language and its SDKs from the first day.
   They run no second server and copy no teams.
-- "Is she an admin of the team in this token?" needs no call.
+- "Is she an admin of the team in this token?" needs no call when the caller is
+  one of the project's own clients.
+- Somebody else's client never holds a copy of the person's roles, as an acting
+  principal never does on Zitadel's own API
+  ([ADR 033 §3](033-internal-permission-management.md#3-delegation)).
 - A gateway or an MCP server that speaks AuthZEN can ask Zitadel directly.
 - When a person leaves a team, their roles there and the team's shares end in
   the same transaction, without the app doing anything. Two things stay: a
@@ -337,11 +378,13 @@ engine is not asked for them, and its tables hold none of them.
   telling us. And a share given to one person stays when that person leaves
   the team, because Zitadel does not know which team a list belongs to. The
   app takes such a share back itself.
+- **A tool that somebody else's client calls asks Zitadel every time.** That
+  costs a request, and while Zitadel does not answer, the tool refuses.
 - Every token for a person in a team asks the engine about each role, so a
   slow engine slows down sign-ins too.
 - An app whose users are in several teams has to name the team, or those users
   pick one at every new request. An app that never looks at roles gains nothing
-  from that step. Step 2 (§9) decides whether an application can turn it off.
+  from that step. Step 3 (§9) decides whether an application can turn it off.
 - Each instance opens more database connections, and the server's binary grows
   from 85 to 93 MB.
 
@@ -374,29 +417,25 @@ in.
 `define admin: [user] and member` needs no check when a role is written. But a
 list of 500 things then took 3,513 statements instead of 15.
 
+### The team and the roles in every client's token
+
+A tool would need no request. But an API that looks at `roles` and never at the
+scope would let every agent do what the person can, and the test with #4298 did
+exactly that. Without the claims the same API refuses the agent.
+
 ## Open questions
 
-1. **Which claims a token carries when the client is not the project's own.**
-   Until this is decided, a third-party client gets neither `team_id` nor
-   `roles`. A role says what the person may do, and only the scope says what
-   the client may do. So with the roles in the token, a tool that checks a
-   role and no scope lets every agent do what the person can. For an agent
-   that the project itself declares, this is so already. Without the roles, a
-   tool of a customer's MCP server that asks for a role refuses every other
-   agent. On Zitadel's own API an acting principal never gets a copy of the
-   person's permissions
-   ([ADR 033 §3](033-internal-permission-management.md#3-delegation)).
-2. **How much is free,** and the limit for facts and questions per project.
-3. **The limit of rows for one read** (§2). At 20,000, "who may see this" is an
+1. **How much is free,** and the limit for facts and questions per project.
+2. **The limit of rows for one read** (§2). At 20,000, "who may see this" is an
    error for a bigger team. Reading in pages would need no limit and is not
    tried.
-4. **Whether ID tokens and userinfo carry the two claims too.** An app that
-   reads its access token needs neither.
-5. **The [draft for MCP tools](https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html)**
+3. **Whether ID tokens and userinfo carry the two claims too,** for the
+   project's own clients. An app that reads its access token needs neither.
+4. **The [draft for MCP tools](https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html)**
    lets a server ask about every call, such as `tools/call` on a `tool`. A
    permissions file that says nothing about tools would refuse them all (§1).
-   Step 3 decides what the answer is.
-6. **Whether the scope `team:<id>` also offers the Team's own sign-in** at the
+   Step 2 decides what the answer is.
+5. **Whether the scope `team:<id>` also offers the Team's own sign-in** at the
    authorization endpoint. ADR 102 leaves open how an app names the Team there.
    A person who registers with a password joins no team, so the same request
    would create the account and then refuse it.
