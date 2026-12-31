@@ -112,6 +112,13 @@
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
 >
+> **Amended 2026-12-30, Proposed** (§5, §6, §7, §10, §11, Non-goals, and what
+> ends no grant): in a customer project, an access token for a first-party
+> client carries the person's team and their roles there, as `team_id` and
+> `roles`, and then lives for five minutes at most. A third-party client's
+> token carries neither (added 2026-12-31,
+> [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
+>
 > **Amended 2026-12-22** (§2, §7, §10, §11):
 > [a client may bind its tokens to a key](#amendment-2026-12-22-tokens-bound-to-a-clients-key)
 > with DPoP. A client that sends no proof gets bearer tokens as before. A
@@ -362,7 +369,11 @@ are in the release (§3), and the flow it opens seals that deployment.
 ### 5. Protected APIs and scopes
 
 - The OpenID Connect scopes `openid`, `profile`, `email`, `address`, `phone`
-  and `offline_access` are built in.
+  and `offline_access` are built in. So is `team:<id>`, with which a
+  first-party client of a customer project names the person's team. The consent
+  step does not offer it, a consent does not remember it, and it is never a
+  reason to show the step again (Amended 2026-12-30, Proposed,
+  [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 - A **protected API** is a config inside its application's document (§3), an
   entry of its `apis`, not a file of its own. It names the API's identifier
   (its canonical URI), the scopes it defines with the text keys their consent
@@ -418,7 +429,16 @@ layers:
 
 Rules and the hook cannot set reserved claims (`iss`, `sub`, `aud`, `exp`,
 `iat`, `nbf`, `jti`, `azp`, `client_id`, `scope`, `nonce`, `auth_time`, `acr`,
-`amr`, `sid`, `cnf`), and what they add has a size limit.
+`amr`, `sid`, `cnf`, `team_id`, `roles`), and what they add has a size limit.
+
+**Amended 2026-12-30, Proposed.** The server itself sets `team_id` and `roles`
+in a first-party client's access token, from the person's team and their roles
+there. No rule is needed for them, and nothing puts them into a third-party
+client's token. A property's `x-claim` cannot name a reserved claim either: a
+person may fill in that property themselves, and an API trusts `roles`. An
+access token that carries `team_id` lives for five minutes at most, whatever
+lifetime its API or its application names
+([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 ### 7. Tokens
 
@@ -444,7 +464,10 @@ order:
 - the release the request was served from is not revoked;
 - the session the code was issued for is still active and belongs to the
   code's user;
-- that user is active.
+- that user is active;
+- that user is still an active member of the code's team, when it has one
+  (Amended 2026-12-30, Proposed,
+  [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 The access token expires after five minutes or when the session expires,
 whichever is earlier, and `expires_in` says when. An authorization request
@@ -503,7 +526,11 @@ the refresh token that replaces the one presented. Before that the endpoint:
 - drops from the grant every scope its API no longer defines (ADR 081 §10).
   A `scope` parameter narrows that answer's access token to some of the
   granted scopes and leaves the grant as it is; a scope the grant does not
-  hold is `invalid_scope`.
+  hold is `invalid_scope`;
+- when the grant has a team, keeps it whatever `scope` says, reads the
+  person's roles there again, and refuses the token while they are not an
+  active member of it (Amended 2026-12-30, Proposed,
+  [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 Every refusal of the token is `invalid_grant` with one description. The
 refresh token is sealed with the project's token key (ADR 037) and read as
@@ -528,9 +555,9 @@ What an API does with such a token is its own. The management API resolves
 and records it as
 [ADR 033 §3](033-internal-permission-management.md#3-delegation) and
 [§5](033-internal-permission-management.md#5-audit-trail-and-grant-provenance)
-say. A customer's API reads it from the token; which permission claims that
-token holds is open in
-[ADR 034](034-external-permission-management.md#open-questions).
+say. A customer's API reads it from the token. A third-party client's token
+holds no permission claims (Amended 2026-12-31, Proposed,
+[ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
 
 ### 8. Consent
 
@@ -642,6 +669,11 @@ token for the MCP server's URI with PKCE and `resource`. MCP's
 enterprise-managed authorization builds on token exchange and comes with it
 (§11).
 
+**Amended 2026-12-31, Proposed.** The scopes in that token say what the person
+lets the client do. The token does not say what the person may do, so the MCP
+server asks Zitadel
+([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)).
+
 ### 11. Later
 
 - Token exchange (RFC 8693), first, since delegation and workload identity
@@ -656,8 +688,10 @@ enterprise-managed authorization builds on token exchange and comes with it
 - What the [DPoP amendment](#amendment-2026-12-22-tokens-bound-to-a-clients-key)
   leaves open: server nonces, a client that must use DPoP, an authorization
   code bound to a key.
-- The user's roles and permissions in tokens
-  ([#425](https://github.com/zitadel/nextgen/issues/425)).
+- The user's roles in tokens
+  ([#425](https://github.com/zitadel/nextgen/issues/425)), as
+  [ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)
+  has them. Single permissions stay out of tokens.
 - Credentials as a resource of their own, so a client holds several secrets
   and keys and rotates each without a revision of its application.
 - Access to an application for users and teams, as grants on the application
@@ -821,7 +855,8 @@ protocol spans the server, the SDK proxy and the widget.
 ## Non-goals
 
 - SAML and SCIM.
-- Roles and permissions in tokens (#425), and organizations inside a project.
+- Single permissions in tokens, and organizations inside a project. Roles are
+  in §6 and come later (§11).
 - Agent identity beyond token exchange (#375).
 - OpenID certification, though the conformance suite runs in an e2e lane
   ([Recommended sequence](#recommended-sequence)), and the FAPI profiles.
@@ -1206,8 +1241,10 @@ gets a refresh token (§2).
 - **What ends no grant:** the session ending, expiring or being revoked; the
   person signing out; the person changing their own password; a factor
   added or removed, a passkey, or an identity link. A release revoked, OAuth
-  turned off or a scope the API no longer defines still refuse or narrow a
-  refresh (§7), and delete nothing.
+  turned off, a scope the API no longer defines, or a person who is no longer
+  an active member of the grant's team
+  ([ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token))
+  still refuse or narrow a refresh (§7), and delete nothing.
 - **An access token issued from a grant checks the grant.** It names the
   grant it was issued from, and the API checks on every call that the grant
   still exists, is the token's, has not passed its idle or absolute end,

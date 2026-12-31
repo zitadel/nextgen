@@ -158,7 +158,7 @@ one carries, is decided once for every project in
 in `act`, the delegation has one `delegation_id`, and there is no
 impersonation. This section says what the management API does with such a
 call. What a customer's API does with one is
-[ADR 034](034-external-permission-management.md#open-questions)'s.
+[ADR 034 §6](034-external-permission-management.md#6-roles-in-the-access-token)'s.
 
 Consent is a record of its own per user, client and protected API, holding a
 set of scopes ([ADR 082 §8](082-oauth-and-oidc-server.md#8-consent)). It is
