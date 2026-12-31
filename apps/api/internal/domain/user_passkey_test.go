@@ -421,8 +421,8 @@ func TestPasskeyUserVerificationUnderMFA(t *testing.T) {
 	}
 }
 
-// A renamed passkey's name is not blank once its surrounding spaces are gone,
-// has no control character or bidirectional control, and may be of any length.
+// A passkey's name is not blank once its surrounding spaces are gone, has no
+// control character or bidirectional control, and is at most 200 characters.
 func TestNormalizePasskeyName(t *testing.T) {
 	t.Parallel()
 
@@ -430,10 +430,13 @@ func TestNormalizePasskeyName(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Work laptop", name)
 
-	long := strings.Repeat("é", 1000)
-	name, err = domain.NormalizePasskeyName(long)
+	longest := strings.Repeat("é", 200)
+	name, err = domain.NormalizePasskeyName(" " + longest + " ")
 	require.NoError(t, err)
-	assert.Equal(t, long, name)
+	assert.Equal(t, longest, name)
+
+	_, err = domain.NormalizePasskeyName(longest + "é")
+	require.ErrorIs(t, err, domain.ErrRequestInvalid())
 
 	family := "\U0001F468\u200D\U0001F469\u200D\U0001F467"
 	england := "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F"

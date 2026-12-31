@@ -14,7 +14,9 @@ properties:
   name:
     type: string
     minLength: 1
+    maxLength: 200
     description: |
-      Label for the passkey in passkey management surfaces. Optional: when
-      omitted, a name is derived from the credential itself.
+      Label for the passkey in passkey management surfaces, at most 200
+      characters. Optional: when omitted, a name is derived from the credential
+      itself.
     example: Work laptop

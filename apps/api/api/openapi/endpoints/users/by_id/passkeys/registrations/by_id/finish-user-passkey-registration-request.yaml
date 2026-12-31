@@ -10,7 +10,9 @@ properties:
     additionalProperties: true
   name:
     type: string
+    maxLength: 200
     description: |
-      Label for the credential in passkey management surfaces. Optional: when
-      omitted, a name is derived from the credential itself.
+      Label for the credential in passkey management surfaces, at most 200
+      characters. Optional: when omitted, a name is derived from the credential
+      itself.
     example: Work laptop

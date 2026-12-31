@@ -4,7 +4,9 @@ package integration_test
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -125,6 +127,29 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		listed := listResp.(*api.ListUserPasskeysResponse)
 		require.Len(t, listed.Passkeys, 1)
 		assert.Equal(t, finished.ID, listed.Passkeys[0].ID)
+	})
+
+	t.Run("a_name_of_more_than_200_characters_registers_nothing", func(t *testing.T) {
+		t.Parallel()
+		projectID, userID, client := seedMgmtPasskeyUser(t)
+
+		begun := beginMgmtRegistration(t, client, userID)
+		// The generated client refuses the name before it sends it.
+		request, err := json.Marshal(map[string]any{
+			"attestation": attestMgmtRegistration(t, begun.Options),
+			"name":        strings.Repeat("a", 201),
+		})
+		require.NoError(t, err)
+		status, body := cookieRequest(t, nil, http.MethodPost,
+			"/projects/"+projectID+"/users/"+userID+"/passkeys/registrations/"+begun.RegistrationID, string(request),
+			map[string]string{"Authorization": "Bearer " + client.Token()})
+		assert.Equal(t, http.StatusBadRequest, status, body)
+		assert.Contains(t, body, domain.ErrRequestInvalid().Code)
+
+		listResp, err := client.ListUserPasskeys(t.Context(), api.ListUserPasskeysParams{ProjectID: client.ProjectID(t), UserID: api.UserID(userID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListUserPasskeysResponse{}, listResp)
+		assert.Empty(t, listResp.(*api.ListUserPasskeysResponse).Passkeys)
 	})
 
 	t.Run("begin_for_unknown_user_is_not_found", func(t *testing.T) {
