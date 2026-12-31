@@ -1,4 +1,4 @@
-import { createConnection, createServer } from "node:net";
+import { createConnection, createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -71,6 +71,25 @@ export class TcpPorts implements PortProbe {
     }
     return this.network.canBind(port);
   }
+}
+
+/**
+ * A free port of the system's choosing, for a server nobody looks for on a known
+ * one. Systems hand these out from a high range, away from the ports people and
+ * tools pick, and seldom the same one twice in a row. It is let go again before
+ * this returns, so it is a port to try first, not one to count on.
+ *
+ * @returns The port.
+ */
+export function systemPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", reject);
+    probe.listen({ port: 0, exclusive: true }, () => {
+      const { port } = probe.address() as AddressInfo;
+      probe.close(() => resolve(port));
+    });
+  });
 }
 
 /** What the machine can be asked about a port. */
