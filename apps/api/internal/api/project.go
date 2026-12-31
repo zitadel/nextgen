@@ -50,6 +50,8 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		return nil, err
 	}
 
+	// A new project has no domain yet.
+	loginURL, issuer := h.addresses.onDomain(nil)
 	return &api.CreateProjectResponse{
 		ID:            project.ID,
 		Name:          project.Name,
@@ -59,6 +61,10 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		LinkTarget:    linkTargetResponse(project),
 		CreatedAt:     project.CreatedAt,
 		TeamID:        optTeamID(project.OwningTeamID),
+		APIURL:        h.addresses.API,
+		McpURL:        h.addresses.mcpURL(),
+		Issuer:        issuer,
+		LoginURL:      loginURL,
 	}, nil
 }
 
@@ -96,7 +102,7 @@ func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (
 		}
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return h.projectDetail(ctx, project)
 }
 
 func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectRequest, params api.UpdateProjectParams) (api.UpdateProjectRes, error) {
@@ -132,7 +138,7 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 	if err != nil {
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return h.projectDetail(ctx, project)
 }
 
 // DeleteProject deletes the project with everything in it, the caller's own
@@ -441,10 +447,25 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 	}
 }
 
-// projectDetailResponse is projectResponse plus the owning team, which only the
-// single-project reads carry: a listing would need one owning-team read per
-// row. TestProjectDetailResponseCarriesProjectResponse keeps the two in step.
-func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
+// projectDetail answers with the project and the addresses it has on its
+// domain, which is read only where the server serves logins on domains.
+func (h *Handler) projectDetail(ctx context.Context, project *domain.Project) (*api.ProjectDetailResponse, error) {
+	var main *domain.ProjectDomain
+	if h.addresses.HostedLogin {
+		var err error
+		if main, err = h.projectDomainService.Main(ctx, project.ID); err != nil {
+			return nil, err
+		}
+	}
+	return projectDetailResponse(project, h.addresses, main), nil
+}
+
+// projectDetailResponse is projectResponse plus the owning team and the
+// addresses, which only the single-project reads carry: a listing would need
+// two more reads per row. TestProjectDetailResponseCarriesProjectResponse
+// keeps the two in step.
+func projectDetailResponse(project *domain.Project, addresses Addresses, main *domain.ProjectDomain) *api.ProjectDetailResponse {
+	loginURL, issuer := addresses.onDomain(main)
 	resp := &api.ProjectDetailResponse{
 		ID:            project.ID,
 		Name:          project.Name,
@@ -454,6 +475,10 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 		LinkTarget:    linkTargetResponse(project),
 		CreatedAt:     project.CreatedAt,
 		UpdatedAt:     project.UpdatedAt,
+		APIURL:        addresses.API,
+		McpURL:        addresses.mcpURL(),
+		Issuer:        issuer,
+		LoginURL:      loginURL,
 	}
 	if project.OwningTeamID != "" {
 		resp.OwningTeamID = api.NewNilTeamID(api.TeamID(project.OwningTeamID))

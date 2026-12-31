@@ -19,7 +19,7 @@ const customDomain = "auth.example.com"
 // as the router in front of the server does.
 func onItsDomain(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h.ServeHTTP(w, r.WithContext(service.WithHostedDomain(r.Context(), &service.HostedDomain{ProjectID: "proj_123", Hostname: customDomain})))
+		h.ServeHTTP(w, r.WithContext(service.WithHostedDomain(r.Context(), &service.HostedDomain{ProjectID: "proj_123", Origin: "https://" + customDomain})))
 	})
 }
 

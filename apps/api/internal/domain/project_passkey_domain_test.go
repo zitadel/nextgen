@@ -22,6 +22,7 @@ func TestNormalizePasskeyDomain(t *testing.T) {
 		" Login.Acme.com.": "login.acme.com",
 		"acme.co.uk":       "acme.co.uk",
 		"acme.vercel.app":  "acme.vercel.app",
+		"acme.localhost":   "acme.localhost",
 	} {
 		got, err := NormalizePasskeyDomain(raw)
 		require.NoError(t, err, raw)

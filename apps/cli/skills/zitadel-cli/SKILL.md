@@ -269,6 +269,20 @@ connected to it always reads the ones that match the server.
   to one project, the first that proves it. `domain list` and `domain get <id>`
   read them; `domain delete <id>` frees the hostname, asks first and needs
   `--force` when non-interactive.
+- **A project's addresses.** `project get <project_id>` answers where each part
+  of a project is: `api_url` and `mcp_url` for you, `login_url` and `issuer` for
+  the app and its users. Take them from the answer and do not put one together.
+  `login_url` and `issuer` are `null` until the project has a verified domain on
+  a server that serves the hosted login. A project's own domain answers only its
+  login and OAuth endpoints: any other call there fails with `E_NOT_FOUND`
+  (`details.body.code` is `req.wrong_host`), and the message names the API's
+  address. Never send a project secret or a person's token to it.
+- **The hosted login on your own machine.** Start the server with
+  `NEXTGEN_DOMAINS_HOSTED_LOGIN=true` and add a name under `.localhost`, such as
+  `zitadel domain add shop.localhost`. It needs no DNS record and is verified at
+  once, and the answer names its `login_url`. Browsers open such a name without
+  any setup. Where another tool does not resolve it, it needs a line in
+  `/etc/hosts`.
 - **One passkey for all hostnames.** A passkey works on the hostname it was made
   on. `zitadel project update <project_id> --passkey-domain acme.com` makes one
   passkey work on `acme.com` and everything under it, such as `app.acme.com` and
@@ -908,8 +922,10 @@ Common error codes point at their own fix in `next_commands`:
   the one the user means.
 - `E_NOT_FOUND`: an HTTP 404 — a missing resource, an operation the server's
   version does not have (`details.body.code` is `req.not_found`; a server
-  from before the API moved under `/api/v1` answers every call so), or a
-  `--server` that is not a Zitadel platform API. Follow `next_commands`.
+  from before the API moved under `/api/v1` answers every call so), a
+  `--server` that is a project's own domain (`req.wrong_host`: use the address
+  the message names), or one that is not a Zitadel platform API. Follow
+  `next_commands`.
 - `E_PORT_IN_USE`: the requested local runtime port already has a listener; stop
   that process or choose another port.
 

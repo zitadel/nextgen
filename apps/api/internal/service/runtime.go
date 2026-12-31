@@ -309,14 +309,14 @@ func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, ori
 // (ADR 104).
 type HostedDomain struct {
 	ProjectID string
-	Hostname  string
+	// Origin is the domain's, as a browser sends it ([domain.ProjectDomain.Origin]).
+	Origin string
 }
 
 // Is reports whether origin, normalized, is this domain's and the project is
-// the one that has it. A nil domain is nobody's. Only https on its default
-// port counts: that is what a certificate and a passkey vouch for.
+// the one that has it. A nil domain is nobody's.
 func (d *HostedDomain) Is(projectID, origin string) bool {
-	return d != nil && d.ProjectID == projectID && origin == "https://"+d.Hostname
+	return d != nil && d.ProjectID == projectID && d.Origin == origin
 }
 
 type hostedDomainKey struct{}

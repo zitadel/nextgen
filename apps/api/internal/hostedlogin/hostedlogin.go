@@ -32,10 +32,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-const (
-	loginPath  = "/login"
-	scriptPath = "/hosted-login.js"
-)
+const scriptPath = "/hosted-login.js"
 
 //go:embed page.html
 var pageHTML string
@@ -57,18 +54,25 @@ var policy = securityheaders.Policy(
 	"report-uri "+securityheaders.ReportPath,
 )
 
+// crossOrigin tells the page's own calls from those another site makes a
+// browser send, as the server does for a session cookie.
+var crossOrigin = http.NewCrossOriginProtection()
+
 // Config is what the hosted login needs of the server.
 type Config struct {
 	// Origins are the server's own, where it answers with all it serves.
 	Origins []string
+	// Addresses are the server's, which a call that looks for its API on a
+	// project's hostname is told.
+	Addresses api.Addresses
 	// Serving looks up the verified domain a request's Host names, nil for
 	// none.
 	Serving func(ctx context.Context, host string) (*domain.ProjectDomain, error)
 	// SignedIn reports whether the request carries a live session of a person
 	// of the project.
 	SignedIn func(r *http.Request, projectID string) (bool, error)
-	// PublishableKey is the project's browser-safe key, which the page
-	// carries as an app's page does.
+	// PublishableKey is the project's browser-safe key, with which the page's
+	// sign-in is exchanged for a session.
 	PublishableKey func(ctx context.Context, projectID string) (string, error)
 	// Script is the login's components as one script.
 	Script []byte
@@ -98,10 +102,10 @@ func New(cfg Config, next http.Handler) http.Handler {
 
 	own := func(handler http.HandlerFunc) http.Handler { return cfg.Observe(handler) }
 	mux := http.NewServeMux()
-	mux.Handle("GET "+loginPath, own(h.login))
+	mux.Handle("GET "+domain.LoginPath, own(h.login))
 	mux.Handle("GET /{$}", own(h.home))
 	mux.Handle("GET "+scriptPath, own(h.script))
-	mux.Handle("/", own(api.OgenNotFound(nil)))
+	mux.Handle("/", own(h.elsewhere))
 
 	// The calls the components make and the external sign-in's way back.
 	project := client.PathPrefix + "/projects/{project}"
@@ -109,12 +113,12 @@ func New(cfg Config, next http.Handler) http.Handler {
 		project + "/flows",
 		project + "/flows/{flow}",
 		project + "/flows/{flow}/submit",
-		project + "/sessions/exchange",
 		project + "/sessions/me",
 		project + "/sessions/me/csrf",
 	} {
-		mux.HandleFunc(pattern, h.ofThisProject)
+		mux.Handle(pattern, h.ofThePage(next))
 	}
+	mux.Handle(project+"/sessions/exchange", h.ofThePage(http.HandlerFunc(h.exchange)))
 	mux.Handle(api.IDPCallbackPattern, next)
 	mux.Handle(api.IDPCallbackUpstreamPattern, next)
 	mux.Handle(securityheaders.ReportPath, next)
@@ -146,10 +150,15 @@ func New(cfg Config, next http.Handler) http.Handler {
 			return
 		}
 		if serving == nil {
+			// A name of the local machine that no project has is the server's.
+			if isLocal(r.Host) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			unknown.ServeHTTP(w, r)
 			return
 		}
-		hosted.ServeHTTP(w, arrivedOn(r, serving))
+		hosted.ServeHTTP(w, arrivedOn(r, serving, serving.Origin(cfg.Addresses.Server)))
 	})
 }
 
@@ -164,29 +173,40 @@ func hostsOf(origins []string) []string {
 }
 
 // isOwn reports whether a request's Host is the server's: one of ownHosts, or
-// what no project can have, which is an address, a name without a dot (as
-// containers call each other) or one of the local machine.
+// what no project can have, which is an address or a name without a dot (as
+// containers call each other).
 func isOwn(ownHosts []string, host string) bool {
-	if name, _, err := net.SplitHostPort(host); err == nil {
-		host = name
-	}
-	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	if !strings.Contains(host, ".") || strings.HasSuffix(host, ".localhost") || slices.Contains(ownHosts, host) {
+	host = nameOf(host)
+	if !strings.Contains(host, ".") || slices.Contains(ownHosts, host) {
 		return true
 	}
 	_, err := netip.ParseAddr(strings.Trim(host, "[]"))
 	return err == nil
 }
 
-// arrivedOn is r as a request to serving's hostname and to nothing else. What
-// a caller says in the forwarded headers of an app's SDK proxy counts for
-// nothing here: read further in, it would name another issuer or page. The
-// hostname is spelled as the browser spells it in an origin, without https's
-// port; any other port stays, and is refused as an origin.
-func arrivedOn(r *http.Request, serving *domain.ProjectDomain) *http.Request {
+// isLocal reports whether a request's Host is a name of the local machine.
+func isLocal(host string) bool {
+	return domain.IsLoopbackOrigin("http://" + nameOf(host))
+}
+
+// nameOf is host in lower case, without its port and a final dot.
+func nameOf(host string) string {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	return strings.TrimSuffix(strings.ToLower(host), ".")
+}
+
+// arrivedOn is r as a request to serving's hostname, whose origin is origin,
+// and to nothing else. What a caller says in the forwarded headers of an app's
+// SDK proxy counts for nothing here: read further in, it would name another
+// issuer or page. The hostname is spelled as the browser spells it in an
+// origin, without https's port; any other port stays, and is refused unless it
+// is the origin's.
+func arrivedOn(r *http.Request, serving *domain.ProjectDomain, origin string) *http.Request {
 	r = r.Clone(service.WithHostedDomain(r.Context(), &service.HostedDomain{
 		ProjectID: serving.ProjectID,
-		Hostname:  serving.Hostname,
+		Origin:    origin,
 	}))
 	r.Header.Del("X-Forwarded-Host")
 	r.Header.Del("X-Forwarded-Prefix")
@@ -196,14 +216,52 @@ func arrivedOn(r *http.Request, serving *domain.ProjectDomain) *http.Request {
 	return r
 }
 
-// ofThisProject passes a call on when it names the project whose domain this
-// is. Another project's login has its own hostname.
-func (h *handler) ofThisProject(w http.ResponseWriter, r *http.Request) {
-	if r.PathValue("project") != service.HostedDomainFromContext(r.Context()).ProjectID {
-		h.cfg.Observe(api.OgenNotFound(nil)).ServeHTTP(w, r)
-		return
+// ofThePage gives next the calls the page makes: those that name the project
+// whose domain this is and bring no bearer. A person's token and a project's
+// secret reach further than this login, and the hostname's DNS is the
+// customer's: a caller that sends one here learns the API's address before
+// anything reads it, today and not on the day the hostname points elsewhere.
+func (h *handler) ofThePage(next http.Handler) http.Handler {
+	elsewhere := h.cfg.Observe(http.HandlerFunc(h.elsewhere))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("project") != service.HostedDomainFromContext(r.Context()).ProjectID || len(r.Header.Values("Authorization")) > 0 {
+			elsewhere.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// exchange turns the page's finished sign-in into a session, which takes a key
+// of the project's. It is added here, as an app's SDK proxy adds its secret,
+// and as there only to a call of the page itself: another site could otherwise
+// have a visitor's browser exchange a sign-in of its own.
+func (h *handler) exchange(w http.ResponseWriter, r *http.Request) {
+	if crossOrigin.Check(r) == nil {
+		key, err := h.cfg.PublishableKey(r.Context(), service.HostedDomainFromContext(r.Context()).ProjectID)
+		if err != nil {
+			h.cfg.Observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fail(w, r, err) })).ServeHTTP(w, r)
+			return
+		}
+		r.Header.Set("Authorization", "Bearer "+key)
 	}
 	h.next.ServeHTTP(w, r)
+}
+
+// elsewhere answers what is not on a project's hostname. A program, or an agent
+// that took the login's address for the server's, is told where the API is. A
+// person gets the page of every wrong address.
+func (h *handler) elsewhere(w http.ResponseWriter, r *http.Request) {
+	projectID := service.HostedDomainFromContext(r.Context()).ProjectID
+	message := "This hostname serves only the login of project " + projectID + " and takes no API credential. The API is at " + h.cfg.Addresses.API
+	if h.cfg.Addresses.MCP != "" {
+		message += " and the MCP endpoint at " + h.cfg.Addresses.MCP
+	}
+	api.NotFound(w, r, &errorpage.Link{Label: "Sign in", Href: "/"}, domain.ErrRequestWrongHost(domain.RequestWrongHostDetails{
+		ProjectID: projectID,
+		APIURL:    h.cfg.Addresses.API,
+		MCPURL:    h.cfg.Addresses.MCP,
+	}).WithMessage(message+"."))
 }
 
 // passedOnTo passes a call on to where the server serves it for any project,
@@ -228,24 +286,18 @@ func (h *handler) home(w http.ResponseWriter, r *http.Request) {
 	}
 	if !signedIn {
 		w.Header().Set("Cache-Control", "no-store")
-		http.Redirect(w, r, loginPath, http.StatusSeeOther)
+		http.Redirect(w, r, domain.LoginPath, http.StatusSeeOther)
 		return
 	}
 	h.page(w, r, "Signed in", true)
 }
 
 func (h *handler) page(w http.ResponseWriter, r *http.Request, title string, signedIn bool) {
-	projectID := service.HostedDomainFromContext(r.Context()).ProjectID
-	key, err := h.cfg.PublishableKey(r.Context(), projectID)
-	if err != nil {
-		fail(w, r, err)
-		return
-	}
 	var body bytes.Buffer
 	if err := pageTemplate.Execute(&body, struct {
-		Title, Script, ProjectID, PublishableKey string
-		SignedIn                                 bool
-	}{title, scriptPath + "?v=" + h.scriptTag, projectID, key, signedIn}); err != nil {
+		Title, Script, ProjectID string
+		SignedIn                 bool
+	}{title, scriptPath + "?v=" + h.scriptTag, service.HostedDomainFromContext(r.Context()).ProjectID, signedIn}); err != nil {
 		fail(w, r, err)
 		return
 	}

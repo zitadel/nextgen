@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { DomainService } from "@/lib/backend";
 import { VerifyProjectDomainParams } from "@/lib/backend/schemas";
+import { servedAt } from "@/cli/commands/domain/shared";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
@@ -93,7 +94,7 @@ export default class DomainVerify extends Telemetered(ChangeCommand) {
     return {
       status: "ok",
       data: { title, ...domain },
-      summary: { title, sections: [] },
+      summary: { title, ...servedAt(domain) },
     };
   }
 }

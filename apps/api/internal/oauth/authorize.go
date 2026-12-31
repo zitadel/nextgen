@@ -31,8 +31,7 @@ import (
 const (
 	// LoginPathHeader carries the path of the app's login page. The SDK proxy
 	// sets it on every request it forwards (ADR 081 §7).
-	LoginPathHeader  = "X-Zitadel-Login-Path"
-	defaultLoginPath = "/login"
+	LoginPathHeader = "X-Zitadel-Login-Path"
 	// noScope stands in for a missing scope. No client allows it, so the
 	// library drops it.
 	noScope = "urn:zitadel:no-scope"
@@ -528,12 +527,12 @@ func (s opServer) definedScopes(platform bool, resource string) ([]string, error
 }
 
 // loginURL is the issuer's login page: its origin and loginPath, or
-// defaultLoginPath when the request carries none. loginPath comes from the
+// [domain.LoginPath] when the request carries none. loginPath comes from the
 // request, so it must be a path on the issuer's own origin, with no query or
 // fragment.
 func loginURL(issuer Issuer, loginPath string) (*url.URL, error) {
 	if loginPath == "" {
-		loginPath = defaultLoginPath
+		loginPath = domain.LoginPath
 	}
 	// A leading slash keeps the origin: ParseRedirectTarget refuses "//host".
 	if !strings.HasPrefix(loginPath, "/") {

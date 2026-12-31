@@ -81,7 +81,7 @@ func TestProjectAdmissionAdmitsTheHostedDomain(t *testing.T) {
 	t.Parallel()
 	admission := NewProjectAdmission(&projects{project: appProject()}, ownOrigins)
 	hosted := func(projectID string) context.Context {
-		return service.WithHostedDomain(t.Context(), &service.HostedDomain{ProjectID: projectID, Hostname: "auth.example.com"})
+		return service.WithHostedDomain(t.Context(), &service.HostedDomain{ProjectID: projectID, Origin: "https://auth.example.com"})
 	}
 	assert.NoError(t, admission.Admit(hosted("proj_app"), "proj_app", "https://auth.example.com"))
 	assert.ErrorIs(t, admission.Admit(hosted("proj_other"), "proj_app", "https://auth.example.com"), domain.ErrOriginNotFound())

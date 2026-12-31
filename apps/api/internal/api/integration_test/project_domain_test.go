@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -55,8 +56,30 @@ func TestProjectDomainsAPI(t *testing.T) {
 		assert.Equal(t, code, gotCode)
 	}
 
+	// The project's own answer names the login and the issuer of the domain
+	// that is verified, and until then none.
+	requireAddresses := func(t *testing.T, hostname string) {
+		t.Helper()
+		res, err := client.GetProject(t.Context(), api.GetProjectParams{ProjectID: projectID})
+		require.NoError(t, err)
+		project, ok := res.(*api.ProjectDetailResponse)
+		require.True(t, ok, helpers.MustMarshal(t, res))
+		assert.Equal(t, helpers.APIAudience, project.APIURL)
+		assert.Equal(t, api.NewNilString(helpers.EndpointAudience), project.McpURL)
+		if hostname == "" {
+			assert.True(t, project.LoginURL.IsNull())
+			assert.True(t, project.Issuer.IsNull())
+			return
+		}
+		assert.Equal(t, api.NewNilString("https://"+hostname+"/login"), project.LoginURL)
+		assert.Equal(t, api.NewNilString("https://"+hostname), project.Issuer)
+	}
+
 	added := add(t, client, projectID, strings.ToUpper(hostname))
 	assert.Equal(t, hostname, added.Hostname)
+	assert.True(t, added.LoginURL.IsNull())
+	assert.True(t, added.Issuer.IsNull())
+	requireAddresses(t, "")
 	assert.Equal(t, api.ProjectDomainStatusPending, added.Status)
 	require.Len(t, added.DNSRecords, 1)
 	record := added.DNSRecords[0]
@@ -64,7 +87,16 @@ func TestProjectDomainsAPI(t *testing.T) {
 	assert.Equal(t, "_zitadel-challenge."+hostname, record.Name)
 	assert.Equal(t, added, add(t, client, projectID, hostname), "adding it again answers what is stored")
 
-	refused(t, verify(t, client, projectID, added.ID), http.StatusConflict, domain.ErrProjectDomainNotProven(nil).Code)
+	unproven := verify(t, client, projectID, added.ID)
+	refused(t, unproven, http.StatusConflict, domain.ErrProjectDomainNotProven(nil).Code)
+	// The refusal names the record, so that a person sees what is missing.
+	var refusal struct {
+		Details struct {
+			Details api.DomainDNSRecord `json:"details"`
+		} `json:"details"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(helpers.MustMarshal(t, unproven)), &refusal))
+	assert.Equal(t, record, refusal.Details.Details)
 
 	// The other project's record is another one, so the first project's does
 	// not prove the hostname for it.
@@ -77,6 +109,9 @@ func TestProjectDomainsAPI(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, api.ProjectDomainStatusVerified, verified.Status)
 	assert.True(t, verified.VerifiedAt.IsSet())
+	assert.Equal(t, api.NewNilString("https://"+hostname+"/login"), verified.LoginURL)
+	assert.Equal(t, api.NewNilString("https://"+hostname), verified.Issuer)
+	requireAddresses(t, hostname)
 
 	harness.DNS.SetTXT(record.Name, record.Value, others.DNSRecords[0].Value)
 	refused(t, verify(t, otherClient, otherProjectID, others.ID), http.StatusConflict, domain.ErrProjectDomainTaken().Code)
@@ -98,6 +133,7 @@ func TestProjectDomainsAPI(t *testing.T) {
 
 	remove(t, client, projectID, added.ID)
 	remove(t, client, projectID, added.ID)
+	requireAddresses(t, "")
 	_, ok = verify(t, otherClient, otherProjectID, others.ID).(*api.ProjectDomain)
 	assert.True(t, ok, "a removed domain is free for the next project")
 
@@ -122,6 +158,7 @@ func TestProjectDomainsAPI_RefusedHostnames(t *testing.T) {
 		"*.example.com":            domain.ErrProjectDomainInvalid().Code,
 		"https://auth.example.com": domain.ErrProjectDomainInvalid().Code,
 		"127.0.0.1":                domain.ErrProjectDomainInvalid().Code,
+		"app.localhost":            domain.ErrProjectDomainInvalid().Code,
 		strings.TrimPrefix(helpers.ReservedDomainOrigin, "https://"): domain.ErrProjectDomainReserved().Code,
 	} {
 		res, err := client.AddProjectDomain(t.Context(), &api.AddProjectDomainRequest{Hostname: hostname}, api.AddProjectDomainParams{ProjectID: api.ProjectID(project.ID)})

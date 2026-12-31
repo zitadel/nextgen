@@ -14,7 +14,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	api "go.zitadel.com/zitadel/v5/api"
 
 	"github.com/zitadel/nextgen/api/client"
 	internalapi "github.com/zitadel/nextgen/internal/api"
@@ -44,21 +43,37 @@ func TestHostedLogin(t *testing.T) {
 	flows := client.PathPrefix + "/projects/" + project.ID + "/flows"
 	const login = `{"purpose":"login"}`
 
-	added, err := domains.Add(t.Context(), project.ID, hostname)
+	proving := service.NewProjectDomainService(harness.EnsureServiceDB(t), service.ProjectDomainConfig{Resolver: &harness.DNS})
+	added, err := proving.Add(t.Context(), project.ID, hostname)
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusNotFound, do(t, hosted, http.MethodPost, flows, login).StatusCode, "a pending hostname serves nothing")
-	_, err = domains.Verify(t.Context(), project.ID, added.ID)
-	require.NoError(t, err)
+	verified := verifyHostname(t, domains, project.ID, hostname)
+	assert.Equal(t, added.ID, verified.ID)
 
+	// The page signs a person in without a credential of the project's.
 	t.Run("a sign-in", func(t *testing.T) {
-		resp := do(t, hosted, http.MethodPost, flows, login)
-		raw := readAll(t, resp)
-		require.Equal(t, http.StatusCreated, resp.StatusCode, string(raw))
-		var opened api.FlowResponse
-		require.NoError(t, opened.UnmarshalJSON(raw))
-		resp = do(t, hosted, http.MethodPost, flows+"/"+opened.ID+"/submit",
-			`{"action":"submit","fields":{"email":"`+fixture.email+`"}}`, flowCookieFrom(t, resp))
-		assert.Equal(t, http.StatusOK, resp.StatusCode, string(readAll(t, resp)))
+		step := func(target, body string, cookies ...*http.Cookie) (flowAnswer, *http.Response) {
+			t.Helper()
+			resp := do(t, hosted, http.MethodPost, target, body, cookies...)
+			raw := readAll(t, resp)
+			require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, string(raw))
+			var answer flowAnswer
+			require.NoError(t, json.Unmarshal(raw, &answer))
+			return answer, resp
+		}
+		opened, resp := step(flows, login)
+		submit := flows + "/" + opened.ID + "/submit"
+		_, resp = step(submit, `{"action":"submit","fields":{"email":"`+fixture.email+`"}}`, flowCookieFrom(t, resp))
+		done, _ := step(submit, `{"action":"submit","fields":{"x-auth-methods#password":"`+fixture.password+`"}}`, flowCookieFrom(t, resp))
+		require.NotEmpty(t, done.HandoffToken)
+
+		sessions := client.PathPrefix + "/projects/" + project.ID + "/sessions"
+		resp = do(t, hosted, http.MethodPost, sessions+"/exchange", `{"handoff_token":"`+done.HandoffToken+`"}`)
+		require.Equal(t, http.StatusOK, resp.StatusCode, string(readAll(t, resp)))
+		resp = do(t, hosted, http.MethodGet, sessions+"/me", "", onlySessionCookie(t, resp))
+		me := readAll(t, resp)
+		require.Equal(t, http.StatusOK, resp.StatusCode, string(me))
+		assert.Contains(t, string(me), fixture.userID)
 	})
 
 	t.Run("an issuer", func(t *testing.T) {
@@ -103,6 +118,43 @@ func TestHostedLogin(t *testing.T) {
 
 	require.NoError(t, domains.Remove(t.Context(), project.ID, added.ID))
 	assert.Equal(t, http.StatusNotFound, do(t, hosted, http.MethodPost, flows, login).StatusCode, "a removed hostname serves nothing")
+}
+
+// The hostname is for the people who sign in. A project's secret that is sent
+// there is refused with the address the project's own answer names, where it
+// works.
+func TestHostedLoginSendsTheAPIsCallersToTheAPI(t *testing.T) {
+	t.Parallel()
+	hosted, domains := newHostedLogin(t)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
+	require.NoError(t, err)
+	hostname := newHostname()
+	verifyHostname(t, domains, project.ID, hostname)
+	read := func(handler http.Handler, host string) (int, map[string]any) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodGet, client.PathPrefix+"/projects/"+project.ID, nil)
+		r.Host = host
+		r.Header.Set("Authorization", "Bearer "+harness.ProjectSecret(t, project))
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		return w.Code, body
+	}
+
+	status, answer := read(hosted, strings.TrimPrefix(helpers.ConsoleOrigin, "https://"))
+	require.Equal(t, http.StatusOK, status, answer)
+	assert.Equal(t, "https://"+hostname, answer["issuer"])
+	assert.Equal(t, "https://"+hostname+"/login", answer["login_url"])
+
+	status, refusal := read(hosted, hostname)
+	require.Equal(t, http.StatusNotFound, status, refusal)
+	assert.Equal(t, "req.wrong_host", refusal["code"])
+	assert.Equal(t, map[string]any{"details": map[string]any{
+		"project_id": project.ID,
+		"api_url":    answer["api_url"],
+		"mcp_url":    answer["mcp_url"],
+	}}, refusal["details"])
 }
 
 // The page at / is for somebody who is signed in. A browser whose session has
@@ -216,11 +268,18 @@ func newHostedLogin(t *testing.T) (http.Handler, service.ProjectDomainService) {
 	t.Helper()
 	domains := service.NewProjectDomainService(harness.EnsureServiceDB(t), service.ProjectDomainConfig{TrustUnproven: true})
 	return hostedlogin.New(hostedlogin.Config{
-		Origins:        []string{helpers.ConsoleOrigin},
-		Serving:        domains.Serving,
-		SignedIn:       internalapi.SignedIn(harness.EnsureTokenService(t)),
-		PublishableKey: func(_ context.Context, _ string) (string, error) { return "key", nil },
-		Observe:        func(next http.Handler) http.Handler { return next },
+		Origins:   []string{helpers.ConsoleOrigin},
+		Addresses: helpers.Addresses(),
+		Serving:   domains.Serving,
+		SignedIn:  internalapi.SignedIn(harness.EnsureTokenService(t)),
+		PublishableKey: func(ctx context.Context, projectID string) (string, error) {
+			project, err := harness.EnsureProjectService(t).Get(ctx, projectID, service.ProjectQueryOptions{})
+			if err != nil {
+				return "", err
+			}
+			return harness.EnsureTokenService(t).GenerateJWE(ctx, project.PreviewToken())
+		},
+		Observe: func(next http.Handler) http.Handler { return next },
 	}, harness.EnsureTestServer(t).Config.Handler), domains
 }
 
@@ -231,10 +290,9 @@ func newHostname() string {
 // verifyHostname makes hostname a verified domain of the project.
 func verifyHostname(t *testing.T, domains service.ProjectDomainService, projectID, hostname string) *domain.ProjectDomain {
 	t.Helper()
-	added, err := domains.Add(t.Context(), projectID, hostname)
+	verified, err := domains.Add(t.Context(), projectID, hostname)
 	require.NoError(t, err)
-	verified, err := domains.Verify(t.Context(), projectID, added.ID)
-	require.NoError(t, err)
+	require.NotNil(t, verified.VerifiedAt)
 	return verified
 }
 

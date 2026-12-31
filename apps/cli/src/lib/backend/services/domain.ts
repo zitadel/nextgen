@@ -24,9 +24,12 @@ export type VerifyOutcome =
   | Readonly<{ outcome: "verified"; domain: CustomDomain }>
   | Readonly<{ outcome: "not-proven"; record: DnsRecord }>;
 
-/** The refusal of a domain that is not proven, which names the missing record. */
+/**
+ * The refusal of a domain that is not proven, which names the missing record:
+ * the server wraps its own `details` in the response's.
+ */
 const NotProvenBody = z.object({
-  details: VerifyProjectDomainResponse.shape.dns_records.element,
+  details: z.object({ details: VerifyProjectDomainResponse.shape.dns_records.element }),
 });
 
 /**
@@ -78,7 +81,7 @@ export class DomainService extends ApiService {
       if (error instanceof ConflictError && error.cause instanceof DomNotProvenError) {
         const missing = NotProvenBody.safeParse(error.cause.body);
         if (missing.success) {
-          return { outcome: "not-proven", record: missing.data.details };
+          return { outcome: "not-proven", record: missing.data.details.details };
         }
       }
       throw error;

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/netip"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -27,7 +28,15 @@ const (
 
 	maxHostnameLength = 253
 	maxLabelLength    = 63
+
+	// localSuffix ends the names that are always the machine that asks
+	// (RFC 6761 §6.3).
+	localSuffix = ".localhost"
 )
+
+// LoginPath is where the login page is on a project's domain, and on an app's
+// origin unless the app says otherwise.
+const LoginPath = "/login"
 
 // ProjectDomainStatus says how far a domain is.
 type ProjectDomainStatus string
@@ -62,6 +71,24 @@ func (d *ProjectDomain) Status() ProjectDomainStatus {
 		return ProjectDomainStatusPending
 	}
 	return ProjectDomainStatusVerified
+}
+
+// Local reports whether the hostname is a name of the local machine, which
+// DNS does not know: nobody can prove it, and nobody else gets there.
+func (d *ProjectDomain) Local() bool { return strings.HasSuffix(d.Hostname, localSuffix) }
+
+// Origin is where a browser finds the hostname: on https and its own port,
+// which is what a certificate vouches for. A local name has no certificate and
+// answers as the server does, on the scheme and port of its address.
+func (d *ProjectDomain) Origin(server *url.URL) string {
+	if !d.Local() || server == nil {
+		return "https://" + d.Hostname
+	}
+	origin := server.Scheme + "://" + d.Hostname
+	if port := server.Port(); port != "" {
+		origin += ":" + port
+	}
+	return origin
 }
 
 // VerificationRecordName is the DNS name of the TXT record that proves the
@@ -108,10 +135,10 @@ func NormalizeProjectDomain(raw string) (string, error) {
 }
 
 // NormalizeHostname lowercases a hostname, drops a trailing dot and holds it
-// to a name a certificate can be issued for: letters, digits and hyphens in
-// at least two labels. It takes no wildcard, address, port or URL, and no
-// name of the local machine. A name with other letters goes in as its ASCII
-// form (`xn--…`).
+// to a name a browser can open a page on by TLS or on the local machine:
+// letters, digits and hyphens in at least two labels, such as auth.example.com
+// or app.localhost. It takes no wildcard, address, port or URL. A name with
+// other letters goes in as its ASCII form (`xn--…`).
 func NormalizeHostname(raw string) (string, error) {
 	hostname := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
 	if len(hostname) > maxHostnameLength {
@@ -129,9 +156,8 @@ func NormalizeHostname(raw string) (string, error) {
 			return "", ErrProjectDomainInvalid()
 		}
 	}
-	top := labels[len(labels)-1]
 	// No top-level domain is a number, and `127.1` is an address to a browser.
-	if top == "localhost" || strings.Trim(top, "0123456789") == "" {
+	if strings.Trim(labels[len(labels)-1], "0123456789") == "" {
 		return "", ErrProjectDomainInvalid()
 	}
 	return hostname, nil

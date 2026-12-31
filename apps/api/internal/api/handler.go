@@ -55,6 +55,8 @@ type Handler struct {
 	// root is the deployment's root account (see WithRootAccount); the zero
 	// value is none.
 	root domain.RootAccount
+	// addresses are what the answers name of the server's (see WithAddresses).
+	addresses Addresses
 	// personalTeams is optional (see WithPersonalTeamEnsurer); nil skips the
 	// exchange-time ensure.
 	personalTeams service.PersonalTeamEnsurer

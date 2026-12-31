@@ -1,4 +1,5 @@
 import { type DnsRecord, DomainService } from "@/lib/backend";
+import { servedAt } from "@/cli/commands/domain/shared";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankArg } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
@@ -20,7 +21,8 @@ function line(record: DnsRecord): string {
  * `zitadel domain add <hostname>` — add a custom domain to the project.
  *
  * It answers the DNS record to create. The domain stays pending until
- * `zitadel domain verify` finds that record.
+ * `zitadel domain verify` finds that record. A domain with nothing to prove,
+ * such as app.localhost on a local server, is verified at once.
  */
 export default class DomainAdd extends Telemetered(ChangeCommand) {
   static override description = "Add a custom domain and show the DNS record that proves it.";
@@ -60,11 +62,11 @@ export default class DomainAdd extends Telemetered(ChangeCommand) {
     const domain = await (await this.service(DomainService)).add(args.hostname);
     const hostname = escapeControlCharacters(domain.hostname);
     if (domain.status === "verified") {
-      const title = `${hostname} is already verified`;
+      const title = `${hostname} is verified`;
       return {
         status: "ok",
         data: { title, ...domain },
-        summary: { title, sections: [] },
+        summary: { title, ...servedAt(domain) },
       };
     }
     const title = `Added ${hostname}`;

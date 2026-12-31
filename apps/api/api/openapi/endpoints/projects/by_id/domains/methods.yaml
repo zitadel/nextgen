@@ -60,12 +60,17 @@ post:
     from the answer. A pending domain reserves nothing: another project may add
     the same hostname, and the first to prove it has it.
 
+    Where there is nothing to prove, the answer is `verified` already: for a
+    name under `.localhost`, which only a server on your own machine takes, and
+    on a server whose operator asks for no proof. If another project has the
+    hostname, the request is then refused with `dom.taken`.
+
     Adding a hostname the project already has answers `201` with the stored
     domain and the same DNS record. A project may have up to 10 domains; one more is
     refused with `dom.limit_reached`. A new domain records a `domain.added`
     event.
   x-zitadel-agent-note: |
-    The domain does nothing until its DNS record exists: show the person
+    A pending domain does nothing until its DNS record exists: show the person
     `dns_records`, wait until they created it, then call verifyProjectDomain.
   tags:
     - Projects

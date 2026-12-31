@@ -7,10 +7,10 @@ post:
     Looks up the DNS record of a custom domain and marks the domain verified if it is there.
 
     The record is the `TXT` one in the domain's `dns_records`. When DNS does
-    not hold it, the request is refused with `dom.not_proven`, and `details`
-    names the record that was looked for. A new record can take a few minutes
-    to be visible, so try again then. When DNS does not answer at all, the
-    request answers `503`.
+    not hold it, the request is refused with `dom.not_proven`, and
+    `details.details` names the record that was looked for: its `type`, `name`
+    and `value`. A new record can take a few minutes to be visible, so try
+    again then. When DNS does not answer at all, the request answers `503`.
 
     A verified hostname belongs to one project. If another project verified
     it before, the request is refused with `dom.taken`. A domain that becomes

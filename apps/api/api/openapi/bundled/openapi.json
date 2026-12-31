@@ -5899,8 +5899,8 @@
         "x-zitadel-cli": "domain add",
         "x-zitadel-availability": "project",
         "summary": "Add a custom domain",
-        "description": "Adds a custom domain to the project, `pending` until its DNS record is found.\n\nThe answer names the `TXT` record to create at the hostname's DNS provider.\nCreate it, then call `verifyProjectDomain`\n(`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id`\nfrom the answer. A pending domain reserves nothing: another project may add\nthe same hostname, and the first to prove it has it.\n\nAdding a hostname the project already has answers `201` with the stored\ndomain and the same DNS record. A project may have up to 10 domains; one more is\nrefused with `dom.limit_reached`. A new domain records a `domain.added`\nevent.\n",
-        "x-zitadel-agent-note": "The domain does nothing until its DNS record exists: show the person\n`dns_records`, wait until they created it, then call verifyProjectDomain.\n",
+        "description": "Adds a custom domain to the project, `pending` until its DNS record is found.\n\nThe answer names the `TXT` record to create at the hostname's DNS provider.\nCreate it, then call `verifyProjectDomain`\n(`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id`\nfrom the answer. A pending domain reserves nothing: another project may add\nthe same hostname, and the first to prove it has it.\n\nWhere there is nothing to prove, the answer is `verified` already: for a\nname under `.localhost`, which only a server on your own machine takes, and\non a server whose operator asks for no proof. If another project has the\nhostname, the request is then refused with `dom.taken`.\n\nAdding a hostname the project already has answers `201` with the stored\ndomain and the same DNS record. A project may have up to 10 domains; one more is\nrefused with `dom.limit_reached`. A new domain records a `domain.added`\nevent.\n",
+        "x-zitadel-agent-note": "A pending domain does nothing until its DNS record exists: show the person\n`dns_records`, wait until they created it, then call verifyProjectDomain.\n",
         "tags": [
           "Projects"
         ],
@@ -6123,7 +6123,7 @@
         "x-zitadel-cli": "domain verify",
         "x-zitadel-availability": "project",
         "summary": "Verify a custom domain",
-        "description": "Looks up the DNS record of a custom domain and marks the domain verified if it is there.\n\nThe record is the `TXT` one in the domain's `dns_records`. When DNS does\nnot hold it, the request is refused with `dom.not_proven`, and `details`\nnames the record that was looked for. A new record can take a few minutes\nto be visible, so try again then. When DNS does not answer at all, the\nrequest answers `503`.\n\nA verified hostname belongs to one project. If another project verified\nit before, the request is refused with `dom.taken`. A domain that becomes\nverified records a `domain.verified` event; verifying it again changes\nnothing and answers it as it is.\n",
+        "description": "Looks up the DNS record of a custom domain and marks the domain verified if it is there.\n\nThe record is the `TXT` one in the domain's `dns_records`. When DNS does\nnot hold it, the request is refused with `dom.not_proven`, and\n`details.details` names the record that was looked for: its `type`, `name`\nand `value`. A new record can take a few minutes to be visible, so try\nagain then. When DNS does not answer at all, the request answers `503`.\n\nA verified hostname belongs to one project. If another project verified\nit before, the request is refused with `dom.taken`. A domain that becomes\nverified records a `domain.verified` event; verifying it again changes\nnothing and answers it as it is.\n",
         "tags": [
           "Projects"
         ],
@@ -35844,61 +35844,121 @@
           }
         }
       },
-      "create-project-response": {
+      "project-addresses": {
+        "description": "Where the project is reached. Read an address from here instead of building\none: which hostnames a server answers on is its operator's choice.\n",
         "type": "object",
         "required": [
-          "id",
-          "name",
-          "project_secret",
-          "preview_secret",
-          "origins",
-          "created_at"
+          "api_url",
+          "mcp_url",
+          "issuer",
+          "login_url"
         ],
         "properties": {
-          "id": {
+          "api_url": {
             "type": "string",
-            "description": "The unique identifier of the project."
+            "description": "The base URL of the API: the path of every operation follows it. Every\ncall that carries a project secret or a person's token goes there,\nwhatever domains the project has.\n",
+            "example": "https://zitadel.example.com/api/v1"
           },
-          "name": {
-            "type": "string",
-            "description": "The name of the project."
-          },
-          "project_secret": {
-            "type": "string",
-            "description": "The secret that authenticates requests that change the project. Only\nthis response returns it.\n"
-          },
-          "preview_secret": {
-            "type": "string",
-            "description": "The secret that authenticates previewing and testing the project. Only\nthis response returns it.\n"
-          },
-          "origins": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/project-origin"
-            },
-            "description": "The project's origins. An empty list admits no origin except a loopback\norigin, which is admitted without a pattern.\n"
-          },
-          "link_target": {
-            "description": "The URL of the login page that a link opens when the server creates\nthe link outside a browser request. Null when the request sent no\n`link_target`.\n",
+          "mcp_url": {
+            "description": "The URL of the MCP endpoint that reaches the project. Null when the\nserver has no MCP endpoint.\n",
             "oneOf": [
               {
-                "$ref": "#/components/schemas/link-target"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "example": "https://zitadel.example.com/mcp"
           },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The time when the project was created."
+          "issuer": {
+            "description": "The project's OAuth issuer on its own domain: the `iss` of the tokens\nissued there, from which an OAuth client finds the endpoints. It answers\nonce the project's OAuth settings enable it. Null until the project has a\nverified domain, and on a server that serves no logins or no OAuth on\nthem.\n\nAn app that serves the login itself is an issuer at its own address,\nwhich is not named here.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "example": "https://auth.example.com"
           },
-          "team_id": {
-            "$ref": "#/components/schemas/team-id",
-            "description": "The team that owns the project: the personal team of the person whose\ntoken created it. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
+          "login_url": {
+            "description": "The project's login page on its own domain. Null until the project has a\nverified domain, and on a server that serves no logins on them. With\nseveral verified domains it is on the one verified first, and so is\n`issuer`.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "example": "https://auth.example.com/login"
           }
         }
+      },
+      "create-project-response": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "project_secret",
+              "preview_secret",
+              "origins",
+              "created_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The unique identifier of the project."
+              },
+              "name": {
+                "type": "string",
+                "description": "The name of the project."
+              },
+              "project_secret": {
+                "type": "string",
+                "description": "The secret that authenticates requests that change the project. Only\nthis response returns it.\n"
+              },
+              "preview_secret": {
+                "type": "string",
+                "description": "The secret that authenticates previewing and testing the project. Only\nthis response returns it.\n"
+              },
+              "origins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/project-origin"
+                },
+                "description": "The project's origins. An empty list admits no origin except a loopback\norigin, which is admitted without a pattern.\n"
+              },
+              "link_target": {
+                "description": "The URL of the login page that a link opens when the server creates\nthe link outside a browser request. Null when the request sent no\n`link_target`.\n",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/link-target"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "The time when the project was created."
+              },
+              "team_id": {
+                "$ref": "#/components/schemas/team-id",
+                "description": "The team that owns the project: the personal team of the person whose\ntoken created it. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/project-addresses"
+          }
+        ]
       },
       "sch-invalid_request": {
         "description": "Invalid request\n\nError code: sch.invalid_request\n",
@@ -36153,10 +36213,13 @@
         ]
       },
       "project-detail-response": {
-        "description": "The current state of one project. It adds the owning team to the fields\nevery project listing carries.\n",
+        "description": "The current state of one project. It adds the owning team and the project's\naddresses to the fields every project listing carries.\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/project-response"
+          },
+          {
+            "$ref": "#/components/schemas/project-addresses"
           },
           {
             "type": "object",
@@ -36838,6 +36901,8 @@
           "hostname",
           "status",
           "dns_records",
+          "login_url",
+          "issuer",
           "created_at"
         ],
         "properties": {
@@ -36852,7 +36917,7 @@
           "status": {
             "title": "ProjectDomainStatus",
             "type": "string",
-            "description": "`pending` until `verifyProjectDomain`\n(`POST /projects/{project_id}/domains/{domain_id}/verify`) finds the DNS\nrecord, `verified` from then on.\n",
+            "description": "`pending` until `verifyProjectDomain`\n(`POST /projects/{project_id}/domains/{domain_id}/verify`) finds the DNS\nrecord, `verified` from then on, and from the start where there is\nnothing to prove.\n",
             "enum": [
               "pending",
               "verified"
@@ -36860,10 +36925,34 @@
           },
           "dns_records": {
             "type": "array",
-            "description": "The records to create at the hostname's DNS provider. The `TXT` record\nproves that the hostname is yours.\n",
+            "description": "The records to create at the hostname's DNS provider. The `TXT` record\nproves that the hostname is yours. Empty for a name under `.localhost`,\nwhich DNS does not know.\n",
             "items": {
               "$ref": "#/components/schemas/domain-dns-record"
             }
+          },
+          "login_url": {
+            "description": "The project's login page on this domain. Null while the domain is\npending, and on a server that serves no logins on custom domains.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "example": "https://auth.example.com/login"
+          },
+          "issuer": {
+            "description": "The project's OAuth issuer on this domain, which answers once the\nproject's OAuth settings enable it. Null while the domain is pending, and\non a server that serves no logins or no OAuth on custom domains.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "example": "https://auth.example.com"
           },
           "created_at": {
             "type": "string",
@@ -36964,7 +37053,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 253,
-            "description": "A hostname of at least two labels, such as `auth.example.com`, with no\nscheme, port, path or wildcard. Write a name with other letters in its\n`xn--` form.\n",
+            "description": "A hostname of at least two labels, such as `auth.example.com`, with no\nscheme, port, path or wildcard. Write a name with other letters in its\n`xn--` form. A server on your own machine also takes a name under\n`.localhost`, such as `app.localhost`.\n",
             "example": "auth.example.com"
           }
         }
@@ -37029,26 +37118,6 @@
           }
         ]
       },
-      "dom-not_proven": {
-        "description": "Domain: the TXT record was not found; a new record can take a few minutes to be visible\n\nError code: dom.not_proven\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dom.not_proven"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "dom-taken": {
         "description": "Domain: another project has verified this hostname; remove it there first\n\nError code: dom.taken\n",
         "allOf": [
@@ -37061,6 +37130,26 @@
               "code": {
                 "type": "string",
                 "const": "dom.taken"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dom-not_proven": {
+        "description": "Domain: the TXT record was not found; a new record can take a few minutes to be visible\n\nError code: dom.not_proven\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dom.not_proven"
               }
             },
             "required": [
@@ -48750,18 +48839,18 @@
           "message": "domain: the project has as many domains as it may have; remove one first"
         }
       },
-      "dom-not_proven": {
-        "summary": "dom.not_proven",
-        "value": {
-          "code": "dom.not_proven",
-          "message": "domain: the TXT record was not found; a new record can take a few minutes to be visible"
-        }
-      },
       "dom-taken": {
         "summary": "dom.taken",
         "value": {
           "code": "dom.taken",
           "message": "domain: another project has verified this hostname; remove it there first"
+        }
+      },
+      "dom-not_proven": {
+        "summary": "dom.not_proven",
+        "value": {
+          "code": "dom.not_proven",
+          "message": "domain: the TXT record was not found; a new record can take a few minutes to be visible"
         }
       },
       "dep-permission_denied": {
@@ -57798,18 +57887,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/dom-limit_reached"
+                },
+                {
+                  "$ref": "#/components/schemas/dom-taken"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "dom.limit_reached": "#/components/schemas/dom-limit_reached"
+                  "dom.limit_reached": "#/components/schemas/dom-limit_reached",
+                  "dom.taken": "#/components/schemas/dom-taken"
                 }
               }
             },
             "examples": {
               "dom.limit_reached": {
                 "$ref": "#/components/examples/dom-limit_reached"
+              },
+              "dom.taken": {
+                "$ref": "#/components/examples/dom-taken"
               }
             }
           }

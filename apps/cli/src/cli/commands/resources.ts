@@ -781,7 +781,7 @@ const PROJECT_RESOURCES = {
     idField: "id",
     columns: ["id", "hostname", "status", "created_at"],
     heading: "hostname",
-    detail: ["id", "status", "created_at", "verified_at"],
+    detail: ["id", "status", "login_url", "issuer", "created_at", "verified_at"],
     list: list({
       item: ListProjectDomainsResponse.shape.domains.element,
       call: ({ client, projectId }: Platform, params: Query<"listProjectDomains">) => {
@@ -796,7 +796,7 @@ const PROJECT_RESOURCES = {
       },
       response: GetProjectDomainResponse,
       sections: async (domain, tabulate) => {
-        return [await dnsRecords(domain, tabulate)];
+        return domain.dns_records.length === 0 ? [] : [await dnsRecords(domain, tabulate)];
       },
     }),
     delete: {
@@ -1351,7 +1351,18 @@ const YOUR_PROJECTS = {
     idField: "id",
     columns: ["id", "name", "created_at"],
     heading: "name",
-    detail: ["id", "origins", "passkey_domain", "link_target", "created_at", "updated_at"],
+    detail: [
+      "id",
+      "origins",
+      "api_url",
+      "mcp_url",
+      "login_url",
+      "issuer",
+      "passkey_domain",
+      "link_target",
+      "created_at",
+      "updated_at",
+    ],
     list: list({
       item: ListMyProjectsResponse.shape.projects.element,
       sorts: ["created_at"],

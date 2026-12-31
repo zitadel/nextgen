@@ -182,7 +182,7 @@ func TestProjectDetailResponseCarriesProjectResponse(t *testing.T) {
 	}
 	base := reflect.ValueOf(*projectResponse(project))
 	project.OwningTeamID = "team_owner"
-	detail := reflect.ValueOf(*projectDetailResponse(project))
+	detail := reflect.ValueOf(*projectDetailResponse(project, Addresses{}, nil))
 	for i := range base.NumField() {
 		name := base.Type().Field(i).Name
 		require.False(t, base.Field(i).IsZero(), "the fixture must set %s so the comparison covers it", name)
@@ -192,5 +192,5 @@ func TestProjectDetailResponseCarriesProjectResponse(t *testing.T) {
 	}
 	assert.Equal(t, api.NewNilTeamID("team_owner"), detail.FieldByName("OwningTeamID").Interface())
 	project.OwningTeamID = ""
-	assert.True(t, projectDetailResponse(project).OwningTeamID.IsNull(), "no owning team is null")
+	assert.True(t, projectDetailResponse(project, Addresses{}, nil).OwningTeamID.IsNull(), "no owning team is null")
 }

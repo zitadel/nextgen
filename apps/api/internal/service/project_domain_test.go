@@ -89,6 +89,49 @@ func TestProjectDomainService_Add(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrProjectDomainLimit())
 	})
 
+	t.Run("a hostname with nothing to prove is verified at once", func(t *testing.T) {
+		t.Parallel()
+		asked := txtResolver(func(name string) ([]string, error) { return nil, errors.New("asked for " + name) })
+		for hostname, cfg := range map[string]service.ProjectDomainConfig{
+			"app.localhost":    {Local: true, Resolver: asked},
+			"auth.example.com": {TrustUnproven: true, Resolver: asked},
+		} {
+			var events []*domain.Event
+			svc := newProjectDomainService(t, cfg, &events, func(s *servicemocks.MockAllStatements) {
+				holding()(s)
+				s.EXPECT().CreateProjectDomain(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, d *domain.ProjectDomain) error {
+					d.ID = "dom_1"
+					return nil
+				})
+				s.EXPECT().VerifyProjectDomain(gomock.Any(), "proj_1", "dom_1", gomock.Any()).
+					Return(&domain.ProjectDomain{ProjectID: "proj_1", ID: "dom_1", Hostname: hostname, VerifiedAt: new(time.Now())}, true, nil)
+			})
+			got, err := svc.Add(t.Context(), "proj_1", hostname)
+			require.NoError(t, err, hostname)
+			assert.Equal(t, domain.ProjectDomainStatusVerified, got.Status(), hostname)
+			assert.Equal(t, []domain.EventType{domain.EventTypeDomainAdded, domain.EventTypeDomainVerified}, eventTypes(events), hostname)
+		}
+	})
+
+	t.Run("a name of the local machine that another project has", func(t *testing.T) {
+		t.Parallel()
+		svc := newProjectDomainService(t, service.ProjectDomainConfig{Local: true}, new([]*domain.Event), func(s *servicemocks.MockAllStatements) {
+			holding()(s)
+			s.EXPECT().CreateProjectDomain(gomock.Any(), gomock.Any()).Return(nil)
+			s.EXPECT().VerifyProjectDomain(gomock.Any(), "proj_1", gomock.Any(), gomock.Any()).
+				Return(nil, false, database.NewUniqueError("project_domains", "hostname", nil))
+		})
+		_, err := svc.Add(t.Context(), "proj_1", "app.localhost")
+		require.ErrorIs(t, err, domain.ErrProjectDomainTaken())
+	})
+
+	t.Run("a name of the local machine on a server elsewhere", func(t *testing.T) {
+		t.Parallel()
+		svc := newProjectDomainService(t, service.ProjectDomainConfig{TrustUnproven: true}, new([]*domain.Event), func(*servicemocks.MockAllStatements) {})
+		_, err := svc.Add(t.Context(), "proj_1", "app.localhost")
+		require.ErrorIs(t, err, domain.ErrProjectDomainInvalid())
+	})
+
 	t.Run("the deployment's own hosts are refused", func(t *testing.T) {
 		t.Parallel()
 		cfg := service.ProjectDomainConfig{ReservedOrigins: []string{"https://id.example.com:8443"}}
@@ -212,6 +255,31 @@ func TestProjectDomainService_Remove(t *testing.T) {
 	require.NoError(t, svc.Remove(t.Context(), "proj_1", "dom_1"))
 	require.NoError(t, svc.Remove(t.Context(), "proj_1", "dom_gone"))
 	assert.Equal(t, []domain.EventType{domain.EventTypeDomainRemoved}, eventTypes(events))
+}
+
+// A further domain moves no address that an app already has.
+func TestProjectDomainService_Main(t *testing.T) {
+	t.Parallel()
+	at := func(minute int) *time.Time { return new(time.Date(2026, 12, 31, 0, minute, 0, 0, time.UTC)) }
+	pending := &domain.ProjectDomain{Hostname: "new.example.com"}
+	second := &domain.ProjectDomain{Hostname: "second.example.com", VerifiedAt: at(2)}
+	first := &domain.ProjectDomain{Hostname: "first.example.com", VerifiedAt: at(1)}
+	for _, tt := range []struct {
+		held []*domain.ProjectDomain
+		want *domain.ProjectDomain
+	}{
+		{},
+		{held: []*domain.ProjectDomain{pending}},
+		{held: []*domain.ProjectDomain{pending, second, first}, want: first},
+	} {
+		svc := newProjectDomainService(t, service.ProjectDomainConfig{}, new([]*domain.Event), func(s *servicemocks.MockAllStatements) {
+			s.EXPECT().ListProjectDomains(gomock.Any(), gomock.Any()).
+				Return(&database.ListResult[*domain.ProjectDomain]{Items: tt.held}, nil)
+		})
+		got, err := svc.Main(t.Context(), "proj_1")
+		require.NoError(t, err)
+		assert.Same(t, tt.want, got)
+	}
 }
 
 func TestProjectDomainService_Serving(t *testing.T) {

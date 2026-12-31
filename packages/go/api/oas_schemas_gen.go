@@ -563,6 +563,7 @@ type AddProjectDomainConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type            AddProjectDomainConflictType
 	DomLimitReached DomLimitReached
+	DomTaken        DomTaken
 }
 
 // AddProjectDomainConflictType is oneOf type of AddProjectDomainConflict.
@@ -571,11 +572,17 @@ type AddProjectDomainConflictType string
 // Possible values for AddProjectDomainConflictType.
 const (
 	DomLimitReachedAddProjectDomainConflict AddProjectDomainConflictType = "dom.limit_reached"
+	DomTakenAddProjectDomainConflict        AddProjectDomainConflictType = "dom.taken"
 )
 
 // IsDomLimitReached reports whether AddProjectDomainConflict is DomLimitReached.
 func (s AddProjectDomainConflict) IsDomLimitReached() bool {
 	return s.Type == DomLimitReachedAddProjectDomainConflict
+}
+
+// IsDomTaken reports whether AddProjectDomainConflict is DomTaken.
+func (s AddProjectDomainConflict) IsDomTaken() bool {
+	return s.Type == DomTakenAddProjectDomainConflict
 }
 
 // SetDomLimitReached sets AddProjectDomainConflict to DomLimitReached.
@@ -596,6 +603,27 @@ func (s AddProjectDomainConflict) GetDomLimitReached() (v DomLimitReached, ok bo
 func NewDomLimitReachedAddProjectDomainConflict(v DomLimitReached) AddProjectDomainConflict {
 	var s AddProjectDomainConflict
 	s.SetDomLimitReached(v)
+	return s
+}
+
+// SetDomTaken sets AddProjectDomainConflict to DomTaken.
+func (s *AddProjectDomainConflict) SetDomTaken(v DomTaken) {
+	s.Type = DomTakenAddProjectDomainConflict
+	s.DomTaken = v
+}
+
+// GetDomTaken returns DomTaken and true boolean if AddProjectDomainConflict is DomTaken.
+func (s AddProjectDomainConflict) GetDomTaken() (v DomTaken, ok bool) {
+	if !s.IsDomTaken() {
+		return v, false
+	}
+	return s.DomTaken, true
+}
+
+// NewDomTakenAddProjectDomainConflict returns new AddProjectDomainConflict from DomTaken.
+func NewDomTakenAddProjectDomainConflict(v DomTaken) AddProjectDomainConflict {
+	var s AddProjectDomainConflict
+	s.SetDomTaken(v)
 	return s
 }
 
@@ -803,7 +831,8 @@ func (*AddProjectDomainNotFound) addProjectDomainRes() {}
 // Ref: #
 type AddProjectDomainRequest struct {
 	// A hostname of at least two labels, such as `auth.example.com`, with no scheme, port, path or
-	// wildcard. Write a name with other letters in its `xn--` form.
+	// wildcard. Write a name with other letters in its `xn--` form. A server on your own machine also
+	// takes a name under `.localhost`, such as `app.localhost`.
 	Hostname string `json:"hostname"`
 }
 
@@ -32694,6 +32723,7 @@ func (s *CreateProjectRequest) SetSeedDefaults(val OptBool) {
 	s.SeedDefaults = val
 }
 
+// Merged schema.
 // Ref: #
 type CreateProjectResponse struct {
 	// The unique identifier of the project.
@@ -32715,6 +32745,21 @@ type CreateProjectResponse struct {
 	// The team that owns the project: the personal team of the person whose token created it. Absent when
 	// the request carried no credential, since such a project has no owning team until it is claimed.
 	TeamID OptTeamID `json:"team_id"`
+	// The base URL of the API: the path of every operation follows it. Every call that carries a project
+	// secret or a person's token goes there, whatever domains the project has.
+	APIURL string `json:"api_url"`
+	// The URL of the MCP endpoint that reaches the project. Null when the server has no MCP endpoint.
+	McpURL NilString `json:"mcp_url"`
+	// The project's OAuth issuer on its own domain: the `iss` of the tokens issued there, from which an
+	// OAuth client finds the endpoints. It answers once the project's OAuth settings enable it. Null until
+	// the project has a verified domain, and on a server that serves no logins or no OAuth on them.
+	//
+	// An app that serves the login itself is an issuer at its own address, which is not named here.
+	Issuer NilString `json:"issuer"`
+	// The project's login page on its own domain. Null until the project has a verified domain, and on a
+	// server that serves no logins on them. With several verified domains it is on the one verified first,
+	// and so is `issuer`.
+	LoginURL NilString `json:"login_url"`
 }
 
 // GetID returns the value of ID.
@@ -32757,6 +32802,26 @@ func (s *CreateProjectResponse) GetTeamID() OptTeamID {
 	return s.TeamID
 }
 
+// GetAPIURL returns the value of APIURL.
+func (s *CreateProjectResponse) GetAPIURL() string {
+	return s.APIURL
+}
+
+// GetMcpURL returns the value of McpURL.
+func (s *CreateProjectResponse) GetMcpURL() NilString {
+	return s.McpURL
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *CreateProjectResponse) GetIssuer() NilString {
+	return s.Issuer
+}
+
+// GetLoginURL returns the value of LoginURL.
+func (s *CreateProjectResponse) GetLoginURL() NilString {
+	return s.LoginURL
+}
+
 // SetID sets the value of ID.
 func (s *CreateProjectResponse) SetID(val string) {
 	s.ID = val
@@ -32795,6 +32860,26 @@ func (s *CreateProjectResponse) SetCreatedAt(val time.Time) {
 // SetTeamID sets the value of TeamID.
 func (s *CreateProjectResponse) SetTeamID(val OptTeamID) {
 	s.TeamID = val
+}
+
+// SetAPIURL sets the value of APIURL.
+func (s *CreateProjectResponse) SetAPIURL(val string) {
+	s.APIURL = val
+}
+
+// SetMcpURL sets the value of McpURL.
+func (s *CreateProjectResponse) SetMcpURL(val NilString) {
+	s.McpURL = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *CreateProjectResponse) SetIssuer(val NilString) {
+	s.Issuer = val
+}
+
+// SetLoginURL sets the value of LoginURL.
+func (s *CreateProjectResponse) SetLoginURL(val NilString) {
+	s.LoginURL = val
 }
 
 func (*CreateProjectResponse) createProjectRes() {}
@@ -73347,6 +73432,51 @@ func (o NilDeployment) Or(d Deployment) Deployment {
 	return d
 }
 
+// NewNilString returns new NilString with value set to v.
+func NewNilString(v string) NilString {
+	return NilString{
+		Value: v,
+	}
+}
+
+// NilString is nullable string.
+type NilString struct {
+	Value string
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilString) SetTo(v string) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilString) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilString) SetToNull() {
+	o.Null = true
+	var v string
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilString) Get() (v string, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilTeamID returns new NilTeamID with value set to v.
 func NewNilTeamID(v TeamID) NilTeamID {
 	return NilTeamID{
@@ -109284,6 +109414,21 @@ type ProjectDetailResponse struct {
 	//
 	// The platform project has no link target.
 	LinkTarget OptNilLinkTarget `json:"link_target"`
+	// The base URL of the API: the path of every operation follows it. Every call that carries a project
+	// secret or a person's token goes there, whatever domains the project has.
+	APIURL string `json:"api_url"`
+	// The URL of the MCP endpoint that reaches the project. Null when the server has no MCP endpoint.
+	McpURL NilString `json:"mcp_url"`
+	// The project's OAuth issuer on its own domain: the `iss` of the tokens issued there, from which an
+	// OAuth client finds the endpoints. It answers once the project's OAuth settings enable it. Null until
+	// the project has a verified domain, and on a server that serves no logins or no OAuth on them.
+	//
+	// An app that serves the login itself is an issuer at its own address, which is not named here.
+	Issuer NilString `json:"issuer"`
+	// The project's login page on its own domain. Null until the project has a verified domain, and on a
+	// server that serves no logins on them. With several verified domains it is on the one verified first,
+	// and so is `issuer`.
+	LoginURL NilString `json:"login_url"`
 	// The team that owns the project, which is how its members administer it. Null when no team owns the
 	// project, for example before it is claimed.
 	//
@@ -109333,6 +109478,26 @@ func (s *ProjectDetailResponse) GetLinkTarget() OptNilLinkTarget {
 	return s.LinkTarget
 }
 
+// GetAPIURL returns the value of APIURL.
+func (s *ProjectDetailResponse) GetAPIURL() string {
+	return s.APIURL
+}
+
+// GetMcpURL returns the value of McpURL.
+func (s *ProjectDetailResponse) GetMcpURL() NilString {
+	return s.McpURL
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *ProjectDetailResponse) GetIssuer() NilString {
+	return s.Issuer
+}
+
+// GetLoginURL returns the value of LoginURL.
+func (s *ProjectDetailResponse) GetLoginURL() NilString {
+	return s.LoginURL
+}
+
 // GetOwningTeamID returns the value of OwningTeamID.
 func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
 	return s.OwningTeamID
@@ -109378,6 +109543,26 @@ func (s *ProjectDetailResponse) SetLinkTarget(val OptNilLinkTarget) {
 	s.LinkTarget = val
 }
 
+// SetAPIURL sets the value of APIURL.
+func (s *ProjectDetailResponse) SetAPIURL(val string) {
+	s.APIURL = val
+}
+
+// SetMcpURL sets the value of McpURL.
+func (s *ProjectDetailResponse) SetMcpURL(val NilString) {
+	s.McpURL = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *ProjectDetailResponse) SetIssuer(val NilString) {
+	s.Issuer = val
+}
+
+// SetLoginURL sets the value of LoginURL.
+func (s *ProjectDetailResponse) SetLoginURL(val NilString) {
+	s.LoginURL = val
+}
+
 // SetOwningTeamID sets the value of OwningTeamID.
 func (s *ProjectDetailResponse) SetOwningTeamID(val NilTeamID) {
 	s.OwningTeamID = val
@@ -109396,11 +109581,18 @@ type ProjectDomain struct {
 	// The hostname, in lower case and without a port.
 	Hostname string `json:"hostname"`
 	// `pending` until `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`)
-	// finds the DNS record, `verified` from then on.
+	// finds the DNS record, `verified` from then on, and from the start where there is nothing to prove.
 	Status ProjectDomainStatus `json:"status"`
 	// The records to create at the hostname's DNS provider. The `TXT` record proves that the hostname is
-	// yours.
+	// yours. Empty for a name under `.localhost`, which DNS does not know.
 	DNSRecords []DomainDNSRecord `json:"dns_records"`
+	// The project's login page on this domain. Null while the domain is pending, and on a server that
+	// serves no logins on custom domains.
+	LoginURL NilString `json:"login_url"`
+	// The project's OAuth issuer on this domain, which answers once the project's OAuth settings enable
+	// it. Null while the domain is pending, and on a server that serves no logins or no OAuth on custom
+	// domains.
+	Issuer NilString `json:"issuer"`
 	// When the domain was added.
 	CreatedAt time.Time `json:"created_at"`
 	// When the domain was verified. Absent while it is pending.
@@ -109425,6 +109617,16 @@ func (s *ProjectDomain) GetStatus() ProjectDomainStatus {
 // GetDNSRecords returns the value of DNSRecords.
 func (s *ProjectDomain) GetDNSRecords() []DomainDNSRecord {
 	return s.DNSRecords
+}
+
+// GetLoginURL returns the value of LoginURL.
+func (s *ProjectDomain) GetLoginURL() NilString {
+	return s.LoginURL
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *ProjectDomain) GetIssuer() NilString {
+	return s.Issuer
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -109457,6 +109659,16 @@ func (s *ProjectDomain) SetDNSRecords(val []DomainDNSRecord) {
 	s.DNSRecords = val
 }
 
+// SetLoginURL sets the value of LoginURL.
+func (s *ProjectDomain) SetLoginURL(val NilString) {
+	s.LoginURL = val
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *ProjectDomain) SetIssuer(val NilString) {
+	s.Issuer = val
+}
+
 // SetCreatedAt sets the value of CreatedAt.
 func (s *ProjectDomain) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
@@ -109472,7 +109684,7 @@ func (*ProjectDomain) getProjectDomainRes()    {}
 func (*ProjectDomain) verifyProjectDomainRes() {}
 
 // `pending` until `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`)
-// finds the DNS record, `verified` from then on.
+// finds the DNS record, `verified` from then on, and from the start where there is nothing to prove.
 type ProjectDomainStatus string
 
 const (

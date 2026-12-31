@@ -4346,9 +4346,34 @@ describe("api-mock custom domains", () => {
     expect(missing.status).toBe(409);
     expect(await missing.json()).toMatchObject({
       code: "dom.not_proven",
-      details: domain.dns_records[0],
+      details: { details: domain.dns_records[0] },
     });
     expect(await found.json()).toMatchObject({ id: domain.id, status: "verified" });
+  });
+
+  test("names the project's addresses, with the login on the domain it proved first", async () => {
+    const projectId = await newProject("domains-addresses");
+    const addresses = async () => {
+      const project = await (await fetch(`${API}/projects/${projectId}`)).json();
+      const { api_url, mcp_url, login_url, issuer } = project as Record<string, unknown>;
+      return { api_url, mcp_url, login_url, issuer };
+    };
+    const api = { api_url: API, mcp_url: `${API}/mcp` };
+    await added(projectId, "pending.addresses.example");
+    const before = await addresses();
+
+    for (const hostname of ["first.addresses.example", "second.addresses.example"]) {
+      const domain = await added(projectId, hostname);
+      publishDomainRecord(domain.id);
+      await verify(projectId, domain.id);
+    }
+
+    expect(before).toEqual({ ...api, login_url: null, issuer: null });
+    expect(await addresses()).toEqual({
+      ...api,
+      login_url: "https://first.addresses.example/login",
+      issuer: "https://first.addresses.example",
+    });
   });
 
   test("a hostname belongs to the first project that proves it, until it removes it", async () => {

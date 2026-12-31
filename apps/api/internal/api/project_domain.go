@@ -42,7 +42,7 @@ func (h *Handler) ListProjectDomains(ctx context.Context, params api.ListProject
 	}
 	resp := &api.ListProjectDomainsResponse{Domains: make([]api.ProjectDomain, 0, len(listed.Domains))}
 	for _, projectDomain := range listed.Domains {
-		resp.Domains = append(resp.Domains, *projectDomainToAPI(projectDomain))
+		resp.Domains = append(resp.Domains, *h.projectDomainToAPI(projectDomain))
 	}
 	if listed.NextPageToken != "" {
 		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(listed.NextPageToken))
@@ -60,7 +60,7 @@ func (h *Handler) AddProjectDomain(ctx context.Context, req *api.AddProjectDomai
 	if err != nil {
 		return nil, err
 	}
-	return projectDomainToAPI(added), nil
+	return h.projectDomainToAPI(added), nil
 }
 
 // GetProjectDomain reads one of a project's domains.
@@ -73,7 +73,7 @@ func (h *Handler) GetProjectDomain(ctx context.Context, params api.GetProjectDom
 	if err != nil {
 		return nil, err
 	}
-	return projectDomainToAPI(projectDomain), nil
+	return h.projectDomainToAPI(projectDomain), nil
 }
 
 // VerifyProjectDomain asks DNS for the domain's record.
@@ -86,7 +86,7 @@ func (h *Handler) VerifyProjectDomain(ctx context.Context, params api.VerifyProj
 	if err != nil {
 		return nil, err
 	}
-	return projectDomainToAPI(verified), nil
+	return h.projectDomainToAPI(verified), nil
 }
 
 // RemoveProjectDomain deletes a domain, for the project's admins.
@@ -101,17 +101,23 @@ func (h *Handler) RemoveProjectDomain(ctx context.Context, params api.RemoveProj
 	return &api.RemoveProjectDomainNoContent{}, nil
 }
 
-func projectDomainToAPI(d *domain.ProjectDomain) *api.ProjectDomain {
+func (h *Handler) projectDomainToAPI(d *domain.ProjectDomain) *api.ProjectDomain {
+	loginURL, issuer := h.addresses.onDomain(d)
 	resp := &api.ProjectDomain{
-		ID:        api.DomainID(d.ID),
-		Hostname:  d.Hostname,
-		Status:    api.ProjectDomainStatus(d.Status()),
-		CreatedAt: d.CreatedAt,
-		DNSRecords: []api.DomainDNSRecord{{
+		ID:         api.DomainID(d.ID),
+		Hostname:   d.Hostname,
+		Status:     api.ProjectDomainStatus(d.Status()),
+		DNSRecords: []api.DomainDNSRecord{},
+		LoginURL:   loginURL,
+		Issuer:     issuer,
+		CreatedAt:  d.CreatedAt,
+	}
+	if !d.Local() {
+		resp.DNSRecords = append(resp.DNSRecords, api.DomainDNSRecord{
 			Type:  api.DomainDNSRecordTypeTXT,
 			Name:  d.VerificationRecordName(),
 			Value: d.VerificationRecordValue(),
-		}},
+		})
 	}
 	if d.VerifiedAt != nil {
 		resp.VerifiedAt = api.NewOptNilDateTime(*d.VerifiedAt)

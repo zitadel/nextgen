@@ -2,6 +2,7 @@ import type { AddProjectDomain201 } from "@zitadel/api/generated/model";
 import { HttpResponse, http } from "msw";
 import { describe, expect } from "vitest";
 
+import { WORDINGS } from "@/cli/core/advice";
 import { it } from "@tests/fixtures";
 import { aProjectDirectory } from "@tests/helpers/platform-project";
 import {
@@ -32,6 +33,8 @@ const PENDING: AddProjectDomain201 = {
   hostname: HOSTNAME,
   status: "pending",
   dns_records: [RECORD],
+  login_url: null,
+  issuer: null,
   created_at: "2026-12-25T21:00:00Z",
 };
 
@@ -39,11 +42,17 @@ const PENDING: AddProjectDomain201 = {
 const VERIFIED: AddProjectDomain201 = {
   ...PENDING,
   status: "verified",
+  login_url: `https://${HOSTNAME}/login`,
+  issuer: `https://${HOSTNAME}`,
   verified_at: "2026-12-25T21:05:00Z",
 };
 
 /** The server's refusal of a domain whose record DNS does not hold. */
-const NOT_PROVEN = { code: "dom.not_proven", message: "DNS does not hold it", details: RECORD };
+const NOT_PROVEN = {
+  code: "dom.not_proven",
+  message: "DNS does not hold it",
+  details: { details: RECORD },
+};
 
 /** The server's refusal of a hostname another project proved. */
 const TAKEN = { code: "dom.taken", message: "domain: another project has verified this hostname" };
@@ -116,14 +125,14 @@ describe("domain add", () => {
     expect(result.stdout.split("\n")).toContain(`${RECORD.type}  ${RECORD.name}  ${RECORD.value}`);
   });
 
-  it("suggests nothing for a domain that is already verified", async ({ server }) => {
+  it("suggests nothing for a domain that is verified", async ({ server }) => {
     server.use(http.post(DOMAINS, () => HttpResponse.json(VERIFIED, { status: 201 })));
     const { argv } = await aRun("add", HOSTNAME, "--json");
 
     const result = await runCliForTest(argv);
 
     expect(parseJson(result.stdout)).toEqual(
-      succeeded("domain:add", { title: `${HOSTNAME} is already verified`, ...VERIFIED }),
+      succeeded("domain:add", { title: `${HOSTNAME} is verified`, ...VERIFIED }),
     );
   });
 
@@ -155,6 +164,41 @@ describe("domain verify", () => {
     expect(parseJson(result.stdout)).toEqual(
       succeeded("domain:verify", { title: `Verified ${HOSTNAME}`, ...VERIFIED }),
     );
+  });
+
+  it("names the login page and the issuer for a person", async ({ server }) => {
+    server.use(http.post(VERIFY, () => HttpResponse.json(VERIFIED)));
+    const { argv } = await aRun("verify", DOMAIN);
+
+    const result = await runCliForTest(argv);
+
+    expect(result.stdout).toMatch(/Login page +https:\/\/auth\.acme\.com\/login\n/);
+    expect(result.stdout).toMatch(/OAuth issuer +https:\/\/auth\.acme\.com\n/);
+  });
+
+  it("says when the server serves no logins on custom domains", async ({ server }) => {
+    const unserved = { ...VERIFIED, login_url: null, issuer: null };
+    server.use(http.post(VERIFY, () => HttpResponse.json(unserved)));
+    const { argv } = await aRun("verify", DOMAIN);
+
+    const result = await runCliForTest(argv);
+
+    expect(result.stdout).toContain("domains.hosted_login is off");
+  });
+
+  it("escapes the addresses a server answers", async ({ server }) => {
+    const hostile = {
+      ...VERIFIED,
+      login_url: "https://a\u001b[2J/login",
+      issuer: "https://a\u001b[2J",
+    };
+    server.use(http.post(VERIFY, () => HttpResponse.json(hostile)));
+    const { argv } = await aRun("verify", DOMAIN);
+
+    const result = await runCliForTest(argv);
+
+    expect(result.stdout).toContain("/login");
+    expect(result.stdout).not.toContain("\u001b[2J");
   });
 
   it("names the record that DNS does not hold, from the refusal alone", async ({ server }) => {
@@ -216,6 +260,39 @@ describe("the registry's domain commands", () => {
     const result = await runCliForTest(argv);
 
     expect(result.stdout).toContain(RECORD.value);
+  });
+
+  it("shows the login of a domain that needs no DNS record", async ({ server }) => {
+    const local = { ...VERIFIED, dns_records: [] };
+    server.use(http.get(`${DOMAINS}/${DOMAIN}`, () => HttpResponse.json(local)));
+    const { argv } = await aRun("get", DOMAIN);
+
+    const result = await runCliForTest(argv);
+
+    expect(result.stdout).toContain(`https://${HOSTNAME}/login`);
+    expect(result.stdout).not.toContain("DNS records");
+  });
+
+  it("points a run that reached a project's domain to the API", async ({ server }) => {
+    const elsewhere = {
+      code: "req.wrong_host",
+      message:
+        "This hostname serves only the login of project proj_unit. The API is at https://x/api/v1.",
+      details: { details: { project_id: "proj_unit", api_url: "https://x/api/v1" } },
+    };
+    server.use(http.get(DOMAINS, () => HttpResponse.json(elsewhere, { status: 404 })));
+    const { argv } = await aRun("list", "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      refused("domain:list", {
+        code: "E_NOT_FOUND",
+        message: elsewhere.message,
+        hint: WORDINGS["backend-wrong-host"]?.hint,
+        details: { status: 404, url: DOMAINS, body: elsewhere },
+      }),
+    );
   });
 
   it("lists the project's domains", async ({ server }) => {

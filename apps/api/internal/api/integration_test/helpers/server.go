@@ -9,7 +9,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 
@@ -194,6 +196,18 @@ const ConsoleOrigin = "https://console.invalid"
 // host no project may have as a custom domain.
 const ReservedDomainOrigin = "https://login.zitadel.example"
 
+// Addresses are what the test server's answers name: its own identifiers, and
+// the login and the issuer on a project's domain.
+func Addresses() api.Addresses {
+	return api.Addresses{
+		Server:      &url.URL{Scheme: "https", Host: strings.TrimPrefix(ConsoleOrigin, "https://")},
+		API:         APIAudience,
+		MCP:         EndpointAudience,
+		HostedLogin: true,
+		OAuth:       true,
+	}
+}
+
 func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 	t.Helper()
 	h.handler.mutex.Lock()
@@ -237,6 +251,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 				ReservedOrigins: []string{ConsoleOrigin, ReservedDomainOrigin},
 				Resolver:        &h.DNS,
 			})).
+			WithAddresses(Addresses()).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
 			WithSignInService(h.NewSignInService(t, h.RootAccount(t))).

@@ -937,11 +937,12 @@ func claimedOriginFromContext(ctx context.Context) (origin string, vouched, ok b
 // cookieSecureFromContext reports whether Set-Cookie should include Secure.
 //
 // HTTPS requests (including TLS terminated upstream with X-Forwarded-Proto)
-// keep Secure. Loopback HTTP — http://localhost / 127.0.0.0/8 / ::1 used by
-// the CLI local runtime — omits it so Safari will store and send the cookie.
-// Chrome and Firefox already accept Secure cookies on localhost; Safari does
-// not (WebKit bug 232088). Non-loopback HTTP keeps Secure so a mis-set
-// X-Forwarded-Proto fails closed rather than silently weakening cookies.
+// keep Secure. Loopback HTTP — http://localhost / *.localhost / 127.0.0.0/8 /
+// ::1 used by the CLI local runtime — omits it so Safari will store and send
+// the cookie. Chrome and Firefox already accept Secure cookies on localhost;
+// Safari does not (WebKit bug 232088). Non-loopback HTTP keeps Secure so a
+// mis-set X-Forwarded-Proto fails closed rather than silently weakening
+// cookies.
 //
 // When the request host was never injected (callers that skip
 // WithRequestHostMiddleware), or the origin cannot be parsed, default to
@@ -954,20 +955,12 @@ func claimedOriginFromContext(ctx context.Context) (origin string, vouched, ok b
 // a forwarded host of the page's choosing (it is not a CORS-safelisted header).
 func cookieSecureFromContext(ctx context.Context) bool {
 	origin, _, ok := claimedOriginFromContext(ctx)
-	if !ok {
-		return true
-	}
-	u, err := url.Parse(origin)
-	if err != nil || u.Hostname() == "" {
-		return true
-	}
-	if strings.EqualFold(u.Scheme, "https") {
-		return true
-	}
-	if strings.EqualFold(u.Scheme, "http") && isLoopbackHost(u.Hostname()) {
-		return false
-	}
-	return true
+	return !ok || cookieSecure(origin)
+}
+
+// cookieSecure is that rule for one origin.
+func cookieSecure(origin string) bool {
+	return !strings.HasPrefix(strings.ToLower(origin), "http://") || !domain.IsLoopbackOrigin(origin)
 }
 
 // WithLoopbackSessionCookie hands the generated reader, which reads only the

@@ -22,6 +22,8 @@
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
+import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
+
 import { serverCanonicalFlow } from "./server-canonical-flow.js";
 import { csrfRefusal, csrfTokenOf, signedInUser } from "./session.js";
 import {
@@ -2418,9 +2420,36 @@ function domainResponse(domain: DomainRecord): AddProjectDomain201 {
     hostname: domain.hostname,
     status: domain.verifiedAt === null ? "pending" : "verified",
     dns_records: [domainDnsRecord(domain)],
+    ...addressesOn(domain),
     created_at: domain.createdAt,
     ...(domain.verifiedAt === null ? {} : { verified_at: domain.verifiedAt }),
   };
+}
+
+/** Where the project's login and OAuth issuer are on a custom domain: nowhere until it is verified. */
+function addressesOn(
+  domain: DomainRecord | undefined,
+): Pick<GetProject200, "issuer" | "login_url"> {
+  if (domain === undefined || domain.verifiedAt === null) {
+    return { issuer: null, login_url: null };
+  }
+  const origin = `https://${domain.hostname}`;
+  return { issuer: origin, login_url: `${origin}/login` };
+}
+
+/**
+ * Where a project is reached: the API and the MCP endpoint at the address the
+ * request came to, and the login on the domain the project verified first.
+ */
+function projectAddresses(
+  projectId: string,
+  request: Request,
+): Pick<GetProject200, "api_url" | "mcp_url" | "issuer" | "login_url"> {
+  const apiUrl = apiBaseUrl(new URL(request.url).origin);
+  const verified = projectDomains(projectId)
+    .filter((domain) => domain.verifiedAt !== null)
+    .sort((a, b) => Date.parse(a.verifiedAt ?? "") - Date.parse(b.verifiedAt ?? ""));
+  return { api_url: apiUrl, mcp_url: `${apiUrl}/mcp`, ...addressesOn(verified[0]) };
 }
 
 /** The project's custom domains, oldest first, as the server lists them. */
@@ -2944,11 +2973,12 @@ export function setupPlatformHandlers() {
         preview_secret: project.previewSecret,
         origins: project.origins,
         created_at: project.createdAt,
+        ...projectAddresses(project.id, request),
       };
       return HttpResponse.json(responseBody, { status: 201 });
     }),
 
-    http.get("*/projects/:project_id", ({ params }) => {
+    http.get("*/projects/:project_id", ({ params, request }) => {
       const path = parse(GetProjectParams, params);
       if (!path.ok) {
         return path.response;
@@ -2969,6 +2999,7 @@ export function setupPlatformHandlers() {
         // The claim's team owns the project, as the server's owning-team
         // assignment does; null until the project is claimed.
         owning_team_id: store.claims.get(project.id)?.teamId ?? null,
+        ...projectAddresses(project.id, request),
       };
       const out = parseOut(GetProjectResponse, responseBody);
       if (!out.ok) {
@@ -4729,11 +4760,9 @@ export function setupPlatformHandlers() {
       if (domain.verifiedAt === null) {
         if (!domain.published) {
           return HttpResponse.json(
-            errorBody(
-              "dom.not_proven",
-              "domain: DNS does not hold the record",
-              domainDnsRecord(domain),
-            ),
+            errorBody("dom.not_proven", "domain: DNS does not hold the record", {
+              details: domainDnsRecord(domain),
+            }),
             { status: 409 },
           );
         }

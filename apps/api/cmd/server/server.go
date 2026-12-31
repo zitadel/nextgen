@@ -440,6 +440,19 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The same origins are the ones whose X-Forwarded-Host the server believes
 	// without a project's say: past a load balancer any caller sends one.
 	httputil.SetKnownOrigins(consoleHosts)
+	publicBase, err := publicBaseURL(cfg.Server.PublicBase)
+	if err != nil {
+		return err
+	}
+	addresses := api.Addresses{
+		Server:      publicBase,
+		API:         apiAudience(publicBase),
+		HostedLogin: cfg.Domains.HostedLogin,
+		OAuth:       cfg.OAuth.Enabled,
+	}
+	if cfg.MCP.Enabled {
+		addresses.MCP = endpointAudience(publicBase)
+	}
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	roleAssignmentService := service.NewRoleAssignmentService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, roleAssignmentService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
@@ -454,6 +467,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	projectDomainService := service.NewProjectDomainService(serviceDBPool, service.ProjectDomainConfig{
 		TrustUnproven:   !cfg.Domains.RequireDNSProof,
+		Local:           domain.IsLoopbackOrigin(consoleHosts[0]),
 		ReservedOrigins: consoleHosts,
 	})
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool, service.WithOAuthSettingsRevisionCache(oauthSettingsRevisionCache))
@@ -643,12 +657,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
 		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin).
 		WithPlatformFirstPartyClients(cfg.OAuth.FirstPartyClients)
-	secretScopes, err := platformSecretScopes(cfg.Server.PublicBase)
-	if err != nil {
-		return err
-	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
-		SecretScopes:   secretScopes,
+		SecretScopes:   platformSecretScopes(publicBase),
 		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
@@ -790,6 +800,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithSignInService(signInService).
 			WithPolicyService(policyService).
 			WithProjectDomainService(projectDomainService).
+			WithAddresses(addresses).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithRootAccount(cfg.Platform.RootAccount()).
@@ -817,17 +828,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
 	var mcpDiscovery *mcp.Discovery
 	if cfg.OAuth.Enabled {
-		publicBase, err := url.Parse(cfg.Server.PublicBase)
-		if err != nil {
-			return fmt.Errorf("failed to parse server public base: %w", err)
-		}
-		// Endpoint URLs and the platform issuer keep the public base's path,
-		// but spell its origin as a browser does, without a default port.
-		origin, err := publicOrigin(cfg.Server.PublicBase)
-		if err != nil {
-			return err
-		}
-		publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
 		// The CLI signs in to the platform issuer as the client whose
 		// document that issuer serves, and which it answers from memory
 		// (ADR 095 §5).
@@ -933,6 +933,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 		mux = hostedlogin.New(hostedlogin.Config{
 			Origins:        consoleHosts,
+			Addresses:      addresses,
 			Serving:        projectDomainService.Serving,
 			SignedIn:       api.SignedIn(tokenService),
 			PublishableKey: projectPublishableKey(projectService, tokenService, keyService),
@@ -1110,6 +1111,22 @@ func publicOrigin(publicBase string) (string, error) {
 		return "", fmt.Errorf("server public base %q has no valid origin: %w", publicBase, err)
 	}
 	return origin, nil
+}
+
+// publicBaseURL is the deployment's public base with its path, if any, and its
+// origin spelled as a browser does, without a default port: what endpoint
+// URLs, the platform issuer and the addresses in the API's answers start with.
+func publicBaseURL(publicBase string) (*url.URL, error) {
+	base, err := url.Parse(publicBase)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse server public base: %w", err)
+	}
+	origin, err := publicOrigin(publicBase)
+	if err != nil {
+		return nil, err
+	}
+	base.Scheme, base.Host, _ = strings.Cut(origin, "://")
+	return base, nil
 }
 
 // consoleOrigins are the origins a browser can open the console on: the
@@ -1708,23 +1725,14 @@ func apiAudience(publicBase *url.URL) string {
 // identifiers, the scopes a consent never remembers: those of the operations
 // that answer with a credential (ADR 082, amendment of 2026-12-02). No other
 // API declares any yet.
-func platformSecretScopes(base string) (service.SecretScopesOf, error) {
-	publicBase, err := url.Parse(base)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse server public base: %w", err)
-	}
-	origin, err := publicOrigin(base)
-	if err != nil {
-		return nil, err
-	}
-	publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
+func platformSecretScopes(publicBase *url.URL) service.SecretScopesOf {
 	identifiers := []string{apiAudience(publicBase), endpointAudience(publicBase)}
 	return func(resource string) ([]string, error) {
 		if !slices.Contains(identifiers, resource) {
 			return nil, nil
 		}
 		return api.SecretScopes()
-	}, nil
+	}
 }
 
 // endpointAudience is the identifier of the MCP endpoint: its URL, which is

@@ -22,6 +22,7 @@ func TestCookieSecureFromContext(t *testing.T) {
 		{name: "omits secure for http localhost", origin: "http://localhost:3000", secure: false},
 		{name: "omits secure for http 127.0.0.1", origin: "http://127.0.0.1:3000", secure: false},
 		{name: "omits secure for http ipv6 loopback", origin: "http://[::1]:3000", secure: false},
+		{name: "omits secure for an http name under localhost", origin: "http://app.localhost:8080", secure: false},
 		{name: "keeps secure for https origins", origin: "https://app.example.com", secure: true},
 		{name: "keeps secure for non-loopback http", origin: "http://app.example.com", secure: true},
 		{name: "keeps secure on unparseable origin", origin: "://bad", secure: true},
@@ -106,6 +107,7 @@ func TestSessionCookie_NameAndSecureFollowScheme(t *testing.T) {
 	}{
 		{origin: "http://localhost:3000", name: "zitadel_session", secure: false},
 		{origin: "http://127.0.0.1:8080", name: "zitadel_session", secure: false},
+		{origin: "http://app.localhost:8080", name: "zitadel_session", secure: false},
 		{origin: "https://app.example.com", name: "__Host-zitadel_session", secure: true},
 		{origin: "https://localhost:8443", name: "__Host-zitadel_session", secure: true},
 		{origin: "http://app.example.com", name: "__Host-zitadel_session", secure: true},
@@ -155,6 +157,12 @@ func TestWithLoopbackSessionCookie(t *testing.T) {
 			name:    "loopback ip hands the loopback name over",
 			url:     "http://127.0.0.1:8080/sessions/me",
 			cookies: "other=1; zitadel_session=loopback",
+			want:    "loopback",
+		},
+		{
+			name:    "a name under localhost hands the loopback name over",
+			url:     "http://app.localhost:8080/sessions/me",
+			cookies: "zitadel_session=loopback",
 			want:    "loopback",
 		},
 		{

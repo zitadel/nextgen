@@ -5,11 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 	"github.com/zitadel/nextgen/internal/service"
@@ -20,16 +22,27 @@ const (
 	script   = "customElements.define()"
 )
 
-// newTestHandler serves proj_1's login on hostname, in front of a server at
-// zitadel.example that answers everything with 418 and the custom domain it was
-// told of.
+// newTestHandler serves proj_1's login on hostname and app.localhost, in front
+// of a server at zitadel.example that answers everything with 418, the custom
+// domain it was told of and the credential it was sent.
 func newTestHandler(keyErr error) http.Handler {
+	server, err := url.Parse("http://zitadel.example:8080")
+	if err != nil {
+		panic(err)
+	}
 	return New(Config{
 		Origins: []string{"https://zitadel.example", "http://console.zitadel.example:8080"},
+		Addresses: api.Addresses{
+			Server: server,
+			API:    "https://zitadel.example/api/v1",
+			MCP:    "https://zitadel.example/mcp",
+		},
 		Serving: func(_ context.Context, host string) (*domain.ProjectDomain, error) {
 			switch host {
 			case hostname, hostname + ":443", hostname + ":8443", "AUTH.example.com.:443":
 				return &domain.ProjectDomain{ProjectID: "proj_1", Hostname: hostname}, nil
+			case "app.localhost:8080", "app.localhost:9090":
+				return &domain.ProjectDomain{ProjectID: "proj_1", Hostname: "app.localhost"}, nil
 			case "down.example.com":
 				return nil, errors.New("connection refused")
 			}
@@ -45,15 +58,16 @@ func newTestHandler(keyErr error) http.Handler {
 			return false, nil
 		},
 		PublishableKey: func(_ context.Context, projectID string) (string, error) {
-			return `key"of-` + projectID, keyErr
+			return "key-of-" + projectID, keyErr
 		},
 		Script:  []byte(script),
 		Observe: func(next http.Handler) http.Handler { return next },
 	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if hosted := service.HostedDomainFromContext(r.Context()); hosted != nil {
-			w.Header().Set("X-Test-Hosted", hosted.ProjectID+" "+hosted.Hostname)
+			w.Header().Set("X-Test-Hosted", hosted.ProjectID+" "+hosted.Origin)
 			w.Header().Set("X-Test-Host", r.Host+r.Header.Get("X-Forwarded-Host")+r.Header.Get("X-Forwarded-Prefix"))
 			w.Header().Set("X-Test-Path", r.URL.Path+r.URL.RawPath)
+			w.Header().Set("X-Test-Authorization", r.Header.Get("Authorization"))
 		}
 		w.WriteHeader(http.StatusTeapot)
 	}))
@@ -106,9 +120,27 @@ func TestTheServersOwnHostsReachTheServer(t *testing.T) {
 	for _, host := range []string{
 		"zitadel.example:443", "Zitadel.Example.", "console.zitadel.example",
 		// No project can have these.
-		"localhost:8080", "app.localhost:8080", "zitadel:8080", "10.0.0.7:8080", "127.0.0.1", "[::1]:8080", "[::ffff:10.0.0.7]", "",
+		"localhost:8080", "zitadel:8080", "10.0.0.7:8080", "127.0.0.1", "[::1]:8080", "[::ffff:10.0.0.7]", "",
+		// A project could have this one, and none has.
+		"Console.localhost.:8080",
 	} {
-		assert.Equal(t, http.StatusTeapot, serve(h, http.MethodGet, host, "/ui/console/", forwarded).Code, host)
+		w := serve(h, http.MethodGet, host, "/ui/console/", forwarded)
+		assert.Equal(t, http.StatusTeapot, w.Code, host)
+		assert.Empty(t, w.Header().Get("X-Test-Hosted"), host)
+	}
+}
+
+// A project's name on the local machine is on the server's own scheme and port,
+// and is a hostname of the project like any other.
+func TestALocalNameIsOnTheServersPort(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+	assert.Equal(t, http.StatusNotFound, serve(h, http.MethodGet, "app.localhost:8080", "/ui/console/", nil).Code)
+	assert.Equal(t, http.StatusOK, serve(h, http.MethodGet, "app.localhost:8080", "/login", nil).Code)
+	for _, host := range []string{"app.localhost:8080", "app.localhost:9090"} {
+		w := serve(h, http.MethodGet, host, "/oauth/jwks", nil)
+		assert.Equal(t, "proj_1 http://app.localhost:8080", w.Header().Get("X-Test-Hosted"), host)
+		assert.Equal(t, host, w.Header().Get("X-Test-Host"))
 	}
 }
 
@@ -147,7 +179,7 @@ func TestOnlyTheLoginAnswersOnTheHostname(t *testing.T) {
 	} {
 		w := serve(h, http.MethodPost, hostname, passed, nil)
 		assert.Equal(t, http.StatusTeapot, w.Code, passed)
-		assert.Equal(t, "proj_1 "+hostname, w.Header().Get("X-Test-Hosted"), passed)
+		assert.Equal(t, "proj_1 https://"+hostname, w.Header().Get("X-Test-Hosted"), passed)
 		assert.Equal(t, passed, w.Header().Get("X-Test-Path"))
 	}
 	for _, refused := range []string{
@@ -172,10 +204,84 @@ func TestOnlyTheLoginAnswersOnTheHostname(t *testing.T) {
 		// Another project's login has another hostname.
 		"/api/v1/projects/proj_2/flows",
 	} {
-		w := serve(h, http.MethodGet, hostname, refused, nil)
-		assert.Equal(t, http.StatusNotFound, w.Code, refused)
+		requireWrongHost(t, serve(h, http.MethodGet, hostname, refused, nil), refused)
 	}
 	assert.Equal(t, http.StatusTeapot, serve(h, http.MethodGet, hostname, "/livez", nil).Code, "a probe asks about the server")
+}
+
+// requireWrongHost holds an answer to the one that names the server's own
+// addresses.
+func requireWrongHost(t *testing.T, w *httptest.ResponseRecorder, msg string) {
+	t.Helper()
+	require.Equal(t, http.StatusNotFound, w.Code, msg)
+	assert.JSONEq(t, `{
+		"code": "req.wrong_host",
+		"message": "This hostname serves only the login of project proj_1 and takes no API credential. The API is at https://zitadel.example/api/v1 and the MCP endpoint at https://zitadel.example/mcp.",
+		"details": {"details": {"project_id": "proj_1", "api_url": "https://zitadel.example/api/v1", "mcp_url": "https://zitadel.example/mcp"}}
+	}`, w.Body.String(), msg)
+}
+
+// A person's token and a project's secret go to the server's own address only:
+// the calls of the login refuse them here before anything reads them. An OAuth
+// client and a signed-in user show theirs to the project's own server.
+func TestTheHostnameTakesNoCredentialOfTheAPI(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+	project := "/api/v1/projects/proj_1"
+	for _, target := range []string{
+		project + "/flows", project + "/flows/flow_1", project + "/flows/flow_1/submit",
+		project + "/sessions/exchange", project + "/sessions/me", project + "/sessions/me/csrf",
+	} {
+		for _, credential := range []string{"Bearer secret", "bearer secret", "DPoP secret", "Basic c2VjcmV0", ""} {
+			w := serve(h, http.MethodPost, hostname, target, map[string]string{"Authorization": credential})
+			requireWrongHost(t, w, target+" "+credential)
+			assert.NotContains(t, w.Body.String(), "secret")
+		}
+	}
+	for target, credential := range map[string]string{
+		"/oauth/token":    "Basic c2hvcDpzZWNyZXQ=",
+		"/oauth/userinfo": "Bearer token",
+	} {
+		w := serve(h, http.MethodPost, hostname, target, map[string]string{"Authorization": credential})
+		assert.Equal(t, credential, w.Header().Get("X-Test-Authorization"), target)
+	}
+}
+
+// Who opens the API's address in a browser gets a page and the way to the login.
+func TestAPersonAtAWrongAddressIsSentToTheLogin(t *testing.T) {
+	t.Parallel()
+	w := serve(newTestHandler(nil), http.MethodGet, hostname, "/api/v1/projects", map[string]string{"Accept": "text/html"})
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	assert.Contains(t, w.Body.String(), `href="/"`)
+}
+
+// The page holds no key: the exchange of its finished sign-in gets the
+// project's here, and only when the page itself asks for it.
+func TestTheExchangeGetsTheKeyForThePageAlone(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+	const target = "/api/v1/projects/proj_1/sessions/exchange"
+	for _, tt := range []struct {
+		name   string
+		header map[string]string
+		want   string
+	}{
+		{"the page", map[string]string{"Sec-Fetch-Site": "same-origin", "Origin": "https://" + hostname}, "Bearer key-of-proj_1"},
+		{"the page in a browser without Sec-Fetch-Site", map[string]string{"Origin": "https://" + hostname}, "Bearer key-of-proj_1"},
+		{"another site", map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"}, ""},
+		{"a sibling", map[string]string{"Sec-Fetch-Site": "same-site", "Origin": "https://www.example.com"}, ""},
+		{"another site in a browser without Sec-Fetch-Site", map[string]string{"Origin": "https://evil.example"}, ""},
+	} {
+		w := serve(h, http.MethodPost, hostname, target, tt.header)
+		require.Equal(t, http.StatusTeapot, w.Code, tt.name)
+		assert.Equal(t, tt.want, w.Header().Get("X-Test-Authorization"), tt.name)
+	}
+	assert.Empty(t, serve(h, http.MethodPost, hostname, "/api/v1/projects/proj_1/flows", nil).Header().Get("X-Test-Authorization"), "no other call needs it")
+
+	w := serve(newTestHandler(errors.New("no key")), http.MethodPost, hostname, target, nil)
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.NotContains(t, w.Body.String(), "no key")
 }
 
 // The hostname is one project's, so the addresses of its authorization server
@@ -195,7 +301,7 @@ func TestTheHostnameHasOneAuthorizationServer(t *testing.T) {
 	} {
 		w := serve(h, http.MethodPost, hostname, target, nil)
 		assert.Equal(t, http.StatusTeapot, w.Code, target)
-		assert.Equal(t, "proj_1 "+hostname, w.Header().Get("X-Test-Hosted"), target)
+		assert.Equal(t, "proj_1 https://"+hostname, w.Header().Get("X-Test-Hosted"), target)
 		assert.Equal(t, served, w.Header().Get("X-Test-Path"), target)
 	}
 }
@@ -206,7 +312,8 @@ func TestThePages(t *testing.T) {
 
 	login := serve(h, http.MethodGet, hostname, "/login?auth_request=1", nil)
 	require.Equal(t, http.StatusOK, login.Code)
-	assert.Contains(t, login.Body.String(), `<zitadel-login variant="page" project-id="proj_1" proxy-path="/" publishable-key="key&#34;of-proj_1"`)
+	assert.Contains(t, login.Body.String(), `<zitadel-login variant="page" project-id="proj_1" proxy-path="/"`)
+	assert.NotContains(t, login.Body.String(), "key")
 	assert.Equal(t, policy, login.Header().Get(securityheaders.PolicyHeader))
 	assert.Equal(t, "no-store", login.Header().Get("Cache-Control"))
 
@@ -251,7 +358,7 @@ func TestAFailedLookupServesNothing(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 	assert.NotContains(t, w.Body.String(), "connection refused")
 
-	w = serve(newTestHandler(errors.New("no key")), http.MethodGet, hostname, "/login", map[string]string{"Accept": "text/html"})
+	w = serve(newTestHandler(nil), http.MethodGet, "down.example.com", "/login", map[string]string{"Accept": "text/html"})
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 	assert.Contains(t, w.Body.String(), "Sign-in is not available")
 }

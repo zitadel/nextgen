@@ -852,6 +852,8 @@ export function usePlatformMock(): PlatformMock {
               hostname: "auth\u001b[2J.acme.com",
               status: "pending",
               dns_records: [record],
+              login_url: null,
+              issuer: null,
               created_at: "2026-01-01T00:00:00Z",
             },
             { status: 201 },
@@ -859,7 +861,11 @@ export function usePlatformMock(): PlatformMock {
         }),
         http.post("*/projects/:project_id/domains/:id/verify", () => {
           return HttpResponse.json(
-            { code: "dom.not_proven", message: "DNS does not hold the record", details: record },
+            {
+              code: "dom.not_proven",
+              message: "DNS does not hold the record",
+              details: { details: record },
+            },
             { status: 409 },
           );
         }),

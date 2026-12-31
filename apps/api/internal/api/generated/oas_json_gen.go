@@ -853,6 +853,22 @@ func (s AddProjectDomainConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DomTakenAddProjectDomainConflict:
+		e.FieldStart("code")
+		e.Str("dom.taken")
+		{
+			s := s.DomTaken
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -882,6 +898,9 @@ func (s *AddProjectDomainConflict) Decode(d *jx.Decoder) error {
 				case "dom.limit_reached":
 					s.Type = DomLimitReachedAddProjectDomainConflict
 					found = true
+				case "dom.taken":
+					s.Type = DomTakenAddProjectDomainConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -898,6 +917,10 @@ func (s *AddProjectDomainConflict) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case DomLimitReachedAddProjectDomainConflict:
 		if err := s.DomLimitReached.Decode(d); err != nil {
+			return err
+		}
+	case DomTakenAddProjectDomainConflict:
+		if err := s.DomTaken.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -52972,17 +52995,37 @@ func (s *CreateProjectResponse) encodeFields(e *jx.Encoder) {
 			s.TeamID.Encode(e)
 		}
 	}
+	{
+		e.FieldStart("api_url")
+		e.Str(s.APIURL)
+	}
+	{
+		e.FieldStart("mcp_url")
+		s.McpURL.Encode(e)
+	}
+	{
+		e.FieldStart("issuer")
+		s.Issuer.Encode(e)
+	}
+	{
+		e.FieldStart("login_url")
+		s.LoginURL.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfCreateProjectResponse = [8]string{
-	0: "id",
-	1: "name",
-	2: "project_secret",
-	3: "preview_secret",
-	4: "origins",
-	5: "link_target",
-	6: "created_at",
-	7: "team_id",
+var jsonFieldsNameOfCreateProjectResponse = [12]string{
+	0:  "id",
+	1:  "name",
+	2:  "project_secret",
+	3:  "preview_secret",
+	4:  "origins",
+	5:  "link_target",
+	6:  "created_at",
+	7:  "team_id",
+	8:  "api_url",
+	9:  "mcp_url",
+	10: "issuer",
+	11: "login_url",
 }
 
 // Decode decodes CreateProjectResponse from json.
@@ -52990,7 +53033,7 @@ func (s *CreateProjectResponse) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CreateProjectResponse to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -53092,6 +53135,48 @@ func (s *CreateProjectResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"team_id\"")
 			}
+		case "api_url":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.APIURL = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"api_url\"")
+			}
+		case "mcp_url":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.McpURL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mcp_url\"")
+			}
+		case "issuer":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Issuer.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"issuer\"")
+			}
+		case "login_url":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				if err := s.LoginURL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"login_url\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -53101,8 +53186,9 @@ func (s *CreateProjectResponse) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b01011111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -127444,6 +127530,52 @@ func (s *NilDeployment) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes string as json.
+func (o NilString) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes string from json.
+func (o *NilString) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilString to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v string
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	v, err := d.Str()
+	if err != nil {
+		return err
+	}
+	o.Value = string(v)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilString) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilString) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes TeamID as json.
 func (o NilTeamID) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -167279,21 +167411,41 @@ func (s *ProjectDetailResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		e.FieldStart("api_url")
+		e.Str(s.APIURL)
+	}
+	{
+		e.FieldStart("mcp_url")
+		s.McpURL.Encode(e)
+	}
+	{
+		e.FieldStart("issuer")
+		s.Issuer.Encode(e)
+	}
+	{
+		e.FieldStart("login_url")
+		s.LoginURL.Encode(e)
+	}
+	{
 		e.FieldStart("owning_team_id")
 		s.OwningTeamID.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfProjectDetailResponse = [9]string{
-	0: "id",
-	1: "name",
-	2: "origins",
-	3: "created_at",
-	4: "updated_at",
-	5: "password_hash",
-	6: "passkey_domain",
-	7: "link_target",
-	8: "owning_team_id",
+var jsonFieldsNameOfProjectDetailResponse = [13]string{
+	0:  "id",
+	1:  "name",
+	2:  "origins",
+	3:  "created_at",
+	4:  "updated_at",
+	5:  "password_hash",
+	6:  "passkey_domain",
+	7:  "link_target",
+	8:  "api_url",
+	9:  "mcp_url",
+	10: "issuer",
+	11: "login_url",
+	12: "owning_team_id",
 }
 
 // Decode decodes ProjectDetailResponse from json.
@@ -167401,8 +167553,50 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"link_target\"")
 			}
-		case "owning_team_id":
+		case "api_url":
 			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.APIURL = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"api_url\"")
+			}
+		case "mcp_url":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.McpURL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mcp_url\"")
+			}
+		case "issuer":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Issuer.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"issuer\"")
+			}
+		case "login_url":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				if err := s.LoginURL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"login_url\"")
+			}
+		case "owning_team_id":
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.OwningTeamID.Decode(d); err != nil {
 					return err
@@ -167422,7 +167616,7 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b00011111,
-		0b00000001,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -167498,6 +167692,14 @@ func (s *ProjectDomain) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("login_url")
+		s.LoginURL.Encode(e)
+	}
+	{
+		e.FieldStart("issuer")
+		s.Issuer.Encode(e)
+	}
+	{
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
@@ -167509,13 +167711,15 @@ func (s *ProjectDomain) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProjectDomain = [6]string{
+var jsonFieldsNameOfProjectDomain = [8]string{
 	0: "id",
 	1: "hostname",
 	2: "status",
 	3: "dns_records",
-	4: "created_at",
-	5: "verified_at",
+	4: "login_url",
+	5: "issuer",
+	6: "created_at",
+	7: "verified_at",
 }
 
 // Decode decodes ProjectDomain from json.
@@ -167577,8 +167781,28 @@ func (s *ProjectDomain) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"dns_records\"")
 			}
-		case "created_at":
+		case "login_url":
 			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.LoginURL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"login_url\"")
+			}
+		case "issuer":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Issuer.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"issuer\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -167609,7 +167833,7 @@ func (s *ProjectDomain) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

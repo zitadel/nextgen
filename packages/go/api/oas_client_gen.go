@@ -76,6 +76,10 @@ type Invoker interface {
 	// the answer. A pending domain reserves nothing: another project may add the same hostname, and the
 	// first to prove it has it.
 	//
+	// Where there is nothing to prove, the answer is `verified` already: for a name under `.localhost`,
+	// which only a server on your own machine takes, and on a server whose operator asks for no proof. If
+	// another project has the hostname, the request is then refused with `dom.taken`.
+	//
 	// Adding a hostname the project already has answers `201` with the stored domain and the same DNS
 	// record. A project may have up to 10 domains; one more is refused with `dom.limit_reached`. A new
 	// domain records a `domain.added` event.
@@ -5162,9 +5166,9 @@ type Invoker interface {
 	// Looks up the DNS record of a custom domain and marks the domain verified if it is there.
 	//
 	// The record is the `TXT` one in the domain's `dns_records`. When DNS does not hold it, the request is
-	// refused with `dom.not_proven`, and `details` names the record that was looked for. A new record can
-	// take a few minutes to be visible, so try again then. When DNS does not answer at all, the request
-	// answers `503`.
+	// refused with `dom.not_proven`, and `details.details` names the record that was looked for: its
+	// `type`, `name` and `value`. A new record can take a few minutes to be visible, so try again then.
+	// When DNS does not answer at all, the request answers `503`.
 	//
 	// A verified hostname belongs to one project. If another project verified it before, the request is
 	// refused with `dom.taken`. A domain that becomes verified records a `domain.verified` event;
@@ -5531,6 +5535,10 @@ func (c *Client) sendAddPlatformOrigin(ctx context.Context, request *ProjectOrig
 // `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id` from
 // the answer. A pending domain reserves nothing: another project may add the same hostname, and the
 // first to prove it has it.
+//
+// Where there is nothing to prove, the answer is `verified` already: for a name under `.localhost`,
+// which only a server on your own machine takes, and on a server whose operator asks for no proof. If
+// another project has the hostname, the request is then refused with `dom.taken`.
 //
 // Adding a hostname the project already has answers `201` with the stored domain and the same DNS
 // record. A project may have up to 10 domains; one more is refused with `dom.limit_reached`. A new
@@ -48572,9 +48580,9 @@ func (c *Client) sendVerifyPlatformAuthAttemptChallenge(ctx context.Context, req
 // Looks up the DNS record of a custom domain and marks the domain verified if it is there.
 //
 // The record is the `TXT` one in the domain's `dns_records`. When DNS does not hold it, the request is
-// refused with `dom.not_proven`, and `details` names the record that was looked for. A new record can
-// take a few minutes to be visible, so try again then. When DNS does not answer at all, the request
-// answers `503`.
+// refused with `dom.not_proven`, and `details.details` names the record that was looked for: its
+// `type`, `name` and `value`. A new record can take a few minutes to be visible, so try again then.
+// When DNS does not answer at all, the request answers `503`.
 //
 // A verified hostname belongs to one project. If another project verified it before, the request is
 // refused with `dom.taken`. A domain that becomes verified records a `domain.verified` event;

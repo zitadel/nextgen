@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -18,6 +19,7 @@ func TestNormalizeHostname(t *testing.T) {
 		"example.com":            "example.com",
 		"xn--mnchen-3ya.example": "xn--mnchen-3ya.example",
 		"1.example.com":          "1.example.com",
+		"App.localhost":          "app.localhost",
 	} {
 		got, err := domain.NormalizeHostname(raw)
 		require.NoError(t, err, raw)
@@ -25,7 +27,7 @@ func TestNormalizeHostname(t *testing.T) {
 	}
 
 	for _, raw := range []string{
-		"", ".", "example", "localhost", "app.localhost",
+		"", ".", "example", "localhost",
 		"*.example.com", "https://auth.example.com", "auth.example.com:8443", "auth.example.com/login",
 		"user@example.com", "auth..example.com", ".example.com", "auth.example.com..",
 		"-auth.example.com", "auth-.example.com", "my_app.example.com", "münchen.example",
@@ -49,6 +51,23 @@ func TestNormalizeProjectDomain(t *testing.T) {
 	for _, raw := range []string{"a" + longest, "localhost"} {
 		_, err = domain.NormalizeProjectDomain(raw)
 		require.ErrorIs(t, err, domain.ErrProjectDomainInvalid(), raw)
+	}
+}
+
+// A name of the local machine is found where the server is; every other one on
+// https and its port.
+func TestProjectDomainOrigin(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ hostname, server, want string }{
+		{"auth.example.com", "https://zitadel.example", "https://auth.example.com"},
+		{"auth.example.com", "http://localhost:8080", "https://auth.example.com"},
+		{"app.localhost", "http://localhost:8080", "http://app.localhost:8080"},
+		{"app.localhost", "http://127.0.0.1", "http://app.localhost"},
+		{"app.localhost", "https://zitadel.localhost:8443/base", "https://app.localhost:8443"},
+	} {
+		server, err := url.Parse(tt.server)
+		require.NoError(t, err)
+		assert.Equal(t, tt.want, (&domain.ProjectDomain{Hostname: tt.hostname}).Origin(server), tt)
 	}
 }
 

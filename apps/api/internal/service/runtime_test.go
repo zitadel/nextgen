@@ -499,11 +499,11 @@ func TestRuntimeResolver_Gate(t *testing.T) {
 
 // A request that arrived on the project's custom domain is served the newest
 // primary deployment, though the project lists no such origin. Nothing but the
-// router's mark opens it, and only for that hostname, that project and https.
+// router's mark opens it, and only for that origin and that project.
 func TestRuntimeResolver_HostedDomain(t *testing.T) {
 	const hostedOrigin = "https://auth.acme.com"
 	project := &domain.Project{ID: "proj_1"}
-	ctx := service.WithHostedDomain(t.Context(), &service.HostedDomain{ProjectID: project.ID, Hostname: "auth.acme.com"})
+	ctx := service.WithHostedDomain(t.Context(), &service.HostedDomain{ProjectID: project.ID, Origin: hostedOrigin})
 
 	resolver, statements := newMockedRuntimeResolver(t)
 	statements.EXPECT().GetProjectByID(gomock.Any(), project.ID).Return(project, nil)

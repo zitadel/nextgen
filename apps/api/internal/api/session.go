@@ -13,6 +13,7 @@ import (
 	"github.com/ogen-go/ogen/ogenerrors"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -36,7 +37,7 @@ const (
 // to find out, never a refused session.
 func SignedIn(tokens service.TokenService) func(r *http.Request, projectID string) (bool, error) {
 	return func(r *http.Request, projectID string) (bool, error) {
-		cookie, err := r.Cookie(sessionCookieName)
+		cookie, err := r.Cookie(sessionCookieNameFor(cookieSecure(httputil.DirectOrigin(r))))
 		if err != nil || cookie.Value == "" {
 			return false, nil
 		}
