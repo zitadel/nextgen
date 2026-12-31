@@ -853,6 +853,22 @@ func (s AddProjectDomainConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DomProjectUnclaimedAddProjectDomainConflict:
+		e.FieldStart("code")
+		e.Str("dom.project_unclaimed")
+		{
+			s := s.DomProjectUnclaimed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DomTakenAddProjectDomainConflict:
 		e.FieldStart("code")
 		e.Str("dom.taken")
@@ -898,6 +914,9 @@ func (s *AddProjectDomainConflict) Decode(d *jx.Decoder) error {
 				case "dom.limit_reached":
 					s.Type = DomLimitReachedAddProjectDomainConflict
 					found = true
+				case "dom.project_unclaimed":
+					s.Type = DomProjectUnclaimedAddProjectDomainConflict
+					found = true
 				case "dom.taken":
 					s.Type = DomTakenAddProjectDomainConflict
 					found = true
@@ -917,6 +936,10 @@ func (s *AddProjectDomainConflict) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case DomLimitReachedAddProjectDomainConflict:
 		if err := s.DomLimitReached.Decode(d); err != nil {
+			return err
+		}
+	case DomProjectUnclaimedAddProjectDomainConflict:
+		if err := s.DomProjectUnclaimed.Decode(d); err != nil {
 			return err
 		}
 	case DomTakenAddProjectDomainConflict:
@@ -1226,8 +1249,10 @@ func (s *AddProjectDomainRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *AddProjectDomainRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("hostname")
-		e.Str(s.Hostname)
+		if s.Hostname.Set {
+			e.FieldStart("hostname")
+			s.Hostname.Encode(e)
+		}
 	}
 }
 
@@ -1240,16 +1265,13 @@ func (s *AddProjectDomainRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode AddProjectDomainRequest to nil")
 	}
-	var requiredBitSet [1]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
 		case "hostname":
-			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := d.Str()
-				s.Hostname = string(v)
-				if err != nil {
+				s.Hostname.Reset()
+				if err := s.Hostname.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -1262,38 +1284,6 @@ func (s *AddProjectDomainRequest) Decode(d *jx.Decoder) error {
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode AddProjectDomainRequest")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAddProjectDomainRequest) {
-					name = jsonFieldsNameOfAddProjectDomainRequest[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -71504,6 +71494,194 @@ func (s *DomPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *DomProjectUnclaimed) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *DomProjectUnclaimed) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("dom.project_unclaimed")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfDomProjectUnclaimed = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes DomProjectUnclaimed from json.
+func (s *DomProjectUnclaimed) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DomProjectUnclaimed to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DomProjectUnclaimed")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfDomProjectUnclaimed) {
+					name = jsonFieldsNameOfDomProjectUnclaimed[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DomProjectUnclaimed) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DomProjectUnclaimed) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s DomProjectUnclaimedDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s DomProjectUnclaimedDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes DomProjectUnclaimedDetails from json.
+func (s *DomProjectUnclaimedDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DomProjectUnclaimedDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DomProjectUnclaimedDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s DomProjectUnclaimedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DomProjectUnclaimedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *DomReserved) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -72648,6 +72826,8 @@ func (s *DomainDNSRecordType) Decode(d *jx.Decoder) error {
 	switch DomainDNSRecordType(v) {
 	case DomainDNSRecordTypeTXT:
 		*s = DomainDNSRecordTypeTXT
+	case DomainDNSRecordTypeCNAME:
+		*s = DomainDNSRecordTypeCNAME
 	default:
 		*s = DomainDNSRecordType(v)
 	}
@@ -134131,6 +134311,47 @@ func (s OptDomPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
 func (s *OptDomPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptDomPermissionDeniedDetails{}
+		return nil
+	}
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DomProjectUnclaimedDetails as json.
+func (o OptDomProjectUnclaimedDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes DomProjectUnclaimedDetails from json.
+func (o *OptDomProjectUnclaimedDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptDomProjectUnclaimedDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(DomProjectUnclaimedDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptDomProjectUnclaimedDetails) MarshalJSON() ([]byte, error) {
+	if !s.Set {
+		return []byte("null"), nil
+	}
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptDomProjectUnclaimedDetails) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*s = OptDomProjectUnclaimedDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)

@@ -47,10 +47,14 @@ func TestProjectCheckPasskeyDomain(t *testing.T) {
 	}}
 	now := time.Now()
 	domains := []*ProjectDomain{
-		{Hostname: "auth.acme.net", VerifiedAt: &now},
-		{Hostname: "auth.acme.io"},
+		{Hostname: "auth.acme.net", VerificationToken: "a", VerifiedAt: &now},
+		{Hostname: "auth.acme.io", VerificationToken: "b"},
+		{Hostname: "01kwh9d4.projects.example", VerifiedAt: &now},
 	}
-	for _, ok := range []string{"acme.com", "app.acme.com", "acme.dev", "preview.acme.dev", "example.org", "acme.net", "auth.acme.net"} {
+	for _, ok := range []string{
+		"acme.com", "app.acme.com", "acme.dev", "preview.acme.dev", "example.org", "acme.net", "auth.acme.net",
+		"01kwh9d4.projects.example",
+	} {
 		assert.NoError(t, project.CheckPasskeyDomain(ok, domains), ok)
 	}
 	for _, refused := range []string{
@@ -59,6 +63,7 @@ func TestProjectCheckPasskeyDomain(t *testing.T) {
 		"x.app.acme.com",     // below the page
 		"acme.io",            // its domain is pending
 		"x-acme.example.org", // one page of the wildcard only
+		"projects.example",   // every project's
 	} {
 		assert.ErrorIs(t, project.CheckPasskeyDomain(refused, domains), ErrProjectPasskeyDomainInvalid(), refused)
 	}

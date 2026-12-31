@@ -71,17 +71,23 @@ type Invoker interface {
 	//
 	// Adds a custom domain to the project, `pending` until its DNS record is found.
 	//
-	// The answer names the `TXT` record to create at the hostname's DNS provider. Create it, then call
+	// The answer names the DNS records to create at the hostname's provider. Create them, then call
 	// `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id` from
 	// the answer. A pending domain reserves nothing: another project may add the same hostname, and the
 	// first to prove it has it.
 	//
-	// Where there is nothing to prove, the answer is `verified` already: for a name under `.localhost`,
-	// which only a server on your own machine takes, and on a server whose operator asks for no proof. If
-	// another project has the hostname, the request is then refused with `dom.taken`.
+	// Without a `hostname`, the server gives the project a name of its own, made of the project's ID and
+	// always the same one. It needs no DNS record. The request is refused with `dom.project_unclaimed`
+	// while no team owns the project, and with `dom.invalid` on a server that has no names to give. A
+	// passkey made on that name does not work on a hostname of yours later.
+	//
+	// Where there is nothing to prove, the answer is `verified` already: for a name the server gives, for
+	// one under `.localhost`, which only a server on your own machine takes, and on a server whose
+	// operator asks for no proof. If another project has the hostname, the request is then refused with
+	// `dom.taken`.
 	//
 	// Adding a hostname the project already has answers `201` with the stored domain and the same DNS
-	// record. A project may have up to 10 domains; one more is refused with `dom.limit_reached`. A new
+	// records. A project may have up to 10 domains; one more is refused with `dom.limit_reached`. A new
 	// domain records a `domain.added` event.
 	//
 	// POST /projects/{project_id}/domains
@@ -5531,17 +5537,23 @@ func (c *Client) sendAddPlatformOrigin(ctx context.Context, request *ProjectOrig
 //
 // Adds a custom domain to the project, `pending` until its DNS record is found.
 //
-// The answer names the `TXT` record to create at the hostname's DNS provider. Create it, then call
+// The answer names the DNS records to create at the hostname's provider. Create them, then call
 // `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id` from
 // the answer. A pending domain reserves nothing: another project may add the same hostname, and the
 // first to prove it has it.
 //
-// Where there is nothing to prove, the answer is `verified` already: for a name under `.localhost`,
-// which only a server on your own machine takes, and on a server whose operator asks for no proof. If
-// another project has the hostname, the request is then refused with `dom.taken`.
+// Without a `hostname`, the server gives the project a name of its own, made of the project's ID and
+// always the same one. It needs no DNS record. The request is refused with `dom.project_unclaimed`
+// while no team owns the project, and with `dom.invalid` on a server that has no names to give. A
+// passkey made on that name does not work on a hostname of yours later.
+//
+// Where there is nothing to prove, the answer is `verified` already: for a name the server gives, for
+// one under `.localhost`, which only a server on your own machine takes, and on a server whose
+// operator asks for no proof. If another project has the hostname, the request is then refused with
+// `dom.taken`.
 //
 // Adding a hostname the project already has answers `201` with the stored domain and the same DNS
-// record. A project may have up to 10 domains; one more is refused with `dom.limit_reached`. A new
+// records. A project may have up to 10 domains; one more is refused with `dom.limit_reached`. A new
 // domain records a `domain.added` event.
 //
 // POST /projects/{project_id}/domains

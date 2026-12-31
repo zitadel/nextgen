@@ -1,9 +1,9 @@
 title: AddProjectDomainRequest
-description: The custom domain to add.
+description: |
+  The custom domain to add. Without a `hostname` the server gives the project a
+  name of its own, where it has them to give.
 type: object
 additionalProperties: false
-required:
-  - hostname
 properties:
   hostname:
     type: string

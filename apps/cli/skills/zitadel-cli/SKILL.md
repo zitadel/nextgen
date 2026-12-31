@@ -261,14 +261,21 @@ connected to it always reads the ones that match the server.
   The repair deploys the newest primary release to it when there is one;
   otherwise `warnings` says to `deploy`.
 - **Custom domains.** `zitadel domain add <hostname>` adds a hostname the
-  project's login is to be served on and answers the TXT record that proves it
-  (`data.dns_records`). Give the person that record: only they can create it at
-  their DNS provider. `domain verify <id>` has the server look for it. Until it
-  is visible the command fails with `E_CONFLICT`, and `details.dns_records`
-  repeats the record: wait a few minutes and verify again. A hostname belongs
-  to one project, the first that proves it. `domain list` and `domain get <id>`
-  read them; `domain delete <id>` frees the hostname, asks first and needs
-  `--force` when non-interactive.
+  project's login is to be served on and answers the DNS records it needs
+  (`data.dns_records`): the TXT record that proves it and, where the server
+  names one, the CNAME record that leads visitors to it. Give the person those
+  records: only they can create them at their DNS provider. `domain verify <id>`
+  has the server look for the TXT record. Until it is visible the command fails
+  with `E_CONFLICT`, and `details.dns_records` repeats the record: wait a few
+  minutes and verify again. A hostname belongs to one project, the first that
+  proves it. `domain list` and `domain get <id>` read them; `domain delete <id>`
+  frees the hostname, asks first and needs `--force` when non-interactive.
+- **A name from the server.** Without a hostname, `zitadel domain add` gives the
+  project a name under the server's own domain. It needs no DNS record and is
+  verified at once. Not every server gives such names (`E_VALIDATION`), and the
+  project has to be claimed first (`E_CONFLICT`). A passkey made on that name
+  does not work on a hostname of the project's own later, so when the user wants
+  one, add it before people sign up.
 - **A project's addresses.** `project get <project_id>` answers where each part
   of a project is: `api_url` and `mcp_url` for you, `login_url` and `issuer` for
   the app and its users. Take them from the answer and do not put one together.

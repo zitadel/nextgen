@@ -47,6 +47,15 @@ const VERIFIED: AddProjectDomain201 = {
   verified_at: "2026-12-25T21:05:00Z",
 };
 
+/** The name the server gives the project, with nothing to prove. */
+const GIVEN: AddProjectDomain201 = {
+  ...VERIFIED,
+  hostname: "unit.eu1.projects.example",
+  dns_records: [],
+  login_url: "https://unit.eu1.projects.example/login",
+  issuer: "https://unit.eu1.projects.example",
+};
+
 /** The server's refusal of a domain whose record DNS does not hold. */
 const NOT_PROVEN = {
   code: "dom.not_proven",
@@ -116,6 +125,25 @@ describe("domain add", () => {
     );
   });
 
+  it("asks for the server's name for the project when it names none", async ({ server }) => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(DOMAINS, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(GIVEN, { status: 201 });
+      }),
+    );
+    const { argv } = await aRun("add", "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(bodies).toEqual([{}]);
+    expect(parseJson(result.stdout)).toEqual({
+      ...succeeded("domain:add", { title: `${GIVEN.hostname} is verified`, ...GIVEN }),
+      warnings: [expect.stringContaining("passkey")],
+    });
+  });
+
   it("prints the record on one line for a person", async ({ server }) => {
     server.use(http.post(DOMAINS, () => HttpResponse.json(PENDING, { status: 201 })));
     const { argv } = await aRun("add", HOSTNAME);
@@ -133,6 +161,22 @@ describe("domain add", () => {
 
     expect(parseJson(result.stdout)).toEqual(
       succeeded("domain:add", { title: `${HOSTNAME} is verified`, ...VERIFIED }),
+    );
+  });
+
+  it("says on a dry run that the server gives the name", async () => {
+    const { cwd, argv } = await aRun("add", "--dry-run", "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      succeeded("domain:add", {
+        dry_run: true,
+        title: "Would add domain with the name the server gives the project (dry run)",
+        verb: "add",
+        topic: "domain",
+        next_commands: [suggested("domain add", cwd)],
+      }),
     );
   });
 

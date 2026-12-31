@@ -444,11 +444,18 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	projectsDomain := cfg.Domains.ProjectsDomain
+	if projectsDomain != "" {
+		if projectsDomain, err = domain.NormalizeHostname(projectsDomain); err != nil {
+			return fmt.Errorf("domains.projects_domain: %w", err)
+		}
+	}
 	addresses := api.Addresses{
-		Server:      publicBase,
-		API:         apiAudience(publicBase),
-		HostedLogin: cfg.Domains.HostedLogin,
-		OAuth:       cfg.OAuth.Enabled,
+		Server:         publicBase,
+		API:            apiAudience(publicBase),
+		HostedLogin:    cfg.Domains.HostedLogin,
+		OAuth:          cfg.OAuth.Enabled,
+		ProjectsDomain: projectsDomain,
 	}
 	if cfg.MCP.Enabled {
 		addresses.MCP = endpointAudience(publicBase)
@@ -466,9 +473,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build oauth settings revision cache: %w", err)
 	}
 	projectDomainService := service.NewProjectDomainService(serviceDBPool, service.ProjectDomainConfig{
-		TrustUnproven:   !cfg.Domains.RequireDNSProof,
-		Local:           domain.IsLoopbackOrigin(consoleHosts[0]),
-		ReservedOrigins: consoleHosts,
+		TrustUnproven:     !cfg.Domains.RequireDNSProof,
+		Local:             domain.IsLoopbackOrigin(consoleHosts[0]),
+		ReservedOrigins:   consoleHosts,
+		ProjectsDomain:    projectsDomain,
+		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
 	})
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool, service.WithOAuthSettingsRevisionCache(oauthSettingsRevisionCache))
 	variableService := service.NewVariableService(serviceDBPool, keyService)
@@ -1322,6 +1331,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("httpclient.allow_list", []string{})
 	v.SetDefault("domains.require_dns_proof", true)
 	v.SetDefault("domains.hosted_login", false)
+	v.SetDefault("domains.projects_domain", "")
 	// default_ttl is the lifetime of a signed-in session, not of the
 	// anonymous shell POST /sessions mints (domain.SessionAnonymousTTL).
 	v.SetDefault("session.default_ttl", domain.SessionDefaultTTL)

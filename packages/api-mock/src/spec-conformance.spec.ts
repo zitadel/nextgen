@@ -4299,7 +4299,10 @@ describe("api-mock custom domains", () => {
     expect(first).toMatchObject({
       hostname: "auth.add.example",
       status: "pending",
-      dns_records: [{ type: "TXT", name: "_zitadel-challenge.auth.add.example" }],
+      dns_records: [
+        { type: "TXT", name: "_zitadel-challenge.auth.add.example" },
+        { type: "CNAME", name: "auth.add.example", value: `${projectId}.eu1.projects.example` },
+      ],
     });
     expect(await added(projectId, "auth.add.example")).toEqual(first);
   });
@@ -4374,6 +4377,47 @@ describe("api-mock custom domains", () => {
       login_url: "https://first.addresses.example/login",
       issuer: "https://first.addresses.example",
     });
+  });
+
+  test("gives a claimed project a name, until it has a hostname of its own", async () => {
+    const created = await fetch(`${API}/projects`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "domains-given" }),
+    });
+    const project = (await created.json()) as { id: string; project_secret: string };
+    const post = (path: string, body: object) =>
+      fetch(`${API}/projects/${project.id}/${path}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${project.project_secret}`,
+        },
+        body: JSON.stringify(body),
+      });
+    const loginUrl = async () => {
+      const res = await fetch(`${API}/projects/${project.id}`);
+      return ((await res.json()) as { login_url: string | null }).login_url;
+    };
+    const unclaimed = await code(await post("domains", {}));
+    const team = (await (await post("teams", { name: "Owners" })).json()) as { id: string };
+    ownProject(team.id);
+
+    const given = (await (await post("domains", {})).json()) as Domain;
+    const again = await (await post("domains", {})).json();
+    const before = await loginUrl();
+    const own = await added(project.id, "auth.given.example");
+    publishDomainRecord(own.id);
+    await verify(project.id, own.id);
+
+    const hostname = `${project.id}.eu1.projects.example`;
+    expect(unclaimed).toEqual({ status: 409, code: "dom.project_unclaimed" });
+    expect(given).toMatchObject({ hostname, status: "verified", dns_records: [] });
+    expect(again).toEqual(given);
+    expect([before, await loginUrl()]).toEqual([
+      `https://${hostname}/login`,
+      "https://auth.given.example/login",
+    ]);
   });
 
   test("a hostname belongs to the first project that proves it, until it removes it", async () => {

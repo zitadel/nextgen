@@ -92,6 +92,12 @@ type DomainsConfig struct {
 	// noconsole leaves out, and a proxy in front of the server that passes
 	// Host on.
 	HostedLogin bool `mapstructure:"hosted_login"`
+	// ProjectsDomain is the domain under which the deployment gives each
+	// project that asks a name, `<project>.<projects_domain>`, and to which a
+	// project's own hostnames are pointed. Its wildcard, in DNS and in a
+	// certificate, leads to the server. Empty by default: a project names
+	// hostnames of its own.
+	ProjectsDomain string `mapstructure:"projects_domain"`
 }
 
 // PersonalAccessTokensConfig configures the credential a person of the

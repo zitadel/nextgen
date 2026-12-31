@@ -54,6 +54,13 @@ func TestProjectDomainStatements_CreateGetDelete(t *testing.T) {
 		})
 		assertUnique(t, err, "a project has a hostname once")
 
+		// A name the deployment gave has nothing to prove, and stays one.
+		given := &domain.ProjectDomain{ProjectID: projectID, Hostname: uniqueHostname(t)}
+		require.NoError(t, d.stmts.CreateProjectDomain(t.Context(), given))
+		got, err = d.stmts.GetProjectDomain(t.Context(), projectID, given.ID)
+		require.NoError(t, err)
+		assert.True(t, got.Given())
+
 		// Another project reaches none of it.
 		other := ensureProject(t, d.stmts)
 		_, err = d.stmts.GetProjectDomain(t.Context(), other, created.ID)

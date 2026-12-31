@@ -113,6 +113,58 @@ func TestProjectDomainService_Add(t *testing.T) {
 		}
 	})
 
+	t.Run("a project that names no hostname gets the deployment's name for it", func(t *testing.T) {
+		t.Parallel()
+		cfg := service.ProjectDomainConfig{
+			ProjectsDomain: "eu1.projects.example", PlatformProjectID: domain.PlatformProjectID,
+			Resolver: txtResolver(func(name string) ([]string, error) { return nil, errors.New("asked for " + name) }),
+		}
+		owned := func(teamID string) func(s *servicemocks.MockAllStatements) {
+			return func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().LockProject(gomock.Any(), "proj_01KWH9D4").Return(nil)
+				s.EXPECT().GetProject(gomock.Any(), "proj_01KWH9D4", service.ProjectQueryOptions{OwningTeam: true}).
+					Return(&domain.Project{ID: "proj_01KWH9D4", OwningTeamID: teamID}, nil)
+			}
+		}
+		var events []*domain.Event
+		svc := newProjectDomainService(t, cfg, &events, func(s *servicemocks.MockAllStatements) {
+			owned("team_1")(s)
+			s.EXPECT().ListProjectDomains(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.ProjectDomain]{}, nil)
+			var stored domain.ProjectDomain
+			s.EXPECT().CreateProjectDomain(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, d *domain.ProjectDomain) error {
+				d.ID = "dom_1"
+				stored = *d
+				return nil
+			})
+			s.EXPECT().VerifyProjectDomain(gomock.Any(), "proj_01KWH9D4", "dom_1", gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, now time.Time) (*domain.ProjectDomain, bool, error) {
+					stored.VerifiedAt = &now
+					return &stored, true, nil
+				})
+		})
+		got, err := svc.Add(t.Context(), "proj_01KWH9D4", "")
+		require.NoError(t, err)
+		assert.Equal(t, "01kwh9d4.eu1.projects.example", got.Hostname)
+		assert.True(t, got.Given())
+		assert.Equal(t, domain.ProjectDomainStatusVerified, got.Status())
+		assert.Equal(t, []domain.EventType{domain.EventTypeDomainAdded, domain.EventTypeDomainVerified}, eventTypes(events))
+
+		svc = newProjectDomainService(t, cfg, new([]*domain.Event), owned(""))
+		_, err = svc.Add(t.Context(), "proj_01KWH9D4", "")
+		require.ErrorIs(t, err, domain.ErrProjectDomainProjectUnclaimed())
+
+		svc = newProjectDomainService(t, service.ProjectDomainConfig{}, new([]*domain.Event), func(*servicemocks.MockAllStatements) {})
+		_, err = svc.Add(t.Context(), "proj_01KWH9D4", "")
+		require.ErrorIs(t, err, domain.ErrProjectDomainInvalid())
+
+		// Nobody names one of the deployment's names, its own neither.
+		svc = newProjectDomainService(t, cfg, new([]*domain.Event), func(*servicemocks.MockAllStatements) {})
+		for _, hostname := range []string{"eu1.projects.example", "acme.eu1.projects.example", "01kwh9d4.eu1.projects.example", "a.b.eu1.projects.example"} {
+			_, err = svc.Add(t.Context(), "proj_01KWH9D4", hostname)
+			require.ErrorIs(t, err, domain.ErrProjectDomainReserved(), hostname)
+		}
+	})
+
 	t.Run("a name of the local machine that another project has", func(t *testing.T) {
 		t.Parallel()
 		svc := newProjectDomainService(t, service.ProjectDomainConfig{Local: true}, new([]*domain.Event), func(s *servicemocks.MockAllStatements) {
@@ -257,13 +309,15 @@ func TestProjectDomainService_Remove(t *testing.T) {
 	assert.Equal(t, []domain.EventType{domain.EventTypeDomainRemoved}, eventTypes(events))
 }
 
-// A further domain moves no address that an app already has.
+// A further domain moves no address that an app already has. The deployment's
+// name for the project gives way to the first of its own.
 func TestProjectDomainService_Main(t *testing.T) {
 	t.Parallel()
 	at := func(minute int) *time.Time { return new(time.Date(2026, 12, 31, 0, minute, 0, 0, time.UTC)) }
-	pending := &domain.ProjectDomain{Hostname: "new.example.com"}
-	second := &domain.ProjectDomain{Hostname: "second.example.com", VerifiedAt: at(2)}
-	first := &domain.ProjectDomain{Hostname: "first.example.com", VerifiedAt: at(1)}
+	pending := &domain.ProjectDomain{Hostname: "new.example.com", VerificationToken: "a"}
+	second := &domain.ProjectDomain{Hostname: "second.example.com", VerificationToken: "b", VerifiedAt: at(2)}
+	first := &domain.ProjectDomain{Hostname: "first.example.com", VerificationToken: "c", VerifiedAt: at(1)}
+	given := &domain.ProjectDomain{Hostname: "01kwh9d4.projects.example", VerifiedAt: at(0)}
 	for _, tt := range []struct {
 		held []*domain.ProjectDomain
 		want *domain.ProjectDomain
@@ -271,6 +325,9 @@ func TestProjectDomainService_Main(t *testing.T) {
 		{},
 		{held: []*domain.ProjectDomain{pending}},
 		{held: []*domain.ProjectDomain{pending, second, first}, want: first},
+		{held: []*domain.ProjectDomain{given, pending}, want: given},
+		{held: []*domain.ProjectDomain{given, second, first}, want: first},
+		{held: []*domain.ProjectDomain{second, given}, want: second},
 	} {
 		svc := newProjectDomainService(t, service.ProjectDomainConfig{}, new([]*domain.Event), func(s *servicemocks.MockAllStatements) {
 			s.EXPECT().ListProjectDomains(gomock.Any(), gomock.Any()).

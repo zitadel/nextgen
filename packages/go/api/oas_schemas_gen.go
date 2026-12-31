@@ -561,9 +561,10 @@ func (*AddProjectDomainBadRequest) addProjectDomainRes() {}
 // AddProjectDomainConflict represents sum type.
 type AddProjectDomainConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type            AddProjectDomainConflictType
-	DomLimitReached DomLimitReached
-	DomTaken        DomTaken
+	Type                AddProjectDomainConflictType
+	DomLimitReached     DomLimitReached
+	DomProjectUnclaimed DomProjectUnclaimed
+	DomTaken            DomTaken
 }
 
 // AddProjectDomainConflictType is oneOf type of AddProjectDomainConflict.
@@ -571,13 +572,19 @@ type AddProjectDomainConflictType string
 
 // Possible values for AddProjectDomainConflictType.
 const (
-	DomLimitReachedAddProjectDomainConflict AddProjectDomainConflictType = "dom.limit_reached"
-	DomTakenAddProjectDomainConflict        AddProjectDomainConflictType = "dom.taken"
+	DomLimitReachedAddProjectDomainConflict     AddProjectDomainConflictType = "dom.limit_reached"
+	DomProjectUnclaimedAddProjectDomainConflict AddProjectDomainConflictType = "dom.project_unclaimed"
+	DomTakenAddProjectDomainConflict            AddProjectDomainConflictType = "dom.taken"
 )
 
 // IsDomLimitReached reports whether AddProjectDomainConflict is DomLimitReached.
 func (s AddProjectDomainConflict) IsDomLimitReached() bool {
 	return s.Type == DomLimitReachedAddProjectDomainConflict
+}
+
+// IsDomProjectUnclaimed reports whether AddProjectDomainConflict is DomProjectUnclaimed.
+func (s AddProjectDomainConflict) IsDomProjectUnclaimed() bool {
+	return s.Type == DomProjectUnclaimedAddProjectDomainConflict
 }
 
 // IsDomTaken reports whether AddProjectDomainConflict is DomTaken.
@@ -603,6 +610,27 @@ func (s AddProjectDomainConflict) GetDomLimitReached() (v DomLimitReached, ok bo
 func NewDomLimitReachedAddProjectDomainConflict(v DomLimitReached) AddProjectDomainConflict {
 	var s AddProjectDomainConflict
 	s.SetDomLimitReached(v)
+	return s
+}
+
+// SetDomProjectUnclaimed sets AddProjectDomainConflict to DomProjectUnclaimed.
+func (s *AddProjectDomainConflict) SetDomProjectUnclaimed(v DomProjectUnclaimed) {
+	s.Type = DomProjectUnclaimedAddProjectDomainConflict
+	s.DomProjectUnclaimed = v
+}
+
+// GetDomProjectUnclaimed returns DomProjectUnclaimed and true boolean if AddProjectDomainConflict is DomProjectUnclaimed.
+func (s AddProjectDomainConflict) GetDomProjectUnclaimed() (v DomProjectUnclaimed, ok bool) {
+	if !s.IsDomProjectUnclaimed() {
+		return v, false
+	}
+	return s.DomProjectUnclaimed, true
+}
+
+// NewDomProjectUnclaimedAddProjectDomainConflict returns new AddProjectDomainConflict from DomProjectUnclaimed.
+func NewDomProjectUnclaimedAddProjectDomainConflict(v DomProjectUnclaimed) AddProjectDomainConflict {
+	var s AddProjectDomainConflict
+	s.SetDomProjectUnclaimed(v)
 	return s
 }
 
@@ -827,22 +855,23 @@ func NewProjNotFoundAddProjectDomainNotFound(v ProjNotFound) AddProjectDomainNot
 
 func (*AddProjectDomainNotFound) addProjectDomainRes() {}
 
-// The custom domain to add.
+// The custom domain to add. Without a `hostname` the server gives the project a name of its own, where
+// it has them to give.
 // Ref: #
 type AddProjectDomainRequest struct {
 	// A hostname of at least two labels, such as `auth.example.com`, with no scheme, port, path or
 	// wildcard. Write a name with other letters in its `xn--` form. A server on your own machine also
 	// takes a name under `.localhost`, such as `app.localhost`.
-	Hostname string `json:"hostname"`
+	Hostname OptString `json:"hostname"`
 }
 
 // GetHostname returns the value of Hostname.
-func (s *AddProjectDomainRequest) GetHostname() string {
+func (s *AddProjectDomainRequest) GetHostname() OptString {
 	return s.Hostname
 }
 
 // SetHostname sets the value of Hostname.
-func (s *AddProjectDomainRequest) SetHostname(val string) {
+func (s *AddProjectDomainRequest) SetHostname(val OptString) {
 	s.Hostname = val
 }
 
@@ -44498,6 +44527,59 @@ func (s *DomPermissionDeniedDetails) init() DomPermissionDeniedDetails {
 
 // Merged schema.
 // Ref: #
+type DomProjectUnclaimed struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDomProjectUnclaimedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DomProjectUnclaimed) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DomProjectUnclaimed) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DomProjectUnclaimed) GetDetails() OptDomProjectUnclaimedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DomProjectUnclaimed) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DomProjectUnclaimed) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DomProjectUnclaimed) SetDetails(val OptDomProjectUnclaimedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DomProjectUnclaimedDetails map[string]jx.Raw
+
+func (s *DomProjectUnclaimedDetails) init() DomProjectUnclaimedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type DomReserved struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -45096,7 +45178,7 @@ func (s *DomainAddedEventDelegationType) UnmarshalText(data []byte) error {
 // A DNS record to create at the hostname's DNS provider.
 // Ref: #
 type DomainDNSRecord struct {
-	// The kind of record.
+	// The kind of record: `TXT` proves the hostname, `CNAME` sends it to the server.
 	Type DomainDNSRecordType `json:"type"`
 	// The full name of the record.
 	Name string `json:"name"`
@@ -45134,17 +45216,19 @@ func (s *DomainDNSRecord) SetValue(val string) {
 	s.Value = val
 }
 
-// The kind of record.
+// The kind of record: `TXT` proves the hostname, `CNAME` sends it to the server.
 type DomainDNSRecordType string
 
 const (
-	DomainDNSRecordTypeTXT DomainDNSRecordType = "TXT"
+	DomainDNSRecordTypeTXT   DomainDNSRecordType = "TXT"
+	DomainDNSRecordTypeCNAME DomainDNSRecordType = "CNAME"
 )
 
 // AllValues returns all DomainDNSRecordType values.
 func (DomainDNSRecordType) AllValues() []DomainDNSRecordType {
 	return []DomainDNSRecordType{
 		DomainDNSRecordTypeTXT,
+		DomainDNSRecordTypeCNAME,
 	}
 }
 
@@ -45152,6 +45236,8 @@ func (DomainDNSRecordType) AllValues() []DomainDNSRecordType {
 func (s DomainDNSRecordType) MarshalText() ([]byte, error) {
 	switch s {
 	case DomainDNSRecordTypeTXT:
+		return []byte(s), nil
+	case DomainDNSRecordTypeCNAME:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -45163,6 +45249,9 @@ func (s *DomainDNSRecordType) UnmarshalText(data []byte) error {
 	switch DomainDNSRecordType(data) {
 	case DomainDNSRecordTypeTXT:
 		*s = DomainDNSRecordTypeTXT
+		return nil
+	case DomainDNSRecordTypeCNAME:
+		*s = DomainDNSRecordTypeCNAME
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -80152,6 +80241,52 @@ func (o OptDomPermissionDeniedDetails) Or(d DomPermissionDeniedDetails) DomPermi
 	return d
 }
 
+// NewOptDomProjectUnclaimedDetails returns new OptDomProjectUnclaimedDetails with value set to v.
+func NewOptDomProjectUnclaimedDetails(v DomProjectUnclaimedDetails) OptDomProjectUnclaimedDetails {
+	return OptDomProjectUnclaimedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomProjectUnclaimedDetails is optional DomProjectUnclaimedDetails.
+type OptDomProjectUnclaimedDetails struct {
+	Value DomProjectUnclaimedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDomProjectUnclaimedDetails was set.
+func (o OptDomProjectUnclaimedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomProjectUnclaimedDetails) Reset() {
+	var v DomProjectUnclaimedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomProjectUnclaimedDetails) SetTo(v DomProjectUnclaimedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomProjectUnclaimedDetails) Get() (v DomProjectUnclaimedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomProjectUnclaimedDetails) Or(d DomProjectUnclaimedDetails) DomProjectUnclaimedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDomReservedDetails returns new OptDomReservedDetails with value set to v.
 func NewOptDomReservedDetails(v DomReservedDetails) OptDomReservedDetails {
 	return OptDomReservedDetails{
@@ -109584,7 +109719,9 @@ type ProjectDomain struct {
 	// finds the DNS record, `verified` from then on, and from the start where there is nothing to prove.
 	Status ProjectDomainStatus `json:"status"`
 	// The records to create at the hostname's DNS provider. The `TXT` record proves that the hostname is
-	// yours. Empty for a name under `.localhost`, which DNS does not know.
+	// yours. The `CNAME` record sends the hostname to the server; it is there on a server that gives
+	// projects names, and elsewhere the server's operator says where a hostname has to point. Empty for a
+	// name the server gave the project, and for one under `.localhost`, which DNS does not know.
 	DNSRecords []DomainDNSRecord `json:"dns_records"`
 	// The project's login page on this domain. Null while the domain is pending, and on a server that
 	// serves no logins on custom domains.

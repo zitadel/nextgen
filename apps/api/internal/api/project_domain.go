@@ -19,7 +19,7 @@ func projectDomainErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrProjectDomainInvalid().Code, domain.ErrProjectDomainReserved().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectDomainLimit().Code, domain.ErrProjectDomainTaken().Code,
-		domain.ErrProjectDomainNotProven(nil).Code:
+		domain.ErrProjectDomainNotProven(nil).Code, domain.ErrProjectDomainProjectUnclaimed().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)
@@ -50,13 +50,13 @@ func (h *Handler) ListProjectDomains(ctx context.Context, params api.ListProject
 	return resp, nil
 }
 
-// AddProjectDomain stores a hostname as pending.
+// AddProjectDomain stores a hostname as pending, or gives the project one.
 func (h *Handler) AddProjectDomain(ctx context.Context, req *api.AddProjectDomainRequest, params api.AddProjectDomainParams) (api.AddProjectDomainRes, error) {
 	projectID := string(params.ProjectID)
 	if err := h.requireProjectAccess(ctx, projectID, domainAccess, opWrite); err != nil {
 		return nil, err
 	}
-	added, err := h.projectDomainService.Add(ctx, projectID, req.Hostname)
+	added, err := h.projectDomainService.Add(ctx, projectID, req.Hostname.Or(""))
 	if err != nil {
 		return nil, err
 	}
@@ -107,17 +107,10 @@ func (h *Handler) projectDomainToAPI(d *domain.ProjectDomain) *api.ProjectDomain
 		ID:         api.DomainID(d.ID),
 		Hostname:   d.Hostname,
 		Status:     api.ProjectDomainStatus(d.Status()),
-		DNSRecords: []api.DomainDNSRecord{},
+		DNSRecords: h.addresses.dnsRecords(d),
 		LoginURL:   loginURL,
 		Issuer:     issuer,
 		CreatedAt:  d.CreatedAt,
-	}
-	if !d.Local() {
-		resp.DNSRecords = append(resp.DNSRecords, api.DomainDNSRecord{
-			Type:  api.DomainDNSRecordTypeTXT,
-			Name:  d.VerificationRecordName(),
-			Value: d.VerificationRecordValue(),
-		})
 	}
 	if d.VerifiedAt != nil {
 		resp.VerifiedAt = api.NewOptNilDateTime(*d.VerifiedAt)

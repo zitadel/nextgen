@@ -5,14 +5,18 @@ content:
     schema:
       oneOf:
         - $ref: '../../../../../components/schemas/errors/dom-limit_reached.yaml'
+        - $ref: '../../../../../components/schemas/errors/dom-project_unclaimed.yaml'
         - $ref: '../../../../../components/schemas/errors/dom-taken.yaml'
       discriminator:
         propertyName: code
         mapping:
           dom.limit_reached: '../../../../../components/schemas/errors/dom-limit_reached.yaml'
+          dom.project_unclaimed: '../../../../../components/schemas/errors/dom-project_unclaimed.yaml'
           dom.taken: '../../../../../components/schemas/errors/dom-taken.yaml'
     examples:
       dom.limit_reached:
         $ref: '../../../../../components/examples/errors/dom-limit_reached.yaml'
+      dom.project_unclaimed:
+        $ref: '../../../../../components/examples/errors/dom-project_unclaimed.yaml'
       dom.taken:
         $ref: '../../../../../components/examples/errors/dom-taken.yaml'

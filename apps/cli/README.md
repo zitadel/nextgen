@@ -146,7 +146,7 @@ which ships in this package.
 * [`zitadel deployment list`](#zitadel-deployment-list)
 * [`zitadel deployment rollback [DEPLOYMENT_ID]`](#zitadel-deployment-rollback-deployment_id)
 * [`zitadel doctor`](#zitadel-doctor)
-* [`zitadel domain add HOSTNAME`](#zitadel-domain-add-hostname)
+* [`zitadel domain add [HOSTNAME]`](#zitadel-domain-add-hostname)
 * [`zitadel domain delete ID`](#zitadel-domain-delete-id)
 * [`zitadel domain get ID`](#zitadel-domain-get-id)
 * [`zitadel domain list`](#zitadel-domain-list)
@@ -1511,17 +1511,17 @@ EXAMPLES
   $ zitadel doctor --fix
 ```
 
-## `zitadel domain add HOSTNAME`
+## `zitadel domain add [HOSTNAME]`
 
-Add a custom domain and show the DNS record that proves it.
+Add a custom domain and show the DNS records it needs.
 
 ```
 USAGE
-  $ zitadel domain add HOSTNAME [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+  $ zitadel domain add [HOSTNAME] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
     [--color] [-e <value>] [--env-file <value>] [--dry-run] [--telemetry]
 
 ARGUMENTS
-  HOSTNAME  The hostname to add, such as auth.acme.com.
+  [HOSTNAME]  The hostname to add, such as auth.acme.com. Leave it out for the name the server gives the project.
 
 FLAGS
   -c, --cwd=<value>       Project directory to operate on.
@@ -1543,10 +1543,12 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Add a custom domain and show the DNS record that proves it.
+  Add a custom domain and show the DNS records it needs.
 
 EXAMPLES
   $ zitadel domain add auth.acme.com
+
+  $ zitadel domain add
 ```
 
 ## `zitadel domain delete ID`

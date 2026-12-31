@@ -36,7 +36,7 @@ func TestProjectDomainsAPI(t *testing.T) {
 
 	add := func(t *testing.T, client *helpers.ApiClient, projectID api.ProjectID, hostname string) *api.ProjectDomain {
 		t.Helper()
-		res, err := client.AddProjectDomain(t.Context(), &api.AddProjectDomainRequest{Hostname: hostname}, api.AddProjectDomainParams{ProjectID: projectID})
+		res, err := client.AddProjectDomain(t.Context(), &api.AddProjectDomainRequest{Hostname: api.NewOptString(hostname)}, api.AddProjectDomainParams{ProjectID: projectID})
 		require.NoError(t, err)
 		added, ok := res.(*api.ProjectDomain)
 		require.True(t, ok, helpers.MustMarshal(t, res))
@@ -81,10 +81,15 @@ func TestProjectDomainsAPI(t *testing.T) {
 	assert.True(t, added.Issuer.IsNull())
 	requireAddresses(t, "")
 	assert.Equal(t, api.ProjectDomainStatusPending, added.Status)
-	require.Len(t, added.DNSRecords, 1)
+	require.Len(t, added.DNSRecords, 2)
 	record := added.DNSRecords[0]
 	assert.Equal(t, api.DomainDNSRecordTypeTXT, record.Type)
 	assert.Equal(t, "_zitadel-challenge."+hostname, record.Name)
+	assert.Equal(t, api.DomainDNSRecord{
+		Type:  api.DomainDNSRecordTypeCNAME,
+		Name:  hostname,
+		Value: domain.ProjectHostname(string(projectID), helpers.ProjectsDomain),
+	}, added.DNSRecords[1])
 	assert.Equal(t, added, add(t, client, projectID, hostname), "adding it again answers what is stored")
 
 	unproven := verify(t, client, projectID, added.ID)
@@ -145,6 +150,61 @@ func TestProjectDomainsAPI(t *testing.T) {
 	assert.NotNil(t, page.Domains)
 }
 
+// A project that names no hostname has the server's name for it, once a team
+// answers for the project, and until it has one of its own.
+func TestProjectDomainsAPI_NameOfTheServer(t *testing.T) {
+	t.Parallel()
+	h := harness.EnsureTestServer(t)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false, nil)
+	require.NoError(t, err)
+	client, err := helpers.NewApiClient(h.URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+	projectID := api.ProjectID(project.ID)
+
+	add := func(t *testing.T, hostname api.OptString) api.AddProjectDomainRes {
+		t.Helper()
+		res, err := client.AddProjectDomain(t.Context(), &api.AddProjectDomainRequest{Hostname: hostname}, api.AddProjectDomainParams{ProjectID: projectID})
+		require.NoError(t, err)
+		return res
+	}
+	loginURL := func(t *testing.T) api.NilString {
+		t.Helper()
+		res, err := client.GetProject(t.Context(), api.GetProjectParams{ProjectID: projectID})
+		require.NoError(t, err)
+		require.IsType(t, &api.ProjectDetailResponse{}, res, helpers.MustMarshal(t, res))
+		return res.(*api.ProjectDetailResponse).LoginURL
+	}
+
+	status, code, _, ok := errorResponseParts(t, add(t, api.OptString{}))
+	require.True(t, ok)
+	assert.Equal(t, http.StatusConflict, status)
+	assert.Equal(t, domain.ErrProjectDomainProjectUnclaimed().Code, code)
+
+	claimProject(t, project.ID)
+	given, ok := add(t, api.OptString{}).(*api.ProjectDomain)
+	require.True(t, ok)
+	hostname := strings.ToLower(strings.TrimPrefix(project.ID, "proj_")) + "." + helpers.ProjectsDomain
+	assert.Equal(t, hostname, given.Hostname)
+	assert.Equal(t, api.ProjectDomainStatusVerified, given.Status)
+	assert.Empty(t, given.DNSRecords)
+	assert.Equal(t, api.NewNilString("https://"+hostname+"/login"), given.LoginURL)
+	assert.Equal(t, given.LoginURL, loginURL(t))
+	assert.Equal(t, given, add(t, api.OptString{}), "asking again answers the same name")
+
+	// The project's own hostname takes over, and the server's name stays.
+	own, ok := add(t, api.NewOptString("auth-"+strings.ToLower(helpers.RandString(12))+".example.com")).(*api.ProjectDomain)
+	require.True(t, ok)
+	assert.Equal(t, given.LoginURL, loginURL(t), "a pending domain changes nothing")
+	harness.DNS.SetTXT(own.DNSRecords[0].Name, own.DNSRecords[0].Value)
+	_, err = client.VerifyProjectDomain(t.Context(), api.VerifyProjectDomainParams{ProjectID: projectID, DomainID: own.ID})
+	require.NoError(t, err)
+	assert.Equal(t, api.NewNilString("https://"+own.Hostname+"/login"), loginURL(t))
+	read, err := client.GetProjectDomain(t.Context(), api.GetProjectDomainParams{ProjectID: projectID, DomainID: given.ID})
+	require.NoError(t, err)
+	assert.Equal(t, given, read)
+}
+
 func TestProjectDomainsAPI_RefusedHostnames(t *testing.T) {
 	t.Parallel()
 	h := harness.EnsureTestServer(t)
@@ -160,8 +220,9 @@ func TestProjectDomainsAPI_RefusedHostnames(t *testing.T) {
 		"127.0.0.1":                domain.ErrProjectDomainInvalid().Code,
 		"app.localhost":            domain.ErrProjectDomainInvalid().Code,
 		strings.TrimPrefix(helpers.ReservedDomainOrigin, "https://"): domain.ErrProjectDomainReserved().Code,
+		"acme." + helpers.ProjectsDomain:                             domain.ErrProjectDomainReserved().Code,
 	} {
-		res, err := client.AddProjectDomain(t.Context(), &api.AddProjectDomainRequest{Hostname: hostname}, api.AddProjectDomainParams{ProjectID: api.ProjectID(project.ID)})
+		res, err := client.AddProjectDomain(t.Context(), &api.AddProjectDomainRequest{Hostname: api.NewOptString(hostname)}, api.AddProjectDomainParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		status, got, _, ok := errorResponseParts(t, res)
 		require.True(t, ok, helpers.MustMarshal(t, res))

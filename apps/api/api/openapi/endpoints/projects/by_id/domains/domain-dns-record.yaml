@@ -9,9 +9,12 @@ required:
 properties:
   type:
     type: string
-    description: The kind of record.
+    description: |
+      The kind of record: `TXT` proves the hostname, `CNAME` sends it to the
+      server.
     enum:
       - TXT
+      - CNAME
   name:
     type: string
     description: The full name of the record.

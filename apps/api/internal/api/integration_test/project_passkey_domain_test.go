@@ -65,7 +65,7 @@ func TestUpdateProject_PasskeyDomain(t *testing.T) {
 	// A domain of the project counts once it is verified.
 	parent := strings.ToLower(helpers.RandString(12)) + ".example.com"
 	refused(t, parent)
-	res, err := client.AddProjectDomain(t.Context(), &api.AddProjectDomainRequest{Hostname: "auth." + parent}, api.AddProjectDomainParams{ProjectID: api.ProjectID(project.ID)})
+	res, err := client.AddProjectDomain(t.Context(), &api.AddProjectDomainRequest{Hostname: api.NewOptString("auth." + parent)}, api.AddProjectDomainParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.ProjectDomain{}, res, helpers.MustMarshal(t, res))
 	added := res.(*api.ProjectDomain)

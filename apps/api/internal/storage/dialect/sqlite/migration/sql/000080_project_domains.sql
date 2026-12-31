@@ -5,7 +5,7 @@ CREATE TABLE project_domains (
     project_id TEXT NOT NULL
     , id TEXT NOT NULL
     , hostname TEXT NOT NULL CHECK (hostname <> '')
-    , verification_token TEXT NOT NULL CHECK (verification_token <> '')
+    , verification_token TEXT NOT NULL
     , created_at INTEGER NOT NULL
     , verified_at INTEGER
     , PRIMARY KEY (project_id, id)

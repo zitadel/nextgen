@@ -4270,12 +4270,11 @@
     {
       "id": "domain add",
       "group": "Project settings",
-      "description": "Add a custom domain and show the DNS record that proves it.",
+      "description": "Add a custom domain and show the DNS records it needs.",
       "args": [
         {
           "name": "hostname",
-          "description": "The hostname to add, such as auth.acme.com.",
-          "required": true
+          "description": "The hostname to add, such as auth.acme.com. Leave it out for the name the server gives the project."
         }
       ],
       "flags": [
@@ -4305,6 +4304,9 @@
       "examples": [
         {
           "command": "domain add auth.acme.com"
+        },
+        {
+          "command": "domain add"
         }
       ]
     },

@@ -58,10 +58,11 @@ export class DomainService extends ApiService {
   /**
    * Add a hostname. Adding one the project already has answers it as stored.
    *
-   * @param hostname - The hostname to add.
+   * @param hostname - The hostname to add; without one, the name the server
+   *   gives the project.
    * @returns The domain, with the DNS records to create.
    */
-  async add(hostname: string): Promise<CustomDomain> {
+  async add(hostname?: string): Promise<CustomDomain> {
     return this.client.addProjectDomain(this.projectId, { hostname });
   }
 

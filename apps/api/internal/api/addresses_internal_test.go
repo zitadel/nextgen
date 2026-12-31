@@ -55,3 +55,20 @@ func TestAddressesMCP(t *testing.T) {
 	assert.Equal(t, api.NewNilString("https://zitadel.example/mcp"), Addresses{MCP: "https://zitadel.example/mcp"}.mcpURL())
 	assert.True(t, Addresses{}.mcpURL().IsNull())
 }
+
+// The records name what the customer creates at their own provider, so there
+// are none for a name that is the server's or the local machine's.
+func TestAddressesDNSRecords(t *testing.T) {
+	t.Parallel()
+	own := &domain.ProjectDomain{ProjectID: "proj_01KWH9D4", Hostname: "auth.example.com", VerificationToken: "abc"}
+	proof := api.DomainDNSRecord{Type: api.DomainDNSRecordTypeTXT, Name: "_zitadel-challenge.auth.example.com", Value: "zitadel-domain-verification=abc"}
+	named := Addresses{ProjectsDomain: "eu1.projects.example"}
+
+	assert.Equal(t, []api.DomainDNSRecord{proof}, Addresses{}.dnsRecords(own))
+	assert.Equal(t, []api.DomainDNSRecord{
+		proof,
+		{Type: api.DomainDNSRecordTypeCNAME, Name: "auth.example.com", Value: "01kwh9d4.eu1.projects.example"},
+	}, named.dnsRecords(own))
+	assert.Equal(t, []api.DomainDNSRecord{}, named.dnsRecords(&domain.ProjectDomain{Hostname: "01kwh9d4.eu1.projects.example"}))
+	assert.Equal(t, []api.DomainDNSRecord{}, named.dnsRecords(&domain.ProjectDomain{Hostname: "app.localhost", VerificationToken: "abc"}))
+}

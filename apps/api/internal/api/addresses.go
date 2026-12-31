@@ -19,6 +19,9 @@ type Addresses struct {
 	// HostedLogin and OAuth report whether the server serves the login on the
 	// projects' domains, and OAuth with it.
 	HostedLogin, OAuth bool
+	// ProjectsDomain is the domain under which every project has a name that
+	// leads to the server ([domain.ProjectHostname]). Empty for none.
+	ProjectsDomain string
 }
 
 // WithAddresses gives the answers the addresses they name. Same chainable
@@ -42,6 +45,30 @@ func (a Addresses) onDomain(d *domain.ProjectDomain) (loginURL, issuer api.NilSt
 		issuer.SetTo(origin)
 	}
 	return loginURL, issuer
+}
+
+// dnsRecords are the records that make d the project's: one that proves it
+// and, where the deployment has a name for the project, one that sends it
+// there. That name is the project's alone, so that it can move without a
+// customer's record changing. DNS knows no local name, and holds what a name
+// the deployment gave needs.
+func (a Addresses) dnsRecords(d *domain.ProjectDomain) []api.DomainDNSRecord {
+	if d.Local() || d.Given() {
+		return []api.DomainDNSRecord{}
+	}
+	records := []api.DomainDNSRecord{{
+		Type:  api.DomainDNSRecordTypeTXT,
+		Name:  d.VerificationRecordName(),
+		Value: d.VerificationRecordValue(),
+	}}
+	if a.ProjectsDomain != "" {
+		records = append(records, api.DomainDNSRecord{
+			Type:  api.DomainDNSRecordTypeCNAME,
+			Name:  d.Hostname,
+			Value: domain.ProjectHostname(d.ProjectID, a.ProjectsDomain),
+		})
+	}
+	return records
 }
 
 func (a Addresses) mcpURL() api.NilString {

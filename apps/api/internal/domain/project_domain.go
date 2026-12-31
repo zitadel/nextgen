@@ -58,7 +58,8 @@ type ProjectDomain struct {
 	Hostname string
 	// VerificationToken is what the TXT record has to hold. It is public, as
 	// the record is, and random per domain, so a record left behind proves
-	// nothing for a project that adds the hostname later.
+	// nothing for a project that adds the hostname later. A name the
+	// deployment gave the project has none: there is nothing to prove.
 	VerificationToken string
 	CreatedAt         time.Time
 	// VerifiedAt is when the project proved the hostname, nil while pending.
@@ -76,6 +77,10 @@ func (d *ProjectDomain) Status() ProjectDomainStatus {
 // Local reports whether the hostname is a name of the local machine, which
 // DNS does not know: nobody can prove it, and nobody else gets there.
 func (d *ProjectDomain) Local() bool { return strings.HasSuffix(d.Hostname, localSuffix) }
+
+// Given reports whether the deployment gave the project this name
+// ([ProjectHostname]). Every other hostname is the project's own.
+func (d *ProjectDomain) Given() bool { return d.VerificationToken == "" }
 
 // Origin is where a browser finds the hostname: on https and its own port,
 // which is what a certificate vouches for. A local name has no certificate and
@@ -111,6 +116,14 @@ func (d *ProjectDomain) ProvenBy(records []string) bool {
 		}
 	}
 	return false
+}
+
+// ProjectHostname is the name a deployment gives a project under
+// projectsDomain. It is the project's ID, which no other project has or will
+// have, so the name never becomes another's and tells nobody whose it is.
+func ProjectHostname(projectID, projectsDomain string) string {
+	_, name, _ := strings.Cut(projectID, "_")
+	return strings.ToLower(strings.ReplaceAll(name, "_", "-")) + "." + projectsDomain
 }
 
 // NewDomainVerificationToken returns the random part of a TXT record.
@@ -210,6 +223,12 @@ func ErrProjectDomainPermissionDenied() Error {
 // ErrProjectDomainLimit is a project that holds MaxProjectDomains already.
 func ErrProjectDomainLimit() Error {
 	return newError(PrefixProjectDomain.ErrorCodePrefix("limit_reached"), "domain: the project has as many domains as it may have; remove one first", nil, nil)
+}
+
+// ErrProjectDomainProjectUnclaimed is a project no team owns yet, which the
+// deployment gives no name: nobody would answer for the login page on it.
+func ErrProjectDomainProjectUnclaimed() Error {
+	return newError(PrefixProjectDomain.ErrorCodePrefix("project_unclaimed"), "claim the project before it gets a name from this server; a hostname of your own needs no claim", nil, nil)
 }
 
 // ErrProjectDomainTaken is a proven hostname another project verified first.

@@ -536,6 +536,9 @@ type DomainRecord = {
 /** How many custom domains a project holds at most (`domain.MaxProjectDomains`). */
 const MAX_PROJECT_DOMAINS = 10;
 
+/** The domain under which the server gives each project a name (`domains.projects_domain`). */
+const PROJECTS_DOMAIN = "eu1.projects.example";
+
 const DOMAIN_NOT_FOUND = errorBody("dom.not_found", "domain: not found");
 
 /** How long an invitation's link stays redeemable (`domain.InvitationExpiration`). */
@@ -2413,13 +2416,28 @@ function domainDnsRecord(domain: DomainRecord): AddProjectDomain201["dns_records
   return { type: "TXT", name: `_zitadel-challenge.${domain.hostname}`, value: domain.value };
 }
 
+/** The name the server gives a project: its ID, as in `domain.ProjectHostname`. */
+function projectHostname(projectId: string): string {
+  return `${projectId}.${PROJECTS_DOMAIN}`;
+}
+
+/** Whether a domain is the name the server gave its project. */
+function isGiven(domain: DomainRecord): boolean {
+  return domain.hostname === projectHostname(domain.projectId);
+}
+
 /** A custom domain as every operation answers it. */
 function domainResponse(domain: DomainRecord): AddProjectDomain201 {
   return {
     id: domain.id,
     hostname: domain.hostname,
     status: domain.verifiedAt === null ? "pending" : "verified",
-    dns_records: [domainDnsRecord(domain)],
+    dns_records: isGiven(domain)
+      ? []
+      : [
+          domainDnsRecord(domain),
+          { type: "CNAME", name: domain.hostname, value: projectHostname(domain.projectId) },
+        ],
     ...addressesOn(domain),
     created_at: domain.createdAt,
     ...(domain.verifiedAt === null ? {} : { verified_at: domain.verifiedAt }),
@@ -2439,7 +2457,8 @@ function addressesOn(
 
 /**
  * Where a project is reached: the API and the MCP endpoint at the address the
- * request came to, and the login on the domain the project verified first.
+ * request came to, and the login on the domain the project verified first,
+ * where the name the server gave it comes after its own.
  */
 function projectAddresses(
   projectId: string,
@@ -2448,7 +2467,11 @@ function projectAddresses(
   const apiUrl = apiBaseUrl(new URL(request.url).origin);
   const verified = projectDomains(projectId)
     .filter((domain) => domain.verifiedAt !== null)
-    .sort((a, b) => Date.parse(a.verifiedAt ?? "") - Date.parse(b.verifiedAt ?? ""));
+    .sort(
+      (a, b) =>
+        Number(isGiven(a)) - Number(isGiven(b)) ||
+        Date.parse(a.verifiedAt ?? "") - Date.parse(b.verifiedAt ?? ""),
+    );
   return { api_url: apiUrl, mcp_url: `${apiUrl}/mcp`, ...addressesOn(verified[0]) };
 }
 
@@ -4660,9 +4683,22 @@ export function setupPlatformHandlers() {
           status: 404,
         });
       }
+      const given = body.data.hostname === undefined;
+      if (given && !store.claims.has(projectId)) {
+        return HttpResponse.json(
+          errorBody(
+            "dom.project_unclaimed",
+            "claim the project before it gets a name from this server; a hostname of your own needs no claim",
+          ),
+          { status: 409 },
+        );
+      }
       // Stands in for `domain.NormalizeProjectDomain`, which also refuses
       // addresses, long names and names of the local machine.
-      const hostname = body.data.hostname.trim().toLowerCase().replace(/\.$/, "");
+      const hostname = (body.data.hostname ?? projectHostname(projectId))
+        .trim()
+        .toLowerCase()
+        .replace(/\.$/, "");
       if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(hostname)) {
         return HttpResponse.json(
           errorBody("dom.invalid", "domain: must be a hostname such as auth.example.com"),
@@ -4688,7 +4724,7 @@ export function setupPlatformHandlers() {
           value: `zitadel-domain-verification=${randomBytes(16).toString("hex")}`,
           published: false,
           createdAt: nowIso(),
-          verifiedAt: null,
+          verifiedAt: given ? nowIso() : null,
           seq: ++store.lastSeq,
         };
         store.domains.set(domain.id, domain);

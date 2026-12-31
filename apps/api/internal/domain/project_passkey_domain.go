@@ -32,7 +32,9 @@ func NormalizePasskeyDomain(raw string) (string, error) {
 
 // CheckPasskeyDomain refuses a passkey domain that no page of the project is
 // on or under: no page could use it, so it is a mistake. domains are the
-// project's domains; a pending one does not count.
+// project's domains; a pending one does not count. A name the deployment gave
+// the project counts only for itself, because what is above it is every
+// project's.
 func (p *Project) CheckPasskeyDomain(passkeyDomain string, domains []*ProjectDomain) error {
 	for _, origin := range p.Origins {
 		// A wildcard stands for labels under the rest of the name, so the
@@ -42,7 +44,8 @@ func (p *Project) CheckPasskeyDomain(passkeyDomain string, domains []*ProjectDom
 		}
 	}
 	for _, d := range domains {
-		if d.Status() == ProjectDomainStatusVerified && underDomain(d.Hostname, passkeyDomain) {
+		if d.Status() == ProjectDomainStatusVerified &&
+			(d.Hostname == passkeyDomain || !d.Given() && underDomain(d.Hostname, passkeyDomain)) {
 			return nil
 		}
 	}

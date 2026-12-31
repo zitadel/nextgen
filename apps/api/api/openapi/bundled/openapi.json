@@ -5899,8 +5899,8 @@
         "x-zitadel-cli": "domain add",
         "x-zitadel-availability": "project",
         "summary": "Add a custom domain",
-        "description": "Adds a custom domain to the project, `pending` until its DNS record is found.\n\nThe answer names the `TXT` record to create at the hostname's DNS provider.\nCreate it, then call `verifyProjectDomain`\n(`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id`\nfrom the answer. A pending domain reserves nothing: another project may add\nthe same hostname, and the first to prove it has it.\n\nWhere there is nothing to prove, the answer is `verified` already: for a\nname under `.localhost`, which only a server on your own machine takes, and\non a server whose operator asks for no proof. If another project has the\nhostname, the request is then refused with `dom.taken`.\n\nAdding a hostname the project already has answers `201` with the stored\ndomain and the same DNS record. A project may have up to 10 domains; one more is\nrefused with `dom.limit_reached`. A new domain records a `domain.added`\nevent.\n",
-        "x-zitadel-agent-note": "A pending domain does nothing until its DNS record exists: show the person\n`dns_records`, wait until they created it, then call verifyProjectDomain.\n",
+        "description": "Adds a custom domain to the project, `pending` until its DNS record is found.\n\nThe answer names the DNS records to create at the hostname's provider.\nCreate them, then call `verifyProjectDomain`\n(`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id`\nfrom the answer. A pending domain reserves nothing: another project may add\nthe same hostname, and the first to prove it has it.\n\nWithout a `hostname`, the server gives the project a name of its own, made\nof the project's ID and always the same one. It needs no DNS record. The\nrequest is refused with `dom.project_unclaimed` while no team owns the\nproject, and with `dom.invalid` on a server that has no names to give. A\npasskey made on that name does not work on a hostname of yours later.\n\nWhere there is nothing to prove, the answer is `verified` already: for a\nname the server gives, for one under `.localhost`, which only a server on\nyour own machine takes, and on a server whose operator asks for no proof.\nIf another project has the hostname, the request is then refused with\n`dom.taken`.\n\nAdding a hostname the project already has answers `201` with the stored\ndomain and the same DNS records. A project may have up to 10 domains; one\nmore is refused with `dom.limit_reached`. A new domain records a\n`domain.added` event.\n",
+        "x-zitadel-agent-note": "A pending domain does nothing until its DNS records exist: show the person\n`dns_records`, wait until they created them, then call verifyProjectDomain.\n",
         "tags": [
           "Projects"
         ],
@@ -36875,9 +36875,10 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "The kind of record.",
+            "description": "The kind of record: `TXT` proves the hostname, `CNAME` sends it to the\nserver.\n",
             "enum": [
-              "TXT"
+              "TXT",
+              "CNAME"
             ]
           },
           "name": {
@@ -36925,7 +36926,7 @@
           },
           "dns_records": {
             "type": "array",
-            "description": "The records to create at the hostname's DNS provider. The `TXT` record\nproves that the hostname is yours. Empty for a name under `.localhost`,\nwhich DNS does not know.\n",
+            "description": "The records to create at the hostname's DNS provider. The `TXT` record\nproves that the hostname is yours. The `CNAME` record sends the hostname\nto the server; it is there on a server that gives projects names, and\nelsewhere the server's operator says where a hostname has to point. Empty\nfor a name the server gave the project, and for one under `.localhost`,\nwhich DNS does not know.\n",
             "items": {
               "$ref": "#/components/schemas/domain-dns-record"
             }
@@ -37042,12 +37043,9 @@
       },
       "add-project-domain-request": {
         "title": "AddProjectDomainRequest",
-        "description": "The custom domain to add.",
+        "description": "The custom domain to add. Without a `hostname` the server gives the project a\nname of its own, where it has them to give.\n",
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "hostname"
-        ],
         "properties": {
           "hostname": {
             "type": "string",
@@ -37110,6 +37108,26 @@
               "code": {
                 "type": "string",
                 "const": "dom.limit_reached"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dom-project_unclaimed": {
+        "description": "Claim the project before it gets a name from this server; a hostname of your own needs no claim\n\nError code: dom.project_unclaimed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dom.project_unclaimed"
               }
             },
             "required": [
@@ -48839,6 +48857,13 @@
           "message": "domain: the project has as many domains as it may have; remove one first"
         }
       },
+      "dom-project_unclaimed": {
+        "summary": "dom.project_unclaimed",
+        "value": {
+          "code": "dom.project_unclaimed",
+          "message": "claim the project before it gets a name from this server; a hostname of your own needs no claim"
+        }
+      },
       "dom-taken": {
         "summary": "dom.taken",
         "value": {
@@ -57889,6 +57914,9 @@
                   "$ref": "#/components/schemas/dom-limit_reached"
                 },
                 {
+                  "$ref": "#/components/schemas/dom-project_unclaimed"
+                },
+                {
                   "$ref": "#/components/schemas/dom-taken"
                 }
               ],
@@ -57896,6 +57924,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "dom.limit_reached": "#/components/schemas/dom-limit_reached",
+                  "dom.project_unclaimed": "#/components/schemas/dom-project_unclaimed",
                   "dom.taken": "#/components/schemas/dom-taken"
                 }
               }
@@ -57903,6 +57932,9 @@
             "examples": {
               "dom.limit_reached": {
                 "$ref": "#/components/examples/dom-limit_reached"
+              },
+              "dom.project_unclaimed": {
+                "$ref": "#/components/examples/dom-project_unclaimed"
               },
               "dom.taken": {
                 "$ref": "#/components/examples/dom-taken"

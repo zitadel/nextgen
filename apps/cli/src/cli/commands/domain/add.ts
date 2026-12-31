@@ -17,23 +17,31 @@ function line(record: DnsRecord): string {
   return escapeControlCharacters(`${record.type}  ${record.name}  ${record.value}`);
 }
 
+/** What a person has to know before others sign in on a name the server gave. */
+const GIVEN_WARNING =
+  "A passkey made on this name does not work on a hostname of your own later. If you will have one, add it before people sign up.";
+
 /**
- * `zitadel domain add <hostname>` — add a custom domain to the project.
+ * `zitadel domain add [hostname]` — add a domain for the project's login.
  *
- * It answers the DNS record to create. The domain stays pending until
- * `zitadel domain verify` finds that record. A domain with nothing to prove,
- * such as app.localhost on a local server, is verified at once.
+ * It answers the DNS records to create. The domain stays pending until
+ * `zitadel domain verify` finds the one that proves it. A domain with nothing
+ * to prove is verified at once: the name the server gives a project that names
+ * no hostname, or app.localhost on a local server.
  */
 export default class DomainAdd extends Telemetered(ChangeCommand) {
-  static override description = "Add a custom domain and show the DNS record that proves it.";
+  static override description = "Add a custom domain and show the DNS records it needs.";
   static override group = CommandGroups.projectSettings;
   static override groupOrder = 3;
 
-  static override examples = ["<%= config.bin %> domain add auth.acme.com"];
+  static override examples = [
+    "<%= config.bin %> domain add auth.acme.com",
+    "<%= config.bin %> domain add",
+  ];
   static override args = {
     hostname: nonBlankArg({
-      required: true,
-      description: "The hostname to add, such as auth.acme.com.",
+      description:
+        "The hostname to add, such as auth.acme.com. Leave it out for the name the server gives the project.",
     }),
   };
 
@@ -48,12 +56,14 @@ export default class DomainAdd extends Telemetered(ChangeCommand) {
       verb: "add",
       topic: "domain",
       id: args.hostname,
+      clause:
+        args.hostname === undefined ? "with the name the server gives the project" : undefined,
       next: await this.realRun(),
     });
   }
 
   /**
-   * Adds the hostname.
+   * Adds the hostname, or asks for the server's name for the project.
    *
    * @param input - The flags and arguments of the run.
    * @returns The run's envelope.
@@ -67,6 +77,7 @@ export default class DomainAdd extends Telemetered(ChangeCommand) {
         status: "ok",
         data: { title, ...domain },
         summary: { title, ...servedAt(domain) },
+        ...(args.hostname === undefined ? { warnings: [GIVEN_WARNING] } : {}),
       };
     }
     const title = `Added ${hostname}`;
@@ -76,7 +87,7 @@ export default class DomainAdd extends Telemetered(ChangeCommand) {
       summary: {
         title,
         sections: [],
-        lines: ["Create this record at your DNS provider, then verify the domain:"].concat(
+        lines: ["Create this at your DNS provider, then verify the domain:"].concat(
           domain.dns_records.map(line),
         ),
       },

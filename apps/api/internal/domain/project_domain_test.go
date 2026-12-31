@@ -89,3 +89,17 @@ func TestProjectDomainProof(t *testing.T) {
 	assert.Len(t, domain.NewDomainVerificationToken(), 32)
 	assert.NotEqual(t, domain.NewDomainVerificationToken(), domain.NewDomainVerificationToken())
 }
+
+func TestProjectHostname(t *testing.T) {
+	t.Parallel()
+	for projectID, want := range map[string]string{
+		"proj_01KWH1P4MYS7F0N9WD3P2E4YM5": "01kwh1p4mys7f0n9wd3p2e4ym5.eu1.projects.example",
+		"proj_platform":                   "platform.eu1.projects.example",
+		"proj_eu1_01KWH1P4":               "eu1-01kwh1p4.eu1.projects.example",
+	} {
+		got := domain.ProjectHostname(projectID, "eu1.projects.example")
+		assert.Equal(t, want, got)
+		_, err := domain.NormalizeProjectDomain(got)
+		assert.NoError(t, err, got)
+	}
+}

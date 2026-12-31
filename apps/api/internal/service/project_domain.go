@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -25,7 +26,8 @@ const (
 // (ADR 104).
 type ProjectDomainService interface {
 	// Add stores a domain: pending, or verified at once where there is nothing
-	// to prove. A hostname the project already has is answered as it is stored.
+	// to prove. An empty hostname asks for the name the deployment gives the
+	// project. A hostname the project already has is answered as it is stored.
 	Add(ctx context.Context, projectID, hostname string) (*domain.ProjectDomain, error)
 	// Get returns the domain. One the project does not have is
 	// [domain.ErrProjectDomainNotFound].
@@ -44,7 +46,8 @@ type ProjectDomainService interface {
 	Serving(ctx context.Context, host string) (*domain.ProjectDomain, error)
 	// Main returns the domain the project is told to use, or nil when it has
 	// none verified: the one it verified first, so that a further one changes
-	// no address an app already has.
+	// no address an app already has. The name the deployment gave it is the one
+	// only until the project has a hostname of its own.
 	Main(ctx context.Context, projectID string) (*domain.ProjectDomain, error)
 }
 
@@ -77,27 +80,38 @@ type ProjectDomainConfig struct {
 	// ReservedOrigins are the origins the deployment itself answers on. No
 	// project may have their hosts.
 	ReservedOrigins []string
+	// ProjectsDomain is the domain under which the deployment gives each
+	// project that asks a name ([domain.ProjectHostname]), normalized. Empty,
+	// it gives none.
+	ProjectsDomain string
+	// PlatformProjectID is the project the deployment's own accounts are in,
+	// empty for none. With one, only a project a team owns is given a name.
+	PlatformProjectID string
 	// Resolver answers the TXT lookups; nil is the system's resolver.
 	Resolver TXTResolver
 }
 
 type projectDomainService struct {
-	db            StatementPool
-	resolver      TXTResolver
-	trustUnproven bool
-	local         bool
-	reservedHosts []string
-	now           func() time.Time
+	db                StatementPool
+	resolver          TXTResolver
+	trustUnproven     bool
+	local             bool
+	reservedHosts     []string
+	projectsDomain    string
+	platformProjectID string
+	now               func() time.Time
 }
 
 // NewProjectDomainService manages the domains in db under cfg.
 func NewProjectDomainService(db StatementPool, cfg ProjectDomainConfig) ProjectDomainService {
 	s := &projectDomainService{
-		db:            db,
-		resolver:      cfg.Resolver,
-		trustUnproven: cfg.TrustUnproven,
-		local:         cfg.Local,
-		now:           time.Now,
+		db:                db,
+		resolver:          cfg.Resolver,
+		trustUnproven:     cfg.TrustUnproven,
+		local:             cfg.Local,
+		projectsDomain:    cfg.ProjectsDomain,
+		platformProjectID: cfg.PlatformProjectID,
+		now:               time.Now,
 	}
 	if s.resolver == nil {
 		s.resolver = net.DefaultResolver
@@ -115,21 +129,9 @@ func (s *projectDomainService) Add(ctx context.Context, projectID, rawHostname s
 	ctx, end := startSpan(ctx, "ProjectDomainService.Add")
 	defer end(&err)
 
-	hostname, err := domain.NormalizeProjectDomain(rawHostname)
+	projectDomain, err := s.newDomain(projectID, rawHostname)
 	if err != nil {
 		return nil, err
-	}
-	if slices.Contains(s.reservedHosts, hostname) {
-		return nil, domain.ErrProjectDomainReserved()
-	}
-	projectDomain := &domain.ProjectDomain{
-		ProjectID:         projectID,
-		Hostname:          hostname,
-		VerificationToken: domain.NewDomainVerificationToken(),
-	}
-	if projectDomain.Local() && !s.local {
-		return nil, domain.ErrProjectDomainInvalid().
-			WithMessage("domain: a name under .localhost works only with a Zitadel server on your own machine")
 	}
 
 	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
@@ -141,11 +143,20 @@ func (s *projectDomainService) Add(ctx context.Context, projectID, rawHostname s
 			}
 			return err
 		}
+		if projectDomain.Given() {
+			claimed, err := projectIsClaimedOrExempt(ctx, stmts, s.platformProjectID, projectID)
+			if err != nil {
+				return err
+			}
+			if !claimed {
+				return domain.ErrProjectDomainProjectUnclaimed()
+			}
+		}
 		held, err := stmts.ListProjectDomains(ctx, projectDomainListOptions(projectID, domain.MaxProjectDomains, ""))
 		if err != nil {
 			return err
 		}
-		if i := slices.IndexFunc(held.Items, func(d *domain.ProjectDomain) bool { return d.Hostname == hostname }); i >= 0 {
+		if i := slices.IndexFunc(held.Items, func(d *domain.ProjectDomain) bool { return d.Hostname == projectDomain.Hostname }); i >= 0 {
 			projectDomain = held.Items[i]
 		} else {
 			if len(held.Items) >= domain.MaxProjectDomains {
@@ -165,6 +176,35 @@ func (s *projectDomainService) Add(ctx context.Context, projectID, rawHostname s
 	})
 	if err != nil {
 		return nil, projectDomainError(err, "failed to add the domain")
+	}
+	return projectDomain, nil
+}
+
+// newDomain is the domain a project asks for: the hostname it names, or the
+// one the deployment gives it when it names none.
+func (s *projectDomainService) newDomain(projectID, rawHostname string) (*domain.ProjectDomain, error) {
+	projectDomain := &domain.ProjectDomain{ProjectID: projectID}
+	switch {
+	case rawHostname != "":
+		projectDomain.VerificationToken = domain.NewDomainVerificationToken()
+	case s.projectsDomain != "":
+		rawHostname = domain.ProjectHostname(projectID, s.projectsDomain)
+	default:
+		return nil, domain.ErrProjectDomainInvalid().
+			WithMessage("domain: name a hostname, such as auth.example.com; this server gives projects none")
+	}
+	var err error
+	if projectDomain.Hostname, err = domain.NormalizeProjectDomain(rawHostname); err != nil {
+		return nil, err
+	}
+	// The names under the projects' domain are the deployment's to give.
+	if slices.Contains(s.reservedHosts, projectDomain.Hostname) ||
+		!projectDomain.Given() && s.projectsDomain != "" && strings.HasSuffix("."+projectDomain.Hostname, "."+s.projectsDomain) {
+		return nil, domain.ErrProjectDomainReserved()
+	}
+	if projectDomain.Local() && !s.local {
+		return nil, domain.ErrProjectDomainInvalid().
+			WithMessage("domain: a name under .localhost works only with a Zitadel server on your own machine")
 	}
 	return projectDomain, nil
 }
@@ -234,9 +274,11 @@ func (s *projectDomainService) setVerified(ctx context.Context, stmts AllStateme
 }
 
 // vouchedFor reports whether the domain needs no proof: the operator answers
-// for every hostname, or it is a name of the local machine.
-func (s *projectDomainService) vouchedFor(projectDomain *domain.ProjectDomain) bool {
-	return s.trustUnproven || projectDomain.Local()
+// for every hostname, it is a name of the local machine, or the very one the
+// deployment gives this project.
+func (s *projectDomainService) vouchedFor(d *domain.ProjectDomain) bool {
+	return s.trustUnproven || d.Local() ||
+		s.projectsDomain != "" && d.Hostname == domain.ProjectHostname(d.ProjectID, s.projectsDomain)
 }
 
 // prove asks DNS for the domain's TXT record.
@@ -318,11 +360,20 @@ func (s *projectDomainService) Main(ctx context.Context, projectID string) (_ *d
 	}
 	var main *domain.ProjectDomain
 	for _, d := range held.Items {
-		if d.VerifiedAt != nil && (main == nil || d.VerifiedAt.Before(*main.VerifiedAt)) {
+		if d.VerifiedAt != nil && (main == nil || goesBefore(d, main)) {
 			main = d
 		}
 	}
 	return main, nil
+}
+
+// goesBefore reports whether a project is told to use its verified domain a
+// rather than b.
+func goesBefore(a, b *domain.ProjectDomain) bool {
+	if a.Given() != b.Given() {
+		return b.Given()
+	}
+	return a.VerifiedAt.Before(*b.VerifiedAt)
 }
 
 // projectDomainListOptions is a page of the project's domains, oldest first.
