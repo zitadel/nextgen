@@ -1,13 +1,13 @@
-# ADR 107: Authorization for APIs and MCP Servers 2: Policy-based
+# ADR 106: Authorization for APIs and MCP Servers 2: Policy-based
 
 > **Status:** Proposed
 > **Date:** 2026-12-30
 > **Context:** Token roles and scopes cannot answer questions about one particular thing.
-> **Related:** ADR 106 (token-based authorization), ADR 032 (permission catalogs), ADR 034 (external permission management)
+> **Related:** ADR 105 (token-based authorization), ADR 032 (permission catalogs), ADR 034 (external permission management)
 
 ## Context
 
-ADR 106 decides access with the roles and scopes in the login token. That answers “can this user delete lists?”. It cannot answer “can this user delete list 7?”, because only the application knows who owns list 7.
+ADR 105 decides access with the roles and scopes in the login token. That answers “can this user delete lists?”. It cannot answer “can this user delete list 7?”, because only the application knows who owns list 7.
 
 Today a developer writes such rules as code inside each tool. The rules are then spread across the application, they are hard to review, and every change needs a new release.
 
@@ -69,7 +69,7 @@ We use [Open Policy Agent](https://www.openpolicyagent.org/docs/) (OPA) as the p
 **Rules that always apply.**
 
 - The SDK refuses a call unless OPA answers that it is allowed. An empty answer counts as a refusal.
-- Scope and role rules from ADR 106 still apply.
+- Scope and role rules from ADR 105 still apply.
 
 ### Where the SDK sits
 
