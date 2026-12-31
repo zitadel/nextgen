@@ -737,8 +737,11 @@ func TestProjectService_Delete(t *testing.T) {
 			name: "ok",
 			id:   "proj_aaa",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").Return(nil, nil)
-				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(true, nil)
+				// Marked first: a role written until then is in the list.
+				gomock.InOrder(
+					s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(true, nil),
+					s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").Return(nil, nil),
+				)
 				s.EXPECT().DeleteAuthzAssignmentsOfProject(gomock.Any(), "proj_aaa").Return(nil)
 			},
 		},
@@ -746,7 +749,6 @@ func TestProjectService_Delete(t *testing.T) {
 			name: "unknown id skips emit",
 			id:   "proj_aaa",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").Return(nil, nil)
 				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(false, nil)
 				// InsertEvent must not be required.
 			},
@@ -762,6 +764,7 @@ func TestProjectService_Delete(t *testing.T) {
 			name: "a team that owns another project keeps it",
 			id:   "proj_aaa",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(true, nil)
 				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").
 					Return([]*domain.AuthzAssignment{domain.NewClaimTeamAssignment("proj_bbb", "team_a")}, nil)
 			},
@@ -782,7 +785,6 @@ func TestProjectService_Delete(t *testing.T) {
 			name: "delete failed",
 			id:   "proj_aaa",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").Return(nil, nil)
 				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(false, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),

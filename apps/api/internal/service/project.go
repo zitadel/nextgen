@@ -857,6 +857,17 @@ func (s *projectService) Delete(ctx context.Context, id string) (err error) {
 	}
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
+		// The mark is what deletes the project: nothing finds it any more and
+		// its tokens are refused. ProjectsPurge deletes its rows. It goes
+		// before the read of the roles to revoke: it waits for a role
+		// assignment that holds the project, so the read finds that role too.
+		marked, err := stmts.MarkProjectDeleted(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !marked {
+			return domain.ErrProjectNotFound()
+		}
 		held, err := stmts.ListAuthzAssignmentsOnOtherProjects(ctx, id)
 		if err != nil {
 			return err
@@ -869,15 +880,6 @@ func (s *projectService) Delete(ctx context.Context, id string) (err error) {
 		}
 		if len(owned) > 0 {
 			return domain.ErrProjectTeamOwnsProject(owned)
-		}
-		// The mark is what deletes the project: nothing finds it any more and
-		// its tokens are refused. ProjectsPurge deletes its rows.
-		marked, err := stmts.MarkProjectDeleted(ctx, id)
-		if err != nil {
-			return err
-		}
-		if !marked {
-			return domain.ErrProjectNotFound()
 		}
 		// The access check and the last-admin checks read the assignments
 		// alone, so these cannot wait for the purge.

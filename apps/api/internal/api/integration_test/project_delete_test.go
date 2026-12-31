@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -385,4 +386,94 @@ func TestDeleteProjectEndsRolesOnOtherProjects(t *testing.T) {
 	recorded, err := stmts.ListEvents(t.Context(), opts)
 	require.NoError(t, err)
 	assert.Len(t, recorded.Items, 1)
+}
+
+// Without a platform project, a user of any project can be given a role on any
+// other. A deleted project keeps its users until its purge, so a role given to
+// one of them around the delete must not outlive the project.
+func TestDeleteProjectLeavesNoRoleGivenMeanwhile(t *testing.T) {
+	t.Parallel()
+
+	db := harness.EnsureServiceDB(t)
+	roles := service.NewRoleAssignmentService(db, service.StatementsUserRefResolver{Pool: db}, "")
+	projects := harness.EnsureProjectService(t)
+	setup := func(t *testing.T) (homeID, otherID, userID, teamID string) {
+		t.Helper()
+		home, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true, nil)
+		require.NoError(t, err)
+		other, err := projects.Create(t.Context(), helpers.ProjectName(), nil, true, nil)
+		require.NoError(t, err)
+		harness.CleanupProject(t, home.ID)
+		harness.CleanupProject(t, other.ID)
+		userID, teamID = harness.CreateUserOwnedByTeam(t, home.ID)
+		return home.ID, other.ID, userID, teamID
+	}
+	// during runs contender while hold's transaction is open, and returns the
+	// contender's error once both are done.
+	during := func(t *testing.T, hold func(context.Context, service.AllStatements) error, contender func(context.Context) error) error {
+		t.Helper()
+		var once sync.Once
+		done := make(chan error, 1)
+		err := db.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			if err := hold(ctx, tx.Statements()); err != nil {
+				return err
+			}
+			once.Do(func() { go func() { done <- contender(context.WithoutCancel(t.Context())) }() })
+			// Time for the contender to reach its wait.
+			time.Sleep(200 * time.Millisecond)
+			return nil
+		})
+		require.NoError(t, err)
+		return <-done
+	}
+
+	t.Run("given after the delete", func(t *testing.T) {
+		t.Parallel()
+		homeID, otherID, userID, teamID := setup(t)
+		require.NoError(t, projects.Delete(t.Context(), homeID))
+
+		_, err := roles.Create(t.Context(), service.CreateRoleAssignmentInput{ProjectID: otherID, UserID: userID, Relation: "viewer"})
+		require.ErrorIs(t, err, domain.ErrRoleAssignmentPrincipalNotFound())
+		_, err = roles.Create(t.Context(), service.CreateRoleAssignmentInput{ProjectID: otherID, TeamID: teamID, Relation: "viewer"})
+		require.ErrorIs(t, err, domain.ErrRoleAssignmentPrincipalNotFound())
+	})
+
+	t.Run("given while the delete commits", func(t *testing.T) {
+		t.Parallel()
+		homeID, otherID, userID, _ := setup(t)
+
+		err := during(t, func(ctx context.Context, stmts service.AllStatements) error {
+			_, err := stmts.MarkProjectDeleted(ctx, homeID)
+			return err
+		}, func(ctx context.Context) error {
+			_, err := roles.Create(ctx, service.CreateRoleAssignmentInput{ProjectID: otherID, UserID: userID, Relation: "viewer"})
+			return err
+		})
+		require.ErrorIs(t, err, domain.ErrRoleAssignmentPrincipalNotFound())
+	})
+
+	t.Run("committed while the delete waits", func(t *testing.T) {
+		t.Parallel()
+		homeID, otherID, userID, _ := setup(t)
+
+		role := &domain.AuthzAssignment{
+			ProjectID:     otherID,
+			CatalogID:     domain.SystemCatalogID,
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   userID,
+			ObjectType:    "project",
+			Relation:      "viewer",
+		}
+		role.ApplyScope(domain.NewProjectAssignmentScope())
+		err := during(t, func(ctx context.Context, stmts service.AllStatements) error {
+			if err := stmts.LockProject(ctx, homeID); err != nil {
+				return err
+			}
+			return stmts.CreateAuthzAssignment(ctx, role)
+		}, func(ctx context.Context) error { return projects.Delete(ctx, homeID) })
+		require.NoError(t, err)
+		ended, err := db.Statements().GetAuthzAssignment(t.Context(), otherID, role.ID)
+		require.NoError(t, err)
+		assert.NotNil(t, ended.RevokedAt)
+	})
 }
