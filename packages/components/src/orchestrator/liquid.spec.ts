@@ -877,7 +877,7 @@ describe("LiquidJS engine", () => {
     expect(result).toContain('autocomplete="username"');
     expect(result).toContain('autocomplete="new-password"');
     // No static password complexity copy or YYYY-MM-DD date hint: a password
-    // hint comes only from the field's own `validation.min_length`, which this
+    // hint comes only from the field's own `validation` lengths, which this
     // field lacks, and native <input type="date"> handles its own localized
     // format.
     expect(result).not.toContain("At least 8 characters");
@@ -893,12 +893,12 @@ describe("LiquidJS engine", () => {
     expect(result).not.toContain("compact");
   });
 
-  it("fieldRuleHint names the minimum length of a password the user chooses", async () => {
+  it("fieldRuleHint names the length bounds of a password the user chooses", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const result = engine.parseAndRenderSync('{{ "" | fieldRuleHint: f }}', {
       f: { type: "password", validation: { min_length: 15, max_length: 64 } },
     });
-    expect(result).toBe("At least 15 characters.");
+    expect(result).toBe("At least 15 characters. At most 64 characters.");
   });
 
   it("fieldRuleHint keeps the help text it is given", async () => {
@@ -909,19 +909,41 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("Use a passphrase.");
   });
 
-  it("fieldRuleHint says singular for a minimum of one", async () => {
+  it("fieldRuleHint names only the maximum of a password with no minimum", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
+    const result = engine.parseAndRenderSync('{{ "" | fieldRuleHint: f }}', {
+      f: { type: "password", validation: { max_length: 64 } },
+    });
+    expect(result).toBe("At most 64 characters.");
+  });
+
+  it("fieldRuleHint says singular for a bound of one", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale, language: "en" });
     expect(
       engine.parseAndRenderSync('{{ "" | fieldRuleHint: f }}', {
-        f: { type: "password", validation: { min_length: 1 } },
+        f: { type: "password", validation: { min_length: 1, max_length: 1 } },
       }),
-    ).toBe("At least 1 character.");
+    ).toBe("At least 1 character. At most 1 character.");
   });
 
   it.each([
-    ["a password with no minimum", { type: "password", validation: { max_length: 64 } }],
+    ["both hints", { "hint.field_min_length": "", "hint.field_max_length": "" }, ""],
+    ["the minimum hint", { "hint.field_min_length": "" }, "At most 64 characters."],
+    ["the maximum hint", { "hint.field_max_length": "" }, "At least 15 characters."],
+  ])("fieldRuleHint leaves no gap when the locale hides %s", async (_name, hidden, expected) => {
+    const engine = await createLiquidEngine({ locale: { ...fullLocale, ...hidden } });
+    const result = engine.parseAndRenderSync('{{ "" | fieldRuleHint: f }}', {
+      f: { type: "password", validation: { min_length: 15, max_length: 64 } },
+    });
+    expect(result).toBe(expected);
+  });
+
+  it.each([
     ["a password with a zero minimum", { type: "password", validation: { min_length: 0 } }],
-    ["a field that is not a password", { type: "text", validation: { min_length: 3 } }],
+    [
+      "a field that is not a password",
+      { type: "text", validation: { min_length: 3, max_length: 64 } },
+    ],
     ["a field with no validation", { type: "password" }],
   ])("fieldRuleHint says nothing for %s", async (_name, f) => {
     const engine = await createLiquidEngine({ locale: fullLocale });
@@ -958,9 +980,9 @@ describe("LiquidJS engine", () => {
       });
     };
 
-    it("shows its minimum length under the field before anything is typed", async () => {
+    it("shows its length bounds under the field before anything is typed", async () => {
       expect(await renderRegisterPassword(fullLocale)).toContain(
-        '<span slot="help">At least 15 characters.</span>',
+        '<span slot="help">At least 15 characters. At most 64 characters.</span>',
       );
     });
 
