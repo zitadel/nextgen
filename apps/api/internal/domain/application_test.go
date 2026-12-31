@@ -24,6 +24,13 @@ func webClient(redirectURIs ...string) domain.ApplicationClientDocument {
 func TestValidateRegisteredApplication(t *testing.T) {
 	t.Parallel()
 
+	public := func(redirectURIs ...string) domain.ApplicationClientDocument {
+		client := webClient(redirectURIs...)
+		client.Type = "public"
+		return client
+	}
+	publicWithSecret := public("https://shop.example.com/cb")
+	publicWithSecret.Secret = new("${{ SHOP_SPA_SECRET }}")
 	tests := []struct {
 		name    string
 		clients []domain.ApplicationClientDocument
@@ -59,6 +66,26 @@ func TestValidateRegisteredApplication(t *testing.T) {
 			clients: []domain.ApplicationClientDocument{webClient("https://ok.example.com/cb", "http://shop.example.com/cb")},
 			wantErr: domain.ErrApplicationInvalid(nil, nil),
 			want:    map[string]string{"/clients/0/redirect_uris/1": "an http redirect URI must be on a loopback host"},
+		},
+		{
+			name:    "a confidential client's http on a name under localhost passes",
+			clients: []domain.ApplicationClientDocument{webClient("http://shop.localhost:5173/cb")},
+		},
+		{
+			name:    "a public client's http on localhost and loopback passes",
+			clients: []domain.ApplicationClientDocument{public("http://localhost/cb", "http://127.0.0.1/cb", "http://[::1]/cb")},
+		},
+		{
+			name:    "a public client's http on a name under localhost",
+			clients: []domain.ApplicationClientDocument{public("https://shop.localhost/cb", "http://shop.localhost:5173/cb")},
+			wantErr: domain.ErrApplicationInvalid(nil, nil),
+			want:    map[string]string{"/clients/0/redirect_uris/1": "a public client's http redirect URI must be on localhost or a loopback IP address, not on a name under localhost"},
+		},
+		{
+			name:    "a public client that names a secret is told it holds none",
+			clients: []domain.ApplicationClientDocument{publicWithSecret},
+			wantErr: domain.ErrApplicationInvalid(nil, nil),
+			want:    map[string]string{"/clients/0/secret": "a public client holds no secret; only a confidential client names one"},
 		},
 		{
 			name:    "a fragment",
@@ -154,6 +181,11 @@ func TestValidateDeclaredApplication(t *testing.T) {
 	}
 	withoutRedirect := declared(new("shop-web"), new("${{ SHOP_WEB_SECRET }}"))
 	withoutRedirect.RedirectURIs = nil
+	public := func(secret *string) domain.ApplicationClientDocument {
+		client := declared(new("shop-spa"), secret)
+		client.Type = "public"
+		return client
+	}
 	tests := []struct {
 		name   string
 		client domain.ApplicationClientDocument
@@ -170,6 +202,15 @@ func TestValidateDeclaredApplication(t *testing.T) {
 				"/clients/0/client_id": "a client declared in a release sets its client_id",
 				"/clients/0/secret":    "a confidential client declared in a release names the variable holding its secret",
 			},
+		},
+		{
+			name:   "a public client passes without a secret variable",
+			client: public(nil),
+		},
+		{
+			name:   "a public client that names a secret variable",
+			client: public(new("${{ SHOP_SPA_SECRET }}")),
+			want:   map[string]string{"/clients/0/secret": "a public client holds no secret; only a confidential client names one"},
 		},
 		{
 			name:   "the rules both writers share still hold",
@@ -233,6 +274,15 @@ func TestReviseRegisteredApplication(t *testing.T) {
 			wantDetails: map[string][]string{"fields": {"/clients/0/client_id"}},
 		},
 		{
+			name: "a changed type",
+			current: domain.ApplicationDocument{Clients: []domain.ApplicationClientDocument{
+				{Slug: "web", ClientID: new("client_01KWH3B"), Type: "confidential"},
+			}},
+			document:    []domain.ApplicationClientDocument{{Slug: "web", Type: "public"}},
+			wantErr:     domain.ErrApplicationFieldImmutable(nil),
+			wantDetails: map[string][]string{"fields": {"/clients/0/type"}},
+		},
+		{
 			name:        "an omitted client",
 			current:     current,
 			document:    []domain.ApplicationClientDocument{{Slug: "api"}},
@@ -286,13 +336,31 @@ func TestReviseRegisteredApplication(t *testing.T) {
 	}
 }
 
+func TestNewRegisteredApplicationGivesOnlyAConfidentialClientASecret(t *testing.T) {
+	t.Parallel()
+
+	confidential := webClient("https://shop.example.com/cb")
+	confidential.Type = "confidential"
+	public := webClient("https://shop.example.com/spa")
+	public.Slug, public.Type = "spa", "public"
+	doc := domain.ApplicationDocument{Slug: "shop", Name: "Shop", Clients: []domain.ApplicationClientDocument{confidential, public}}
+
+	_, clients, plainSecrets, err := domain.NewRegisteredApplication("prj", doc, []byte("{}"), secrets.NewRandomSecretGenerator())
+	require.NoError(t, err)
+	require.Len(t, clients, 2)
+	require.Len(t, plainSecrets, 2)
+	assert.NotEmpty(t, plainSecrets[0], "the confidential client gets its first secret")
+	assert.Empty(t, plainSecrets[1], "the public client holds none")
+}
+
 // A release checks clients against every client the application ever
 // stored: it may drop one and declare it again, never under another
-// client_id.
+// client_id. It checks a client's type against the newest revision.
 func TestReviseDeclaredApplication(t *testing.T) {
 	t.Parallel()
 
-	declared := &domain.Application{ProjectID: "prj", ID: "app", Slug: "shop", IsDeclared: true}
+	declared := &domain.Application{ProjectID: "prj", ID: "app", Slug: "shop", IsDeclared: true, Document: []byte(`{"clients":[{"slug":"web","client_id":"shop-web"},{"slug":"api","client_id":"shop-api"}]}`)}
+	confidential := &domain.Application{ProjectID: "prj", ID: "app", Slug: "shop", IsDeclared: true, Document: []byte(`{"clients":[{"slug":"web","client_id":"shop-web","type":"confidential"}]}`)}
 	stored := []*domain.ApplicationClient{
 		{Slug: "web", ClientID: "shop-web"},
 		{Slug: "api", ClientID: "shop-api"},
@@ -331,6 +399,13 @@ func TestReviseDeclaredApplication(t *testing.T) {
 			document:    []domain.ApplicationClientDocument{{Slug: "web", ClientID: new("shop-web")}, {Slug: "api", ClientID: new("shop-api-2")}},
 			wantErr:     domain.ErrApplicationFieldImmutable(nil),
 			wantDetails: map[string][]string{"fields": {"/clients/1/client_id"}},
+		},
+		{
+			name:        "a client turned public",
+			old:         confidential,
+			document:    []domain.ApplicationClientDocument{{Slug: "web", ClientID: new("shop-web"), Type: "public"}},
+			wantErr:     domain.ErrApplicationFieldImmutable(nil),
+			wantDetails: map[string][]string{"fields": {"/clients/0/type"}},
 		},
 		{
 			name:     "a new client with a reserved prefix",

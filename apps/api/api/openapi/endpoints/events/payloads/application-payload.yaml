@@ -20,9 +20,10 @@ properties:
     type: array
     description: |
       The `client_id` of each client the write created. A registered
-      application's new client got a new secret; a declared one's names the
-      variable holding its secret. For `application.client_secret.rotated`,
-      the clients whose secrets were replaced.
+      application's new confidential client got a new secret; a declared
+      one's names the variable holding its secret. A public client holds no
+      secret. For `application.client_secret.rotated`, the clients whose
+      secrets were replaced.
     items:
       type: string
   revision_id:

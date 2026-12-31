@@ -508,6 +508,39 @@ func TestFlowAuthRequests_AFirstPartyAnswerIsNotRemembered(t *testing.T) {
 	assert.Nil(t, w.put)
 }
 
+// A first-party client on the person's device is asked as any other client
+// there: its answer is remembered and ticks its next step, which still shows.
+func TestFlowAuthRequests_AFirstPartyClientOnTheDeviceIsAskedEachTime(t *testing.T) {
+	t.Parallel()
+	client := domain.ApplicationClientDocument{Type: "public", IsFirstParty: true}
+	request := withoutSecretScopes(rememberingRequest(loopbackRedirect))
+	remembered := remembers(t, client, request, "user.read", "offline_access")
+
+	consent := asks(t, client, request, remembered)
+	assert.False(t, consent.Remembered)
+	assert.Equal(t, []string{"user.read", "offline_access"}, consent.Selected)
+}
+
+func TestFlowAuthRequests_AFirstPartyClientOnTheDeviceLosesWithdrawnGrants(t *testing.T) {
+	t.Parallel()
+	client := domain.ApplicationClientDocument{Type: "public", IsFirstParty: true}
+	request := withoutSecretScopes(rememberingRequest(loopbackRedirect))
+	stored := remembers(t, client, request, "user.read", "user.write", "offline_access")
+
+	w := newFlowAuthRequestWorld(t)
+	w.remembered, w.held = stored, 1
+	w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
+	w.client(client)
+	w.requests.issues("dep_1.the-code", nil)
+	in := flowAuthRequestInput
+	in.Scopes, in.Answered, in.ShownDigest = []string{"user.read"}, true, stored.ClientDigest
+	_, err := w.sut.Answer(t.Context(), in)
+	require.NoError(t, err)
+	require.NotNil(t, w.put)
+	assert.Equal(t, []string{"client_1"}, w.ended)
+	assert.Equal(t, domain.EventTypeAuthTokenRevoked, w.events[len(w.events)-1].EventType)
+}
+
 // A request that names a scope a consent never remembers shows the step, to
 // a client that could skip it otherwise, ticked as the person answered: a
 // skip never leaves out a scope the request named.

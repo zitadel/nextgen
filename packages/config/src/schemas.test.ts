@@ -455,6 +455,15 @@ describe("applicationConfigSchema", () => {
   it("finds nothing to refuse in a declared application", () => {
     expect(declaredApplicationIssues(application())).toEqual([]);
   });
+
+  it("takes a public client without a secret and refuses one that names it", () => {
+    const publicClient = application({ type: "public", secret: undefined });
+    expect(applicationConfigSchema.safeParse(publicClient).success).toBe(true);
+    expect(declaredApplicationIssues(publicClient)).toEqual([]);
+    expect(
+      declaredApplicationIssues(application({ type: "public" })).map((issue) => issue.path),
+    ).toEqual(["clients.0.secret"]);
+  });
 });
 
 /**
