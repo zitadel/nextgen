@@ -1,10 +1,22 @@
 # ADR 105: Authorization for APIs and MCP Servers 1: Token-based
 
 > **Status:** Proposed
-> **Blocked by:** the Zitadel server does not yet issue tokens for a customer’s own API, and tokens do not carry roles
+>
+> **Needs:**
+>
+> - Zitadel issues tokens for a customer’s own API
+> - Tokens carry roles ([issue 425](https://github.com/zitadel/nextgen/issues/425))
+> - ADR 034 (external permission management) decides which roles an agent’s token carries
+>
 > **Date:** 2026-12-30
 > **Context:** A valid login token shows who the caller is, not what the caller can do.
-> **Related:** [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md), section 5 on protected APIs and scopes; [ADR 034 (external permission management)](034-external-permission-management.md); [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md); [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
+>
+> **Related:**
+>
+> - [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md), section 5 on protected APIs and scopes
+> - [ADR 034 (external permission management)](034-external-permission-management.md)
+> - [ADR 104 (securing MCP servers)](104-sdks-for-securing-mcp-servers.md)
+> - [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
 
 ## Context
 
@@ -27,13 +39,6 @@ A token never says who owns one particular thing, such as list 7.
 | Scope | What the app or agent was granted. |
 
 ## Decision
-
-### What this needs before it works
-
-| Needed | For what | Exists today |
-|---|---|---|
-| The Zitadel server issues tokens for a customer’s own API | Scope rules | No |
-| Tokens carry roles. ADR 034 (external permission management) must first decide which roles an agent’s token carries ([issue 425](https://github.com/zitadel/nextgen/issues/425)) | Role rules | No |
 
 ### 1. What the SDKs do
 
