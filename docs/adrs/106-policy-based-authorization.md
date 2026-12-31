@@ -72,7 +72,7 @@ Approving this ADR approves step 1: OPA as the policy engine, and a connector to
 
 Zitadel will use Open Policy Agent (OPA) as the policy engine. For each call, the SDK asks an OPA server whether the call is allowed.
 
-The SDK uses the OPA [REST API](https://www.openpolicyagent.org/docs/rest-api), which is JSON over HTTP. It does not use [AuthZEN](https://openid.net/specs/authorization-api-1_0.html), the OpenID standard for such questions, because OPA [does not support it](https://github.com/open-policy-agent/opa/issues/8449).
+The SDK uses the OPA [REST API](https://www.openpolicyagent.org/docs/rest-api), which is JSON over HTTP. It does not use [AuthZEN](https://openid.net/specs/authorization-api-1_0.html), the OpenID standard for such questions. The standard OPA server has no AuthZEN endpoint. It needs an [extra proxy](https://github.com/open-policy-agent/contrib/tree/main/authzen/authzen-proxy), which the customer would also have to run.
 
 Zitadel chose OPA for these reasons:
 
@@ -105,11 +105,13 @@ The application passes those facts to the SDK. In pseudocode:
 ```text
 function delete_list(request):
     list = load_list(request.id)
-    require_allowed(request, "delete_list", resource = { id: list.id, owner: list.owner })
+    require_allowed(request, "delete_list", resource = { type: "list", id: list.id, owner: list.owner })
     delete(list)
 ```
 
 ### 4. How it works
+
+The check runs inside the route or tool, after the application loads the facts and before it changes or returns data.
 
 The customer runs the OPA server. The normal setup is a sidecar. OPA publishes an [official container image](https://hub.docker.com/r/openpolicyagent/opa) and documents how to deploy it with [Docker](https://www.openpolicyagent.org/docs/deploy/docker) and on [Kubernetes](https://www.openpolicyagent.org/docs/deploy/k8s). Zitadel does not host OPA.
 
@@ -149,7 +151,7 @@ Zitadel delivers this in two steps:
 
 **Audit endpoint (step 2).** OPA records each decision: who asked, what for, and the answer. It sends these records, called decision logs, to a Zitadel web address. The customer turns this on in the OPA configuration. A decision log includes the facts that the application sent, which can be sensitive. OPA must [hide sensitive fields](https://www.openpolicyagent.org/docs/management-decision-logs#masking-sensitive-data) before it sends a log. The policy store ADR will decide which fields OPA hides by default.
 
-**What this changes in earlier ADRs.** [ADR 034 (external permission management)](034-external-permission-management.md) says that customers write permission rules in the OpenFGA language and need no separate authorization service. ADR 032 (permission catalogs) planned one engine for Zitadel’s and customers’ rules. This ADR changes both for policies: the customer writes them in Rego and runs OPA. Customers still give users access to apps, and tokens still carry the result. The Zitadel server still uses its engine for Zitadel’s own permissions.
+**What this changes in earlier ADRs.** [ADR 034 (external permission management)](034-external-permission-management.md) says that customers write permission rules in the OpenFGA language and need no separate authorization service. ADR 032 (permission catalogs) planned one engine for Zitadel’s and customers’ rules. This ADR changes both for policies: the customer writes them in Rego and runs OPA. Customers still give users access to apps, and tokens still carry the result. The Zitadel server still uses its engine for Zitadel’s own permissions. ADR 032 rejected a sidecar because it needs its own copy of the facts, which can be out of date. OPA needs no copy here, because the application sends current facts with each question. OPA does not filter lists, so the application still does that in its own query. ADR 066 (operation policies) uses another language, CEL, inside the Zitadel server, and leaves Rego open for an engine outside it.
 
 ### 5. Rules that always apply
 
@@ -196,6 +198,7 @@ OpenFGA is a server that answers questions from relationships it stores, such as
 
 ## References
 
+- [Open Policy Agent AuthZEN proxy](https://github.com/open-policy-agent/contrib/tree/main/authzen/authzen-proxy)
 - [ADR 032 (permission catalogs)](032-permission-catalogs.md)
 - [ADR 034 (external permission management)](034-external-permission-management.md)
 - [ADR 066 (operation policies)](066-operation-policies.md)
