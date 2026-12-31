@@ -118,26 +118,6 @@ allow if {
 | 2 | A policy store that OPA downloads from | Manages the policies in Zitadel |
 | 2 | An audit endpoint that receives decision logs, keeps them and shows them | Turns on decision logs in OPA |
 
-### Alternatives considered
-
-We looked at two other engines. Cedar gives us no server to run or host, and OpenFGA needs a copy of each application's data.
-
-**[Cedar](https://docs.cedarpolicy.com/)** is an open source policy language and a library that decides. It is not a server.
-
-- The Cedar project publishes no official server and no sidecar container. The sidecar we found, [cedar-agent](https://github.com/permitio/cedar-agent), comes from another company.
-- There is therefore no official remote protocol. For remote checks, we would have to build and run a policy service ourselves.
-- Cedar downloads no policies and records no decisions. We would have to build both.
-- It can run inside the application, but then every SDK language has to carry the engine and keep it up to date.
-- That adds about 30 MB for .NET and Python. In our test it did not work for PHP, or for .NET on Alpine Linux.
-
-**[OpenFGA](https://openfga.dev/docs)** is a server that answers questions from relationships it stores, such as “Anna owns list 7”.
-
-- It decides from facts in its own database. An application can send a few facts with a question, but for real use it has to copy its facts into that database and keep them current.
-- It can be built into Go programs only. Every other SDK would need it as a second service with a database.
-- It is a good fit for rules that follow long chains of relationships, which most of our customers do not need to start with.
-
-ADR 032 stays in place for the permissions of Zitadel itself.
-
 ## Consequences
 
 ### Positive
@@ -154,4 +134,26 @@ The product also gets a second rule language, because the server uses OpenFGA (A
 
 Only checks that OPA decides are in the audit trail. Scope and role checks are not. A separate policy store ADR (to do) will describe where OPA downloads policies and where it sends its decisions.
 
-Optional, and not decided: an OPA server that Zitadel hosts, for customers who do not want to run one.
+## Alternatives considered
+
+We looked at two other engines. Cedar gives us no server to run or host, and OpenFGA needs a copy of each application's data.
+
+### Cedar
+
+[Cedar](https://docs.cedarpolicy.com/) is an open source policy language and a library that decides. It is not a server.
+
+- The Cedar project publishes no official server and no sidecar container. The sidecar we found, [cedar-agent](https://github.com/permitio/cedar-agent), comes from another company.
+- There is therefore no official remote protocol. For remote checks, we would have to build and run a policy service ourselves.
+- Cedar downloads no policies and records no decisions. We would have to build both.
+- It can run inside the application, but then every SDK language has to carry the engine and keep it up to date.
+- That adds about 30 MB for .NET and Python. In our test it did not work for PHP, or for .NET on Alpine Linux.
+
+### OpenFGA
+
+[OpenFGA](https://openfga.dev/docs) is a server that answers questions from relationships it stores, such as “Anna owns list 7”.
+
+- It decides from facts in its own database. An application can send a few facts with a question, but for real use it has to copy its facts into that database and keep them current.
+- It can be built into Go programs only. Every other SDK would need it as a second service with a database.
+- It is a good fit for rules that follow long chains of relationships, which most of our customers do not need to start with.
+
+ADR 032 stays in place for the permissions of Zitadel itself.
