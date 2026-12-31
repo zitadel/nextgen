@@ -24,14 +24,17 @@
   default of `zitadel setup`.
 - A hostname belongs to one project, the first that proves it with a DNS
   record.
-- On such a hostname only the login answers, so it can be the login-only
-  issuer ADR 082 §9 asks for. The issuer is the hostname itself,
-  `https://auth.acme.com`.
+- On such a hostname only the login answers (decided on 2026-12-31). The API
+  and MCP stay on the server's own address, and no project secret or person's
+  token is taken on the hostname. So it can be the login-only issuer ADR 082 §9
+  asks for. The issuer is the hostname itself, `https://auth.acme.com`.
+- The API's answers name every address, so nobody has to put one together.
 - A project can say which domain its passkeys belong to, so that one passkey
   works in the app and on the hosted login.
-- Built so far: adding, proving and removing hostnames (§2 to §4), the hosted
-  page in the server (§5, §6), which is off by default, and the passkey domain
-  (§7).
+- A server can give a project a name under a domain of the server's operator,
+  so that a project has a hosted login before it has a hostname.
+- Built: everything in the server (§1 to §9). The page and the names are off by
+  default. Routes and certificates in our cloud are not built (§10).
 
 ## Context
 
@@ -74,6 +77,10 @@ must not take a hostname off the login.
 - A hostname is stored in lower case and without a final dot. An
   internationalized name is given in its ASCII form. An IP address, a
   wildcard, a name with one label and the server's own hosts are refused.
+- A name under `.localhost`, such as `acme.localhost`, is accepted only by a
+  server whose own address is on the local machine. There is nothing to prove,
+  because nobody else gets to such a name, so it is verified at once. Its login
+  is on the scheme and port of the server, `http://acme.localhost:8080/login`.
 - Any number of projects can have the same hostname **pending**. A pending
   domain does nothing and reserves nothing, so nobody can block a name they
   do not own.
@@ -118,10 +125,36 @@ with the hostname.
 ### 5. Only the login answers there
 
 A request to a project's hostname reaches the login page, its assets, the
-calls that page makes and the authorization server's endpoints. Everything
-else, such as the Console, the management API and MCP, answers `404`. The page
-is served with a strict content security policy and
-`frame-ancestors 'none'`. With that the hostname is a login-only issuer.
+calls that page makes and the authorization server's endpoints. The page is
+served with a strict content security policy and `frame-ancestors 'none'`.
+With that the hostname is a login-only issuer.
+
+Everything else answers `404 req.wrong_host`: the Console, the management API,
+MCP and the calls of another project. The error names the project, the API's
+address and MCP's, so that a program or an agent that took the login's address
+for the server's finds its way. A person gets a page with a link to the login.
+It is a `404` because the path is not there. `421` makes some clients repeat
+the request, and `401` or `403` would send the caller to look for a mistake in
+the credential.
+
+That the whole API does not move to the hostname, as it does with a custom
+domain at Auth0, was decided on 2026-12-31, for three reasons:
+
+- **The customer's DNS decides where the hostname leads, and it can lapse.** A
+  person's token opens all of that person's projects, and a project secret
+  opens the whole project, so neither is to be sent there. The page's calls
+  refuse a request with an `Authorization` header before anything reads it. A
+  caller learns that on the first try and not on the day the hostname leads
+  elsewhere. An OAuth client's credential and a user's access token belong to
+  this issuer, and its endpoints take them.
+- **Agents and tools need one address that is known before the project is.** A
+  sandbox allows hosts before it starts, one MCP connection reaches every
+  project, and Terraform creates a project and configures it in one run.
+- **Creating a project is on the server's address anyway**, because there is
+  no project yet.
+
+The paths are the same on every address, so the calls a user's app makes can
+come to the hostname later without breaking anything.
 
 The server resolves the project from the hostname, never from a parameter, and
 only from a verified domain. It reads the request's own `Host`. It does not
@@ -147,8 +180,9 @@ not appear on it. The server therefore knows its own addresses, and answers
 own are `server.public_base`, `server.console_origins`, and what no project
 can have: an IP address, `localhost` and a name without a dot. An internal
 name with a dot, such as `zitadel.default.svc.cluster.local`, goes into
-`server.console_origins`. The health checks answer under any name. When the
-lookup fails, the request fails.
+`server.console_origins`. A name under `.localhost` that no project has is the
+server's too. The health checks answer under any name. When the lookup fails,
+the request fails.
 
 A verified hostname needs no entry in the project's origins. A sign-in opens
 there, and the hostname is an OAuth issuer, because the request arrived on it.
@@ -167,12 +201,13 @@ server looks no hostname up.
 
 ### 6. The page is a page like any other
 
-The page holds `<zitadel-login>` and the project's publishable key, the
-credential made for a browser (ADR 036). It calls the same public endpoints
+The page holds `<zitadel-login>` and no key. It calls the same public endpoints
 from the same origin as a page in an app, including the exchange of the
 handoff, which sets the session cookie of ADR 073 on the hostname. The Console
-signs in the same way. The project secret stays out of it, and the server has
-no second way to end a sign-in.
+signs in the same way. The exchange takes a credential: the server adds the
+project's publishable key (ADR 036), as an app's SDK proxy adds its own, but not
+to a call that another site makes a browser send. The project secret stays out
+of it, and the server has no second way to end a sign-in.
 
 A sign-in that an app started through OAuth goes back to the app. One that
 nobody started ends at `/`, which shows who is signed in and signs them out.
@@ -205,16 +240,78 @@ of the page, so a passkey made on `app.acme.com` does not work on
 - A caller that names the relying party itself, with the project secret, still
   does.
 
-### 8. Default addresses
+### 8. The answers name the addresses
 
-Zitadel's cloud can give a project an address before it has a hostname.
+An address is something the API answers and nobody puts together. Creating,
+reading and updating a project answers:
 
-- It is not under `zitadel.com`, so a page of a customer never shares a site
-  with our own.
-- It offers no passkeys unless the project turns them on: they would be tied
-  to our domain and lost with the move to the customer's.
+| Field | Address |
+| --- | --- |
+| `api_url` | The API for this project |
+| `mcp_url` | The MCP endpoint for it; `null` on a server without one |
+| `login_url` | The hosted login |
+| `issuer` | The OAuth issuer of the hosted login |
 
-### 9. Certificates stay outside the server
+`login_url` and `issuer` are `null` until the project has a verified domain on a
+server that serves the hosted login. Each domain answers its own two. With
+several domains the project's are those of the one verified first, so that a
+further one changes nothing an app already uses.
+
+An address can then change its form, for example carry a region, without a
+client that has to know the rule. One client still has a rule: the CLI derives
+the MCP address it writes to `.mcp.json` from the server's address. It has to
+read `mcp_url` before that can differ from project to project.
+
+### 9. The server can give a project a name
+
+`domains.projects_domain` is a domain whose wildcard, in DNS and in a
+certificate, leads to the server. With it, `POST …/domains` without a
+`hostname` gives the project a name:
+
+```
+01kwh1p4mys7f0n9wd3p2e4ym5.<projects_domain>
+```
+
+The setting is empty by default, and then such a request is refused.
+
+- **The name is the project's ID**, in lower case and without its prefix. No
+  other project ever gets it, and the project gets the same one again after it
+  removed it. It tells nobody whose project it is, and nobody can choose one
+  that looks like a bank's.
+- **Only a project that a team owns gets one** (`409 dom.project_unclaimed`).
+  Anybody can create a project without an account, and a public login page on
+  the operator's domain invites phishing. A hostname of the customer's own
+  needs no claim. A server without a platform project knows no claims and asks
+  for none.
+- **Only the server gives them.** A request that spells out a name under
+  `projects_domain` is refused (`400 dom.reserved`).
+- **It is a custom domain in all else.** It is verified at once, counts towards
+  the 10 and can be removed.
+- **A hostname of the customer's own goes first.** As soon as one is verified,
+  the project's `login_url` and `issuer` are on it. The given name keeps
+  answering until the project removes it, so nobody is locked out on that day.
+- **It is where a customer's `CNAME` points.** `dns_records` of the customer's
+  own hostname then has a second record, with the project's given name as its
+  target, whether or not the project asked for that name. A target of its own
+  for each project lets a project move without a change to the customer's DNS,
+  which neither a shared name nor the hosting provider's does.
+- **It offers passkeys.** One made there does not work on another hostname
+  later, which the API, the CLI and its skill say where they give the name. An
+  earlier version of this record switched them off instead. That would show
+  people a step with nothing to do but skip it, in every project, for the sake
+  of those that move later. A server can bridge such a move with
+  `/.well-known/webauthn` on the given name (related origins).
+
+For our cloud this record proposes:
+
+- A domain that is not under `zitadel.com`, so a customer's page never shares a
+  site with ours, and that is on the Public Suffix List, so that a browser
+  treats two projects as two sites.
+- The region in it, with one `projects_domain` for each region's server, such
+  as `eu1.login.example`. DNS alone then leads a project's name, and every
+  `CNAME` to it, to the right region. The server needs no rule for regions.
+
+### 10. Certificates stay outside the server
 
 The server knows hostnames. It does not talk to a hosting provider and holds
 no token of one.
@@ -233,25 +330,31 @@ reports, which is the shortest production domain of the project and so can be a
 customer's: the Console and the API would answer there. A production build that
 serves customers' hostnames without the setting fails.
 
-The `CNAME` record a customer needs for our cloud joins `dns_records` with
-that service. The field is a list for this reason.
+That service also has to tell the customer when the certificate is ready, which
+a domain's answer does not say yet.
 
 ## Order of work
 
 1. Custom domains: add, prove, remove (§2 to §4).
 2. The hosted page (§1, §5, §6).
 3. The passkey domain (§7).
-4. Our cloud: default addresses and certificates (§8, §9).
-5. The self-hosting guide.
+4. The addresses in the answers and the names the server gives (§8, §9).
+5. Our cloud: the domain for those names, routes and certificates (§9, §10).
+6. The self-hosting guide.
 
 ## Consequences
 
 - A customer gets a login on their hostname with two DNS records and no
   application to run.
+- A project has two addresses: the server's for whoever manages it, and its own
+  for its users. The answers name both.
 - Zitadel serves a page again, and it is as exposed as any sign-in page. The
   limit on password attempts
   ([#1356](https://github.com/zitadel/nextgen/issues/1356)) has to be in place
   before customers use it.
+- The names the server gives are login pages on the operator's domain. Our
+  cloud needs a quick way to take one away before it gives any out (open
+  question 6).
 - ADR 081's login app stays the answer for who wants their own code around the
   login.
 - The [configuration surface](../design/platform/configuration-surface.md) no
@@ -264,6 +367,16 @@ that service. The field is a list for this reason.
   could serve.
 - **A login on Zitadel's hostname only:** passkeys and tokens would be tied to
   our domain, which ADR 081 already rejected.
+- **The whole API on the project's hostname:** §5 says why not. It would also
+  leave two addresses to know, because a project is created on another one.
+- **The calls of the user's app on the hostname too:** a smaller step of the
+  same kind. It can still be added, and nobody has asked for it.
+- **One login address for all projects, with the project in the path:** a
+  browser takes them for one site. Passkeys, saved passwords and stored data of
+  one customer's login would show up in another's.
+- **Given names that are random or chosen:** nobody could name a random one as
+  a `CNAME` target before the project asked for it, and it would be another one
+  the next time. A chosen one invites names that look like somebody else's.
 - **The origins of a project as its domains:** an origin may be a pattern, two
   projects may share it, and nobody proves it.
 - **Reserving a hostname when it is added:** anyone could block a name they do
@@ -283,8 +396,10 @@ that service. The field is a list for this reason.
    Today the first project has to remove it.
 2. Should the server look the record up again from time to time and drop a
    domain whose record is gone?
-3. Which domain carries the default addresses, and are custom domains part of
-   every plan?
+3. §9 is a proposal, built behind a setting that is off: that our cloud gives
+   such names at all, that a project has to be claimed for one, the region in
+   the name and the name as `CNAME` target. If it does, which domain carries
+   them? And are custom domains part of every plan?
 4. A deployment to `primary` needs a primary origin. Should a verified domain
    count as one, so that a project with no app can deploy its login? The
    link target of a project ([ADR 081](081-customer-hosted-login-and-oidc-provider.md),
@@ -294,3 +409,8 @@ that service. The field is a list for this reason.
    out who has no other way to sign in. Should the server record the domain of
    each passkey, so that it can say how many are affected and let their owners
    replace them?
+6. How does an operator take a given name away from a project that abuses it?
+   An administrator can delete the project. Deleting only the domain does not
+   last, because the project can ask for the name again.
+7. Should the login run as a service of its own, apart from the API? It would
+   need a switch for a server that answers only projects' hostnames.

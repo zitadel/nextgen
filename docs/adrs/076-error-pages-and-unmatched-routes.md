@@ -60,6 +60,9 @@ Vercel's.
   already were, so `req.invalid` names what to fix whenever the server can tell.
 - The router raises both codes before any operation runs, so no operation's
   error set lists them; the API reference's Errors page does.
+- On a project's custom domain, which serves only that project's login, every
+  other path answers `404 req.wrong_host` with the API's address
+  ([ADR 104](104-hosted-login-and-custom-domains.md) §5).
 
 ### 2. A person gets a page, a program the envelope
 

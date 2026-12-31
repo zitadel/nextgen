@@ -276,20 +276,21 @@ connected to it always reads the ones that match the server.
   project has to be claimed first (`E_CONFLICT`). A passkey made on that name
   does not work on a hostname of the project's own later, so when the user wants
   one, add it before people sign up.
-- **A project's addresses.** `project get <project_id>` answers where each part
-  of a project is: `api_url` and `mcp_url` for you, `login_url` and `issuer` for
-  the app and its users. Take them from the answer and do not put one together.
-  `login_url` and `issuer` are `null` until the project has a verified domain on
-  a server that serves the hosted login. A project's own domain answers only its
+- **A project's addresses.** `domain list` answers the `login_url` and `issuer`
+  of each domain, for the app and its users. `project get <project_id>`, which
+  needs a person's sign-in, answers those the project is to use, and with them
+  `api_url` and `mcp_url`. Take an address from an answer and do not put one
+  together. `login_url` and `issuer` are `null` until the domain is verified,
+  and on a server without the hosted login. A project's own domain answers only its
   login and OAuth endpoints: any other call there fails with `E_NOT_FOUND`
   (`details.body.code` is `req.wrong_host`), and the message names the API's
   address. Never send a project secret or a person's token to it.
 - **The hosted login on your own machine.** Start the server with
   `NEXTGEN_DOMAINS_HOSTED_LOGIN=true` and add a name under `.localhost`, such as
   `zitadel domain add shop.localhost`. It needs no DNS record and is verified at
-  once, and the answer names its `login_url`. Browsers open such a name without
-  any setup. Where another tool does not resolve it, it needs a line in
-  `/etc/hosts`.
+  once, and the answer names its `login_url`. Chrome and Firefox open such a
+  name without any setup, Safari from macOS 26 on. For another program that does
+  not find it, such as the app's server, add it to `/etc/hosts`.
 - **One passkey for all hostnames.** A passkey works on the hostname it was made
   on. `zitadel project update <project_id> --passkey-domain acme.com` makes one
   passkey work on `acme.com` and everything under it, such as `app.acme.com` and
