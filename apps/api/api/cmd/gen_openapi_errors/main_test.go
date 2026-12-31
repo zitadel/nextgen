@@ -110,17 +110,6 @@ func TestUnlistedErrorIsNilWhenEveryCodeIsAdmitted(t *testing.T) {
 	}
 }
 
-func TestResponseStatusPrefersTheOperationsOwnStatus(t *testing.T) {
-	statuses := map[string]int{"conn.endpoints_partial": 500}
-
-	if got := responseStatus(statuses, "publishConnection", "conn.endpoints_partial"); got != 400 {
-		t.Errorf("publishConnection: got %d, want 400", got)
-	}
-	if got := responseStatus(statuses, "getFlowStep", "conn.endpoints_partial"); got != 500 {
-		t.Errorf("getFlowStep: got %d, want 500", got)
-	}
-}
-
 func TestGenerationFailsOnAHandWrittenResponseThatOmitsACode(t *testing.T) {
 	if dir := os.Getenv("GEN_UNLISTED_DIR"); dir != "" {
 		tmpl := template.Must(template.New("default").

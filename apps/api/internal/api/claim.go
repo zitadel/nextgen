@@ -202,10 +202,12 @@ func claimErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		// the console can say that instead of implying the user needs to wait;
 		// the membership status in the details says what would clear it.
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
+	case domain.ErrClaimSessionExpired().Code,
+		domain.ErrClaimSessionNotActive().Code,
+		domain.ErrClaimSessionWrongProject().Code:
+		// verifyClaimSession answers auth.unauthorized for these.
+		return errorResponseWithStatusCode(http.StatusUnauthorized, err)
 	default:
-		// The claim.session_* sentinels only ever leave verifyClaimSession
-		// wrapped in auth.unauthorized. Anything landing here unwrapped is an
-		// internal invariant break.
 		return internalErrorResponse(err)
 	}
 }

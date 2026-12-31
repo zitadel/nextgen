@@ -17,6 +17,8 @@ import (
 var TokenPrefix ResourcePrefix = "tkn"
 
 // ErrInvalidTokenIdentifiers is returned when session identifier fields do not match [Token.Type].
+// Only writing a token record checks that, and the server fills the record, so
+// it is a server fault and never says anything about a presented token.
 func ErrInvalidTokenIdentifiers() Error {
 	return newError(TokenPrefix.ErrorCodePrefix("invalid_tknid"), "token identifiers do not match token type", nil, nil)
 }

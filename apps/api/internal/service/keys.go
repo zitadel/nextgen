@@ -263,7 +263,9 @@ func (s *keyService) getProjectEncryptionKeyBody(ctx context.Context, projectID 
 	key, keks, err := s.db.Statements().GetProjectEncryptionKeyWithKEKs(ctx, projectID, purpose)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil, nil, domain.ErrEncryptionKeyNotFound()
+			// Every project is created with its keys, so a missing one is the
+			// server's fault, unlike a key id a client presents.
+			return nil, nil, domain.ErrInternal(err).WithMessage("the project has no active encryption key")
 		}
 		return nil, nil, domain.ErrInternal(err).WithMessage("failed to get encryption key from the database")
 	}
@@ -304,9 +306,11 @@ func setCacheHit(ctx context.Context, hit bool) {
 // fourth for a key wrapped by a project KEK, which resolves through here twice.
 // The hit rate this cache exists to report would understate itself.
 func (s *keyService) getCrypterOfKey(ctx context.Context, key *domain.EncryptionKey, prefetched map[CrypterCacheKey]*domain.EncryptionKey) (op.Crypto, error) {
-	jweHeader, err := domain.DecodeJWEHeader(key.Key)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to decode decryption key")
+	// headerErr stays out of err: the error analysis unions every assignment to
+	// a variable, so a later `return err` would list tkn.invalid.
+	jweHeader, headerErr := domain.DecodeJWEHeader(key.Key)
+	if headerErr != nil {
+		return nil, domain.ErrInternal(headerErr).WithMessage("failed to decode decryption key")
 	}
 
 	// A key wrapped directly by a master key carries that master key's ID; every
@@ -325,7 +329,7 @@ func (s *keyService) getCrypterOfKey(ctx context.Context, key *domain.Encryption
 		// A database read (spared when prefetched with the target key) and a
 		// recursion, both of which the cache above spares every caller after
 		// the first.
-		resolved, err := s.getCrypter(ctx, jweHeader.KeyID, jweHeader.EncryptionAlgorithm, prefetched)
+		resolved, err := s.wrappingKeyCrypter(ctx, jweHeader, prefetched)
 		if err != nil {
 			return nil, err
 		}
@@ -346,6 +350,23 @@ func (s *keyService) getCrypterOfKey(ctx context.Context, key *domain.Encryption
 	metrics.RecordKeyChainResolution(ctx, kind, time.Since(start))
 
 	s.crypterCache.Add(CrypterCacheKey{KeyID: key.ID, Algorithm: key.Algorithm}, crypter)
+	return crypter, nil
+}
+
+// wrappingKeyCrypter returns the crypter of the key that wraps a stored key,
+// named by the stored key's JWE header. The server wrote that header, so a
+// wrapping key that is gone is an internal error and not the
+// [domain.ErrEncryptionKeyNotFound] a key id from a client gets: that one
+// refuses the client's credential, so it is not kept as the cause either.
+func (s *keyService) wrappingKeyCrypter(ctx context.Context, header *domain.JWEHeader, prefetched map[CrypterCacheKey]*domain.EncryptionKey) (op.Crypto, error) {
+	crypter, err := s.getCrypter(ctx, header.KeyID, header.EncryptionAlgorithm, prefetched)
+	if errors.Is(err, domain.ErrEncryptionKeyNotFound()) {
+		return nil, domain.ErrInternal(fmt.Errorf("no encryption key %q", header.KeyID)).
+			WithMessage("the key that wraps a stored key was not found")
+	}
+	if err != nil {
+		return nil, err
+	}
 	return crypter, nil
 }
 
@@ -403,12 +424,12 @@ func (s *keyService) GetProjectSigner(ctx context.Context, projectID string, pur
 	if err != nil {
 		return nil, err
 	}
-	jweHeader, err := domain.DecodeJWEHeader(key.Key)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to decode signing key")
+	jweHeader, headerErr := domain.DecodeJWEHeader(key.Key)
+	if headerErr != nil {
+		return nil, domain.ErrInternal(headerErr).WithMessage("failed to decode signing key")
 	}
 
-	kek, err := s.GetCrypter(ctx, jweHeader.KeyID, jweHeader.EncryptionAlgorithm)
+	kek, err := s.wrappingKeyCrypter(ctx, jweHeader, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -467,11 +488,11 @@ func (s *keyService) GetProjectPublicSigningKeys(ctx context.Context, projectID 
 }
 
 func (s *keyService) publicSigningKey(ctx context.Context, key *domain.SigningKey) (jose.JSONWebKey, error) {
-	jweHeader, err := domain.DecodeJWEHeader(key.Key)
-	if err != nil {
-		return jose.JSONWebKey{}, err
+	jweHeader, headerErr := domain.DecodeJWEHeader(key.Key)
+	if headerErr != nil {
+		return jose.JSONWebKey{}, domain.ErrInternal(headerErr).WithMessage("failed to decode signing key")
 	}
-	kek, err := s.GetCrypter(ctx, jweHeader.KeyID, jweHeader.EncryptionAlgorithm)
+	kek, err := s.wrappingKeyCrypter(ctx, jweHeader, nil)
 	if err != nil {
 		return jose.JSONWebKey{}, err
 	}

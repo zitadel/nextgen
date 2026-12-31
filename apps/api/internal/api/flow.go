@@ -509,17 +509,16 @@ func (h *Handler) openState(ctx context.Context, raw string) (*flowengine.State,
 		return nil, domain.ErrFlowCookieInvalid()
 	}
 
-	header, err := domain.DecodeStoredKeyJWEHeader(raw)
-	if err != nil {
+	header, headerErr := domain.DecodeStoredKeyJWEHeader(raw)
+	if headerErr != nil {
 		return nil, domain.ErrFlowCookieInvalid()
 	}
 
 	decrypter, err := h.keyService.GetCrypter(ctx, header.KeyID, header.EncryptionAlgorithm)
+	if errors.Is(err, domain.ErrEncryptionKeyNotFound()) {
+		return nil, domain.ErrFlowCookieInvalid()
+	}
 	if err != nil {
-		var domainError domain.Error
-		if errors.As(err, &domainError) && !domain.IsServerFault(domainError) {
-			return nil, domain.ErrFlowCookieInvalid()
-		}
 		return nil, err
 	}
 

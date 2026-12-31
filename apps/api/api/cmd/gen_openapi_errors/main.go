@@ -370,7 +370,6 @@ func writeErrorResponses(
 	writeSharedResponses(tmpl, errorMapping, openapiBasePath)
 	faults := map[string][]string{}
 	unlisted := map[string][]string{}
-	overridden := map[string]bool{}
 
 	for _, endpoint := range endpoints {
 		operationErrFuncs := errorFuncsFor(endpoint)
@@ -447,10 +446,7 @@ func writeErrorResponses(
 		byStatus := map[int][]ErrorCode{}
 		handWrittenCodes := map[int][]string{}
 		for _, errorCode := range errorCodes {
-			status := responseStatus(statuses, endpoint.operationID, errorCode.Code)
-			if _, ok := operationStatuses[endpoint.operationID][errorCode.Code]; ok {
-				overridden[endpoint.operationID+" "+errorCode.Code] = true
-			}
+			status := errorstatus.For(statuses, errorCode.Code)
 			if handWritten, ok := customized[status]; ok {
 				if !handWritten.admits(errorCode.Code) {
 					unlisted[fmt.Sprintf("%s %d", endpoint.operationID, status)] = append(
@@ -521,10 +517,6 @@ func writeErrorResponses(
 	}
 	reportFaults(faults)
 	if err := unlistedError(unlisted); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "❌ %v\n", err)
-		fail()
-	}
-	if err := unusedStatusError(overridden); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "❌ %v\n", err)
 		fail()
 	}
@@ -1375,41 +1367,6 @@ var remappedErrors = []string{
 	"domain.ErrInvitationNotPending",
 }
 
-// operationStatuses names the codes an operation's handler answers with a status
-// of its own, which the server-wide mapping does not say.
-var operationStatuses = map[string]map[string]int{
-	// A connection the server could not sign in with is the author's mistake
-	// here, and a server fault at sign-in.
-	"publishConnection": {"conn.endpoints_partial": http.StatusBadRequest},
-}
-
-// responseStatus is the status an operation answers a code with.
-func responseStatus(statuses map[string]int, operationID, code string) int {
-	if status, ok := operationStatuses[operationID][code]; ok {
-		return status
-	}
-	return errorstatus.For(statuses, code)
-}
-
-// unusedStatusError reports each operationStatuses entry that no operation and
-// code matched, keyed "<operationId> <code>" in used, or nil when all did. Such
-// an entry is left behind by a rename, and its code moves back without a word.
-func unusedStatusError(used map[string]bool) error {
-	var unused []string
-	for operationID, codes := range operationStatuses {
-		for code := range codes {
-			if key := operationID + " " + code; !used[key] {
-				unused = append(unused, key)
-			}
-		}
-	}
-	if len(unused) == 0 {
-		return nil
-	}
-	slices.Sort(unused)
-	return fmt.Errorf("operationStatuses entries match no operation and code: %s", strings.Join(unused, ", "))
-}
-
 // operationExcludedErrors drops internal sentinels from the generated default
 // error union when the API handler intentionally remaps them to a different
 // public code before the response is written.
@@ -1471,18 +1428,20 @@ var operationExcludedErrors = map[string][]string{
 	// A new flow has no parked SSO row, so the collection step's prefill
 	// returns before it reads the attempt's row or a connection. A
 	// session_token that introspection rejects is refused as req.invalid
-	// (provenSessionID), so tkn.revoked never reaches the response. The live
-	// session check turns a missing revision of the definition's user schema,
+	// (provenSessionID), so the token's own codes never reach the response. The
+	// live session check turns a missing revision of the definition's user schema,
 	// which the flow resolved a moment earlier, into domain.ErrInternal
 	// (sessionMayAnswer).
 	"createFlow": {
 		"domain.ErrAuthAttemptNotFound",
+		"domain.ErrEncryptionKeyNotFound",
 		"domain.ErrFlowRestartRequired",
 		"domain.ErrIDPConnectionNotFound",
 		"domain.ErrIDPEndpointCleartext",
 		"domain.ErrIDPEndpointsPartial",
 		"domain.ErrIDPProtocolBlockMissing",
 		"domain.ErrIDPScopesMissingOpenID",
+		"domain.ErrInvalidToken",
 		"domain.ErrJSONSchemaNotFound",
 		"domain.ErrTokenRevoked",
 	},

@@ -202,9 +202,9 @@ func TestCreateIdp(t *testing.T) {
 		changed.SubjectClaim = api.NewOptString("oid")
 
 		resp := f.put(t, changed)
-		require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
-		body := resp.(*api.ErrorDetails)
-		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionFieldImmutable(nil).Code), body.Code)
+		require.IsType(t, &api.PublishConnectionBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		body, ok := resp.(*api.PublishConnectionBadRequest).GetConnFieldImmutable()
+		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assert.JSONEq(t, `{"fields":["subject_claim","oidc.issuer"]}`, string(body.Details.Value["details"]))
 
 		after := f.get(t, created.ID)
@@ -291,9 +291,9 @@ func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 	for name, slug := range map[string]string{"create": "fresh", "revise": existing.Slug} {
 		t.Run(name, func(t *testing.T) {
 			resp := f.put(t, partial(slug))
-			require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
-			body := resp.(*api.ErrorDetails)
-			assert.Equal(t, api.ErrorCode(domain.ErrIDPEndpointsPartial(nil).Code), body.Code)
+			require.IsType(t, &api.PublishConnectionBadRequest{}, resp, helpers.MustMarshal(t, resp))
+			body, ok := resp.(*api.PublishConnectionBadRequest).GetConnEndpointsPartial()
+			require.True(t, ok, helpers.MustMarshal(t, resp))
 			assert.JSONEq(t, `{"missing":["jwks_uri","userinfo_endpoint"]}`, string(body.Details.Value["details"]))
 		})
 	}

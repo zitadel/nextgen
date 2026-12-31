@@ -25765,7 +25765,7 @@ func encodePublishConnectionResponse(response PublishConnectionRes, w http.Respo
 
 		return nil
 
-	case *ErrorDetails:
+	case *PublishConnectionBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -26449,7 +26449,7 @@ func encodePublishPlatformConnectionResponse(response PublishPlatformConnectionR
 
 		return nil
 
-	case *ErrorDetails:
+	case *PublishConnectionBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 

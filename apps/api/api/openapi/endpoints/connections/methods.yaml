@@ -266,21 +266,12 @@ post:
                     static_authorize_parameters:
                       prompt: select_account
     '400':
-      x-zitadel-error-codes:
-        - conn.endpoints_partial
-        - conn.field_immutable
-        - evt.invalid
-        - req.invalid
-      x-zitadel-status-override: true
+      $ref: errors/publishConnection-bad-request.yaml
       description: |
         The document failed schema validation, the server could not start a
         sign-in with it, or it revises an existing connection and
         changes a field that is fixed for its life. Fix the document and send
         it again.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
       $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.

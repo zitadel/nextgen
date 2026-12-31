@@ -9315,21 +9315,8 @@
             }
           },
           "400": {
-            "x-zitadel-error-codes": [
-              "conn.endpoints_partial",
-              "conn.field_immutable",
-              "evt.invalid",
-              "req.invalid"
-            ],
-            "x-zitadel-status-override": true,
-            "description": "The document failed schema validation, the server could not start a\nsign-in with it, or it revises an existing connection and\nchanges a field that is fixed for its life. Fix the document and send\nit again.\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                }
-              }
-            }
+            "$ref": "#/components/responses/publishConnection-bad-request",
+            "description": "The document failed schema validation, the server could not start a\nsign-in with it, or it revises an existing connection and\nchanges a field that is fixed for its life. Fix the document and send\nit again.\n"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -22335,21 +22322,8 @@
             }
           },
           "400": {
-            "x-zitadel-error-codes": [
-              "conn.endpoints_partial",
-              "conn.field_immutable",
-              "evt.invalid",
-              "req.invalid"
-            ],
-            "x-zitadel-status-override": true,
-            "description": "The document failed schema validation, the server could not start a\nsign-in with it, or it revises an existing connection and\nchanges a field that is fixed for its life. Fix the document and send\nit again.\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                }
-              }
-            }
+            "$ref": "#/components/responses/publishConnection-bad-request",
+            "description": "The document failed schema validation, the server could not start a\nsign-in with it, or it revises an existing connection and\nchanges a field that is fixed for its life. Fix the document and send\nit again.\n"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -34006,26 +33980,6 @@
           }
         ]
       },
-      "enc_key-not_found": {
-        "description": "Encryption key not found\n\nError code: enc_key.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "enc_key.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "flow-integrity": {
         "description": "Flow state integrity violation\n\nError code: flow.integrity\n",
         "allOf": [
@@ -34038,26 +33992,6 @@
               "code": {
                 "type": "string",
                 "const": "flow.integrity"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "tkn-invalid": {
-        "description": "The token is not valid\n\nError code: tkn.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "tkn.invalid"
               }
             },
             "required": [
@@ -34204,86 +34138,6 @@
             "flow.rate_limited": "#/components/schemas/flow-rate_limited"
           }
         }
-      },
-      "conn-endpoint_cleartext": {
-        "description": "Connection: an endpoint is not https\n\nError code: conn.endpoint_cleartext\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "conn.endpoint_cleartext"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "conn-endpoints_partial": {
-        "description": "Connection: the endpoints are partially set\n\nError code: conn.endpoints_partial\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "conn.endpoints_partial"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "conn-protocol_block_missing": {
-        "description": "Connection: the protocol block is missing\n\nError code: conn.protocol_block_missing\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "conn.protocol_block_missing"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "conn-scopes_missing_openid": {
-        "description": "Connection: OIDC scopes must contain openid\n\nError code: conn.scopes_missing_openid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "conn.scopes_missing_openid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "flow-submit-request": {
         "type": "object",
@@ -38579,6 +38433,46 @@
             "description": "The stored connection document.\n"
           }
         }
+      },
+      "conn-field_immutable": {
+        "description": "Connection: the field is fixed for the life of the connection\n\nError code: conn.field_immutable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "conn.field_immutable"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "conn-endpoints_partial": {
+        "description": "Connection: the endpoints are partially set\n\nError code: conn.endpoints_partial\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "conn.endpoints_partial"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "conn-permission_denied": {
         "description": "Connection: the caller's project role does not allow this operation\n\nError code: conn.permission_denied\n",
@@ -47502,25 +47396,11 @@
           "message": "failed to encrypt data"
         }
       },
-      "enc_key-not_found": {
-        "summary": "enc_key.not_found",
-        "value": {
-          "code": "enc_key.not_found",
-          "message": "encryption key not found"
-        }
-      },
       "flow-integrity": {
         "summary": "flow.integrity",
         "value": {
           "code": "flow.integrity",
           "message": "flow state integrity violation"
-        }
-      },
-      "tkn-invalid": {
-        "summary": "tkn.invalid",
-        "value": {
-          "code": "tkn.invalid",
-          "message": "the token is not valid"
         }
       },
       "enc_key-unknown_alg": {
@@ -47556,34 +47436,6 @@
         "value": {
           "code": "flow.cookie_invalid",
           "message": "flow cookie is missing or invalid"
-        }
-      },
-      "conn-endpoint_cleartext": {
-        "summary": "conn.endpoint_cleartext",
-        "value": {
-          "code": "conn.endpoint_cleartext",
-          "message": "connection: an endpoint is not https"
-        }
-      },
-      "conn-endpoints_partial": {
-        "summary": "conn.endpoints_partial",
-        "value": {
-          "code": "conn.endpoints_partial",
-          "message": "connection: the endpoints are partially set"
-        }
-      },
-      "conn-protocol_block_missing": {
-        "summary": "conn.protocol_block_missing",
-        "value": {
-          "code": "conn.protocol_block_missing",
-          "message": "connection: the protocol block is missing"
-        }
-      },
-      "conn-scopes_missing_openid": {
-        "summary": "conn.scopes_missing_openid",
-        "value": {
-          "code": "conn.scopes_missing_openid",
-          "message": "connection: OIDC scopes must contain openid"
         }
       },
       "flow-proof_invalid": {
@@ -48025,6 +47877,20 @@
         "value": {
           "code": "oauthset.not_found",
           "message": "oauth settings: not found"
+        }
+      },
+      "conn-field_immutable": {
+        "summary": "conn.field_immutable",
+        "value": {
+          "code": "conn.field_immutable",
+          "message": "connection: the field is fixed for the life of the connection"
+        }
+      },
+      "conn-endpoints_partial": {
+        "summary": "conn.endpoints_partial",
+        "value": {
+          "code": "conn.endpoints_partial",
+          "message": "connection: the endpoints are partially set"
         }
       },
       "conn-permission_denied": {
@@ -52901,16 +52767,10 @@
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/flow-integrity"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-unknown_alg"
@@ -52921,10 +52781,8 @@
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "flow.integrity": "#/components/schemas/flow-integrity",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
                 }
               }
@@ -52936,17 +52794,11 @@
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "flow.integrity": {
                 "$ref": "#/components/examples/flow-integrity"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
@@ -53095,28 +52947,10 @@
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/flow-integrity"
                 },
                 {
-                  "$ref": "#/components/schemas/conn-endpoint_cleartext"
-                },
-                {
-                  "$ref": "#/components/schemas/conn-endpoints_partial"
-                },
-                {
-                  "$ref": "#/components/schemas/conn-protocol_block_missing"
-                },
-                {
-                  "$ref": "#/components/schemas/conn-scopes_missing_openid"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-unknown_alg"
@@ -53127,14 +52961,8 @@
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "flow.integrity": "#/components/schemas/flow-integrity",
-                  "conn.endpoint_cleartext": "#/components/schemas/conn-endpoint_cleartext",
-                  "conn.endpoints_partial": "#/components/schemas/conn-endpoints_partial",
-                  "conn.protocol_block_missing": "#/components/schemas/conn-protocol_block_missing",
-                  "conn.scopes_missing_openid": "#/components/schemas/conn-scopes_missing_openid",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
                 }
               }
@@ -53146,29 +52974,11 @@
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "flow.integrity": {
                 "$ref": "#/components/examples/flow-integrity"
               },
-              "conn.endpoint_cleartext": {
-                "$ref": "#/components/examples/conn-endpoint_cleartext"
-              },
-              "conn.endpoints_partial": {
-                "$ref": "#/components/examples/conn-endpoints_partial"
-              },
-              "conn.protocol_block_missing": {
-                "$ref": "#/components/examples/conn-protocol_block_missing"
-              },
-              "conn.scopes_missing_openid": {
-                "$ref": "#/components/examples/conn-scopes_missing_openid"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
@@ -53458,28 +53268,10 @@
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/flow-integrity"
                 },
                 {
-                  "$ref": "#/components/schemas/conn-endpoint_cleartext"
-                },
-                {
-                  "$ref": "#/components/schemas/conn-endpoints_partial"
-                },
-                {
-                  "$ref": "#/components/schemas/conn-protocol_block_missing"
-                },
-                {
-                  "$ref": "#/components/schemas/conn-scopes_missing_openid"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-unknown_alg"
@@ -53490,14 +53282,8 @@
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "flow.integrity": "#/components/schemas/flow-integrity",
-                  "conn.endpoint_cleartext": "#/components/schemas/conn-endpoint_cleartext",
-                  "conn.endpoints_partial": "#/components/schemas/conn-endpoints_partial",
-                  "conn.protocol_block_missing": "#/components/schemas/conn-protocol_block_missing",
-                  "conn.scopes_missing_openid": "#/components/schemas/conn-scopes_missing_openid",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
                 }
               }
@@ -53509,29 +53295,11 @@
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "flow.integrity": {
                 "$ref": "#/components/examples/flow-integrity"
               },
-              "conn.endpoint_cleartext": {
-                "$ref": "#/components/examples/conn-endpoint_cleartext"
-              },
-              "conn.endpoints_partial": {
-                "$ref": "#/components/examples/conn-endpoints_partial"
-              },
-              "conn.protocol_block_missing": {
-                "$ref": "#/components/examples/conn-protocol_block_missing"
-              },
-              "conn.scopes_missing_openid": {
-                "$ref": "#/components/examples/conn-scopes_missing_openid"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
@@ -53874,13 +53642,7 @@
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/tkn-invalid_tknid"
@@ -53897,9 +53659,7 @@
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
@@ -53913,14 +53673,8 @@
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "tkn.invalid_tknid": {
                 "$ref": "#/components/examples/tkn-invalid_tknid"
@@ -54269,13 +54023,7 @@
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/tkn-invalid_tknid"
@@ -54292,9 +54040,7 @@
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
@@ -54308,14 +54054,8 @@
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "tkn.invalid_tknid": {
                 "$ref": "#/components/examples/tkn-invalid_tknid"
@@ -54699,9 +54439,6 @@
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/var-decryption_failed"
                 },
                 {
@@ -54709,9 +54446,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/tkn-invalid_tknid"
@@ -54728,11 +54462,9 @@
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "flow.integrity": "#/components/schemas/flow-integrity",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
@@ -54746,9 +54478,6 @@
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "var.decryption_failed": {
                 "$ref": "#/components/examples/var-decryption_failed"
               },
@@ -54757,9 +54486,6 @@
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "tkn.invalid_tknid": {
                 "$ref": "#/components/examples/tkn-invalid_tknid"
@@ -55607,13 +55333,7 @@
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/tkn-invalid_tknid"
@@ -55626,9 +55346,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
                 }
@@ -55638,14 +55356,8 @@
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "tkn.invalid_tknid": {
                 "$ref": "#/components/examples/tkn-invalid_tknid"
@@ -56896,13 +56608,7 @@
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/tkn-invalid_tknid"
@@ -56918,9 +56624,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
@@ -56931,14 +56635,8 @@
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "tkn.invalid_tknid": {
                 "$ref": "#/components/examples/tkn-invalid_tknid"
@@ -57201,13 +56899,7 @@
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/tkn-invalid_tknid"
@@ -57223,9 +56915,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
@@ -57236,14 +56926,8 @@
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "tkn.invalid_tknid": {
                 "$ref": "#/components/examples/tkn-invalid_tknid"
@@ -59483,6 +59167,52 @@
             "examples": {
               "oauthset.not_found": {
                 "$ref": "#/components/examples/oauthset-not_found"
+              }
+            }
+          }
+        }
+      },
+      "publishConnection-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/conn-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/conn-endpoints_partial"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "conn.field_immutable": "#/components/schemas/conn-field_immutable",
+                  "conn.endpoints_partial": "#/components/schemas/conn-endpoints_partial",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "conn.field_immutable": {
+                "$ref": "#/components/examples/conn-field_immutable"
+              },
+              "conn.endpoints_partial": {
+                "$ref": "#/components/examples/conn-endpoints_partial"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
               }
             }
           }
@@ -62289,13 +62019,7 @@
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-unknown_alg"
@@ -62306,9 +62030,7 @@
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
                 }
               }
@@ -62320,14 +62042,8 @@
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
@@ -63220,13 +62936,7 @@
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-unknown_alg"
@@ -63236,9 +62946,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
                 }
               }
@@ -63247,14 +62955,8 @@
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"

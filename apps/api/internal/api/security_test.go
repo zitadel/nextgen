@@ -31,7 +31,6 @@ var rejectedCredentialErrors = []struct {
 	{name: "invalid token", err: domain.ErrInvalidToken()},
 	{name: "revoked or expired token", err: domain.ErrTokenRevoked()},
 	{name: "unknown encryption key", err: domain.ErrEncryptionKeyNotFound()},
-	{name: "mismatched token identifiers", err: domain.ErrInvalidTokenIdentifiers()},
 }
 
 // serverFaults are IntrospectToken failures that say nothing about the
@@ -45,6 +44,7 @@ var serverFaults = []struct {
 	{name: "token store unavailable", err: domain.ErrUnavailable().WithParent(errors.New("retry budget spent"))},
 	{name: "token store not implemented", err: domain.ErrNotImplemented()},
 	{name: "key decryption failure", err: domain.ErrDecryptionFailed(errors.New("bad master key"))},
+	{name: "corrupt stored key", err: domain.ErrInternal(domain.ErrInvalidToken())},
 }
 
 func TestHandleOAuth2(t *testing.T) {

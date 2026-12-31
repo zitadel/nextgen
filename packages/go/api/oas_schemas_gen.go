@@ -22420,59 +22420,6 @@ func NewSchemaURLConfigurationBundleSchemasItem(v SchemaURL) ConfigurationBundle
 
 // Merged schema.
 // Ref: #
-type ConnEndpointCleartext struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptConnEndpointCleartextDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *ConnEndpointCleartext) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *ConnEndpointCleartext) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *ConnEndpointCleartext) GetDetails() OptConnEndpointCleartextDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *ConnEndpointCleartext) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *ConnEndpointCleartext) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *ConnEndpointCleartext) SetDetails(val OptConnEndpointCleartextDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type ConnEndpointCleartextDetails map[string]jx.Raw
-
-func (s *ConnEndpointCleartextDetails) init() ConnEndpointCleartextDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type ConnEndpointsPartial struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -22516,6 +22463,59 @@ func (s *ConnEndpointsPartial) SetDetails(val OptConnEndpointsPartialDetails) {
 type ConnEndpointsPartialDetails map[string]jx.Raw
 
 func (s *ConnEndpointsPartialDetails) init() ConnEndpointsPartialDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ConnFieldImmutable struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConnFieldImmutableDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnFieldImmutable) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConnFieldImmutable) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConnFieldImmutable) GetDetails() OptConnFieldImmutableDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConnFieldImmutable) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConnFieldImmutable) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConnFieldImmutable) SetDetails(val OptConnFieldImmutableDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ConnFieldImmutableDetails map[string]jx.Raw
+
+func (s *ConnFieldImmutableDetails) init() ConnFieldImmutableDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -22685,59 +22685,6 @@ func (s *ConnPermissionDeniedDetails) init() ConnPermissionDeniedDetails {
 
 // Merged schema.
 // Ref: #
-type ConnProtocolBlockMissing struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptConnProtocolBlockMissingDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *ConnProtocolBlockMissing) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *ConnProtocolBlockMissing) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *ConnProtocolBlockMissing) GetDetails() OptConnProtocolBlockMissingDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *ConnProtocolBlockMissing) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *ConnProtocolBlockMissing) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *ConnProtocolBlockMissing) SetDetails(val OptConnProtocolBlockMissingDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type ConnProtocolBlockMissingDetails map[string]jx.Raw
-
-func (s *ConnProtocolBlockMissingDetails) init() ConnProtocolBlockMissingDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type ConnRevisionConflict struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -22781,59 +22728,6 @@ func (s *ConnRevisionConflict) SetDetails(val OptConnRevisionConflictDetails) {
 type ConnRevisionConflictDetails map[string]jx.Raw
 
 func (s *ConnRevisionConflictDetails) init() ConnRevisionConflictDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type ConnScopesMissingOpenid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptConnScopesMissingOpenidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *ConnScopesMissingOpenid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *ConnScopesMissingOpenid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *ConnScopesMissingOpenid) GetDetails() OptConnScopesMissingOpenidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *ConnScopesMissingOpenid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *ConnScopesMissingOpenid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *ConnScopesMissingOpenid) SetDetails(val OptConnScopesMissingOpenidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type ConnScopesMissingOpenidDetails map[string]jx.Raw
-
-func (s *ConnScopesMissingOpenidDetails) init() ConnScopesMissingOpenidDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -28137,10 +28031,8 @@ type CreateFlowInternalServerError struct {
 	Type                CreateFlowInternalServerErrorType
 	EncKeyDecryptFailed EncKeyDecryptFailed
 	EncKeyEncryptFailed EncKeyEncryptFailed
-	EncKeyNotFound      EncKeyNotFound
 	FlowIntegrity       FlowIntegrity
 	Internal            Internal
-	TknInvalid          TknInvalid
 	EncKeyUnknownAlg    EncKeyUnknownAlg
 }
 
@@ -28151,10 +28043,8 @@ type CreateFlowInternalServerErrorType string
 const (
 	EncKeyDecryptFailedCreateFlowInternalServerError CreateFlowInternalServerErrorType = "enc_key.decrypt_failed"
 	EncKeyEncryptFailedCreateFlowInternalServerError CreateFlowInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundCreateFlowInternalServerError      CreateFlowInternalServerErrorType = "enc_key.not_found"
 	FlowIntegrityCreateFlowInternalServerError       CreateFlowInternalServerErrorType = "flow.integrity"
 	InternalCreateFlowInternalServerError            CreateFlowInternalServerErrorType = "internal"
-	TknInvalidCreateFlowInternalServerError          CreateFlowInternalServerErrorType = "tkn.invalid"
 	EncKeyUnknownAlgCreateFlowInternalServerError    CreateFlowInternalServerErrorType = "enc_key.unknown_alg"
 )
 
@@ -28168,11 +28058,6 @@ func (s CreateFlowInternalServerError) IsEncKeyEncryptFailed() bool {
 	return s.Type == EncKeyEncryptFailedCreateFlowInternalServerError
 }
 
-// IsEncKeyNotFound reports whether CreateFlowInternalServerError is EncKeyNotFound.
-func (s CreateFlowInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundCreateFlowInternalServerError
-}
-
 // IsFlowIntegrity reports whether CreateFlowInternalServerError is FlowIntegrity.
 func (s CreateFlowInternalServerError) IsFlowIntegrity() bool {
 	return s.Type == FlowIntegrityCreateFlowInternalServerError
@@ -28181,11 +28066,6 @@ func (s CreateFlowInternalServerError) IsFlowIntegrity() bool {
 // IsInternal reports whether CreateFlowInternalServerError is Internal.
 func (s CreateFlowInternalServerError) IsInternal() bool {
 	return s.Type == InternalCreateFlowInternalServerError
-}
-
-// IsTknInvalid reports whether CreateFlowInternalServerError is TknInvalid.
-func (s CreateFlowInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidCreateFlowInternalServerError
 }
 
 // IsEncKeyUnknownAlg reports whether CreateFlowInternalServerError is EncKeyUnknownAlg.
@@ -28235,27 +28115,6 @@ func NewEncKeyEncryptFailedCreateFlowInternalServerError(v EncKeyEncryptFailed) 
 	return s
 }
 
-// SetEncKeyNotFound sets CreateFlowInternalServerError to EncKeyNotFound.
-func (s *CreateFlowInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundCreateFlowInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateFlowInternalServerError is EncKeyNotFound.
-func (s CreateFlowInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundCreateFlowInternalServerError returns new CreateFlowInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundCreateFlowInternalServerError(v EncKeyNotFound) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetFlowIntegrity sets CreateFlowInternalServerError to FlowIntegrity.
 func (s *CreateFlowInternalServerError) SetFlowIntegrity(v FlowIntegrity) {
 	s.Type = FlowIntegrityCreateFlowInternalServerError
@@ -28295,27 +28154,6 @@ func (s CreateFlowInternalServerError) GetInternal() (v Internal, ok bool) {
 func NewInternalCreateFlowInternalServerError(v Internal) CreateFlowInternalServerError {
 	var s CreateFlowInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets CreateFlowInternalServerError to TknInvalid.
-func (s *CreateFlowInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidCreateFlowInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if CreateFlowInternalServerError is TknInvalid.
-func (s CreateFlowInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidCreateFlowInternalServerError returns new CreateFlowInternalServerError from TknInvalid.
-func NewTknInvalidCreateFlowInternalServerError(v TknInvalid) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -29040,9 +28878,7 @@ type CreateInvitationInternalServerError struct {
 	Type                CreateInvitationInternalServerErrorType
 	EncKeyDecryptFailed EncKeyDecryptFailed
 	EncKeyEncryptFailed EncKeyEncryptFailed
-	EncKeyNotFound      EncKeyNotFound
 	Internal            Internal
-	TknInvalid          TknInvalid
 	EncKeyUnknownAlg    EncKeyUnknownAlg
 }
 
@@ -29053,9 +28889,7 @@ type CreateInvitationInternalServerErrorType string
 const (
 	EncKeyDecryptFailedCreateInvitationInternalServerError CreateInvitationInternalServerErrorType = "enc_key.decrypt_failed"
 	EncKeyEncryptFailedCreateInvitationInternalServerError CreateInvitationInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundCreateInvitationInternalServerError      CreateInvitationInternalServerErrorType = "enc_key.not_found"
 	InternalCreateInvitationInternalServerError            CreateInvitationInternalServerErrorType = "internal"
-	TknInvalidCreateInvitationInternalServerError          CreateInvitationInternalServerErrorType = "tkn.invalid"
 	EncKeyUnknownAlgCreateInvitationInternalServerError    CreateInvitationInternalServerErrorType = "enc_key.unknown_alg"
 )
 
@@ -29069,19 +28903,9 @@ func (s CreateInvitationInternalServerError) IsEncKeyEncryptFailed() bool {
 	return s.Type == EncKeyEncryptFailedCreateInvitationInternalServerError
 }
 
-// IsEncKeyNotFound reports whether CreateInvitationInternalServerError is EncKeyNotFound.
-func (s CreateInvitationInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundCreateInvitationInternalServerError
-}
-
 // IsInternal reports whether CreateInvitationInternalServerError is Internal.
 func (s CreateInvitationInternalServerError) IsInternal() bool {
 	return s.Type == InternalCreateInvitationInternalServerError
-}
-
-// IsTknInvalid reports whether CreateInvitationInternalServerError is TknInvalid.
-func (s CreateInvitationInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidCreateInvitationInternalServerError
 }
 
 // IsEncKeyUnknownAlg reports whether CreateInvitationInternalServerError is EncKeyUnknownAlg.
@@ -29131,27 +28955,6 @@ func NewEncKeyEncryptFailedCreateInvitationInternalServerError(v EncKeyEncryptFa
 	return s
 }
 
-// SetEncKeyNotFound sets CreateInvitationInternalServerError to EncKeyNotFound.
-func (s *CreateInvitationInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundCreateInvitationInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateInvitationInternalServerError is EncKeyNotFound.
-func (s CreateInvitationInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundCreateInvitationInternalServerError returns new CreateInvitationInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundCreateInvitationInternalServerError(v EncKeyNotFound) CreateInvitationInternalServerError {
-	var s CreateInvitationInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetInternal sets CreateInvitationInternalServerError to Internal.
 func (s *CreateInvitationInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalCreateInvitationInternalServerError
@@ -29170,27 +28973,6 @@ func (s CreateInvitationInternalServerError) GetInternal() (v Internal, ok bool)
 func NewInternalCreateInvitationInternalServerError(v Internal) CreateInvitationInternalServerError {
 	var s CreateInvitationInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets CreateInvitationInternalServerError to TknInvalid.
-func (s *CreateInvitationInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidCreateInvitationInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if CreateInvitationInternalServerError is TknInvalid.
-func (s CreateInvitationInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidCreateInvitationInternalServerError returns new CreateInvitationInternalServerError from TknInvalid.
-func NewTknInvalidCreateInvitationInternalServerError(v TknInvalid) CreateInvitationInternalServerError {
-	var s CreateInvitationInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -32072,9 +31854,7 @@ type CreateProjectInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                CreateProjectInternalServerErrorType
 	EncKeyDecryptFailed EncKeyDecryptFailed
-	EncKeyNotFound      EncKeyNotFound
 	Internal            Internal
-	TknInvalid          TknInvalid
 	TknInvalidTknid     TknInvalidTknid
 	EncKeyUnknownAlg    EncKeyUnknownAlg
 }
@@ -32085,9 +31865,7 @@ type CreateProjectInternalServerErrorType string
 // Possible values for CreateProjectInternalServerErrorType.
 const (
 	EncKeyDecryptFailedCreateProjectInternalServerError CreateProjectInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyNotFoundCreateProjectInternalServerError      CreateProjectInternalServerErrorType = "enc_key.not_found"
 	InternalCreateProjectInternalServerError            CreateProjectInternalServerErrorType = "internal"
-	TknInvalidCreateProjectInternalServerError          CreateProjectInternalServerErrorType = "tkn.invalid"
 	TknInvalidTknidCreateProjectInternalServerError     CreateProjectInternalServerErrorType = "tkn.invalid_tknid"
 	EncKeyUnknownAlgCreateProjectInternalServerError    CreateProjectInternalServerErrorType = "enc_key.unknown_alg"
 )
@@ -32097,19 +31875,9 @@ func (s CreateProjectInternalServerError) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedCreateProjectInternalServerError
 }
 
-// IsEncKeyNotFound reports whether CreateProjectInternalServerError is EncKeyNotFound.
-func (s CreateProjectInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundCreateProjectInternalServerError
-}
-
 // IsInternal reports whether CreateProjectInternalServerError is Internal.
 func (s CreateProjectInternalServerError) IsInternal() bool {
 	return s.Type == InternalCreateProjectInternalServerError
-}
-
-// IsTknInvalid reports whether CreateProjectInternalServerError is TknInvalid.
-func (s CreateProjectInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidCreateProjectInternalServerError
 }
 
 // IsTknInvalidTknid reports whether CreateProjectInternalServerError is TknInvalidTknid.
@@ -32143,27 +31911,6 @@ func NewEncKeyDecryptFailedCreateProjectInternalServerError(v EncKeyDecryptFaile
 	return s
 }
 
-// SetEncKeyNotFound sets CreateProjectInternalServerError to EncKeyNotFound.
-func (s *CreateProjectInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundCreateProjectInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateProjectInternalServerError is EncKeyNotFound.
-func (s CreateProjectInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundCreateProjectInternalServerError returns new CreateProjectInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundCreateProjectInternalServerError(v EncKeyNotFound) CreateProjectInternalServerError {
-	var s CreateProjectInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetInternal sets CreateProjectInternalServerError to Internal.
 func (s *CreateProjectInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalCreateProjectInternalServerError
@@ -32182,27 +31929,6 @@ func (s CreateProjectInternalServerError) GetInternal() (v Internal, ok bool) {
 func NewInternalCreateProjectInternalServerError(v Internal) CreateProjectInternalServerError {
 	var s CreateProjectInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets CreateProjectInternalServerError to TknInvalid.
-func (s *CreateProjectInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidCreateProjectInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if CreateProjectInternalServerError is TknInvalid.
-func (s CreateProjectInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidCreateProjectInternalServerError returns new CreateProjectInternalServerError from TknInvalid.
-func NewTknInvalidCreateProjectInternalServerError(v TknInvalid) CreateProjectInternalServerError {
-	var s CreateProjectInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -33546,9 +33272,7 @@ type CreateSessionInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    CreateSessionInternalServerErrorType
 	EncKeyDecryptFailed     EncKeyDecryptFailed
-	EncKeyNotFound          EncKeyNotFound
 	Internal                Internal
-	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
 	SessTokenCreationFailed SessTokenCreationFailed
 	EncKeyUnknownAlg        EncKeyUnknownAlg
@@ -33560,9 +33284,7 @@ type CreateSessionInternalServerErrorType string
 // Possible values for CreateSessionInternalServerErrorType.
 const (
 	EncKeyDecryptFailedCreateSessionInternalServerError     CreateSessionInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyNotFoundCreateSessionInternalServerError          CreateSessionInternalServerErrorType = "enc_key.not_found"
 	InternalCreateSessionInternalServerError                CreateSessionInternalServerErrorType = "internal"
-	TknInvalidCreateSessionInternalServerError              CreateSessionInternalServerErrorType = "tkn.invalid"
 	TknInvalidTknidCreateSessionInternalServerError         CreateSessionInternalServerErrorType = "tkn.invalid_tknid"
 	SessTokenCreationFailedCreateSessionInternalServerError CreateSessionInternalServerErrorType = "sess.token_creation_failed"
 	EncKeyUnknownAlgCreateSessionInternalServerError        CreateSessionInternalServerErrorType = "enc_key.unknown_alg"
@@ -33573,19 +33295,9 @@ func (s CreateSessionInternalServerError) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedCreateSessionInternalServerError
 }
 
-// IsEncKeyNotFound reports whether CreateSessionInternalServerError is EncKeyNotFound.
-func (s CreateSessionInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundCreateSessionInternalServerError
-}
-
 // IsInternal reports whether CreateSessionInternalServerError is Internal.
 func (s CreateSessionInternalServerError) IsInternal() bool {
 	return s.Type == InternalCreateSessionInternalServerError
-}
-
-// IsTknInvalid reports whether CreateSessionInternalServerError is TknInvalid.
-func (s CreateSessionInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidCreateSessionInternalServerError
 }
 
 // IsTknInvalidTknid reports whether CreateSessionInternalServerError is TknInvalidTknid.
@@ -33624,27 +33336,6 @@ func NewEncKeyDecryptFailedCreateSessionInternalServerError(v EncKeyDecryptFaile
 	return s
 }
 
-// SetEncKeyNotFound sets CreateSessionInternalServerError to EncKeyNotFound.
-func (s *CreateSessionInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundCreateSessionInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateSessionInternalServerError is EncKeyNotFound.
-func (s CreateSessionInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundCreateSessionInternalServerError returns new CreateSessionInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundCreateSessionInternalServerError(v EncKeyNotFound) CreateSessionInternalServerError {
-	var s CreateSessionInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetInternal sets CreateSessionInternalServerError to Internal.
 func (s *CreateSessionInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalCreateSessionInternalServerError
@@ -33663,27 +33354,6 @@ func (s CreateSessionInternalServerError) GetInternal() (v Internal, ok bool) {
 func NewInternalCreateSessionInternalServerError(v Internal) CreateSessionInternalServerError {
 	var s CreateSessionInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets CreateSessionInternalServerError to TknInvalid.
-func (s *CreateSessionInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidCreateSessionInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if CreateSessionInternalServerError is TknInvalid.
-func (s CreateSessionInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidCreateSessionInternalServerError returns new CreateSessionInternalServerError from TknInvalid.
-func NewTknInvalidCreateSessionInternalServerError(v TknInvalid) CreateSessionInternalServerError {
-	var s CreateSessionInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -34627,9 +34297,7 @@ type CreateSignInInternalServerError struct {
 	Type                    CreateSignInInternalServerErrorType
 	EncKeyDecryptFailed     EncKeyDecryptFailed
 	EncKeyEncryptFailed     EncKeyEncryptFailed
-	EncKeyNotFound          EncKeyNotFound
 	Internal                Internal
-	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
 	SessTokenCreationFailed SessTokenCreationFailed
 	EncKeyUnknownAlg        EncKeyUnknownAlg
@@ -34642,9 +34310,7 @@ type CreateSignInInternalServerErrorType string
 const (
 	EncKeyDecryptFailedCreateSignInInternalServerError     CreateSignInInternalServerErrorType = "enc_key.decrypt_failed"
 	EncKeyEncryptFailedCreateSignInInternalServerError     CreateSignInInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundCreateSignInInternalServerError          CreateSignInInternalServerErrorType = "enc_key.not_found"
 	InternalCreateSignInInternalServerError                CreateSignInInternalServerErrorType = "internal"
-	TknInvalidCreateSignInInternalServerError              CreateSignInInternalServerErrorType = "tkn.invalid"
 	TknInvalidTknidCreateSignInInternalServerError         CreateSignInInternalServerErrorType = "tkn.invalid_tknid"
 	SessTokenCreationFailedCreateSignInInternalServerError CreateSignInInternalServerErrorType = "sess.token_creation_failed"
 	EncKeyUnknownAlgCreateSignInInternalServerError        CreateSignInInternalServerErrorType = "enc_key.unknown_alg"
@@ -34660,19 +34326,9 @@ func (s CreateSignInInternalServerError) IsEncKeyEncryptFailed() bool {
 	return s.Type == EncKeyEncryptFailedCreateSignInInternalServerError
 }
 
-// IsEncKeyNotFound reports whether CreateSignInInternalServerError is EncKeyNotFound.
-func (s CreateSignInInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundCreateSignInInternalServerError
-}
-
 // IsInternal reports whether CreateSignInInternalServerError is Internal.
 func (s CreateSignInInternalServerError) IsInternal() bool {
 	return s.Type == InternalCreateSignInInternalServerError
-}
-
-// IsTknInvalid reports whether CreateSignInInternalServerError is TknInvalid.
-func (s CreateSignInInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidCreateSignInInternalServerError
 }
 
 // IsTknInvalidTknid reports whether CreateSignInInternalServerError is TknInvalidTknid.
@@ -34732,27 +34388,6 @@ func NewEncKeyEncryptFailedCreateSignInInternalServerError(v EncKeyEncryptFailed
 	return s
 }
 
-// SetEncKeyNotFound sets CreateSignInInternalServerError to EncKeyNotFound.
-func (s *CreateSignInInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundCreateSignInInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateSignInInternalServerError is EncKeyNotFound.
-func (s CreateSignInInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundCreateSignInInternalServerError returns new CreateSignInInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundCreateSignInInternalServerError(v EncKeyNotFound) CreateSignInInternalServerError {
-	var s CreateSignInInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetInternal sets CreateSignInInternalServerError to Internal.
 func (s *CreateSignInInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalCreateSignInInternalServerError
@@ -34771,27 +34406,6 @@ func (s CreateSignInInternalServerError) GetInternal() (v Internal, ok bool) {
 func NewInternalCreateSignInInternalServerError(v Internal) CreateSignInInternalServerError {
 	var s CreateSignInInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets CreateSignInInternalServerError to TknInvalid.
-func (s *CreateSignInInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidCreateSignInInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if CreateSignInInternalServerError is TknInvalid.
-func (s CreateSignInInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidCreateSignInInternalServerError returns new CreateSignInInternalServerError from TknInvalid.
-func NewTknInvalidCreateSignInInternalServerError(v TknInvalid) CreateSignInInternalServerError {
-	var s CreateSignInInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -36023,11 +35637,9 @@ type CreateSignUpInternalServerError struct {
 	Type                    CreateSignUpInternalServerErrorType
 	EncKeyDecryptFailed     EncKeyDecryptFailed
 	EncKeyEncryptFailed     EncKeyEncryptFailed
-	EncKeyNotFound          EncKeyNotFound
 	VarDecryptionFailed     VarDecryptionFailed
 	FlowIntegrity           FlowIntegrity
 	Internal                Internal
-	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
 	SessTokenCreationFailed SessTokenCreationFailed
 	EncKeyUnknownAlg        EncKeyUnknownAlg
@@ -36040,11 +35652,9 @@ type CreateSignUpInternalServerErrorType string
 const (
 	EncKeyDecryptFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "enc_key.decrypt_failed"
 	EncKeyEncryptFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundCreateSignUpInternalServerError          CreateSignUpInternalServerErrorType = "enc_key.not_found"
 	VarDecryptionFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "var.decryption_failed"
 	FlowIntegrityCreateSignUpInternalServerError           CreateSignUpInternalServerErrorType = "flow.integrity"
 	InternalCreateSignUpInternalServerError                CreateSignUpInternalServerErrorType = "internal"
-	TknInvalidCreateSignUpInternalServerError              CreateSignUpInternalServerErrorType = "tkn.invalid"
 	TknInvalidTknidCreateSignUpInternalServerError         CreateSignUpInternalServerErrorType = "tkn.invalid_tknid"
 	SessTokenCreationFailedCreateSignUpInternalServerError CreateSignUpInternalServerErrorType = "sess.token_creation_failed"
 	EncKeyUnknownAlgCreateSignUpInternalServerError        CreateSignUpInternalServerErrorType = "enc_key.unknown_alg"
@@ -36060,11 +35670,6 @@ func (s CreateSignUpInternalServerError) IsEncKeyEncryptFailed() bool {
 	return s.Type == EncKeyEncryptFailedCreateSignUpInternalServerError
 }
 
-// IsEncKeyNotFound reports whether CreateSignUpInternalServerError is EncKeyNotFound.
-func (s CreateSignUpInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundCreateSignUpInternalServerError
-}
-
 // IsVarDecryptionFailed reports whether CreateSignUpInternalServerError is VarDecryptionFailed.
 func (s CreateSignUpInternalServerError) IsVarDecryptionFailed() bool {
 	return s.Type == VarDecryptionFailedCreateSignUpInternalServerError
@@ -36078,11 +35683,6 @@ func (s CreateSignUpInternalServerError) IsFlowIntegrity() bool {
 // IsInternal reports whether CreateSignUpInternalServerError is Internal.
 func (s CreateSignUpInternalServerError) IsInternal() bool {
 	return s.Type == InternalCreateSignUpInternalServerError
-}
-
-// IsTknInvalid reports whether CreateSignUpInternalServerError is TknInvalid.
-func (s CreateSignUpInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidCreateSignUpInternalServerError
 }
 
 // IsTknInvalidTknid reports whether CreateSignUpInternalServerError is TknInvalidTknid.
@@ -36139,27 +35739,6 @@ func (s CreateSignUpInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncry
 func NewEncKeyEncryptFailedCreateSignUpInternalServerError(v EncKeyEncryptFailed) CreateSignUpInternalServerError {
 	var s CreateSignUpInternalServerError
 	s.SetEncKeyEncryptFailed(v)
-	return s
-}
-
-// SetEncKeyNotFound sets CreateSignUpInternalServerError to EncKeyNotFound.
-func (s *CreateSignUpInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundCreateSignUpInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateSignUpInternalServerError is EncKeyNotFound.
-func (s CreateSignUpInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundCreateSignUpInternalServerError(v EncKeyNotFound) CreateSignUpInternalServerError {
-	var s CreateSignUpInternalServerError
-	s.SetEncKeyNotFound(v)
 	return s
 }
 
@@ -36223,27 +35802,6 @@ func (s CreateSignUpInternalServerError) GetInternal() (v Internal, ok bool) {
 func NewInternalCreateSignUpInternalServerError(v Internal) CreateSignUpInternalServerError {
 	var s CreateSignUpInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets CreateSignUpInternalServerError to TknInvalid.
-func (s *CreateSignUpInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidCreateSignUpInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if CreateSignUpInternalServerError is TknInvalid.
-func (s CreateSignUpInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from TknInvalid.
-func NewTknInvalidCreateSignUpInternalServerError(v TknInvalid) CreateSignUpInternalServerError {
-	var s CreateSignUpInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -43871,59 +43429,6 @@ func (s *EncKeyEncryptFailedDetails) init() EncKeyEncryptFailedDetails {
 
 // Merged schema.
 // Ref: #
-type EncKeyNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptEncKeyNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *EncKeyNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *EncKeyNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *EncKeyNotFound) GetDetails() OptEncKeyNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *EncKeyNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *EncKeyNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *EncKeyNotFound) SetDetails(val OptEncKeyNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type EncKeyNotFoundDetails map[string]jx.Raw
-
-func (s *EncKeyNotFoundDetails) init() EncKeyNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type EncKeyUnknownAlg struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -44070,18 +43575,16 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 	s.Details = val
 }
 
-func (*ErrorDetails) completeProjectClaimRes()      {}
-func (*ErrorDetails) createPlatformTeamRes()        {}
-func (*ErrorDetails) createProjectRes()             {}
-func (*ErrorDetails) createRoleAssignmentRes()      {}
-func (*ErrorDetails) createTeamRes()                {}
-func (*ErrorDetails) getProjectClaimStatusRes()     {}
-func (*ErrorDetails) getProjectClaimWindowRes()     {}
-func (*ErrorDetails) publishConnectionRes()         {}
-func (*ErrorDetails) publishPlatformConnectionRes() {}
-func (*ErrorDetails) queryPlatformTeamsRes()        {}
-func (*ErrorDetails) queryProjectsRes()             {}
-func (*ErrorDetails) queryTeamsRes()                {}
+func (*ErrorDetails) completeProjectClaimRes()  {}
+func (*ErrorDetails) createPlatformTeamRes()    {}
+func (*ErrorDetails) createProjectRes()         {}
+func (*ErrorDetails) createRoleAssignmentRes()  {}
+func (*ErrorDetails) createTeamRes()            {}
+func (*ErrorDetails) getProjectClaimStatusRes() {}
+func (*ErrorDetails) getProjectClaimWindowRes() {}
+func (*ErrorDetails) queryPlatformTeamsRes()    {}
+func (*ErrorDetails) queryProjectsRes()         {}
+func (*ErrorDetails) queryTeamsRes()            {}
 
 // Additional error-specific context.
 type ErrorDetailsDetails map[string]jx.Raw
@@ -47249,9 +46752,7 @@ type ExchangeHandoffInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    ExchangeHandoffInternalServerErrorType
 	EncKeyDecryptFailed     EncKeyDecryptFailed
-	EncKeyNotFound          EncKeyNotFound
 	Internal                Internal
-	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
 	SessTokenCreationFailed SessTokenCreationFailed
 	EncKeyUnknownAlg        EncKeyUnknownAlg
@@ -47263,9 +46764,7 @@ type ExchangeHandoffInternalServerErrorType string
 // Possible values for ExchangeHandoffInternalServerErrorType.
 const (
 	EncKeyDecryptFailedExchangeHandoffInternalServerError     ExchangeHandoffInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyNotFoundExchangeHandoffInternalServerError          ExchangeHandoffInternalServerErrorType = "enc_key.not_found"
 	InternalExchangeHandoffInternalServerError                ExchangeHandoffInternalServerErrorType = "internal"
-	TknInvalidExchangeHandoffInternalServerError              ExchangeHandoffInternalServerErrorType = "tkn.invalid"
 	TknInvalidTknidExchangeHandoffInternalServerError         ExchangeHandoffInternalServerErrorType = "tkn.invalid_tknid"
 	SessTokenCreationFailedExchangeHandoffInternalServerError ExchangeHandoffInternalServerErrorType = "sess.token_creation_failed"
 	EncKeyUnknownAlgExchangeHandoffInternalServerError        ExchangeHandoffInternalServerErrorType = "enc_key.unknown_alg"
@@ -47276,19 +46775,9 @@ func (s ExchangeHandoffInternalServerError) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedExchangeHandoffInternalServerError
 }
 
-// IsEncKeyNotFound reports whether ExchangeHandoffInternalServerError is EncKeyNotFound.
-func (s ExchangeHandoffInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundExchangeHandoffInternalServerError
-}
-
 // IsInternal reports whether ExchangeHandoffInternalServerError is Internal.
 func (s ExchangeHandoffInternalServerError) IsInternal() bool {
 	return s.Type == InternalExchangeHandoffInternalServerError
-}
-
-// IsTknInvalid reports whether ExchangeHandoffInternalServerError is TknInvalid.
-func (s ExchangeHandoffInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidExchangeHandoffInternalServerError
 }
 
 // IsTknInvalidTknid reports whether ExchangeHandoffInternalServerError is TknInvalidTknid.
@@ -47327,27 +46816,6 @@ func NewEncKeyDecryptFailedExchangeHandoffInternalServerError(v EncKeyDecryptFai
 	return s
 }
 
-// SetEncKeyNotFound sets ExchangeHandoffInternalServerError to EncKeyNotFound.
-func (s *ExchangeHandoffInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundExchangeHandoffInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if ExchangeHandoffInternalServerError is EncKeyNotFound.
-func (s ExchangeHandoffInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundExchangeHandoffInternalServerError returns new ExchangeHandoffInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundExchangeHandoffInternalServerError(v EncKeyNotFound) ExchangeHandoffInternalServerError {
-	var s ExchangeHandoffInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetInternal sets ExchangeHandoffInternalServerError to Internal.
 func (s *ExchangeHandoffInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalExchangeHandoffInternalServerError
@@ -47366,27 +46834,6 @@ func (s ExchangeHandoffInternalServerError) GetInternal() (v Internal, ok bool) 
 func NewInternalExchangeHandoffInternalServerError(v Internal) ExchangeHandoffInternalServerError {
 	var s ExchangeHandoffInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets ExchangeHandoffInternalServerError to TknInvalid.
-func (s *ExchangeHandoffInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidExchangeHandoffInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if ExchangeHandoffInternalServerError is TknInvalid.
-func (s ExchangeHandoffInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidExchangeHandoffInternalServerError returns new ExchangeHandoffInternalServerError from TknInvalid.
-func NewTknInvalidExchangeHandoffInternalServerError(v TknInvalid) ExchangeHandoffInternalServerError {
-	var s ExchangeHandoffInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -56534,18 +55981,12 @@ func (*GetFlowStepGone) getFlowStepRes() {}
 // GetFlowStepInternalServerError represents sum type.
 type GetFlowStepInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                     GetFlowStepInternalServerErrorType
-	EncKeyDecryptFailed      EncKeyDecryptFailed
-	EncKeyEncryptFailed      EncKeyEncryptFailed
-	EncKeyNotFound           EncKeyNotFound
-	FlowIntegrity            FlowIntegrity
-	ConnEndpointCleartext    ConnEndpointCleartext
-	ConnEndpointsPartial     ConnEndpointsPartial
-	ConnProtocolBlockMissing ConnProtocolBlockMissing
-	ConnScopesMissingOpenid  ConnScopesMissingOpenid
-	Internal                 Internal
-	TknInvalid               TknInvalid
-	EncKeyUnknownAlg         EncKeyUnknownAlg
+	Type                GetFlowStepInternalServerErrorType
+	EncKeyDecryptFailed EncKeyDecryptFailed
+	EncKeyEncryptFailed EncKeyEncryptFailed
+	FlowIntegrity       FlowIntegrity
+	Internal            Internal
+	EncKeyUnknownAlg    EncKeyUnknownAlg
 }
 
 // GetFlowStepInternalServerErrorType is oneOf type of GetFlowStepInternalServerError.
@@ -56553,17 +55994,11 @@ type GetFlowStepInternalServerErrorType string
 
 // Possible values for GetFlowStepInternalServerErrorType.
 const (
-	EncKeyDecryptFailedGetFlowStepInternalServerError      GetFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedGetFlowStepInternalServerError      GetFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundGetFlowStepInternalServerError           GetFlowStepInternalServerErrorType = "enc_key.not_found"
-	FlowIntegrityGetFlowStepInternalServerError            GetFlowStepInternalServerErrorType = "flow.integrity"
-	ConnEndpointCleartextGetFlowStepInternalServerError    GetFlowStepInternalServerErrorType = "conn.endpoint_cleartext"
-	ConnEndpointsPartialGetFlowStepInternalServerError     GetFlowStepInternalServerErrorType = "conn.endpoints_partial"
-	ConnProtocolBlockMissingGetFlowStepInternalServerError GetFlowStepInternalServerErrorType = "conn.protocol_block_missing"
-	ConnScopesMissingOpenidGetFlowStepInternalServerError  GetFlowStepInternalServerErrorType = "conn.scopes_missing_openid"
-	InternalGetFlowStepInternalServerError                 GetFlowStepInternalServerErrorType = "internal"
-	TknInvalidGetFlowStepInternalServerError               GetFlowStepInternalServerErrorType = "tkn.invalid"
-	EncKeyUnknownAlgGetFlowStepInternalServerError         GetFlowStepInternalServerErrorType = "enc_key.unknown_alg"
+	EncKeyDecryptFailedGetFlowStepInternalServerError GetFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedGetFlowStepInternalServerError GetFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
+	FlowIntegrityGetFlowStepInternalServerError       GetFlowStepInternalServerErrorType = "flow.integrity"
+	InternalGetFlowStepInternalServerError            GetFlowStepInternalServerErrorType = "internal"
+	EncKeyUnknownAlgGetFlowStepInternalServerError    GetFlowStepInternalServerErrorType = "enc_key.unknown_alg"
 )
 
 // IsEncKeyDecryptFailed reports whether GetFlowStepInternalServerError is EncKeyDecryptFailed.
@@ -56576,44 +56011,14 @@ func (s GetFlowStepInternalServerError) IsEncKeyEncryptFailed() bool {
 	return s.Type == EncKeyEncryptFailedGetFlowStepInternalServerError
 }
 
-// IsEncKeyNotFound reports whether GetFlowStepInternalServerError is EncKeyNotFound.
-func (s GetFlowStepInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundGetFlowStepInternalServerError
-}
-
 // IsFlowIntegrity reports whether GetFlowStepInternalServerError is FlowIntegrity.
 func (s GetFlowStepInternalServerError) IsFlowIntegrity() bool {
 	return s.Type == FlowIntegrityGetFlowStepInternalServerError
 }
 
-// IsConnEndpointCleartext reports whether GetFlowStepInternalServerError is ConnEndpointCleartext.
-func (s GetFlowStepInternalServerError) IsConnEndpointCleartext() bool {
-	return s.Type == ConnEndpointCleartextGetFlowStepInternalServerError
-}
-
-// IsConnEndpointsPartial reports whether GetFlowStepInternalServerError is ConnEndpointsPartial.
-func (s GetFlowStepInternalServerError) IsConnEndpointsPartial() bool {
-	return s.Type == ConnEndpointsPartialGetFlowStepInternalServerError
-}
-
-// IsConnProtocolBlockMissing reports whether GetFlowStepInternalServerError is ConnProtocolBlockMissing.
-func (s GetFlowStepInternalServerError) IsConnProtocolBlockMissing() bool {
-	return s.Type == ConnProtocolBlockMissingGetFlowStepInternalServerError
-}
-
-// IsConnScopesMissingOpenid reports whether GetFlowStepInternalServerError is ConnScopesMissingOpenid.
-func (s GetFlowStepInternalServerError) IsConnScopesMissingOpenid() bool {
-	return s.Type == ConnScopesMissingOpenidGetFlowStepInternalServerError
-}
-
 // IsInternal reports whether GetFlowStepInternalServerError is Internal.
 func (s GetFlowStepInternalServerError) IsInternal() bool {
 	return s.Type == InternalGetFlowStepInternalServerError
-}
-
-// IsTknInvalid reports whether GetFlowStepInternalServerError is TknInvalid.
-func (s GetFlowStepInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidGetFlowStepInternalServerError
 }
 
 // IsEncKeyUnknownAlg reports whether GetFlowStepInternalServerError is EncKeyUnknownAlg.
@@ -56663,27 +56068,6 @@ func NewEncKeyEncryptFailedGetFlowStepInternalServerError(v EncKeyEncryptFailed)
 	return s
 }
 
-// SetEncKeyNotFound sets GetFlowStepInternalServerError to EncKeyNotFound.
-func (s *GetFlowStepInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundGetFlowStepInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if GetFlowStepInternalServerError is EncKeyNotFound.
-func (s GetFlowStepInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundGetFlowStepInternalServerError(v EncKeyNotFound) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetFlowIntegrity sets GetFlowStepInternalServerError to FlowIntegrity.
 func (s *GetFlowStepInternalServerError) SetFlowIntegrity(v FlowIntegrity) {
 	s.Type = FlowIntegrityGetFlowStepInternalServerError
@@ -56705,90 +56089,6 @@ func NewFlowIntegrityGetFlowStepInternalServerError(v FlowIntegrity) GetFlowStep
 	return s
 }
 
-// SetConnEndpointCleartext sets GetFlowStepInternalServerError to ConnEndpointCleartext.
-func (s *GetFlowStepInternalServerError) SetConnEndpointCleartext(v ConnEndpointCleartext) {
-	s.Type = ConnEndpointCleartextGetFlowStepInternalServerError
-	s.ConnEndpointCleartext = v
-}
-
-// GetConnEndpointCleartext returns ConnEndpointCleartext and true boolean if GetFlowStepInternalServerError is ConnEndpointCleartext.
-func (s GetFlowStepInternalServerError) GetConnEndpointCleartext() (v ConnEndpointCleartext, ok bool) {
-	if !s.IsConnEndpointCleartext() {
-		return v, false
-	}
-	return s.ConnEndpointCleartext, true
-}
-
-// NewConnEndpointCleartextGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnEndpointCleartext.
-func NewConnEndpointCleartextGetFlowStepInternalServerError(v ConnEndpointCleartext) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetConnEndpointCleartext(v)
-	return s
-}
-
-// SetConnEndpointsPartial sets GetFlowStepInternalServerError to ConnEndpointsPartial.
-func (s *GetFlowStepInternalServerError) SetConnEndpointsPartial(v ConnEndpointsPartial) {
-	s.Type = ConnEndpointsPartialGetFlowStepInternalServerError
-	s.ConnEndpointsPartial = v
-}
-
-// GetConnEndpointsPartial returns ConnEndpointsPartial and true boolean if GetFlowStepInternalServerError is ConnEndpointsPartial.
-func (s GetFlowStepInternalServerError) GetConnEndpointsPartial() (v ConnEndpointsPartial, ok bool) {
-	if !s.IsConnEndpointsPartial() {
-		return v, false
-	}
-	return s.ConnEndpointsPartial, true
-}
-
-// NewConnEndpointsPartialGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnEndpointsPartial.
-func NewConnEndpointsPartialGetFlowStepInternalServerError(v ConnEndpointsPartial) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetConnEndpointsPartial(v)
-	return s
-}
-
-// SetConnProtocolBlockMissing sets GetFlowStepInternalServerError to ConnProtocolBlockMissing.
-func (s *GetFlowStepInternalServerError) SetConnProtocolBlockMissing(v ConnProtocolBlockMissing) {
-	s.Type = ConnProtocolBlockMissingGetFlowStepInternalServerError
-	s.ConnProtocolBlockMissing = v
-}
-
-// GetConnProtocolBlockMissing returns ConnProtocolBlockMissing and true boolean if GetFlowStepInternalServerError is ConnProtocolBlockMissing.
-func (s GetFlowStepInternalServerError) GetConnProtocolBlockMissing() (v ConnProtocolBlockMissing, ok bool) {
-	if !s.IsConnProtocolBlockMissing() {
-		return v, false
-	}
-	return s.ConnProtocolBlockMissing, true
-}
-
-// NewConnProtocolBlockMissingGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnProtocolBlockMissing.
-func NewConnProtocolBlockMissingGetFlowStepInternalServerError(v ConnProtocolBlockMissing) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetConnProtocolBlockMissing(v)
-	return s
-}
-
-// SetConnScopesMissingOpenid sets GetFlowStepInternalServerError to ConnScopesMissingOpenid.
-func (s *GetFlowStepInternalServerError) SetConnScopesMissingOpenid(v ConnScopesMissingOpenid) {
-	s.Type = ConnScopesMissingOpenidGetFlowStepInternalServerError
-	s.ConnScopesMissingOpenid = v
-}
-
-// GetConnScopesMissingOpenid returns ConnScopesMissingOpenid and true boolean if GetFlowStepInternalServerError is ConnScopesMissingOpenid.
-func (s GetFlowStepInternalServerError) GetConnScopesMissingOpenid() (v ConnScopesMissingOpenid, ok bool) {
-	if !s.IsConnScopesMissingOpenid() {
-		return v, false
-	}
-	return s.ConnScopesMissingOpenid, true
-}
-
-// NewConnScopesMissingOpenidGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnScopesMissingOpenid.
-func NewConnScopesMissingOpenidGetFlowStepInternalServerError(v ConnScopesMissingOpenid) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetConnScopesMissingOpenid(v)
-	return s
-}
-
 // SetInternal sets GetFlowStepInternalServerError to Internal.
 func (s *GetFlowStepInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalGetFlowStepInternalServerError
@@ -56807,27 +56107,6 @@ func (s GetFlowStepInternalServerError) GetInternal() (v Internal, ok bool) {
 func NewInternalGetFlowStepInternalServerError(v Internal) GetFlowStepInternalServerError {
 	var s GetFlowStepInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets GetFlowStepInternalServerError to TknInvalid.
-func (s *GetFlowStepInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidGetFlowStepInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if GetFlowStepInternalServerError is TknInvalid.
-func (s GetFlowStepInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from TknInvalid.
-func NewTknInvalidGetFlowStepInternalServerError(v TknInvalid) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -75452,52 +74731,6 @@ func (o OptCompletedFactorPayload) Or(d CompletedFactorPayload) CompletedFactorP
 	return d
 }
 
-// NewOptConnEndpointCleartextDetails returns new OptConnEndpointCleartextDetails with value set to v.
-func NewOptConnEndpointCleartextDetails(v ConnEndpointCleartextDetails) OptConnEndpointCleartextDetails {
-	return OptConnEndpointCleartextDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptConnEndpointCleartextDetails is optional ConnEndpointCleartextDetails.
-type OptConnEndpointCleartextDetails struct {
-	Value ConnEndpointCleartextDetails
-	Set   bool
-}
-
-// IsSet returns true if OptConnEndpointCleartextDetails was set.
-func (o OptConnEndpointCleartextDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptConnEndpointCleartextDetails) Reset() {
-	var v ConnEndpointCleartextDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptConnEndpointCleartextDetails) SetTo(v ConnEndpointCleartextDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptConnEndpointCleartextDetails) Get() (v ConnEndpointCleartextDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptConnEndpointCleartextDetails) Or(d ConnEndpointCleartextDetails) ConnEndpointCleartextDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptConnEndpointsPartialDetails returns new OptConnEndpointsPartialDetails with value set to v.
 func NewOptConnEndpointsPartialDetails(v ConnEndpointsPartialDetails) OptConnEndpointsPartialDetails {
 	return OptConnEndpointsPartialDetails{
@@ -75538,6 +74771,52 @@ func (o OptConnEndpointsPartialDetails) Get() (v ConnEndpointsPartialDetails, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptConnEndpointsPartialDetails) Or(d ConnEndpointsPartialDetails) ConnEndpointsPartialDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnFieldImmutableDetails returns new OptConnFieldImmutableDetails with value set to v.
+func NewOptConnFieldImmutableDetails(v ConnFieldImmutableDetails) OptConnFieldImmutableDetails {
+	return OptConnFieldImmutableDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnFieldImmutableDetails is optional ConnFieldImmutableDetails.
+type OptConnFieldImmutableDetails struct {
+	Value ConnFieldImmutableDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConnFieldImmutableDetails was set.
+func (o OptConnFieldImmutableDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnFieldImmutableDetails) Reset() {
+	var v ConnFieldImmutableDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnFieldImmutableDetails) SetTo(v ConnFieldImmutableDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnFieldImmutableDetails) Get() (v ConnFieldImmutableDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnFieldImmutableDetails) Or(d ConnFieldImmutableDetails) ConnFieldImmutableDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -75682,52 +74961,6 @@ func (o OptConnPermissionDeniedDetails) Or(d ConnPermissionDeniedDetails) ConnPe
 	return d
 }
 
-// NewOptConnProtocolBlockMissingDetails returns new OptConnProtocolBlockMissingDetails with value set to v.
-func NewOptConnProtocolBlockMissingDetails(v ConnProtocolBlockMissingDetails) OptConnProtocolBlockMissingDetails {
-	return OptConnProtocolBlockMissingDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptConnProtocolBlockMissingDetails is optional ConnProtocolBlockMissingDetails.
-type OptConnProtocolBlockMissingDetails struct {
-	Value ConnProtocolBlockMissingDetails
-	Set   bool
-}
-
-// IsSet returns true if OptConnProtocolBlockMissingDetails was set.
-func (o OptConnProtocolBlockMissingDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptConnProtocolBlockMissingDetails) Reset() {
-	var v ConnProtocolBlockMissingDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptConnProtocolBlockMissingDetails) SetTo(v ConnProtocolBlockMissingDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptConnProtocolBlockMissingDetails) Get() (v ConnProtocolBlockMissingDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptConnProtocolBlockMissingDetails) Or(d ConnProtocolBlockMissingDetails) ConnProtocolBlockMissingDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptConnRevisionConflictDetails returns new OptConnRevisionConflictDetails with value set to v.
 func NewOptConnRevisionConflictDetails(v ConnRevisionConflictDetails) OptConnRevisionConflictDetails {
 	return OptConnRevisionConflictDetails{
@@ -75768,52 +75001,6 @@ func (o OptConnRevisionConflictDetails) Get() (v ConnRevisionConflictDetails, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptConnRevisionConflictDetails) Or(d ConnRevisionConflictDetails) ConnRevisionConflictDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptConnScopesMissingOpenidDetails returns new OptConnScopesMissingOpenidDetails with value set to v.
-func NewOptConnScopesMissingOpenidDetails(v ConnScopesMissingOpenidDetails) OptConnScopesMissingOpenidDetails {
-	return OptConnScopesMissingOpenidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptConnScopesMissingOpenidDetails is optional ConnScopesMissingOpenidDetails.
-type OptConnScopesMissingOpenidDetails struct {
-	Value ConnScopesMissingOpenidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptConnScopesMissingOpenidDetails was set.
-func (o OptConnScopesMissingOpenidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptConnScopesMissingOpenidDetails) Reset() {
-	var v ConnScopesMissingOpenidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptConnScopesMissingOpenidDetails) SetTo(v ConnScopesMissingOpenidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptConnScopesMissingOpenidDetails) Get() (v ConnScopesMissingOpenidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptConnScopesMissingOpenidDetails) Or(d ConnScopesMissingOpenidDetails) ConnScopesMissingOpenidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -77194,52 +76381,6 @@ func (o OptEncKeyEncryptFailedDetails) Get() (v EncKeyEncryptFailedDetails, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptEncKeyEncryptFailedDetails) Or(d EncKeyEncryptFailedDetails) EncKeyEncryptFailedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptEncKeyNotFoundDetails returns new OptEncKeyNotFoundDetails with value set to v.
-func NewOptEncKeyNotFoundDetails(v EncKeyNotFoundDetails) OptEncKeyNotFoundDetails {
-	return OptEncKeyNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptEncKeyNotFoundDetails is optional EncKeyNotFoundDetails.
-type OptEncKeyNotFoundDetails struct {
-	Value EncKeyNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptEncKeyNotFoundDetails was set.
-func (o OptEncKeyNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptEncKeyNotFoundDetails) Reset() {
-	var v EncKeyNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptEncKeyNotFoundDetails) SetTo(v EncKeyNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptEncKeyNotFoundDetails) Get() (v EncKeyNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptEncKeyNotFoundDetails) Or(d EncKeyNotFoundDetails) EncKeyNotFoundDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -95434,52 +94575,6 @@ func (o OptTeamUserNotActiveDetails) Or(d TeamUserNotActiveDetails) TeamUserNotA
 	return d
 }
 
-// NewOptTknInvalidDetails returns new OptTknInvalidDetails with value set to v.
-func NewOptTknInvalidDetails(v TknInvalidDetails) OptTknInvalidDetails {
-	return OptTknInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTknInvalidDetails is optional TknInvalidDetails.
-type OptTknInvalidDetails struct {
-	Value TknInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptTknInvalidDetails was set.
-func (o OptTknInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTknInvalidDetails) Reset() {
-	var v TknInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTknInvalidDetails) SetTo(v TknInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTknInvalidDetails) Get() (v TknInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTknInvalidDetails) Or(d TknInvalidDetails) TknInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptTknInvalidTknidDetails returns new OptTknInvalidTknidDetails with value set to v.
 func NewOptTknInvalidTknidDetails(v TknInvalidTknidDetails) OptTknInvalidTknidDetails {
 	return OptTknInvalidTknidDetails{
@@ -107589,6 +106684,134 @@ func NewBrndNotFoundPublishBrandingNotFound(v BrndNotFound) PublishBrandingNotFo
 
 func (*PublishBrandingNotFound) publishBrandingRes()         {}
 func (*PublishBrandingNotFound) publishPlatformBrandingRes() {}
+
+// PublishConnectionBadRequest represents sum type.
+type PublishConnectionBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 PublishConnectionBadRequestType
+	EvtInvalid           EvtInvalid
+	ConnFieldImmutable   ConnFieldImmutable
+	ConnEndpointsPartial ConnEndpointsPartial
+	ReqInvalid           ReqInvalid
+}
+
+// PublishConnectionBadRequestType is oneOf type of PublishConnectionBadRequest.
+type PublishConnectionBadRequestType string
+
+// Possible values for PublishConnectionBadRequestType.
+const (
+	EvtInvalidPublishConnectionBadRequest           PublishConnectionBadRequestType = "evt.invalid"
+	ConnFieldImmutablePublishConnectionBadRequest   PublishConnectionBadRequestType = "conn.field_immutable"
+	ConnEndpointsPartialPublishConnectionBadRequest PublishConnectionBadRequestType = "conn.endpoints_partial"
+	ReqInvalidPublishConnectionBadRequest           PublishConnectionBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether PublishConnectionBadRequest is EvtInvalid.
+func (s PublishConnectionBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidPublishConnectionBadRequest
+}
+
+// IsConnFieldImmutable reports whether PublishConnectionBadRequest is ConnFieldImmutable.
+func (s PublishConnectionBadRequest) IsConnFieldImmutable() bool {
+	return s.Type == ConnFieldImmutablePublishConnectionBadRequest
+}
+
+// IsConnEndpointsPartial reports whether PublishConnectionBadRequest is ConnEndpointsPartial.
+func (s PublishConnectionBadRequest) IsConnEndpointsPartial() bool {
+	return s.Type == ConnEndpointsPartialPublishConnectionBadRequest
+}
+
+// IsReqInvalid reports whether PublishConnectionBadRequest is ReqInvalid.
+func (s PublishConnectionBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidPublishConnectionBadRequest
+}
+
+// SetEvtInvalid sets PublishConnectionBadRequest to EvtInvalid.
+func (s *PublishConnectionBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidPublishConnectionBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if PublishConnectionBadRequest is EvtInvalid.
+func (s PublishConnectionBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidPublishConnectionBadRequest returns new PublishConnectionBadRequest from EvtInvalid.
+func NewEvtInvalidPublishConnectionBadRequest(v EvtInvalid) PublishConnectionBadRequest {
+	var s PublishConnectionBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetConnFieldImmutable sets PublishConnectionBadRequest to ConnFieldImmutable.
+func (s *PublishConnectionBadRequest) SetConnFieldImmutable(v ConnFieldImmutable) {
+	s.Type = ConnFieldImmutablePublishConnectionBadRequest
+	s.ConnFieldImmutable = v
+}
+
+// GetConnFieldImmutable returns ConnFieldImmutable and true boolean if PublishConnectionBadRequest is ConnFieldImmutable.
+func (s PublishConnectionBadRequest) GetConnFieldImmutable() (v ConnFieldImmutable, ok bool) {
+	if !s.IsConnFieldImmutable() {
+		return v, false
+	}
+	return s.ConnFieldImmutable, true
+}
+
+// NewConnFieldImmutablePublishConnectionBadRequest returns new PublishConnectionBadRequest from ConnFieldImmutable.
+func NewConnFieldImmutablePublishConnectionBadRequest(v ConnFieldImmutable) PublishConnectionBadRequest {
+	var s PublishConnectionBadRequest
+	s.SetConnFieldImmutable(v)
+	return s
+}
+
+// SetConnEndpointsPartial sets PublishConnectionBadRequest to ConnEndpointsPartial.
+func (s *PublishConnectionBadRequest) SetConnEndpointsPartial(v ConnEndpointsPartial) {
+	s.Type = ConnEndpointsPartialPublishConnectionBadRequest
+	s.ConnEndpointsPartial = v
+}
+
+// GetConnEndpointsPartial returns ConnEndpointsPartial and true boolean if PublishConnectionBadRequest is ConnEndpointsPartial.
+func (s PublishConnectionBadRequest) GetConnEndpointsPartial() (v ConnEndpointsPartial, ok bool) {
+	if !s.IsConnEndpointsPartial() {
+		return v, false
+	}
+	return s.ConnEndpointsPartial, true
+}
+
+// NewConnEndpointsPartialPublishConnectionBadRequest returns new PublishConnectionBadRequest from ConnEndpointsPartial.
+func NewConnEndpointsPartialPublishConnectionBadRequest(v ConnEndpointsPartial) PublishConnectionBadRequest {
+	var s PublishConnectionBadRequest
+	s.SetConnEndpointsPartial(v)
+	return s
+}
+
+// SetReqInvalid sets PublishConnectionBadRequest to ReqInvalid.
+func (s *PublishConnectionBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidPublishConnectionBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if PublishConnectionBadRequest is ReqInvalid.
+func (s PublishConnectionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidPublishConnectionBadRequest returns new PublishConnectionBadRequest from ReqInvalid.
+func NewReqInvalidPublishConnectionBadRequest(v ReqInvalid) PublishConnectionBadRequest {
+	var s PublishConnectionBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*PublishConnectionBadRequest) publishConnectionRes()         {}
+func (*PublishConnectionBadRequest) publishPlatformConnectionRes() {}
 
 // PublishConnectionConflict represents sum type.
 type PublishConnectionConflict struct {
@@ -127081,9 +126304,7 @@ type SetVariablesInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                SetVariablesInternalServerErrorType
 	EncKeyDecryptFailed EncKeyDecryptFailed
-	EncKeyNotFound      EncKeyNotFound
 	Internal            Internal
-	TknInvalid          TknInvalid
 	EncKeyUnknownAlg    EncKeyUnknownAlg
 }
 
@@ -127093,9 +126314,7 @@ type SetVariablesInternalServerErrorType string
 // Possible values for SetVariablesInternalServerErrorType.
 const (
 	EncKeyDecryptFailedSetVariablesInternalServerError SetVariablesInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyNotFoundSetVariablesInternalServerError      SetVariablesInternalServerErrorType = "enc_key.not_found"
 	InternalSetVariablesInternalServerError            SetVariablesInternalServerErrorType = "internal"
-	TknInvalidSetVariablesInternalServerError          SetVariablesInternalServerErrorType = "tkn.invalid"
 	EncKeyUnknownAlgSetVariablesInternalServerError    SetVariablesInternalServerErrorType = "enc_key.unknown_alg"
 )
 
@@ -127104,19 +126323,9 @@ func (s SetVariablesInternalServerError) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedSetVariablesInternalServerError
 }
 
-// IsEncKeyNotFound reports whether SetVariablesInternalServerError is EncKeyNotFound.
-func (s SetVariablesInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundSetVariablesInternalServerError
-}
-
 // IsInternal reports whether SetVariablesInternalServerError is Internal.
 func (s SetVariablesInternalServerError) IsInternal() bool {
 	return s.Type == InternalSetVariablesInternalServerError
-}
-
-// IsTknInvalid reports whether SetVariablesInternalServerError is TknInvalid.
-func (s SetVariablesInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidSetVariablesInternalServerError
 }
 
 // IsEncKeyUnknownAlg reports whether SetVariablesInternalServerError is EncKeyUnknownAlg.
@@ -127145,27 +126354,6 @@ func NewEncKeyDecryptFailedSetVariablesInternalServerError(v EncKeyDecryptFailed
 	return s
 }
 
-// SetEncKeyNotFound sets SetVariablesInternalServerError to EncKeyNotFound.
-func (s *SetVariablesInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundSetVariablesInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if SetVariablesInternalServerError is EncKeyNotFound.
-func (s SetVariablesInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundSetVariablesInternalServerError returns new SetVariablesInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundSetVariablesInternalServerError(v EncKeyNotFound) SetVariablesInternalServerError {
-	var s SetVariablesInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetInternal sets SetVariablesInternalServerError to Internal.
 func (s *SetVariablesInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalSetVariablesInternalServerError
@@ -127184,27 +126372,6 @@ func (s SetVariablesInternalServerError) GetInternal() (v Internal, ok bool) {
 func NewInternalSetVariablesInternalServerError(v Internal) SetVariablesInternalServerError {
 	var s SetVariablesInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets SetVariablesInternalServerError to TknInvalid.
-func (s *SetVariablesInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidSetVariablesInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if SetVariablesInternalServerError is TknInvalid.
-func (s SetVariablesInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidSetVariablesInternalServerError returns new SetVariablesInternalServerError from TknInvalid.
-func NewTknInvalidSetVariablesInternalServerError(v TknInvalid) SetVariablesInternalServerError {
-	var s SetVariablesInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -128863,18 +128030,12 @@ func (*SubmitFlowStepForbidden) submitPlatformFlowStepRes() {}
 // SubmitFlowStepInternalServerError represents sum type.
 type SubmitFlowStepInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                     SubmitFlowStepInternalServerErrorType
-	EncKeyDecryptFailed      EncKeyDecryptFailed
-	EncKeyEncryptFailed      EncKeyEncryptFailed
-	EncKeyNotFound           EncKeyNotFound
-	FlowIntegrity            FlowIntegrity
-	ConnEndpointCleartext    ConnEndpointCleartext
-	ConnEndpointsPartial     ConnEndpointsPartial
-	ConnProtocolBlockMissing ConnProtocolBlockMissing
-	ConnScopesMissingOpenid  ConnScopesMissingOpenid
-	Internal                 Internal
-	TknInvalid               TknInvalid
-	EncKeyUnknownAlg         EncKeyUnknownAlg
+	Type                SubmitFlowStepInternalServerErrorType
+	EncKeyDecryptFailed EncKeyDecryptFailed
+	EncKeyEncryptFailed EncKeyEncryptFailed
+	FlowIntegrity       FlowIntegrity
+	Internal            Internal
+	EncKeyUnknownAlg    EncKeyUnknownAlg
 }
 
 // SubmitFlowStepInternalServerErrorType is oneOf type of SubmitFlowStepInternalServerError.
@@ -128882,17 +128043,11 @@ type SubmitFlowStepInternalServerErrorType string
 
 // Possible values for SubmitFlowStepInternalServerErrorType.
 const (
-	EncKeyDecryptFailedSubmitFlowStepInternalServerError      SubmitFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedSubmitFlowStepInternalServerError      SubmitFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundSubmitFlowStepInternalServerError           SubmitFlowStepInternalServerErrorType = "enc_key.not_found"
-	FlowIntegritySubmitFlowStepInternalServerError            SubmitFlowStepInternalServerErrorType = "flow.integrity"
-	ConnEndpointCleartextSubmitFlowStepInternalServerError    SubmitFlowStepInternalServerErrorType = "conn.endpoint_cleartext"
-	ConnEndpointsPartialSubmitFlowStepInternalServerError     SubmitFlowStepInternalServerErrorType = "conn.endpoints_partial"
-	ConnProtocolBlockMissingSubmitFlowStepInternalServerError SubmitFlowStepInternalServerErrorType = "conn.protocol_block_missing"
-	ConnScopesMissingOpenidSubmitFlowStepInternalServerError  SubmitFlowStepInternalServerErrorType = "conn.scopes_missing_openid"
-	InternalSubmitFlowStepInternalServerError                 SubmitFlowStepInternalServerErrorType = "internal"
-	TknInvalidSubmitFlowStepInternalServerError               SubmitFlowStepInternalServerErrorType = "tkn.invalid"
-	EncKeyUnknownAlgSubmitFlowStepInternalServerError         SubmitFlowStepInternalServerErrorType = "enc_key.unknown_alg"
+	EncKeyDecryptFailedSubmitFlowStepInternalServerError SubmitFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedSubmitFlowStepInternalServerError SubmitFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
+	FlowIntegritySubmitFlowStepInternalServerError       SubmitFlowStepInternalServerErrorType = "flow.integrity"
+	InternalSubmitFlowStepInternalServerError            SubmitFlowStepInternalServerErrorType = "internal"
+	EncKeyUnknownAlgSubmitFlowStepInternalServerError    SubmitFlowStepInternalServerErrorType = "enc_key.unknown_alg"
 )
 
 // IsEncKeyDecryptFailed reports whether SubmitFlowStepInternalServerError is EncKeyDecryptFailed.
@@ -128905,44 +128060,14 @@ func (s SubmitFlowStepInternalServerError) IsEncKeyEncryptFailed() bool {
 	return s.Type == EncKeyEncryptFailedSubmitFlowStepInternalServerError
 }
 
-// IsEncKeyNotFound reports whether SubmitFlowStepInternalServerError is EncKeyNotFound.
-func (s SubmitFlowStepInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundSubmitFlowStepInternalServerError
-}
-
 // IsFlowIntegrity reports whether SubmitFlowStepInternalServerError is FlowIntegrity.
 func (s SubmitFlowStepInternalServerError) IsFlowIntegrity() bool {
 	return s.Type == FlowIntegritySubmitFlowStepInternalServerError
 }
 
-// IsConnEndpointCleartext reports whether SubmitFlowStepInternalServerError is ConnEndpointCleartext.
-func (s SubmitFlowStepInternalServerError) IsConnEndpointCleartext() bool {
-	return s.Type == ConnEndpointCleartextSubmitFlowStepInternalServerError
-}
-
-// IsConnEndpointsPartial reports whether SubmitFlowStepInternalServerError is ConnEndpointsPartial.
-func (s SubmitFlowStepInternalServerError) IsConnEndpointsPartial() bool {
-	return s.Type == ConnEndpointsPartialSubmitFlowStepInternalServerError
-}
-
-// IsConnProtocolBlockMissing reports whether SubmitFlowStepInternalServerError is ConnProtocolBlockMissing.
-func (s SubmitFlowStepInternalServerError) IsConnProtocolBlockMissing() bool {
-	return s.Type == ConnProtocolBlockMissingSubmitFlowStepInternalServerError
-}
-
-// IsConnScopesMissingOpenid reports whether SubmitFlowStepInternalServerError is ConnScopesMissingOpenid.
-func (s SubmitFlowStepInternalServerError) IsConnScopesMissingOpenid() bool {
-	return s.Type == ConnScopesMissingOpenidSubmitFlowStepInternalServerError
-}
-
 // IsInternal reports whether SubmitFlowStepInternalServerError is Internal.
 func (s SubmitFlowStepInternalServerError) IsInternal() bool {
 	return s.Type == InternalSubmitFlowStepInternalServerError
-}
-
-// IsTknInvalid reports whether SubmitFlowStepInternalServerError is TknInvalid.
-func (s SubmitFlowStepInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidSubmitFlowStepInternalServerError
 }
 
 // IsEncKeyUnknownAlg reports whether SubmitFlowStepInternalServerError is EncKeyUnknownAlg.
@@ -128992,27 +128117,6 @@ func NewEncKeyEncryptFailedSubmitFlowStepInternalServerError(v EncKeyEncryptFail
 	return s
 }
 
-// SetEncKeyNotFound sets SubmitFlowStepInternalServerError to EncKeyNotFound.
-func (s *SubmitFlowStepInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundSubmitFlowStepInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if SubmitFlowStepInternalServerError is EncKeyNotFound.
-func (s SubmitFlowStepInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundSubmitFlowStepInternalServerError(v EncKeyNotFound) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetFlowIntegrity sets SubmitFlowStepInternalServerError to FlowIntegrity.
 func (s *SubmitFlowStepInternalServerError) SetFlowIntegrity(v FlowIntegrity) {
 	s.Type = FlowIntegritySubmitFlowStepInternalServerError
@@ -129034,90 +128138,6 @@ func NewFlowIntegritySubmitFlowStepInternalServerError(v FlowIntegrity) SubmitFl
 	return s
 }
 
-// SetConnEndpointCleartext sets SubmitFlowStepInternalServerError to ConnEndpointCleartext.
-func (s *SubmitFlowStepInternalServerError) SetConnEndpointCleartext(v ConnEndpointCleartext) {
-	s.Type = ConnEndpointCleartextSubmitFlowStepInternalServerError
-	s.ConnEndpointCleartext = v
-}
-
-// GetConnEndpointCleartext returns ConnEndpointCleartext and true boolean if SubmitFlowStepInternalServerError is ConnEndpointCleartext.
-func (s SubmitFlowStepInternalServerError) GetConnEndpointCleartext() (v ConnEndpointCleartext, ok bool) {
-	if !s.IsConnEndpointCleartext() {
-		return v, false
-	}
-	return s.ConnEndpointCleartext, true
-}
-
-// NewConnEndpointCleartextSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnEndpointCleartext.
-func NewConnEndpointCleartextSubmitFlowStepInternalServerError(v ConnEndpointCleartext) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetConnEndpointCleartext(v)
-	return s
-}
-
-// SetConnEndpointsPartial sets SubmitFlowStepInternalServerError to ConnEndpointsPartial.
-func (s *SubmitFlowStepInternalServerError) SetConnEndpointsPartial(v ConnEndpointsPartial) {
-	s.Type = ConnEndpointsPartialSubmitFlowStepInternalServerError
-	s.ConnEndpointsPartial = v
-}
-
-// GetConnEndpointsPartial returns ConnEndpointsPartial and true boolean if SubmitFlowStepInternalServerError is ConnEndpointsPartial.
-func (s SubmitFlowStepInternalServerError) GetConnEndpointsPartial() (v ConnEndpointsPartial, ok bool) {
-	if !s.IsConnEndpointsPartial() {
-		return v, false
-	}
-	return s.ConnEndpointsPartial, true
-}
-
-// NewConnEndpointsPartialSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnEndpointsPartial.
-func NewConnEndpointsPartialSubmitFlowStepInternalServerError(v ConnEndpointsPartial) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetConnEndpointsPartial(v)
-	return s
-}
-
-// SetConnProtocolBlockMissing sets SubmitFlowStepInternalServerError to ConnProtocolBlockMissing.
-func (s *SubmitFlowStepInternalServerError) SetConnProtocolBlockMissing(v ConnProtocolBlockMissing) {
-	s.Type = ConnProtocolBlockMissingSubmitFlowStepInternalServerError
-	s.ConnProtocolBlockMissing = v
-}
-
-// GetConnProtocolBlockMissing returns ConnProtocolBlockMissing and true boolean if SubmitFlowStepInternalServerError is ConnProtocolBlockMissing.
-func (s SubmitFlowStepInternalServerError) GetConnProtocolBlockMissing() (v ConnProtocolBlockMissing, ok bool) {
-	if !s.IsConnProtocolBlockMissing() {
-		return v, false
-	}
-	return s.ConnProtocolBlockMissing, true
-}
-
-// NewConnProtocolBlockMissingSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnProtocolBlockMissing.
-func NewConnProtocolBlockMissingSubmitFlowStepInternalServerError(v ConnProtocolBlockMissing) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetConnProtocolBlockMissing(v)
-	return s
-}
-
-// SetConnScopesMissingOpenid sets SubmitFlowStepInternalServerError to ConnScopesMissingOpenid.
-func (s *SubmitFlowStepInternalServerError) SetConnScopesMissingOpenid(v ConnScopesMissingOpenid) {
-	s.Type = ConnScopesMissingOpenidSubmitFlowStepInternalServerError
-	s.ConnScopesMissingOpenid = v
-}
-
-// GetConnScopesMissingOpenid returns ConnScopesMissingOpenid and true boolean if SubmitFlowStepInternalServerError is ConnScopesMissingOpenid.
-func (s SubmitFlowStepInternalServerError) GetConnScopesMissingOpenid() (v ConnScopesMissingOpenid, ok bool) {
-	if !s.IsConnScopesMissingOpenid() {
-		return v, false
-	}
-	return s.ConnScopesMissingOpenid, true
-}
-
-// NewConnScopesMissingOpenidSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnScopesMissingOpenid.
-func NewConnScopesMissingOpenidSubmitFlowStepInternalServerError(v ConnScopesMissingOpenid) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetConnScopesMissingOpenid(v)
-	return s
-}
-
 // SetInternal sets SubmitFlowStepInternalServerError to Internal.
 func (s *SubmitFlowStepInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalSubmitFlowStepInternalServerError
@@ -129136,27 +128156,6 @@ func (s SubmitFlowStepInternalServerError) GetInternal() (v Internal, ok bool) {
 func NewInternalSubmitFlowStepInternalServerError(v Internal) SubmitFlowStepInternalServerError {
 	var s SubmitFlowStepInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets SubmitFlowStepInternalServerError to TknInvalid.
-func (s *SubmitFlowStepInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidSubmitFlowStepInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if SubmitFlowStepInternalServerError is TknInvalid.
-func (s SubmitFlowStepInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from TknInvalid.
-func NewTknInvalidSubmitFlowStepInternalServerError(v TknInvalid) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -132617,59 +131616,6 @@ func (s *TeamUserNotActive) SetDetails(val OptTeamUserNotActiveDetails) {
 type TeamUserNotActiveDetails map[string]jx.Raw
 
 func (s *TeamUserNotActiveDetails) init() TeamUserNotActiveDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type TknInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptTknInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *TknInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *TknInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *TknInvalid) GetDetails() OptTknInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *TknInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *TknInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *TknInvalid) SetDetails(val OptTknInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type TknInvalidDetails map[string]jx.Raw
-
-func (s *TknInvalidDetails) init() TknInvalidDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -143402,9 +142348,7 @@ type VerifySignInInternalServerError struct {
 	Type                    VerifySignInInternalServerErrorType
 	EncKeyDecryptFailed     EncKeyDecryptFailed
 	EncKeyEncryptFailed     EncKeyEncryptFailed
-	EncKeyNotFound          EncKeyNotFound
 	Internal                Internal
-	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
 	SessTokenCreationFailed SessTokenCreationFailed
 	EncKeyUnknownAlg        EncKeyUnknownAlg
@@ -143417,9 +142361,7 @@ type VerifySignInInternalServerErrorType string
 const (
 	EncKeyDecryptFailedVerifySignInInternalServerError     VerifySignInInternalServerErrorType = "enc_key.decrypt_failed"
 	EncKeyEncryptFailedVerifySignInInternalServerError     VerifySignInInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundVerifySignInInternalServerError          VerifySignInInternalServerErrorType = "enc_key.not_found"
 	InternalVerifySignInInternalServerError                VerifySignInInternalServerErrorType = "internal"
-	TknInvalidVerifySignInInternalServerError              VerifySignInInternalServerErrorType = "tkn.invalid"
 	TknInvalidTknidVerifySignInInternalServerError         VerifySignInInternalServerErrorType = "tkn.invalid_tknid"
 	SessTokenCreationFailedVerifySignInInternalServerError VerifySignInInternalServerErrorType = "sess.token_creation_failed"
 	EncKeyUnknownAlgVerifySignInInternalServerError        VerifySignInInternalServerErrorType = "enc_key.unknown_alg"
@@ -143435,19 +142377,9 @@ func (s VerifySignInInternalServerError) IsEncKeyEncryptFailed() bool {
 	return s.Type == EncKeyEncryptFailedVerifySignInInternalServerError
 }
 
-// IsEncKeyNotFound reports whether VerifySignInInternalServerError is EncKeyNotFound.
-func (s VerifySignInInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundVerifySignInInternalServerError
-}
-
 // IsInternal reports whether VerifySignInInternalServerError is Internal.
 func (s VerifySignInInternalServerError) IsInternal() bool {
 	return s.Type == InternalVerifySignInInternalServerError
-}
-
-// IsTknInvalid reports whether VerifySignInInternalServerError is TknInvalid.
-func (s VerifySignInInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidVerifySignInInternalServerError
 }
 
 // IsTknInvalidTknid reports whether VerifySignInInternalServerError is TknInvalidTknid.
@@ -143507,27 +142439,6 @@ func NewEncKeyEncryptFailedVerifySignInInternalServerError(v EncKeyEncryptFailed
 	return s
 }
 
-// SetEncKeyNotFound sets VerifySignInInternalServerError to EncKeyNotFound.
-func (s *VerifySignInInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundVerifySignInInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if VerifySignInInternalServerError is EncKeyNotFound.
-func (s VerifySignInInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundVerifySignInInternalServerError returns new VerifySignInInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundVerifySignInInternalServerError(v EncKeyNotFound) VerifySignInInternalServerError {
-	var s VerifySignInInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetInternal sets VerifySignInInternalServerError to Internal.
 func (s *VerifySignInInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalVerifySignInInternalServerError
@@ -143546,27 +142457,6 @@ func (s VerifySignInInternalServerError) GetInternal() (v Internal, ok bool) {
 func NewInternalVerifySignInInternalServerError(v Internal) VerifySignInInternalServerError {
 	var s VerifySignInInternalServerError
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets VerifySignInInternalServerError to TknInvalid.
-func (s *VerifySignInInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidVerifySignInInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if VerifySignInInternalServerError is TknInvalid.
-func (s VerifySignInInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidVerifySignInInternalServerError returns new VerifySignInInternalServerError from TknInvalid.
-func NewTknInvalidVerifySignInInternalServerError(v TknInvalid) VerifySignInInternalServerError {
-	var s VerifySignInInternalServerError
-	s.SetTknInvalid(v)
 	return s
 }
 

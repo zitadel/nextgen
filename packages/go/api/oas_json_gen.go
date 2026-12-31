@@ -36099,194 +36099,6 @@ func (s *ConfigurationBundleSchemasItem) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *ConnEndpointCleartext) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *ConnEndpointCleartext) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("conn.endpoint_cleartext")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfConnEndpointCleartext = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes ConnEndpointCleartext from json.
-func (s *ConnEndpointCleartext) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ConnEndpointCleartext to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ConnEndpointCleartext")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfConnEndpointCleartext) {
-					name = jsonFieldsNameOfConnEndpointCleartext[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ConnEndpointCleartext) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ConnEndpointCleartext) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s ConnEndpointCleartextDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s ConnEndpointCleartextDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes ConnEndpointCleartextDetails from json.
-func (s *ConnEndpointCleartextDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ConnEndpointCleartextDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ConnEndpointCleartextDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ConnEndpointCleartextDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ConnEndpointCleartextDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *ConnEndpointsPartial) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -36470,6 +36282,194 @@ func (s ConnEndpointsPartialDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ConnEndpointsPartialDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ConnFieldImmutable) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ConnFieldImmutable) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("conn.field_immutable")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfConnFieldImmutable = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes ConnFieldImmutable from json.
+func (s *ConnFieldImmutable) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ConnFieldImmutable to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ConnFieldImmutable")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfConnFieldImmutable) {
+					name = jsonFieldsNameOfConnFieldImmutable[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ConnFieldImmutable) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ConnFieldImmutable) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ConnFieldImmutableDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ConnFieldImmutableDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ConnFieldImmutableDetails from json.
+func (s *ConnFieldImmutableDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ConnFieldImmutableDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ConnFieldImmutableDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ConnFieldImmutableDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ConnFieldImmutableDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -37039,194 +37039,6 @@ func (s *ConnPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *ConnProtocolBlockMissing) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *ConnProtocolBlockMissing) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("conn.protocol_block_missing")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfConnProtocolBlockMissing = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes ConnProtocolBlockMissing from json.
-func (s *ConnProtocolBlockMissing) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ConnProtocolBlockMissing to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ConnProtocolBlockMissing")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfConnProtocolBlockMissing) {
-					name = jsonFieldsNameOfConnProtocolBlockMissing[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ConnProtocolBlockMissing) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ConnProtocolBlockMissing) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s ConnProtocolBlockMissingDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s ConnProtocolBlockMissingDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes ConnProtocolBlockMissingDetails from json.
-func (s *ConnProtocolBlockMissingDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ConnProtocolBlockMissingDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ConnProtocolBlockMissingDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ConnProtocolBlockMissingDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ConnProtocolBlockMissingDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *ConnRevisionConflict) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -37410,194 +37222,6 @@ func (s ConnRevisionConflictDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ConnRevisionConflictDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *ConnScopesMissingOpenid) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *ConnScopesMissingOpenid) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("conn.scopes_missing_openid")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfConnScopesMissingOpenid = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes ConnScopesMissingOpenid from json.
-func (s *ConnScopesMissingOpenid) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ConnScopesMissingOpenid to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ConnScopesMissingOpenid")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfConnScopesMissingOpenid) {
-					name = jsonFieldsNameOfConnScopesMissingOpenid[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *ConnScopesMissingOpenid) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ConnScopesMissingOpenid) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s ConnScopesMissingOpenidDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s ConnScopesMissingOpenidDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes ConnScopesMissingOpenidDetails from json.
-func (s *ConnScopesMissingOpenidDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ConnScopesMissingOpenidDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode ConnScopesMissingOpenidDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ConnScopesMissingOpenidDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ConnScopesMissingOpenidDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -45820,22 +45444,6 @@ func (s CreateFlowInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundCreateFlowInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case FlowIntegrityCreateFlowInternalServerError:
 		e.FieldStart("code")
 		e.Str("flow.integrity")
@@ -45857,22 +45465,6 @@ func (s CreateFlowInternalServerError) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidCreateFlowInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -45932,17 +45524,11 @@ func (s *CreateFlowInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedCreateFlowInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundCreateFlowInternalServerError
-					found = true
 				case "flow.integrity":
 					s.Type = FlowIntegrityCreateFlowInternalServerError
 					found = true
 				case "internal":
 					s.Type = InternalCreateFlowInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidCreateFlowInternalServerError
 					found = true
 				case "enc_key.unknown_alg":
 					s.Type = EncKeyUnknownAlgCreateFlowInternalServerError
@@ -45969,20 +45555,12 @@ func (s *CreateFlowInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundCreateFlowInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case FlowIntegrityCreateFlowInternalServerError:
 		if err := s.FlowIntegrity.Decode(d); err != nil {
 			return err
 		}
 	case InternalCreateFlowInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidCreateFlowInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyUnknownAlgCreateFlowInternalServerError:
@@ -46940,43 +46518,11 @@ func (s CreateInvitationInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundCreateInvitationInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalCreateInvitationInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidCreateInvitationInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -47036,14 +46582,8 @@ func (s *CreateInvitationInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedCreateInvitationInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundCreateInvitationInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalCreateInvitationInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidCreateInvitationInternalServerError
 					found = true
 				case "enc_key.unknown_alg":
 					s.Type = EncKeyUnknownAlgCreateInvitationInternalServerError
@@ -47070,16 +46610,8 @@ func (s *CreateInvitationInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundCreateInvitationInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case InternalCreateInvitationInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidCreateInvitationInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyUnknownAlgCreateInvitationInternalServerError:
@@ -51962,43 +51494,11 @@ func (s CreateProjectInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundCreateProjectInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalCreateProjectInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidCreateProjectInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -52071,14 +51571,8 @@ func (s *CreateProjectInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateProjectInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundCreateProjectInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalCreateProjectInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidCreateProjectInternalServerError
 					found = true
 				case "tkn.invalid_tknid":
 					s.Type = TknInvalidTknidCreateProjectInternalServerError
@@ -52104,16 +51598,8 @@ func (s *CreateProjectInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundCreateProjectInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case InternalCreateProjectInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidCreateProjectInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case TknInvalidTknidCreateProjectInternalServerError:
@@ -54385,43 +53871,11 @@ func (s CreateSessionInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundCreateSessionInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalCreateSessionInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidCreateSessionInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -54510,14 +53964,8 @@ func (s *CreateSessionInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateSessionInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundCreateSessionInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalCreateSessionInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidCreateSessionInternalServerError
 					found = true
 				case "tkn.invalid_tknid":
 					s.Type = TknInvalidTknidCreateSessionInternalServerError
@@ -54546,16 +53994,8 @@ func (s *CreateSessionInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundCreateSessionInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case InternalCreateSessionInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidCreateSessionInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case TknInvalidTknidCreateSessionInternalServerError:
@@ -55675,43 +55115,11 @@ func (s CreateSignInInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundCreateSignInInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalCreateSignInInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidCreateSignInInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -55803,14 +55211,8 @@ func (s *CreateSignInInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedCreateSignInInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundCreateSignInInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalCreateSignInInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidCreateSignInInternalServerError
 					found = true
 				case "tkn.invalid_tknid":
 					s.Type = TknInvalidTknidCreateSignInInternalServerError
@@ -55843,16 +55245,8 @@ func (s *CreateSignInInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundCreateSignInInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case InternalCreateSignInInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidCreateSignInInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case TknInvalidTknidCreateSignInInternalServerError:
@@ -57263,22 +56657,6 @@ func (s CreateSignUpInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundCreateSignUpInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case VarDecryptionFailedCreateSignUpInternalServerError:
 		e.FieldStart("code")
 		e.Str("var.decryption_failed")
@@ -57316,22 +56694,6 @@ func (s CreateSignUpInternalServerError) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidCreateSignUpInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -57423,9 +56785,6 @@ func (s *CreateSignUpInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedCreateSignUpInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundCreateSignUpInternalServerError
-					found = true
 				case "var.decryption_failed":
 					s.Type = VarDecryptionFailedCreateSignUpInternalServerError
 					found = true
@@ -57434,9 +56793,6 @@ func (s *CreateSignUpInternalServerError) Decode(d *jx.Decoder) error {
 					found = true
 				case "internal":
 					s.Type = InternalCreateSignUpInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidCreateSignUpInternalServerError
 					found = true
 				case "tkn.invalid_tknid":
 					s.Type = TknInvalidTknidCreateSignUpInternalServerError
@@ -57469,10 +56825,6 @@ func (s *CreateSignUpInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundCreateSignUpInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case VarDecryptionFailedCreateSignUpInternalServerError:
 		if err := s.VarDecryptionFailed.Decode(d); err != nil {
 			return err
@@ -57483,10 +56835,6 @@ func (s *CreateSignUpInternalServerError) Decode(d *jx.Decoder) error {
 		}
 	case InternalCreateSignUpInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidCreateSignUpInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case TknInvalidTknidCreateSignUpInternalServerError:
@@ -70272,194 +69620,6 @@ func (s EncKeyEncryptFailedDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *EncKeyEncryptFailedDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *EncKeyNotFound) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *EncKeyNotFound) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfEncKeyNotFound = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes EncKeyNotFound from json.
-func (s *EncKeyNotFound) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode EncKeyNotFound to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode EncKeyNotFound")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfEncKeyNotFound) {
-					name = jsonFieldsNameOfEncKeyNotFound[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *EncKeyNotFound) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *EncKeyNotFound) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s EncKeyNotFoundDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s EncKeyNotFoundDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes EncKeyNotFoundDetails from json.
-func (s *EncKeyNotFoundDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode EncKeyNotFoundDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode EncKeyNotFoundDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s EncKeyNotFoundDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *EncKeyNotFoundDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -83256,43 +82416,11 @@ func (s ExchangeHandoffInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundExchangeHandoffInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalExchangeHandoffInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidExchangeHandoffInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -83381,14 +82509,8 @@ func (s *ExchangeHandoffInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedExchangeHandoffInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundExchangeHandoffInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalExchangeHandoffInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidExchangeHandoffInternalServerError
 					found = true
 				case "tkn.invalid_tknid":
 					s.Type = TknInvalidTknidExchangeHandoffInternalServerError
@@ -83417,16 +82539,8 @@ func (s *ExchangeHandoffInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundExchangeHandoffInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case InternalExchangeHandoffInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidExchangeHandoffInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case TknInvalidTknidExchangeHandoffInternalServerError:
@@ -99525,22 +98639,6 @@ func (s GetFlowStepInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundGetFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case FlowIntegrityGetFlowStepInternalServerError:
 		e.FieldStart("code")
 		e.Str("flow.integrity")
@@ -99557,91 +98655,11 @@ func (s GetFlowStepInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ConnEndpointCleartextGetFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("conn.endpoint_cleartext")
-		{
-			s := s.ConnEndpointCleartext
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ConnEndpointsPartialGetFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("conn.endpoints_partial")
-		{
-			s := s.ConnEndpointsPartial
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ConnProtocolBlockMissingGetFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("conn.protocol_block_missing")
-		{
-			s := s.ConnProtocolBlockMissing
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ConnScopesMissingOpenidGetFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("conn.scopes_missing_openid")
-		{
-			s := s.ConnScopesMissingOpenid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalGetFlowStepInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidGetFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -99701,29 +98719,11 @@ func (s *GetFlowStepInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedGetFlowStepInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundGetFlowStepInternalServerError
-					found = true
 				case "flow.integrity":
 					s.Type = FlowIntegrityGetFlowStepInternalServerError
 					found = true
-				case "conn.endpoint_cleartext":
-					s.Type = ConnEndpointCleartextGetFlowStepInternalServerError
-					found = true
-				case "conn.endpoints_partial":
-					s.Type = ConnEndpointsPartialGetFlowStepInternalServerError
-					found = true
-				case "conn.protocol_block_missing":
-					s.Type = ConnProtocolBlockMissingGetFlowStepInternalServerError
-					found = true
-				case "conn.scopes_missing_openid":
-					s.Type = ConnScopesMissingOpenidGetFlowStepInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalGetFlowStepInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidGetFlowStepInternalServerError
 					found = true
 				case "enc_key.unknown_alg":
 					s.Type = EncKeyUnknownAlgGetFlowStepInternalServerError
@@ -99750,36 +98750,12 @@ func (s *GetFlowStepInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundGetFlowStepInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case FlowIntegrityGetFlowStepInternalServerError:
 		if err := s.FlowIntegrity.Decode(d); err != nil {
 			return err
 		}
-	case ConnEndpointCleartextGetFlowStepInternalServerError:
-		if err := s.ConnEndpointCleartext.Decode(d); err != nil {
-			return err
-		}
-	case ConnEndpointsPartialGetFlowStepInternalServerError:
-		if err := s.ConnEndpointsPartial.Decode(d); err != nil {
-			return err
-		}
-	case ConnProtocolBlockMissingGetFlowStepInternalServerError:
-		if err := s.ConnProtocolBlockMissing.Decode(d); err != nil {
-			return err
-		}
-	case ConnScopesMissingOpenidGetFlowStepInternalServerError:
-		if err := s.ConnScopesMissingOpenid.Decode(d); err != nil {
-			return err
-		}
 	case InternalGetFlowStepInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidGetFlowStepInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyUnknownAlgGetFlowStepInternalServerError:
@@ -127280,47 +126256,6 @@ func (s *OptCompletedFactorPayload) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes ConnEndpointCleartextDetails as json.
-func (o OptConnEndpointCleartextDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes ConnEndpointCleartextDetails from json.
-func (o *OptConnEndpointCleartextDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptConnEndpointCleartextDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(ConnEndpointCleartextDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptConnEndpointCleartextDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptConnEndpointCleartextDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptConnEndpointCleartextDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes ConnEndpointsPartialDetails as json.
 func (o OptConnEndpointsPartialDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -127356,6 +126291,47 @@ func (s OptConnEndpointsPartialDetails) MarshalJSON() ([]byte, error) {
 func (s *OptConnEndpointsPartialDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptConnEndpointsPartialDetails{}
+		return nil
+	}
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ConnFieldImmutableDetails as json.
+func (o OptConnFieldImmutableDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ConnFieldImmutableDetails from json.
+func (o *OptConnFieldImmutableDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptConnFieldImmutableDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(ConnFieldImmutableDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptConnFieldImmutableDetails) MarshalJSON() ([]byte, error) {
+	if !s.Set {
+		return []byte("null"), nil
+	}
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptConnFieldImmutableDetails) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*s = OptConnFieldImmutableDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -127485,47 +126461,6 @@ func (s *OptConnPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes ConnProtocolBlockMissingDetails as json.
-func (o OptConnProtocolBlockMissingDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes ConnProtocolBlockMissingDetails from json.
-func (o *OptConnProtocolBlockMissingDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptConnProtocolBlockMissingDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(ConnProtocolBlockMissingDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptConnProtocolBlockMissingDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptConnProtocolBlockMissingDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptConnProtocolBlockMissingDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes ConnRevisionConflictDetails as json.
 func (o OptConnRevisionConflictDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -127561,47 +126496,6 @@ func (s OptConnRevisionConflictDetails) MarshalJSON() ([]byte, error) {
 func (s *OptConnRevisionConflictDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptConnRevisionConflictDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ConnScopesMissingOpenidDetails as json.
-func (o OptConnScopesMissingOpenidDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes ConnScopesMissingOpenidDetails from json.
-func (o *OptConnScopesMissingOpenidDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptConnScopesMissingOpenidDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(ConnScopesMissingOpenidDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptConnScopesMissingOpenidDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptConnScopesMissingOpenidDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptConnScopesMissingOpenidDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -128820,47 +127714,6 @@ func (s OptEncKeyEncryptFailedDetails) MarshalJSON() ([]byte, error) {
 func (s *OptEncKeyEncryptFailedDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptEncKeyEncryptFailedDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes EncKeyNotFoundDetails as json.
-func (o OptEncKeyNotFoundDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes EncKeyNotFoundDetails from json.
-func (o *OptEncKeyNotFoundDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptEncKeyNotFoundDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(EncKeyNotFoundDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptEncKeyNotFoundDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptEncKeyNotFoundDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptEncKeyNotFoundDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -143574,47 +142427,6 @@ func (s OptTeamUserNotActiveDetails) MarshalJSON() ([]byte, error) {
 func (s *OptTeamUserNotActiveDetails) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		*s = OptTeamUserNotActiveDetails{}
-		return nil
-	}
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes TknInvalidDetails as json.
-func (o OptTknInvalidDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes TknInvalidDetails from json.
-func (o *OptTknInvalidDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptTknInvalidDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(TknInvalidDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptTknInvalidDetails) MarshalJSON() ([]byte, error) {
-	if !s.Set {
-		return []byte("null"), nil
-	}
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptTknInvalidDetails) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		*s = OptTknInvalidDetails{}
 		return nil
 	}
 	d := jx.DecodeBytes(data)
@@ -164365,6 +163177,166 @@ func (s PublishBrandingNotFound) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PublishBrandingNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishConnectionBadRequest as json.
+func (s PublishConnectionBadRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishConnectionBadRequest) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case EvtInvalidPublishConnectionBadRequest:
+		e.FieldStart("code")
+		e.Str("evt.invalid")
+		{
+			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ConnFieldImmutablePublishConnectionBadRequest:
+		e.FieldStart("code")
+		e.Str("conn.field_immutable")
+		{
+			s := s.ConnFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ConnEndpointsPartialPublishConnectionBadRequest:
+		e.FieldStart("code")
+		e.Str("conn.endpoints_partial")
+		{
+			s := s.ConnEndpointsPartial
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidPublishConnectionBadRequest:
+		e.FieldStart("code")
+		e.Str("req.invalid")
+		{
+			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishConnectionBadRequest from json.
+func (s *PublishConnectionBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishConnectionBadRequest to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "evt.invalid":
+					s.Type = EvtInvalidPublishConnectionBadRequest
+					found = true
+				case "conn.field_immutable":
+					s.Type = ConnFieldImmutablePublishConnectionBadRequest
+					found = true
+				case "conn.endpoints_partial":
+					s.Type = ConnEndpointsPartialPublishConnectionBadRequest
+					found = true
+				case "req.invalid":
+					s.Type = ReqInvalidPublishConnectionBadRequest
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case EvtInvalidPublishConnectionBadRequest:
+		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ConnFieldImmutablePublishConnectionBadRequest:
+		if err := s.ConnFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case ConnEndpointsPartialPublishConnectionBadRequest:
+		if err := s.ConnEndpointsPartial.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidPublishConnectionBadRequest:
+		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishConnectionBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishConnectionBadRequest) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -199805,43 +198777,11 @@ func (s SetVariablesInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundSetVariablesInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalSetVariablesInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidSetVariablesInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -199898,14 +198838,8 @@ func (s *SetVariablesInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedSetVariablesInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundSetVariablesInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalSetVariablesInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidSetVariablesInternalServerError
 					found = true
 				case "enc_key.unknown_alg":
 					s.Type = EncKeyUnknownAlgSetVariablesInternalServerError
@@ -199928,16 +198862,8 @@ func (s *SetVariablesInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundSetVariablesInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case InternalSetVariablesInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidSetVariablesInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyUnknownAlgSetVariablesInternalServerError:
@@ -202904,22 +201830,6 @@ func (s SubmitFlowStepInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundSubmitFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case FlowIntegritySubmitFlowStepInternalServerError:
 		e.FieldStart("code")
 		e.Str("flow.integrity")
@@ -202936,91 +201846,11 @@ func (s SubmitFlowStepInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ConnEndpointCleartextSubmitFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("conn.endpoint_cleartext")
-		{
-			s := s.ConnEndpointCleartext
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ConnEndpointsPartialSubmitFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("conn.endpoints_partial")
-		{
-			s := s.ConnEndpointsPartial
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ConnProtocolBlockMissingSubmitFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("conn.protocol_block_missing")
-		{
-			s := s.ConnProtocolBlockMissing
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ConnScopesMissingOpenidSubmitFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("conn.scopes_missing_openid")
-		{
-			s := s.ConnScopesMissingOpenid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalSubmitFlowStepInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidSubmitFlowStepInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -203080,29 +201910,11 @@ func (s *SubmitFlowStepInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedSubmitFlowStepInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundSubmitFlowStepInternalServerError
-					found = true
 				case "flow.integrity":
 					s.Type = FlowIntegritySubmitFlowStepInternalServerError
 					found = true
-				case "conn.endpoint_cleartext":
-					s.Type = ConnEndpointCleartextSubmitFlowStepInternalServerError
-					found = true
-				case "conn.endpoints_partial":
-					s.Type = ConnEndpointsPartialSubmitFlowStepInternalServerError
-					found = true
-				case "conn.protocol_block_missing":
-					s.Type = ConnProtocolBlockMissingSubmitFlowStepInternalServerError
-					found = true
-				case "conn.scopes_missing_openid":
-					s.Type = ConnScopesMissingOpenidSubmitFlowStepInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalSubmitFlowStepInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidSubmitFlowStepInternalServerError
 					found = true
 				case "enc_key.unknown_alg":
 					s.Type = EncKeyUnknownAlgSubmitFlowStepInternalServerError
@@ -203129,36 +201941,12 @@ func (s *SubmitFlowStepInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundSubmitFlowStepInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case FlowIntegritySubmitFlowStepInternalServerError:
 		if err := s.FlowIntegrity.Decode(d); err != nil {
 			return err
 		}
-	case ConnEndpointCleartextSubmitFlowStepInternalServerError:
-		if err := s.ConnEndpointCleartext.Decode(d); err != nil {
-			return err
-		}
-	case ConnEndpointsPartialSubmitFlowStepInternalServerError:
-		if err := s.ConnEndpointsPartial.Decode(d); err != nil {
-			return err
-		}
-	case ConnProtocolBlockMissingSubmitFlowStepInternalServerError:
-		if err := s.ConnProtocolBlockMissing.Decode(d); err != nil {
-			return err
-		}
-	case ConnScopesMissingOpenidSubmitFlowStepInternalServerError:
-		if err := s.ConnScopesMissingOpenid.Decode(d); err != nil {
-			return err
-		}
 	case InternalSubmitFlowStepInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidSubmitFlowStepInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyUnknownAlgSubmitFlowStepInternalServerError:
@@ -209208,194 +207996,6 @@ func (s TeamUserNotActiveDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *TeamUserNotActiveDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *TknInvalid) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *TknInvalid) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfTknInvalid = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes TknInvalid from json.
-func (s *TknInvalid) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode TknInvalid to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode TknInvalid")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfTknInvalid) {
-					name = jsonFieldsNameOfTknInvalid[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *TknInvalid) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *TknInvalid) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s TknInvalidDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s TknInvalidDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes TknInvalidDetails from json.
-func (s *TknInvalidDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode TknInvalidDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode TknInvalidDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s TknInvalidDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *TknInvalidDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -227564,43 +226164,11 @@ func (s VerifySignInInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyNotFoundVerifySignInInternalServerError:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalVerifySignInInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidVerifySignInInternalServerError:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -227692,14 +226260,8 @@ func (s *VerifySignInInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedVerifySignInInternalServerError
 					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundVerifySignInInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalVerifySignInInternalServerError
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidVerifySignInInternalServerError
 					found = true
 				case "tkn.invalid_tknid":
 					s.Type = TknInvalidTknidVerifySignInInternalServerError
@@ -227732,16 +226294,8 @@ func (s *VerifySignInInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyNotFoundVerifySignInInternalServerError:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case InternalVerifySignInInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidVerifySignInInternalServerError:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case TknInvalidTknidVerifySignInInternalServerError:

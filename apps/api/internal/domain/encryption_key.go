@@ -21,10 +21,9 @@ func ErrSupportedEncryptionAlgorithm(alg jose.ContentEncryption) Error {
 	return newError(PrefixEncryptionKey.ErrorCodePrefix("unknown_alg"), "unsupported encryption algorithm", map[string]any{"algorithm": alg}, nil)
 }
 
-func ErrNoReplacementKey() Error {
-	return newError(PrefixEncryptionKey.ErrorCodePrefix("no_replacement_key"), "no replacement key was provided while retiring the current one", nil, nil)
-}
-
+// ErrEncryptionKeyNotFound is returned when a key id names no key. A client
+// can cause it with the id in a token it presents; a caller that looks up a
+// key the server itself named answers [ErrInternal] instead.
 func ErrEncryptionKeyNotFound() Error {
 	return newError(PrefixEncryptionKey.ErrorCodePrefix("not_found"), "encryption key not found", nil, nil)
 }

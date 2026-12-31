@@ -114,6 +114,14 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 	switch {
 	case e.Code == domain.ErrAuthUnauthorized(nil).Code:
 		return errorResponseWithStatusCode(http.StatusUnauthorized, e)
+	case e.Code == domain.ErrInvalidToken().Code,
+		e.Code == domain.ErrTokenRevoked().Code,
+		// A key id a presented token names. A missing key of the server's own
+		// is an internal error.
+		e.Code == domain.ErrEncryptionKeyNotFound().Code:
+		return errorResponseWithStatusCode(http.StatusUnauthorized, e)
+	case e.Code == csrfInvalidCode:
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case e.Code == scopeInsufficientCode:
 		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case e.Code == projectMismatchCode:
@@ -183,6 +191,21 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 	case strings.HasPrefix(e.Code, domain.PrefixClaimChallenge.ErrorCodePrefix("")),
 		strings.HasPrefix(e.Code, domain.PrefixClaim.ErrorCodePrefix("")):
 		return claimErrorResponse(e)
+	// The OAuth endpoints and the sign-in flow answer these with errors of
+	// their own; the status here is for an operation that lets one through.
+	case e.Code == domain.ErrAuthCodeInvalid().Code,
+		e.Code == domain.ErrAuthCodeNotIssued().Code,
+		e.Code == domain.ErrAuthCodeRedirectURIMismatch().Code,
+		e.Code == domain.ErrAuthCodeResourceMismatch().Code,
+		e.Code == domain.ErrAuthCodeVerifierInvalid().Code,
+		e.Code == domain.ErrAuthCodeVerifierMissing().Code,
+		e.Code == domain.ErrAuthCodeVerifierUnexpected().Code,
+		e.Code == domain.ErrClientDocumentInvalid("").Code,
+		e.Code == domain.ErrClientDocumentNotAdmitted().Code,
+		e.Code == domain.ErrClientDocumentUnavailable("").Code,
+		e.Code == domain.ErrRefreshScopeNotGranted().Code,
+		e.Code == domain.ErrRefreshTokenInvalid().Code:
+		return errorResponseWithStatusCode(http.StatusBadRequest, e)
 	case e.Code == domain.ErrRequestInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, e)
 	case e.Code == domain.ErrRequestNotFound().Code:

@@ -2,18 +2,12 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 	"github.com/zitadel/nextgen/internal/service"
 )
-
-// idpEndpointsPartialCode is read once: building a domain.Error captures its
-// origin.
-var idpEndpointsPartialCode = domain.ErrIDPEndpointsPartial(nil).Code
 
 func (h *Handler) PublishConnection(ctx context.Context, req *api.PublishConnectionRequest, params api.PublishConnectionParams) (api.PublishConnectionRes, error) {
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), idpAccess, opWrite); err != nil {
@@ -26,13 +20,6 @@ func (h *Handler) PublishConnection(ctx context.Context, req *api.PublishConnect
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode identity provider connection")
 	}
 	result, err := h.idpConnectionService.CreateOrRevise(ctx, string(params.ProjectID), document)
-	if de, ok := errors.AsType[domain.Error](err); ok && de.Code == idpEndpointsPartialCode {
-		// The engine refuses this at sign-in too, where it is the server's
-		// fault. Only here is it the author's, so only here is it a 400.
-		errlog.Log(ctx, de)
-		refused := domainErrorDetails(de)
-		return &refused, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +174,13 @@ func idpErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrIDPConnectionNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrIDPConnectionFieldImmutable(nil).Code:
+	case domain.ErrIDPConnectionFieldImmutable(nil).Code,
+		// The document's author caused these. At sign-in, where a stored
+		// revision breaks a rule, the service answers a server fault instead.
+		domain.ErrIDPEndpointCleartext("").Code,
+		domain.ErrIDPEndpointsPartial(nil).Code,
+		domain.ErrIDPProtocolBlockMissing("").Code,
+		domain.ErrIDPScopesMissingOpenID().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrIDPConnectionPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)

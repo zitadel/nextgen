@@ -12,9 +12,9 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// credentialResult maps a validation error to its CredentialResult. A missing
-// project KEK row surfaces as ErrEncryptionKeyNotFound, indistinguishable here
-// from a key id the bearer presented, so it counts as invalid.
+// credentialResult maps a validation error to its CredentialResult. A key id
+// the bearer presented that names no key counts as invalid; a missing key that
+// wraps a stored one is a server fault, so an error.
 func credentialResult(err error) metrics.CredentialResult {
 	switch {
 	case err == nil:

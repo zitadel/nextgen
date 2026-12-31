@@ -597,9 +597,14 @@ var _ api.SecurityHandler = (*SecurityHandler)(nil)
 // expired or revoked), rather than failing to decide. Every check that turns
 // introspection into a refusal asks this, so the session cookie and the
 // step-up proof refuse the same tokens.
+//
+// A server fault is never a rejection, whatever it wraps: a stored key that
+// does not decode carries the same error as a malformed token.
 func isRejectedToken(err error) bool {
+	if domain.IsServerFault(err) {
+		return false
+	}
 	return errors.Is(err, domain.ErrInvalidToken()) ||
-		errors.Is(err, domain.ErrInvalidTokenIdentifiers()) ||
 		errors.Is(err, domain.ErrTokenRevoked()) ||
 		errors.Is(err, domain.ErrEncryptionKeyNotFound())
 }

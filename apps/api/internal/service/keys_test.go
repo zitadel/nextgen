@@ -358,7 +358,7 @@ func TestKeyService_GetProjectCrypter(t *testing.T) {
 			// ASSERT
 			var de domain.Error
 			require.ErrorAs(t, err, &de)
-			assert.Equal(t, domain.ErrEncryptionKeyNotFound().Code, de.Code)
+			assert.Equal(t, domain.ErrInternal(nil).Code, de.Code)
 		})
 
 		t.Run("internal", func(t *testing.T) {
@@ -626,6 +626,31 @@ func TestKeyService_GetCrypter_KeyedByAlgorithmToo(t *testing.T) {
 		Return(nil, nil, database.NewNoRowFoundError(nil)).Times(1)
 	_, err = svc.GetCrypter(t.Context(), kek.ID, jose.A128GCM)
 	assert.ErrorIs(t, err, domain.ErrEncryptionKeyNotFound())
+}
+
+// The id of a wrapping key comes from a stored key, not from a client, so a
+// wrapping key that is gone is a server fault while an unknown key id is not.
+func TestKeyService_GetCrypter_MissingWrappingKeyIsAServerFault(t *testing.T) {
+	t.Parallel()
+
+	svc, statements, masterKey := newMockedKeyService(t)
+
+	kek, err := domain.NewEncryptionKey("project-1", domain.EncryptionKeyPurposeKEK, jose.A256GCM, masterKey)
+	require.NoError(t, err)
+	kek.ID = "enc_key_kek"
+	kekCrypter, err := kek.Crypter(masterKey)
+	require.NoError(t, err)
+	key, err := domain.NewEncryptionKey("project-1", domain.EncryptionKeyPurposeToken, jose.A256GCM, kekCrypter)
+	require.NoError(t, err)
+	key.ID = "enc_key_token"
+
+	statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), key.ID, jose.A256GCM).Return(key, nil, nil)
+	statements.EXPECT().GetEncryptionKeyWithKEKs(gomock.Any(), kek.ID, jose.A256GCM).
+		Return(nil, nil, database.NewNoRowFoundError(nil))
+
+	_, err = svc.GetCrypter(t.Context(), key.ID, jose.A256GCM)
+	require.ErrorIs(t, err, domain.ErrInternal(nil))
+	assert.NotErrorIs(t, err, domain.ErrEncryptionKeyNotFound(), "callers refuse the credential for this one")
 }
 
 // #1100 requires that a rotated key is not served from cache. It is the active

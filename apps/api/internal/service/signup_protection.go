@@ -139,11 +139,16 @@ func signupPublic(record *domain.SignupChallengeRecord) (*pow.PublicChallenge, e
 }
 
 func (s *signupProtection) open(ctx context.Context, record *domain.SignupChallengeRecord) (*signupPayload, error) {
-	header, err := domain.DecodeStoredKeyJWEHeader(record.Payload)
-	if err != nil {
-		return nil, err
+	// The server sealed the payload, so one it cannot open is its own fault.
+	header, headerErr := domain.DecodeStoredKeyJWEHeader(record.Payload)
+	if headerErr != nil {
+		return nil, domain.ErrInternal(headerErr).WithMessage("failed to decode the header of a sign-up challenge")
 	}
 	crypter, err := s.keys.GetCrypter(ctx, header.KeyID, header.EncryptionAlgorithm)
+	if errors.Is(err, domain.ErrEncryptionKeyNotFound()) {
+		return nil, domain.ErrInternal(fmt.Errorf("no encryption key %q", header.KeyID)).
+			WithMessage("the key of a sign-up challenge was not found")
+	}
 	if err != nil {
 		return nil, err
 	}
