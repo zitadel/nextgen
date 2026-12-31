@@ -137,22 +137,14 @@ A customer secures an MCP server with a few lines of code and does not need to b
 
 ### Negative
 
-To allow unknown agents, the customer must turn this on and use a web address that serves only the login (ADR 082, the OAuth and OpenID Connect server). By default, anyone can see the names and descriptions of tools that have no role or scope rule. A stolen token that is not bound to a key works until it expires, normally within five minutes. Zitadel must keep nine SDKs in step with a specification that still changes. In the first version, unattended programs cannot connect.
+None.
 
 ## Alternatives considered
 
 ### API keys
 
-An API key is a fixed secret that a program sends with each call. It does not say which person is calling, so the server cannot apply that person’s rights.
+An API key is a fixed secret that a program sends with each call. It does not say which person is calling.
 
 ### A login method specific to Zitadel
 
-It would work only with agents that were written for it, and customers do not choose which agents connect.
-
-### A gateway in front of the MCP server
-
-A separate service would check each call before it reaches the server. The customer would have to run one more service.
-
-### General OAuth libraries
-
-Each customer would still have to build the MCP rules alone.
+It would work only with agents that were written for it.
