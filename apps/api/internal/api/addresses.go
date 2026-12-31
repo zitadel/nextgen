@@ -8,7 +8,7 @@ import (
 )
 
 // Addresses are where the server is reached, and with it the logins on the
-// projects' domains (ADR 104 §6). The answers name them, so that a caller
+// projects' domains (ADR 104 §8). The answers name them, so that a caller
 // reads an address and never builds one.
 type Addresses struct {
 	// Server is the server's own address, server.public_base.
