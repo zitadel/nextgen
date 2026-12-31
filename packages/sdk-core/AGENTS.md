@@ -82,6 +82,8 @@ Known limits of every resource hook, from
 - The session store is a view of `Session` from `@zitadel/components/session`, and account stores follow it.
   Nothing listens to `zitadel-signout`, and nothing reads on `zitadel-flow-complete`.
 - A host that does its own handoff exchange calls `refresh()` after it. Other tabs do not hear that sign-in.
+- `onSignedIn` and `onSignedOut` are views of the session store: they report only a change after its first settled
+  answer, so a page that loads signed in or out calls nothing.
 - A sign-out through the middleware's sign-out route reaches no other tab; only the components and `signOut()` announce one.
 
 ## The contract spec and its cache

@@ -14,7 +14,7 @@ building your own middleware or need the types without a framework wrapper.
 | `@zitadel/sdk-core` | The middleware, JWT, and runtime-resolution exports in one namespace. The `/types` widget contract is **not** re-exported from the root — import it from `@zitadel/sdk-core/types` |
 | `@zitadel/sdk-core/types` | The SPA widget contract (`ZitadelFlowStepDetail` and the other widget event/config/handler/props types the SPA SDKs re-export) |
 | `@zitadel/sdk-core/jwt` | `verifyJwt`, `decodeJwt`, `isJwtShaped`, `JWKS_TTL_MS` |
-| `@zitadel/sdk-core/session` | The browser's view of the session: `sessionStore()`, the shared, subscribable read of `GET /projects/{project_id}/sessions/me` that the SPA SDKs bind their hooks to, plus the `signIn()` and `signOut()` functions every SDK re-exports |
+| `@zitadel/sdk-core/session` | The browser's view of the session: `sessionStore()`, the shared, subscribable read of `GET /projects/{project_id}/sessions/me` that the SPA SDKs bind their hooks to, plus the `signIn()`, `signOut()`, `onSignedIn()` and `onSignedOut()` functions every SDK re-exports |
 | `@zitadel/sdk-core/middleware` | The middleware layer: `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelMiddlewareOptions`, route matching (`matchesProtectedRoutes` for the routes that need a session, `matchesRoutes` for those to skip), response-header filtering (`filterResponseHeaders`, `HOP_BY_HOP`), session judgement (`resolveSession`, the opaque session check `checkOpaqueSessionToken`), and the session cookie per project (`sessionCookieName`, `proxySessionCookies`, `serializeSessionCookie`) |
 
 It also exports `resolveZitadelRuntime` / `resolveZitadelRuntimeEnv` and

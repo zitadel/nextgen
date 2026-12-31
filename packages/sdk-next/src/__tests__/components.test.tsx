@@ -92,6 +92,11 @@ describe("@zitadel/sdk-next/components", () => {
     expect(entry.signOut).toBe(ui.signOut);
   });
 
+  it("re-exports onSignedIn and onSignedOut from the UI SDK, not a copy", () => {
+    expect(entry.onSignedIn).toBe(ui.onSignedIn);
+    expect(entry.onSignedOut).toBe(ui.onSignedOut);
+  });
+
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "ZitadelLogin",
@@ -101,6 +106,8 @@ describe("@zitadel/sdk-next/components", () => {
       "ZitadelSignedOut",
       "businessLocales",
       "configureZitadel",
+      "onSignedIn",
+      "onSignedOut",
       "sessionStore",
       "signIn",
       "signOut",

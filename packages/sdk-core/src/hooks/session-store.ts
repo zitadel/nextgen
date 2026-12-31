@@ -254,16 +254,31 @@ function snapshotOf(
 }
 
 /**
+ * One subscriber of a session store, and the last snapshot it was given.
+ */
+interface Subscriber {
+  /**
+   * Called with each new snapshot.
+   */
+  readonly listener: (snapshot: ZitadelSessionSnapshot) => void;
+  /**
+   * The last snapshot it was given.
+   */
+  told: ZitadelSessionSnapshot;
+}
+
+/**
  * A {@link SessionStore} as an app sees it: the client-safe identity, and a failure as plain data. It
  * reads nothing itself. It only translates the store's state into a snapshot and back out.
  */
 class SessionView implements ZitadelSessionStore {
   private readonly source: ZitadelSessionStoreSource;
 
-  private readonly listeners = new Set<{
-    readonly listener: (snapshot: ZitadelSessionSnapshot) => void;
-    told: ZitadelSessionSnapshot;
-  }>();
+  private readonly first = new Set<Subscriber>();
+
+  private readonly listeners = new Set<Subscriber>();
+
+  private readonly endings = new Set<() => void>();
 
   private session: Session | null = null;
 
@@ -319,17 +334,33 @@ class SessionView implements ZitadelSessionStore {
    * @returns The function that stops listening.
    */
   readonly subscribe = (listener: (snapshot: ZitadelSessionSnapshot) => void): (() => void) => {
-    const store = this.connect();
-    const snapshot = this.getSnapshot();
-    const entry = {
-      listener,
-      told: snapshot,
-    };
-    this.listeners.add(entry);
-    notify(listener, snapshot);
-    void store?.settled();
+    return this.add(this.listeners, listener);
+  };
+
+  /**
+   * Subscribes like {@link subscribe}, but the listener is told of each change before any listener of
+   * {@link subscribe}.
+   *
+   * @param listener - Called with the snapshot.
+   * @returns The function that stops listening.
+   */
+  readonly subscribeFirst = (
+    listener: (snapshot: ZitadelSessionSnapshot) => void,
+  ): (() => void) => {
+    return this.add(this.first, listener);
+  };
+
+  /**
+   * Listens for the end of the session of the project this view reads, also before that project is
+   * known.
+   *
+   * @param listener - Called once for each ended session.
+   * @returns The function that stops listening.
+   */
+  readonly onEnded = (listener: () => void): (() => void) => {
+    this.endings.add(listener);
     return () => {
-      this.listeners.delete(entry);
+      this.endings.delete(listener);
     };
   };
 
@@ -385,6 +416,17 @@ class SessionView implements ZitadelSessionStore {
     store.subscribe(() => {
       this.tell(this.getSnapshot());
     });
+    // An older copy of the components package can own the page's session, without `onEnded`.
+    const shared: Partial<Pick<Session, "onEnded">> = store;
+    if (typeof shared.onEnded === "function") {
+      store.onEnded(() => {
+        for (const listener of [...this.endings]) {
+          if (this.endings.has(listener)) {
+            listener();
+          }
+        }
+      });
+    }
     return store;
   }
 
@@ -395,13 +437,80 @@ class SessionView implements ZitadelSessionStore {
    * @param snapshot - The newest snapshot.
    */
   private tell(snapshot: ZitadelSessionSnapshot): void {
-    for (const entry of [...this.listeners]) {
-      if (entry.told !== snapshot && this.listeners.has(entry)) {
-        entry.told = snapshot;
-        notify(entry.listener, snapshot);
+    for (const subscribers of [this.first, this.listeners]) {
+      for (const entry of [...subscribers]) {
+        if (entry.told !== snapshot && subscribers.has(entry)) {
+          entry.told = snapshot;
+          notify(entry.listener, snapshot);
+        }
       }
     }
   }
+
+  /**
+   * Adds a subscriber, gives it the current snapshot and reads the session if there is no answer yet.
+   *
+   * @param subscribers - The set the subscriber joins.
+   * @param listener - Called with the snapshot.
+   * @returns The function that stops listening.
+   */
+  private add(
+    subscribers: Set<Subscriber>,
+    listener: (snapshot: ZitadelSessionSnapshot) => void,
+  ): () => void {
+    const store = this.connect();
+    const snapshot = this.getSnapshot();
+    const entry = {
+      listener,
+      told: snapshot,
+    };
+    subscribers.add(entry);
+    notify(listener, snapshot);
+    void store?.settled();
+    return () => {
+      subscribers.delete(entry);
+    };
+  }
+}
+
+/**
+ * Subscribes to a store so that the listener is told of each change before any other subscriber.
+ *
+ * A framework can remove a component as soon as its subscriber hears a change, as Solid does, and
+ * the component takes its callbacks with it. A store of another make subscribes as usual.
+ *
+ * @param store - The store to subscribe to.
+ * @param listener - Called with the snapshot.
+ * @returns The function that stops listening.
+ *
+ * @internal
+ */
+export function subscribeFirst(
+  store: ZitadelSessionStore,
+  listener: (snapshot: ZitadelSessionSnapshot) => void,
+): () => void {
+  if (store instanceof SessionView) {
+    return store.subscribeFirst(listener);
+  }
+  return store.subscribe(listener);
+}
+
+/**
+ * Listens for the end of the session a store shows, such as a `signOut({ redirectTo })` that leaves
+ * the page and keeps the store showing the user until it is gone. A store of another make reports
+ * nothing.
+ *
+ * @param store - The store whose session to watch.
+ * @param listener - Called once for each ended session.
+ * @returns The function that stops listening.
+ *
+ * @internal
+ */
+export function onSessionEnded(store: ZitadelSessionStore, listener: () => void): () => void {
+  if (store instanceof SessionView) {
+    return store.onEnded(listener);
+  }
+  return () => {};
 }
 
 /**

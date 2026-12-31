@@ -20,10 +20,17 @@ describe("@zitadel/sdk-astro/components", () => {
     expect(entry.signOut).toBe(session.signOut);
   });
 
+  it("re-exports onSignedIn and onSignedOut from the UI SDK, not a copy", () => {
+    expect(entry.onSignedIn).toBe(session.onSignedIn);
+    expect(entry.onSignedOut).toBe(session.onSignedOut);
+  });
+
   it("exports no hook and no wrapper component, only helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "businessLocales",
       "configureZitadel",
+      "onSignedIn",
+      "onSignedOut",
       "sessionStore",
       "signIn",
       "signOut",
