@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
 import { devtools } from "@tanstack/devtools-vite";
@@ -75,6 +75,7 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
         routeFileIgnorePattern: "\\.spec\\.(ts|tsx)$",
       }),
       react(),
+      hostedLoginScript(),
       keepGoEmbedPlaceholder(consoleOutDir),
     ],
     build: {
@@ -247,6 +248,26 @@ function addonStylesheet(folder: string): Plugin {
     transform(code, id) {
       if (id.split("?")[0] !== stylesheet) return;
       return `${code}\n@source "${source}";\n`;
+    },
+  };
+}
+
+/**
+ * Puts the login's components, one script without imports, beside the console's
+ * own build: the server embeds both, and serves this one on the hostnames
+ * projects have their login on (apps/api/internal/hostedlogin).
+ */
+function hostedLoginScript(): Plugin {
+  return {
+    name: "zitadel-hosted-login-script",
+    apply: "build",
+    generateBundle() {
+      const script = fileURLToPath(import.meta.resolve("@zitadel/components/standalone"));
+      this.emitFile({
+        type: "asset",
+        fileName: "hosted-login.js",
+        source: readFileSync(script, "utf8"),
+      });
     },
   };
 }

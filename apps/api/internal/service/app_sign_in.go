@@ -460,7 +460,7 @@ func (s *signInService) askNewPasskey(ctx context.Context, rawOrigin string, att
 		Username:      user.Username,
 		DisplayName:   user.DisplayName,
 		UserSchemaURL: user.SchemaURL,
-		RPID:          origin.Hostname(),
+		RPID:          passkeyRPID(ctx, origin),
 		RPOrigins:     []url.URL{*origin},
 		WaitingUser:   sealed,
 	})
@@ -702,7 +702,7 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 	// Before a first check the person has proven nothing, so the answer is
 	// the same for everyone.
 	methods := allowed
-	var ceremony Challenge = PasskeyChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{*origin}}
+	var ceremony Challenge = PasskeyChallenge{RPID: passkeyRPID(ctx, origin), RPOrigins: []url.URL{*origin}}
 	if attempt.RequirementsUnmet {
 		completing, err := s.attempts.ListCompletingMethods(ctx, attempt)
 		if err != nil {
@@ -723,7 +723,7 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 			// Nothing the person has set up is enough: they set up a passkey
 			// now, which counts for this sign-in.
 			methods = []string{SignInMethodPasskey}
-			ceremony = PasskeyRegistrationChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{*origin}}
+			ceremony = PasskeyRegistrationChallenge{RPID: passkeyRPID(ctx, origin), RPOrigins: []url.URL{*origin}}
 		}
 	}
 	for _, method := range methods {
@@ -745,6 +745,16 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 }
 
 const passkeyOriginMessage = "origin: browsers run passkeys on localhost or on a domain name with HTTPS, not on an IP address and not over plain HTTP"
+
+// passkeyRPID is the domain a passkey made or used on the origin belongs to: the
+// project's passkey domain where it covers the origin, else the origin's host.
+func passkeyRPID(ctx context.Context, origin *url.URL) string {
+	var project *domain.Project
+	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil {
+		project = resolution.Project
+	}
+	return project.PasskeyRPID(origin.Hostname())
+}
 
 // passkeysRunOn reports whether browsers run passkeys on the origin. They bind
 // one to a domain name, never to an IP address, and offer them only to a page

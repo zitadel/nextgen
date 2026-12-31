@@ -449,6 +449,46 @@ func TestProjectService_Update(t *testing.T) {
 	}
 }
 
+// A passkey domain no page of the project is under would be a mistake, so the
+// write that would store it rolls back.
+func TestProjectService_UpdatePasskeyDomain(t *testing.T) {
+	t.Parallel()
+
+	project := &domain.Project{ID: "proj_aaa", Origins: []domain.Origin{{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary}}}
+	expectWrite := func(statements *servicemocks.MockAllStatements, passkeyDomain string) {
+		statements.EXPECT().SetProjectPasskeyDomain(gomock.Any(), "proj_aaa", passkeyDomain).Return(nil)
+		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).Return(project, nil)
+	}
+
+	t.Run("sets one the project has a page under", func(t *testing.T) {
+		t.Parallel()
+		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
+		expectWrite(statements, "acme.com")
+		statements.EXPECT().ListProjectDomains(gomock.Any(), gomock.Any()).
+			Return(&database.ListResult[*domain.ProjectDomain]{}, nil)
+		_, err := svc.Update(t.Context(), service.UpdateProjectRequest{ID: "proj_aaa", PasskeyDomain: new("ACME.com")})
+		require.NoError(t, err)
+	})
+
+	t.Run("refuses any other in the transaction", func(t *testing.T) {
+		t.Parallel()
+		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
+		expectWrite(statements, "acme.org")
+		statements.EXPECT().ListProjectDomains(gomock.Any(), gomock.Any()).
+			Return(&database.ListResult[*domain.ProjectDomain]{}, nil)
+		_, err := svc.Update(t.Context(), service.UpdateProjectRequest{ID: "proj_aaa", PasskeyDomain: new("acme.org")})
+		assert.ErrorIs(t, err, domain.ErrProjectPasskeyDomainInvalid())
+	})
+
+	t.Run("clears it without a check", func(t *testing.T) {
+		t.Parallel()
+		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
+		expectWrite(statements, "")
+		_, err := svc.Update(t.Context(), service.UpdateProjectRequest{ID: "proj_aaa", PasskeyDomain: new("")})
+		require.NoError(t, err)
+	})
+}
+
 // The statements mock is strict here, with no blanket InsertEvent: a refused
 // link target must write no row and emit no event.
 func TestProjectService_UpdateLinkTarget(t *testing.T) {
@@ -740,6 +780,7 @@ func TestProjectService_Delete(t *testing.T) {
 				s.EXPECT().ListAuthzAssignmentsOnOtherProjects(gomock.Any(), "proj_aaa").Return(nil, nil)
 				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(true, nil)
 				s.EXPECT().DeleteAuthzAssignmentsOfProject(gomock.Any(), "proj_aaa").Return(nil)
+				s.EXPECT().DeleteDomainsOfProject(gomock.Any(), "proj_aaa").Return(nil)
 			},
 		},
 		{
@@ -775,6 +816,7 @@ func TestProjectService_Delete(t *testing.T) {
 					Return([]*domain.AuthzAssignment{{ProjectID: "proj_bbb", ID: "asgn_1", ObjectType: "project", Relation: "editor"}}, nil)
 				s.EXPECT().MarkProjectDeleted(gomock.Any(), "proj_aaa").Return(true, nil)
 				s.EXPECT().DeleteAuthzAssignmentsOfProject(gomock.Any(), "proj_aaa").Return(nil)
+				s.EXPECT().DeleteDomainsOfProject(gomock.Any(), "proj_aaa").Return(nil)
 				s.EXPECT().RevokeAuthzAssignment(gomock.Any(), "proj_bbb", "asgn_1").Return(database.NewNoRowFoundError(nil))
 			},
 		},

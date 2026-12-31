@@ -99,6 +99,34 @@ func TestProjectStatements_Update(t *testing.T) {
 	})
 }
 
+func TestProjectStatements_PasskeyDomain(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		project := newTestProject(uniqueProjectID(t))
+		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+		require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+		stored := func(t *testing.T) *domain.Project {
+			t.Helper()
+			stored, err := d.stmts.GetProjectByID(t.Context(), project.ID)
+			require.NoError(t, err)
+			return stored
+		}
+		assert.Empty(t, stored(t).PasskeyDomain)
+
+		require.NoError(t, d.stmts.SetProjectPasskeyDomain(t.Context(), project.ID, "acme.com"))
+		got := stored(t)
+		assert.Equal(t, "acme.com", got.PasskeyDomain)
+		got.PasskeyDomain = ""
+		require.NoError(t, d.stmts.UpdateProject(t.Context(), got))
+		assert.Equal(t, "acme.com", got.PasskeyDomain, "a rename reads it back with the row")
+
+		require.NoError(t, d.stmts.SetProjectPasskeyDomain(t.Context(), project.ID, ""))
+		assert.Empty(t, stored(t).PasskeyDomain)
+
+		var notFound *database.NoRowFoundError
+		assert.ErrorAs(t, d.stmts.SetProjectPasskeyDomain(t.Context(), uniqueProjectID(t), "acme.com"), &notFound)
+	})
+}
+
 // The password hashing policy is the projects table's one JSON column and its
 // one nullable one, and NULL is load-bearing: it is what makes a project hash
 // with the deployment default. So the round trip has to prove all three states

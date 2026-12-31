@@ -6,6 +6,13 @@ import (
 	"net/url"
 )
 
+// AddProjectDomainParams is parameters of addProjectDomain operation.
+type AddProjectDomainParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // AddProjectOriginParams is parameters of addProjectOrigin operation.
 type AddProjectOriginParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -891,6 +898,15 @@ type GetProjectClaimWindowParams struct {
 	ChallengeID ChallengeID
 }
 
+// GetProjectDomainParams is parameters of getProjectDomain operation.
+type GetProjectDomainParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The domain ID: the `id` that `listProjectDomains` (`GET /projects/{project_id}/domains`) lists.
+	DomainID DomainID
+}
+
 // GetReleaseParams is parameters of getRelease operation.
 type GetReleaseParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -1602,6 +1618,19 @@ type ListPolicyRevisionsParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
+// ListProjectDomainsParams is parameters of listProjectDomains operation.
+type ListProjectDomainsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListProjectMembersParams is parameters of listProjectMembers operation.
 type ListProjectMembersParams struct {
 	// Maximum number of items to return.
@@ -1851,6 +1880,15 @@ type QueryUsersParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// RemoveProjectDomainParams is parameters of removeProjectDomain operation.
+type RemoveProjectDomainParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The domain ID: the `id` that `listProjectDomains` (`GET /projects/{project_id}/domains`) lists.
+	DomainID DomainID
 }
 
 // RemoveProjectOriginParams is parameters of removeProjectOrigin operation.
@@ -2184,6 +2222,15 @@ type VerifyPlatformAuthAttemptChallengeParams struct {
 	// window return the cached payload without creating a new resource. See details in the endpoint
 	// description.
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// VerifyProjectDomainParams is parameters of verifyProjectDomain operation.
+type VerifyProjectDomainParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The domain ID: the `id` that `listProjectDomains` (`GET /projects/{project_id}/domains`) lists.
+	DomainID DomainID
 }
 
 // VerifySignInParams is parameters of verifySignIn operation.

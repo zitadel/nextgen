@@ -128,7 +128,7 @@ func New(cfg Config) *Handlers {
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
-		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),
+		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, ops.withCrossSitePostAsGet),
 		op.WithServerCORSOptions(corsOptions()),
 	)
 	handlers := &Handlers{Metadata: metadata, OP: opHandler}
@@ -158,7 +158,7 @@ func (h *Handlers) Mount(mux *http.ServeMux, wrap func(http.Handler) http.Handle
 	// under one route. The OP handler still receives the full path; the
 	// catch-all keeps what no endpoint names.
 	endpoints := wrap(h.OP)
-	for _, path := range opEndpointPaths() {
+	for _, path := range EndpointPaths() {
 		mux.Handle(Prefix+"/{tenant}"+path, endpoints)
 		mux.Handle(Prefix+path, endpoints)
 	}

@@ -1,0 +1,126 @@
+get:
+  operationId: listProjectDomains
+  x-zitadel-cli: domain list
+  x-zitadel-availability: project
+  summary: List a project's custom domains
+  description: |
+    Lists the project's custom domains, oldest first.
+
+    Pending and verified domains are both listed; `status` says which one is
+    which. Each comes with the DNS records that prove it.
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../components/parameters/limit.yaml
+    - $ref: ../../../../components/parameters/page-token.yaml
+  security:
+    - oauth2:
+        - domain.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: A page of the project's custom domains.
+      content:
+        application/json:
+          schema:
+            $ref: list-project-domains-response.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
+    '403':
+      $ref: errors/listProjectDomains-forbidden.yaml
+    '404':
+      $ref: errors/listProjectDomains-not-found.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+
+post:
+  operationId: addProjectDomain
+  x-zitadel-cli: domain add
+  x-zitadel-availability: project
+  summary: Add a custom domain
+  description: |
+    Adds a custom domain to the project, `pending` until its DNS record is found.
+
+    The answer names the DNS records to create at the hostname's provider.
+    Create them, then call `verifyProjectDomain`
+    (`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id`
+    from the answer. A pending domain reserves nothing: another project may add
+    the same hostname, and the first to prove it has it.
+
+    Without a `hostname`, the server gives the project a name of its own, made
+    of the project's ID and always the same one. It needs no DNS record. The
+    request is refused with `dom.project_unclaimed` while no team owns the
+    project, and with `dom.invalid` on a server that has no names to give. A
+    passkey made on that name does not work on a hostname of yours later.
+
+    Where there is nothing to prove, the answer is `verified` already: for a
+    name the server gives, for one under `.localhost`, which only a server on
+    your own machine takes, and on a server whose operator asks for no proof.
+    If another project has the hostname, the request is then refused with
+    `dom.taken`.
+
+    Adding a hostname the project already has answers `201` with the stored
+    domain and the same DNS records. A project may have up to 10 domains; one
+    more is refused with `dom.limit_reached`. A new domain records a
+    `domain.added` event.
+  x-zitadel-agent-note: |
+    A pending domain does nothing until its DNS records exist: show the person
+    `dns_records`, wait until they created them, then call verifyProjectDomain.
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
+  security:
+    - oauth2:
+        - domain.write
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: add-project-domain-request.yaml
+  responses:
+    '201':
+      description: The stored custom domain.
+      content:
+        application/json:
+          schema:
+            $ref: project-domain.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: errors/addProjectDomain-bad-request.yaml
+    '403':
+      $ref: errors/addProjectDomain-forbidden.yaml
+    '404':
+      $ref: errors/addProjectDomain-not-found.yaml
+    '409':
+      $ref: errors/addProjectDomain-conflict.yaml
+    '413':
+      $ref: ../../../../components/responses/request-entity-too-large-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

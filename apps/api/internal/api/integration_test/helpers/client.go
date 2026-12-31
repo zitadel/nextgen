@@ -24,6 +24,8 @@ type FakeSecuritySource struct {
 	// OmitCSRF stops the client sending X-Zitadel-CSRF with the session
 	// cookie, for tests of the server refusing a write without it.
 	OmitCSRF bool
+	// SameOrigin sends what a browser adds on a page of the server's own host.
+	SameOrigin bool
 }
 
 func (f FakeSecuritySource) OAuth2(ctx context.Context, operationName api.OperationName) (api.OAuth2, error) {
@@ -116,6 +118,12 @@ func (c *ApiClient) SetOmitCSRF(omit bool) {
 	c.securitySource.OmitCSRF = omit
 }
 
+// SetSameOrigin makes requests go out as from a page on the server's own
+// host, whatever Origin a call names, as when that host is a custom domain.
+func (c *ApiClient) SetSameOrigin(sameOrigin bool) {
+	c.securitySource.SameOrigin = sameOrigin
+}
+
 // browserTransport sends what a browser adds to a request. The session's
 // X-Zitadel-CSRF token on unsafe requests, as the Console does (ADR 053 §5),
 // so session tests exercise the same contract as the browser; only when the
@@ -143,6 +151,10 @@ func (c browserTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			req = req.Clone(req.Context())
 			req.Header.Set(internalapi.CSRFHeader, internalapi.CSRFToken(cookie.Value))
 		}
+	}
+	if c.source.SameOrigin {
+		req = req.Clone(req.Context())
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
 	}
 	if sealed, ok := req.Context().Value(flowCookieKey{}).(string); ok {
 		req = req.Clone(req.Context())

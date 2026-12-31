@@ -34,6 +34,9 @@ type Harness struct {
 
 	DB *service.DB
 
+	// DNS answers the TXT lookups of the server under test.
+	DNS DNS
+
 	// serverLog collects what the server under test logs; tests assert above
 	// all what it must not contain (see Harness.ServerLog).
 	serverLog serverLog

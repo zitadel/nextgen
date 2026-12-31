@@ -5,8 +5,8 @@ package integration_test
 import (
 	"encoding/base64"
 	"encoding/json"
-	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -25,26 +25,64 @@ import (
 type refreshRun struct {
 	f        signInFixture
 	clientID string
+	// hosted serves the project's custom domain hostname, where the browser
+	// and the backend then are. Nil, the browser is on the project's own
+	// origin and the backend at the server's address.
+	hosted   http.Handler
+	hostname string
 }
 
-// tokenRequest posts form to the project's token endpoint as the client, with
-// the DPoP proofs given.
-func (r refreshRun) tokenRequest(t *testing.T, form url.Values, proofs ...string) (*http.Response, map[string]any) {
+// endpoint is the path of the issuer's endpoint name.
+func (r refreshRun) endpoint(name string) string {
+	if r.hosted != nil {
+		return "/oauth/" + name
+	}
+	return "/oauth/" + r.f.project.ID + "/" + name
+}
+
+func (r refreshRun) browse(t *testing.T, method, path string, body []byte, cookies ...*http.Cookie) (*http.Response, []byte) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/"+r.f.project.ID+"/token", strings.NewReader(form.Encode()))
-	require.NoError(t, err)
+	if r.hosted == nil {
+		return browser(t, method, path, body, cookies...)
+	}
+	resp := onHostname(r.hosted, r.hostname, method, path, string(body), cookies...)
+	return resp, readAll(t, resp)
+}
+
+// post sends form to an endpoint as the client's backend, with the DPoP
+// proofs given. The answer's body is nil when it is empty.
+func (r refreshRun) post(t *testing.T, endpoint string, form url.Values, proofs ...string) (*http.Response, map[string]any) {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+r.endpoint(endpoint), strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.SetBasicAuth(url.QueryEscape(r.clientID), url.QueryEscape(r.f.secrets[r.clientID]))
 	req.Header["Dpop"] = proofs
-	//egress:allow integration-test harness talking to the server under test
-	resp, err := http.DefaultClient.Do(req)
-	require.NoError(t, err)
+	var resp *http.Response
+	if r.hosted != nil {
+		req.Host = r.hostname
+		req.Header.Set("X-Forwarded-Proto", "https")
+		w := httptest.NewRecorder()
+		r.hosted.ServeHTTP(w, req)
+		resp = w.Result()
+	} else {
+		req.RequestURI = "" // a client may not set it
+		var err error
+		//egress:allow integration-test harness talking to the server under test
+		resp, err = http.DefaultClient.Do(req)
+		require.NoError(t, err)
+	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(resp.Body)
-	require.NoError(t, err)
 	var body map[string]any
-	require.NoError(t, json.Unmarshal(raw, &body), string(raw))
+	if raw := readAll(t, resp); len(raw) > 0 {
+		require.NoError(t, json.Unmarshal(raw, &body), string(raw))
+	}
 	return resp, body
+}
+
+// tokenRequest posts form to the token endpoint.
+func (r refreshRun) tokenRequest(t *testing.T, form url.Values, proofs ...string) (*http.Response, map[string]any) {
+	t.Helper()
+	return r.post(t, "token", form, proofs...)
 }
 
 // refresh presents a refresh token.
@@ -70,7 +108,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 	if scope != "" {
 		query.Set("scope", scope)
 	}
-	resp, raw := browser(t, http.MethodGet, "/oauth/"+r.f.project.ID+"/authorize?"+query.Encode(), nil)
+	resp, raw := r.browse(t, http.MethodGet, r.endpoint("authorize")+"?"+query.Encode(), nil)
 	require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
 	location, err := resp.Location()
 	require.NoError(t, err)
@@ -82,7 +120,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 		t.Helper()
 		raw, err := json.Marshal(body)
 		require.NoError(t, err)
-		resp, answered := browser(t, http.MethodPost, "/api/v1/projects/"+r.f.project.ID+path, raw, cookie)
+		resp, answered := r.browse(t, http.MethodPost, "/api/v1/projects/"+r.f.project.ID+path, raw, cookie)
 		require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, string(answered))
 		var answer flowAnswer
 		require.NoError(t, json.Unmarshal(answered, &answer))

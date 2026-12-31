@@ -9,7 +9,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 
@@ -190,6 +192,27 @@ func (h *Harness) EnsureAPIServers(t testing.TB) api.Servers {
 // gate admits it to open any project's flow.
 const ConsoleOrigin = "https://console.invalid"
 
+// ReservedDomainOrigin is a further origin the test server answers on, whose
+// host no project may have as a custom domain.
+const ReservedDomainOrigin = "https://login.zitadel.example"
+
+// ProjectsDomain is the domain under which the test server gives projects a
+// name.
+const ProjectsDomain = "eu1.projects.example"
+
+// Addresses are what the test server's answers name: its own identifiers, and
+// the login and the issuer on a project's domain.
+func Addresses() api.Addresses {
+	return api.Addresses{
+		Server:         &url.URL{Scheme: "https", Host: strings.TrimPrefix(ConsoleOrigin, "https://")},
+		API:            APIAudience,
+		MCP:            EndpointAudience,
+		HostedLogin:    true,
+		OAuth:          true,
+		ProjectsDomain: ProjectsDomain,
+	}
+}
+
 func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 	t.Helper()
 	h.handler.mutex.Lock()
@@ -229,6 +252,13 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithBuiltinSchemaBases(BuiltinSchemaBases()).
 			WithRuntimeResolver(h.EnsureRuntimeResolver(t)).
 			WithPolicyService(h.EnsurePolicyService(t)).
+			WithProjectDomainService(service.NewProjectDomainService(db, service.ProjectDomainConfig{
+				ReservedOrigins:   []string{ConsoleOrigin, ReservedDomainOrigin},
+				Resolver:          &h.DNS,
+				ProjectsDomain:    ProjectsDomain,
+				PlatformProjectID: platformID,
+			})).
+			WithAddresses(Addresses()).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
 			WithSignInService(h.NewSignInService(t, h.RootAccount(t))).

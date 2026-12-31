@@ -136,6 +136,9 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   "backend-unreachable": {
     hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
   },
+  "backend-wrong-host": {
+    hint: "A project's domain is for the people who sign in to its app. Pass the API's address with --server, or set ZITADEL_URL to it.",
+  },
   "backend-unreadable": {
     hint: "The server answered, but its response could not be read. Check any proxy between you and the server, then retry.",
   },

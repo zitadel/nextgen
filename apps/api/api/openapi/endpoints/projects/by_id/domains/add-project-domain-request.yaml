@@ -1,0 +1,17 @@
+title: AddProjectDomainRequest
+description: |
+  The custom domain to add. Without a `hostname` the server gives the project a
+  name of its own, where it has them to give.
+type: object
+additionalProperties: false
+properties:
+  hostname:
+    type: string
+    minLength: 1
+    maxLength: 253
+    description: |
+      A hostname of at least two labels, such as `auth.example.com`, with no
+      scheme, port, path or wildcard. Write a name with other letters in its
+      `xn--` form. A server on your own machine also takes a name under
+      `.localhost`, such as `app.localhost`.
+    example: auth.example.com

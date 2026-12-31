@@ -70,6 +70,11 @@ describe("BackendError", () => {
       "backend-endpoint-missing",
     ],
     [
+      "a 404 from a hostname that serves only a project's login",
+      new BackendError("m", { status: 404, url: URL_, body: { code: "req.wrong_host" } }),
+      "backend-wrong-host",
+    ],
+    [
       "a 404 with any other body",
       new BackendError("m", { status: 404, url: URL_, body: { code: "schema.notfound" } }),
       "backend-failed",

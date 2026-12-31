@@ -19,7 +19,7 @@ func TestMountNamesEveryEndpoint(t *testing.T) {
 	New(Config{PublicBase: mustParseURL(t, "https://api.example.com"), Admission: &admission{}, Settings: enabled}).
 		Mount(mux, func(h http.Handler) http.Handler { return h })
 
-	for _, path := range opEndpointPaths() {
+	for _, path := range EndpointPaths() {
 		_, pattern := mux.Handler(httptest.NewRequest(http.MethodPost, Prefix+"/proj_123"+path, nil))
 		assert.Equal(t, Prefix+"/{tenant}"+path, pattern)
 		_, pattern = mux.Handler(httptest.NewRequest(http.MethodPost, Prefix+path, nil))
@@ -31,10 +31,10 @@ func TestMountNamesEveryEndpoint(t *testing.T) {
 	assert.Equal(t, Prefix+"/{tenant}/.well-known/openid-configuration", pattern)
 }
 
-// TestOpEndpointPathsListsEveryRoutedEndpoint checks opEndpointPaths against
+// TestEndpointPathsListsEveryRoutedEndpoint checks EndpointPaths against
 // every endpoint field of op.Endpoints, so an endpoint routed in opEndpoints,
 // or one a newer library version adds, is never left to the catch-all.
-func TestOpEndpointPathsListsEveryRoutedEndpoint(t *testing.T) {
+func TestEndpointPathsListsEveryRoutedEndpoint(t *testing.T) {
 	endpoints := reflect.ValueOf(opEndpoints())
 	var routed []string
 	for _, field := range endpoints.Fields() {
@@ -42,6 +42,6 @@ func TestOpEndpointPathsListsEveryRoutedEndpoint(t *testing.T) {
 			routed = append(routed, e.Relative())
 		}
 	}
-	assert.ElementsMatch(t, routed, opEndpointPaths())
-	assert.Len(t, opEndpointPaths(), 6)
+	assert.ElementsMatch(t, routed, EndpointPaths())
+	assert.Len(t, EndpointPaths(), 6)
 }

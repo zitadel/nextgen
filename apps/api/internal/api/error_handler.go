@@ -149,6 +149,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return deploymentErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixOrigin.ErrorCodePrefix("")):
 		return originErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixProjectDomain.ErrorCodePrefix("")):
+		return projectDomainErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixEvent.ErrorCodePrefix("")):
 		return eventErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixVariable.ErrorCodePrefix("")):
@@ -185,7 +187,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return claimErrorResponse(e)
 	case e.Code == domain.ErrRequestInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, e)
-	case e.Code == domain.ErrRequestNotFound().Code:
+	case e.Code == domain.ErrRequestNotFound().Code,
+		e.Code == domain.ErrRequestWrongHost(nil).Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, e)
 	case e.Code == domain.ErrRequestMethodNotAllowed().Code:
 		return errorResponseWithStatusCode(http.StatusMethodNotAllowed, e)
@@ -395,25 +398,26 @@ func apiError(err error) (status int, logged domain.Error, details api.ErrorDeta
 	return resp.StatusCode, logged, resp.Response
 }
 
-// OgenNotFound answers a path no API operation matches (ADR 076). A browser
-// navigation gets the error page, with home as its way on; everything else
-// gets the req.not_found envelope, so a client can tell a path this server
-// lacks from one that is not a Zitadel API at all. The Accept header decides,
-// and Vary says so to caches.
+// OgenNotFound answers a path no API operation matches (ADR 076): a program
+// gets the req.not_found envelope, so it can tell a path this server lacks from
+// one that is not a Zitadel API at all.
 func OgenNotFound(home *errorpage.Link) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Add("Vary", "Accept")
-		notFound := domain.ErrRequestNotFound()
-		if errorpage.Wants(r) {
-			page := errorpage.NotFound(home)
-			errlog.Log(r.Context(), notFound)
-			errorpage.Write(w, r, page)
-			return
-		}
-		resp := errorResponse(notFound)
-		errlog.Log(r.Context(), notFound)
-		writeErrorResponse(r.Context(), w, resp)
+		NotFound(w, r, home, domain.ErrRequestNotFound())
 	}
+}
+
+// NotFound answers a request nothing here serves. A browser navigation gets
+// the error page, with home as its way on; everything else gets notFound in the
+// envelope. The Accept header decides, and Vary says so to caches.
+func NotFound(w http.ResponseWriter, r *http.Request, home *errorpage.Link, notFound domain.Error) {
+	w.Header().Add("Vary", "Accept")
+	errlog.Log(r.Context(), notFound)
+	if errorpage.Wants(r) {
+		errorpage.Write(w, r, errorpage.NotFound(home))
+		return
+	}
+	writeErrorResponse(r.Context(), w, errorResponse(notFound))
 }
 
 // OgenMethodNotAllowed answers a path whose operations do not take the

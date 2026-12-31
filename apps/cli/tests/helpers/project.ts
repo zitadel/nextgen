@@ -1144,6 +1144,29 @@ export class ScaffoldedApp {
     return this.envelopeOf<{ id: string }>(result).data.id;
   }
 
+  /**
+   * Add a custom domain with `domain add`.
+   *
+   * @param hostname - The hostname to add.
+   * @returns The domain's id.
+   */
+  async aDomain(hostname: string): Promise<string> {
+    const result = await this.cli(["domain", "add", hostname, "--json"]);
+    expect(result, "domain add should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /** The project's custom domains, each with its status, oldest first, as `domain list` reports them. */
+  async domainStatuses(): Promise<string[]> {
+    const result = await this.cli(["domain", "list", "--all", "--json"]);
+    expect(result, "domain list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { hostname: string; status: string }[] }>(
+      result,
+    ).data.items.map((domain) => {
+      return `${domain.hostname} ${domain.status}`;
+    });
+  }
+
   /** Creates a personal access token as the signed-in person, and answers its id. */
   async aPersonalAccessToken(): Promise<string> {
     const result = await this.cli([

@@ -36,6 +36,12 @@ The health probes stay at the root of the origin, `/livez` and `/readyz`, where 
 
 Until 1.0.0 the server also answers every operation at its path without the prefix, `https://preview.zitadel.com/projects` for one. Such a response carries a `Deprecation` header ([RFC 9745](https://www.rfc-editor.org/rfc/rfc9745)) with the date the prefix shipped, and a `Link` with `rel="deprecation"` to this section. Move a client that still calls those paths to the prefix: from 1.0.0 they answer `404` with `req.not_found`.
 
+### A project's own domain
+
+A server can serve a project's login on the project's own domain, such as `https://auth.acme.com` (`domains.hosted_login`, off by default). Only the login and its OAuth endpoints answer there. An API call to that domain answers `404` with `req.wrong_host`, and the error names the API's address. Send a project secret or a personal access token only to the API's address.
+
+A project's answer names its addresses, so you do not have to build one: `api_url`, `mcp_url`, `login_url` and `issuer`. The last two are `null` until the project has a verified domain on such a server. Verified means that the hostname is yours. The page opens once its `CNAME` record and a certificate lead there too.
+
 ## Authentication
 
 An operation's page names the security schemes it accepts; one that names none needs no credential. The API document declares two.

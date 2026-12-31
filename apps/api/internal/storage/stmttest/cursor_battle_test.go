@@ -105,6 +105,7 @@ func TestCursorBattle_DrainAllListIncarnations(t *testing.T) {
 		t.Run("user_passkeys", func(t *testing.T) { battleUserPasskeys(t, d) })
 		t.Run("user_recovery_codes", func(t *testing.T) { battleUserRecoveryCodes(t, d) })
 		t.Run("origins", func(t *testing.T) { battleOrigins(t, d) })
+		t.Run("project_domains", func(t *testing.T) { battleProjectDomains(t, d) })
 		t.Run("policies", func(t *testing.T) { battlePolicies(t, d) })
 		t.Run("policy_revisions", func(t *testing.T) { battlePolicyRevisions(t, d) })
 		t.Run("events_by_values", func(t *testing.T) { battleEventsByValues(t, d) })
@@ -213,6 +214,29 @@ func battleOrigins(t *testing.T, d dialect) {
 			Filter: filter, Pagination: page,
 		})
 	}, originKey, 2)
+}
+
+func battleProjectDomains(t *testing.T, d dialect) {
+	t.Helper()
+	projectID := ensureProject(t, d.stmts)
+	filter := database.Equal(database.Col(domain.ProjectDomainFieldProjectID), projectID)
+	orderAsc := database.OrderBy[domain.ProjectDomainField]{
+		Columns: []database.Column[domain.ProjectDomainField]{
+			database.Col(domain.ProjectDomainFieldCreatedAt),
+			database.Col(domain.ProjectDomainFieldID),
+		},
+		Direction: database.OrderAsc,
+	}
+	want := make([]string, 0, 5)
+	for i := range 5 {
+		projectDomain := createProjectDomain(t, d.stmts, projectID, string(rune('a'+i))+".example.com")
+		want = append(want, projectDomain.ID)
+	}
+	drainIncarnation(t, want, orderAsc, func(page database.Page[domain.ProjectDomainField]) (*database.ListResult[*domain.ProjectDomain], error) {
+		return d.stmts.ListProjectDomains(t.Context(), &database.ListOptions[domain.ProjectDomainField]{
+			Filter: filter, Pagination: page,
+		})
+	}, func(projectDomain *domain.ProjectDomain) string { return projectDomain.ID }, 2)
 }
 
 func battleProjects(t *testing.T, d dialect) {

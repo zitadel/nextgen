@@ -137,6 +137,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT",
+		"NEXTGEN_DOMAINS_HOSTED_LOGIN",
 		"NEXTGEN_ENV",
 		"NEXTGEN_INSTRUMENTATION_METRIC_DROP",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION",
@@ -541,7 +542,6 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT"))
 	assert.Equal(t, "json", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT"))
 	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
-	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_CONSOLE_ORIGINS"))
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_OAUTH_ENABLED"), "an MCP client signs a person in")
 	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_CONSENT_SKIP"), "the consent step shows each time, with the last answer ticked")
 	assert.Equal(t, "claude.ai,chatgpt.com,vscode.dev,zed.dev,goose-docs.ai,antigravity.google", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"),
@@ -1213,18 +1213,36 @@ func TestConsoleOrigins(t *testing.T) {
 
 	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "preview.zitadel.com")
 
-	previewHosts := "https://nextgen-preview-cloud-abc123-zitadel.vercel.app,https://nextgen-preview-cloud-git-feature-zitadel.vercel.app"
-	assert.Equal(t, previewHosts, consoleOrigins("preview", ""),
-		"a preview serves the console on its own URL and its branch's, never on the production domain")
-	assert.Equal(t, "https://console.example.com,"+previewHosts, consoleOrigins("preview", " https://console.example.com "),
+	hosts := "https://nextgen-preview-cloud-abc123-zitadel.vercel.app,https://nextgen-preview-cloud-git-feature-zitadel.vercel.app"
+	assert.Equal(t, hosts, consoleOrigins(""),
+		"the console opens on the deployment's own URL and its branch's; the production domain is the public base or a customer's")
+	assert.Equal(t, "https://console.example.com,"+hosts, consoleOrigins(" https://console.example.com "),
 		"a configured custom domain keeps Vercel's hosts beside it")
-	assert.Equal(t, previewHosts, consoleOrigins("preview", previewHosts), "a second call adds nothing")
-	assert.Equal(t, previewHosts+",https://preview.zitadel.com", consoleOrigins("production", ""),
-		"production also serves it on the production domain")
+	assert.Equal(t, hosts, consoleOrigins(hosts), "a second call adds nothing")
 
 	t.Setenv("VERCEL_URL", "")
 	t.Setenv("VERCEL_BRANCH_URL", "")
-	assert.Empty(t, consoleOrigins("", ""), "a local run names none")
+	assert.Empty(t, consoleOrigins(""), "a local run names none")
+}
+
+// Vercel names the project's shortest production domain, and a customer's
+// hostname is one of its domains.
+func TestPrepareServerTakesNoCustomersHostnameForItsOwn(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL_ENV", "production")
+	t.Setenv("VERCEL_URL", "cloud-abc123-zitadel.vercel.app")
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "id.acme.com")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("NEXTGEN_DOMAINS_HOSTED_LOGIN", "true")
+
+	_, err := prepareServer(nil)
+	require.ErrorContains(t, err, "NEXTGEN_SERVER_PUBLIC_BASE must be set for a production deployment that serves customers' hostnames")
+
+	t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://preview.zitadel.com")
+	_, err = prepareServer(nil)
+	require.NoError(t, err)
+	assert.Equal(t, "https://preview.zitadel.com", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
+	assert.Equal(t, "https://cloud-abc123-zitadel.vercel.app", os.Getenv("NEXTGEN_SERVER_CONSOLE_ORIGINS"))
 }
 
 func TestPublicBase(t *testing.T) {

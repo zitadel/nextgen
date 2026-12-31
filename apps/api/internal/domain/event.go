@@ -189,6 +189,10 @@ const (
 	EventTypeOriginAdded   EventType = "origin.added"
 	EventTypeOriginRemoved EventType = "origin.removed"
 
+	EventTypeDomainAdded    EventType = "domain.added"
+	EventTypeDomainVerified EventType = "domain.verified"
+	EventTypeDomainRemoved  EventType = "domain.removed"
+
 	EventTypeVariableSet     EventType = "variable.set"
 	EventTypeVariableRemoved EventType = "variable.removed"
 

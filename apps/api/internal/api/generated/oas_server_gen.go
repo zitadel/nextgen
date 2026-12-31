@@ -46,6 +46,31 @@ type Handler interface {
 	//
 	// POST /platform/origins
 	AddPlatformOrigin(ctx context.Context, req *ProjectOrigin) (AddPlatformOriginRes, error)
+	// AddProjectDomain implements addProjectDomain operation.
+	//
+	// Adds a custom domain to the project, `pending` until its DNS record is found.
+	//
+	// The answer names the DNS records to create at the hostname's provider. Create them, then call
+	// `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id` from
+	// the answer. A pending domain reserves nothing: another project may add the same hostname, and the
+	// first to prove it has it.
+	//
+	// Without a `hostname`, the server gives the project a name of its own, made of the project's ID and
+	// always the same one. It needs no DNS record. The request is refused with `dom.project_unclaimed`
+	// while no team owns the project, and with `dom.invalid` on a server that has no names to give. A
+	// passkey made on that name does not work on a hostname of yours later.
+	//
+	// Where there is nothing to prove, the answer is `verified` already: for a name the server gives, for
+	// one under `.localhost`, which only a server on your own machine takes, and on a server whose
+	// operator asks for no proof. If another project has the hostname, the request is then refused with
+	// `dom.taken`.
+	//
+	// Adding a hostname the project already has answers `201` with the stored domain and the same DNS
+	// records. A project may have up to 10 domains; one more is refused with `dom.limit_reached`. A new
+	// domain records a `domain.added` event.
+	//
+	// POST /projects/{project_id}/domains
+	AddProjectDomain(ctx context.Context, req *AddProjectDomainRequest, params AddProjectDomainParams) (AddProjectDomainRes, error)
 	// AddProjectOrigin implements addProjectOrigin operation.
 	//
 	// Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.
@@ -2566,6 +2591,15 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/claim/window
 	GetProjectClaimWindow(ctx context.Context, params GetProjectClaimWindowParams) (GetProjectClaimWindowRes, error)
+	// GetProjectDomain implements getProjectDomain operation.
+	//
+	// Returns a custom domain with its DNS records.
+	//
+	// It answers what is stored and asks DNS nothing: to have a new record looked up, call
+	// `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`).
+	//
+	// GET /projects/{project_id}/domains/{domain_id}
+	GetProjectDomain(ctx context.Context, params GetProjectDomainParams) (GetProjectDomainRes, error)
 	// GetReady implements getReady operation.
 	//
 	// Answers `ok` when the server can serve requests, which takes its database answering within a second,
@@ -3271,6 +3305,15 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/policies/{policy_id}/revisions
 	ListPolicyRevisions(ctx context.Context, params ListPolicyRevisionsParams) (ListPolicyRevisionsRes, error)
+	// ListProjectDomains implements listProjectDomains operation.
+	//
+	// Lists the project's custom domains, oldest first.
+	//
+	// Pending and verified domains are both listed; `status` says which one is which. Each comes with the
+	// DNS records that prove it.
+	//
+	// GET /projects/{project_id}/domains
+	ListProjectDomains(ctx context.Context, params ListProjectDomainsParams) (ListProjectDomainsRes, error)
 	// ListProjectMembers implements listProjectMembers operation.
 	//
 	// Lists the people who have a role on a project, with each person's strongest role and how they hold
@@ -3956,6 +3999,16 @@ type Handler interface {
 	//
 	// POST /platform/previews/remove
 	RemovePlatformPreview(ctx context.Context, req *RemovePreviewRequest) (RemovePlatformPreviewRes, error)
+	// RemoveProjectDomain implements removeProjectDomain operation.
+	//
+	// Removes a custom domain from the project, verified or not.
+	//
+	// Another project can verify the hostname afterwards. Adding it back starts over with a new DNS
+	// record. Removing a domain the project does not have answers `204` too. A removed domain records a
+	// `domain.removed` event. Requires the admin role on the project.
+	//
+	// DELETE /projects/{project_id}/domains/{domain_id}
+	RemoveProjectDomain(ctx context.Context, params RemoveProjectDomainParams) (RemoveProjectDomainRes, error)
 	// RemoveProjectOrigin implements removeProjectOrigin operation.
 	//
 	// Removes one origin pattern from the project's origins.
@@ -4921,7 +4974,7 @@ type Handler interface {
 	UpdateMyUser(ctx context.Context, req *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
 	// UpdatePlatform implements updatePlatform operation.
 	//
-	// Updates a project's name, password hashing method or link target.
+	// Updates a project's name, password hashing method, passkey domain or link target.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the
@@ -4990,7 +5043,7 @@ type Handler interface {
 	UpdatePlatformUser(ctx context.Context, req *PatchUserRequest, params UpdatePlatformUserParams) (UpdatePlatformUserRes, error)
 	// UpdateProject implements updateProject operation.
 	//
-	// Updates a project's name, password hashing method or link target.
+	// Updates a project's name, password hashing method, passkey domain or link target.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the
@@ -5093,6 +5146,21 @@ type Handler interface {
 	//
 	// POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyPlatformAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (VerifyPlatformAuthAttemptChallengeRes, error)
+	// VerifyProjectDomain implements verifyProjectDomain operation.
+	//
+	// Looks up the DNS record of a custom domain and marks the domain verified if it is there.
+	//
+	// The record is the `TXT` one in the domain's `dns_records`. When DNS does not hold it, the request is
+	// refused with `dom.not_proven`, and `details.details` names the record that was looked for: its
+	// `type`, `name` and `value`. A new record can take a few minutes to be visible, so try again then.
+	// When DNS does not answer at all, the request answers `503`.
+	//
+	// A verified hostname belongs to one project. If another project verified it before, the request is
+	// refused with `dom.taken`. A domain that becomes verified records a `domain.verified` event;
+	// verifying it again changes nothing and answers it as it is.
+	//
+	// POST /projects/{project_id}/domains/{domain_id}/verify
+	VerifyProjectDomain(ctx context.Context, params VerifyProjectDomainParams) (VerifyProjectDomainRes, error)
 	// VerifySignIn implements verifySignIn operation.
 	//
 	// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey

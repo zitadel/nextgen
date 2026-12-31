@@ -50,6 +50,8 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		return nil, err
 	}
 
+	// A new project has no domain yet.
+	loginURL, issuer := h.addresses.onDomain(nil)
 	return &api.CreateProjectResponse{
 		ID:            project.ID,
 		Name:          project.Name,
@@ -59,6 +61,10 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		LinkTarget:    linkTargetResponse(project),
 		CreatedAt:     project.CreatedAt,
 		TeamID:        optTeamID(project.OwningTeamID),
+		APIURL:        h.addresses.API,
+		McpURL:        h.addresses.mcpURL(),
+		Issuer:        issuer,
+		LoginURL:      loginURL,
 	}, nil
 }
 
@@ -96,7 +102,7 @@ func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (
 		}
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return h.projectDetail(ctx, project)
 }
 
 func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectRequest, params api.UpdateProjectParams) (api.UpdateProjectRes, error) {
@@ -116,6 +122,10 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 		}
 		update.PasswordHashPolicy = &policy
 	}
+	if req.PasskeyDomain.IsSet() {
+		// Null reads as the empty string, which clears the domain.
+		update.PasskeyDomain = &req.PasskeyDomain.Value
+	}
 	if req.LinkTarget.IsSet() {
 		var target *string
 		if url, ok := req.LinkTarget.Get(); ok {
@@ -128,7 +138,7 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 	if err != nil {
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return h.projectDetail(ctx, project)
 }
 
 // DeleteProject deletes the project with everything in it, the caller's own
@@ -372,6 +382,14 @@ func passwordHashPolicyResponse(policy *domain.PasswordHashPolicy) api.OptNilPas
 	return api.NewOptNilPasswordHashPolicy(body)
 }
 
+// passkeyDomainResponse answers null while the project has no passkey domain.
+func passkeyDomainResponse(passkeyDomain string) api.OptNilString {
+	if passkeyDomain == "" {
+		return api.OptNilString{Set: true, Null: true}
+	}
+	return api.NewOptNilString(passkeyDomain)
+}
+
 // passwordHashParamInt reads a stored parameter as a number. A policy that came
 // back through storage carries JSON numbers (float64); one still in hand from
 // the request carries ints.
@@ -418,28 +436,49 @@ func linkTargetResponse(project *domain.Project) api.OptNilLinkTarget {
 // projectDetailResponse, which carries the same fields.
 func projectResponse(project *domain.Project) *api.ProjectResponse {
 	return &api.ProjectResponse{
-		ID:           project.ID,
-		Name:         project.Name,
-		Origins:      domainOriginsToAPI(project.Origins),
-		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
-		LinkTarget:   linkTargetResponse(project),
-		CreatedAt:    project.CreatedAt,
-		UpdatedAt:    project.UpdatedAt,
+		ID:            project.ID,
+		Name:          project.Name,
+		Origins:       domainOriginsToAPI(project.Origins),
+		PasswordHash:  passwordHashPolicyResponse(project.PasswordHashPolicy),
+		PasskeyDomain: passkeyDomainResponse(project.PasskeyDomain),
+		LinkTarget:    linkTargetResponse(project),
+		CreatedAt:     project.CreatedAt,
+		UpdatedAt:     project.UpdatedAt,
 	}
 }
 
-// projectDetailResponse is projectResponse plus the owning team, which only the
-// single-project reads carry: a listing would need one owning-team read per
-// row. TestProjectDetailResponseCarriesProjectResponse keeps the two in step.
-func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
+// projectDetail answers with the project and the addresses it has on its
+// domain, which is read only where the server serves logins on domains.
+func (h *Handler) projectDetail(ctx context.Context, project *domain.Project) (*api.ProjectDetailResponse, error) {
+	var main *domain.ProjectDomain
+	if h.addresses.HostedLogin {
+		var err error
+		if main, err = h.projectDomainService.Main(ctx, project.ID); err != nil {
+			return nil, err
+		}
+	}
+	return projectDetailResponse(project, h.addresses, main), nil
+}
+
+// projectDetailResponse is projectResponse plus the owning team and the
+// addresses, which only the single-project reads carry: a listing would need
+// two more reads per row. TestProjectDetailResponseCarriesProjectResponse
+// keeps the two in step.
+func projectDetailResponse(project *domain.Project, addresses Addresses, main *domain.ProjectDomain) *api.ProjectDetailResponse {
+	loginURL, issuer := addresses.onDomain(main)
 	resp := &api.ProjectDetailResponse{
-		ID:           project.ID,
-		Name:         project.Name,
-		Origins:      domainOriginsToAPI(project.Origins),
-		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
-		LinkTarget:   linkTargetResponse(project),
-		CreatedAt:    project.CreatedAt,
-		UpdatedAt:    project.UpdatedAt,
+		ID:            project.ID,
+		Name:          project.Name,
+		Origins:       domainOriginsToAPI(project.Origins),
+		PasswordHash:  passwordHashPolicyResponse(project.PasswordHashPolicy),
+		PasskeyDomain: passkeyDomainResponse(project.PasskeyDomain),
+		LinkTarget:    linkTargetResponse(project),
+		CreatedAt:     project.CreatedAt,
+		UpdatedAt:     project.UpdatedAt,
+		APIURL:        addresses.API,
+		McpURL:        addresses.mcpURL(),
+		Issuer:        issuer,
+		LoginURL:      loginURL,
 	}
 	if project.OwningTeamID != "" {
 		resp.OwningTeamID = api.NewNilTeamID(api.TeamID(project.OwningTeamID))
@@ -461,7 +500,9 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
-		domain.ErrProjectPasswordHashInvalid().Code, domain.ErrProjectLinkTargetInvalid().Code:
+		domain.ErrProjectPasswordHashInvalid().Code,
+		domain.ErrProjectPasskeyDomainInvalid().Code,
+		domain.ErrProjectLinkTargetInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectTeamOwnsProject(nil).Code,

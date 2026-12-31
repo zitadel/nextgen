@@ -12,6 +12,7 @@ import {
   type ZitadelClient,
 } from "@/lib/backend";
 import {
+  type GetProjectDomain200,
   type GetRelease200,
   type ListMyProjectsParams,
   ListEventsCategoryItem,
@@ -39,6 +40,8 @@ import {
   GetPolicyResponse,
   GetProjectResponse,
   GetReleaseParams,
+  GetProjectDomainParams,
+  GetProjectDomainResponse,
   GetReleaseResponse,
   GetSchemaResponse,
   GetSessionParams,
@@ -51,6 +54,7 @@ import {
   ListEventsResponse,
   ListFlowDefinitionsResponse,
   ListPoliciesResponse,
+  ListProjectDomainsResponse,
   ListReleasesResponse,
   ListSchemasResponse,
   UpdateProjectBody,
@@ -436,6 +440,19 @@ export const releasePointers = async (
   return ["resources", ...table].join("\n");
 };
 
+/** A custom domain's DNS records as an indented table, one per row. */
+const dnsRecords = async (
+  domain: Pick<GetProjectDomain200, "dns_records">,
+  tabulate: Tabulate,
+): Promise<string> => {
+  const table = (await tabulate(["type", "name", "value"], domain.dns_records))
+    .split("\n")
+    .map((line) => {
+      return `  ${line}`;
+    });
+  return ["DNS records", ...table].join("\n");
+};
+
 /** The policy names, as the generated publish body names them. */
 const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options);
 
@@ -752,6 +769,39 @@ const PROJECT_RESOURCES = {
       verb: "revoke",
       call: async ({ client, projectId }, id) => {
         await client.revokeDelegation(projectId, id);
+      },
+    },
+  }),
+
+  domain: resource({
+    group: CommandGroups.projectSettings,
+    groupOrder: 3,
+    singular: "domain",
+    idSchema: GetProjectDomainParams.shape.domain_id,
+    idField: "id",
+    columns: ["id", "hostname", "status", "created_at"],
+    heading: "hostname",
+    detail: ["id", "status", "login_url", "issuer", "created_at", "verified_at"],
+    list: list({
+      item: ListProjectDomainsResponse.shape.domains.element,
+      call: ({ client, projectId }: Platform, params: Query<"listProjectDomains">) => {
+        return client.listProjectDomains(projectId, { ...params });
+      },
+      items: pagedFunctions.listProjectDomains.items,
+      next: pagedFunctions.listProjectDomains.next,
+    }),
+    get: get({
+      call: ({ client, projectId }, id) => {
+        return client.getProjectDomain(projectId, id);
+      },
+      response: GetProjectDomainResponse,
+      sections: async (domain, tabulate) => {
+        return domain.dns_records.length === 0 ? [] : [await dnsRecords(domain, tabulate)];
+      },
+    }),
+    delete: {
+      call: async ({ client, projectId }, id) => {
+        await client.removeProjectDomain(projectId, id);
       },
     },
   }),
@@ -1301,7 +1351,18 @@ const YOUR_PROJECTS = {
     idField: "id",
     columns: ["id", "name", "created_at"],
     heading: "name",
-    detail: ["id", "origins", "link_target", "created_at", "updated_at"],
+    detail: [
+      "id",
+      "origins",
+      "api_url",
+      "mcp_url",
+      "login_url",
+      "issuer",
+      "passkey_domain",
+      "link_target",
+      "created_at",
+      "updated_at",
+    ],
     list: list({
       item: ListMyProjectsResponse.shape.projects.element,
       sorts: ["created_at"],

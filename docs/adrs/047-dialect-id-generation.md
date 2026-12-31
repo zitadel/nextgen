@@ -50,6 +50,8 @@ the dialect generator is the only mint path, not that create always overwrites.
 | Resource | Prefix |
 |---|---|
 | project | `proj` |
+| project custom domain | `dom` |
+| project custom domain | `dom` |
 | team | `team` |
 | user | `user` |
 | branding | `brnd` |

@@ -1,0 +1,49 @@
+description: |
+  Where the project is reached. Read an address from here instead of building
+  one: which hostnames a server answers on is its operator's choice.
+type: object
+required:
+  - api_url
+  - mcp_url
+  - issuer
+  - login_url
+properties:
+  api_url:
+    type: string
+    description: |
+      The base URL of the API: the path of every operation follows it. Every
+      call that carries a project secret or a person's token goes there,
+      whatever domains the project has.
+    example: https://zitadel.example.com/api/v1
+  mcp_url:
+    description: |
+      The URL of the MCP endpoint that reaches the project. Null when the
+      server has no MCP endpoint.
+    oneOf:
+      - type: string
+      - type: 'null'
+    example: https://zitadel.example.com/mcp
+  issuer:
+    description: |
+      The project's OAuth issuer on its own domain: the `iss` of the tokens
+      issued there, from which an OAuth client finds the endpoints. It answers
+      once the project's OAuth settings enable it. Null until the project has a
+      verified domain, and on a server that serves no logins or no OAuth on
+      them.
+
+      An app that serves the login itself is an issuer at its own address,
+      which is not named here.
+    oneOf:
+      - type: string
+      - type: 'null'
+    example: https://auth.example.com
+  login_url:
+    description: |
+      The project's login page on its own domain. Null until the project has a
+      verified domain, and on a server that serves no logins on them. With
+      several verified domains it is on the one verified first, and on a name
+      the server gave only while there is no other. So is `issuer`.
+    oneOf:
+      - type: string
+      - type: 'null'
+    example: https://auth.example.com/login

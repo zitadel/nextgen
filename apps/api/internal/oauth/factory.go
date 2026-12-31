@@ -21,7 +21,8 @@ type EndpointURLs struct {
 // app proxy rewrites them onto the project ID path. The ones a client calls
 // from its back channel, token, revocation, JWKS and userinfo, are on the
 // server's own public base, at the same project ID path under its path, so
-// that no proxy sits in between and no forwarded header is needed.
+// that no proxy sits in between and no forwarded header is needed. On a
+// project's custom domain all of them are on that domain, under Prefix.
 type EndpointFactory struct {
 	publicBase *url.URL
 }
@@ -36,18 +37,23 @@ func NewEndpointFactory(publicBase *url.URL) EndpointFactory {
 func (f EndpointFactory) For(issuer Issuer) EndpointURLs {
 	front := strings.TrimSuffix(issuer.URL.String(), "/")
 	back := f.back(issuer.ProjectID, issuer.Platform)
+	if issuer.Hosted {
+		front += Prefix
+		back = front
+	}
 	return EndpointURLs{
 		Authorization: front + AuthorizePath,
 		EndSession:    front + EndSessionPath,
-		Token:         f.Token(issuer.ProjectID, issuer.Platform),
+		Token:         back + TokenPath,
 		Revocation:    back + RevokePath,
 		JWKS:          back + JWKSPath,
 		Userinfo:      back + UserinfoPath,
 	}
 }
 
-// Token is the URL of a project's token endpoint, which is the same at each
-// of the project's issuers. platform says whether it is the platform project.
+// Token is the URL of a project's token endpoint under the public base, which
+// every issuer of the project has but the one on its custom domain. platform
+// says whether it is the platform project.
 func (f EndpointFactory) Token(projectID string, platform bool) string {
 	return f.back(projectID, platform) + TokenPath
 }

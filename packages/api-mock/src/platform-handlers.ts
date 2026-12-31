@@ -22,6 +22,8 @@
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
+import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
+
 import { serverCanonicalFlow } from "./server-canonical-flow.js";
 import { csrfRefusal, csrfTokenOf, signedInUser } from "./session.js";
 import {
@@ -38,6 +40,7 @@ import {
 } from "./validation.js";
 
 import type {
+  AddProjectDomain201,
   AddProjectOrigin201,
   CompleteProjectClaim200,
   PublishFlowDefinition201,
@@ -55,6 +58,8 @@ import type {
   ListSchemas200,
 } from "@zitadel/api/generated/model";
 import {
+  AddProjectDomainBody,
+  AddProjectDomainResponse,
   AddProjectOriginBody,
   AddProjectOriginParams,
   AddProjectOriginResponse,
@@ -105,6 +110,8 @@ import {
   GetProjectClaimWindowParams,
   GetProjectClaimWindowQueryParams,
   GetProjectClaimWindowResponse,
+  GetProjectDomainParams,
+  GetProjectDomainResponse,
   GetDeploymentParams,
   ListDeploymentVariablesParams,
   GetFlowDefinitionParams,
@@ -135,6 +142,8 @@ import {
   ListInvitationsQueryParams,
   ListInvitationsResponse,
   ListFlowDefinitionsResponse,
+  ListProjectDomainsQueryParams,
+  ListProjectDomainsResponse,
   ListProjectPreviewsParams,
   ListProjectPreviewsQueryParams,
   ListProjectPreviewsResponse,
@@ -155,6 +164,7 @@ import {
   CreateSessionResponse,
   GetSessionParams,
   GetSessionResponse,
+  RemoveProjectDomainParams,
   RemoveProjectOriginBody,
   RemoveProjectOriginParams,
   RemoveProjectPreviewBody,
@@ -169,6 +179,8 @@ import {
   ListMyPersonalAccessTokensQueryParams,
   ListMyPersonalAccessTokensResponse,
   RevokeMyPersonalAccessTokenParams,
+  VerifyProjectDomainParams,
+  VerifyProjectDomainResponse,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { validateFlowDefinition } from "@zitadel/config/validate";
 import { getDefaultHumanUserSchema, getDefaultLoginFlow } from "@zitadel/config/defaults";
@@ -508,6 +520,27 @@ type RoleAssignmentRecord = {
   seq: number;
 };
 
+/** A custom domain (ADR 104), its `value` what the TXT record has to hold. */
+type DomainRecord = {
+  id: string;
+  projectId: string;
+  hostname: string;
+  value: string;
+  /** Whether DNS holds the record, see {@link publishDomainRecord}. */
+  published: boolean;
+  createdAt: string;
+  verifiedAt: string | null;
+  seq: number;
+};
+
+/** How many custom domains a project holds at most (`domain.MaxProjectDomains`). */
+const MAX_PROJECT_DOMAINS = 10;
+
+/** The domain under which the server gives each project a name (`domains.projects_domain`). */
+const PROJECTS_DOMAIN = "eu1.projects.example";
+
+const DOMAIN_NOT_FOUND = errorBody("dom.not_found", "domain: not found");
+
 /** How long an invitation's link stays redeemable (`domain.InvitationExpiration`). */
 const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
 
@@ -544,6 +577,7 @@ type Store = {
   deployments: Map<string, DeploymentRecord>;
   previews: Map<string, PreviewRecord>;
   policies: Map<string, PolicyRecord>;
+  domains: Map<string, DomainRecord>;
   invitations: Map<string, InvitationRecord>;
   personalAccessTokens: Map<string, PersonalAccessTokenRecord>;
   teams: Map<string, TeamRecord>;
@@ -579,6 +613,7 @@ function makeStore(): Store {
     deployments: new Map(),
     previews: new Map(),
     policies: new Map(),
+    domains: new Map(),
     invitations: new Map(),
     personalAccessTokens: new Map(),
     teams: new Map(),
@@ -1334,6 +1369,14 @@ export function rejectInvitation(invitationId: string): void {
     invitation.status = "rejected";
     invitation.respondedBy = `user_${shortId()}`;
     invitation.respondedAt = nowIso();
+  }
+}
+
+/** Puts a custom domain's TXT record into DNS, as its owner would at their provider. */
+export function publishDomainRecord(domainId: string): void {
+  const domain = store.domains.get(domainId);
+  if (domain) {
+    domain.published = true;
   }
 }
 
@@ -2368,6 +2411,83 @@ function invitationResponse(invitation: InvitationRecord): Record<string, unknow
   };
 }
 
+/** The TXT record that proves a custom domain. */
+function domainDnsRecord(domain: DomainRecord): AddProjectDomain201["dns_records"][number] {
+  return { type: "TXT", name: `_zitadel-challenge.${domain.hostname}`, value: domain.value };
+}
+
+/** The name the server gives a project: its ID, as in `domain.ProjectHostname`. */
+function projectHostname(projectId: string): string {
+  return `${projectId}.${PROJECTS_DOMAIN}`;
+}
+
+/** Whether a domain is the name the server gave its project. */
+function isGiven(domain: DomainRecord): boolean {
+  return domain.hostname === projectHostname(domain.projectId);
+}
+
+/** A custom domain as every operation answers it. */
+function domainResponse(domain: DomainRecord): AddProjectDomain201 {
+  return {
+    id: domain.id,
+    hostname: domain.hostname,
+    status: domain.verifiedAt === null ? "pending" : "verified",
+    dns_records: isGiven(domain)
+      ? []
+      : [
+          domainDnsRecord(domain),
+          { type: "CNAME", name: domain.hostname, value: projectHostname(domain.projectId) },
+        ],
+    ...addressesOn(domain),
+    created_at: domain.createdAt,
+    ...(domain.verifiedAt === null ? {} : { verified_at: domain.verifiedAt }),
+  };
+}
+
+/** Where the project's login and OAuth issuer are on a custom domain: nowhere until it is verified. */
+function addressesOn(
+  domain: DomainRecord | undefined,
+): Pick<GetProject200, "issuer" | "login_url"> {
+  if (domain === undefined || domain.verifiedAt === null) {
+    return { issuer: null, login_url: null };
+  }
+  const origin = `https://${domain.hostname}`;
+  return { issuer: origin, login_url: `${origin}/login` };
+}
+
+/**
+ * Where a project is reached: the API and the MCP endpoint at the address the
+ * request came to, and the login on the domain the project verified first,
+ * where the name the server gave it comes after its own.
+ */
+function projectAddresses(
+  projectId: string,
+  request: Request,
+): Pick<GetProject200, "api_url" | "mcp_url" | "issuer" | "login_url"> {
+  const apiUrl = apiBaseUrl(new URL(request.url).origin);
+  const verified = projectDomains(projectId)
+    .filter((domain) => domain.verifiedAt !== null)
+    .sort(
+      (a, b) =>
+        Number(isGiven(a)) - Number(isGiven(b)) ||
+        Date.parse(a.verifiedAt ?? "") - Date.parse(b.verifiedAt ?? ""),
+    );
+  return { api_url: apiUrl, mcp_url: `${apiUrl}/mcp`, ...addressesOn(verified[0]) };
+}
+
+/** The project's custom domains, oldest first, as the server lists them. */
+function projectDomains(projectId: string): DomainRecord[] {
+  return [...store.domains.values()]
+    .filter((domain) => domain.projectId === projectId)
+    .sort((a, b) => a.seq - b.seq);
+}
+
+/** The project's custom domain `id`, if it holds one. */
+function projectDomain(projectId: string, id: string): DomainRecord | undefined {
+  const domain = store.domains.get(id);
+  return domain?.projectId === projectId ? domain : undefined;
+}
+
 /** The project's invitation `id`, if it holds one. */
 function projectInvitation(projectId: string, id: string): InvitationRecord | undefined {
   const invitation = store.invitations.get(id);
@@ -2876,11 +2996,12 @@ export function setupPlatformHandlers() {
         preview_secret: project.previewSecret,
         origins: project.origins,
         created_at: project.createdAt,
+        ...projectAddresses(project.id, request),
       };
       return HttpResponse.json(responseBody, { status: 201 });
     }),
 
-    http.get("*/projects/:project_id", ({ params }) => {
+    http.get("*/projects/:project_id", ({ params, request }) => {
       const path = parse(GetProjectParams, params);
       if (!path.ok) {
         return path.response;
@@ -2901,6 +3022,7 @@ export function setupPlatformHandlers() {
         // The claim's team owns the project, as the server's owning-team
         // assignment does; null until the project is claimed.
         owning_team_id: store.claims.get(project.id)?.teamId ?? null,
+        ...projectAddresses(project.id, request),
       };
       const out = parseOut(GetProjectResponse, responseBody);
       if (!out.ok) {
@@ -4545,6 +4667,159 @@ export function setupPlatformHandlers() {
       }
       return HttpResponse.json(out.data);
     }),
+    // Custom domains (ADR 104), as `internal/service/project_domain.go` keeps them.
+    http.post("*/projects/:project_id/domains", async ({ params, request }) => {
+      const raw = await readJson(request);
+      if (raw === null) {
+        return HttpResponse.json(INVALID_JSON, { status: 400 });
+      }
+      const body = parse(AddProjectDomainBody, raw);
+      if (!body.ok) {
+        return body.response;
+      }
+      const projectId = pathProject(params);
+      if (!store.projects.has(projectId)) {
+        return HttpResponse.json(errorBody("proj.not_found", "resource not found"), {
+          status: 404,
+        });
+      }
+      const given = body.data.hostname === undefined;
+      if (given && !store.claims.has(projectId)) {
+        return HttpResponse.json(
+          errorBody(
+            "dom.project_unclaimed",
+            "claim the project before it gets a name from this server; a hostname of your own needs no claim",
+          ),
+          { status: 409 },
+        );
+      }
+      // Stands in for `domain.NormalizeProjectDomain`, which also refuses
+      // addresses, long names and names of the local machine.
+      const hostname = (body.data.hostname ?? projectHostname(projectId))
+        .trim()
+        .toLowerCase()
+        .replace(/\.$/, "");
+      if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(hostname)) {
+        return HttpResponse.json(
+          errorBody("dom.invalid", "domain: must be a hostname such as auth.example.com"),
+          { status: 400 },
+        );
+      }
+      const held = projectDomains(projectId);
+      let domain = held.find((existing) => existing.hostname === hostname);
+      if (domain === undefined) {
+        if (held.length >= MAX_PROJECT_DOMAINS) {
+          return HttpResponse.json(
+            errorBody(
+              "dom.limit_reached",
+              "domain: the project has as many domains as it may have",
+            ),
+            { status: 409 },
+          );
+        }
+        domain = {
+          id: `dom_${shortId()}`,
+          projectId,
+          hostname,
+          value: `zitadel-domain-verification=${randomBytes(16).toString("hex")}`,
+          published: false,
+          createdAt: nowIso(),
+          verifiedAt: given ? nowIso() : null,
+          seq: ++store.lastSeq,
+        };
+        store.domains.set(domain.id, domain);
+      }
+      const out = parseOut(AddProjectDomainResponse, domainResponse(domain));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.get("*/projects/:project_id/domains", ({ params, request }) => {
+      const query = parse(ListProjectDomainsQueryParams, listQueryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const { limit, page_token: pageToken } = query.data;
+      const paged = pageOf(projectDomains(pathProject(params)), limit, pageToken);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      const out = parseOut(ListProjectDomainsResponse, {
+        domains: paged.page.map(domainResponse),
+        next_page_token: paged.next ?? null,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.get("*/projects/:project_id/domains/:domain_id", ({ params }) => {
+      const path = parse(GetProjectDomainParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const domain = projectDomain(pathProject(params), path.data.domain_id);
+      if (domain === undefined) {
+        return HttpResponse.json(DOMAIN_NOT_FOUND, { status: 404 });
+      }
+      const out = parseOut(GetProjectDomainResponse, domainResponse(domain));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.delete("*/projects/:project_id/domains/:domain_id", ({ params }) => {
+      const path = parse(RemoveProjectDomainParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const domain = projectDomain(pathProject(params), path.data.domain_id);
+      if (domain !== undefined) {
+        store.domains.delete(domain.id);
+      }
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.post("*/projects/:project_id/domains/:domain_id/verify", ({ params }) => {
+      const path = parse(VerifyProjectDomainParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const domain = projectDomain(pathProject(params), path.data.domain_id);
+      if (domain === undefined) {
+        return HttpResponse.json(DOMAIN_NOT_FOUND, { status: 404 });
+      }
+      if (domain.verifiedAt === null) {
+        if (!domain.published) {
+          return HttpResponse.json(
+            errorBody("dom.not_proven", "domain: DNS does not hold the record", {
+              details: domainDnsRecord(domain),
+            }),
+            { status: 409 },
+          );
+        }
+        const taken = [...store.domains.values()].some((other) => {
+          return other.hostname === domain.hostname && other.verifiedAt !== null;
+        });
+        if (taken) {
+          return HttpResponse.json(
+            errorBody("dom.taken", "domain: another project has verified this hostname"),
+            { status: 409 },
+          );
+        }
+        domain.verifiedAt = nowIso();
+      }
+      const out = parseOut(VerifyProjectDomainResponse, domainResponse(domain));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
     // Invitations (ADR 086), as `internal/service/invitation.go` keeps them.
     http.post("*/projects/:project_id/invitations", async ({ params, request }) => {
       const raw = await readJson(request);

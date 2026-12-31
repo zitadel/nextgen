@@ -108,6 +108,10 @@ var payloadByEventType = map[string]string{
 	"origin.added":   "origin-payload.yaml",
 	"origin.removed": "origin-payload.yaml",
 
+	"domain.added":    "domain-payload.yaml",
+	"domain.verified": "domain-payload.yaml",
+	"domain.removed":  "domain-payload.yaml",
+
 	"variable.set":     "variable-set-payload.yaml",
 	"variable.removed": "variable-removed-payload.yaml",
 
@@ -292,6 +296,12 @@ var webhookByEventType = map[string]webhookDoc{
 		"and its `kind`, `primary` or `preview`."},
 	"origin.removed": {description: "An origin was removed from a project. The payload holds its `pattern` " +
 		"and its `kind`, `primary` or `preview`."},
+
+	"domain.added": {description: "A custom domain was added to a project. It waits for the DNS record " +
+		"that proves it. The payload holds its `hostname`."},
+	"domain.verified": {description: "A custom domain was verified, so its hostname belongs to the project. " +
+		"The payload holds its `hostname`."},
+	"domain.removed": {description: "A custom domain was removed from a project. The payload holds its `hostname`."},
 
 	"variable.set": {description: "A variable was given a value, new or replacing one. One event per kind " +
 		"written. The value never appears."},

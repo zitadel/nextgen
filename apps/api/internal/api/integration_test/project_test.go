@@ -176,6 +176,10 @@ func TestCreateProject(t *testing.T) {
 			assert.NotEmpty(t, got.PreviewSecret)
 			assert.Equal(t, tc.req.Origins, got.Origins)
 			assert.Equal(t, tc.req.LinkTarget.Or(""), got.LinkTarget.Or(""))
+			assert.Equal(t, helpers.APIAudience, got.APIURL)
+			assert.Equal(t, api.NewNilString(helpers.EndpointAudience), got.McpURL)
+			assert.True(t, got.LoginURL.IsNull())
+			assert.True(t, got.Issuer.IsNull())
 		})
 	}
 }

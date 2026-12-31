@@ -1,8 +1,9 @@
 description: |
-  The current state of one project. It adds the owning team to the fields
-  every project listing carries.
+  The current state of one project. It adds the owning team and the project's
+  addresses to the fields every project listing carries.
 allOf:
   - $ref: project-response.yaml
+  - $ref: project-addresses.yaml
   - type: object
     required:
       - owning_team_id

@@ -25,6 +25,9 @@ type Issuer struct {
 	// Platform is set for the platform project, whose issuer is Prefix
 	// itself on the server's public base.
 	Platform bool
+	// Hosted is set on the project's custom domain, whose issuer is the
+	// domain itself (ADR 104 §5): no other project answers there.
+	Hosted bool
 }
 
 // Origin is the issuer's "scheme://host".
@@ -133,7 +136,7 @@ func (s *server) withIssuer(next http.Handler) http.Handler {
 // deriveIssuer builds the issuer of a request to tenant, for the project
 // tenantProject finds. A project's URL is the one the client fetched: the
 // forwarded origin, normalized, the forwarded prefix and Prefix, then the
-// project ID.
+// project ID. On the project's custom domain it is the domain alone.
 func (s *server) deriveIssuer(r *http.Request, tenant string) (Issuer, error) {
 	projectID, platform, err := tenantProject(tenant, s.platformEnabled)
 	if err != nil {
@@ -160,7 +163,10 @@ func (s *server) deriveIssuer(r *http.Request, tenant string) (Issuer, error) {
 	if err != nil {
 		return Issuer{}, domain.ErrOriginInvalid().WithParent(err)
 	}
-	issuer.URL.Path = prefix + Prefix + "/" + tenant
+	issuer.Hosted = service.HostedDomainFromContext(r.Context()).Is(projectID, origin)
+	if !issuer.Hosted {
+		issuer.URL.Path = prefix + Prefix + "/" + tenant
+	}
 	return issuer, nil
 }
 

@@ -130,6 +130,8 @@ type enumFlow struct {
 	id     string
 	zflow  string
 	origin *url.URL
+	// rpID is the domain the authenticator signs for.
+	rpID string
 }
 
 func startEnumFlow(t *testing.T, client *helpers.ApiClient, project *domain.Project, origin *url.URL) *enumFlow {
@@ -141,7 +143,7 @@ func startEnumFlow(t *testing.T, client *helpers.ApiClient, project *domain.Proj
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	headers := resp.(*api.FlowResponseHeaders)
 	require.Equal(t, "identifier", headers.Response.Step.Name)
-	return &enumFlow{client: client, id: headers.Response.ID, zflow: mustExtractZflow(t, headers.SetCookie), origin: origin}
+	return &enumFlow{client: client, id: headers.Response.ID, zflow: mustExtractZflow(t, headers.SetCookie), origin: origin, rpID: origin.Hostname()}
 }
 
 // submit posts the request and returns the flow's response: a 200, or a 400
@@ -207,7 +209,7 @@ func (f *enumFlow) assertWith(t *testing.T, challengeID string, options map[stri
 	require.NoError(t, err)
 	assertionOpts, err := virtualwebauthn.ParseAssertionOptions(string(raw))
 	require.NoError(t, err)
-	rp := virtualwebauthn.RelyingParty{ID: f.origin.Hostname(), Name: "Test", Origin: f.origin.String()}
+	rp := virtualwebauthn.RelyingParty{ID: f.rpID, Name: "Test", Origin: f.origin.String()}
 	assertion := virtualwebauthn.CreateAssertionResponse(rp, h.auth, h.cred, *assertionOpts)
 	var proof api.FlowSubmitRequestChallengeResponseProof
 	require.NoError(t, json.Unmarshal([]byte(assertion), &proof))

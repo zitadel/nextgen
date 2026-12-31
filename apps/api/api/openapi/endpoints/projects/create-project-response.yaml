@@ -1,50 +1,52 @@
-type: object
-required:
-  - id
-  - name
-  - project_secret
-  - preview_secret
-  - origins
-  - created_at
-properties:
-  id:
-    type: string
-    description: The unique identifier of the project.
-  name:
-    type: string
-    description: The name of the project.
-  project_secret:
-    type: string
-    description: |
-      The secret that authenticates requests that change the project. Only
-      this response returns it.
-  preview_secret:
-    type: string
-    description: |
-      The secret that authenticates previewing and testing the project. Only
-      this response returns it.
-  origins:
-    type: array
-    items:
-      $ref: project-origin.yaml
-    description: |
-      The project's origins. An empty list admits no origin except a loopback
-      origin, which is admitted without a pattern.
-  link_target:
-    description: |
-      The URL of the login page that a link opens when the server creates
-      the link outside a browser request. Null when the request sent no
-      `link_target`.
-    oneOf:
-      - $ref: link-target.yaml
-      - type: 'null'
-  created_at:
-    type: string
-    format: date-time
-    description: The time when the project was created.
-  team_id:
-    $ref: ../../components/schemas/team-id.yaml
-    description: |
-      The team that owns the project: the personal team of the person whose
-      token created it. Absent when the request carried no credential, since
-      such a project has no owning team until it is claimed.
+allOf:
+  - type: object
+    required:
+      - id
+      - name
+      - project_secret
+      - preview_secret
+      - origins
+      - created_at
+    properties:
+      id:
+        type: string
+        description: The unique identifier of the project.
+      name:
+        type: string
+        description: The name of the project.
+      project_secret:
+        type: string
+        description: |
+          The secret that authenticates requests that change the project. Only
+          this response returns it.
+      preview_secret:
+        type: string
+        description: |
+          The secret that authenticates previewing and testing the project. Only
+          this response returns it.
+      origins:
+        type: array
+        items:
+          $ref: project-origin.yaml
+        description: |
+          The project's origins. An empty list admits no origin except a loopback
+          origin, which is admitted without a pattern.
+      link_target:
+        description: |
+          The URL of the login page that a link opens when the server creates
+          the link outside a browser request. Null when the request sent no
+          `link_target`.
+        oneOf:
+          - $ref: link-target.yaml
+          - type: 'null'
+      created_at:
+        type: string
+        format: date-time
+        description: The time when the project was created.
+      team_id:
+        $ref: ../../components/schemas/team-id.yaml
+        description: |
+          The team that owns the project: the personal team of the person whose
+          token created it. Absent when the request carried no credential, since
+          such a project has no owning team until it is claimed.
+  - $ref: project-addresses.yaml

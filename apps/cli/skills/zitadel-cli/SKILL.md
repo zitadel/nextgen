@@ -73,7 +73,7 @@ connected to it always reads the ones that match the server.
   destructive change is the exception: it fails with `E_CONFIRMATION_REQUIRED`,
   whose flag only the user may agree to (next rule).
 - **Ask the user before `--force` on anything destructive.** A command that
-  deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
+  deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`, `domain delete`,
   `team member rm`, `invitation cancel`, `deployment rollback`, `reset`, a destructive
   `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
   `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
@@ -260,6 +260,47 @@ connected to it always reads the ones that match the server.
   non-interactive, pass `--force` too, or `warnings` says the repair waited.
   The repair deploys the newest primary release to it when there is one;
   otherwise `warnings` says to `deploy`.
+- **Custom domains.** `zitadel domain add <hostname>` adds a hostname the
+  project's login is to be served on and answers the DNS records it needs
+  (`data.dns_records`): the TXT record that proves it and, where the server
+  names one, the CNAME record that leads visitors to it. A whole domain such as
+  `acme.com` takes no CNAME record, so add a name under it. Give the person the
+  records: only they can create them at their DNS provider. `domain verify <id>`
+  has the server look for the TXT record. Until it is visible the command fails
+  with `E_CONFLICT`, and `details.dns_records` repeats the record: wait a few
+  minutes and verify again. A hostname belongs to one project, the first that
+  proves it. `domain list` and `domain get <id>` read them; `domain delete <id>`
+  frees the hostname, asks first and needs `--force` when non-interactive.
+- **A name from the server.** Without a hostname, `zitadel domain add` gives the
+  project a name under the server's own domain. It needs no DNS record and is
+  verified at once. Not every server gives such names (`E_VALIDATION`), and the
+  project has to be claimed first (`E_CONFLICT`). A passkey made on that name
+  does not work on a hostname of the project's own later, so when the user wants
+  one, add it before people sign up.
+- **A project's addresses.** `domain list` answers the `login_url` and `issuer`
+  of each domain, for the app and its users. `project get <project_id>`, which
+  needs a person's sign-in, answers those the project is to use, and with them
+  `api_url` and `mcp_url`. Take an address from an answer and do not put one
+  together. `login_url` and `issuer` are `null` until the domain is verified,
+  and on a server without the hosted login. Verified does not mean that the page
+  opens: the CNAME record and the certificate can come later, so fetch a new
+  `login_url` before the app uses it. A project's own domain answers only its
+  login and OAuth endpoints: any other call there fails with `E_NOT_FOUND`
+  (`details.body.code` is `req.wrong_host`), and the message names the API's
+  address. Never send a project secret or a person's token to it.
+- **The hosted login on your own machine.** Start the server with
+  `NEXTGEN_DOMAINS_HOSTED_LOGIN=true` and add a name under `.localhost`, such as
+  `zitadel domain add shop.localhost`. It needs no DNS record and is verified at
+  once, and the answer names its `login_url`. Chrome and Firefox open such a
+  name without any setup, Safari from macOS 26 on. For another program that does
+  not find it, such as the app's server, add it to `/etc/hosts`.
+- **One passkey for all hostnames.** A passkey works on the hostname it was made
+  on. `zitadel project update <project_id> --passkey-domain acme.com` makes one
+  passkey work on `acme.com` and everything under it, such as `app.acme.com` and
+  `auth.acme.com`. Set it before people make passkeys: setting or changing it
+  later stops passkeys made under another domain from working on those pages.
+  Somebody who has only such a passkey cannot replace it alone: an
+  administrator removes it first.
 - **Link target.** The link target is the login page a link opens when the
   server creates the link outside a browser request. `project get <project_id>`
   returns it as `link_target`, a URL, or `null` when the project has none. A
@@ -892,8 +933,10 @@ Common error codes point at their own fix in `next_commands`:
   the one the user means.
 - `E_NOT_FOUND`: an HTTP 404 — a missing resource, an operation the server's
   version does not have (`details.body.code` is `req.not_found`; a server
-  from before the API moved under `/api/v1` answers every call so), or a
-  `--server` that is not a Zitadel platform API. Follow `next_commands`.
+  from before the API moved under `/api/v1` answers every call so), a
+  `--server` that is a project's own domain (`req.wrong_host`: use the address
+  the message names), or one that is not a Zitadel platform API. Follow
+  `next_commands`.
 - `E_PORT_IN_USE`: the requested local runtime port already has a listener; stop
   that process or choose another port.
 

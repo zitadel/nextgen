@@ -100,6 +100,9 @@
       "settings:oauth": {
         "description": "Turn the OAuth authorization server on."
       },
+      "domain": {
+        "description": "Manage the project's custom domains."
+      },
       "origin": {
         "description": "Manage the project's allowed origins."
       },

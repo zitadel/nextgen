@@ -38,6 +38,7 @@ export type BackendKind =
   | "backend-unreadable"
   | "backend-timeout"
   | "backend-endpoint-missing"
+  | "backend-wrong-host"
   | "backend-rejected"
   | "backend-failed";
 
@@ -150,7 +151,14 @@ export class BackendError extends ZitadelLibError {
       return `backend-${this.why}`;
     }
     if (this.status === 404) {
-      return this.serverCode === "req.not_found" ? "backend-endpoint-missing" : "backend-failed";
+      switch (this.serverCode) {
+        case "req.not_found":
+          return "backend-endpoint-missing";
+        case "req.wrong_host":
+          return "backend-wrong-host";
+        default:
+          return "backend-failed";
+      }
     }
     if (this.status !== undefined && this.url !== undefined && this.body !== undefined) {
       return "backend-rejected";

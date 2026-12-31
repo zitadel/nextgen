@@ -4,10 +4,8 @@ package integration_test
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/url"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,21 +22,7 @@ import (
 // client and returns the status with the error body, if any.
 func (r refreshRun) revoke(t *testing.T, form url.Values) (*http.Response, map[string]any) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/"+r.f.project.ID+"/revoke", strings.NewReader(form.Encode()))
-	require.NoError(t, err)
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.SetBasicAuth(url.QueryEscape(r.clientID), url.QueryEscape(r.f.secrets[r.clientID]))
-	//egress:allow integration-test harness talking to the server under test
-	resp, err := http.DefaultClient.Do(req)
-	require.NoError(t, err)
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(resp.Body)
-	require.NoError(t, err)
-	var body map[string]any
-	if len(raw) > 0 {
-		require.NoError(t, json.Unmarshal(raw, &body), string(raw))
-	}
-	return resp, body
+	return r.post(t, "revoke", form)
 }
 
 // revokedReasons are the reasons of the auth.token.revoked events about the

@@ -155,6 +155,9 @@ func TestProjectStatements_MarkProjectDeleted(t *testing.T) {
 			"SetProjectPasswordHashPolicy": func() error {
 				return d.stmts.SetProjectPasswordHashPolicy(t.Context(), project.id, nil)
 			},
+			"SetProjectPasskeyDomain": func() error {
+				return d.stmts.SetProjectPasskeyDomain(t.Context(), project.id, "example.com")
+			},
 			"SetProjectLinkTarget": func() error {
 				return d.stmts.SetProjectLinkTarget(t.Context(), project.id, nil)
 			},

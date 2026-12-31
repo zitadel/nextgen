@@ -48,6 +48,24 @@ Each directory runs its own runtime. The first one listens on `http://localhost:
 npx @zitadel/cli@latest start --port 8081
 ```
 
+## Serve the login on its own hostname
+
+Zitadel can serve a project's login itself, on a hostname of the project. On your machine that is a name under `.localhost`. This hosted login is off by default. Stop the runtime if it runs, then start it with the hosted login on:
+
+```sh
+NEXTGEN_DOMAINS_HOSTED_LOGIN=true npx @zitadel/cli@latest start
+```
+
+Deploy your project once, then add a name to it:
+
+```sh
+npx @zitadel/cli@latest domain add shop.localhost
+```
+
+The answer names the address of the login, `http://shop.localhost:8080/login`. The name needs no DNS record. Chrome and Firefox open it without any setup, and so does Safari from macOS 26 on. If another program does not find the name, such as your app's server, add the line `127.0.0.1 shop.localhost` to `/etc/hosts`.
+
+Only the login answers on that name. The API and the console stay at `http://localhost:8080`.
+
 ## Read the runtime's log
 
 When a sign-in step or a request fails, the browser only says that it did. The runtime logs why, for example that it could not reach a sign-in provider. Keep the log open in another terminal while you work:

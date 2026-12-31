@@ -48,6 +48,9 @@ type ProjectPayload struct {
 	// stay out of the audit trail -- the algorithm is what a reader is checking,
 	// and the full method is readable from the project.
 	PasswordHashAlgorithm *string `json:"password_hash_algorithm,omitempty"`
+	// PasskeyDomain records a change of the domain the project's passkeys
+	// belong to: absent when untouched, empty when cleared.
+	PasskeyDomain *string `json:"passkey_domain,omitempty"`
 	// LinkTarget is the URL the link target was set to. Like
 	// PasswordHashAlgorithm it is a pointer: nil when the request did not send
 	// link_target, the empty string when the link target was removed.
@@ -58,6 +61,12 @@ type ProjectPayload struct {
 type OriginPayload struct {
 	Pattern string     `json:"pattern"`
 	Kind    OriginKind `json:"kind"`
+}
+
+// DomainPayload is the allowlisted body for domain.added, domain.verified and
+// domain.removed.
+type DomainPayload struct {
+	Hostname string `json:"hostname"`
 }
 
 // ProjectCreatedPayload is an alias kept for call-site clarity.

@@ -117,6 +117,10 @@ type Project struct {
 	// written with. Nil means the deployment default, which is what a project
 	// runs on until an admin chooses otherwise. See [PasswordHashPolicy].
 	PasswordHashPolicy *PasswordHashPolicy
+	// PasskeyDomain is the domain the project's passkeys belong to, so that one
+	// works on every page on or under it. Empty means each page's own
+	// hostname. See [Project.PasskeyRPID].
+	PasskeyDomain string
 	// LinkTarget is the link target stored on the project. Nil means none
 	// was set: a project has no default link target.
 	LinkTarget *LinkTarget

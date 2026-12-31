@@ -1,0 +1,74 @@
+title: ProjectDomain
+description: |
+  A custom domain of a project: a hostname the project proves is its own, for
+  its login to be served on. A verified hostname belongs to one project.
+type: object
+required:
+  - id
+  - hostname
+  - status
+  - dns_records
+  - login_url
+  - issuer
+  - created_at
+properties:
+  id:
+    $ref: ../../../../components/schemas/domain-id.yaml
+  hostname:
+    type: string
+    description: The hostname, in lower case and without a port.
+    example: auth.example.com
+  status:
+    title: ProjectDomainStatus
+    type: string
+    description: |
+      `pending` until `verifyProjectDomain`
+      (`POST /projects/{project_id}/domains/{domain_id}/verify`) finds the DNS
+      record, `verified` from then on, and from the start where there is
+      nothing to prove.
+    enum:
+      - pending
+      - verified
+  dns_records:
+    type: array
+    description: |
+      The records to create at the hostname's DNS provider. The `TXT` record
+      proves that the hostname is yours. The `CNAME` record sends the hostname
+      to the server; it is there on a server that gives projects names, and
+      elsewhere the server's operator says where a hostname has to point. A
+      whole domain such as `example.com` takes no `CNAME` record: use a name
+      under it.
+
+      Empty for a name the server gave the project, and for one under
+      `.localhost`, which DNS does not know.
+    items:
+      $ref: domain-dns-record.yaml
+  login_url:
+    description: |
+      The project's login page on this domain. Null while the domain is
+      pending, and on a server that serves no logins on custom domains. It
+      opens once the hostname leads to the server with a certificate, which
+      `verified` does not say.
+    oneOf:
+      - type: string
+      - type: 'null'
+    example: https://auth.example.com/login
+  issuer:
+    description: |
+      The project's OAuth issuer on this domain, which answers once the
+      project's OAuth settings enable it. Null while the domain is pending, and
+      on a server that serves no logins or no OAuth on custom domains.
+    oneOf:
+      - type: string
+      - type: 'null'
+    example: https://auth.example.com
+  created_at:
+    type: string
+    format: date-time
+    description: When the domain was added.
+  verified_at:
+    description: When the domain was verified. Absent while it is pending.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: 'null'

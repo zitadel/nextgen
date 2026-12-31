@@ -31,8 +31,7 @@ import (
 const (
 	// LoginPathHeader carries the path of the app's login page. The SDK proxy
 	// sets it on every request it forwards (ADR 081 §7).
-	LoginPathHeader  = "X-Zitadel-Login-Path"
-	defaultLoginPath = "/login"
+	LoginPathHeader = "X-Zitadel-Login-Path"
 	// noScope stands in for a missing scope. No client allows it, so the
 	// library drops it.
 	noScope = "urn:zitadel:no-scope"
@@ -251,7 +250,7 @@ func withIssuerInRefusals(next http.Handler) http.Handler {
 // and none would expire: maxBindingCookies would not hold. The top-level GET
 // that follows the 303 sends them. A POST from the issuer's own site sends
 // them already, and goes on.
-func withCrossSitePostAsGet(next http.Handler) http.Handler {
+func (s opServer) withCrossSitePostAsGet(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		issuer, ok := IssuerFromContext(r.Context())
 		site := r.Header.Get("Sec-Fetch-Site")
@@ -270,7 +269,7 @@ func withCrossSitePostAsGet(next http.Handler) http.Handler {
 		}
 		// Form holds the query and the body, a parameter sent in both twice,
 		// so the GET refuses it as repeatedParameter does the POST.
-		target := strings.TrimSuffix(issuer.URL.String(), "/") + AuthorizePath + "?" + r.Form.Encode()
+		target := s.endpoints.For(issuer).Authorization + "?" + r.Form.Encode()
 		http.Redirect(w, r, target, http.StatusSeeOther)
 	})
 }
@@ -528,12 +527,12 @@ func (s opServer) definedScopes(platform bool, resource string) ([]string, error
 }
 
 // loginURL is the issuer's login page: its origin and loginPath, or
-// defaultLoginPath when the request carries none. loginPath comes from the
+// [domain.LoginPath] when the request carries none. loginPath comes from the
 // request, so it must be a path on the issuer's own origin, with no query or
 // fragment.
 func loginURL(issuer Issuer, loginPath string) (*url.URL, error) {
 	if loginPath == "" {
-		loginPath = defaultLoginPath
+		loginPath = domain.LoginPath
 	}
 	// A leading slash keeps the origin: ParseRedirectTarget refuses "//host".
 	if !strings.HasPrefix(loginPath, "/") {

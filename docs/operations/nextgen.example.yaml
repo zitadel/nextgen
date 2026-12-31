@@ -168,6 +168,26 @@ session:
   default_ttl: 24h
   max_ttl: 720h # 30 days
 
+# Custom domains of projects (ADR 104).
+domains:
+  # A project proves a hostname with a TXT record that the server looks up.
+  # Set false only where the server has no public DNS and everyone who may add
+  # a domain is trusted with every hostname.
+  # Env: NEXTGEN_DOMAINS_REQUIRE_DNS_PROOF.
+  require_dns_proof: true
+  # Serve a project's login on its verified hostnames, and nothing else there.
+  # The proxy in front terminates TLS for them and has to pass Host on. The
+  # console and the API then answer only at public_base, console_origins, IP
+  # addresses, localhost, names without a dot and names under .localhost that
+  # no project has; any other hostname is 404.
+  # Env: NEXTGEN_DOMAINS_HOSTED_LOGIN.
+  hosted_login: false
+  # Give each claimed project that asks for one a name under this domain,
+  # <project ID>.<projects_domain>, and point the projects' own hostnames to
+  # it. A wildcard DNS record and a wildcard certificate for it have to lead to
+  # the server. Empty gives no names. Env: NEXTGEN_DOMAINS_PROJECTS_DOMAIN.
+  projects_domain: ""
+
 # The OAuth 2.0 authorization server of each project: RFC 8414 metadata at
 # /.well-known/oauth-authorization-server/oauth/<project_id> and the endpoints
 # under /oauth/<project_id>. A project's issuer answers only once the release

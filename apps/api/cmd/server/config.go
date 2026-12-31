@@ -47,6 +47,8 @@ type Config struct {
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
 	// Captcha configures how a sign-up's captcha token is checked.
 	Captcha CaptchaConfig `mapstructure:"captcha"`
+	// Domains configures the custom domains of projects (ADR 104).
+	Domains DomainsConfig `mapstructure:"domains"`
 	// ServicePing reports the deployment's version and dialect to Vercel
 	// Web Analytics, and to Mixpanel given a token (off by default).
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
@@ -73,6 +75,29 @@ type ConsoleAnalyticsConfig struct {
 	// analytics. On by default; off, the console stores no identifier and
 	// sends nothing.
 	Enabled bool `mapstructure:"enabled"`
+}
+
+// DomainsConfig is the deployment's policy for the hostnames projects serve
+// their login on (ADR 104).
+type DomainsConfig struct {
+	// RequireDNSProof asks a project for a TXT record before a hostname is
+	// its own. On by default. Off, a project has any hostname it names first,
+	// which is for a deployment where the operator points every hostname at
+	// the server and trusts everyone who may change a project.
+	RequireDNSProof bool `mapstructure:"require_dns_proof"`
+	// HostedLogin serves a project's login on its verified hostnames, and
+	// nothing else there. Off by default. On, any hostname that is neither one
+	// of those nor the server's own (public_base, console_origins) answers
+	// 404. It needs the login's components, which a binary built with -tags
+	// noconsole leaves out, and a proxy in front of the server that passes
+	// Host on.
+	HostedLogin bool `mapstructure:"hosted_login"`
+	// ProjectsDomain is the domain under which the deployment gives each
+	// project that asks a name, `<project>.<projects_domain>`, and to which a
+	// project's own hostnames are pointed. Its wildcard, in DNS and in a
+	// certificate, leads to the server. Empty by default: a project names
+	// hostnames of its own.
+	ProjectsDomain string `mapstructure:"projects_domain"`
 }
 
 // PersonalAccessTokensConfig configures the credential a person of the

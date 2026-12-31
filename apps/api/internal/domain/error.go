@@ -170,6 +170,24 @@ func ErrRequestNotFound() Error {
 	return newError("req.not_found", "No API operation matches this path.", nil, nil)
 }
 
+// RequestWrongHostDetails says where the API is, to a call that arrived on a
+// project's domain.
+type RequestWrongHostDetails struct {
+	// ProjectID is the project whose login the hostname serves.
+	ProjectID string `json:"project_id"`
+	APIURL    string `json:"api_url"`
+	// MCPURL is empty on a server without the MCP endpoint.
+	MCPURL string `json:"mcp_url,omitempty"`
+}
+
+// ErrRequestWrongHost is the answer to a call of the API on a project's
+// domain, which serves that project's login only (ADR 104 §5). As
+// [ErrRequestNotFound] it is raised before any operation runs. details is a
+// [RequestWrongHostDetails].
+func ErrRequestWrongHost(details any) Error {
+	return newError("req.wrong_host", "This hostname serves only a project's login and takes no API credential. Send the call to the API's own address.", details, nil)
+}
+
 // ErrRequestMethodNotAllowed is the answer to a path whose operations do not
 // take the request's method; the response's Allow header lists the ones they
 // take (ADR 076).
