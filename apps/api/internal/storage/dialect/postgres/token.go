@@ -30,6 +30,11 @@ const deleteUnexpiredByUserIDAndTypeTokenStmt = `DELETE FROM zitadel_nextgen.tok
 	WHERE project_id = $1 AND user_id = $2 AND token_type = $3::zitadel_nextgen.token_types
 	AND (expires_at IS NULL OR expires_at > $4)`
 
+// deleteTokensExpiredBeforeStmt names its rows by ctid, as
+// deleteRefreshGrantsExpiredBeforeStmt does.
+const deleteTokensExpiredBeforeStmt = `DELETE FROM zitadel_nextgen.tokens WHERE ctid = ANY(ARRAY(` +
+	`SELECT ctid FROM zitadel_nextgen.tokens WHERE expires_at < $1 ORDER BY expires_at LIMIT $2))`
+
 const tokenQuery = `SELECT project_id, token_id, user_id, token_type,
 	session_id, oidc_session_id, saml_session_id,
 	scope, expires_at, created_at, name, secret_hash, client_id
@@ -129,6 +134,12 @@ func (ts tokenStatements) DeletePersonalAccessTokensByUserID(ctx context.Context
 		return 0, wrapError(err)
 	}
 	return tag.RowsAffected(), nil
+}
+
+// DeleteTokensExpiredBefore implements [service.TokenStatements].
+func (ts tokenStatements) DeleteTokensExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	tag, err := ts.client.Exec(ctx, deleteTokensExpiredBeforeStmt, before, limit)
+	return tag.RowsAffected(), wrapError(err)
 }
 
 // GetTokenByID implements [service.TokenStatements].

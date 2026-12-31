@@ -10,10 +10,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// The sweeps of expired sign-in rows span every project: the first expired go
+// The sweeps of expired rows span every project: the first expired go
 // first, up to the limit, and a row that has not expired stays.
 func TestDeleteExpiredBefore(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
@@ -49,6 +50,17 @@ func TestDeleteExpiredBefore(t *testing.T) {
 					}
 				},
 				delete: d.stmts.DeleteRefreshGrantsExpiredBefore,
+			},
+			{
+				name: "tokens",
+				create: func(t *testing.T, expiresAt time.Time) func() error {
+					token := createPersonalAccessToken(t, d, &expiresAt)
+					return func() error {
+						_, err := d.stmts.GetTokenByID(t.Context(), token.ProjectID, token.TokenID)
+						return err
+					}
+				},
+				delete: d.stmts.DeleteTokensExpiredBefore,
 			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
@@ -88,4 +100,40 @@ func TestDeleteExpiredBefore(t *testing.T) {
 			})
 		}
 	})
+}
+
+// A token without an expiry, such as a project secret, lives until it is
+// revoked, however late the sweep runs.
+func TestDeleteTokensExpiredBefore_KeepsTokensWithoutExpiry(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		secret := &domain.Token{ProjectID: ensureProject(t, d.stmts), Type: domain.TokenTypeProjectToken}
+		require.NoError(t, d.stmts.CreateToken(t.Context(), secret))
+		personal := createPersonalAccessToken(t, d, nil)
+
+		_, err := d.stmts.DeleteTokensExpiredBefore(t.Context(), time.Now().AddDate(100, 0, 0), 1<<20)
+		require.NoError(t, err)
+
+		for _, token := range []*domain.Token{secret, personal} {
+			_, err := d.stmts.GetTokenByID(t.Context(), token.ProjectID, token.TokenID)
+			assert.NoError(t, err)
+		}
+	})
+}
+
+// createPersonalAccessToken stores a personal access token in a project of its
+// own. A nil expiresAt stores one that never expires.
+func createPersonalAccessToken(t *testing.T, d dialect, expiresAt *time.Time) *domain.Token {
+	t.Helper()
+	projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+	userID := "usr-expired-" + uniqueSuffix(t)
+	require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Token User")))
+	token := &domain.Token{
+		ProjectID:  projectID,
+		UserID:     userID,
+		Type:       domain.TokenTypePersonalAccessToken,
+		ExpiresAt:  expiresAt,
+		SecretHash: domain.HashOf(userID),
+	}
+	require.NoError(t, d.stmts.CreateToken(t.Context(), token))
+	return token
 }

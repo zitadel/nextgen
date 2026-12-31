@@ -22,7 +22,8 @@ const JobNameSessionsGC = "sessions.gc"
 const maxSessionsGCBatchSize = math.MaxUint32
 
 // expiredRowRetention keeps an expired row for a while: a code or refresh token
-// presented soon after it expired still leaves its event.
+// presented soon after it expired still leaves its event, and a person still
+// finds a personal access token that just expired in their list.
 const expiredRowRetention = 24 * time.Hour
 
 // SessionsGCConfig controls the sessions.gc sweeper (ADR 065).
@@ -73,9 +74,10 @@ func (c SessionsGCConfig) Validate() error {
 
 // SessionsGC is the sessions.gc Perform handler: filter-delete expired
 // sessions, emit session.expired (system actor), and delete the authorization
-// requests and refresh grants that expired, draining batches until a short page
-// or the context ends. A refresh grant outlives the session (ADR 082) and goes
-// by its own expiry.
+// requests, refresh grants and tokens that expired, draining batches until a
+// short page or the context ends. A refresh grant outlives the session (ADR
+// 082) and goes by its own expiry, as a personal access token does. A session's
+// tokens go with the session.
 //
 // It does not import internal/jobs (jobs already imports service); the server
 // wraps Perform as a jobs.Handler at RegisterWorker.
@@ -91,15 +93,16 @@ func NewSessionsGC(pool StatementPool, cfg SessionsGCConfig) *SessionsGC {
 	return &SessionsGC{pool: pool, batchSize: cfg.BatchSize}
 }
 
-// Perform deletes what expired: the sessions, then the sign-in rows nothing
-// reads any more. A step that fails does not stop the others. Idempotent under
-// at-least-once.
+// Perform deletes what expired: the sessions, then the sign-in rows and tokens
+// that grant nothing any more. A step that fails does not stop the others.
+// Idempotent under at-least-once.
 func (g *SessionsGC) Perform(ctx context.Context) error {
 	stmts := g.pool.Statements()
 	return errors.Join(
 		g.expireSessions(ctx),
 		g.dropExpired(ctx, "authorization requests", stmts.DeleteAuthRequestsExpiredBefore),
 		g.dropExpired(ctx, "refresh grants", stmts.DeleteRefreshGrantsExpiredBefore),
+		g.dropExpired(ctx, "tokens", stmts.DeleteTokensExpiredBefore),
 	)
 }
 
