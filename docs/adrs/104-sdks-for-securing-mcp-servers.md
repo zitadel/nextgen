@@ -28,7 +28,7 @@ Today each customer has to build this security alone. It takes expert knowledge,
 
 ### 1. SDKs that follow the standard
 
-We build SDKs that add authentication to MCP servers. A customer keeps the server they already have, adds our SDK, and Zitadel handles the login.
+We will build SDKs that add authentication to MCP servers. A customer keeps the server they already have, adds our SDK, and Zitadel handles the login.
 
 - We follow the standard. The SDKs follow the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) and add no login method of our own. Section 6 describes the one exception.
 - We extend, we do not replace. The SDKs plug into the official MCP SDKs.
@@ -129,13 +129,10 @@ API keys do not say which person is calling. A login method of our own would wor
 
 ## Consequences
 
-**What we gain**
+### Positive
 
-- A customer secures an MCP server with a few lines of code.
-- Any agent that follows the specification can connect without custom work.
-- The customer’s server never sees a password.
+A customer secures an MCP server with a few lines of code and does not need to be an expert in OAuth. Any agent that follows the specification can connect without custom work. The customer’s server never sees a password.
 
-**What it costs**
+### Negative
 
-- We must keep several SDKs in step with a specification that still changes.
-- In the first version, every caller needs a person to log in.
+We must keep several SDKs in step with a specification that still changes. In the first version, every caller needs a person to log in, so unattended programs cannot connect.
