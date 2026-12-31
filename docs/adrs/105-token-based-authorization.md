@@ -33,11 +33,11 @@ A token never says who owns one particular thing, such as list 7.
 | Needed | For what | Exists today |
 |---|---|---|
 | The Zitadel server issues tokens for a customer’s own API | Scope rules | No |
-| Tokens carry roles ([issue 425](https://github.com/zitadel/nextgen/issues/425)) | Role rules | No |
+| Tokens carry roles. ADR 034 (external permission management) must first decide which roles an agent’s token carries ([issue 425](https://github.com/zitadel/nextgen/issues/425)) | Role rules | No |
 
 ### 1. What the SDKs do
 
-The SDKs will authorize each call with the scopes and roles in the login token. Until the two needs above are met, a tool or route with such a rule refuses every call.
+The SDKs will authorize each call with the scopes and roles in the login token.
 
 ### 2. Which SDKs
 
@@ -45,23 +45,13 @@ The same SDKs as in ADR 104 (securing MCP servers): TypeScript, Python, C#, Go, 
 
 ### 3. What a customer writes
 
-This tool names the role `editor` and the scope `lists:write`:
+The following is pseudocode. Names differ slightly in each language.
 
-```ts
-server.registerTool("delete_list", {
-  _meta: create({ roles: ["editor"], scopes: ["lists:write"] }),
-}, deleteList);
+```text
+server.add_tool("delete_list", delete_list, roles = ["list_manager"], scopes = ["lists:write"])
 ```
 
-For an API, the developer names the scopes and wraps the route in a check:
-
-```ts
-const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
-  scopes: [ZitadelScope.from("orders:read")],
-});
-
-export default wrap(orders.guard(), handler);
-```
+An API names the scopes that a route needs in the same way. The customer also defines the roles and scopes in Zitadel, and gives the roles to users.
 
 ### 4. How it works
 
@@ -91,27 +81,25 @@ flowchart LR
 
 ### 5. Rules that always apply
 
-- The caller needs all of the named roles and all of the named scopes. Otherwise the SDK refuses the call.
+- The caller needs all of the named roles and all of the named scopes. Otherwise the SDK refuses the call with HTTP status code 403. If a scope is missing, the answer names it, so the agent can ask for it.
 - A tool without a rule still needs a valid token. Any logged-in caller can use it.
 
 ### 6. Not in the first version
 
 - Rules about one particular thing, such as who owns a list. They stay in application code.
-- Rules that change without a new release. ADR 106 (policy-based authorization) covers both.
+- Rules that change without a new release.
+
+ADR 106 (policy-based authorization) covers both.
 
 ## Consequences
 
 ### Positive
 
-A check needs no extra service and no network call. A customer adds it to a tool or route with one line.
+A check needs no extra service and no network call. Once roles and scopes exist in Zitadel, a customer adds a check with one line.
 
 ### Negative
 
-A removed role stays in effect until the token expires. A change to a rule needs a new release of the application. Role and scope rules do not work until the needs above are met.
-
-### Neutral
-
-Customers who need rules about one particular thing can later add policies (ADR 106, policy-based authorization).
+A removed role stays in effect until the token expires, normally within five minutes. A change to a rule needs a new release of the application.
 
 ## Alternatives considered
 
