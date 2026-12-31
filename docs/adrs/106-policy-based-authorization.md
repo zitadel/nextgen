@@ -146,7 +146,6 @@ ADR 032 stays in place for the permissions of Zitadel itself.
 - A local check adds a call on the same machine or cluster, not across the internet.
 - The product gets a second rule language beside the one in ADR 032.
 - The audit trail covers only checks that OPA decides, and only if decision logs are turned on. Scope and role checks do not reach OPA.
-- Decision records are not guaranteed to be complete. OPA can drop records when a rate limit is set. An outage of the receiving server has not been tested.
 - The connector and the server parts are not built or tested yet.
 
 **A policy store is required.** This approach needs Zitadel to build a policy store that exposes the endpoints OPA expects: one where OPA downloads policies, and the audit endpoint where it sends its decisions. A separate policy store ADR (to do) will describe it.
