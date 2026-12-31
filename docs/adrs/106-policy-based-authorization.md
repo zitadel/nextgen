@@ -3,7 +3,8 @@
 > **Status:** Proposed
 > **Date:** 2026-12-30
 > **Context:** Token roles and scopes cannot answer questions about one particular thing.
-> **Related:** ADR 105 (token-based authorization), ADR 032 (permission catalogs), ADR 034 (external permission management)
+> **Related:** ADR 105 (token-based authorization), ADR 032 (permission catalogs)
+> **Amends:** ADR 034 (external permission management), on where customers’ own policies are written and checked
 
 ## Context
 
@@ -72,6 +73,10 @@ A decision log holds the facts sent with the question. OPA must [mask sensitive 
 
 - The SDK refuses a call unless OPA answers that it is allowed. An empty answer counts as a refusal.
 - Scope and role rules from ADR 105 (token-based authorization) still apply.
+
+### What this changes in ADR 034 (external permission management)
+
+ADR 034 says that customers write their own permission models in the OpenFGA language and do not need to run a separate authorization service. This ADR changes that for policies: a customer writes policies in Rego and runs OPA. The rest of ADR 034 stays: app grants still put permission claims in the token, and the SDK checks them as ADR 105 (token-based authorization) describes.
 
 ### Where the SDK sits
 
