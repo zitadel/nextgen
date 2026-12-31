@@ -76,7 +76,7 @@ Approving this ADR approves step 1: OPA as the policy engine, and a connector to
 
 Zitadel will use [Open Policy Agent](https://www.openpolicyagent.org/docs/) (OPA) as the policy engine. For each call, the SDK asks an OPA server whether the call is allowed.
 
-The SDK uses the OPA [REST API](https://www.openpolicyagent.org/docs/rest-api), which is JSON over HTTP. It does not use [AuthZEN](https://openid.net/specs/authorization-api-1_0.html), the OpenID standard for such questions, because OPA [does not support it](https://github.com/open-policy-agent/opa/issues/8449). Customers would have to add a plugin to OPA.
+The SDK uses the OPA [REST API](https://www.openpolicyagent.org/docs/rest-api), which is JSON over HTTP. It does not use [AuthZEN](https://openid.net/specs/authorization-api-1_0.html), the OpenID standard for such questions, because OPA [does not support it](https://github.com/open-policy-agent/opa/issues/8449).
 
 Zitadel chose OPA for these reasons:
 
