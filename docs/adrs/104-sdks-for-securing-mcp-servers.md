@@ -7,13 +7,13 @@
 
 ## Context
 
-This ADR proposes SDKs that add authentication to the MCP servers our customers build.
+This ADR proposes SDKs that add authentication to the MCP servers that Zitadel customers build.
 
-Our customers are building MCP servers so that AI agents can work with their products. Through these servers an agent can read, change and delete real data, so only a logged-in caller must get in.
+Customers are building MCP servers so that AI agents can work with their products. Through these servers an agent can read, change and delete real data, so only a logged-in caller must get in.
 
 The agents usually come from other companies, and the customer often does not know them in advance. The customer therefore cannot agree a login method with each one.
 
-Today each customer has to build this security alone. It takes expert knowledge, and a small mistake can expose their users’ data. We are an identity platform, so this is a problem we can solve for them.
+Today each customer has to build this security alone. It takes expert knowledge, and a small mistake can expose their users’ data. Zitadel is an identity platform, so this is a problem that Zitadel can solve for them.
 
 ### Terminology
 
@@ -28,17 +28,17 @@ Today each customer has to build this security alone. It takes expert knowledge,
 
 ### 1. SDKs that follow the standard
 
-We will build SDKs that add authentication to MCP servers. A customer keeps the server they already have, adds our SDK, and Zitadel handles the login.
+Zitadel will build SDKs that add authentication to MCP servers. A customer keeps the server they already have, adds the Zitadel SDK, and Zitadel handles the login.
 
-- We follow the standard. The SDKs follow the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) and add no login method of our own. Section 6 describes the one exception.
-- We extend, we do not replace. The SDKs plug into the official MCP SDKs.
+- Zitadel follows the standard. The SDKs follow the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) and add no login method of their own. Section 6 describes the one exception.
+- Zitadel extends and does not replace. The SDKs plug into the official MCP SDKs.
 - Safe by default. If the SDK cannot check a caller, the call is refused.
 
 This applies to MCP servers reached over HTTP. A server that runs on the user’s own machine and talks over standard input and output is outside the specification, and outside this proposal.
 
-### 2. Which MCP SDKs we support
+### 2. Which MCP SDKs Zitadel supports
 
-The Model Context Protocol currently has [official SDKs](https://modelcontextprotocol.io/docs/sdk) for TypeScript, Python, C#, Go, Rust, Ruby, Swift, Java, PHP and Kotlin. We cover TypeScript (our Node SDK), Python, C#, Go, Rust, Swift, Java, PHP and Kotlin. The same settings and behavior apply in each language.
+The Model Context Protocol currently has [official SDKs](https://modelcontextprotocol.io/docs/sdk) for TypeScript, Python, C#, Go, Rust, Ruby, Swift, Java, PHP and Kotlin. Zitadel covers TypeScript (the Zitadel Node SDK), Python, C#, Go, Rust, Swift, Java, PHP and Kotlin. The same settings and behavior apply in each language.
 
 ### 3. What a customer writes
 
@@ -121,7 +121,7 @@ What a logged-in caller is allowed to do is a separate decision, in ADR 105 and 
 
 Which way an agent registers itself is decided by the Zitadel server (ADR 082). The SDKs work with each way.
 
-We chose the standard because the MCP specification describes it and it is built on OAuth, which agents already use. A customer’s server therefore works with agents that neither they nor we have seen before.
+Zitadel chose the standard because the MCP specification describes it and it is built on OAuth, which agents already use. A customer’s server therefore works with agents that neither they nor Zitadel have seen before.
 
 ## Consequences
 
@@ -131,7 +131,7 @@ A customer secures an MCP server with a few lines of code and does not need to b
 
 ### Negative
 
-We must keep several SDKs in step with a specification that still changes. In the first version, every caller needs a person to log in, so unattended programs cannot connect.
+Zitadel must keep several SDKs in step with a specification that still changes. In the first version, every caller needs a person to log in, so unattended programs cannot connect.
 
 ## Alternatives considered
 
@@ -139,6 +139,6 @@ We must keep several SDKs in step with a specification that still changes. In th
 
 An API key does not say which person is calling.
 
-### A login method of our own
+### A login method specific to Zitadel
 
 It would work only with agents that were written for it.
