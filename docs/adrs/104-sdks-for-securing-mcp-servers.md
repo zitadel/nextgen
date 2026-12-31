@@ -1,85 +1,104 @@
 # ADR 104: SDKs for Securing MCP Servers: Authentication
 
 > **Status:** Proposed
+> **Blocked by:** the Zitadel server does not yet issue tokens for a customer’s own API
 > **Date:** 2026-12-28
-> **Context:** Customers build MCP (Model Context Protocol) servers that act on real data, and each has to secure them alone.
-> **Related:** ADR 082 (the OAuth and OpenID Connect server), section 10 on MCP; ADR 092 (the MCP server), section 9 on customers’ MCP servers
+> **Context:** Customers build MCP servers and each has to secure them alone. MCP (Model Context Protocol) is a standard way for AI agents to use a product.
+> **Related:** [ADR 082 (the OAuth and OpenID Connect server)](082-oauth-and-oidc-server.md), section 10 on MCP; [ADR 105 (token-based authorization)](105-token-based-authorization.md); [ADR 106 (policy-based authorization)](106-policy-based-authorization.md)
 
 ## Context
 
-This ADR proposes SDKs that add authentication to the MCP servers that Zitadel customers build.
+This ADR proposes SDKs that add authentication (checking who is calling) to the MCP servers that Zitadel customers build.
 
-Customers are building MCP servers so that AI agents can work with their products. Through these servers an agent can read, change and delete real data, so only a logged-in caller must get in.
+Through these servers an AI agent can read, change and delete real data. Only a logged-in caller may run a tool.
 
-The agents usually come from other companies, and the customer often does not know them in advance. The customer therefore cannot agree a login method with each one.
+The agents usually come from other companies, and the customer often does not know them in advance. The customer therefore cannot arrange a login method with each agent.
 
-Today each customer has to build this security alone. It takes expert knowledge, and a small mistake can expose their users’ data. Zitadel is an identity platform, so this is a problem that Zitadel can solve for them.
+Today each customer has to build this security alone. It takes expert knowledge, and a small mistake can expose their users’ data. Zitadel is an identity platform, so it can solve this problem for them.
 
 ### Terminology
 
-| Term | Definition |
+| Term | Meaning |
 |---|---|
+| SDK | A library that a developer adds to an application. |
 | MCP server | The customer’s service that offers tools to agents. |
 | Agent | The program that calls those tools. The MCP specification calls it the client. |
 | Tool | One action an MCP server offers, such as deleting a list. |
-| Token | A short-lived proof of login that the agent sends with each call. |
+| Token | A short-lived proof of login that the agent sends with each call. Also called an access token. |
+| OAuth | The common standard for giving an app access without sharing a password. |
 
 ## Decision
 
-### 1. SDKs that follow the standard
+### What this needs before it works
+
+| Needed | For what | Exists today |
+|---|---|---|
+| The Zitadel server issues tokens for a customer’s own API | Logging in to a customer’s MCP server | No |
+
+### 1. What the SDKs do
 
 Zitadel will build SDKs that add authentication to MCP servers. A customer keeps the server they already have, adds the Zitadel SDK, and Zitadel handles the login.
 
-- Zitadel follows the standard. The SDKs follow the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) and add no login method of their own. Section 6 describes the one exception.
-- Zitadel extends and does not replace. The SDKs plug into the official MCP SDKs.
-- Safe by default. If the SDK cannot check a caller, the call is refused.
+- The SDKs follow the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), with one exception (see part 5). They add no login method of their own.
+- The SDKs plug into the official MCP SDKs and do not replace them.
+- If the SDK cannot check a caller, it does not run the tool.
 
-This applies to MCP servers reached over HTTP. A server that runs on the user’s own machine and talks over standard input and output is outside the specification, and outside this proposal.
+Zitadel follows this standard because it is built on OAuth, which agents already use. A customer’s server therefore works with agents that neither the customer nor Zitadel has seen before.
 
-### 2. Which MCP SDKs Zitadel supports
+This applies to MCP servers reached over HTTP. A server that runs on the user’s own machine and talks over standard input and output is outside the specification, and outside this ADR.
 
-The Model Context Protocol currently has [official SDKs](https://modelcontextprotocol.io/docs/sdk) for TypeScript, Python, C#, Go, Rust, Ruby, Swift, Java, PHP and Kotlin. Zitadel covers TypeScript (the Zitadel Node SDK), Python, C#, Go, Rust, Swift, Java, PHP and Kotlin. The same settings and behavior apply in each language.
+This ADR does not decide what a logged-in caller may do. See ADR 105 (token-based authorization) and ADR 106 (policy-based authorization).
+
+### 2. Which SDKs
+
+The SDKs are for TypeScript (the Zitadel Node SDK), Python, C#, Go, Rust, Swift, Java, PHP and Kotlin. MCP has [official SDKs](https://modelcontextprotocol.io/docs/sdk) for each of these. The same settings and behavior apply in each language.
 
 ### 3. What a customer writes
 
 The following is pseudocode. Names differ slightly in each language.
 
-```python
-# Their MCP server, unchanged
+```text
+# The customer's MCP server, unchanged
 server = new McpServer("todos")
 server.add_tool("read_list", read_list)
 server.add_tool("delete_list", delete_list)
 
-# What they add to secure it
+# What the customer adds to secure it
 auth = new ZitadelAuth(issuer = "https://auth.example.com")
 secured = secure(server, auth, resource = "https://api.example.com/mcp")
 
-# They expose the secured server, not the original one
+# The customer exposes the secured server, not the original one
 secured.listen(3000)
 ```
 
+`issuer` is the address of the customer’s Zitadel. `resource` is the public address of the customer’s MCP server.
+
 A tool can ask who is calling:
 
-```python
+```text
 function read_list(request):
     user = caller(request)
     return lists_of(user)
 ```
 
-### 4. How a login works
+### 4. How it works
 
-1. The agent calls the MCP server without a token. The SDK refuses and returns a header with an address. If the list in section 6 is on, this happens at the first call that needs a token. Covered by the MCP specification and Protected Resource Metadata.
-2. The agent calls that address and learns that Zitadel handles login. The SDK serves this answer. Covered by Protected Resource Metadata.
-3. The agent asks Zitadel for its addresses. Covered by Authorization Server Metadata.
-4. The agent says who it is. It was registered in advance, or it gives a web address that describes it. Covered by Client ID Metadata Documents.
-5. A person logs in through the browser and approves the agent. The agent names the server it wants a token for. Covered by OAuth 2.1 and Resource Indicators.
-6. The agent collects its token. Covered by OAuth 2.1.
-7. The agent calls the MCP server again, with the token. Covered by OAuth 2.1 and the MCP specification.
+1. The agent calls the MCP server without a token. The SDK refuses and returns a header with an address. If the agent may first see the tool list (part 5), the refusal comes at the first call that needs a token.
+2. The agent calls that address and learns that Zitadel handles login. The SDK serves this answer ([Protected Resource Metadata](https://datatracker.ietf.org/doc/html/rfc9728)).
+3. The agent asks Zitadel which addresses to use for login and for tokens ([Authorization Server Metadata](https://datatracker.ietf.org/doc/html/rfc8414)).
+4. The agent tells Zitadel who it is. Either it was registered in advance, or it gives a web address that describes it ([Client ID Metadata Documents](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/)).
+5. A person logs in through the browser and approves the agent. The agent names the server it wants a token for ([Resource Indicators](https://www.rfc-editor.org/rfc/rfc8707.html)).
+6. The agent collects its token ([OAuth 2.1](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/)).
+7. The agent calls the MCP server again, with the token.
+
+The refusal in step 1 looks like this:
 
 ```http
 401 Unauthorized
 WWW-Authenticate: Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/mcp"
 ```
+
+The answer in step 2 looks like this:
 
 ```json
 {
@@ -88,40 +107,22 @@ WWW-Authenticate: Bearer resource_metadata="https://api.example.com/.well-known/
 }
 ```
 
-| Specification | Status |
-|---|---|
-| [OAuth 2.1](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/) | IETF draft |
-| [Protected Resource Metadata](https://datatracker.ietf.org/doc/html/rfc9728) | RFC 9728 |
-| [Authorization Server Metadata](https://datatracker.ietf.org/doc/html/rfc8414) | RFC 8414 |
-| [Resource Indicators](https://www.rfc-editor.org/rfc/rfc8707.html) | RFC 8707 |
-| [Client ID Metadata Documents](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/) | IETF draft |
+### 5. Rules that always apply
 
-### 5. What the SDK checks on every call
+The SDK checks every call. If a check fails, the tool does not run.
 
 - The token is from the customer’s Zitadel and has not been altered.
 - The token has not expired.
 - The token was issued for this MCP server, so a token for another server does not work here.
-- The call does not come from a web page on an unknown address.
-- A running session stays with the person who started it.
+- If the call comes from a web page, the customer has allowed the address of that page.
+- A session is a series of calls from one agent. Only the person who started a session can continue it.
 
-If a check fails, the customer’s tool does not run.
+By default, a caller without a token can see the tools that have no role or scope rule, but cannot run them. This lets an agent see what a server offers before it asks a person to log in. This is a deliberate exception to the MCP specification, which says that an agent sends its token with [every request](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#access-token-usage). A customer who must follow it exactly can turn the list off.
 
-### 6. What a caller without a token can see
+### 6. Not in the first version
 
-By default such a caller can see the list of tools that have no restriction, but cannot run any of them. This helps an agent see what a server offers before it asks a person to log in. A customer can turn it off.
-
-This is a deliberate exception to the MCP specification, which says that a client sends authorization with [every request](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#access-token-usage). A customer who needs strict conformance turns it off.
-
-### 7. Not in the first version
-
-- **Unattended programs**, such as a nightly job, where no person logs in. The program logs in as itself with the [client credentials grant](https://www.rfc-editor.org/rfc/rfc6749#section-4.4). MCP describes it in the [OAuth Client Credentials extension](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials). The Zitadel server does not support it yet.
-- **Login through a company’s own login system**, where an administrator approves access once for all employees. MCP calls this [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization). The agent gets an [ID-JAG](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/) (a signed statement from the company’s login system) through [token exchange](https://www.rfc-editor.org/rfc/rfc8693), and trades it at Zitadel for an access token. The Zitadel server accepts an ID-JAG only for its own API, not for a customer’s.
-
-What a logged-in caller is allowed to do is a separate decision, in ADR 105 (token-based authorization) and ADR 106 (policy-based authorization).
-
-Which way an agent registers itself is decided by the Zitadel server (ADR 082, the OAuth and OpenID Connect server). The SDKs work with each way.
-
-Zitadel chose the standard because the MCP specification describes it and it is built on OAuth, which agents already use. A customer’s server therefore works with agents that neither they nor Zitadel have seen before.
+- **Unattended programs**, such as a nightly job, where no person logs in. Such a program logs in with its own credentials. OAuth calls this the [client credentials grant](https://www.rfc-editor.org/rfc/rfc6749#section-4.4), and MCP describes it in the [OAuth Client Credentials extension](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials). The Zitadel server does not support it yet.
+- **Login through a company’s own login system**, where an administrator approves access once for all employees. MCP calls this [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization). The company’s login system gives the agent a signed statement, called an [ID-JAG](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/), through [token exchange](https://www.rfc-editor.org/rfc/rfc8693). The agent trades it at Zitadel for an access token. Today the Zitadel server accepts an ID-JAG only for its own API.
 
 ## Consequences
 
@@ -131,13 +132,17 @@ A customer secures an MCP server with a few lines of code and does not need to b
 
 ### Negative
 
-Zitadel must keep several SDKs in step with a specification that still changes. In the first version, every caller needs a person to log in, so unattended programs cannot connect. The login does not work for a customer’s project yet, because the server accepts only its own API as the target of a token.
+Login to a customer’s MCP server does not work until the Zitadel server issues tokens for a customer’s own API. Zitadel must keep several SDKs in step with a specification that still changes. In the first version, every caller needs a person to log in, so unattended programs cannot connect.
+
+### Neutral
+
+The Zitadel server decides how agents can register (ADR 082, the OAuth and OpenID Connect server). The SDKs work with every way it offers.
 
 ## Alternatives considered
 
 ### API keys
 
-An API key does not say which person is calling.
+An API key is a fixed secret that a program sends with each call. It does not say which person is calling.
 
 ### A login method specific to Zitadel
 
