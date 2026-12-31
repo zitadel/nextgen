@@ -204,7 +204,8 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
       .flatMap(([key, bound]) => {
         if (bound === undefined || bound <= 0) return [];
         const template = pluralTemplate(locale, key, bound, language);
-        return template === undefined ? [] : [interpolate(template, [String(bound)])];
+        // An app hides a hint by setting its text to "", so that adds no part.
+        return template ? [interpolate(template, [String(bound)])] : [];
       })
       .join(" ");
   });

@@ -927,6 +927,18 @@ describe("LiquidJS engine", () => {
   });
 
   it.each([
+    ["both hints", { "hint.field_min_length": "", "hint.field_max_length": "" }, ""],
+    ["the minimum hint", { "hint.field_min_length": "" }, "At most 64 characters."],
+    ["the maximum hint", { "hint.field_max_length": "" }, "At least 15 characters."],
+  ])("fieldRuleHint leaves no gap when the locale hides %s", async (_name, hidden, expected) => {
+    const engine = await createLiquidEngine({ locale: { ...fullLocale, ...hidden } });
+    const result = engine.parseAndRenderSync('{{ "" | fieldRuleHint: f }}', {
+      f: { type: "password", validation: { min_length: 15, max_length: 64 } },
+    });
+    expect(result).toBe(expected);
+  });
+
+  it.each([
     ["a password with a zero minimum", { type: "password", validation: { min_length: 0 } }],
     [
       "a field that is not a password",
