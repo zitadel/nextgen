@@ -63,7 +63,11 @@ export interface ListSource {
     as: ZitadelMcpAuthInfo | undefined,
     context: Context | undefined,
   ): Promise<Message>;
-  mayCall(meta: unknown, principal: ZitadelPrincipal | undefined, list: keyof Rules): boolean;
+  mayCall(
+    meta: unknown,
+    principal: ZitadelPrincipal | undefined,
+    list: keyof Rules,
+  ): Promise<boolean>;
 }
 
 /**
@@ -222,15 +226,7 @@ export class ListFilter {
             rules === undefined
               ? [_meta]
               : rules[list].filter((entry) => entry.match(String(name))).map((entry) => entry.meta);
-          if (
-            this.#isForEveryone(metas) ||
-            (metas.length > 0 &&
-              metas.every(
-                (meta) =>
-                  this.#endpoint.mayCall(meta, principal, list) ||
-                  this.#isUnguarded(meta, principal),
-              ))
-          ) {
+          if (this.#isForEveryone(metas) || (await this.#mayUse(metas, principal, list))) {
             kept.push(item);
           }
         }
@@ -261,6 +257,31 @@ export class ListFilter {
       cursor = result.nextCursor;
     }
     return items;
+  }
+
+  /**
+   * Whether the caller may use an entry: every rule that matches it lets the caller
+   * call it, or the caller is one that the rule leaves unguarded.
+   */
+  async #mayUse(
+    metas: readonly unknown[],
+    principal: ZitadelPrincipal | undefined,
+    list: keyof Rules,
+  ): Promise<boolean> {
+    if (metas.length === 0) {
+      return false;
+    }
+    for (const meta of metas) {
+      if (
+        !(
+          (await this.#endpoint.mayCall(meta, principal, list)) ||
+          this.#isUnguarded(meta, principal)
+        )
+      ) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**

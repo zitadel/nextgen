@@ -3,6 +3,8 @@ package com.zitadel.auth.policy;
 import static com.zitadel.auth.policy.McpFixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
@@ -376,6 +378,36 @@ class FilterTest {
 
     private static Integer asNumber(Object value) {
         return value instanceof Number number ? number.intValue() : null;
+    }
+
+    @Nested
+    class ACustomDeciderHidesWhatItDenies {
+        private static List<String> listed(McpFixture mcp, ZitadelMcpEndpoint endpoint) {
+            return names(endpoint.handle(mcp.asAda("tools/list", Map.of())), "name");
+        }
+
+        @Test
+        void hidesARoleTheDeciderDenies() {
+            var mcp = new McpFixture(new Denying("role", "admin"));
+            var server = new Server().tool("plain", null).tool("admin", ZitadelPolicy.ofRoles("admin"));
+            assertEquals(List.of("plain"), listed(mcp, mcp.endpoint(server, options())));
+        }
+
+        @Test
+        void hidesAScopeTheDeciderDenies() {
+            var mcp = new McpFixture(new Denying("scope", "todos:delete"));
+            var server = new Server().tool("plain", null).tool("scoped", ZitadelPolicy.ofScopes("todos:delete"));
+            assertEquals(List.of("plain"), listed(mcp, mcp.endpoint(server, options())));
+        }
+
+        @Test
+        void aTemporaryErrorOfTheDeciderFailsTheWholeList() {
+            var mcp = new McpFixture(new Failing("role", new ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE)));
+            var server = new Server().tool("plain", null).tool("admin", ZitadelPolicy.ofRoles("admin"));
+            var response = mcp.endpoint(server, options()).handle(mcp.asAda("tools/list", Map.of()));
+            assertTrue(response.text().contains("-32603"), response.text());
+            assertFalse(response.text().contains("\"plain\""), response.text());
+        }
     }
 
     @Nested

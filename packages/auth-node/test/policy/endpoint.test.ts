@@ -31,6 +31,12 @@ import {
   type ZitadelMcpEndpointOptions,
 } from "../../src/policy/endpoint.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
+import type {
+  ZitadelAnswer,
+  ZitadelDecider,
+  ZitadelQuestion,
+  ZitadelSubject,
+} from "../../src/permission/permission.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
 
 const url = "https://mcp.example.com/mcp";
@@ -67,9 +73,13 @@ function server(): McpServer {
   );
   return made;
 }
-async function setup(options: Partial<ZitadelMcpEndpointOptions> = {}) {
+async function setup(options: Partial<ZitadelMcpEndpointOptions> = {}, decider?: ZitadelDecider) {
   const issuer = await ZitadelFakeIssuer.create();
-  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+  const auth = new ZitadelAuth(issuer.config(), {
+    fetch: issuer.fetch,
+    clock: issuer.clock,
+    ...(decider === undefined ? {} : { decider }),
+  });
   const gate = new ZitadelMcpEndpoint(auth, createMcpHandler(server), {
     resourceUrl: ZitadelResourceUrl.from(url),
     audiences: [ZitadelAudience.from(issuer.clientId)],
@@ -150,9 +160,14 @@ const bypass = (() => {
   async function hard(
     options: Partial<ZitadelMcpEndpointOptions> = {},
     handler: ConstructorParameters<typeof ZitadelMcpEndpoint>[1] = createMcpHandler(made),
+    decider?: ZitadelDecider,
   ) {
     const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const auth = new ZitadelAuth(issuer.config(), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+      ...(decider === undefined ? {} : { decider }),
+    });
     const gate = new ZitadelMcpEndpoint(auth, handler, {
       resourceUrl: ZitadelResourceUrl.from(url),
       audiences: [ZitadelAudience.from(issuer.clientId)],
@@ -2542,6 +2557,18 @@ describe("ASessionBelongsToOneCaller", () => {
     expect((await request("ping", {}, undefined, session)).status).toBe(404);
   });
 
+  it("answers a temporary failure of the decider during a claim, not with an anonymous session", async () => {
+    const failing = new FailsOnce();
+    const { hard, sessionful, session } = bypass;
+    const { request } = await hard(
+      { scopes: [ZitadelScope.from("todos:read")] },
+      sessionful,
+      failing,
+    );
+    await request("initialize");
+    expect((await request("ping", {}, { sub: "alice" }, session)).status).toBe(503);
+  });
+
   it("keeps a session without a token for callers without one", async () => {
     const { hard, sessionful, session } = bypass;
     const { request } = await hard({}, sessionful);
@@ -3219,5 +3246,147 @@ describe("ADPoPRuleNeedsAChecker", () => {
   it("answers 500 for a rule that no checker can serve", async () => {
     const app = await dpopGate(false);
     expect((await app.call("Bearer", app.bearer, "proof")).status).toBe(500);
+  });
+});
+
+/**
+ * A custom decider that answers each kind it names with one outcome, or fails.
+ */
+class Decides implements ZitadelDecider {
+  readonly answers: readonly ZitadelSubject["kind"][];
+  readonly #outcome: boolean | Error;
+
+  constructor(answers: readonly ZitadelSubject["kind"][], outcome: boolean | Error) {
+    this.answers = answers;
+    this.#outcome = outcome;
+  }
+
+  async decide(questions: readonly ZitadelQuestion[]): Promise<readonly ZitadelAnswer[]> {
+    if (this.#outcome instanceof Error) {
+      throw this.#outcome;
+    }
+    return questions.map(() => ({ allowed: this.#outcome === true }));
+  }
+}
+
+class FailsOnce implements ZitadelDecider {
+  readonly answers: readonly ZitadelSubject["kind"][] = ["scope"];
+  #calls = 0;
+
+  async decide(questions: readonly ZitadelQuestion[]): Promise<readonly ZitadelAnswer[]> {
+    this.#calls += 1;
+    if (this.#calls === 1) {
+      throw new ZitadelAuthError("server_unavailable", {});
+    }
+    return questions.map(() => ({ allowed: true }));
+  }
+}
+
+const holder = { ...roles, "urn:zitadel:iam:user:resourceowner:id": "t" };
+const scoped = { scope: "todos:delete" };
+
+describe("ACustomDeciderAnswersRolesAndScopesOfTheGate", () => {
+  it.each([
+    ["refuses", false, 403],
+    ["allows", true, 200],
+  ])("%s a tool with a role when the custom decider says so", async (_name, outcome, status) => {
+    const { call } = await setup({}, new Decides(["role"], outcome));
+    expect((await call("admin", holder)).status).toBe(status);
+  });
+
+  it.each([
+    ["refuses", false, 403],
+    ["allows", true, 200],
+  ])(
+    "%s a resource with a role when the custom decider says so",
+    async (_name, outcome, status) => {
+      const { send, message } = await setup({}, new Decides(["role"], outcome));
+      const response = await send(message("resources/read", { uri: "todo://archive" }), holder);
+      expect(response.status).toBe(status);
+    },
+  );
+
+  it.each([
+    ["refuses", false, 403],
+    ["allows", true, 200],
+  ])("%s a prompt with a role when the custom decider says so", async (_name, outcome, status) => {
+    const { hard } = bypass;
+    const { request } = await hard({}, undefined, new Decides(["role"], outcome));
+    expect((await request("prompts/get", { name: "ask" }, holder)).status).toBe(status);
+  });
+
+  it.each([
+    ["refuses", false, 403],
+    ["allows", true, 200],
+  ])("%s a tool with a scope when the custom decider says so", async (_name, outcome, status) => {
+    const { call } = await setup({}, new Decides(["scope"], outcome));
+    expect((await call("scoped", scoped)).status).toBe(status);
+  });
+
+  it("names the insufficient scope when the custom decider refuses a scope", async () => {
+    const { call } = await setup({}, new Decides(["scope"], false));
+    const response = await call("scoped", scoped);
+    expect(response.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
+  });
+
+  it("hides a tool with a role that the custom decider refuses from the list", async () => {
+    const { send, message } = await setup({}, new Decides(["role"], false));
+    const body = await (await send(message("tools/list"), holder)).text();
+    expect(body).toContain('"name":"plain"');
+    expect(body).not.toContain('"name":"admin"');
+  });
+
+  it("lists a tool with a role that the custom decider allows", async () => {
+    const { send, message } = await setup({}, new Decides(["role"], true));
+    const body = await (await send(message("tools/list"), holder)).text();
+    expect(body).toContain('"name":"admin"');
+  });
+
+  it("hides a tool with a scope that the custom decider refuses, when the token holds it", async () => {
+    const { send, message } = await setup({}, new Decides(["scope"], false));
+    const body = await (await send(message("tools/list"), scoped)).text();
+    expect(body).not.toContain('"name":"scoped"');
+  });
+
+  it("hides a tool with a scope that the token lacks when the custom decider refuses it", async () => {
+    const { send, message } = await setup({}, new Decides(["scope"], false));
+    const body = await (await send(message("tools/list"), {})).text();
+    expect(body).not.toContain('"name":"scoped"');
+  });
+
+  it("lists a tool with a scope that the token lacks when the custom decider allows it", async () => {
+    const { send, message } = await setup({}, new Decides(["scope"], true));
+    const body = await (await send(message("tools/list"), {})).text();
+    expect(body).toContain('"name":"scoped"');
+  });
+
+  it("keeps the built-in scope check when the custom decider answers only roles", async () => {
+    const { call } = await setup({}, new Decides(["role"], false));
+    expect((await call("scoped", {})).status).toBe(403);
+    expect((await call("scoped", scoped)).status).toBe(200);
+  });
+
+  it("keeps the built-in role check when the custom decider answers only scopes", async () => {
+    const { call } = await setup({}, new Decides(["scope"], false));
+    expect((await call("admin", {})).status).toBe(403);
+    expect((await call("admin", holder)).status).toBe(200);
+  });
+
+  it("answers a temporary failure of the custom decider with 503 and a retry", async () => {
+    const failure = new ZitadelAuthError("server_unavailable", {});
+    const { call } = await setup({}, new Decides(["role"], failure));
+    const response = await call("admin", holder);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("5");
+  });
+
+  it("denies when the custom decider fails in a way that is not temporary", async () => {
+    const { call } = await setup({}, new Decides(["role"], new Error("boom")));
+    expect((await call("admin", holder)).status).toBe(403);
+  });
+
+  it("keeps a token without a team without roles, even when the custom decider allows", async () => {
+    const { call } = await setup({}, new Decides(["role"], true));
+    expect((await call("admin", roles)).status).toBe(403);
   });
 });

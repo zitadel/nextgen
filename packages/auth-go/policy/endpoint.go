@@ -32,6 +32,7 @@ import (
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/internal/observe"
+	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/telemetry"
@@ -533,7 +534,7 @@ func (g *ZitadelMCPEndpoint) endpoint(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, e := range found {
-			if e.hasRule && !e.rule.Public && !g.allow(w, principal, e.rule, target, scheme) {
+			if e.hasRule && !e.rule.Public && !g.allow(r.Context(), w, principal, e.rule, target, scheme) {
 				return
 			}
 		}
@@ -1183,13 +1184,18 @@ func serviceLogin(p dialect.ZitadelPrincipal, rule ZitadelPolicy) bool {
 
 // allow applies the policy in the order of the specification: kind, role, team,
 // scope and login.
-func (g *ZitadelMCPEndpoint) allow(w http.ResponseWriter, p dialect.ZitadelPrincipal, rule ZitadelPolicy, m message, scheme string) bool {
+func (g *ZitadelMCPEndpoint) allow(ctx context.Context, w http.ResponseWriter, p dialect.ZitadelPrincipal, rule ZitadelPolicy, m message, scheme string) bool {
 	forbidden := func() bool {
 		refused(w, failure.CodePermissionMissing)
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return false
 	}
-	if !permitted(p, rule) {
+	decider := bridge.Internals(g.auth).Decider
+	allowed, err := permitted(ctx, decider, p, rule)
+	if temporary(err) {
+		return unavailableAnswer(w, err)
+	}
+	if err != nil || !allowed {
 		return forbidden()
 	}
 	if rule.Team.Argument != "" {
@@ -1198,7 +1204,11 @@ func (g *ZitadelMCPEndpoint) allow(w http.ResponseWriter, p dialect.ZitadelPrinc
 		}
 	}
 	for _, scope := range rule.Scopes {
-		if !p.HasScope(identifier.ZitadelScope(scope)) {
+		allowed, err := answer(ctx, decider, p, permission.Scope(scope))
+		if temporary(err) {
+			return unavailableAnswer(w, err)
+		}
+		if err != nil || !allowed {
 			g.challenge(w, http.StatusForbidden, failure.ZitadelChallenge{Error: "insufficient_scope", Scope: g.needed(rule)}, scheme, rule.Proof == ProofDPoP())
 			return false
 		}
@@ -1223,17 +1233,46 @@ func (g *ZitadelMCPEndpoint) allow(w http.ResponseWriter, p dialect.ZitadelPrinc
 }
 
 // permitted checks what a new login cannot change: the kind of caller, the
-// roles and the team. A role counts only in an active team.
-func permitted(p dialect.ZitadelPrincipal, rule ZitadelPolicy) bool {
+// roles and the team. A role counts only in an active team, and the decider of
+// the application answers each role.
+func permitted(ctx context.Context, decider permission.ZitadelDecider, p dialect.ZitadelPrincipal, rule ZitadelPolicy) (bool, error) {
 	if len(rule.Callers) > 0 && !slices.Contains(rule.Callers, p.Kind()) {
-		return false
+		return false, nil
 	}
-	if len(rule.Roles) > 0 && (p.Team() == "" || slices.ContainsFunc(rule.Roles, func(role string) bool {
-		return !p.HasRole(identifier.ZitadelRole(role), p.Team())
-	})) {
-		return false
+	for _, role := range rule.Roles {
+		if p.Team() == "" {
+			return false, nil
+		}
+		allowed, err := answer(ctx, decider, p, permission.Role(role))
+		if err != nil || !allowed {
+			return false, err
+		}
 	}
-	return p.Team() != "" || !rule.Team.Required && rule.Team.Argument == ""
+	return p.Team() != "" || !rule.Team.Required && rule.Team.Argument == "", nil
+}
+
+// answer asks the decider of the application about one subject. The built-in
+// deciders answer it for a kind that the decider does not answer.
+func answer(ctx context.Context, decider permission.ZitadelDecider, p dialect.ZitadelPrincipal, subject permission.ZitadelSubject) (bool, error) {
+	answers, err := permission.Decide(ctx, decider, []permission.ZitadelQuestion{{Principal: p, Subject: subject}})
+	if err != nil {
+		return false, err
+	}
+	return answers[0].Allowed, nil
+}
+
+// temporary reports a failure of the decider that the guards answer with 503.
+func temporary(err error) bool {
+	code := failure.CodeOf(err)
+	return code == failure.CodeServerUnavailable || code == failure.CodeStoreUnavailable
+}
+
+// unavailableAnswer answers a temporary failure of the decider with 503, as the
+// guards do, and records its code for the span.
+func unavailableAnswer(w http.ResponseWriter, err error) bool {
+	refused(w, failure.CodeOf(err))
+	http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
+	return false
 }
 
 var errUnknownEntry = errors.New("no such entry")

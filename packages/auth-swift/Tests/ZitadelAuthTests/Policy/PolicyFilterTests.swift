@@ -449,6 +449,43 @@ private func pages(_ count: Int, _ seen: Box<[String?]> = Box([])) -> ClosureMcp
     }
 }
 
+private struct ListVerdict: ZitadelDecider {
+    let answers: Set<ZitadelSubject.Kind>
+    var allowed = true
+    var failure: (any Error)?
+    func decide(_ questions: [ZitadelQuestion]) async throws -> [ZitadelAnswer] {
+        if let failure { throw failure }
+        return questions.map { _ in ZitadelAnswer(allowed: allowed) }
+    }
+}
+
+@Suite private struct TheDeciderOfTheApplicationShapesTheLists {
+    private func deciding(_ decider: any ZitadelDecider) throws -> McpApp {
+        var server = FixtureServer()
+        server.tools = [
+            entry("plain"), entry("admin", ["roles": ["admin"]]), entry("scoped", ["scopes": ["todos:delete"]]),
+        ]
+        return try McpApp(server, decider: decider)
+    }
+
+    @Test func hidesAToolThatTheDeciderRefuses() async throws {
+        let app = try deciding(ListVerdict(answers: [.role, .scope], allowed: false))
+        #expect(try listed(try await app.request("tools/list", [:], adminInTeam)) == ["plain"])
+    }
+
+    @Test func listsAScopeThatTheDeciderDoesNotAnswer() async throws {
+        let app = try deciding(ListVerdict(answers: [.role], allowed: false))
+        #expect(try listed(try await app.request("tools/list", [:], inTeam)) == ["plain", "scoped"])
+    }
+
+    @Test func aTemporaryErrorOfTheDeciderFailsTheList() async throws {
+        let app = try deciding(
+            ListVerdict(answers: [.role, .scope], failure: ZitadelAuthError(.serverUnavailable)))
+        let response = try await app.request("tools/list", [:], adminInTeam)
+        #expect(response.text.contains("-32603"), "\(response.text)")
+    }
+}
+
 @Suite private struct AFilteredListIsOnePageWithoutACursor {
     @Test func returnsEveryPageOfAListAsOneWithoutACursor() async throws {
         let paged = ClosureMcpHandler { request, _ in

@@ -19,11 +19,13 @@ from zitadel_auth.guard.guard import (
     ZitadelGuardContext,
     ZitadelGuardResult,
     ZitadelProceed,
+    allows,
     refusal,
     refuse,
 )
 from zitadel_auth.identifier.identifier import ZitadelResourceUrl, ZitadelRole, ZitadelScope
 from zitadel_auth.internal.text import origin, to_json
+from zitadel_auth.permission.permission import ZitadelPermissions
 from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proof.dpop import (
     allows_bearer,
@@ -81,6 +83,10 @@ class _ResourceGuard:
         return self._resource._decide(request)
 
 
+def bind_permissions(resource: ZitadelProtectedResource, permissions: ZitadelPermissions) -> None:
+    resource._permissions = permissions
+
+
 class ZitadelProtectedResource:
     def __init__(
         self,
@@ -115,6 +121,7 @@ class ZitadelProtectedResource:
         self._callers = tuple(callers)
         self._proofs = tuple(proofs)
         self._problem_details = problem_details
+        self._permissions = ZitadelPermissions()
         self._guard = _ResourceGuard(self)
 
     def guard(self) -> ZitadelGuard:
@@ -189,8 +196,14 @@ class ZitadelProtectedResource:
 
         if principal.kind not in self._callers:
             return missing()
-        if not all(principal.has_scope(s) for s in self._scopes):
-            return missing(challenges(error="insufficient_scope", scope=scope))
-        if not all(principal.holds(r) for r in self._roles):
-            return missing()
+        try:
+            if not allows(self._permissions, principal, self._scopes):
+                return missing(challenges(error="insufficient_scope", scope=scope))
+            # A token without an active team holds no role, whatever a decider says.
+            if self._roles and (
+                principal.team is None or not allows(self._permissions, principal, self._roles)
+            ):
+                return missing()
+        except ZitadelAuthError as error:
+            return refusal(error, problem)
         return ZitadelProceed(principal, headers=headers)

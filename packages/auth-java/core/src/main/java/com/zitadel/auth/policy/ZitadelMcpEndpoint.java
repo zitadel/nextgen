@@ -19,6 +19,10 @@ import com.zitadel.auth.internal.Bytes;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.internal.Warnings;
+import com.zitadel.auth.permission.ZitadelAnswer;
+import com.zitadel.auth.permission.ZitadelDecider;
+import com.zitadel.auth.permission.ZitadelQuestion;
+import com.zitadel.auth.permission.ZitadelSubject;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.proof.ZitadelBinding;
@@ -45,6 +49,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -686,21 +691,30 @@ public final class ZitadelMcpEndpoint {
             if (!"anonymous".equals(owner)) {
                 return ZitadelHttpResponse.of(404);
             }
+            boolean claimable = true;
+            if (principal != null) {
+                ZitadelHttpResponse refused = checkCaller(principal, "", false);
+                if (refused != null && refused.status() != 403) {
+                    return refused;
+                }
+                claimable = refused == null;
+            }
+            if (!claimable) {
+                return null;
+            }
             return auth.services().locker().withLock(key, 10, 5, () -> {
                 String now = cache.get(key);
                 if (!"anonymous".equals(now) && !mine.equals(now)) {
                     return ZitadelHttpResponse.of(404);
                 }
-                if (principal == null || checkCaller(principal, "", false) == null) {
-                    cache.put(key, mine, SESSION_SECONDS);
-                    if (principal != null) {
-                        anonymous.remove(key);
-                        endStreams(key);
-                    } else {
-                        Anonymous known = anonymous.get(key);
-                        if (known != null) {
-                            known.seen = auth.services().clock().now().toEpochMilli();
-                        }
+                cache.put(key, mine, SESSION_SECONDS);
+                if (principal != null) {
+                    anonymous.remove(key);
+                    endStreams(key);
+                } else {
+                    Anonymous known = anonymous.get(key);
+                    if (known != null) {
+                        known.seen = auth.services().clock().now().toEpochMilli();
                     }
                 }
                 return null;
@@ -789,7 +803,8 @@ public final class ZitadelMcpEndpoint {
         return isCaller(access, principal) && hasRole(access, principal)
                 && !(needsTeam && principal.team() == null)
                 && !(principal.kind() == ZitadelPrincipalKind.SERVICE
-                        && checkLogin(access, principal, List.of(), "") != null);
+                        && checkLogin(access, principal, List.of(), "") != null)
+                && scopesListed(access, principal);
     }
 
     private boolean isCaller(ZitadelPolicy access, ZitadelPrincipal principal) {
@@ -797,9 +812,82 @@ public final class ZitadelMcpEndpoint {
                 && (access.callers() == null || access.callers().contains(principal.kind()));
     }
 
-    private static boolean hasRole(ZitadelPolicy access, ZitadelPrincipal principal) {
-        return access.roles() == null || access.roles().isEmpty()
-                || access.roles().stream().allMatch(r -> principal.holds(ZitadelRole.of(r), principal.team()));
+    private boolean hasRole(ZitadelPolicy access, ZitadelPrincipal principal) {
+        try {
+            return grants(principal, roleSubjects(access));
+        } catch (ZitadelAuthException e) {
+            if (e.temporary()) {
+                throw e;
+            }
+            return false;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Only a custom decider of scopes hides a tool from a list; the built-in one leaves the list as it is. */
+    private boolean scopesListed(ZitadelPolicy access, ZitadelPrincipal principal) {
+        ZitadelDecider custom = auth.options().decider();
+        if (custom == null || !custom.answers().contains("scope")) {
+            return true;
+        }
+        try {
+            return grants(principal, scopeSubjects(scopesOf(access)));
+        } catch (ZitadelAuthException e) {
+            if (e.temporary()) {
+                throw e;
+            }
+            return false;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** True if the deciders grant every subject. An empty list is granted. */
+    private boolean grants(ZitadelPrincipal principal, List<ZitadelSubject> subjects) {
+        return auth.permissions().decide(subjects.stream()
+                .map(s -> new ZitadelQuestion(principal, s, null, null)).toList())
+                .stream().allMatch(ZitadelAnswer::allowed);
+    }
+
+    /**
+     * Null if the deciders grant every subject, otherwise the refusal. A temporary decider error refuses with the
+     * status the guards give it; any other error denies.
+     */
+    private ZitadelHttpResponse grant(ZitadelPrincipal principal, List<ZitadelSubject> subjects,
+            Supplier<ZitadelHttpResponse> denied) {
+        boolean granted;
+        try {
+            granted = grants(principal, subjects);
+        } catch (ZitadelAuthException e) {
+            if (e.temporary()) {
+                return ZitadelRefuse.from(e, false).toResponse();
+            }
+            granted = false;
+        } catch (RuntimeException e) {
+            granted = false;
+        }
+        return granted ? null : denied.get();
+    }
+
+    private static List<ZitadelSubject> roleSubjects(ZitadelPolicy access) {
+        return access.roles() == null ? List.of()
+                : access.roles().stream().<ZitadelSubject>map(ZitadelRole::of).toList();
+    }
+
+    private static List<ZitadelSubject> scopeSubjects(List<String> scopes) {
+        return scopes.stream().<ZitadelSubject>map(ZitadelScope::of).toList();
+    }
+
+    private List<String> scopesOf(ZitadelPolicy access) {
+        Set<String> all = new LinkedHashSet<>();
+        if (options.scopes != null) {
+            options.scopes.forEach(s -> all.add(s.value()));
+        }
+        if (access.scopes() != null) {
+            all.addAll(access.scopes());
+        }
+        return List.copyOf(all);
     }
 
     private ZitadelPrincipal verify(String token) {
@@ -876,11 +964,9 @@ public final class ZitadelMcpEndpoint {
             return refuse(403, ZitadelErrorCode.PERMISSION_MISSING);
         }
         List<ZitadelScope> scopes = options.scopes == null ? List.of() : options.scopes;
-        if (!scopes.stream().allMatch(principal::hasScope)) {
-            return refuse(403, ZitadelErrorCode.PERMISSION_MISSING, "insufficient_scope",
-                    scopes.stream().map(ZitadelScope::value).toList(), scheme, bound);
-        }
-        return null;
+        List<String> values = scopes.stream().map(ZitadelScope::value).toList();
+        return grant(principal, scopeSubjects(values),
+                () -> refuse(403, ZitadelErrorCode.PERMISSION_MISSING, "insufficient_scope", values, scheme, bound));
     }
 
     private ZitadelHttpResponse denied(ZitadelPrincipal principal) {
@@ -1034,14 +1120,7 @@ public final class ZitadelMcpEndpoint {
             return principal == null ? null : checkCaller(principal, scheme, false);
         }
         boolean bound = access.proof() == ZitadelProof.DPOP;
-        Set<String> all = new LinkedHashSet<>();
-        if (options.scopes != null) {
-            options.scopes.forEach(s -> all.add(s.value()));
-        }
-        if (access.scopes() != null) {
-            all.addAll(access.scopes());
-        }
-        List<String> scopes = List.copyOf(all);
+        List<String> scopes = scopesOf(access);
         if (principal == null) {
             return refuse(401, ZitadelErrorCode.LOGIN_REQUIRED, null, scopes.isEmpty() ? null : scopes, scheme, bound);
         }
@@ -1049,8 +1128,13 @@ public final class ZitadelMcpEndpoint {
             return refuse(401, ZitadelErrorCode.PROOF_INVALID, "invalid_token", scopes.isEmpty() ? null : scopes,
                     scheme, true);
         }
-        if (!isCaller(access, principal) || !hasRole(access, principal)) {
+        if (!isCaller(access, principal)) {
             return refuse(403, ZitadelErrorCode.PERMISSION_MISSING);
+        }
+        ZitadelHttpResponse role = grant(principal, roleSubjects(access),
+                () -> refuse(403, ZitadelErrorCode.PERMISSION_MISSING));
+        if (role != null) {
+            return role;
         }
         ZitadelTeamRule team = access.team();
         if (team != null && team.argument() != null && list.equals("resources")) {
@@ -1061,8 +1145,10 @@ public final class ZitadelMcpEndpoint {
                         || !principal.team().value().equals(arguments.get(team.argument())))))) {
             return refuse(403, ZitadelErrorCode.PERMISSION_MISSING);
         }
-        if (!scopes.stream().allMatch(s -> principal.hasScope(ZitadelScope.of(s)))) {
-            return refuse(403, ZitadelErrorCode.PERMISSION_MISSING, "insufficient_scope", scopes, scheme, bound);
+        ZitadelHttpResponse scope = grant(principal, scopeSubjects(scopes),
+                () -> refuse(403, ZitadelErrorCode.PERMISSION_MISSING, "insufficient_scope", scopes, scheme, bound));
+        if (scope != null) {
+            return scope;
         }
         return checkLogin(access, principal, scopes, scheme);
     }

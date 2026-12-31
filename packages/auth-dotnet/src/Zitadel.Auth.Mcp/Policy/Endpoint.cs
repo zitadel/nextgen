@@ -329,7 +329,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         }
         else
         {
-            var refused = principal is null ? null : CheckCaller(principal, scheme);
+            var refused = principal is null ? null : await CheckCallerAsync(principal, cancellationToken, scheme).ConfigureAwait(false);
             if (refused is not null) return refused;
             var stranger = session is null ? null : await CheckSessionAsync(session, principal, cancellationToken).ConfigureAwait(false);
             if (stranger is not null) return stranger;
@@ -392,23 +392,28 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
                 return await BindSessionAsync(session, principal, cancellationToken).ConfigureAwait(false);
             }
             if (owner != "anonymous") return Unknown();
+            var claimable = true;
+            if (principal is not null)
+            {
+                var refused = await CheckCallerAsync(principal, cancellationToken).ConfigureAwait(false);
+                if (refused is not null && refused.StatusCode != HttpStatusCode.Forbidden) return refused;
+                claimable = refused is null;
+            }
+            if (!claimable) return null;
             return await locker.WithLockAsync<HttpResponseMessage?>(key, async lease =>
             {
                 var now = await cache.GetAsync(key, lease).ConfigureAwait(false);
                 if (now != "anonymous" && now != mine) return Unknown();
-                if (principal is null || CheckCaller(principal) is null)
+                await cache.PutAsync(key, mine, TimeSpan.FromSeconds(SessionSeconds), lease).ConfigureAwait(false);
+                if (principal is not null)
                 {
-                    await cache.PutAsync(key, mine, TimeSpan.FromSeconds(SessionSeconds), lease).ConfigureAwait(false);
-                    if (principal is not null)
-                    {
-                        _anonymous.TryRemove(key, out _);
-                        EndStreams(key);
-                    }
-                    else if (_anonymous.TryGetValue(key, out var known))
-                    {
-                        known.At = _auth.Services.Clock.Now();
-                        known.Order = Interlocked.Increment(ref _uses);
-                    }
+                    _anonymous.TryRemove(key, out _);
+                    EndStreams(key);
+                }
+                else if (_anonymous.TryGetValue(key, out var known))
+                {
+                    known.At = _auth.Services.Clock.Now();
+                    known.Order = Interlocked.Increment(ref _uses);
                 }
                 return null;
             }, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
@@ -544,12 +549,58 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         return Response(ZitadelRefuse.Of(status, code, challenge, problemDetails: status == 500));
     }
 
-    private HttpResponseMessage? CheckCaller(ZitadelPrincipal principal, string scheme = "", bool bound = false)
+    private async Task<HttpResponseMessage?> CheckCallerAsync(ZitadelPrincipal principal, CancellationToken cancellationToken, string scheme = "", bool bound = false)
     {
         if (!_callers.Contains(principal.Kind)) return Refuse(403, ZitadelErrorCode.PermissionMissing);
         var scopes = _options.Scopes ?? [];
-        return scopes.All(principal.HasScope) ? null
-            : Refuse(403, ZitadelErrorCode.PermissionMissing, new() { Error = "insufficient_scope", Scope = [.. scopes.Select(s => s.Value)] }, scheme, bound);
+        return await GrantAsync(principal, scopes.Select(s => (ZitadelSubject)s), cancellationToken,
+            () => Refuse(403, ZitadelErrorCode.PermissionMissing, new() { Error = "insufficient_scope", Scope = [.. scopes.Select(s => s.Value)] }, scheme, bound))
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Asks the deciders of the guards about each subject. A temporary error answers as the guards do, and any other error denies.</summary>
+    private async Task<HttpResponseMessage?> GrantAsync(ZitadelPrincipal principal, IEnumerable<ZitadelSubject> subjects, CancellationToken cancellationToken,
+        Func<HttpResponseMessage> denied)
+    {
+        try
+        {
+            foreach (var subject in subjects)
+            {
+                if (!(await _auth.DecideAsync(principal, subject, cancellationToken: cancellationToken).ConfigureAwait(false)).Allowed) return denied();
+            }
+            return null;
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            return error is ZitadelAuthException { Temporary: true } temporary ? Response(ZitadelRefuse.Refusal(temporary)) : denied();
+        }
+    }
+
+    private IReadOnlyList<string> ScopesOf(ZitadelPolicy access) =>
+        (_options.Scopes ?? []).Select(s => s.Value).Concat(access.Scopes ?? []).Distinct().ToList();
+
+    /// <summary>Whether the decider of the roles and, when a custom decider answers scopes, the scopes of a tool allow it to be listed. A temporary error fails the list, any other error hides the tool.</summary>
+    private async Task<bool> ListedAsync(ZitadelPolicy access, ZitadelPrincipal principal, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var subjects = new List<ZitadelSubject>();
+            if (access.Roles is { Count: > 0 } roles) subjects.AddRange(roles.Select(r => (ZitadelSubject)ZitadelRole.From(r)));
+            if (_auth.Options.Decider?.Answers.Contains("scope") == true) subjects.AddRange(ScopesOf(access).Select(s => (ZitadelSubject)ZitadelScope.From(s)));
+            foreach (var subject in subjects)
+            {
+                if (!(await _auth.DecideAsync(principal, subject, cancellationToken: cancellationToken).ConfigureAwait(false)).Allowed) return false;
+            }
+            return true;
+        }
+        catch (ZitadelAuthException error) when (error.Temporary)
+        {
+            throw;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
     }
 
     private async Task<HttpResponseMessage?> CheckProofsAsync(HttpRequestMessage request, byte[]? body, string scheme,
@@ -591,7 +642,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
                 return principal is null ? Refuse(401, ZitadelErrorCode.LoginRequired) : Refuse(403, ZitadelErrorCode.PermissionMissing);
             var anonymous = method is not null && _options.AnonymousListing
                 && (Protocol.Open.Contains(method) || method.StartsWith("notifications/", StringComparison.Ordinal));
-            if (principal is not null) return CheckCaller(principal, scheme);
+            if (principal is not null) return await CheckCallerAsync(principal, cancellationToken, scheme).ConfigureAwait(false);
             return anonymous ? null : Refuse(401, ZitadelErrorCode.LoginRequired);
         }
         var entries = new List<ZitadelPolicy>();
@@ -647,7 +698,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         var arguments = Json.Object(parameters["arguments"]);
         foreach (var access in entries)
         {
-            var refused = Apply(access, principal, arguments, target.List, scheme);
+            var refused = await ApplyAsync(access, principal, arguments, target.List, scheme, cancellationToken).ConfigureAwait(false);
             if (refused is not null) return refused;
         }
         return method is "tools/call" or "prompts/get" && Misspelled(parameters["arguments"], names) ? Status(400) : null;
@@ -663,26 +714,28 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     private bool IsCaller(ZitadelPolicy access, ZitadelPrincipal principal) =>
         _callers.Contains(principal.Kind) && (access.Callers ?? _callers).Contains(principal.Kind);
 
-    private static bool HasRole(ZitadelPolicy access, ZitadelPrincipal principal) =>
-        access.Roles is not { Count: > 0 } roles || roles.All(r => principal.Holds(ZitadelRole.From(r)));
-
-    private HttpResponseMessage? Apply(ZitadelPolicy access, ZitadelPrincipal? principal, JsonObject arguments, string list, string scheme)
+    private async Task<HttpResponseMessage?> ApplyAsync(ZitadelPolicy access, ZitadelPrincipal? principal, JsonObject arguments, string list, string scheme,
+        CancellationToken cancellationToken)
     {
-        if (access.Public) return principal is null ? null : CheckCaller(principal, scheme);
+        if (access.Public) return principal is null ? null : await CheckCallerAsync(principal, cancellationToken, scheme).ConfigureAwait(false);
         var bound = access.Proof == ZitadelProof.DPoP;
-        var scopes = (_options.Scopes ?? []).Select(s => s.Value).Concat(access.Scopes ?? []).Distinct().ToList();
+        var scopes = ScopesOf(access);
         if (principal is null)
-            return Refuse(401, ZitadelErrorCode.LoginRequired, scopes.Count == 0 ? null : new() { Scope = scopes }, scheme, bound);
+            return Refuse(401, ZitadelErrorCode.LoginRequired, scopes.Count == 0 ? null : new() { Scope = [.. scopes] }, scheme, bound);
         if (bound && scheme != "DPoP")
-            return Refuse(401, ZitadelErrorCode.ProofInvalid, new() { Error = "invalid_token", Scope = scopes.Count > 0 ? scopes : null }, scheme, true);
-        if (!IsCaller(access, principal) || !HasRole(access, principal)) return Refuse(403, ZitadelErrorCode.PermissionMissing);
+            return Refuse(401, ZitadelErrorCode.ProofInvalid, new() { Error = "invalid_token", Scope = scopes.Count > 0 ? [.. scopes] : null }, scheme, true);
+        if (!IsCaller(access, principal)) return Refuse(403, ZitadelErrorCode.PermissionMissing);
+        var roles = (access.Roles ?? []).Select(r => (ZitadelSubject)ZitadelRole.From(r));
+        var refusedRole = await GrantAsync(principal, roles, cancellationToken, () => Refuse(403, ZitadelErrorCode.PermissionMissing)).ConfigureAwait(false);
+        if (refusedRole is not null) return refusedRole;
         var team = access.Team;
         if (team?.Argument is not null && list == "resources") return Refuse(500, ZitadelErrorCode.ConfigInvalid);
         if ((team?.Required == true && principal.Team is null)
             || (team?.Argument is { } argument && (principal.Team is not { } own || Json.Text(arguments[argument]) != own.Value)))
             return Refuse(403, ZitadelErrorCode.PermissionMissing);
-        if (!scopes.All(s => principal.HasScope(ZitadelScope.From(s))))
-            return Refuse(403, ZitadelErrorCode.PermissionMissing, new() { Error = "insufficient_scope", Scope = scopes }, scheme, bound);
+        var refusedScope = await GrantAsync(principal, scopes.Select(s => (ZitadelSubject)ZitadelScope.From(s)), cancellationToken,
+            () => Refuse(403, ZitadelErrorCode.PermissionMissing, new() { Error = "insufficient_scope", Scope = [.. scopes] }, scheme, bound)).ConfigureAwait(false);
+        if (refusedScope is not null) return refusedScope;
         return CheckLogin(access, principal, scopes, scheme);
     }
 
@@ -841,7 +894,7 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     Task<JsonObject> IListSource.CallAsync(string method, JsonObject parameters, Asked asked, CancellationToken cancellationToken) =>
         RpcAsync(method, parameters, asked.Token, asked.Context, cancellationToken);
 
-    bool IListSource.MayCall(JsonObject? meta, ZitadelPrincipal? principal, string list)
+    async Task<bool> IListSource.MayCallAsync(JsonObject? meta, ZitadelPrincipal? principal, string list, CancellationToken cancellationToken)
     {
         ZitadelPolicy access;
         try { access = meta?.ContainsKey(ZitadelPolicy.AccessKey) == true ? ZitadelPolicy.Parse(meta[ZitadelPolicy.AccessKey]) : new(); }
@@ -849,7 +902,8 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         if (access.Public) return true;
         if (principal is null || (access.Team?.Argument is not null && list == "resources")) return false;
         var needsTeam = access.Team?.Required == true || access.Team?.Argument is not null;
-        return IsCaller(access, principal) && HasRole(access, principal) && !(needsTeam && principal.Team is null)
+        return IsCaller(access, principal) && !(needsTeam && principal.Team is null)
+            && await ListedAsync(access, principal, cancellationToken).ConfigureAwait(false)
             && !(principal.Kind == ZitadelPrincipalKind.Service && CheckLogin(access, principal, []) is not null);
     }
 

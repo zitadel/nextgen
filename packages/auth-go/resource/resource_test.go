@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
@@ -22,6 +23,7 @@ import (
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
+	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/resource"
@@ -742,5 +744,61 @@ func TestNamesAMissingScope(t *testing.T) {
 		ServeHTTP(w, request(t, client.sender, "DPoP", client.token, api+"/orders"))
 	if w.Code != http.StatusForbidden || !strings.Contains(strings.Join(w.Header().Values("WWW-Authenticate"), "\n"), `DPoP error="insufficient_scope", scope="x"`) {
 		t.Error(w.Code, w.Header())
+	}
+}
+
+type kindDecider struct {
+	allowed bool
+	err     error
+}
+
+func (kindDecider) Answers() []string { return []string{"role", "scope"} }
+
+func (d kindDecider) Decide(_ context.Context, questions []permission.ZitadelQuestion) ([]permission.ZitadelAnswer, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	answers := make([]permission.ZitadelAnswer, len(questions))
+	for i := range answers {
+		answers[i].Allowed = d.allowed
+	}
+	return answers, nil
+}
+
+func TestTheDeciderOfTheApplicationAnswersTheRolesAndScopesOfTheAPI(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	withTeam := "Bearer " + issuer.Token(testkit.NewFakeUser("ada", testkit.WithTeam("acme"), testkit.WithRole("reader"), testkit.WithScope("orders:read")), api)
+	noTeam := "Bearer " + issuer.Token(testkit.NewFakeUser("bob", testkit.WithRole("reader"), testkit.WithScope("orders:read")), api)
+	roles := []resource.ZitadelResourceOption{resource.WithRoles("reader")}
+	scopes := []resource.ZitadelResourceOption{resource.WithScopes("orders:read")}
+	for name, c := range map[string]struct {
+		decider kindDecider
+		header  string
+		opts    []resource.ZitadelResourceOption
+		status  int
+	}{
+		"role refused":         {kindDecider{}, withTeam, roles, http.StatusForbidden},
+		"scope refused":        {kindDecider{}, withTeam, scopes, http.StatusForbidden},
+		"role allowed no team": {kindDecider{allowed: true}, noTeam, roles, http.StatusForbidden},
+		"role allowed":         {kindDecider{allowed: true}, withTeam, roles, http.StatusOK},
+		"role failing":         {kindDecider{err: errors.New("broken")}, withTeam, roles, http.StatusForbidden},
+		"scope unavailable":    {kindDecider{err: failure.New(failure.CodeServerUnavailable)}, withTeam, scopes, http.StatusServiceUnavailable},
+	} {
+		a, err := auth.New(issuer.Config(), auth.WithDecider(c.decider))
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		protected, err := a.Resource(api, c.opts...)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		r := httptest.NewRequest(http.MethodGet, api+"/orders", nil)
+		r.Header.Set("Authorization", c.header)
+		w := httptest.NewRecorder()
+		guard.Middleware(protected.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+		if w.Code != c.status {
+			t.Error(name, w.Code, w.Header())
+		}
 	}
 }

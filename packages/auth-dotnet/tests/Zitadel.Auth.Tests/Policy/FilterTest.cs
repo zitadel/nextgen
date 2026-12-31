@@ -417,6 +417,44 @@ public class FilterTest
         }
     }
 
+    public class ACustomDeciderHidesWhatItDenies
+    {
+        private sealed class Failing(string kind) : IZitadelDecider
+        {
+            public IReadOnlyList<string> Answers => [kind];
+
+            public Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default) =>
+                throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable);
+        }
+
+        private sealed class Ruling(string kind) : IZitadelDecider
+        {
+            public IReadOnlyList<string> Answers => [kind];
+
+            public Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default) =>
+                Task.FromResult<IReadOnlyList<ZitadelAnswer>>([.. questions.Select(_ => new ZitadelAnswer(false, "denied"))]);
+        }
+
+        private static McpGate Gated(string kind) => new(Hard().HandleAsync, auth: o => o with { Decider = new Ruling(kind) });
+
+        [Fact]
+        public async Task HidesARoleTheDeciderDenies() =>
+            Assert.DoesNotContain("admin", (await Gated("role").RequestAsync("tools/list", claims: Claims("boss"))).Names());
+
+        [Fact]
+        public async Task HidesAScopeTheDeciderDenies() =>
+            Assert.DoesNotContain("scoped", (await Gated("scope").RequestAsync("tools/list", claims: Claims("boss"))).Names());
+
+        [Fact]
+        public async Task ATemporaryErrorOfTheDeciderFailsTheWholeList()
+        {
+            var text = (await new McpGate(Hard().HandleAsync, auth: o => o with { Decider = new Failing("role") })
+                .RequestAsync("tools/list", claims: Claims("boss"))).Text;
+            Assert.Contains("-32603", text);
+            Assert.DoesNotContain("plain", text);
+        }
+    }
+
     public class AFilteredListIsOnePageWithoutACursor
     {
         [Fact]

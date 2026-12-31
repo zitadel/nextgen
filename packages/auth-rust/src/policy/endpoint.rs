@@ -29,6 +29,7 @@ use crate::failure::{
 };
 use crate::guard::{ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult};
 use crate::identifier::{ZitadelAudience, ZitadelResourceUrl, ZitadelRole, ZitadelScope};
+use crate::permission::{ZitadelDecider, ZitadelQuestion, ZitadelSubject};
 use crate::port::{BoxError, ZitadelBody};
 use crate::proof::ZitadelProofChecker;
 use crate::proof::dpop::{self, Scheme};
@@ -660,6 +661,28 @@ struct Checked {
     /// The headers of the proof, such as a new `DPoP-Nonce`.
     headers: http::HeaderMap,
 }
+
+/// What the decider of the application answered about the roles and scopes that the entries of a
+/// list name. A role or a scope that is not here was not asked.
+#[derive(Clone, Default)]
+pub(super) struct ListAnswers(Vec<(ZitadelSubject, bool)>);
+
+impl ListAnswers {
+    fn get(&self, subject: &ZitadelSubject) -> Option<bool> {
+        self.0
+            .iter()
+            .find(|(asked, _)| asked == subject)
+            .map(|(_, allowed)| *allowed)
+    }
+}
+
+/// The lists of an answer, with the key that names an entry and the method that calls it.
+const LIST_KEYS: [(&str, &str, &str); 4] = [
+    ("tools", "name", "tools/call"),
+    ("prompts", "name", "prompts/get"),
+    ("resources", "uri", "resources/read"),
+    ("resourceTemplates", "uriTemplate", "resources/read"),
+];
 
 struct Inner {
     auth: ZitadelAuth,
@@ -1460,17 +1483,13 @@ impl ZitadelMcpEndpoint {
         principal: Option<&ZitadelPrincipal>,
         message: &mut Value,
         server: &Backend,
+        answers: &ListAnswers,
     ) -> bool {
         let Some(result) = message.get_mut("result").and_then(Value::as_object_mut) else {
             return false;
         };
         let (mut changed, mut listed) = (false, false);
-        for (list, key, method) in [
-            ("tools", "name", "tools/call"),
-            ("prompts", "name", "prompts/get"),
-            ("resources", "uri", "resources/read"),
-            ("resourceTemplates", "uriTemplate", "resources/read"),
-        ] {
+        for (list, key, method) in LIST_KEYS {
             let Some(entries) = result.get_mut(list).and_then(Value::as_array_mut) else {
                 continue;
             };
@@ -1481,7 +1500,7 @@ impl ZitadelMcpEndpoint {
                 let Some(name) = entry.get(key).and_then(Value::as_str) else {
                     continue;
                 };
-                if self.visible(principal, method, name, server) {
+                if self.visible(principal, method, name, server, answers) {
                     kept.push(entry);
                 }
             }
@@ -1510,26 +1529,11 @@ impl ZitadelMcpEndpoint {
         method: &str,
         key: &str,
         server: &Backend,
+        answers: &ListAnswers,
     ) -> bool {
-        let entry = Message {
-            method: method.to_owned(),
-            name: key.to_owned(),
-            uri: key.to_owned(),
-            params: serde_json::Map::from_iter([
-                ("name".to_owned(), key.into()),
-                ("uri".to_owned(), key.into()),
-            ]),
-            ..Message::default()
-        };
         let everyone =
             |rule: &ZitadelPolicy| rule.visible_to_everyone.unwrap_or(self.inner.visible);
-        // The table of resources cannot say "no rule", so an empty rule there means that.
-        let found = Self::entry(&entry, server).map(|mut found| {
-            if method == "resources/read" {
-                found.rules.retain(|r| *r != ZitadelPolicy::new());
-            }
-            found
-        });
+        let found = Self::rules_of(method, key, server);
         let found = match found {
             Ok(found) if found.rules.is_empty() && self.inner.visible => return true,
             Ok(found) if !found.rules.is_empty() && found.rules.iter().all(everyone) => {
@@ -1544,19 +1548,110 @@ impl ZitadelMcpEndpoint {
         let Some(principal) = principal else {
             return found.rules.iter().all(|r| r.public);
         };
-        Self::passes(principal, &found.rules)
+        Self::passes(principal, &found.rules, answers)
     }
 
-    fn passes(principal: &ZitadelPrincipal, rules: &[ZitadelPolicy]) -> bool {
+    /// The rules of an entry of a list. The table of resources cannot say "no rule", so an empty
+    /// rule there means that.
+    fn rules_of(
+        method: &str,
+        key: &str,
+        server: &Backend,
+    ) -> std::result::Result<Found, RuleError> {
+        let entry = Message {
+            method: method.to_owned(),
+            name: key.to_owned(),
+            uri: key.to_owned(),
+            params: serde_json::Map::from_iter([
+                ("name".to_owned(), key.into()),
+                ("uri".to_owned(), key.into()),
+            ]),
+            ..Message::default()
+        };
+        Self::entry(&entry, server).map(|mut found| {
+            if method == "resources/read" {
+                found.rules.retain(|r| *r != ZitadelPolicy::new());
+            }
+            found
+        })
+    }
+
+    /// Asks the decider of the application about the roles, and the scopes it answers, that the
+    /// entries of a list name. Each one is asked once, before the list is filtered.
+    pub(super) async fn list_answers(
+        &self,
+        principal: &ZitadelPrincipal,
+        server: &Backend,
+        answer: Option<&Value>,
+    ) -> Result<ListAnswers> {
+        let own = self.inner.auth.deciders();
+        let scopes = own
+            .actions
+            .as_deref()
+            .is_some_and(ZitadelDecider::answers_scopes);
+        let mut subjects: Vec<ZitadelSubject> = Vec::new();
+        for (list, key, method) in LIST_KEYS {
+            let Some(entries) = answer
+                .and_then(|a| a.get("result"))
+                .and_then(|r| r.get(list))
+                .and_then(Value::as_array)
+            else {
+                continue;
+            };
+            for name in entries.iter().filter_map(|e| e.get(key)?.as_str()) {
+                let Ok(found) = Self::rules_of(method, name, server) else {
+                    continue;
+                };
+                for rule in &found.rules {
+                    let roles = rule
+                        .roles
+                        .iter()
+                        .filter_map(|r| r.parse::<ZitadelRole>().ok())
+                        .map(ZitadelSubject::Role);
+                    let asked = scopes.then(|| {
+                        rule.scopes
+                            .iter()
+                            .filter_map(|s| s.parse::<ZitadelScope>().ok())
+                            .map(ZitadelSubject::Scope)
+                    });
+                    for subject in roles.chain(asked.into_iter().flatten()) {
+                        if !subjects.contains(&subject) {
+                            subjects.push(subject);
+                        }
+                    }
+                }
+            }
+        }
+        let mut answers = Vec::with_capacity(subjects.len());
+        for subject in subjects {
+            let question = ZitadelQuestion::new(principal.clone(), subject.clone());
+            let allowed = match own.ask(question).await {
+                Ok(answer) => answer.allowed,
+                Err(error) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
+                    return Err(error);
+                }
+                Err(_) => false,
+            };
+            answers.push((subject, allowed));
+        }
+        Ok(ListAnswers(answers))
+    }
+
+    fn passes(
+        principal: &ZitadelPrincipal,
+        rules: &[ZitadelPolicy],
+        answers: &ListAnswers,
+    ) -> bool {
         rules
             .iter()
             .filter(|r| !r.public)
-            .all(|rule| Self::holds(principal, rule))
+            .all(|rule| Self::holds(principal, rule, answers))
     }
 
-    /// Kind, role and team. A missing scope or a weak login does not hide an entry, because the
-    /// refusal of the call tells the client how to get it.
-    fn holds(principal: &ZitadelPrincipal, rule: &ZitadelPolicy) -> bool {
+    /// Kind, role, scope, team and login. A scope that the decider of the application does not
+    /// answer, and a weak login, do not hide an entry, because the refusal of the call tells the
+    /// client how to get it.
+    fn holds(principal: &ZitadelPrincipal, rule: &ZitadelPolicy, answers: &ListAnswers) -> bool {
         let team = principal.team.as_ref();
         let accepted = rule
             .callers
@@ -1567,8 +1662,13 @@ impl ZitadelMcpEndpoint {
                 team.is_some()
                     && role
                         .parse::<ZitadelRole>()
-                        .is_ok_and(|role| principal.has_role(&role, team))
+                        .is_ok_and(|role| answers.get(&ZitadelSubject::Role(role)) == Some(true))
             });
+        let in_scopes = rule.scopes.iter().all(|scope| {
+            scope.parse::<ZitadelScope>().map_or(true, |scope| {
+                answers.get(&ZitadelSubject::Scope(scope)) != Some(false)
+            })
+        });
         let in_a_team = team.is_some()
             || rule
                 .team
@@ -1577,11 +1677,23 @@ impl ZitadelMcpEndpoint {
         // A service has no login, so no new login can help it.
         let logged_in = principal.kind != ZitadelPrincipalKind::Service
             || !rule.login.as_ref().is_some_and(needs_login);
-        accepted && in_a_role && in_a_team && logged_in
+        accepted && in_a_role && in_scopes && in_a_team && logged_in
     }
 
-    /// Kind, role, team, scopes and login, in this order.
-    fn allow(
+    /// Asks the decider of the application about a role or a scope of the caller, as the guards do.
+    async fn answer(&self, principal: &ZitadelPrincipal, subject: ZitadelSubject) -> Result<bool> {
+        let question = ZitadelQuestion::new(principal.clone(), subject);
+        Ok(self.inner.auth.deciders().ask(question).await?.allowed)
+    }
+
+    /// A decider that cannot answer is 503 without a challenge, as the guards answer it.
+    fn unavailable(error: &ZitadelAuthError) -> Response {
+        because(status(StatusCode::SERVICE_UNAVAILABLE), error.code())
+    }
+
+    /// Kind, role, team, scopes and login, in this order. The decider of the application answers
+    /// a role or a scope that the rule names, as it does for the guards.
+    async fn allow(
         &self,
         principal: &ZitadelPrincipal,
         rule: &ZitadelPolicy,
@@ -1603,15 +1715,20 @@ impl ZitadelMcpEndpoint {
             return Err(forbidden());
         }
         let team = principal.team.as_ref();
-        if !rule.roles.is_empty()
-            && !rule.roles.iter().all(|role| {
-                team.is_some()
-                    && role
-                        .parse::<ZitadelRole>()
-                        .is_ok_and(|role| principal.has_role(&role, team))
-            })
-        {
-            return Err(forbidden());
+        for name in &rule.roles {
+            let Ok(parsed) = name.parse::<ZitadelRole>() else {
+                return Err(forbidden());
+            };
+            if team.is_none() {
+                return Err(forbidden());
+            }
+            match self.answer(principal, ZitadelSubject::Role(parsed)).await {
+                Ok(true) => {}
+                Err(error) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
+                    return Err(Self::unavailable(&error));
+                }
+                _ => return Err(forbidden()),
+            }
         }
         if let Some(rule) = rule
             .team
@@ -1629,19 +1746,27 @@ impl ZitadelMcpEndpoint {
                 }
             }
         }
-        let has = |scope: &String| {
-            scope
-                .parse::<ZitadelScope>()
-                .is_ok_and(|s| principal.has_scope(&s))
-        };
-        if !rule.scopes.iter().all(has) {
+        let insufficient = || {
             let challenge = ZitadelChallenge::bearer()
                 .with("error", "insufficient_scope")
                 .with("scope", self.needed(std::slice::from_ref(rule)).join(" "));
-            return Err(because(
+            because(
                 self.challenge(StatusCode::FORBIDDEN, challenge, scheme, bound),
                 ZitadelErrorCode::PermissionMissing,
-            ));
+            )
+        };
+        for scope in &rule.scopes {
+            let answer = match scope.parse::<ZitadelScope>() {
+                Ok(scope) => self.answer(principal, ZitadelSubject::Scope(scope)).await,
+                Err(_) => Ok(false),
+            };
+            match answer {
+                Ok(true) => {}
+                Err(error) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
+                    return Err(Self::unavailable(&error));
+                }
+                _ => return Err(insufficient()),
+            }
         }
         let Some(login) = rule.login.as_ref().filter(|l| needs_login(l)) else {
             return Ok(());
@@ -1670,7 +1795,7 @@ impl ZitadelMcpEndpoint {
     }
 
     /// Checks the rules of every target of the message.
-    fn rules(
+    async fn rules(
         &self,
         principal: Option<&ZitadelPrincipal>,
         message: &Message,
@@ -1754,7 +1879,7 @@ impl ZitadelMcpEndpoint {
                     ));
                 }
                 for rule in found.rules.iter().filter(|r| !r.public) {
-                    self.allow(principal, rule, &target, scheme, bound)?;
+                    self.allow(principal, rule, &target, scheme, bound).await?;
                 }
             }
             if matches!(target.method.as_str(), "tools/call" | "prompts/get")
@@ -1968,7 +2093,8 @@ impl ZitadelMcpEndpoint {
         let stream = matches!(parts.method, Method::GET | Method::DELETE);
         let scheme = dpop::token(parts).ok().flatten().map(|(scheme, _)| scheme);
         if principal.is_none() {
-            self.rules(principal, message, stream, server, scheme)?;
+            self.rules(principal, message, stream, server, scheme)
+                .await?;
         }
         if let Some(id) = id
             && !self.session_allowed(id, principal)
@@ -1979,7 +2105,8 @@ impl ZitadelMcpEndpoint {
             ));
         }
         if principal.is_some() {
-            self.rules(principal, message, stream, server, scheme)?;
+            self.rules(principal, message, stream, server, scheme)
+                .await?;
         }
         Ok(())
     }

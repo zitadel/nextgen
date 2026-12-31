@@ -10,6 +10,7 @@ use crate::guard::{
 use crate::identifier::{
     ZitadelAudience, ZitadelIssuer, ZitadelResourceUrl, ZitadelRole, ZitadelScope,
 };
+use crate::permission::{Deciders, ZitadelQuestion, ZitadelSubject};
 use crate::port::ZitadelBody;
 use crate::proof::dpop::{self, Scheme, Unreadable};
 use crate::proof::{ZitadelDPoPChecker, ZitadelProofChecker};
@@ -101,6 +102,7 @@ pub struct ZitadelProtectedResource {
     pub(crate) proofs: Vec<Arc<dyn ZitadelProofChecker>>,
     problem_details: bool,
     owner: usize,
+    deciders: Deciders,
 }
 
 impl ZitadelProtectedResource {
@@ -122,7 +124,15 @@ impl ZitadelProtectedResource {
             proofs: Vec::new(),
             problem_details: false,
             owner,
+            deciders: Deciders::default(),
         }
+    }
+
+    /// The deciders of the application, which answer the roles and scopes that they name.
+    #[must_use]
+    pub(crate) fn deciders(mut self, deciders: Deciders) -> Self {
+        self.deciders = deciders;
+        self
     }
 
     /// Accepted values of `aud`, instead of the address. An empty list changes nothing.
@@ -233,12 +243,16 @@ impl ZitadelProtectedResource {
         if principal.claims.get("cnf").is_some() || !dpop::allows_bearer(&self.proofs) {
             return Err(ZitadelAuthError::ProofInvalid);
         }
-        self.permitted(&principal).map_err(|(_, error)| error)?;
+        self.permitted(&principal)
+            .await
+            .map_err(|(_, error)| error)?;
         Ok(principal)
     }
 
-    /// The rules of callers, scopes and roles. The text is the `error` of the challenge.
-    fn permitted(
+    /// The rules of callers, scopes and roles. The text is the `error` of the challenge. The
+    /// decider of the application answers a role or a scope when it names that kind, and the
+    /// token answers the rest. A role needs an active team, which the decider cannot give.
+    async fn permitted(
         &self,
         principal: &ZitadelPrincipal,
     ) -> std::result::Result<(), (&'static str, ZitadelAuthError)> {
@@ -246,18 +260,34 @@ impl ZitadelProtectedResource {
         if !self.callers.contains(&principal.kind) {
             return Err(("", denied()));
         }
-        if !self.scopes.iter().all(|s| principal.has_scope(s)) {
-            let all: BTreeSet<_> = self.scopes.iter().map(ToString::to_string).collect();
-            let error = ZitadelAuthError::permission_missing(all.into_iter().collect());
-            return Err(("insufficient_scope", error));
+        for scope in &self.scopes {
+            let question =
+                ZitadelQuestion::new(principal.clone(), ZitadelSubject::Scope(scope.clone()));
+            match self.deciders.ask(question).await {
+                Ok(answer) if answer.allowed => {}
+                Err(error) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
+                    return Err(("", error));
+                }
+                _ => {
+                    let all: BTreeSet<_> = self.scopes.iter().map(ToString::to_string).collect();
+                    let error = ZitadelAuthError::permission_missing(all.into_iter().collect());
+                    return Err(("insufficient_scope", error));
+                }
+            }
         }
-        let team = principal.team.as_ref();
-        let has_roles = self
-            .roles
-            .iter()
-            .all(|r| team.is_some() && principal.has_role(r, team));
-        if !has_roles {
-            return Err(("", denied()));
+        for role in &self.roles {
+            if principal.team.is_none() {
+                return Err(("", denied()));
+            }
+            let question =
+                ZitadelQuestion::new(principal.clone(), ZitadelSubject::Role(role.clone()));
+            match self.deciders.ask(question).await {
+                Ok(answer) if answer.allowed => {}
+                Err(error) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
+                    return Err(("", error));
+                }
+                _ => return Err(("", denied())),
+            }
         }
         Ok(())
     }
@@ -361,8 +391,11 @@ impl ZitadelProtectedResource {
             let refuse = self.refuse(refusal.status, used, &refusal.name, refusal.error);
             (refuse, headers)
         } else {
-            match self.permitted(&principal) {
+            match self.permitted(&principal).await {
                 Ok(()) => return Ok((principal, headers)),
+                Err((_, error)) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
+                    return Err(Box::new(unanswered(error)));
+                }
                 Err((name, error)) => {
                     let refuse = self.refuse(StatusCode::FORBIDDEN, used, name, error);
                     (refuse, headers)

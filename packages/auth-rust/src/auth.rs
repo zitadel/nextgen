@@ -962,6 +962,12 @@ impl ZitadelAuth {
             .await?
     }
 
+    /// The deciders of the application, which the endpoint asks.
+    #[cfg(feature = "mcp-rmcp-3")]
+    pub(crate) fn deciders(&self) -> Deciders {
+        self.inner.deciders.clone()
+    }
+
     /// An API at this address.
     pub fn resource(&self, address: ZitadelResourceUrl) -> ZitadelProtectedResource {
         ZitadelProtectedResource::new(
@@ -970,6 +976,7 @@ impl ZitadelAuth {
             Arc::clone(&self.inner.verifier),
             crate::guard::owner_of(self.inner.dialect.as_ref()),
         )
+        .deciders(self.inner.deciders.clone())
     }
 
     /// Tokens of the application itself, for these scopes and APIs.

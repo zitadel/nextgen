@@ -43,9 +43,9 @@ public class ResourceTest
 
         public Api(IReadOnlyList<ZitadelScope>? scopes = null, IReadOnlyList<ZitadelRole>? roles = null,
             IReadOnlyList<ZitadelPrincipalKind>? callers = null, IReadOnlyList<IZitadelProofChecker>? proofs = null,
-            IZitadelTokenVerifier? verifier = null)
+            IZitadelTokenVerifier? verifier = null, IZitadelDecider? decider = null)
         {
-            Auth = new(Issuer.Config(), Issuer.Options());
+            Auth = new(Issuer.Config(), decider is null ? Issuer.Options() : Issuer.Options() with { Decider = decider });
             Resource = Auth.Resource(ZitadelResourceUrl.From(Address), verifier: verifier,
                 audiences: [ZitadelAudience.From(Issuer.ClientId)], scopes: scopes, roles: roles, callers: callers, proofs: proofs);
         }
@@ -58,6 +58,74 @@ public class ResourceTest
     }
 
     private static JsonObject Bound(string jkt = "x") => new() { ["cnf"] = new JsonObject { ["jkt"] = jkt } };
+
+    public class ACustomDeciderAnswersTheRolesAndScopesOfAnApi
+    {
+        private sealed class Ruling(string kind, Func<ZitadelQuestion, ZitadelAnswer> answer) : IZitadelDecider
+        {
+            public IReadOnlyList<string> Answers => [kind];
+
+            public Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default) =>
+                Task.FromResult<IReadOnlyList<ZitadelAnswer>>([.. questions.Select(answer)]);
+        }
+
+        private static JsonObject HoldingAdmin => new()
+        {
+            ["urn:zitadel:iam:org:project:roles"] = new JsonObject { ["admin"] = new JsonObject { ["team-1"] = "example.com" } },
+            ["urn:zitadel:iam:user:resourceowner:id"] = "team-1",
+        };
+
+        [Fact]
+        public async Task RefusesARoleTheDeciderDenies()
+        {
+            var api = new Api(roles: [ZitadelRole.From("admin")], decider: new Ruling("role", _ => new(false, "denied")));
+            Assert.Equal(403, (int)(await api.CallAsync(await api.BearerAsync(HoldingAdmin))).StatusCode);
+        }
+
+        [Fact]
+        public async Task RefusesAScopeTheDeciderDenies()
+        {
+            var api = new Api(scopes: [ZitadelScope.From("todos:delete")], decider: new Ruling("scope", _ => new(false, "denied")));
+            Assert.Equal(403, (int)(await api.CallAsync(await api.BearerAsync(new() { ["scope"] = "todos:delete" }))).StatusCode);
+        }
+
+        [Fact]
+        public async Task AnswersATemporaryErrorOfTheDeciderAsTheGuardsDo()
+        {
+            var api = new Api(roles: [ZitadelRole.From("admin")],
+                decider: new Ruling("role", _ => throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable)));
+            Assert.Equal(503, (int)(await api.CallAsync(await api.BearerAsync(HoldingAdmin))).StatusCode);
+        }
+
+        [Fact]
+        public async Task RefusesAnErrorOfTheDeciderThatIsNotTemporary()
+        {
+            var api = new Api(roles: [ZitadelRole.From("admin")], decider: new Ruling("role", _ => throw new InvalidOperationException("broken")));
+            Assert.Equal(403, (int)(await api.CallAsync(await api.BearerAsync(HoldingAdmin))).StatusCode);
+        }
+    }
+
+    public class AResourceDenialKeepsTheErrorOfTheDecider
+    {
+        private sealed class Throws(Exception error) : IZitadelDecider
+        {
+            public IReadOnlyList<string> Answers => ["scope"];
+
+            public Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default) =>
+                throw error;
+        }
+
+        [Fact]
+        public async Task AttachesTheErrorAsTheCauseOfTheDenial()
+        {
+            var error = new InvalidOperationException("broken");
+            var api = new Api(scopes: [ZitadelScope.From("todos:delete")], decider: new Throws(error));
+            var authorization = await api.BearerAsync(new() { ["scope"] = "todos:delete" });
+            var result = (ZitadelRefuse)await api.Resource.Guard().DecideAsync(Get(Address + "/", ("authorization", authorization)));
+            Assert.Equal(403, result.Status);
+            Assert.Same(error, result.Cause);
+        }
+    }
 
     public class ABoundTokenNeedsACheckOfItsKey
     {

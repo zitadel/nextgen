@@ -22,6 +22,9 @@ import com.zitadel.auth.policy.McpFixture.Companion.URL
 import com.zitadel.auth.policy.McpFixture.Companion.message
 import com.zitadel.auth.policy.McpFixture.Companion.options
 import com.zitadel.auth.policy.McpFixture.Companion.post
+import com.zitadel.auth.permission.ZitadelAnswer
+import com.zitadel.auth.permission.ZitadelDecider
+import com.zitadel.auth.permission.ZitadelQuestion
 import com.zitadel.auth.policy.McpFixture.Server
 import com.zitadel.auth.port.ZitadelAddOutcome
 import com.zitadel.auth.port.ZitadelCache
@@ -917,6 +920,39 @@ internal class EndpointTest {
         }
     }
 
+    class ACustomDeciderAnswersTheRolesAndScopesOfACall {
+        private fun invoke(mcp: McpFixture, name: String): ZitadelHttpResponse {
+            val server =
+                McpFixture.Server()
+                    .tool("admin", ZitadelPolicy.ofRoles("admin"))
+                    .tool("scoped", ZitadelPolicy.ofScopes("todos:delete"))
+            return mcp.endpoint(server, McpFixture.options())
+                .handle(mcp.asAda("tools/call", mapOf("name" to name)))
+        }
+
+        @Test
+        fun refusesARoleTheDeciderDenies() {
+            assertEquals(403, invoke(McpFixture(Denying("role", "admin")), "admin").status)
+        }
+
+        @Test
+        fun refusesAScopeTheDeciderDenies() {
+            assertEquals(403, invoke(McpFixture(Denying("scope", "todos:delete")), "scoped").status)
+        }
+
+        @Test
+        fun answersATemporaryErrorOfTheDeciderAsTheGuardsDo() {
+            val failing = Failing("role", ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE))
+            assertEquals(503, invoke(McpFixture(failing), "admin").status)
+        }
+
+        @Test
+        fun refusesWhenTheDeciderFailsWithAnErrorThatIsNotTemporary() {
+            val failing = Failing("scope", IllegalStateException("broken"))
+            assertEquals(403, invoke(McpFixture(failing), "scoped").status)
+        }
+    }
+
     class SharedSessionCases {
         @Test
         fun keepTheOwnerOfASession() {
@@ -1327,6 +1363,36 @@ internal class EndpointTest {
                 val found = assertNotNull(challenge(options(), row[0].orEmpty(), row[1], row[2]))
                 assertTrue(found.contains("scope=\"todos:delete\""), found)
             }
+        }
+    }
+
+    class ATemporaryErrorOfTheDeciderDoesNotClaimASession {
+        private class FailsOnce : ZitadelDecider {
+            private var failed = false
+
+            override fun answers(): Set<String> = setOf("scope")
+
+            override fun decide(questions: List<ZitadelQuestion>): List<ZitadelAnswer> {
+                if (!failed) {
+                    failed = true
+                    throw ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE)
+                }
+                return questions.map { ZitadelAnswer(true, null) }
+            }
+        }
+
+        private val mcp = McpFixture(FailsOnce())
+        private val endpoint =
+            mcp.endpoint(
+                sessionful(ZitadelMcpEndpoint.Handler { _, _ -> ZitadelHttpResponse.of(200) }),
+                options().scopes(listOf(ZitadelScope.of("todos:delete"))),
+            )
+
+        @Test
+        fun answersTheTemporaryErrorInsteadOfContinuingWithAnAnonymousSession() {
+            endpoint.handle(mcp.request("initialize", emptyMap<String, Any>(), null))
+            val request = mcp.asAda("ping", emptyMap<String, Any>()).withHeader("mcp-session-id", "s1")
+            assertEquals(503, endpoint.handle(request).status)
         }
     }
 

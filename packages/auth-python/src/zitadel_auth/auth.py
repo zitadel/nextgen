@@ -47,7 +47,7 @@ from zitadel_auth.port.transport import Request, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPSender
 from zitadel_auth.proof.signature import ZitadelProofSender
 from zitadel_auth.proxy.proxy import ZitadelHostedProxy
-from zitadel_auth.resource.resource import ZitadelProtectedResource
+from zitadel_auth.resource.resource import ZitadelProtectedResource, bind_permissions
 from zitadel_auth.resource.verifier import (
     ZitadelLocalVerifier,
     ZitadelRemoteVerifier,
@@ -257,6 +257,7 @@ class ZitadelAuth:
         if "verifier" not in options:
             options["verifier"] = self._verifier_for(issuer)
         resource = ZitadelProtectedResource(address, **options)
+        bind_permissions(resource, self.permissions)
         own_guard(resource.guard(), self.permissions)
         return resource
 

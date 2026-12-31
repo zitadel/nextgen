@@ -6,7 +6,14 @@ import {
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { ZitadelAuth } from "../../src/auth.ts";
+import { ZitadelAuthError } from "../../src/failure/failure.ts";
 import { ZitadelAudience, ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
+import type {
+  ZitadelAnswer,
+  ZitadelDecider,
+  ZitadelQuestion,
+  ZitadelSubject,
+} from "../../src/permission/permission.ts";
 import { create } from "../../src/policy/policy.ts";
 import { ZitadelMcpEndpoint, type ZitadelMcpEndpointOptions } from "../../src/policy/endpoint.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
@@ -640,9 +647,14 @@ const bypass = (() => {
   async function hard(
     options: Partial<ZitadelMcpEndpointOptions> = {},
     handler: ConstructorParameters<typeof ZitadelMcpEndpoint>[1] = createMcpHandler(made),
+    decider?: ZitadelDecider,
   ) {
     const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const auth = new ZitadelAuth(issuer.config(), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+      ...(decider === undefined ? {} : { decider }),
+    });
     const gate = new ZitadelMcpEndpoint(auth, handler, {
       resourceUrl: ZitadelResourceUrl.from(url),
       audiences: [ZitadelAudience.from(issuer.clientId)],
@@ -1307,4 +1319,54 @@ describe("SharedPolicyVisibilityVectors", () => {
       }
     },
   );
+});
+
+/**
+ * A custom decider that answers roles with one outcome, or fails.
+ */
+class Decides implements ZitadelDecider {
+  readonly answers: readonly ZitadelSubject["kind"][] = ["role"];
+  readonly #outcome: boolean | Error;
+
+  constructor(outcome: boolean | Error) {
+    this.#outcome = outcome;
+  }
+
+  async decide(questions: readonly ZitadelQuestion[]): Promise<readonly ZitadelAnswer[]> {
+    if (this.#outcome instanceof Error) {
+      throw this.#outcome;
+    }
+    return questions.map(() => ({ allowed: this.#outcome === true }));
+  }
+}
+
+describe("ADeciderDecidesTheEntriesOfAList", () => {
+  const holder = {
+    "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } },
+    "urn:zitadel:iam:user:resourceowner:id": "t",
+  };
+
+  it("leaves out a tool with a role that the custom decider refuses", async () => {
+    const { hard, names } = bypass;
+    const { request } = await hard({}, undefined, new Decides(false));
+    const listed = await names(await request("tools/list", {}, holder), "name");
+    expect(listed).toContain("plain");
+    expect(listed).not.toContain("admin");
+  });
+
+  it("leaves out a tool with a role when the custom decider fails in a way that is not temporary", async () => {
+    const { hard, names } = bypass;
+    const { request } = await hard({}, undefined, new Decides(new Error("boom")));
+    const listed = await names(await request("tools/list", {}, holder), "name");
+    expect(listed).not.toContain("admin");
+  });
+
+  it("answers a list that a temporary failure of the custom decider cannot be read for with an error", async () => {
+    const { hard } = bypass;
+    const failure = new ZitadelAuthError("server_unavailable", {});
+    const { request } = await hard({}, undefined, new Decides(failure));
+    const text = await (await request("tools/list", {}, holder)).text();
+    const data = text.split("\n").find((line) => line.startsWith("data:")) ?? "";
+    expect(JSON.parse(data.slice("data:".length))).toMatchObject({ error: { code: -32603 } });
+  });
 });

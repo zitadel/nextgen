@@ -17,11 +17,16 @@ import com.zitadel.auth.identifier.ZitadelIssuer;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelRole;
 import com.zitadel.auth.identifier.ZitadelScope;
+import com.zitadel.auth.permission.ZitadelAnswer;
+import com.zitadel.auth.permission.ZitadelPermissions;
+import com.zitadel.auth.permission.ZitadelQuestion;
+import com.zitadel.auth.permission.ZitadelSubject;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.proof.ZitadelBinding;
 import com.zitadel.auth.proof.ZitadelProofChecker;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 /** An API that accepts tokens of the issuer. */
 public final class ZitadelProtectedResource {
     /** All members but {@code problemDetails} may be null. */
@@ -42,11 +47,16 @@ public final class ZitadelProtectedResource {
     private final ZitadelTokenVerifier verifier;
     private final String address;
     private final ZitadelGuard guard;
+    private final ZitadelPermissions permissions;
     public ZitadelProtectedResource(ZitadelResourceUrl address, ZitadelIssuer issuer, ZitadelTokenVerifier verifier,
             Options options) {
         this(address, issuer, verifier, options, null);
     }
-    /** {@code owner} is what the guards of the instance have in common, so that they share the caller, or null. */
+    /**
+     * {@code owner} is what the guards of the instance have in common, so that they share the caller, or null. An
+     * owner that is a {@link ZitadelPermissions} answers the roles and scopes; any other owner gets the built-in
+     * deciders.
+     */
     public ZitadelProtectedResource(ZitadelResourceUrl address, ZitadelIssuer issuer, ZitadelTokenVerifier verifier,
             Options options, Object owner) {
         List<ZitadelAudience> audiences = options.audiences() == null || options.audiences().isEmpty()
@@ -62,6 +72,7 @@ public final class ZitadelProtectedResource {
         this.verifier = options.verifier() != null ? options.verifier() : verifier;
         this.address = address.value();
         this.guard = new Guard(owner);
+        this.permissions = owner instanceof ZitadelPermissions found ? found : new ZitadelPermissions();
     }
     public ZitadelExpectation expectation() {
         return expectation;
@@ -123,17 +134,50 @@ public final class ZitadelProtectedResource {
                     : ZitadelRefuse.of(401, refused.code(), challenges(sent, refused.name(), needed),
                             binding.headers(), details, refused.cause());
         }
-        boolean allowed = callers.contains(principal.kind());
-        if (allowed && !scopes.stream().allMatch(principal::hasScope)) {
-            return ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING,
-                    challenges(sent, "insufficient_scope", needed), binding.headers(), details, null);
-        }
-        if (!allowed || (!roles.isEmpty()
-                && !roles.stream().allMatch(r -> principal.holds(r, principal.team())))) {
+        if (!callers.contains(principal.kind())) {
             return ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING, List.of(), binding.headers(), details,
                     null);
         }
+        if (!scopes.isEmpty()) {
+            ZitadelGuardResult denial = grant(principal, scopes.stream().<ZitadelSubject>map(s -> s).toList(),
+                    details, cause -> ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING,
+                            challenges(sent, "insufficient_scope", needed), binding.headers(), details, cause));
+            if (denial != null) {
+                return denial;
+            }
+        }
+        if (!roles.isEmpty()) {
+            ZitadelGuardResult denial = grant(principal, roles.stream().<ZitadelSubject>map(r -> r).toList(),
+                    details, cause -> ZitadelRefuse.of(403, ZitadelErrorCode.PERMISSION_MISSING, List.of(),
+                            binding.headers(), details, cause));
+            if (denial != null) {
+                return denial;
+            }
+        }
         return new ZitadelProceed(principal, null, binding.headers());
+    }
+
+    /**
+     * Null if the deciders grant every subject, otherwise the refusal. A temporary decider error refuses as the
+     * guards do; any other error denies.
+     */
+    private ZitadelGuardResult grant(ZitadelPrincipal principal, List<ZitadelSubject> subjects, boolean details,
+            Function<Throwable, ZitadelGuardResult> denied) {
+        boolean granted;
+        Throwable failure = null;
+        try {
+            granted = permissions.decide(subjects.stream().map(s -> new ZitadelQuestion(principal, s, null, null))
+                    .toList()).stream().allMatch(ZitadelAnswer::allowed);
+        } catch (ZitadelAuthException e) {
+            if (e.temporary()) {
+                return ZitadelRefuse.from(e, details);
+            }
+            granted = false;
+        } catch (RuntimeException e) {
+            failure = e;
+            granted = false;
+        }
+        return granted ? null : denied.apply(failure);
     }
     private List<ZitadelChallenge> challenges(ZitadelSentToken sent, String error, List<String> scope) {
         return ZitadelBinding.challenges(ZitadelChallenge.builder().error(error).scope(scope)

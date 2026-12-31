@@ -2,6 +2,7 @@
 //! or as events.
 
 use std::convert::Infallible;
+use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
@@ -15,7 +16,7 @@ use crate::dialect::ZitadelPrincipal;
 use crate::port::{BoxError, ZitadelBody};
 
 use super::endpoint::Backend;
-use super::endpoint::ZitadelMcpEndpoint;
+use super::endpoint::{ListAnswers, ZitadelMcpEndpoint};
 
 /// Who reads the answer, and the endpoint that knows what that caller may call.
 #[derive(Clone)]
@@ -32,7 +33,7 @@ impl Reader {
     /// One JSON message, `None` when it stays as it is. An answer that cannot be read is
     /// refused, because nothing says what it holds. Without an answer of the policy the whole
     /// list is refused.
-    fn message(&self, text: &[u8]) -> Option<Vec<u8>> {
+    async fn message(&self, text: &[u8]) -> Option<Vec<u8>> {
         let refusal = |id: Option<&Value>| {
             let error = json!({
                 "jsonrpc": "2.0",
@@ -48,20 +49,43 @@ impl Reader {
         if lists_changed(&message) {
             self.endpoint.lists_changed();
         }
-        let changed =
-            self.endpoint
-                .filter_list(self.principal.as_ref(), &mut message, &self.server);
+        let answers = match self.principal.as_ref() {
+            Some(principal) => {
+                match self
+                    .endpoint
+                    .list_answers(principal, &self.server, Some(&message))
+                    .await
+                {
+                    Ok(answers) => answers,
+                    Err(error) => {
+                        let error = json!({
+                            "jsonrpc": "2.0",
+                            "id": message.get("id"),
+                            "error": {"code": -32603, "message": error.code().as_str()},
+                        });
+                        return Some(error.to_string().into_bytes());
+                    }
+                }
+            }
+            None => ListAnswers::default(),
+        };
+        let changed = self.endpoint.filter_list(
+            self.principal.as_ref(),
+            &mut message,
+            &self.server,
+            &answers,
+        );
         changed.then(|| message.to_string().into_bytes())
     }
 
     /// One event of a stream, whose `data` lines are one message.
-    fn event(&self, event: &[u8], out: &mut Vec<u8>) {
+    async fn event(&self, event: &[u8], out: &mut Vec<u8>) {
         let lines = || event.split_inclusive(|b| *b == b'\n');
         let data: Vec<u8> = lines().filter_map(data_of).collect::<Vec<_>>().join(&b'\n');
         let filtered = if data.trim_ascii().is_empty() {
             None
         } else {
-            self.message(&data)
+            self.message(&data).await
         };
         let Some(filtered) = filtered else {
             out.extend_from_slice(event);
@@ -80,12 +104,12 @@ impl Reader {
         }
     }
 
-    fn part(self, events: bool, part: Bytes) -> Bytes {
+    async fn part(self, events: bool, part: Bytes) -> Bytes {
         if !events {
             if part.is_empty() {
                 return part;
             }
-            return self.message(&part).map_or(part, Bytes::from);
+            return self.message(&part).await.map_or(part, Bytes::from);
         }
         let mut out = Vec::with_capacity(part.len());
         let mut start = 0;
@@ -93,12 +117,12 @@ impl Reader {
         for line in part.split_inclusive(|b| *b == b'\n') {
             at += line.len();
             if line == b"\n" {
-                self.event(&part[start..at], &mut out);
+                self.event(&part[start..at], &mut out).await;
                 start = at;
             }
         }
         if start < part.len() {
-            self.event(&part[start..], &mut out);
+            self.event(&part[start..], &mut out).await;
         }
         out.into()
     }
@@ -123,8 +147,9 @@ struct Filtered {
     held: BytesMut,
     /// The last byte of the stream ended a line with a carriage return.
     carriage: bool,
-    /// The part that is filtered and sent next.
-    ready: Option<Bytes>,
+    /// The part that is filtered, once the decider of the application has answered its lists, and
+    /// that is sent next.
+    pending: Option<Pin<Box<dyn Future<Output = Bytes> + Send>>>,
     ended: bool,
 }
 
@@ -160,7 +185,9 @@ impl Filtered {
         };
         if end > 0 {
             let part = self.held.split_to(end).freeze();
-            self.ready = Some(self.reader.clone().part(self.events, part));
+            let reader = self.reader.clone();
+            let events = self.events;
+            self.pending = Some(Box::pin(async move { reader.part(events, part).await }));
         }
     }
 }
@@ -174,7 +201,9 @@ impl Body for Filtered {
         context: &mut Context<'_>,
     ) -> Poll<Option<Result<Frame<Bytes>, BoxError>>> {
         loop {
-            if let Some(part) = self.ready.take() {
+            if let Some(pending) = self.pending.as_mut() {
+                let part = std::task::ready!(pending.as_mut().poll(context));
+                self.pending = None;
                 return Poll::Ready(Some(Ok(Frame::data(part))));
             }
             if self.ended {
@@ -469,7 +498,7 @@ pub(super) fn filter(
         events,
         held: BytesMut::new(),
         carriage: false,
-        ready: None,
+        pending: None,
         ended: false,
     };
     http::Response::from_parts(parts, ZitadelBody::new(body))

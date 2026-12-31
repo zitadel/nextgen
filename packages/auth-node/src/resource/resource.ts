@@ -26,7 +26,14 @@ import {
   type ZitadelRole,
   type ZitadelScope,
 } from "../identifier/identifier.ts";
-import { refusal, refuse, type ZitadelGuard, type ZitadelGuardResult } from "../guard/guard.ts";
+import {
+  allows,
+  refusal,
+  refuse,
+  type ZitadelGuard,
+  type ZitadelGuardResult,
+} from "../guard/guard.ts";
+import { ZitadelPermissions } from "../permission/permission.ts";
 
 /**
  * The metadata file of a protected resource, RFC 9728.
@@ -104,6 +111,20 @@ export interface ZitadelProtectedResourceOptions {
   readonly problemDetails?: boolean | undefined;
 }
 
+const permissionsOf = new WeakMap<ZitadelProtectedResource, ZitadelPermissions>();
+
+/**
+ * Gives a resource the deciders of the application that made it. Not part of the public API.
+ *
+ * @internal
+ */
+export function bindPermissions(
+  resource: ZitadelProtectedResource,
+  permissions: ZitadelPermissions,
+): void {
+  permissionsOf.set(resource, permissions);
+}
+
 /**
  * One API with its address, audiences, permissions and callers.
  *
@@ -118,6 +139,7 @@ export class ZitadelProtectedResource {
   readonly document: ZitadelResourceDocument;
   readonly #options: ZitadelProtectedResourceOptions;
   readonly #verifier: ZitadelTokenVerifier;
+  readonly #defaults = new ZitadelPermissions();
   readonly #address: ZitadelResourceUrl;
   // One instance, so that ZitadelAllGuards knows it again.
   readonly #guard = {
@@ -216,15 +238,24 @@ export class ZitadelProtectedResource {
     if (!callers.includes(principal.kind)) {
       return refuse(403, "permission_missing", { headers, problemDetails });
     }
-    if (!scopes.every((scope) => principal.hasScope(scope))) {
-      return refuse(403, "permission_missing", {
-        challenge: challenges({ error: "insufficient_scope", scope: scopes.map(String) }),
-        headers,
-        problemDetails,
-      });
-    }
-    if (roles.length > 0 && !roles.every((role) => principal.holds(role))) {
-      return refuse(403, "permission_missing", { headers, problemDetails });
+    const permissions = permissionsOf.get(this) ?? this.#defaults;
+    try {
+      if (!(await allows(permissions, principal, scopes))) {
+        return refuse(403, "permission_missing", {
+          challenge: challenges({ error: "insufficient_scope", scope: scopes.map(String) }),
+          headers,
+          problemDetails,
+        });
+      }
+      // A token without an active team holds no role, whatever a decider says.
+      const held =
+        roles.length === 0 ||
+        (principal.team !== undefined && (await allows(permissions, principal, roles)));
+      if (!held) {
+        return refuse(403, "permission_missing", { headers, problemDetails });
+      }
+    } catch (error) {
+      return refusal(error, problemDetails);
     }
     return { kind: "proceed", principal, headers };
   }

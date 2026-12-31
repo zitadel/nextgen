@@ -21,6 +21,7 @@ import (
 	"go.zitadel.com/auth/internal/ids"
 	"go.zitadel.com/auth/internal/observe"
 	"go.zitadel.com/auth/internal/wire"
+	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/telemetry"
@@ -139,12 +140,20 @@ type ZitadelProtectedResource struct {
 	guard ZitadelResourceGuard
 	// owner is the instance whose guards share the caller of guard.
 	owner any
+	// decider is the decider of the application, which answers the roles and
+	// scopes that it names.
+	decider permission.ZitadelDecider
 }
 
 func init() {
 	bridge.OwnResource = func(resource, owner any) {
 		if p, ok := resource.(*ZitadelProtectedResource); ok {
 			p.owner = owner
+		}
+	}
+	bridge.ResourceDecider = func(resource, decider any) {
+		if p, ok := resource.(*ZitadelProtectedResource); ok {
+			p.decider, _ = decider.(permission.ZitadelDecider)
 		}
 	}
 	bridge.ResourceOwner = func(g any) any {
@@ -295,16 +304,44 @@ func (g *ZitadelResourceGuard) decide(r *http.Request) guard.ZitadelGuardResult 
 		return g.refuse(http.StatusForbidden, scheme, "", failure.CodePermissionMissing, nil, header)
 	}
 	for _, scope := range options.scopes {
-		if !principal.HasScope(scope) {
-			return g.refuse(http.StatusForbidden, scheme, "insufficient_scope", failure.CodePermissionMissing, nil, header)
+		allowed, err := g.resource.ask(r.Context(), principal, permission.Scope(scope))
+		if unavailable(err) {
+			return guard.Refuse(http.StatusServiceUnavailable, failure.CodeOf(err), guard.WithCause(err))
+		}
+		if err != nil || !allowed {
+			return g.refuse(http.StatusForbidden, scheme, "insufficient_scope", failure.CodePermissionMissing, err, header)
 		}
 	}
 	for _, role := range options.roles {
-		if principal.Team() == "" || !principal.HasRole(role, principal.Team()) {
+		if principal.Team() == "" {
 			return g.refuse(http.StatusForbidden, scheme, "", failure.CodePermissionMissing, nil, header)
+		}
+		allowed, err := g.resource.ask(r.Context(), principal, permission.Role(role))
+		if unavailable(err) {
+			return guard.Refuse(http.StatusServiceUnavailable, failure.CodeOf(err), guard.WithCause(err))
+		}
+		if err != nil || !allowed {
+			return g.refuse(http.StatusForbidden, scheme, "", failure.CodePermissionMissing, err, header)
 		}
 	}
 	return guard.Proceed(principal, nil).WithHeaders(header)
+}
+
+// ask answers a role or a scope with the decider of the application, or with the
+// token for a kind that the decider does not answer.
+func (p *ZitadelProtectedResource) ask(ctx context.Context, principal dialect.ZitadelPrincipal, subject permission.ZitadelSubject) (bool, error) {
+	answers, err := permission.Decide(ctx, p.decider, []permission.ZitadelQuestion{{Principal: principal, Subject: subject}})
+	if err != nil {
+		return false, err
+	}
+	return answers[0].Allowed, nil
+}
+
+// unavailable reports a temporary failure of the decider, which the guard answers
+// with 503 as it does for the other temporary failures.
+func unavailable(err error) bool {
+	code := failure.CodeOf(err)
+	return code == failure.CodeServerUnavailable || code == failure.CodeStoreUnavailable
 }
 
 func codeOr(err error, fallback failure.ZitadelErrorCode) failure.ZitadelErrorCode {

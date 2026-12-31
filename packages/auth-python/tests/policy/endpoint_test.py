@@ -21,6 +21,7 @@ from mcp_server import (
     call,
     challenge,
     guarded,
+    names,
     rpc,
 )
 
@@ -31,6 +32,7 @@ from zitadel_auth.identifier.identifier import ZitadelResourceUrl, ZitadelScope
 from zitadel_auth.integrations.mcp import ZitadelMcpAsgiHandler, mcp_http_client
 from zitadel_auth.jose.jose import ZitadelPemSigner
 from zitadel_auth.options import ZitadelAuthOptions
+from zitadel_auth.permission.permission import ZitadelAnswer, ZitadelQuestion
 from zitadel_auth.policy.endpoint import (
     ZitadelMcpAuthInfo,
     ZitadelMcpEndpoint,
@@ -1624,3 +1626,135 @@ def test_CallerReturnsOnlyAPrincipalTheGateWrote() -> None:
     forged = {"principal": {"id": "u"}}
     assert caller(ZitadelMcpAuthInfo(token="t", client_id="c", scopes=[], extra=forged)) is None
     assert caller(None) is None
+
+
+class Decides:
+    """A custom decider that answers the kinds it names with one outcome, or fails."""
+
+    def __init__(self, answers: tuple[str, ...], outcome: bool | Exception) -> None:
+        self.answers = answers
+        self.outcome = outcome
+
+    def decide(self, questions: list[ZitadelQuestion]) -> list[ZitadelAnswer]:
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return [ZitadelAnswer(allowed=self.outcome is True) for _ in questions]
+
+
+def _decided(answers: tuple[str, ...], outcome: bool | Exception) -> World:
+    server = Server(
+        {"admin": ADMIN, "scoped": create(scopes=[ZitadelScope("todos:delete")]), "plain": None},
+        {"file:///docs/admin": ADMIN},
+        prompts={"ask": ADMIN},
+    )
+    return World(server, wiring={"decider": Decides(answers, outcome)})
+
+
+@pytest.mark.parametrize(("outcome", "status"), [(False, 403), (True, 200)])
+def test_ACustomDeciderAnswersARoleOfATool(outcome: bool, status: int) -> None:
+    world = _decided(("role",), outcome)
+    assert world.send(world.boss(), call("admin")).status == status
+
+
+@pytest.mark.parametrize(("outcome", "status"), [(False, 403), (True, 200)])
+def test_ACustomDeciderAnswersARoleOfAResource(outcome: bool, status: int) -> None:
+    world = _decided(("role",), outcome)
+    body = rpc("resources/read", {"uri": "file:///docs/admin"})
+    assert world.send(world.boss(), body).status == status
+
+
+@pytest.mark.parametrize(("outcome", "status"), [(False, 403), (True, 200)])
+def test_ACustomDeciderAnswersARoleOfAPrompt(outcome: bool, status: int) -> None:
+    world = _decided(("role",), outcome)
+    assert world.send(world.boss(), rpc("prompts/get", {"name": "ask"})).status == status
+
+
+@pytest.mark.parametrize(("outcome", "status"), [(False, 403), (True, 200)])
+def test_ACustomDeciderAnswersAScopeOfATool(outcome: bool, status: int) -> None:
+    world = _decided(("scope",), outcome)
+    token = world.token("ada", team="acme", scope="todos:delete")
+    assert world.send(token, call("scoped")).status == status
+
+
+def test_ACustomDeciderRefusesAScopeWithTheChallenge() -> None:
+    world = _decided(("scope",), False)
+    token = world.token("ada", team="acme", scope="todos:delete")
+    assert 'error="insufficient_scope"' in challenge(world.send(token, call("scoped")))
+
+
+@pytest.mark.parametrize(("outcome", "listed"), [(False, False), (True, True)])
+def test_ACustomDeciderHidesARoleFromTheList(outcome: bool, listed: bool) -> None:
+    world = _decided(("role",), outcome)
+    assert ("admin" in names(world.send(world.boss(), rpc("tools/list")))) is listed
+
+
+def test_ACustomDeciderHidesAHeldScopeFromTheList() -> None:
+    world = _decided(("scope",), False)
+    token = world.token("ada", team="acme", scope="todos:delete")
+    assert "scoped" not in names(world.send(token, rpc("tools/list")))
+
+
+@pytest.mark.parametrize(("outcome", "listed"), [(False, False), (True, True)])
+def test_ACustomDeciderListsAScopeThatTheTokenLacksOnlyWhenItAllows(
+    outcome: bool, listed: bool
+) -> None:
+    world = _decided(("scope",), outcome)
+    assert (
+        "scoped" in names(world.send(world.token("ada", team="acme"), rpc("tools/list")))
+    ) is listed
+
+
+class FailsOnce:
+    """A custom decider that fails temporarily on its first question only."""
+
+    answers = ("scope",)
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def decide(self, questions: list[ZitadelQuestion]) -> list[ZitadelAnswer]:
+        self.calls += 1
+        if self.calls == 1:
+            raise ZitadelAuthError("server_unavailable")
+        return [ZitadelAnswer(allowed=True) for _ in questions]
+
+
+def test_ATemporaryFailureOfTheDeciderDuringAClaimIsNotAnsweredAnonymously() -> None:
+    world = World(
+        Server({"plain": None}, stateful=True),
+        wiring={"decider": FailsOnce()},
+        scopes=("todos:read",),
+    )
+    session = _open(world, "")
+    response = world.send(world.token("ada", team="acme"), call("plain"), session)
+    assert response.status == 503
+
+
+def test_ACustomDeciderThatAnswersOnlyRolesKeepsTheBuiltInScopeCheck() -> None:
+    world = _decided(("role",), False)
+    token = world.token("ada", team="acme", scope="todos:delete")
+    assert world.send(token, call("scoped")).status == 200
+    assert world.send(world.token("ada", team="acme"), call("scoped")).status == 403
+
+
+def test_ACustomDeciderThatAnswersOnlyScopesKeepsTheBuiltInRoleCheck() -> None:
+    world = _decided(("scope",), False)
+    assert world.send(world.boss(), call("admin")).status == 200
+
+
+def test_ATemporaryFailureOfTheDecisionIsAnsweredAsAGuardAnswersIt() -> None:
+    world = _decided(("role",), ZitadelAuthError("server_unavailable"))
+    response = world.send(world.boss(), call("admin"))
+    assert response.status == 503
+    assert response.headers.get("retry-after") == "5"
+
+
+def test_ACustomDeciderThatFailsDeniesWhenTheFailureIsNotTemporary() -> None:
+    world = _decided(("role",), RuntimeError("boom"))
+    assert world.send(world.boss(), call("admin")).status == 403
+
+
+def test_ATokenWithoutATeamHoldsNoRoleEvenWhenTheDeciderAllows() -> None:
+    world = _decided(("role",), True)
+    token = world.token("ada", roles=("admin",))
+    assert world.send(token, call("admin")).status == 403

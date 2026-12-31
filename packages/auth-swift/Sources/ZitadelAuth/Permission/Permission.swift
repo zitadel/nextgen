@@ -117,6 +117,12 @@ public struct ZitadelPermissions: ZitadelDecider {
 
     public func canAnswer(_ kind: ZitadelSubject.Kind) -> Bool { answers.contains(kind) }
 
+    /// True when a decider of the application, and not a built-in one, answers this kind.
+    func answersCustom(_ kind: ZitadelSubject.Kind) -> Bool {
+        guard let decider = deciders.first(where: { $0.answers.contains(kind) }) else { return false }
+        return !(decider is ZitadelRoleDecider || decider is ZitadelScopeDecider)
+    }
+
     /// False if the decider of this kind ignores the team of a question.
     func readsTeam(_ kind: ZitadelSubject.Kind) -> Bool {
         !(deciders.first { $0.answers.contains(kind) } is ZitadelScopeDecider)

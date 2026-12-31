@@ -952,6 +952,34 @@ public class EndpointTest
         }
     }
 
+    public class ATemporaryErrorOfTheDeciderDoesNotClaimASession
+    {
+        private sealed class FailsOnce : IZitadelDecider
+        {
+            private bool _failed;
+
+            public IReadOnlyList<string> Answers => ["scope"];
+
+            public Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default)
+            {
+                if (!_failed)
+                {
+                    _failed = true;
+                    throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable);
+                }
+                return Task.FromResult<IReadOnlyList<ZitadelAnswer>>([.. questions.Select(_ => new ZitadelAnswer(true))]);
+            }
+        }
+
+        [Fact]
+        public async Task AnswersTheTemporaryErrorInsteadOfContinuingWithAnAnonymousSession()
+        {
+            var gate = new McpGate(Sessionful, o => o with { Scopes = [ZitadelScope.From("todos:delete")] }, auth: o => o with { Decider = new FailsOnce() });
+            await gate.RequestAsync("initialize");
+            Assert.Equal(503, (await gate.RequestAsync("ping", claims: User, headers: Session())).Status);
+        }
+    }
+
     public class Gate
     {
         [Fact]
@@ -1096,6 +1124,36 @@ public class EndpointTest
             await gate.RequestAsync("ping", claims: User);
             Assert.Equal([null, "user-1"], callers);
         }
+    }
+
+    public class ACustomDeciderAnswersTheRolesAndScopesOfACall
+    {
+        private sealed class Ruling(string kind, Func<ZitadelQuestion, ZitadelAnswer> answer) : IZitadelDecider
+        {
+            public IReadOnlyList<string> Answers => [kind];
+
+            public Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default) =>
+                Task.FromResult<IReadOnlyList<ZitadelAnswer>>([.. questions.Select(answer)]);
+        }
+
+        private static McpGate Gated(string kind, Func<ZitadelQuestion, ZitadelAnswer> answer) =>
+            new(Todos().HandleAsync, auth: o => o with { Decider = new Ruling(kind, answer) });
+
+        [Fact]
+        public async Task RefusesARoleTheDeciderDenies() =>
+            Assert.Equal(403, (await Gated("role", _ => new(false, "denied")).CallAsync("admin", TeamAdmin)).Status);
+
+        [Fact]
+        public async Task RefusesAScopeTheDeciderDenies() =>
+            Assert.Equal(403, (await Gated("scope", _ => new(false, "denied")).CallAsync("scoped", Claims("""{"scope":"todos:delete"}"""))).Status);
+
+        [Fact]
+        public async Task AnswersATemporaryErrorOfTheDeciderAsTheGuardsDo() =>
+            Assert.Equal(503, (await Gated("role", _ => throw new ZitadelAuthException(ZitadelErrorCode.ServerUnavailable)).CallAsync("admin", TeamAdmin)).Status);
+
+        [Fact]
+        public async Task RefusesAnErrorOfTheDeciderThatIsNotTemporary() =>
+            Assert.Equal(403, (await Gated("role", _ => throw new InvalidOperationException("broken")).CallAsync("admin", TeamAdmin)).Status);
     }
 
     public class AResourceAddressMustBeInNormalForm

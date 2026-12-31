@@ -48,7 +48,7 @@ protocol ListSource: Sendable {
     func load(_ listAs: ZitadelMcpAuthInfo?, _ context: McpContext?) async throws -> McpRules
     func call(_ method: String, _ params: ZitadelJSONObject, _ listAs: ZitadelMcpAuthInfo?, _ context: McpContext?)
         async throws -> ZitadelJSONObject
-    func mayCall(_ meta: ZitadelJSON, _ principal: ZitadelPrincipal?, _ list: ZitadelListKind) -> Bool
+    func mayCall(_ meta: ZitadelJSON, _ principal: ZitadelPrincipal?, _ list: ZitadelListKind) async throws -> Bool
 }
 
 struct ListFilter {
@@ -142,7 +142,7 @@ struct ListFilter {
                     let metas =
                         rules.map { $0[listing.list].filter { $0.match(name) }.map(\.meta) }
                         ?? [item["_meta"] ?? .null]
-                    if shows(metas, listing, asked.principal) { kept.append(item) }
+                    if try await shows(metas, listing, asked.principal) { kept.append(item) }
                 }
                 out[listing.field] = .array(kept)
             }
@@ -154,13 +154,13 @@ struct ListFilter {
         }
     }
 
-    private func shows(_ metas: [ZitadelJSON], _ listing: Listing, _ principal: ZitadelPrincipal?) -> Bool {
+    private func shows(_ metas: [ZitadelJSON], _ listing: Listing, _ principal: ZitadelPrincipal?) async throws -> Bool {
         if isForEveryone(metas) { return true }
-        guard !metas.isEmpty,
-            metas.allSatisfy({
-                endpoint.mayCall($0, principal, listing.list) || isUnguarded($0, principal)
-            })
-        else { return false }
+        guard !metas.isEmpty else { return false }
+        for meta in metas {
+            let allowed = try await endpoint.mayCall(meta, principal, listing.list)
+            if !(allowed || isUnguarded(meta, principal)) { return false }
+        }
         return true
     }
 

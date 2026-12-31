@@ -472,6 +472,7 @@ func (a *ZitadelAuth) Resource(address identifier.ZitadelResourceURL, opts ...re
 	protected, err := resource.NewProtectedResource(parts, address, opts...)
 	if err == nil {
 		bridge.OwnResource(protected, bridge.GuardsOwner(a.guards))
+		bridge.ResourceDecider(protected, a.parts.Decider)
 	}
 	return protected, err
 }
@@ -520,6 +521,7 @@ func init() {
 			Credential:   a.parts.Credential,
 			PrivateHosts: slices.Clone(a.privateHosts),
 			Services:     a.parts.Services,
+			Decider:      a.parts.Decider,
 		}
 	}
 }

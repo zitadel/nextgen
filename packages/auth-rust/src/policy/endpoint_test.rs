@@ -545,6 +545,205 @@ pub(crate) fn guarded(stateful: bool) -> World {
     guarded_with(stateful, |b| b)
 }
 
+pub(crate) mod the_decider_of_the_application {
+    use super::*;
+    use crate::failure::ZitadelAuthError;
+    use crate::permission::{ZitadelAnswer, ZitadelDecider, ZitadelQuestion};
+    use async_trait::async_trait;
+
+    #[derive(Clone, Copy)]
+    pub(crate) enum Verdict {
+        Deny,
+        RefusesRolesOnly,
+        Unavailable,
+        Broken,
+    }
+
+    #[async_trait]
+    impl ZitadelDecider for Verdict {
+        async fn decide(
+            &self,
+            questions: &[ZitadelQuestion],
+        ) -> crate::failure::Result<Vec<ZitadelAnswer>> {
+            match self {
+                Self::Deny | Self::RefusesRolesOnly => Ok(questions
+                    .iter()
+                    .map(|_| ZitadelAnswer::new(false, "test"))
+                    .collect()),
+                Self::Unavailable => Err(ZitadelAuthError::unavailable()),
+                Self::Broken => Err(ZitadelAuthError::config_invalid("decider")),
+            }
+        }
+
+        fn answers_roles(&self) -> bool {
+            true
+        }
+
+        fn answers_scopes(&self) -> bool {
+            !matches!(self, Self::RefusesRolesOnly)
+        }
+    }
+
+    async fn listed(verdict: Verdict, user: ZitadelFakeUser) -> (u16, String) {
+        let world = deciding(verdict);
+        let token = world.token_of(&user).await;
+        world.send(Some(&token), list()).await
+    }
+
+    #[tokio::test]
+    async fn hides_a_tool_that_the_decider_refuses_from_the_list() {
+        let boss = ZitadelFakeUser::new("boss")
+            .team("acme")
+            .role("admin", "acme")
+            .scope("todos:delete");
+        let (status, text) = listed(Verdict::Deny, boss).await;
+        assert_eq!(status, 200, "{text}");
+        assert!(text.contains(r#""name":"plain""#), "{text}");
+        assert!(!text.contains(r#""name":"admin""#), "{text}");
+        assert!(!text.contains(r#""name":"scoped""#), "{text}");
+    }
+
+    #[tokio::test]
+    async fn lists_a_scope_that_the_decider_does_not_answer_even_when_the_token_lacks_it() {
+        let ada = ZitadelFakeUser::new("ada").team("acme");
+        let (status, text) = listed(Verdict::RefusesRolesOnly, ada).await;
+        assert_eq!(status, 200, "{text}");
+        assert!(text.contains(r#""name":"scoped""#), "{text}");
+        assert!(!text.contains(r#""name":"admin""#), "{text}");
+    }
+
+    #[tokio::test]
+    async fn hides_a_prompt_that_the_decider_refuses_from_the_list() {
+        let world = deciding(Verdict::Deny);
+        let boss = ZitadelFakeUser::new("boss")
+            .team("acme")
+            .role("admin", "acme");
+        let token = world.token_of(&boss).await;
+        let (status, text) = world
+            .send(Some(&token), rpc("prompts/list", &json!({})))
+            .await;
+        assert_eq!(status, 200, "{text}");
+        assert!(text.contains(r#""name":"plain""#), "{text}");
+        assert!(!text.contains(r#""name":"admin""#), "{text}");
+    }
+
+    #[tokio::test]
+    async fn hides_a_resource_that_the_decider_refuses_from_the_list() {
+        let world = deciding(Verdict::Deny);
+        let boss = ZitadelFakeUser::new("boss")
+            .team("acme")
+            .role("admin", "acme");
+        let token = world.token_of(&boss).await;
+        let (status, text) = world
+            .send(Some(&token), rpc("resources/list", &json!({})))
+            .await;
+        assert_eq!(status, 200, "{text}");
+        assert!(text.contains(r#""uri":"todo://plain""#), "{text}");
+        assert!(!text.contains(r#""uri":"todo://admin""#), "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_temporary_error_of_the_decider_fails_the_list() {
+        let boss = ZitadelFakeUser::new("boss")
+            .team("acme")
+            .role("admin", "acme")
+            .scope("todos:delete");
+        let (_, text) = listed(Verdict::Unavailable, boss).await;
+        assert!(text.contains(r#""code":-32603"#), "{text}");
+    }
+
+    pub(crate) fn deciding(verdict: Verdict) -> World {
+        let clock = ZitadelFixedClock::at(START);
+        let issuer = ZitadelFakeIssuer::new(clock.clone());
+        let variables = [
+            ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
+            ("ZITADEL_CLIENT_ID", "client"),
+        ]
+        .map(|(k, v)| (k.into(), v.into()));
+        let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+            .http_client(issuer.clone())
+            .clock(clock.clone())
+            .decider(verdict)
+            .build()
+            .unwrap();
+        let mut todos = Todos::with_tools(&json!({
+            "plain": {},
+            "admin": ruled(&json!({"roles": ["admin"]})),
+            "scoped": ruled(&json!({"scopes": ["todos:delete"]})),
+        }));
+        todos.prompts = BTreeMap::from([
+            ("plain".to_owned(), json!({})),
+            ("admin".to_owned(), ruled(&json!({"roles": ["admin"]}))),
+        ]);
+        todos.resources = BTreeMap::from([
+            ("todo://plain".to_owned(), json!({})),
+            (
+                "todo://admin".to_owned(),
+                ruled(&json!({"roles": ["admin"]})),
+            ),
+        ]);
+        todos.rules = vec![
+            ("todo://plain".to_owned(), ZitadelPolicy::new()),
+            (
+                "todo://admin".to_owned(),
+                ZitadelPolicy {
+                    roles: vec!["admin".to_owned()],
+                    ..ZitadelPolicy::new()
+                },
+            ),
+        ];
+        let factory = {
+            let todos = todos.clone();
+            move |_: &http::request::Parts| Ok(todos.hosted())
+        };
+        let endpoint = builder(&auth).build().unwrap();
+        let config = StreamableHttpServerConfig::default()
+            .with_legacy_session_mode(false)
+            .with_json_response(true)
+            .with_allowed_hosts(["mcp.test"]);
+        let service = endpoint.serve(factory, Arc::new(LocalSessionManager::default()), config);
+        World {
+            issuer,
+            clock,
+            endpoint,
+            service,
+            todos,
+        }
+    }
+
+    async fn refused(verdict: Verdict, name: &str, status: u16, says: &str) {
+        let world = deciding(verdict);
+        let boss = ZitadelFakeUser::new("boss")
+            .team("acme")
+            .role("admin", "acme")
+            .scope("todos:delete");
+        let token = world.token_of(&boss).await;
+        let (got, text) = world.send(Some(&token), call(name, &json!({}))).await;
+        assert_eq!(got, status, "{name}: {text}");
+        assert!(text.contains(says), "{name}: {text}");
+    }
+
+    #[tokio::test]
+    async fn refuses_a_role_that_the_decider_refuses() {
+        refused(Verdict::Deny, "admin", 403, "").await;
+    }
+
+    #[tokio::test]
+    async fn refuses_a_scope_that_the_decider_refuses() {
+        refused(Verdict::Deny, "scoped", 403, "insufficient_scope").await;
+    }
+
+    #[tokio::test]
+    async fn answers_503_when_the_decider_is_unavailable() {
+        refused(Verdict::Unavailable, "admin", 503, "").await;
+    }
+
+    #[tokio::test]
+    async fn refuses_when_the_decider_fails() {
+        refused(Verdict::Broken, "admin", 403, "").await;
+    }
+}
+
 mod gate {
     use super::*;
 

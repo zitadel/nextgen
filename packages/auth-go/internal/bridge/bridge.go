@@ -10,6 +10,7 @@ import (
 
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/port"
 )
 
@@ -43,6 +44,7 @@ type Auth struct {
 	Credential   credential.ZitadelCredential
 	PrivateHosts []netip.Prefix
 	Services     port.ZitadelServices
+	Decider      permission.ZitadelDecider
 }
 
 var (
@@ -59,6 +61,9 @@ var (
 	// ResourceOwner is set by package resource and reads the instance from the
 	// guard of a resource.
 	ResourceOwner func(guard any) any
+	// ResourceDecider is set by package resource and gives a
+	// *resource.ZitadelProtectedResource the decider of its application.
+	ResourceDecider func(resource, decider any)
 	// Internals is set by the root package for a *ZitadelAuth.
 	Internals func(auth any) Auth
 )

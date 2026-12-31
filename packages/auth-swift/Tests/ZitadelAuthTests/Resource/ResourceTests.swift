@@ -47,10 +47,12 @@ private struct App {
 
     init(
         _ options: ZitadelProtectedResourceOptions = ZitadelProtectedResourceOptions(),
-        issuer: ZitadelFakeIssuer = ZitadelFakeIssuer(), verifier: (any ZitadelTokenVerifier)? = nil
+        issuer: ZitadelFakeIssuer = ZitadelFakeIssuer(), verifier: (any ZitadelTokenVerifier)? = nil,
+        decider: (any ZitadelDecider)? = nil
     ) throws {
         self.issuer = issuer
-        auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
+        auth = try ZitadelAuth(
+            issuer.config(), options: ZitadelAuthOptions(services: issuer.services, decider: decider))
         var options = options
         options.audiences = [try ZitadelAudience(issuer.clientId)]
         resource = try auth.resource(try ZitadelResourceUrl(address), options: options, verifier: verifier)
@@ -128,6 +130,63 @@ private struct Holding: ZitadelTokenVerifier {
         service["sub"] = "s"
         service["client_id"] = "s"
         #expect(await app.call(try await app.bearer(service)).status == 403)
+    }
+}
+
+private struct Verdict: ZitadelDecider {
+    let answers: Set<ZitadelSubject.Kind> = [.role, .scope]
+    var allowed = true
+    var failure: (any Error)?
+    func decide(_ questions: [ZitadelQuestion]) async throws -> [ZitadelAnswer] {
+        if let failure { throw failure }
+        return questions.map { _ in ZitadelAnswer(allowed: allowed) }
+    }
+}
+
+private struct Broken: Error {}
+
+@Suite private struct TheDeciderOfTheApplicationAnswersTheRolesAndScopesOfTheAPI {
+    @Test func refusesAScopeTheDeciderRefuses() async throws {
+        let app = try App(try options(scopes: ["orders:read"]), decider: Verdict(allowed: false))
+        let response = await app.call(try await app.bearer(ZitadelJSONObject([("scope", "orders:read")])))
+        #expect(response.status == 403)
+        #expect(challenges(response).contains("error=\"insufficient_scope\""))
+    }
+
+    @Test func allowsAScopeTheDeciderAllowsEvenWhenTheTokenLacksIt() async throws {
+        let app = try App(try options(scopes: ["orders:read"]), decider: Verdict(allowed: true))
+        #expect(await app.call(try await app.bearer()).status == 200)
+    }
+
+    @Test func refusesARoleTheDeciderRefuses() async throws {
+        let app = try App(
+            try options(roles: ["admin"]), verifier: Holding(roles: ["admin"]), decider: Verdict(allowed: false))
+        #expect(await app.call("Bearer t").status == 403)
+    }
+
+    @Test func allowsARoleTheDeciderAllowsEvenWhenTheTokenLacksIt() async throws {
+        let app = try App(
+            try options(roles: ["admin"]), verifier: Holding(roles: []), decider: Verdict(allowed: true))
+        #expect(await app.call("Bearer t").status == 200)
+    }
+
+    @Test func refusesARoleWithoutAnActiveTeamEvenWhenTheDeciderAllowsIt() async throws {
+        let app = try App(try options(roles: ["admin"]), verifier: Teamless(), decider: Verdict(allowed: true))
+        #expect(await app.call("Bearer t").status == 403)
+    }
+
+    @Test func answers503WhenTheDeciderIsUnavailable() async throws {
+        let app = try App(
+            try options(scopes: ["orders:read"]),
+            decider: Verdict(failure: ZitadelAuthError(.serverUnavailable)))
+        let granted = try await app.bearer(ZitadelJSONObject([("scope", "orders:read")]))
+        #expect(await app.call(granted).status == 503)
+    }
+
+    @Test func refusesWhenTheDeciderFails() async throws {
+        let app = try App(try options(scopes: ["orders:read"]), decider: Verdict(failure: Broken()))
+        let granted = try await app.bearer(ZitadelJSONObject([("scope", "orders:read")]))
+        #expect(await app.call(granted).status == 403)
     }
 }
 

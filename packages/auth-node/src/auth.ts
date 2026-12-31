@@ -52,6 +52,7 @@ import type {
   ZitadelServices,
 } from "./port/port.ts";
 import {
+  bindPermissions,
   ZitadelProtectedResource,
   type ZitadelProtectedResourceOptions,
 } from "./resource/resource.ts";
@@ -412,6 +413,7 @@ export class ZitadelAuth {
       issuer,
       verifier: options.verifier ?? this.#verifierFor(issuer),
     });
+    bindPermissions(resource, this.permissions);
     ownGuard(resource.guard(), this.#guardParts);
     return resource;
   }

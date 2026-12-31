@@ -12,7 +12,9 @@ from urllib.parse import urlsplit
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.dialect.dialect import ZitadelPrincipal
 from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge, ZitadelProblem
+from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.internal.text import host_of, is_local_host
+from zitadel_auth.permission.permission import ZitadelPermissions, ZitadelQuestion
 from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proof.dpop import carries_token
 from zitadel_auth.session.session import (
@@ -99,6 +101,28 @@ def refusal(error: BaseException, problem_details: bool = False) -> ZitadelRefus
             cause=error,
         )
     return refuse(error.http_status, error.code, problem_details=problem_details, cause=error)
+
+
+def allows(
+    permissions: ZitadelPermissions,
+    principal: ZitadelPrincipal,
+    subjects: Sequence[ZitadelRole | ZitadelScope],
+) -> bool:
+    """Whether the deciders allow the principal every subject, a role or a scope.
+
+    Each subject goes to the decider of its kind, the custom one when it answers that
+    kind, else the built-in one. A decider that refuses, or fails in a way that is not
+    temporary, denies. A temporary failure is raised, to be answered with ``refusal``.
+    """
+    if not subjects:
+        return True
+    try:
+        answers = permissions.decide([ZitadelQuestion(principal, subject) for subject in subjects])
+    except Exception as error:
+        if isinstance(error, ZitadelAuthError) and error.temporary:
+            raise
+        return False
+    return len(answers) == len(subjects) and all(answer.allowed is True for answer in answers)
 
 
 def open_session(sessions: ZitadelSessions, request: Request) -> ZitadelOpenedSession:

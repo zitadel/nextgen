@@ -13,6 +13,7 @@ from zitadel_auth.failure.failure import ZitadelAuthError, ZitadelChallenge, Zit
 from zitadel_auth.guard.guard import (
     ZitadelProceed,
     ZitadelRefuse,
+    allows,
     bearer_token,
     open_session,
     refusal,
@@ -26,7 +27,13 @@ from zitadel_auth.guard.guards import (
     ZitadelGuardParts,
     ZitadelRejectGuard,
 )
-from zitadel_auth.permission.permission import ZitadelPermissions
+from zitadel_auth.identifier.identifier import ZitadelRole
+from zitadel_auth.permission.permission import (
+    ZitadelAnswer,
+    ZitadelPermissions,
+    ZitadelRoleDecider,
+    ZitadelScopeDecider,
+)
 from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.resource.resource import ZitadelProtectedResource
 from zitadel_auth.session.session import ZitadelSessions, ZitadelUserSession
@@ -449,3 +456,47 @@ def test_DoesNotGiveOneInstanceTheSessionThatAnotherOpened() -> None:
     for sessions in (first, second, first):
         open_session(sessions, request)
     assert [source.loads for source in sources] == [1, 1]
+
+
+class _Decides:
+    """A custom decider that answers roles with one outcome, or fails."""
+
+    answers = ("role",)
+
+    def __init__(self, outcome: bool | Exception) -> None:
+        self.outcome = outcome
+
+    def decide(self, questions: list[Any]) -> list[ZitadelAnswer]:
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return [ZitadelAnswer(allowed=self.outcome is True) for _ in questions]
+
+
+_ADA = ZitadelV4Dialect().principal(ZitadelFakeUser("ada").claims())
+_ADMIN = [ZitadelRole("admin")]
+
+
+def _permissions(outcome: bool | Exception) -> ZitadelPermissions:
+    return ZitadelPermissions([_Decides(outcome), ZitadelRoleDecider(), ZitadelScopeDecider()])
+
+
+def test_AllowsAHolderWhenTheDeciderAllows() -> None:
+    assert allows(_permissions(True), _ADA, _ADMIN) is True
+
+
+def test_AllowsNothingToAskWithoutAQuestion() -> None:
+    assert allows(_permissions(False), _ADA, []) is True
+
+
+def test_RefusesWhenTheDeciderRefuses() -> None:
+    assert allows(_permissions(False), _ADA, _ADMIN) is False
+
+
+def test_DeniesWhenTheDeciderFailsAndTheFailureIsNotTemporary() -> None:
+    assert allows(_permissions(RuntimeError("boom")), _ADA, _ADMIN) is False
+
+
+def test_ThrowsATemporaryFailureOfTheDeciderToBeAnsweredAsARefusal() -> None:
+    with pytest.raises(ZitadelAuthError) as failure:
+        allows(_permissions(ZitadelAuthError("server_unavailable")), _ADA, _ADMIN)
+    assert failure.value.temporary is True

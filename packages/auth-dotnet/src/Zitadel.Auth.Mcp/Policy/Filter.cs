@@ -23,7 +23,7 @@ internal interface IListSource
     void Changed();
     Task<Rules> LoadAsync(Asked asked, CancellationToken cancellationToken);
     Task<JsonObject> CallAsync(string method, JsonObject parameters, Asked asked, CancellationToken cancellationToken);
-    bool MayCall(JsonObject? meta, ZitadelPrincipal? principal, string list);
+    Task<bool> MayCallAsync(JsonObject? meta, ZitadelPrincipal? principal, string list, CancellationToken cancellationToken);
     void Warn(Exception error);
 }
 
@@ -106,8 +106,7 @@ internal sealed partial class ListFilter(IListSource endpoint)
                     List<JsonObject?> metas = rules is null
                         ? [entry["_meta"] as JsonObject]
                         : [.. rules.List(listing.List).Where(e => e.Match(name)).Select(e => e.Meta)];
-                    var visible = IsForEveryone(metas)
-                        || (metas.Count > 0 && metas.All(m => endpoint.MayCall(m, asked.Principal, listing.List) || IsUnguarded(m, asked.Principal)));
+                    var visible = IsForEveryone(metas) || (metas.Count > 0 && await MayListAsync(metas, asked, listing.List, cancellationToken).ConfigureAwait(false));
                     if (visible) kept.Add(item?.DeepClone());
                 }
                 output[listing.Field] = kept;
@@ -121,6 +120,15 @@ internal sealed partial class ListFilter(IListSource endpoint)
             endpoint.Warn(error);
             return await Failed(id).Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private async Task<bool> MayListAsync(List<JsonObject?> metas, Asked asked, string list, CancellationToken cancellationToken)
+    {
+        foreach (var meta in metas)
+        {
+            if (!(await endpoint.MayCallAsync(meta, asked.Principal, list, cancellationToken).ConfigureAwait(false) || IsUnguarded(meta, asked.Principal))) return false;
+        }
+        return true;
     }
 
     private static HttpResponseMessage Failed(JsonNode? id) => Json.Response(new JsonObject

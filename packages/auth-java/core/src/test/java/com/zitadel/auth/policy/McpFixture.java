@@ -6,6 +6,9 @@ import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.internal.Json;
+import com.zitadel.auth.permission.ZitadelAnswer;
+import com.zitadel.auth.permission.ZitadelDecider;
+import com.zitadel.auth.permission.ZitadelQuestion;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
 import com.zitadel.auth.testkit.ZitadelFakeIssuer;
@@ -15,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** An MCP server without an SDK, an issuer and requests against an endpoint. */
 final class McpFixture {
@@ -23,11 +27,70 @@ final class McpFixture {
             Map.of("admin", Map.of("t", "x")));
     static final Map<String, Object> TEAM = Map.of("urn:zitadel:iam:user:resourceowner:id", "t");
 
+    static final ZitadelFakeUser ADA = new ZitadelFakeUser("ada", "t", List.of("admin"), List.of("todos:delete"), false);
+
     final ZitadelFixedClock clock = new ZitadelFixedClock(1_800_000_000L);
     final ZitadelFakeIssuer issuer = new ZitadelFakeIssuer("https://zitadel.example.com", clock);
-    final ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
-            .redirectUrl("https://app.example.com/auth/callback").secrets(ZitadelFakeUser.TEST_SECRET)
-            .lifetime(3600, 86_400).build(), ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
+    final ZitadelAuth auth;
+
+    McpFixture() {
+        this(null);
+    }
+
+    McpFixture(ZitadelDecider decider) {
+        auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
+                .redirectUrl("https://app.example.com/auth/callback").secrets(ZitadelFakeUser.TEST_SECRET)
+                .lifetime(3600, 86_400).build(),
+                ZitadelAuthOptions.builder().http(issuer).clock(clock).decider(decider).build());
+    }
+
+    /** Says no to every question about one value of one kind, and yes to the rest. */
+    static final class Denying implements ZitadelDecider {
+        private final String kind;
+        private final String value;
+
+        Denying(String kind, String value) {
+            this.kind = kind;
+            this.value = value;
+        }
+
+        @Override
+        public Set<String> answers() {
+            return Set.of(kind);
+        }
+
+        @Override
+        public List<ZitadelAnswer> decide(List<ZitadelQuestion> questions) {
+            return questions.stream().map(q -> q.subject().value().equals(value) ? ZitadelAnswer.deny("no")
+                    : ZitadelAnswer.allow()).toList();
+        }
+    }
+
+    /** Fails every question of one kind with the given error. */
+    static final class Failing implements ZitadelDecider {
+        private final String kind;
+        private final RuntimeException error;
+
+        Failing(String kind, RuntimeException error) {
+            this.kind = kind;
+            this.error = error;
+        }
+
+        @Override
+        public Set<String> answers() {
+            return Set.of(kind);
+        }
+
+        @Override
+        public List<ZitadelAnswer> decide(List<ZitadelQuestion> questions) {
+            throw error;
+        }
+    }
+
+    /** Asks the token of ADA for a request that names a method and its params. */
+    ZitadelHttpRequest asAda(String method, Object params) {
+        return post(message(method, params)).withHeader("authorization", "Bearer " + issuer.token(ADA, URL));
+    }
 
     /** The server: entries with their {@code _meta}; a null value has none. */
     static final class Server implements ZitadelMcpEndpoint.Handler {

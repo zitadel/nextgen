@@ -22,12 +22,16 @@ import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.guard.ZitadelAllGuards;
 import com.zitadel.auth.guard.ZitadelGuard;
 import com.zitadel.auth.guard.ZitadelGuardResult;
+import com.zitadel.auth.guard.ZitadelRefuse;
 import com.zitadel.auth.guard.ZitadelProceed;
 import com.zitadel.auth.guard.ZitadelRefuse;
 import com.zitadel.auth.identifier.ZitadelAudience;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelRole;
 import com.zitadel.auth.identifier.ZitadelScope;
+import com.zitadel.auth.permission.ZitadelAnswer;
+import com.zitadel.auth.permission.ZitadelDecider;
+import com.zitadel.auth.permission.ZitadelQuestion;
 import com.zitadel.auth.port.ZitadelCache;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelMemoryCache;
@@ -44,6 +48,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -219,6 +224,88 @@ class ResourceTest {
             service.put("sub", "s");
             service.put("client_id", "s");
             assertEquals(403, status(call(api, "Bearer " + token(service))));
+        }
+    }
+
+    @Nested
+    class ACustomDeciderAnswersTheRolesAndScopesOfAnApi {
+        private ZitadelProtectedResource api(ZitadelDecider decider, java.util.function.Consumer<Values> set) {
+            var deciding = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app").build(),
+                    ZitadelAuthOptions.builder().http(issuer).clock(clock).decider(decider).build());
+            var values = new Values();
+            values.verifier = (token, want) -> new ZitadelV4Dialect().principal(new ZitadelClaims(Map.of(
+                    "sub", "u", "sid", "s", "auth_time", clock.now().getEpochSecond(), "aud", "app",
+                    "urn:zitadel:iam:user:resourceowner:id", "t",
+                    "urn:zitadel:iam:org:project:roles", Map.of("admin", Map.of("t", Map.of())),
+                    "scope", "orders:read")), token);
+            set.accept(values);
+            return deciding.resource(ZitadelResourceUrl.of(ADDRESS), values.build());
+        }
+
+        private static ZitadelDecider denies(String kind, String value) {
+            return new ZitadelDecider() {
+                @Override
+                public Set<String> answers() {
+                    return Set.of(kind);
+                }
+
+                @Override
+                public List<ZitadelAnswer> decide(List<ZitadelQuestion> questions) {
+                    return questions.stream().map(q -> q.subject().value().equals(value)
+                            ? ZitadelAnswer.deny("no") : ZitadelAnswer.allow()).toList();
+                }
+            };
+        }
+
+        private static ZitadelDecider fails(String kind, RuntimeException error) {
+            return new ZitadelDecider() {
+                @Override
+                public Set<String> answers() {
+                    return Set.of(kind);
+                }
+
+                @Override
+                public List<ZitadelAnswer> decide(List<ZitadelQuestion> questions) {
+                    throw error;
+                }
+            };
+        }
+
+        @Test
+        void refusesARoleTheDeciderDenies() {
+            var api = api(denies("role", "admin"), v -> v.roles = List.of(ZitadelRole.of("admin")));
+            assertEquals(403, status(call(api, "Bearer t")));
+        }
+
+        @Test
+        void refusesAScopeTheDeciderDenies() {
+            var api = api(denies("scope", "orders:read"), v -> v.scopes = List.of(ZitadelScope.of("orders:read")));
+            var result = call(api, "Bearer t");
+            assertEquals(403, status(result));
+            assertTrue(challenge(result).contains("insufficient_scope"), challenge(result));
+        }
+
+        @Test
+        void answersATemporaryErrorOfTheDeciderAsTheGuardsDo() {
+            var failing = fails("role", new ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE));
+            var api = api(failing, v -> v.roles = List.of(ZitadelRole.of("admin")));
+            assertEquals(503, status(call(api, "Bearer t")));
+        }
+
+        @Test
+        void refusesWhenTheDeciderFailsWithAnErrorThatIsNotTemporary() {
+            var failing = fails("scope", new IllegalStateException("broken"));
+            var api = api(failing, v -> v.scopes = List.of(ZitadelScope.of("orders:read")));
+            assertEquals(403, status(call(api, "Bearer t")));
+        }
+
+        @Test
+        void attachesTheErrorOfTheDeciderAsTheCauseOfTheRefusal() {
+            var error = new IllegalStateException("broken");
+            var api = api(fails("scope", error), v -> v.scopes = List.of(ZitadelScope.of("orders:read")));
+            var result = call(api, "Bearer t");
+            assertEquals(403, status(result));
+            assertSame(error, ((ZitadelRefuse) result).cause());
         }
     }
 

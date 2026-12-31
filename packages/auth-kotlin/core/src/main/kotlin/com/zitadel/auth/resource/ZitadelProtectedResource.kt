@@ -19,8 +19,12 @@ import com.zitadel.auth.identifier.ZitadelResourceUrl
 import com.zitadel.auth.identifier.ZitadelRole
 import com.zitadel.auth.identifier.ZitadelScope
 import com.zitadel.auth.internal.ZitadelOwned
+import com.zitadel.auth.permission.ZitadelPermissions
+import com.zitadel.auth.permission.ZitadelQuestion
+import com.zitadel.auth.permission.ZitadelSubject
 import com.zitadel.auth.port.ZitadelHttpRequest
 import com.zitadel.auth.proof.ZitadelProofChecker
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * An API that accepts the tokens of the issuer. It refuses a request that sends no token with a
@@ -43,6 +47,7 @@ class ZitadelProtectedResource(
     private val verifier: ZitadelTokenVerifier
     private val address: String
     private val guard: ZitadelGuard
+    private val permissions: ZitadelPermissions
 
     init {
         val audiences =
@@ -57,6 +62,7 @@ class ZitadelProtectedResource(
         this.verifier = options.verifier ?: verifier
         this.address = address.value
         guard = Guard(owner)
+        permissions = owner as? ZitadelPermissions ?: ZitadelPermissions()
     }
 
     /**
@@ -198,20 +204,7 @@ class ZitadelProtectedResource(
                 )
             }
         }
-        val allowed = callers.contains(principal.kind)
-        if (allowed && !scopes.all { principal.hasScope(it) }) {
-            return ZitadelRefuse.of(
-                403,
-                ZitadelErrorCode.PERMISSION_MISSING,
-                challenges(sent, "insufficient_scope", needed),
-                binding.headers,
-                details,
-                null,
-            )
-        }
-        if (
-            !allowed || (roles.isNotEmpty() && !roles.all { principal.holds(it, principal.team) })
-        ) {
+        if (!callers.contains(principal.kind)) {
             return ZitadelRefuse.of(
                 403,
                 ZitadelErrorCode.PERMISSION_MISSING,
@@ -221,7 +214,70 @@ class ZitadelProtectedResource(
                 null,
             )
         }
+        if (scopes.isNotEmpty()) {
+            val denial =
+                grant(principal, scopes, details) { cause ->
+                    ZitadelRefuse.of(
+                        403,
+                        ZitadelErrorCode.PERMISSION_MISSING,
+                        challenges(sent, "insufficient_scope", needed),
+                        binding.headers,
+                        details,
+                        cause,
+                    )
+                }
+            if (denial != null) {
+                return denial
+            }
+        }
+        if (roles.isNotEmpty()) {
+            val denial =
+                grant(principal, roles, details) { cause ->
+                    ZitadelRefuse.of(
+                        403,
+                        ZitadelErrorCode.PERMISSION_MISSING,
+                        emptyList(),
+                        binding.headers,
+                        details,
+                        cause,
+                    )
+                }
+            if (denial != null) {
+                return denial
+            }
+        }
         return ZitadelProceed(principal, null, binding.headers)
+    }
+
+    /**
+     * Null if the deciders grant every subject, otherwise the refusal. A temporary decider error
+     * refuses as the guards do; any other error denies.
+     */
+    private fun grant(
+        principal: ZitadelPrincipal,
+        subjects: List<ZitadelSubject>,
+        details: Boolean,
+        denied: (Throwable?) -> ZitadelGuardResult,
+    ): ZitadelGuardResult? {
+        var failure: Throwable? = null
+        val granted =
+            try {
+                permissions
+                    .decide(subjects.map { ZitadelQuestion(principal, it, null, null) })
+                    .all { it.allowed }
+            } catch (e: ZitadelAuthException) {
+                if (e.temporary()) {
+                    return ZitadelRefuse.from(e, details)
+                }
+                failure = e
+                false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                failure = e
+                false
+            }
+        return if (granted) null else denied(failure)
     }
 
     private fun challenges(

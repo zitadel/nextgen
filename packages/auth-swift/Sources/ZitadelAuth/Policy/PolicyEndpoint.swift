@@ -94,11 +94,6 @@ private func properties(_ schema: ZitadelJSON?) -> [String] {
     }
 }
 
-private func roleMatches(_ access: ZitadelPolicy, _ principal: ZitadelPrincipal) -> Bool {
-    let roles = access.roles ?? []
-    return roles.isEmpty || roles.allSatisfy { (try? ZitadelRole($0)).map { principal.holds($0) } ?? false }
-}
-
 private func ownerOf(_ principal: ZitadelPrincipal?) -> String {
     guard let principal else { return "anonymous" }
     let claims = principal.claims
@@ -463,7 +458,7 @@ public final class ZitadelMcpEndpoint: Sendable {
         } else if principal == nil, !(anonymous && (request.method == "GET" || request.method == "DELETE")) {
             return refuse(401, .loginRequired)
         } else {
-            if let principal, let refused = checkCaller(principal, scheme) { return refused }
+            if let principal, let refused = await checkCaller(principal, scheme) { return refused }
             if let session {
                 if let stranger = await checkSession(session, principal) { return stranger }
                 context = McpContext(session: session, version: version)
@@ -512,7 +507,9 @@ public final class ZitadelMcpEndpoint: Sendable {
                 () async throws -> ZitadelHttpResponse? in
                 let now = try await cache.get(key)
                 if now != "anonymous", now != mine { return unknown }
-                if principal.map({ self.checkCaller($0) == nil }) ?? true {
+                var callerAllowed = true
+                if let principal { callerAllowed = await self.checkCaller(principal) == nil }
+                if callerAllowed {
                     try await cache.put(key, mine, lifeSeconds: sessionSeconds)
                     if principal != nil {
                         await self.memory.forget(key)
@@ -623,14 +620,19 @@ public final class ZitadelMcpEndpoint: Sendable {
         return response
     }
 
-    private func checkCaller(_ principal: ZitadelPrincipal, _ scheme: String = "", bound: Bool = false)
+    private func checkCaller(_ principal: ZitadelPrincipal, _ scheme: String = "", bound: Bool = false) async
         -> ZitadelHttpResponse?
     {
         guard options.callers.contains(principal.kind) else { return refuse(403, .permissionMissing) }
-        guard options.scopes.allSatisfy(principal.hasScope) else {
-            return refuse(
-                403, .permissionMissing,
-                ZitadelChallenge(error: "insufficient_scope", scope: options.scopes.map(\.value)), scheme, bound: bound)
+        do {
+            guard try await scopesAllowed(options.scopes.map(\.value), principal) else {
+                return refuse(
+                    403, .permissionMissing,
+                    ZitadelChallenge(error: "insufficient_scope", scope: options.scopes.map(\.value)), scheme,
+                    bound: bound)
+            }
+        } catch {
+            return unavailable((error as? ZitadelAuthError)?.code ?? .serverUnavailable)
         }
         return nil
     }
@@ -652,7 +654,7 @@ public final class ZitadelMcpEndpoint: Sendable {
             if unknown, ["name", "uri", "ref"].contains(where: { params[$0] != nil }) { return denied() }
             let anonymous =
                 anonymousListing && (method.map { openMethods.contains($0) || $0.hasPrefix("notifications/") } ?? false)
-            if let principal { return checkCaller(principal, scheme) }
+            if let principal { return await checkCaller(principal, scheme) }
             return anonymous ? nil : refuse(401, .loginRequired)
         }
         var entries: [ZitadelPolicy] = []
@@ -708,7 +710,7 @@ public final class ZitadelMcpEndpoint: Sendable {
         }
         let arguments = params["arguments"]?.object ?? ZitadelJSONObject()
         for access in entries {
-            if let refused = apply(access, principal, arguments, named.list, scheme) { return refused }
+            if let refused = await apply(access, principal, arguments, named.list, scheme) { return refused }
         }
         let takes = method == "tools/call" || method == "prompts/get"
         return takes && misspelled(params["arguments"] ?? .null, names) ? ZitadelHttpResponse(status: 400) : nil
@@ -717,8 +719,11 @@ public final class ZitadelMcpEndpoint: Sendable {
     private func apply(
         _ access: ZitadelPolicy, _ principal: ZitadelPrincipal?, _ arguments: ZitadelJSONObject,
         _ list: ZitadelListKind, _ scheme: String
-    ) -> ZitadelHttpResponse? {
-        if access.public == true { return principal.flatMap { checkCaller($0, scheme) } }
+    ) async -> ZitadelHttpResponse? {
+        if access.public == true {
+            guard let principal else { return nil }
+            return await checkCaller(principal, scheme)
+        }
         let bound = access.proof == .dpop
         var scopes: [String] = []
         for scope in options.scopes.map(\.value) + (access.scopes ?? []) where !scopes.contains(scope) {
@@ -733,8 +738,11 @@ public final class ZitadelMcpEndpoint: Sendable {
             return refuse(
                 401, .proofInvalid, ZitadelChallenge(error: "invalid_token", scope: listed), scheme, bound: true)
         }
-        guard isCaller(access, principal), roleMatches(access, principal) else {
-            return refuse(403, .permissionMissing)
+        guard isCaller(access, principal) else { return refuse(403, .permissionMissing) }
+        do {
+            guard try await rolesAllowed(access, principal) else { return refuse(403, .permissionMissing) }
+        } catch {
+            return unavailable((error as? ZitadelAuthError)?.code ?? .serverUnavailable)
         }
         if access.team?.argument != nil, list == .resources { return refuse(500, .configInvalid) }
         let team = principal.team?.value
@@ -743,12 +751,46 @@ public final class ZitadelMcpEndpoint: Sendable {
         {
             return refuse(403, .permissionMissing)
         }
-        guard scopes.allSatisfy({ (try? ZitadelScope($0)).map(principal.hasScope) ?? false }) else {
+        let scoped: Bool
+        do {
+            scoped = try await scopesAllowed(scopes, principal)
+        } catch {
+            return unavailable((error as? ZitadelAuthError)?.code ?? .serverUnavailable)
+        }
+        guard scoped else {
             return refuse(
                 403, .permissionMissing, ZitadelChallenge(error: "insufficient_scope", scope: scopes), scheme,
                 bound: bound)
         }
         return checkLogin(access, principal, scopes, scheme)
+    }
+
+    /// Asks the deciders of the application about a role or a scope, as the guards do. A decider that
+    /// fails denies, and an outage stays an outage.
+    private func permitted(_ principal: ZitadelPrincipal, _ subject: ZitadelSubject) async throws -> Bool {
+        do {
+            let answers = try await auth.permissions.decide([ZitadelQuestion(principal: principal, subject: subject)])
+            return answers.first?.allowed == true
+        } catch {
+            if (error as? ZitadelAuthError)?.code.isTemporary == true { throw error }
+            return false
+        }
+    }
+
+    private func rolesAllowed(_ access: ZitadelPolicy, _ principal: ZitadelPrincipal) async throws -> Bool {
+        for name in access.roles ?? [] {
+            guard principal.team != nil, let role = try? ZitadelRole(name) else { return false }
+            guard try await permitted(principal, .role(role)) else { return false }
+        }
+        return true
+    }
+
+    private func scopesAllowed(_ scopes: [String], _ principal: ZitadelPrincipal) async throws -> Bool {
+        for name in scopes {
+            guard let scope = try? ZitadelScope(name) else { return false }
+            guard try await permitted(principal, .scope(scope)) else { return false }
+        }
+        return true
     }
 
     private func checkLogin(
@@ -885,13 +927,26 @@ extension ZitadelMcpEndpoint: ListSource {
         return answered
     }
 
-    func mayCall(_ meta: ZitadelJSON, _ principal: ZitadelPrincipal?, _ list: ZitadelListKind) -> Bool {
+    func mayCall(_ meta: ZitadelJSON, _ principal: ZitadelPrincipal?, _ list: ZitadelListKind) async throws -> Bool {
         guard let access = try? meta[zitadelAccessKey].map(parseZitadelPolicy) ?? ZitadelPolicy() else { return false }
         if access.public == true { return true }
         guard let principal, !(access.team?.argument != nil && list == .resources) else { return false }
         let needsTeam = access.team?.required == true || access.team?.argument != nil
-        return isCaller(access, principal) && roleMatches(access, principal)
-            && !(needsTeam && principal.team == nil)
-            && !(principal.kind == .service && checkLogin(access, principal, []) != nil)
+        guard isCaller(access, principal), !(needsTeam && principal.team == nil),
+            !(principal.kind == .service && checkLogin(access, principal, []) != nil)
+        else { return false }
+        guard try await rolesAllowed(access, principal) else { return false }
+        return try await scopesShown(options.scopes.map(\.value) + (access.scopes ?? []), principal)
+    }
+
+    /// A scope takes an entry out of a list only when the decider of the application answers scopes.
+    /// Otherwise the entry stays listed, and the call refuses the missing scope with its challenge.
+    private func scopesShown(_ scopes: [String], _ principal: ZitadelPrincipal) async throws -> Bool {
+        guard auth.permissions.answersCustom(.scope) else { return true }
+        for name in scopes {
+            guard let scope = try? ZitadelScope(name) else { continue }
+            guard try await permitted(principal, .scope(scope)) else { return false }
+        }
+        return true
     }
 }

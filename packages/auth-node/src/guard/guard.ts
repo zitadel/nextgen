@@ -1,4 +1,5 @@
-import { isLoopback } from "../identifier/identifier.ts";
+import { isLoopback, type ZitadelRole, type ZitadelScope } from "../identifier/identifier.ts";
+import type { ZitadelPermissions } from "../permission/permission.ts";
 import { ZitadelAttributes } from "../telemetry/telemetry.ts";
 import { observe, publishLog } from "../telemetry/channel.ts";
 import { ZitadelAccessToken } from "../credential/credential.ts";
@@ -131,6 +132,36 @@ export function refusal(error: unknown, problemDetails = false): ZitadelRefuse {
   }
   const status = error.httpStatus;
   return refuse(status, error.code, { problemDetails, cause: error });
+}
+
+/**
+ * Whether the deciders allow the principal every subject, a role or a scope. Each
+ * subject goes to the decider of its kind, the custom one when it answers that kind,
+ * else the built-in one. A decider that refuses, or fails in a way that is not
+ * temporary, denies. A temporary failure is thrown, to be answered with {@link refusal}.
+ *
+ * @example
+ * ```ts
+ * const allowed = await allows(auth.permissions, principal, [ZitadelRole.from("admin")]);
+ * ```
+ */
+export async function allows(
+  permissions: ZitadelPermissions,
+  principal: ZitadelPrincipal,
+  subjects: readonly (ZitadelRole | ZitadelScope)[],
+): Promise<boolean> {
+  if (subjects.length === 0) {
+    return true;
+  }
+  try {
+    const answers = await permissions.decide(subjects.map((subject) => ({ principal, subject })));
+    return answers.length === subjects.length && answers.every((answer) => answer.allowed === true);
+  } catch (error) {
+    if (ZitadelAuthError.is(error) && error.temporary) {
+      throw error;
+    }
+    return false;
+  }
 }
 
 const opened = new WeakMap<Request, Map<ZitadelSessions, ZitadelOpenedSession>>();

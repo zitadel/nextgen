@@ -135,5 +135,11 @@ class ZitadelPermissions:
                     answers[index] = ZitadelAnswer(False, reason)
         return answers
 
+    def answers_custom(self, kind: str) -> bool:
+        decider = self._find(kind)
+        return decider is not None and not isinstance(
+            decider, (ZitadelRoleDecider, ZitadelScopeDecider)
+        )
+
     def _find(self, kind: str) -> ZitadelDecider | None:
         return next((d for d in self._deciders if kind in getattr(d, "answers", ("action",))), None)

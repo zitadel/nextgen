@@ -18,6 +18,7 @@ from zitadel_auth.guard.guards import ZitadelActorGuard, ZitadelAllGuards
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.jose.jose import ZitadelPemSigner
 from zitadel_auth.options import ZitadelAuthOptions
+from zitadel_auth.permission.permission import ZitadelAnswer, ZitadelPermissions
 from zitadel_auth.port.port import ZitadelMemoryCache
 from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proof.dpop import ZitadelDPoPChecker, ZitadelDPoPSender
@@ -31,11 +32,11 @@ _URL = f"{_API}/orders"
 
 
 class _World:
-    def __init__(self) -> None:
+    def __init__(self, decider: Any = None) -> None:
         self.issuer = ZitadelFakeIssuer()
         self.auth = ZitadelAuth(
             self.issuer.config(),
-            ZitadelAuthOptions(transport=self.issuer, clock=self.issuer.clock),
+            ZitadelAuthOptions(transport=self.issuer, clock=self.issuer.clock, decider=decider),
         )
 
     def token(self, user: ZitadelFakeUser | None = None, **claims: Any) -> str:
@@ -592,3 +593,82 @@ def test_NamesTheScopesInThe401OfAnotherAudience() -> None:
     response = world.call([f"Bearer {token}"], scopes=(ZitadelScope("orders:read"),))
     assert response.status == 401
     assert 'scope="orders:read"' in _challenge(response)
+
+
+class _Decides:
+    """A custom decider that answers the kinds it names with one outcome, or fails."""
+
+    def __init__(self, answers: tuple[str, ...], outcome: bool | Exception) -> None:
+        self.answers = answers
+        self.outcome = outcome
+
+    def decide(self, questions: list[Any]) -> list[ZitadelAnswer]:
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return [ZitadelAnswer(allowed=self.outcome is True) for _ in questions]
+
+
+_ADMIN = ZitadelRole("admin")
+
+
+@pytest.mark.parametrize(("outcome", "status"), [(False, 403), (True, 200)])
+def test_ACustomDeciderAnswersAnAPIRole(outcome: bool, status: int) -> None:
+    world = _World(_Decides(("role",), outcome))
+    user = ZitadelFakeUser("ada", team="acme", roles=(_ADMIN,))
+    assert world.call([f"Bearer {world.token(user)}"], roles=(_ADMIN,)).status == status
+
+
+@pytest.mark.parametrize(("outcome", "status"), [(False, 403), (True, 200)])
+def test_ACustomDeciderAnswersAnAPIScope(outcome: bool, status: int) -> None:
+    world = _World(_Decides(("scope",), outcome))
+    header = [f"Bearer {world.token(scope='orders:read')}"]
+    assert world.call(header, scopes=(ZitadelScope("orders:read"),)).status == status
+
+
+def test_ACustomDeciderRefusesAnAPIScopeWithTheChallenge() -> None:
+    world = _World(_Decides(("scope",), False))
+    header = [f"Bearer {world.token(scope='orders:read')}"]
+    response = world.call(header, scopes=(ZitadelScope("orders:read"),))
+    assert response.status == 403
+    assert 'error="insufficient_scope"' in _challenge(response)
+
+
+def test_ACustomDeciderThatAnswersOnlyScopesKeepsTheBuiltInRoleCheck() -> None:
+    world = _World(_Decides(("scope",), False))
+    user = ZitadelFakeUser("ada", team="acme", roles=(_ADMIN,))
+    assert world.call([f"Bearer {world.token(user)}"], roles=(_ADMIN,)).status == 200
+
+
+def test_ACustomDeciderThatAnswersOnlyRolesKeepsTheBuiltInScopeCheck() -> None:
+    world = _World(_Decides(("role",), False))
+    header = [f"Bearer {world.token(scope='orders:read')}"]
+    assert world.call(header, scopes=(ZitadelScope("orders:read"),)).status == 200
+
+
+def test_ATemporaryFailureOfTheDecisionIsAnsweredAsAGuardAnswersIt() -> None:
+    world = _World(_Decides(("role",), ZitadelAuthError("server_unavailable")))
+    user = ZitadelFakeUser("ada", team="acme", roles=(_ADMIN,))
+    response = world.call([f"Bearer {world.token(user)}"], roles=(_ADMIN,))
+    assert response.status == 503
+    assert response.headers.get("retry-after") == "5"
+
+
+def test_ACustomDeciderThatFailsDeniesWhenTheFailureIsNotTemporary() -> None:
+    world = _World(_Decides(("role",), RuntimeError("boom")))
+    user = ZitadelFakeUser("ada", team="acme", roles=(_ADMIN,))
+    assert world.call([f"Bearer {world.token(user)}"], roles=(_ADMIN,)).status == 403
+
+
+def test_AResourceTakesNoPermissionsFromItsCaller() -> None:
+    world = _World()
+    with pytest.raises(TypeError):
+        world.auth.resource(_API, permissions=ZitadelPermissions([]))
+
+
+def test_ATokenWithoutATeamHoldsNoRoleEvenWhenTheDeciderAllows() -> None:
+    world = _World(_Decides(("role",), True))
+    claims = ZitadelFakeUser("ada", roles=(_ADMIN,)).claims()
+    del claims["urn:zitadel:iam:user:resourceowner:id"]
+    world.issuer.claims = claims
+    header = [f"Bearer {world.token()}"]
+    assert world.call(header, roles=(_ADMIN,)).status == 403

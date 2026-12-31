@@ -10,8 +10,11 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/internal/bridge"
+	"go.zitadel.com/auth/internal/deciders"
+	"go.zitadel.com/auth/permission"
 )
 
 // filter makes the lists of a server show only what the caller of an HTTP
@@ -50,6 +53,8 @@ func (g *ZitadelMCPEndpoint) addFilter(server *mcp.Server, key weak.Pointer[mcp.
 				return result, err
 			}
 			p, present := CallerFrom(req)
+			decider := bridge.Internals(g.auth).Decider
+			var askErr error
 			// An entry is shown when every rule that it is under says so.
 			visible := func(resource bool, metas ...mcp.Meta) bool {
 				everyone, usable := true, true
@@ -69,7 +74,15 @@ func (g *ZitadelMCPEndpoint) addFilter(server *mcp.Server, key weak.Pointer[mcp.
 						// shown.
 						usable = usable && (rule.Public || !has)
 					case !rule.Public:
-						usable = usable && permitted(p, rule) && !serviceLogin(p, rule) &&
+						ok, err := permitted(ctx, decider, p, rule)
+						if err == nil && ok && deciders.Answers(decider, "scope") {
+							ok, err = scopesAllowed(ctx, decider, p, rule)
+						}
+						if temporary(err) {
+							askErr = err
+							return false
+						}
+						usable = usable && err == nil && ok && !serviceLogin(p, rule) &&
 							(!resource || rule.Team.Argument == "")
 					}
 				}
@@ -107,6 +120,9 @@ func (g *ZitadelMCPEndpoint) addFilter(server *mcp.Server, key weak.Pointer[mcp.
 				r.ResourceTemplates = keep(r.ResourceTemplates, func(t *mcp.ResourceTemplate) bool { return visible(true, t.Meta) })
 				r.CacheScope = "private"
 			}
+			if askErr != nil {
+				return nil, &jsonrpc.Error{Code: -32603, Message: string(failure.CodeOf(askErr))}
+			}
 			if err != nil {
 				bridge.Internals(g.auth).Services.Logger.Error("the resource templates of the server could not be read")
 				return nil, &jsonrpc.Error{Code: -32603, Message: string(failure.CodePermissionMissing)}
@@ -122,6 +138,19 @@ func (g *ZitadelMCPEndpoint) shownToEveryone(rule ZitadelPolicy) bool {
 		return *rule.VisibleToEveryone
 	}
 	return g.options.everyone
+}
+
+// scopesAllowed asks the decider of the application for each scope of a rule. It
+// is used only when the decider answers scopes, because the list does not check
+// the scopes of the token itself.
+func scopesAllowed(ctx context.Context, decider permission.ZitadelDecider, p dialect.ZitadelPrincipal, rule ZitadelPolicy) (bool, error) {
+	for _, scope := range rule.Scopes {
+		allowed, err := answer(ctx, decider, p, permission.Scope(scope))
+		if err != nil || !allowed {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 func keep[T any](list []T, visible func(T) bool) []T {

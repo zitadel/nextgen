@@ -315,7 +315,7 @@ public final class ZitadelAuth: Sendable {
     ) throws -> ZitadelProtectedResource {
         try ZitadelProtectedResource(
             address, issuer: issuer ?? config.issuer, verifier: verifier ?? namedVerifier(issuer ?? config.issuer),
-            options: resource, owner: guards.parts.owner)
+            options: resource, owner: guards.parts.owner, permissions: permissions)
     }
 
     /// Whether the caller has a role or a scope, or may do an action. `decide` gives the

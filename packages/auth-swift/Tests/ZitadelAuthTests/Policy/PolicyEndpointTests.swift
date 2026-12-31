@@ -682,6 +682,67 @@ private func challenge(_ response: ZitadelHttpResponse) -> String {
     response.headers["www-authenticate"] ?? ""
 }
 
+private struct Verdict: ZitadelDecider {
+    let answers: Set<ZitadelSubject.Kind> = [.role, .scope]
+    var allowed = true
+    var failure: (any Error)?
+    func decide(_ questions: [ZitadelQuestion]) async throws -> [ZitadelAnswer] {
+        if let failure { throw failure }
+        return questions.map { _ in ZitadelAnswer(allowed: allowed) }
+    }
+}
+
+@Suite private struct TheDeciderOfTheApplicationAnswersTheRolesAndScopesOfACall {
+    @Test func refusesARoleTheDeciderRefuses() async throws {
+        let app = try McpApp(todoServer(), decider: Verdict(allowed: false))
+        #expect(try await app.call("admin", adminInTeam).status == 403)
+    }
+
+    @Test func refusesAScopeTheDeciderRefuses() async throws {
+        let app = try McpApp(todoServer(), decider: Verdict(allowed: false))
+        let response = try await app.call("scoped", ["scope": "todos:delete"])
+        #expect(response.status == 403)
+        #expect(challenge(response).contains(#"error="insufficient_scope""#))
+    }
+
+    @Test func allowsARoleTheDeciderAllowsEvenWhenTheTokenLacksIt() async throws {
+        let app = try McpApp(todoServer(), decider: Verdict(allowed: true))
+        #expect(try await app.call("admin", inTeam).status == 200)
+    }
+
+    @Test func answers503WhenTheDeciderIsUnavailable() async throws {
+        let app = try McpApp(todoServer(), decider: Verdict(failure: ZitadelAuthError(.serverUnavailable)))
+        #expect(try await app.call("admin", adminInTeam).status == 503)
+    }
+
+    @Test(arguments: [("initialize", [:] as ZitadelJSON), ("tools/list", [:] as ZitadelJSON)])
+    func refusesAnEndpointScopeTheDeciderRefusesOf(_ method: String, _ params: ZitadelJSON) async throws {
+        let app = try McpApp(todoServer(), { options, _ in options.scopes = [try ZitadelScope("mcp")] },
+            decider: Verdict(allowed: false))
+        let response = try await app.request(method, params, ["scope": "mcp"])
+        #expect(response.status == 403)
+        #expect(challenge(response).contains(#"error="insufficient_scope""#))
+    }
+
+    @Test func refusesAPublicEntryWhenTheDeciderRefusesTheEndpointScope() async throws {
+        let app = try McpApp(todoServer(), { options, _ in options.scopes = [try ZitadelScope("mcp")] },
+            decider: Verdict(allowed: false))
+        #expect(try await app.call("open", ["scope": "mcp"]).status == 403)
+    }
+
+    @Test func allowsAnEndpointScopeTheDeciderAllowsEvenWhenTheTokenLacksIt() async throws {
+        let app = try McpApp(todoServer(), { options, _ in options.scopes = [try ZitadelScope("mcp")] },
+            decider: Verdict(allowed: true))
+        #expect(try await app.call("plain", [:]).status == 200)
+    }
+
+    @Test func answers503WhenTheDeciderIsUnavailableForAnEndpointScope() async throws {
+        let app = try McpApp(todoServer(), { options, _ in options.scopes = [try ZitadelScope("mcp")] },
+            decider: Verdict(failure: ZitadelAuthError(.serverUnavailable)))
+        #expect(try await app.request("initialize", [:], ["scope": "mcp"]).status == 503)
+    }
+}
+
 @Suite private struct Configuration {
     @Test(arguments: ["metadataUrl", "bodyLimit", "callers", "origins"])
     func refusesToStartWithAWrong(_ field: String) {

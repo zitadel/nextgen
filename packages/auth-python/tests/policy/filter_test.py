@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 from mcp_server import ADMIN, Server, World, call, guarded, names, rpc
 
+from zitadel_auth.failure.failure import ZitadelAuthError
+from zitadel_auth.permission.permission import ZitadelAnswer, ZitadelQuestion
 from zitadel_auth.policy.policy import create
 
 _GATE = {
@@ -591,3 +593,39 @@ def test_Filters(method: str, plain: list[str], admin: list[str]) -> None:
     )
     assert names(world.send(world.token("low"), rpc(method))) == plain
     assert names(world.send(world.boss(), rpc(method))) == admin
+
+
+class Decides:
+    """A custom decider that answers roles with one outcome, or fails."""
+
+    answers = ("role",)
+
+    def __init__(self, outcome: bool | Exception) -> None:
+        self.outcome = outcome
+
+    def decide(self, questions: list[ZitadelQuestion]) -> list[ZitadelAnswer]:
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return [ZitadelAnswer(allowed=self.outcome is True) for _ in questions]
+
+
+def _listing(outcome: bool | Exception) -> World:
+    server = Server({"admin": ADMIN, "plain": None})
+    return World(server, wiring={"decider": Decides(outcome)})
+
+
+def test_LeavesOutAToolWithARoleThatTheDeciderRefuses() -> None:
+    world = _listing(False)
+    listed = names(world.send(world.boss(), rpc("tools/list")))
+    assert listed == ["plain"]
+
+
+def test_LeavesOutAToolWithARoleWhenTheDeciderFailsAndTheFailureIsNotTemporary() -> None:
+    world = _listing(RuntimeError("boom"))
+    assert names(world.send(world.boss(), rpc("tools/list"))) == ["plain"]
+
+
+def test_AnswersAListThatATemporaryFailureOfTheDeciderCannotBeReadFor() -> None:
+    world = _listing(ZitadelAuthError("server_unavailable"))
+    body = json.loads(world.send(world.boss(), rpc("tools/list")).body)
+    assert body["error"]["code"] == -32603

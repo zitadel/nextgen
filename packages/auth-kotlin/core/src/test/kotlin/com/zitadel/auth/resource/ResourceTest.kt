@@ -23,6 +23,9 @@ import com.zitadel.auth.identifier.ZitadelRole
 import com.zitadel.auth.identifier.ZitadelScope
 import com.zitadel.auth.jose.ZitadelClaims
 import com.zitadel.auth.jose.ZitadelPemSigner
+import com.zitadel.auth.permission.ZitadelAnswer
+import com.zitadel.auth.permission.ZitadelDecider
+import com.zitadel.auth.permission.ZitadelQuestion
 import com.zitadel.auth.port.ZitadelAddOutcome
 import com.zitadel.auth.port.ZitadelCache
 import com.zitadel.auth.port.ZitadelHttpRequest
@@ -51,6 +54,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private const val ADDRESS = "https://orders.example.com"
@@ -87,6 +91,21 @@ private class Values {
             proofs,
             false,
         )
+}
+
+private class DeniesOf(private val kind: String, private val value: String) : ZitadelDecider {
+    override fun answers(): Set<String> = setOf(kind)
+
+    override fun decide(questions: List<ZitadelQuestion>): List<ZitadelAnswer> = questions.map {
+        if (it.subject.value == value) ZitadelAnswer.deny("no") else ZitadelAnswer.allow()
+    }
+}
+
+private class FailsWith(private val kind: String, private val error: RuntimeException) :
+    ZitadelDecider {
+    override fun answers(): Set<String> = setOf(kind)
+
+    override fun decide(questions: List<ZitadelQuestion>): List<ZitadelAnswer> = throw error
 }
 
 private class DPoPCase(
@@ -197,6 +216,78 @@ class ResourceTest {
             }
             assertEquals(401, status(call(api, "Bearer " + token(bound))))
         }
+    }
+
+    private fun deciding(
+        decider: ZitadelDecider,
+        set: (Values) -> Unit,
+    ): ZitadelProtectedResource {
+        val deciding =
+            ZitadelAuth(
+                ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app").build(),
+                ZitadelAuthOptions.builder().http(issuer).clock(clock).decider(decider).build(),
+            )
+        val values = Values()
+        values.verifier = ZitadelTokenVerifier { token, _ ->
+            ZitadelV4Dialect()
+                .principal(
+                    ZitadelClaims(
+                        mapOf(
+                            "sub" to "u",
+                            "sid" to "s",
+                            "auth_time" to clock.now().epochSecond,
+                            "aud" to "app",
+                            "urn:zitadel:iam:user:resourceowner:id" to "t",
+                            "urn:zitadel:iam:org:project:roles" to
+                                mapOf("admin" to mapOf("t" to emptyMap<String, Any?>())),
+                            "scope" to "orders:read",
+                        ),
+                    ),
+                    token,
+                )
+        }
+        set(values)
+        return deciding.resource(ZitadelResourceUrl.of(ADDRESS), values.build())
+    }
+
+    @Test
+    fun refusesARoleTheDeciderDenies() {
+        val api = deciding(DeniesOf("role", "admin")) { it.roles = listOf(ZitadelRole.of("admin")) }
+        assertEquals(403, status(call(api, "Bearer t")))
+    }
+
+    @Test
+    fun refusesAScopeTheDeciderDenies() {
+        val api =
+            deciding(DeniesOf("scope", "orders:read")) {
+                it.scopes = listOf(ZitadelScope.of("orders:read"))
+            }
+        val result = call(api, "Bearer t")
+        assertEquals(403, status(result))
+        assertTrue(challenge(result).contains("insufficient_scope"), challenge(result))
+    }
+
+    @Test
+    fun answersATemporaryErrorOfTheDeciderAsTheGuardsDo() {
+        val failing = FailsWith("role", ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE))
+        val api = deciding(failing) { it.roles = listOf(ZitadelRole.of("admin")) }
+        assertEquals(503, status(call(api, "Bearer t")))
+    }
+
+    @Test
+    fun refusesWhenTheDeciderFailsWithAnErrorThatIsNotTemporary() {
+        val failing = FailsWith("scope", IllegalStateException("broken"))
+        val api = deciding(failing) { it.scopes = listOf(ZitadelScope.of("orders:read")) }
+        assertEquals(403, status(call(api, "Bearer t")))
+    }
+
+    @Test
+    fun attachesTheErrorOfTheDeciderAsTheCauseOfTheRefusal() {
+        val error = IllegalStateException("broken")
+        val api = deciding(FailsWith("scope", error)) { it.scopes = listOf(ZitadelScope.of("orders:read")) }
+        val result = call(api, "Bearer t")
+        assertEquals(403, status(result))
+        assertSame(error, (result as ZitadelRefuse).cause)
     }
 
     private fun holding(

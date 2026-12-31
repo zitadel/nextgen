@@ -488,3 +488,69 @@ mod visible_entries {
         }
     }
 }
+
+mod a_replayed_list_is_decided_like_a_list {
+    use super::*;
+    use crate::policy::endpoint::tests::the_decider_of_the_application::{Verdict, deciding};
+
+    const TOOLS: &str = r#"{"jsonrpc":"2.0","id":7,"result":{"tools":[{"name":"plain"},{"name":"admin"},{"name":"scoped"}]}}"#;
+
+    async fn replayed(
+        world: &World,
+        token: &str,
+        content: &'static str,
+        body: &'static str,
+    ) -> String {
+        let request = http::Request::post(API)
+            .header(header::HOST, "mcp.test")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .body(http_body_util::Full::new(Bytes::from(
+                r#"{"jsonrpc":"2.0","id":7,"method":"ping"}"#,
+            )))
+            .unwrap();
+        let response = world
+            .endpoint
+            .over(world.todos.clone(), Always(content, vec![body]))
+            .call(request)
+            .await
+            .unwrap();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    #[tokio::test]
+    async fn keeps_a_role_that_the_caller_holds_without_a_decider() {
+        let world = serve(&json!({
+            "plain": ruled(&json!({})),
+            "admin": ruled(&json!({"roles": ["admin"]})),
+            "scoped": ruled(&json!({"scopes": ["todos:delete"]})),
+        }));
+        let token = boss(&world).await;
+        let text = replayed(&world, &token, "application/json", TOOLS).await;
+        assert_eq!(
+            names(&text, "tools"),
+            ["admin", "plain", "scoped"],
+            "{text}"
+        );
+    }
+
+    #[tokio::test]
+    async fn hides_a_role_and_a_scope_that_the_decider_refuses() {
+        let world = deciding(Verdict::Deny);
+        let token = boss(&world).await;
+        let text = replayed(&world, &token, "application/json", TOOLS).await;
+        assert_eq!(names(&text, "tools"), ["plain"], "{text}");
+    }
+
+    #[tokio::test]
+    async fn decides_every_list_of_a_stream() {
+        let world = deciding(Verdict::Deny);
+        let token = boss(&world).await;
+        let events = "data: {\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"tools\":[{\"name\":\"admin\"}]}}\n\n\
+                      data: {\"jsonrpc\":\"2.0\",\"id\":8,\"result\":{\"tools\":[{\"name\":\"plain\"},{\"name\":\"scoped\"}]}}\n\n";
+        let text = replayed(&world, &token, "text/event-stream", events).await;
+        assert!(!text.contains("\"admin\""), "{text}");
+        assert!(text.contains("\"plain\""), "{text}");
+        assert!(!text.contains("\"scoped\""), "{text}");
+    }
+}

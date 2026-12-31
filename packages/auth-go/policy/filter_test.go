@@ -18,6 +18,7 @@ import (
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/testkit"
@@ -661,6 +662,34 @@ func TestListsToACallerOnlyTheToolsThatItCanCall(t *testing.T) {
 				t.Error(c.name, got)
 			}
 		})
+	}
+}
+
+func TestListsShowOnlyWhatTheDeciderOfTheApplicationAllows(t *testing.T) {
+	t.Parallel()
+	w := serveWith(t, []auth.ZitadelOption{auth.WithDecider(kindDecider{})}, roleAndScopeRules())
+	boss := w.token("boss", testkit.WithTeam("acme"), testkit.WithRole("admin"), testkit.WithScope("todos:delete"))
+	_, out := w.send(t, boss, rpc("tools/list", `{}`))
+	if got := keyed(t, out, "tools", "name"); !slices.Equal(got, []string{"plain"}) {
+		t.Error(got, out)
+	}
+}
+
+func TestAListFailsWhenTheDeciderOfTheApplicationIsUnavailable(t *testing.T) {
+	t.Parallel()
+	w := serveWith(t, []auth.ZitadelOption{auth.WithDecider(kindDecider{err: failure.New(failure.CodeServerUnavailable)})}, roleAndScopeRules())
+	boss := w.token("boss", testkit.WithTeam("acme"), testkit.WithRole("admin"), testkit.WithScope("todos:delete"))
+	_, out := w.send(t, boss, rpc("tools/list", `{}`))
+	if strings.Contains(out, `"plain"`) || !strings.Contains(out, `"error"`) {
+		t.Error(out)
+	}
+}
+
+func roleAndScopeRules() map[string]mcp.Meta {
+	return map[string]mcp.Meta{
+		"plain":  nil,
+		"admin":  policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}}),
+		"scoped": policy.Create(policy.ZitadelPolicy{Scopes: []string{"todos:delete"}}),
 	}
 }
 

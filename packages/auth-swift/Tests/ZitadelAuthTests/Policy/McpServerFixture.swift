@@ -162,13 +162,14 @@ struct McpApp {
     init(
         _ handler: any ZitadelMcpHandler = hardServer(),
         _ change: (inout ZitadelMcpEndpointOptions, ZitadelFakeIssuer) throws -> Void = { _, _ in },
-        services: ((inout ZitadelServices) -> Void)? = nil, issuerName: String? = nil
+        services: ((inout ZitadelServices) -> Void)? = nil, issuerName: String? = nil,
+        decider: (any ZitadelDecider)? = nil
     ) throws {
         let issuer = ZitadelFakeIssuer()
         var made = issuer.services
         services?(&made)
         var config = try issuer.config()
-        var authOptions = ZitadelAuthOptions(services: made)
+        var authOptions = ZitadelAuthOptions(services: made, decider: decider)
         if let issuerName {
             config.issuer = try ZitadelIssuer(issuerName)
             authOptions.serverMetadata = try ZitadelServerMetadata.parse(

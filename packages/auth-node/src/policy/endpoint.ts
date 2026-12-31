@@ -22,7 +22,7 @@ import {
   type ZitadelChallengeFields,
   type ZitadelErrorCode,
 } from "../failure/failure.ts";
-import { refuse, type ZitadelRefuse } from "../guard/guard.ts";
+import { allows, refusal, refuse, type ZitadelRefuse } from "../guard/guard.ts";
 import {
   type ZitadelAudience,
   type ZitadelResourceUrl,
@@ -727,7 +727,8 @@ export class ZitadelMcpEndpoint {
     ) {
       return this.#refuse(401, "login_required");
     } else {
-      const refused = principal && this.#checkCaller(principal, scheme);
+      const refused =
+        principal === undefined ? undefined : await this.#checkCaller(principal, scheme);
       if (refused !== undefined) {
         return refused;
       }
@@ -815,7 +816,10 @@ export class ZitadelMcpEndpoint {
       if (owner !== "anonymous") {
         return unknown();
       }
-      // Under a lock, so that no late write undoes a claim.
+      const refused = principal === undefined ? undefined : await this.#checkCaller(principal);
+      if (refused !== undefined && refused.status !== 403) {
+        return refused;
+      }
       return await locker.withLock(
         key,
         async (lease) => {
@@ -823,8 +827,7 @@ export class ZitadelMcpEndpoint {
           if (now !== "anonymous" && now !== mine) {
             return unknown();
           }
-          // A caller that the endpoint refuses anyway claims nothing.
-          if (principal === undefined || this.#checkCaller(principal) === undefined) {
+          if (refused === undefined) {
             await cache.put(key, mine, sessionSeconds, { signal: lease });
             if (principal !== undefined) {
               this.#anonymous.delete(key);
@@ -999,7 +1002,11 @@ export class ZitadelMcpEndpoint {
    * Whether a call of the entry can pass. A missing scope or a weak login stays
    * in the list, because the refusal of the call tells the client how to get it.
    */
-  #mayCall(meta: unknown, principal: ZitadelPrincipal | undefined, list: keyof Rules): boolean {
+  async #mayCall(
+    meta: unknown,
+    principal: ZitadelPrincipal | undefined,
+    list: keyof Rules,
+  ): Promise<boolean> {
     const { [accessKey]: value } = record(meta);
     let access: ZitadelPolicy;
     try {
@@ -1014,13 +1021,33 @@ export class ZitadelMcpEndpoint {
       return false;
     }
     const needsTeam = access.team?.required === true || access.team?.argument !== undefined;
-    return (
+    const usable =
       this.#isCaller(access, principal) &&
-      hasRole(access, principal) &&
       !(needsTeam && principal.team === undefined) &&
       // A service has no login, so no new login can help it.
-      !(principal.kind === "service" && this.#checkLogin(access, principal, []) !== undefined)
-    );
+      !(principal.kind === "service" && this.#checkLogin(access, principal, []) !== undefined);
+    if (!usable || !(await this.#holdsRoles(access, principal))) {
+      return false;
+    }
+    const granted = [
+      ...new Set([...(this.#options.scopes ?? []), ...(access.scopes ?? [])].map(String)),
+    ].map((one) => ZitadelScope.from(one));
+    const asked = this.#auth.permissions.answersCustom("scope")
+      ? granted
+      : granted.filter((one) => principal.hasScope(one));
+    return allows(this.#auth.permissions, principal, asked);
+  }
+
+  /**
+   * The roles of a rule, asked of the deciders of the guards. A token without an
+   * active team holds no role, whatever a decider says.
+   */
+  async #holdsRoles(access: ZitadelPolicy, principal: ZitadelPrincipal): Promise<boolean> {
+    const roles = (access.roles ?? []).map((role) => ZitadelRole.from(String(role)));
+    if (roles.length === 0) {
+      return true;
+    }
+    return principal.team !== undefined && allows(this.#auth.permissions, principal, roles);
   }
 
   #isCaller(access: ZitadelPolicy, principal: ZitadelPrincipal): boolean {
@@ -1129,21 +1156,41 @@ export class ZitadelMcpEndpoint {
   /**
    * The checks of every call with a token, before any rule.
    */
-  #checkCaller(principal: ZitadelPrincipal, scheme = "", bound = false): Response | undefined {
+  async #checkCaller(
+    principal: ZitadelPrincipal,
+    scheme = "",
+    bound = false,
+  ): Promise<Response | undefined> {
     if (!this.#callers.includes(principal.kind)) {
       return this.#refuse(403, "permission_missing");
     }
     const scopes = this.#options.scopes ?? [];
-    if (!scopes.every((scope) => principal.hasScope(scope))) {
-      return this.#refuse(
-        403,
-        "permission_missing",
-        { error: "insufficient_scope", scope: scopes.map(String) },
-        scheme,
-        bound,
-      );
+    try {
+      if (!(await allows(this.#auth.permissions, principal, scopes))) {
+        return this.#refuse(
+          403,
+          "permission_missing",
+          { error: "insufficient_scope", scope: scopes.map(String) },
+          scheme,
+          bound,
+        );
+      }
+    } catch (error) {
+      return this.#outage(error);
     }
     return undefined;
+  }
+
+  /**
+   * A temporary failure of a decider, answered as a guard answers it. Any other
+   * error is thrown again.
+   */
+  #outage(error: unknown): Response {
+    if (!ZitadelAuthError.is(error) || !error.temporary) {
+      throw error;
+    }
+    const refused = refusal(error);
+    return this.#response(refused, refused.code);
   }
 
   async #check(
@@ -1252,11 +1299,21 @@ export class ZitadelMcpEndpoint {
       warn(new ZitadelAuthError("config_invalid", { field: "access" }));
       return this.#refuse(500, "config_invalid");
     }
-    for (const access of entries) {
-      const refused = this.#apply(access, principal, record(params.arguments), named.list, scheme);
-      if (refused !== undefined) {
-        return refused;
+    try {
+      for (const access of entries) {
+        const refused = await this.#apply(
+          access,
+          principal,
+          record(params.arguments),
+          named.list,
+          scheme,
+        );
+        if (refused !== undefined) {
+          return refused;
+        }
       }
+    } catch (error) {
+      return this.#outage(error);
     }
     const takes = method === "tools/call" || method === "prompts/get";
     return takes && misspelled(params.arguments, names)
@@ -1267,13 +1324,13 @@ export class ZitadelMcpEndpoint {
   /**
    * The rule of one entry, in the order that is the same in all libraries.
    */
-  #apply(
+  async #apply(
     access: ZitadelPolicy,
     principal: ZitadelPrincipal | undefined,
     args: Message,
     list: keyof Rules,
     scheme: string,
-  ): Response | undefined {
+  ): Promise<Response | undefined> {
     if (access.public === true) {
       return principal === undefined ? undefined : this.#checkCaller(principal, scheme);
     }
@@ -1304,7 +1361,7 @@ export class ZitadelMcpEndpoint {
         true,
       );
     }
-    if (!this.#isCaller(access, principal) || !hasRole(access, principal)) {
+    if (!this.#isCaller(access, principal) || !(await this.#holdsRoles(access, principal))) {
       return this.#refuse(403, "permission_missing");
     }
     const team = access.team;
@@ -1318,7 +1375,8 @@ export class ZitadelMcpEndpoint {
     ) {
       return this.#refuse(403, "permission_missing");
     }
-    if (!scopes.every((one) => principal.hasScope(ZitadelScope.from(String(one))))) {
+    const required = scopes.map((one) => ZitadelScope.from(one));
+    if (!(await allows(this.#auth.permissions, principal, required))) {
       return this.#refuse(
         403,
         "permission_missing",
@@ -1583,13 +1641,6 @@ function ownerOf(principal: ZitadelPrincipal | undefined): string {
   }
   const { iss, client_id: clientId, azp } = principal.claims;
   return JSON.stringify([principal.kind, iss ?? null, clientId ?? azp ?? null, principal.id]);
-}
-
-function hasRole(access: ZitadelPolicy, principal: ZitadelPrincipal): boolean {
-  const roles = access.roles ?? [];
-  return (
-    roles.length === 0 || roles.every((role) => principal.holds(ZitadelRole.from(String(role))))
-  );
 }
 
 /**

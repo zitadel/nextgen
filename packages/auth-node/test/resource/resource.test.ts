@@ -22,12 +22,22 @@ import {
 } from "../../src/proof/signature.ts";
 import { fakeSigner, testSecret } from "../../src/testkit/fakes.ts";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
+import type {
+  ZitadelAnswer,
+  ZitadelDecider,
+  ZitadelQuestion,
+  ZitadelSubject,
+} from "../../src/permission/permission.ts";
 
 const address = "https://orders.example.com" as never;
 
-async function setup(options: ZitadelProtectedResourceOptions = {}) {
+async function setup(options: ZitadelProtectedResourceOptions = {}, decider?: ZitadelDecider) {
   const issuer = await ZitadelFakeIssuer.create();
-  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+  const auth = new ZitadelAuth(issuer.config(), {
+    fetch: issuer.fetch,
+    clock: issuer.clock,
+    ...(decider === undefined ? {} : { decider }),
+  });
   const resource = auth.resource(address, {
     audiences: [ZitadelAudience.from(issuer.clientId)],
     ...options,
@@ -556,5 +566,109 @@ describe("a resource of another issuer", () => {
     expect(await send(await named.token({ aud: [address] }))).toBe(200);
     expect(await send("opaque-token")).toBe(401);
     expect(new Set(named.requests.map(({ url }) => url.origin))).toEqual(new Set([named.issuer]));
+  });
+});
+
+/**
+ * A custom decider that answers each kind it names with one outcome, or fails.
+ */
+class Decides implements ZitadelDecider {
+  readonly answers: readonly ZitadelSubject["kind"][];
+  readonly #outcome: boolean | Error;
+
+  constructor(answers: readonly ZitadelSubject["kind"][], outcome: boolean | Error) {
+    this.answers = answers;
+    this.#outcome = outcome;
+  }
+
+  async decide(questions: readonly ZitadelQuestion[]): Promise<readonly ZitadelAnswer[]> {
+    if (this.#outcome instanceof Error) {
+      throw this.#outcome;
+    }
+    return questions.map(() => ({ allowed: this.#outcome === true }));
+  }
+}
+
+const holder = {
+  "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } },
+  "urn:zitadel:iam:user:resourceowner:id": "t",
+};
+
+describe("ACustomDeciderAnswersRolesAndScopesOfTheResource", () => {
+  it.each([
+    ["refuses", false, 403],
+    ["allows", true, 200],
+  ])("%s an API role when the custom decider says so", async (_name, outcome, status) => {
+    const { call, bearer } = await setup(
+      { roles: [ZitadelRole.from("admin")] },
+      new Decides(["role"], outcome),
+    );
+    expect((await call(await bearer(holder))).status).toBe(status);
+  });
+
+  it.each([
+    ["refuses", false, 403],
+    ["allows", true, 200],
+  ])("%s an API scope when the custom decider says so", async (_name, outcome, status) => {
+    const { call, bearer } = await setup(
+      { scopes: [ZitadelScope.from("orders:read")] },
+      new Decides(["scope"], outcome),
+    );
+    expect((await call(await bearer({ scope: "orders:read" }))).status).toBe(status);
+  });
+
+  it("names the insufficient scope when the custom decider refuses a scope", async () => {
+    const { call, bearer } = await setup(
+      { scopes: [ZitadelScope.from("orders:read")] },
+      new Decides(["scope"], false),
+    );
+    const response = await call(await bearer({ scope: "orders:read" }));
+    expect(response.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
+  });
+
+  it("keeps the built-in role check when the custom decider answers only scopes", async () => {
+    const { call, bearer } = await setup(
+      { roles: [ZitadelRole.from("admin")] },
+      new Decides(["scope"], false),
+    );
+    expect((await call(await bearer(holder))).status).toBe(200);
+  });
+
+  it("keeps the built-in scope check when the custom decider answers only roles", async () => {
+    const { call, bearer } = await setup(
+      { scopes: [ZitadelScope.from("orders:read")] },
+      new Decides(["role"], false),
+    );
+    expect((await call(await bearer({ scope: "orders:read" }))).status).toBe(200);
+  });
+
+  it("answers a temporary failure of the custom decider with 503 and a retry", async () => {
+    const failure = new ZitadelAuthError("server_unavailable", {});
+    const { call, bearer } = await setup(
+      { roles: [ZitadelRole.from("admin")] },
+      new Decides(["role"], failure),
+    );
+    const response = await call(await bearer(holder));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("5");
+  });
+
+  it("denies when the custom decider fails in a way that is not temporary", async () => {
+    const { call, bearer } = await setup(
+      { roles: [ZitadelRole.from("admin")] },
+      new Decides(["role"], new Error("boom")),
+    );
+    expect((await call(await bearer(holder))).status).toBe(403);
+  });
+
+  it("keeps a token without a team without roles, even when the custom decider allows", async () => {
+    const { call, bearer } = await setup(
+      { roles: [ZitadelRole.from("admin")] },
+      new Decides(["role"], true),
+    );
+    expect(
+      (await call(await bearer({ "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } } })))
+        .status,
+    ).toBe(403);
   });
 });

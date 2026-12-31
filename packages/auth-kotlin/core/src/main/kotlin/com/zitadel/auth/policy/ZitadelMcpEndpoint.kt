@@ -19,6 +19,8 @@ import com.zitadel.auth.internal.Bytes
 import com.zitadel.auth.internal.Json
 import com.zitadel.auth.internal.Urls
 import com.zitadel.auth.internal.Warnings
+import com.zitadel.auth.permission.ZitadelQuestion
+import com.zitadel.auth.permission.ZitadelSubject
 import com.zitadel.auth.port.ZitadelHttpRequest
 import com.zitadel.auth.port.ZitadelHttpResponse
 import com.zitadel.auth.proof.ZitadelProofChecker
@@ -34,6 +36,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Protects an MCP server over HTTP. It verifies the token, applies the rules of each tool, prompt
@@ -795,21 +798,30 @@ class ZitadelMcpEndpoint(
             if ("anonymous" != owner) {
                 return ZitadelHttpResponse.of(404)
             }
+            var claimable = true
+            if (principal != null) {
+                val refused = checkCaller(principal, "", false)
+                if (refused != null && refused.status != 403) {
+                    return refused
+                }
+                claimable = refused == null
+            }
+            if (!claimable) {
+                return null
+            }
             auth.services().locker.withLock<ZitadelHttpResponse?>(key, 10L, 5L) {
                 val now = cache.get(key)
                 if ("anonymous" != now && mine != now) {
                     return@withLock ZitadelHttpResponse.of(404)
                 }
-                if (principal == null || checkCaller(principal, "", false) == null) {
-                    cache.put(key, mine, SESSION_SECONDS)
-                    if (principal != null) {
-                        anonymous.remove(key)
-                        endStreams(key)
-                    } else {
-                        val known = anonymous[key]
-                        if (known != null) {
-                            known.seen = auth.services().clock.now().toEpochMilli()
-                        }
+                cache.put(key, mine, SESSION_SECONDS)
+                if (principal != null) {
+                    anonymous.remove(key)
+                    endStreams(key)
+                } else {
+                    val known = anonymous[key]
+                    if (known != null) {
+                        known.seen = auth.services().clock.now().toEpochMilli()
                     }
                 }
                 null
@@ -906,18 +918,90 @@ class ZitadelMcpEndpoint(
             hasRole(access, principal) &&
             !(needsTeam && principal.team == null) &&
             !(principal.kind == ZitadelPrincipalKind.SERVICE &&
-                checkLogin(access, principal, emptyList(), "") != null)
+                checkLogin(access, principal, emptyList(), "") != null) &&
+            scopesListed(access, principal)
     }
 
     private fun isCaller(access: ZitadelPolicy, principal: ZitadelPrincipal): Boolean =
         callers.contains(principal.kind) &&
             (access.callers == null || access.callers.contains(principal.kind))
 
-    private fun hasRole(access: ZitadelPolicy, principal: ZitadelPrincipal): Boolean {
-        val roles = access.roles
-        return roles == null ||
-            roles.isEmpty() ||
-            roles.all { principal.holds(ZitadelRole.of(it), principal.team) }
+    private fun hasRole(access: ZitadelPolicy, principal: ZitadelPrincipal): Boolean =
+        try {
+            grants(principal, roleSubjects(access))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ZitadelAuthException) {
+            if (e.temporary()) throw e
+            false
+        } catch (e: RuntimeException) {
+            false
+        }
+
+    /**
+     * Only a custom decider of scopes hides a tool from a list; the built-in one leaves the list as
+     * it is.
+     */
+    private fun scopesListed(access: ZitadelPolicy, principal: ZitadelPrincipal): Boolean {
+        val custom = auth.options().decider
+        if (custom == null || !custom.answers().contains("scope")) {
+            return true
+        }
+        return try {
+            grants(principal, scopeSubjects(scopesOf(access)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ZitadelAuthException) {
+            if (e.temporary()) throw e
+            false
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+
+    /** True if the deciders grant every subject. An empty list is granted. */
+    private fun grants(principal: ZitadelPrincipal, subjects: List<ZitadelSubject>): Boolean =
+        auth.permissions().decide(subjects.map { ZitadelQuestion(principal, it, null, null) }).all {
+            it.allowed
+        }
+
+    /**
+     * Null if the deciders grant every subject, otherwise the refusal. A temporary decider error
+     * refuses with the status the guards give it; any other error denies.
+     */
+    private fun grant(
+        principal: ZitadelPrincipal,
+        subjects: List<ZitadelSubject>,
+        denied: () -> ZitadelHttpResponse,
+    ): ZitadelHttpResponse? {
+        val granted =
+            try {
+                grants(principal, subjects)
+            } catch (e: ZitadelAuthException) {
+                if (e.temporary()) {
+                    return ZitadelRefuse.from(e, false).toResponse()
+                }
+                false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                false
+            }
+        return if (granted) null else denied()
+    }
+
+    private fun roleSubjects(access: ZitadelPolicy): List<ZitadelSubject> =
+        access.roles.orEmpty().map { ZitadelRole.of(it) }
+
+    private fun scopeSubjects(scopes: List<String>): List<ZitadelSubject> = scopes.map {
+        ZitadelScope.of(it)
+    }
+
+    private fun scopesOf(access: ZitadelPolicy): List<String> {
+        val all = LinkedHashSet<String>()
+        options.scopes?.forEach { all.add(it.value) }
+        access.scopes?.let { all.addAll(it) }
+        return all.toList()
     }
 
     private fun verify(token: String): ZitadelPrincipal {
@@ -1016,17 +1100,17 @@ class ZitadelMcpEndpoint(
             return refuse(403, ZitadelErrorCode.PERMISSION_MISSING)
         }
         val scopes: List<ZitadelScope> = options.scopes ?: emptyList()
-        if (!scopes.all { principal.hasScope(it) }) {
-            return refuse(
+        val values = scopes.map { it.value }
+        return grant(principal, scopeSubjects(values)) {
+            refuse(
                 403,
                 ZitadelErrorCode.PERMISSION_MISSING,
                 "insufficient_scope",
-                scopes.map { it.value },
+                values,
                 scheme,
                 bound,
             )
         }
-        return null
     }
 
     private fun denied(principal: ZitadelPrincipal?): ZitadelHttpResponse =
@@ -1177,10 +1261,7 @@ class ZitadelMcpEndpoint(
             return if (principal == null) null else checkCaller(principal, scheme, false)
         }
         val bound = access.proof == ZitadelProof.DPOP
-        val all = LinkedHashSet<String>()
-        options.scopes?.forEach { all.add(it.value) }
-        access.scopes?.let { all.addAll(it) }
-        val scopes: List<String> = all.toList()
+        val scopes: List<String> = scopesOf(access)
         val scopeList: List<String>? = if (scopes.isEmpty()) null else scopes
         if (principal == null) {
             return refuse(401, ZitadelErrorCode.LOGIN_REQUIRED, null, scopeList, scheme, bound)
@@ -1195,8 +1276,15 @@ class ZitadelMcpEndpoint(
                 true,
             )
         }
-        if (!isCaller(access, principal) || !hasRole(access, principal)) {
+        if (!isCaller(access, principal)) {
             return refuse(403, ZitadelErrorCode.PERMISSION_MISSING)
+        }
+        val roleRefusal =
+            grant(principal, roleSubjects(access)) {
+                refuse(403, ZitadelErrorCode.PERMISSION_MISSING)
+            }
+        if (roleRefusal != null) {
+            return roleRefusal
         }
         val team = access.team
         val argument = team?.argument
@@ -1211,15 +1299,19 @@ class ZitadelMcpEndpoint(
         ) {
             return refuse(403, ZitadelErrorCode.PERMISSION_MISSING)
         }
-        if (!scopes.all { principal.hasScope(ZitadelScope.of(it)) }) {
-            return refuse(
-                403,
-                ZitadelErrorCode.PERMISSION_MISSING,
-                "insufficient_scope",
-                scopes,
-                scheme,
-                bound,
-            )
+        val scopeRefusal =
+            grant(principal, scopeSubjects(scopes)) {
+                refuse(
+                    403,
+                    ZitadelErrorCode.PERMISSION_MISSING,
+                    "insufficient_scope",
+                    scopes,
+                    scheme,
+                    bound,
+                )
+            }
+        if (scopeRefusal != null) {
+            return scopeRefusal
         }
         return checkLogin(access, principal, scopes, scheme)
     }

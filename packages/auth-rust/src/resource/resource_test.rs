@@ -193,6 +193,120 @@ async fn of_ada(change: impl FnOnce(&App) -> ZitadelProtectedResource, status: u
     let headers = ada(&app, API).await;
     answers(&change(&app), "/", &headers, status, says).await;
 }
+mod deciders {
+    use super::*;
+    use crate::permission::{ZitadelAnswer, ZitadelDecider, ZitadelQuestion};
+
+    #[derive(Clone, Copy)]
+    enum Verdict {
+        Allow,
+        Deny,
+        Unavailable,
+        Broken,
+    }
+
+    #[async_trait]
+    impl ZitadelDecider for Verdict {
+        async fn decide(&self, questions: &[ZitadelQuestion]) -> Result<Vec<ZitadelAnswer>> {
+            match self {
+                Self::Allow => Ok(questions
+                    .iter()
+                    .map(|_| ZitadelAnswer::new(true, "test"))
+                    .collect()),
+                Self::Deny => Ok(questions
+                    .iter()
+                    .map(|_| ZitadelAnswer::new(false, "test"))
+                    .collect()),
+                Self::Unavailable => Err(ZitadelAuthError::unavailable()),
+                Self::Broken => Err(ZitadelAuthError::config_invalid("decider")),
+            }
+        }
+
+        fn answers_roles(&self) -> bool {
+            true
+        }
+
+        fn answers_scopes(&self) -> bool {
+            true
+        }
+    }
+
+    fn deciding(verdict: Verdict) -> App {
+        let clock = ZitadelFixedClock::at(NOW);
+        let issuer = ZitadelFakeIssuer::new(clock.clone());
+        let variables = [
+            ("ZITADEL_ISSUER", ZitadelFakeIssuer::ISSUER),
+            ("ZITADEL_CLIENT_ID", "client"),
+            (
+                "ZITADEL_CLIENT_SECRET",
+                "test-secret-test-secret-test-secret",
+            ),
+        ]
+        .map(|(k, v)| (k.into(), v.into()));
+        let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
+            .http_client(issuer.clone())
+            .clock(clock.clone())
+            .decider(verdict)
+            .build()
+            .unwrap();
+        App {
+            auth,
+            issuer,
+            clock,
+        }
+    }
+
+    #[tokio::test]
+    async fn refuses_a_scope_that_the_decider_refuses() {
+        let app = deciding(Verdict::Deny);
+        let headers = ada(&app, API).await;
+        answers(
+            &scoped(&app, "orders:read"),
+            "/",
+            &headers,
+            403,
+            "insufficient_scope",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn refuses_a_role_that_the_decider_refuses() {
+        let app = deciding(Verdict::Deny);
+        let headers = ada(&app, API).await;
+        answers(&needs_role(&app, "reader"), "/", &headers, 403, "").await;
+    }
+
+    #[tokio::test]
+    async fn allows_a_role_that_the_decider_allows_even_when_the_token_lacks_it() {
+        let app = deciding(Verdict::Allow);
+        let headers = ada(&app, API).await;
+        answers(&needs_role(&app, "admin"), "/", &headers, 200, "").await;
+    }
+
+    #[tokio::test]
+    async fn refuses_a_role_without_an_active_team_even_when_the_decider_allows() {
+        let app = deciding(Verdict::Allow);
+        let user = ZitadelFakeUser::new("bob");
+        let headers = bearer(&app.issuer.access_token(&user, API, 3600).await);
+        answers(&needs_role(&app, "reader"), "/", &headers, 403, "").await;
+    }
+
+    #[tokio::test]
+    async fn answers_503_when_the_decider_is_unavailable() {
+        let app = deciding(Verdict::Unavailable);
+        let headers = ada(&app, API).await;
+        answers(&scoped(&app, "orders:read"), "/", &headers, 503, "").await;
+    }
+
+    #[tokio::test]
+    async fn refuses_when_the_decider_fails() {
+        let app = deciding(Verdict::Broken);
+        let headers = ada(&app, API).await;
+        answers(&needs_role(&app, "reader"), "/", &headers, 403, "").await;
+    }
+}
+
 mod guard {
     use super::*;
 

@@ -62,6 +62,7 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
     private let options: ZitadelProtectedResourceOptions
     private let verifier: any ZitadelTokenVerifier
     private let address: ZitadelResourceUrl
+    private let permissions: ZitadelPermissions
     /// What the guards of the instance have in common, so that they share the caller.
     let owner: GuardOwner?
 
@@ -74,7 +75,8 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
 
     init(
         _ address: ZitadelResourceUrl, issuer: ZitadelIssuer, verifier: any ZitadelTokenVerifier,
-        options: ZitadelProtectedResourceOptions, owner: GuardOwner?
+        options: ZitadelProtectedResourceOptions, owner: GuardOwner?,
+        permissions: ZitadelPermissions = ZitadelPermissions()
     ) throws {
         let audiences = options.audiences.isEmpty ? [try ZitadelAudience(address.value)] : options.audiences
         expectation = ZitadelExpectation(
@@ -87,10 +89,23 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
         self.options = options
         self.verifier = verifier
         self.address = address
+        self.permissions = permissions
         self.owner = owner
     }
 
     public func `guard`() -> ZitadelProtectedResource { self }
+
+    /// Asks the deciders of the application, as the guards do. A decider that fails denies, and an outage
+    /// stays an outage.
+    private func permitted(_ principal: ZitadelPrincipal, _ subject: ZitadelSubject) async throws -> Bool {
+        do {
+            let answers = try await permissions.decide([ZitadelQuestion(principal: principal, subject: subject)])
+            return answers.first?.allowed == true
+        } catch {
+            if (error as? ZitadelAuthError)?.code.isTemporary == true { throw error }
+            return false
+        }
+    }
 
     public func decide(_ request: ZitadelHttpRequest, context: ZitadelGuardContext) async -> ZitadelGuardResult {
         let details = options.problemDetails
@@ -148,11 +163,14 @@ public final class ZitadelProtectedResource: ZitadelGuardInterface {
                         problemDetails: details))
             }
             guard options.callers.contains(principal.kind) else { return forbidden() }
-            guard options.scopes.allSatisfy(principal.hasScope) else {
-                return forbidden(challenges(error: "insufficient_scope", scope: needed))
+            for scope in options.scopes {
+                guard try await permitted(principal, .scope(scope)) else {
+                    return forbidden(challenges(error: "insufficient_scope", scope: needed))
+                }
             }
-            guard options.roles.isEmpty || options.roles.allSatisfy({ principal.holds($0) }) else {
-                return forbidden()
+            if !options.roles.isEmpty && principal.team == nil { return forbidden() }
+            for role in options.roles {
+                guard try await permitted(principal, .role(role)) else { return forbidden() }
             }
             return .proceed(ZitadelProceed(principal: principal, headers: binding.headers))
         } catch {

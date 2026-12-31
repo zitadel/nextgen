@@ -1,6 +1,8 @@
 package com.zitadel.auth.policy
 
 import com.zitadel.auth.dialect.ZitadelPrincipalKind
+import com.zitadel.auth.failure.ZitadelAuthException
+import com.zitadel.auth.failure.ZitadelErrorCode
 import com.zitadel.auth.internal.Json
 import com.zitadel.auth.policy.McpFixture.Companion.ADMIN
 import com.zitadel.auth.policy.McpFixture.Companion.TEAM
@@ -479,6 +481,39 @@ internal class FilterTest {
         }
     }
 
+    private fun listedAsAda(mcp: McpFixture, endpoint: ZitadelMcpEndpoint): List<String> =
+        McpFixture.names(endpoint.handle(mcp.asAda("tools/list", emptyMap<String, Any?>())), "name")
+
+    @Test
+    fun hidesARoleTheDeciderDenies() {
+        val mcp = McpFixture(Denying("role", "admin"))
+        val server =
+            McpFixture.Server().tool("plain", null).tool("admin", ZitadelPolicy.ofRoles("admin"))
+        assertEquals(listOf("plain"), listedAsAda(mcp, mcp.endpoint(server, McpFixture.options())))
+    }
+
+    @Test
+    fun hidesAScopeTheDeciderDenies() {
+        val mcp = McpFixture(Denying("scope", "todos:delete"))
+        val server =
+            McpFixture.Server()
+                .tool("plain", null)
+                .tool("scoped", ZitadelPolicy.ofScopes("todos:delete"))
+        assertEquals(listOf("plain"), listedAsAda(mcp, mcp.endpoint(server, McpFixture.options())))
+    }
+
+    @Test
+    fun aTemporaryErrorOfTheDeciderFailsTheWholeList() {
+        val mcp =
+            McpFixture(Failing("role", ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE)))
+        val server =
+            McpFixture.Server().tool("plain", null).tool("admin", ZitadelPolicy.ofRoles("admin"))
+        val response =
+            mcp.endpoint(server, McpFixture.options())
+                .handle(mcp.asAda("tools/list", emptyMap<String, Any?>()))
+        assertTrue(response.text().contains("-32603"), response.text())
+        assertFalse(response.text().contains("\"plain\""), response.text())
+    }
 
     companion object {
         private val CALLERS =

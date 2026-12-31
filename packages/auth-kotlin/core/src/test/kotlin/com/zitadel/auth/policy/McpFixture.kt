@@ -6,14 +6,34 @@ import com.zitadel.auth.config.ZitadelAuthConfig
 import com.zitadel.auth.dialect.ZitadelPrincipal
 import com.zitadel.auth.identifier.ZitadelResourceUrl
 import com.zitadel.auth.internal.Json
+import com.zitadel.auth.permission.ZitadelAnswer
+import com.zitadel.auth.permission.ZitadelDecider
+import com.zitadel.auth.permission.ZitadelQuestion
 import com.zitadel.auth.port.ZitadelHttpRequest
 import com.zitadel.auth.port.ZitadelHttpResponse
 import com.zitadel.auth.testkit.ZitadelFakeIssuer
 import com.zitadel.auth.testkit.ZitadelFakeUser
 import com.zitadel.auth.testkit.ZitadelFixedClock
 
+/** Says no to every question about one value of one kind, and yes to the rest. */
+internal class Denying(private val kind: String, private val value: String) : ZitadelDecider {
+    override fun answers(): Set<String> = setOf(kind)
+
+    override fun decide(questions: List<ZitadelQuestion>): List<ZitadelAnswer> = questions.map {
+        if (it.subject.value == value) ZitadelAnswer.deny("no") else ZitadelAnswer.allow()
+    }
+}
+
+/** Fails every question of one kind with the given error. */
+internal class Failing(private val kind: String, private val error: RuntimeException) :
+    ZitadelDecider {
+    override fun answers(): Set<String> = setOf(kind)
+
+    override fun decide(questions: List<ZitadelQuestion>): List<ZitadelAnswer> = throw error
+}
+
 /** An MCP server without an SDK, an issuer and requests against an endpoint. */
-internal class McpFixture {
+internal class McpFixture(decider: ZitadelDecider? = null) {
     val clock = ZitadelFixedClock(1_800_000_000L)
     val issuer = ZitadelFakeIssuer("https://zitadel.example.com", clock)
     val auth =
@@ -25,7 +45,7 @@ internal class McpFixture {
                 .secrets(ZitadelFakeUser.TEST_SECRET)
                 .lifetime(3600, 86_400)
                 .build(),
-            ZitadelAuthOptions.builder().http(issuer).clock(clock).build(),
+            ZitadelAuthOptions.builder().http(issuer).clock(clock).decider(decider).build(),
         )
 
     /** The server: entries with their `_meta`; a null value has none. */
@@ -112,6 +132,11 @@ internal class McpFixture {
         options: ZitadelMcpEndpoint.Options,
     ): ZitadelMcpEndpoint = ZitadelMcpEndpoint(auth, server, options)
 
+    /** The request of ADA, who holds the role admin and the scope todos:delete in team t. */
+    fun asAda(method: String, params: Any?): ZitadelHttpRequest =
+        post(message(method, params))
+            .withHeader("authorization", "Bearer " + issuer.token(ADA, URL))
+
     fun token(claims: Map<String, Any?>): String {
         val all = LinkedHashMap<String, Any?>(mapOf("aud" to URL))
         all.putAll(claims)
@@ -129,6 +154,7 @@ internal class McpFixture {
 
     companion object {
         const val URL = "https://mcp.example.com/mcp"
+        val ADA = ZitadelFakeUser("ada", "t", listOf("admin"), listOf("todos:delete"), false)
         val ADMIN: Map<String, Any?> =
             mapOf("urn:zitadel:iam:org:project:roles" to mapOf("admin" to mapOf("t" to "x")))
         val TEAM: Map<String, Any?> = mapOf("urn:zitadel:iam:user:resourceowner:id" to "t")

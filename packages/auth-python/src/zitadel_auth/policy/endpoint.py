@@ -21,7 +21,7 @@ from zitadel_auth.dialect.dialect import (
     ZitadelTokenVerifier,
 )
 from zitadel_auth.failure.failure import ZitadelAuthError, config_invalid
-from zitadel_auth.guard.guard import ZitadelRefuse, refuse
+from zitadel_auth.guard.guard import ZitadelRefuse, allows, refusal, refuse
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.internal.text import LOOPBACK, origin, to_json
 from zitadel_auth.policy.card import ZitadelServerCard, ai_catalog, server_card
@@ -297,11 +297,6 @@ def _owner(principal: ZitadelPrincipal | None) -> str:
     claims = principal.claims
     client = claims.get("client_id") or claims.get("azp")
     return to_json([principal.kind, claims.get("iss"), client, principal.id])
-
-
-def _has_role(access: ZitadelPolicy, principal: ZitadelPrincipal) -> bool:
-    roles = access.roles or ()
-    return not roles or all(principal.holds(ZitadelRole.from_string(r)) for r in roles)
 
 
 def _subscribed(message: dict[str, Any]) -> list[dict[str, Any]] | None:
@@ -744,11 +739,14 @@ class ZitadelMcpEndpoint:
                 return self._bind_session(session, principal)
             if owner != "anonymous":
                 return unknown()
+            refused = None if principal is None else self._check_caller(principal)
+            if refused is not None and refused.status != 403:
+                return refused
             with locker.lock(key, lease_seconds=10, wait_seconds=5):
                 now = cache.get(key)
                 if now != "anonymous" and now != mine:
                     return unknown()
-                if principal is None or self._check_caller(principal) is None:
+                if refused is None:
                     cache.put(key, mine, _SESSION_SECONDS)
                     if principal is not None:
                         self._end_streams(key)
@@ -836,14 +834,41 @@ class ZitadelMcpEndpoint:
         ):
             return False
         needs_team = team is not None and (team.required is True or team.argument is not None)
-        return (
+        usable = (
             self._is_caller(access, principal)
-            and _has_role(access, principal)
             and not (needs_team and principal.team is None)
             and not (
                 principal.kind == "service" and self._check_login(access, principal, []) is not None
             )
         )
+        if not usable or not self._holds_roles(access, principal):
+            return False
+        names = dict.fromkeys(
+            [*(str(s) for s in self._options.scopes), *(str(s) for s in access.scopes or ())]
+        )
+        granted = [ZitadelScope.from_string(n) for n in names]
+        asked = (
+            granted
+            if self._auth.permissions.answers_custom("scope")
+            else [s for s in granted if principal.has_scope(s)]
+        )
+        return allows(self._auth.permissions, principal, asked)
+
+    def _holds_roles(self, access: ZitadelPolicy, principal: ZitadelPrincipal) -> bool:
+        # The roles of a rule, asked of the deciders of the guards. A token without an
+        # active team holds no role, whatever a decider says.
+        roles = [ZitadelRole.from_string(r) for r in access.roles or ()]
+        if not roles:
+            return True
+        return principal.team is not None and allows(self._auth.permissions, principal, roles)
+
+    def _outage(self, error: BaseException) -> Response:
+        # A temporary failure of a decider, answered as a guard answers it. Any other
+        # error is raised again.
+        if not isinstance(error, ZitadelAuthError) or not error.temporary:
+            raise error
+        refused = refusal(error)
+        return self._response(refused, refused.code)
 
     def _is_caller(self, access: ZitadelPolicy, principal: ZitadelPrincipal) -> bool:
         return principal.kind in self._callers and principal.kind in (
@@ -922,7 +947,11 @@ class ZitadelMcpEndpoint:
         if principal.kind not in self._callers:
             return self._refuse(403, "permission_missing")
         scopes = self._options.scopes
-        if not all(principal.has_scope(s) for s in scopes):
+        try:
+            held = allows(self._auth.permissions, principal, scopes)
+        except ZitadelAuthError as error:
+            return self._outage(error)
+        if not held:
             return self._refuse(
                 403,
                 "permission_missing",
@@ -1028,12 +1057,15 @@ class ZitadelMcpEndpoint:
         if unprovable:
             warn(config_invalid("access"))
             return self._refuse(500, "config_invalid")
-        for access in entries:
-            refused = self._apply(
-                access, principal, record(params.get("arguments")), list_name, scheme
-            )
-            if refused is not None:
-                return refused
+        try:
+            for access in entries:
+                refused = self._apply(
+                    access, principal, record(params.get("arguments")), list_name, scheme
+                )
+                if refused is not None:
+                    return refused
+        except ZitadelAuthError as error:
+            return self._outage(error)
         takes = method in ("tools/call", "prompts/get")
         if takes and _misspelled(params.get("arguments"), names):
             return Response(400)
@@ -1059,7 +1091,7 @@ class ZitadelMcpEndpoint:
         if bound and scheme != "DPoP":
             values = {"error": "invalid_token", **({"scope": scopes} if scopes else {})}
             return self._refuse(401, "proof_invalid", values, scheme, True)
-        if not self._is_caller(access, principal) or not _has_role(access, principal):
+        if not self._is_caller(access, principal) or not self._holds_roles(access, principal):
             return self._refuse(403, "permission_missing")
         team = access.team
         if team is not None and team.argument is not None and list_name == "resources":
@@ -1072,7 +1104,8 @@ class ZitadelMcpEndpoint:
             )
         ):
             return self._refuse(403, "permission_missing")
-        if not all(principal.has_scope(ZitadelScope.from_string(s)) for s in scopes):
+        required = [ZitadelScope.from_string(s) for s in scopes]
+        if not allows(self._auth.permissions, principal, required):
             return self._refuse(
                 403,
                 "permission_missing",

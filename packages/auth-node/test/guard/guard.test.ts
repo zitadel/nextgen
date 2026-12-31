@@ -1,4 +1,5 @@
 import {
+  allows,
   bearerToken,
   openSession,
   refuse,
@@ -7,6 +8,18 @@ import {
   type ZitadelGuardResult,
   withSessionCookies,
 } from "../../src/guard/guard.ts";
+import { ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
+import { ZitadelAuthError } from "../../src/failure/failure.ts";
+import { ZitadelRole } from "../../src/identifier/identifier.ts";
+import {
+  type ZitadelAnswer,
+  type ZitadelDecider,
+  type ZitadelQuestion,
+  type ZitadelSubject,
+  ZitadelPermissions,
+  ZitadelRoleDecider,
+  ZitadelScopeDecider,
+} from "../../src/permission/permission.ts";
 import { ZitadelChallenge } from "../../src/failure/failure.ts";
 import { ZitadelRejectGuard } from "../../src/guard/guards.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
@@ -187,5 +200,58 @@ describe("Refusals in the log", () => {
       channel?.unsubscribe(listen);
     }
     expect(lines).toEqual([{ level: "info", code: "permission_missing" }]);
+  });
+});
+
+/**
+ * A custom decider that answers roles with one outcome, or fails.
+ */
+class Decides implements ZitadelDecider {
+  readonly answers: readonly ZitadelSubject["kind"][] = ["role"];
+  readonly #outcome: boolean | Error;
+
+  constructor(outcome: boolean | Error) {
+    this.#outcome = outcome;
+  }
+
+  async decide(questions: readonly ZitadelQuestion[]): Promise<readonly ZitadelAnswer[]> {
+    if (this.#outcome instanceof Error) {
+      throw this.#outcome;
+    }
+    return questions.map(() => ({ allowed: this.#outcome === true }));
+  }
+}
+
+describe("AllowsAsksTheDecidersOfTheGuards", () => {
+  const principal = new ZitadelV5Dialect().principal({ sub: "u", sid: "s" });
+  const admin = [ZitadelRole.from("admin")];
+  const permissions = (outcome: boolean | Error) =>
+    new ZitadelPermissions([
+      new Decides(outcome),
+      new ZitadelRoleDecider(),
+      new ZitadelScopeDecider(),
+    ]);
+
+  it("allows when the decider allows every subject", async () => {
+    await expect(allows(permissions(true), principal, admin)).resolves.toBe(true);
+  });
+
+  it("allows nothing to ask", async () => {
+    await expect(allows(permissions(false), principal, [])).resolves.toBe(true);
+  });
+
+  it("refuses when the decider refuses a subject", async () => {
+    await expect(allows(permissions(false), principal, admin)).resolves.toBe(false);
+  });
+
+  it("denies when the decider fails in a way that is not temporary", async () => {
+    await expect(allows(permissions(new Error("boom")), principal, admin)).resolves.toBe(false);
+  });
+
+  it("throws a temporary failure of the decider to be answered as a refusal", async () => {
+    const failure = new ZitadelAuthError("server_unavailable", {});
+    await expect(allows(permissions(failure), principal, admin)).rejects.toMatchObject({
+      temporary: true,
+    });
   });
 });

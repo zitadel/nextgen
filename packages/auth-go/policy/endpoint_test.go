@@ -31,6 +31,7 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/testkit"
 )
@@ -2313,5 +2314,54 @@ func TestADPoPRuleNeedsAChecker(t *testing.T) {
 	}
 	if status, says := g.call(t, "Bearer", g.bearer, "proof"); status != 500 {
 		t.Fatal(status, says)
+	}
+}
+
+type kindDecider struct {
+	allowed bool
+	err     error
+}
+
+func (kindDecider) Answers() []string { return []string{"role", "scope"} }
+
+func (d kindDecider) Decide(_ context.Context, questions []permission.ZitadelQuestion) ([]permission.ZitadelAnswer, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	answers := make([]permission.ZitadelAnswer, len(questions))
+	for i := range answers {
+		answers[i].Allowed = d.allowed
+	}
+	return answers, nil
+}
+
+func TestTheDeciderOfTheApplicationAnswersTheRolesAndScopesOfACall(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		decider kindDecider
+		tool    string
+		team    bool
+		status  int
+	}{
+		"role refused":         {kindDecider{}, "admin", true, http.StatusForbidden},
+		"scope refused":        {kindDecider{}, "scoped", true, http.StatusForbidden},
+		"role allowed no team": {kindDecider{allowed: true}, "admin", false, http.StatusForbidden},
+		"role failing":         {kindDecider{err: errors.New("broken")}, "admin", true, http.StatusForbidden},
+		"role unavailable":     {kindDecider{err: failure.New(failure.CodeServerUnavailable)}, "admin", true, http.StatusServiceUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := serveWith(t, []auth.ZitadelOption{auth.WithDecider(c.decider)}, map[string]mcp.Meta{
+				"admin":  policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}}),
+				"scoped": policy.Create(policy.ZitadelPolicy{Scopes: []string{"todos:delete"}}),
+			})
+			opts := []testkit.ZitadelFakeUserOption{testkit.WithRole("admin"), testkit.WithScope("todos:delete")}
+			if c.team {
+				opts = append(opts, testkit.WithTeam("acme"))
+			}
+			if res, out := w.send(t, w.token("boss", opts...), call(c.tool, "")); res.StatusCode != c.status {
+				t.Error(name, res.StatusCode, out)
+			}
+		})
 	}
 }

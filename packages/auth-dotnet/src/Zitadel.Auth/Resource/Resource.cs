@@ -53,6 +53,7 @@ public sealed class ZitadelProtectedResource
     private readonly IReadOnlyList<IZitadelProofChecker> _proofs;
     private readonly bool _problemDetails;
     private readonly ResourceGuard _guard;
+    private static readonly ZitadelPermissions BuiltIn = new();
 
     public ZitadelProtectedResource(ZitadelResourceUrl address, ZitadelIssuer issuer, IZitadelTokenVerifier verifier,
         IReadOnlyList<ZitadelAudience>? audiences = null, string? tokenType = null, IReadOnlyList<ZitadelScope>? scopes = null,
@@ -114,10 +115,32 @@ public sealed class ZitadelProtectedResource
                 : Rejected(refused.Code, refused.Name, headers, refused.Cause);
         }
         if (!_callers.Contains(principal.Kind)) return ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing, headers: headers, problemDetails: _problemDetails);
-        if (!_scopes.All(principal.HasScope))
-            return ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing, Challenges(new() { Error = "insufficient_scope", Scope = scopes }), headers, _problemDetails);
-        if (_roles.Count > 0 && !_roles.All(r => principal.Holds(r)))
-            return ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing, headers: headers, problemDetails: _problemDetails);
+        var permissions = Owner as ZitadelPermissions ?? BuiltIn;
+        var refusedScope = await GrantAsync(principal, permissions, _scopes.Select(s => (ZitadelSubject)s), cancellationToken,
+            cause => ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing, Challenges(new() { Error = "insufficient_scope", Scope = scopes }), headers, _problemDetails, cause),
+            _problemDetails).ConfigureAwait(false);
+        if (refusedScope is not null) return refusedScope;
+        var refusedRole = await GrantAsync(principal, permissions, _roles.Select(r => (ZitadelSubject)r), cancellationToken,
+            cause => ZitadelRefuse.Of(403, ZitadelErrorCode.PermissionMissing, headers: headers, problemDetails: _problemDetails, cause: cause), _problemDetails).ConfigureAwait(false);
+        if (refusedRole is not null) return refusedRole;
         return new ZitadelProceed(principal, null, headers);
+    }
+
+    /// <summary>Asks the deciders of the guards about each subject, as the guards do. A temporary error answers as the guards do, and any other error denies.</summary>
+    private static async Task<ZitadelGuardResult?> GrantAsync(ZitadelPrincipal principal, ZitadelPermissions permissions, IEnumerable<ZitadelSubject> subjects,
+        CancellationToken cancellationToken, Func<Exception?, ZitadelRefuse> denied, bool problemDetails)
+    {
+        try
+        {
+            foreach (var subject in subjects)
+            {
+                if (!(await permissions.DecideAsync([new(principal, subject)], cancellationToken).ConfigureAwait(false))[0].Allowed) return denied(null);
+            }
+            return null;
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            return error is ZitadelAuthException { Temporary: true } temporary ? ZitadelRefuse.Refusal(temporary, problemDetails) : denied(error);
+        }
     }
 }

@@ -175,6 +175,20 @@ export class ZitadelPermissions implements ZitadelDecider {
   }
 
   /**
+   * True if a decider that the application wrote answers this kind of subject.
+   *
+   * @internal
+   */
+  answersCustom(kind: ZitadelSubject["kind"]): boolean {
+    const decider = this.#find(kind);
+    return (
+      decider !== undefined &&
+      !(decider instanceof ZitadelRoleDecider) &&
+      !(decider instanceof ZitadelScopeDecider)
+    );
+  }
+
+  /**
    * False if the decider of this kind ignores the team of a question.
    *
    * @internal

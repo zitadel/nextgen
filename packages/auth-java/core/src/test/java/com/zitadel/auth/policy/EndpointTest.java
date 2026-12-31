@@ -14,6 +14,10 @@ import com.zitadel.auth.credential.ZitadelSealer;
 import com.zitadel.auth.credential.ZitadelSecret;
 import com.zitadel.auth.dialect.ZitadelV5Dialect;
 import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.permission.ZitadelAnswer;
+import com.zitadel.auth.permission.ZitadelDecider;
+import com.zitadel.auth.permission.ZitadelQuestion;
+import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.identifier.ZitadelAudience;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelRole;
@@ -38,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -660,6 +665,37 @@ class EndpointTest {
     }
 
     @Nested
+    class ACustomDeciderAnswersTheRolesAndScopesOfACall {
+        private ZitadelHttpResponse invoke(McpFixture mcp, String name) {
+            var server = new Server().tool("admin", ZitadelPolicy.ofRoles("admin"))
+                    .tool("scoped", ZitadelPolicy.ofScopes("todos:delete"));
+            return mcp.endpoint(server, options()).handle(mcp.asAda("tools/call", Map.of("name", name)));
+        }
+
+        @Test
+        void refusesARoleTheDeciderDenies() {
+            assertEquals(403, invoke(new McpFixture(new Denying("role", "admin")), "admin").status());
+        }
+
+        @Test
+        void refusesAScopeTheDeciderDenies() {
+            assertEquals(403, invoke(new McpFixture(new Denying("scope", "todos:delete")), "scoped").status());
+        }
+
+        @Test
+        void answersATemporaryErrorOfTheDeciderAsTheGuardsDo() {
+            var failing = new Failing("role", new ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE));
+            assertEquals(503, invoke(new McpFixture(failing), "admin").status());
+        }
+
+        @Test
+        void refusesWhenTheDeciderFailsWithAnErrorThatIsNotTemporary() {
+            var failing = new Failing("scope", new IllegalStateException("broken"));
+            assertEquals(403, invoke(new McpFixture(failing), "scoped").status());
+        }
+    }
+
+    @Nested
     class SharedSessionCases {
         @Test
         void keepTheOwnerOfASession() {
@@ -1107,6 +1143,39 @@ class EndpointTest {
             var endpoint = mcp.endpoint(hard(), options().verifier((token, expected) -> new ZitadelV5Dialect()
                     .principal(new ZitadelClaims(Map.of("sub", "u", "sid", "s", "roles", List.of("admin"))), token)));
             assertEquals(403, endpoint.handle(mcp.request("tools/call", call("admin"), CLAIMS)).status());
+        }
+    }
+
+    @Nested
+    class ATemporaryErrorOfTheDeciderDoesNotClaimASession {
+        private static final class FailsOnce implements ZitadelDecider {
+            private boolean failed;
+
+            @Override
+            public Set<String> answers() {
+                return Set.of("scope");
+            }
+
+            @Override
+            public List<ZitadelAnswer> decide(List<ZitadelQuestion> questions) {
+                if (!failed) {
+                    failed = true;
+                    throw new ZitadelAuthException(ZitadelErrorCode.SERVER_UNAVAILABLE);
+                }
+                return questions.stream().map(q -> new ZitadelAnswer(true, null)).toList();
+            }
+        }
+
+        private final McpFixture mcp = new McpFixture(new FailsOnce());
+        private final ZitadelMcpEndpoint endpoint = mcp.endpoint(
+                sessionful((request, principal) -> ZitadelHttpResponse.of(200)),
+                options().scopes(List.of(ZitadelScope.of("todos:delete"))));
+
+        @Test
+        void answersTheTemporaryErrorInsteadOfContinuingWithAnAnonymousSession() {
+            endpoint.handle(mcp.request("initialize", Map.of(), null));
+            var request = mcp.asAda("ping", Map.of()).withHeader("mcp-session-id", "s1");
+            assertEquals(503, endpoint.handle(request).status());
         }
     }
 
