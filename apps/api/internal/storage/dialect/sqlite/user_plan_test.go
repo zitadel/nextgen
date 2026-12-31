@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -43,6 +44,10 @@ func (r *recordingExecutor) Query(ctx context.Context, query string, args ...any
 // login and SSO identifier lookups run, so both reads are explained.
 func TestListUsers_UniqueAttributeLookupPlan(t *testing.T) {
 	projectFilter := database.Equal(database.Col(domain.UserFieldProjectID), "proj-plan")
+	manySchemaURLs := make([]database.Filter[domain.UserField], 2000)
+	for i := range manySchemaURLs {
+		manySchemaURLs[i] = database.Equal(database.Col(domain.UserFieldSchemaURL), fmt.Sprintf("https://example.com/s%d", i))
+	}
 	for _, tt := range []struct {
 		name         string
 		filter       database.Filter[domain.UserField]
@@ -64,6 +69,12 @@ func TestListUsers_UniqueAttributeLookupPlan(t *testing.T) {
 					database.Equal(database.Col(domain.UserFieldSchemaURL), "https://example.com/s2"),
 				),
 			),
+			unique: "SEARCH user_attributes USING INDEX idx_user_attributes_unique (project_id=? AND key=? AND value_hash=?)",
+		},
+		{
+			// Written as nested ORs, which must plan like a flat one.
+			name:   "login shape with many revisions",
+			filter: database.And(projectFilter, database.Or(manySchemaURLs...)),
 			unique: "SEARCH user_attributes USING INDEX idx_user_attributes_unique (project_id=? AND key=? AND value_hash=?)",
 		},
 		{
@@ -104,6 +115,25 @@ func TestListUsers_UniqueAttributeLookupPlan(t *testing.T) {
 			})
 		}
 	}
+}
+
+// A long OR is written nested, and must still seek the schema index.
+func TestListUsers_ManySchemaURLsPlan(t *testing.T) {
+	schemaURLs := make([]database.Filter[domain.UserField], 2000)
+	for i := range schemaURLs {
+		schemaURLs[i] = database.Equal(database.Col(domain.UserFieldSchemaURL), fmt.Sprintf("https://example.com/s%d", i))
+	}
+	rec := &recordingExecutor{db: db{sqlDB: testPool.sqlDB}}
+	_, err := newUserStatements(rec).ListUsers(service.WithAuthzListUnrestricted(t.Context()), &database.ListOptions[domain.UserField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), "proj-plan"),
+			database.Or(schemaURLs...),
+		),
+	}, service.UserQueryOptions{})
+	require.NoError(t, err)
+
+	plan := explainQueryPlan(t, recordedStatement{query: rec.query, args: rec.args})
+	assert.Contains(t, plan, "SEARCH users USING INDEX idx_users_schema_url (project_id=? AND schema_url=?)")
 }
 
 func explainUniqueLookup(t *testing.T, rec *recordingExecutor, unique string) {
