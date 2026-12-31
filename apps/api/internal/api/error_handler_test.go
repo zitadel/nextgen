@@ -616,40 +616,6 @@ func TestBodyDiscriminatorsReadTheDocument(t *testing.T) {
 	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "policy"}, found["buildRelease"])
 }
 
-// unmappedClientCodes are the codes errorResponse answers with 500 only because
-// no mapper lists them, though they are not server faults: they can be caused
-// by client input or a caller's mistake. A service span keeps status Unset for
-// them. Map such a code to its 4xx when it reaches a handler, then drop it here.
-var unmappedClientCodes = map[string]bool{
-	"att.sso_state_invalid":            true,
-	"auth.csrf_invalid":                true,
-	"authreq.code_invalid":             true,
-	"authreq.code_not_issued":          true,
-	"authreq.code_verifier_invalid":    true,
-	"authreq.code_verifier_missing":    true,
-	"authreq.code_verifier_unexpected": true,
-	"authreq.redirect_uri_mismatch":    true,
-	"authreq.resource_mismatch":        true,
-	"claim.session_expired":            true,
-	"claim.session_not_active":         true,
-	"claim.session_wrong_project":      true,
-	"clientdoc.invalid":                true,
-	"clientdoc.not_admitted":           true,
-	"clientdoc.unavailable":            true,
-	"enc_key.no_replacement_key":       true,
-	"enc_key.not_found":                true,
-	"conn.endpoint_cleartext":          true,
-	"conn.endpoints_partial":           true,
-	"conn.protocol_block_missing":      true,
-	"conn.scopes_missing_openid":       true,
-	"refresh.scope_not_granted":        true,
-	"refresh.token_invalid":            true,
-	"tkn.invalid":                      true,
-	"tkn.invalid_tknid":                true,
-	"tkn.revoked":                      true,
-	"user.password_invalid":            true,
-}
-
 // serverFaultStatus is the status each server-fault code is answered with.
 // A code missing here is answered with a 500.
 var serverFaultStatus = map[string]int{
@@ -658,9 +624,8 @@ var serverFaultStatus = map[string]int{
 }
 
 // TestErrorResponse_serverFaultsAre5xx keeps the HTTP status and
-// domain.IsServerFault, which a service span reads, from drifting apart: every
-// code in the generated error catalog that gets a 5xx must be a server fault,
-// or be listed in unmappedClientCodes.
+// domain.IsServerFault, which a service span reads, from drifting apart: a code
+// in the generated error catalog gets a 5xx exactly when it is a server fault.
 func TestErrorResponse_serverFaultsAre5xx(t *testing.T) {
 	t.Parallel()
 
@@ -688,8 +653,6 @@ func TestErrorResponse_serverFaultsAre5xx(t *testing.T) {
 				want = http.StatusInternalServerError
 			}
 			require.Equal(t, want, resp.StatusCode, "%s is a server fault answered with the wrong status", code)
-		case unmappedClientCodes[code]:
-			require.True(t, is5xx, "%s is mapped now: remove it from unmappedClientCodes", code)
 		default:
 			require.False(t, is5xx, "%s gets a 5xx: add it to the server faults in internal/domain/error.go, or map it to a 4xx", code)
 		}

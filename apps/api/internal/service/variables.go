@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -447,14 +448,19 @@ func decrypterOfWritingKey(ctx context.Context, keys KeyService) crypto.Decrypte
 	crypters := make(map[string]crypto.Decrypter)
 
 	return crypto.DecrypterFn(func(encrypted string) (string, error) {
-		header, err := domain.DecodeJWEHeader(encrypted)
-		if err != nil {
-			return "", domain.ErrInternal(err).WithMessage("failed to decode the header of an encrypted value")
+		header, headerErr := domain.DecodeJWEHeader(encrypted)
+		if headerErr != nil {
+			return "", domain.ErrInternal(headerErr).WithMessage("failed to decode the header of an encrypted value")
 		}
 
 		crypter, ok := crypters[header.KeyID]
 		if !ok {
+			var err error
 			crypter, err = keys.GetCrypter(ctx, header.KeyID, header.EncryptionAlgorithm)
+			if errors.Is(err, domain.ErrEncryptionKeyNotFound()) {
+				return "", domain.ErrInternal(fmt.Errorf("no encryption key %q", header.KeyID)).
+					WithMessage("the key of an encrypted value was not found")
+			}
 			if err != nil {
 				return "", err
 			}

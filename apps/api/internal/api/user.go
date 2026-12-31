@@ -841,6 +841,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrUserInvalid().Code,
 		domain.ErrUserPasswordEmpty().Code,
+		domain.ErrUserPasswordInvalid().Code,
 		domain.ErrUserPasswordTooLong().Code,
 		domain.ErrUserPasswordPolicyViolation(nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)

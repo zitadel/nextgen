@@ -114,7 +114,7 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 	_, ok = publish(t, slug, issuer, true).(*api.PublishConnectionOK)
 	require.True(t, ok)
 	third := grant(t)
-	_, ok = publish(t, slug, "https://identity.anthropic.com/issuers/"+helpers.RandString(10), true).(*api.ErrorDetails)
+	_, ok = publish(t, slug, "https://identity.anthropic.com/issuers/"+helpers.RandString(10), true).(*api.PublishConnectionBadRequest)
 	require.True(t, ok, "the issuer is fixed for the life of the connection")
 	assert.Equal(t, []string{third}, active(t), "a refused revision revokes nothing")
 

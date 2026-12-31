@@ -92,9 +92,11 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 	if err != nil {
 		return nil, fmt.Errorf("load parked sso identity: read connection revision: %w", err)
 	}
-	parsed, err := idp.ParseConnection(connection.RevisionID, connection.Document)
-	if err != nil {
-		return nil, fmt.Errorf("load parked sso identity: parse connection revision: %w", err)
+	parsed, parseErr := idp.ParseConnection(connection.RevisionID, connection.Document)
+	if parseErr != nil {
+		// The revision passed this parse when it was stored, so the person
+		// signing in cannot have caused this.
+		return nil, domain.ErrInternal(fmt.Errorf("load parked sso identity: parse connection revision: %w", parseErr))
 	}
 	parked := &flowengine.SSOParkedIdentity{
 		CheckID:          check.ID,
@@ -177,9 +179,11 @@ func (r *FlowSSOIdentityResolver) LoadCollected(ctx context.Context, in flowengi
 	if err != nil {
 		return nil, fmt.Errorf("load collected sso identity: read connection revision: %w", err)
 	}
-	parsed, err := idp.ParseConnection(connection.RevisionID, connection.Document)
-	if err != nil {
-		return nil, fmt.Errorf("load collected sso identity: parse connection revision: %w", err)
+	parsed, parseErr := idp.ParseConnection(connection.RevisionID, connection.Document)
+	if parseErr != nil {
+		// The revision passed this parse when it was stored, so the person
+		// signing in cannot have caused this.
+		return nil, domain.ErrInternal(fmt.Errorf("load collected sso identity: parse connection revision: %w", parseErr))
 	}
 	// The engine collects only where creation is allowed, but a render with an
 	// older cookie can resolve a newer row on this step. Its submit would

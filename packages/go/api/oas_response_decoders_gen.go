@@ -63598,7 +63598,7 @@ func decodePublishConnectionResponse(resp *http.Response) (res PublishConnection
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response PublishConnectionBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -65314,7 +65314,7 @@ func decodePublishPlatformConnectionResponse(resp *http.Response) (res PublishPl
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response PublishConnectionBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

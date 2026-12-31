@@ -196,6 +196,7 @@ var serverFaultCodes = map[string]bool{
 	ErrDecryptionFailed(nil).Code:            true,
 	ErrSupportedEncryptionAlgorithm("").Code: true,
 	ErrSigningKeyNotFound().Code:             true,
+	ErrInvalidTokenIdentifiers().Code:        true,
 	ErrFailedToDecryptVariable(nil).Code:     true,
 	ErrSessionTokenCreationFailed().Code:     true,
 	ErrFlowIntegrity().Code:                  true,
