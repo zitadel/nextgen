@@ -41,8 +41,8 @@ properties:
     description: |
       The project's login page on its own domain. Null until the project has a
       verified domain, and on a server that serves no logins on them. With
-      several verified domains it is on the one verified first, and so is
-      `issuer`.
+      several verified domains it is on the one verified first, and on a name
+      the server gave only while there is no other. So is `issuer`.
     oneOf:
       - type: string
       - type: 'null'

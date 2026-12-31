@@ -35884,7 +35884,7 @@
             "example": "https://auth.example.com"
           },
           "login_url": {
-            "description": "The project's login page on its own domain. Null until the project has a\nverified domain, and on a server that serves no logins on them. With\nseveral verified domains it is on the one verified first, and so is\n`issuer`.\n",
+            "description": "The project's login page on its own domain. Null until the project has a\nverified domain, and on a server that serves no logins on them. With\nseveral verified domains it is on the one verified first, and on a name\nthe server gave only while there is no other. So is `issuer`.\n",
             "oneOf": [
               {
                 "type": "string"
@@ -36932,7 +36932,7 @@
             }
           },
           "login_url": {
-            "description": "The project's login page on this domain. Null while the domain is\npending, and on a server that serves no logins on custom domains.\n",
+            "description": "The project's login page on this domain. Null while the domain is\npending, and on a server that serves no logins on custom domains. It\nopens once the hostname leads to the server with a certificate, which\n`verified` does not say.\n",
             "oneOf": [
               {
                 "type": "string"

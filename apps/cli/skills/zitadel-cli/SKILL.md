@@ -282,7 +282,9 @@ connected to it always reads the ones that match the server.
   needs a person's sign-in, answers those the project is to use, and with them
   `api_url` and `mcp_url`. Take an address from an answer and do not put one
   together. `login_url` and `issuer` are `null` until the domain is verified,
-  and on a server without the hosted login. A project's own domain answers only its
+  and on a server without the hosted login. Verified does not mean that the page
+  opens: the CNAME record and the certificate can come later, so fetch a new
+  `login_url` before the app uses it. A project's own domain answers only its
   login and OAuth endpoints: any other call there fails with `E_NOT_FOUND`
   (`details.body.code` is `req.wrong_host`), and the message names the API's
   address. Never send a project secret or a person's token to it.

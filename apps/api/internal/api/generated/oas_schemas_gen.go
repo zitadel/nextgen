@@ -32782,7 +32782,7 @@ type CreateProjectResponse struct {
 	Issuer NilString `json:"issuer"`
 	// The project's login page on its own domain. Null until the project has a verified domain, and on a
 	// server that serves no logins on them. With several verified domains it is on the one verified first,
-	// and so is `issuer`.
+	// and on a name the server gave only while there is no other. So is `issuer`.
 	LoginURL NilString `json:"login_url"`
 }
 
@@ -109803,7 +109803,7 @@ type ProjectDetailResponse struct {
 	Issuer NilString `json:"issuer"`
 	// The project's login page on its own domain. Null until the project has a verified domain, and on a
 	// server that serves no logins on them. With several verified domains it is on the one verified first,
-	// and so is `issuer`.
+	// and on a name the server gave only while there is no other. So is `issuer`.
 	LoginURL NilString `json:"login_url"`
 	// The team that owns the project, which is how its members administer it. Null when no team owns the
 	// project, for example before it is claimed.
@@ -109968,7 +109968,8 @@ type ProjectDomain struct {
 	// know.
 	DNSRecords []DomainDNSRecord `json:"dns_records"`
 	// The project's login page on this domain. Null while the domain is pending, and on a server that
-	// serves no logins on custom domains.
+	// serves no logins on custom domains. It opens once the hostname leads to the server with a
+	// certificate, which `verified` does not say.
 	LoginURL NilString `json:"login_url"`
 	// The project's OAuth issuer on this domain, which answers once the project's OAuth settings enable
 	// it. Null while the domain is pending, and on a server that serves no logins or no OAuth on custom

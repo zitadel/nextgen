@@ -288,8 +288,9 @@ The setting is empty by default, and then such a request is refused.
 - **It is a custom domain in all else.** It is verified at once, counts towards
   the 10 and can be removed.
 - **A hostname of the customer's own goes first.** As soon as one is verified,
-  the project's `login_url` and `issuer` are on it. The given name keeps
-  answering until the project removes it, so nobody is locked out on that day.
+  the project's `login_url` and `issuer` are on it, which can be too early
+  (§10). The given name keeps answering until the project removes it, so nobody
+  is locked out on that day.
 - **It is where a customer's `CNAME` points.** `dns_records` of the customer's
   own hostname then has a second record, with the project's given name as its
   target, whether or not the project asked for that name. A target of its own
@@ -331,8 +332,13 @@ reports, which is the shortest production domain of the project and so can be a
 customer's: the Console and the API would answer there. A production build that
 serves customers' hostnames without the setting fails.
 
-That service also has to tell the customer when the certificate is ready, which
-a domain's answer does not say yet.
+That service also has to report when the certificate is ready, which a domain's
+answer does not say yet. Until then a project's `login_url` and `issuer` have to
+stay on the name the server gave. Today they move with the TXT proof, when the
+`CNAME` can still be missing, or lead to the login a customer is moving away
+from, and an app that reads them sends people to a page that does not open. A
+server without such a service can take the first request for the hostname as the
+sign.
 
 ## Order of work
 
@@ -340,7 +346,8 @@ a domain's answer does not say yet.
 2. The hosted page (§1, §5, §6).
 3. The passkey domain (§7).
 4. The addresses in the answers and the names the server gives (§8, §9).
-5. Our cloud: the domain for those names, routes and certificates (§9, §10).
+5. Our cloud: the domain for those names, routes, certificates and the report
+   that a hostname is ready (§9, §10).
 6. The self-hosting guide.
 
 ## Consequences

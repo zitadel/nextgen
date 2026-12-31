@@ -46,7 +46,9 @@ properties:
   login_url:
     description: |
       The project's login page on this domain. Null while the domain is
-      pending, and on a server that serves no logins on custom domains.
+      pending, and on a server that serves no logins on custom domains. It
+      opens once the hostname leads to the server with a certificate, which
+      `verified` does not say.
     oneOf:
       - type: string
       - type: 'null'
