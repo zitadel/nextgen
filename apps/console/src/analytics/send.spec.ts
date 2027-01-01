@@ -130,36 +130,42 @@ describe("sendEvent", () => {
     expect(JSON.parse(body.get("data") ?? "")[0].properties).not.toHaveProperty("$user_id");
   });
 
-  it("sends viewed_page with the header and exactly the properties the catalog lists", async () => {
-    const catalog = parse(await readFile(catalogPath, "utf8"));
-    const listed = catalog.components.console.events.viewed_page;
-    _setRuntimeForTesting({
-      mode: "standalone",
-      analytics: { server_kind: "self_hosted", environment: "production" },
-    });
-    vi.mocked(signedInUserId).mockReturnValue("usr_1");
+  it.each([
+    ["viewed_page", { page: "/users", view: "list", tab: "active" }],
+    ["selected_project", { page: "/projects" }],
+  ])(
+    "sends %s with the header and exactly the properties the catalog lists",
+    async (event, properties) => {
+      const catalog = parse(await readFile(catalogPath, "utf8"));
+      const listed = catalog.components.console.events[event];
+      _setRuntimeForTesting({
+        mode: "standalone",
+        analytics: { server_kind: "self_hosted", environment: "production" },
+      });
+      vi.mocked(signedInUserId).mockReturnValue("usr_1");
 
-    sendEvent("viewed_page", { page: "/users", view: "list" });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      sendEvent(event, properties);
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
-    const body = fetchMock.mock.calls[0]?.[1]?.body as URLSearchParams;
-    const sent = JSON.parse(body.get("data") ?? "")[0].properties;
-    // The console does not learn the server's version, so it sends none.
-    const header = (catalog.header.properties as string[]).filter(
-      (name) => name !== "<surface>_version",
-    );
+      const body = fetchMock.mock.calls[0]?.[1]?.body as URLSearchParams;
+      const sent = JSON.parse(body.get("data") ?? "")[0].properties;
+      // The console does not learn the server's version, so it sends none.
+      const header = (catalog.header.properties as string[]).filter(
+        (name) => name !== "<surface>_version",
+      );
 
-    expect(listed.status).toBe("emitted");
-    expect(listed.destinations).toEqual(["mixpanel"]);
-    expect(listed.properties).toContain("user_hash");
-    expect(Object.keys(sent).sort()).toEqual(
-      [
-        ...TRANSPORT,
-        ...header,
-        ...(listed.properties as string[]).flatMap((name) =>
-          name === "user_hash" ? IDENTITY : [name],
-        ),
-      ].sort(),
-    );
-  });
+      expect(listed.status).toBe("emitted");
+      expect(listed.destinations).toEqual(["mixpanel"]);
+      expect(listed.properties).toContain("user_hash");
+      expect(Object.keys(sent).sort()).toEqual(
+        [
+          ...TRANSPORT,
+          ...header,
+          ...(listed.properties as string[]).flatMap((name) =>
+            name === "user_hash" ? IDENTITY : [name],
+          ),
+        ].sort(),
+      );
+    },
+  );
 });

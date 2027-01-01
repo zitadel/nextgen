@@ -31,6 +31,7 @@ export const Route = createFileRoute("/_authed/authentication/")({
   // After User schemas, as the design's single-level sidebar places it.
   staticData: {
     view: "none",
+    tabs: { param: "tab", values: ["sign_in_methods", "connections"] },
     scope: "project",
     nav: { label: "Authentication", order: 6, icon: ShieldCheck },
   },
