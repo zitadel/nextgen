@@ -20,7 +20,7 @@ description: Use when adding Zitadel login, logout, token checks, permissions or
 go get go.zitadel.com/auth
 ```
 
-The one module holds login, API protection, MCP (`policy` and `client`) and OpenTelemetry (`otelauth`). The library supports `net/http` and routers that take `func(http.Handler) http.Handler` with `guard.Middleware`. For Gin, also run `go get go.zitadel.com/auth/gin`, a separate module: call `ginauth.Register(router, a)` for the login routes and add `ginauth.Require(guard)` to a route. Import it as `ginauth "go.zitadel.com/auth/gin"`. The folder `gin/examples/web` has a full example with login, a protected page and logout: run `make serve` there.
+The one module holds login, API protection, MCP (`policy` and `client`) and OpenTelemetry (`otelauth`). The library supports `net/http` and routers that take `func(http.Handler) http.Handler` with `guard.Middleware`. For Gin, also run `go get go.zitadel.com/auth/gin`, a separate module: call `ginauth.Register(router, a)` for the login routes and add `ginauth.Require(guard)` to a route. Import it as `ginauth "go.zitadel.com/auth/gin"`. The folder `gin/examples/web` has a full example with login, a protected page and logout: run `make serve` there. Echo and Fiber have the same shape, and `RequireWithConfig` with a `Config` gives a `Skipper` or `Next` and an `ErrorHandler` that receives the refusal, in the modules `go.zitadel.com/auth/echo` (package `echoauth`, with `echoauth.Register(e, a)` and `echoauth.Require(guard)`) and `go.zitadel.com/auth/fiber` (package `fiberauth`, with `fiberauth.Register(app, a)` and `fiberauth.Require(guard)`), each with an example in its `examples/web` folder.
 
 `auth.New` checks the configuration and does no network call. The file `examples/README.md` lists the variables.
 
@@ -113,6 +113,16 @@ router := gin.New()
 ginauth.Register(router, a)
 router.GET("/orders", ginauth.Require(a.Guards().Login()), func(c *gin.Context) {
 	c.String(http.StatusOK, string(ginauth.CurrentPrincipal(c).ID()))
+})
+```
+
+In Echo, use `echoauth` of `go.zitadel.com/auth/echo`, and in Fiber, use `fiberauth` of `go.zitadel.com/auth/fiber`.
+
+```go
+app := fiber.New()
+fiberauth.Register(app, a)
+app.Get("/orders", fiberauth.Require(a.Guards().Login()), func(c fiber.Ctx) error {
+	return c.SendString(string(fiberauth.CurrentPrincipal(c).ID()))
 })
 ```
 

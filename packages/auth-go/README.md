@@ -24,10 +24,12 @@ This one module holds the packages below. You import only what you use.
 | `net/http` | Nothing more, it is built in | `a.Routes()` serves the login routes, and `guard.Middleware` wraps a handler | Yes |
 | Routers that take `func(http.Handler) http.Handler` | Nothing more, it is built in | Give `guard.Middleware(g)` to the router as middleware | No router besides `net/http` |
 | [Gin](https://gin-gonic.com) | `go get go.zitadel.com/auth/gin` | `ginauth.Register` adds the login routes, and `ginauth.Require` applies a guard | Yes |
+| [Echo](https://echo.labstack.com) | `go get go.zitadel.com/auth/echo` | `echoauth.Register` adds the login routes, and `echoauth.Require` applies a guard | Yes |
+| [Fiber](https://gofiber.io) | `go get go.zitadel.com/auth/fiber` | `fiberauth.Register` adds the login routes, and `fiberauth.Require` applies a guard | Yes |
 
 "Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
 
-The module `go.zitadel.com/auth/gin` (package `ginauth`) is separate, so that only Gin users depend on Gin. Import it as `ginauth "go.zitadel.com/auth/gin"`. Its [example](gin/examples/web/README.md) has a login, a protected page and a logout: run `make serve` in `gin/examples/web`.
+The modules `go.zitadel.com/auth/gin` (package `ginauth`), `go.zitadel.com/auth/echo` (package `echoauth`) and `go.zitadel.com/auth/fiber` (package `fiberauth`) are separate, so that only their users depend on their framework. Import them as `ginauth "go.zitadel.com/auth/gin"`, `echoauth "go.zitadel.com/auth/echo"` and `fiberauth "go.zitadel.com/auth/fiber"`. Their examples ([Gin](gin/examples/web/README.md), [Echo](echo/examples/web/README.md) and [Fiber](fiber/examples/web/README.md)) each have a login, a protected page and a logout: run `make serve` in the folder of the example.
 
 ```go
 router := gin.New()
@@ -136,6 +138,24 @@ router := gin.New()
 ginauth.Register(router, a)
 router.GET("/orders", ginauth.Require(a.Guards().Login()), func(c *gin.Context) {
 	c.String(http.StatusOK, string(ginauth.CurrentPrincipal(c).ID()))
+})
+```
+
+The package `echoauth` does the same in Echo, and the package `fiberauth` in Fiber. Both answer 413 to a body over a guard's body limit before the handler runs. Fiber's own `fiber.Config.BodyLimit` applies first. Each package has `RequireWithConfig` with a `Config` that takes a `Skipper` (Echo) or `Next` (Fiber) and an `ErrorHandler` that receives the refusal; the details are in each module's README.
+
+```go
+e := echo.New()
+echoauth.Register(e, a)
+e.GET("/orders", func(c *echo.Context) error {
+	return c.String(http.StatusOK, string(echoauth.CurrentPrincipal(c).ID()))
+}, echoauth.Require(a.Guards().Login()))
+```
+
+```go
+app := fiber.New()
+fiberauth.Register(app, a)
+app.Get("/orders", fiberauth.Require(a.Guards().Login()), func(c fiber.Ctx) error {
+	return c.SendString(string(fiberauth.CurrentPrincipal(c).ID()))
 })
 ```
 
@@ -524,7 +544,7 @@ testkit.TestCache(t, func(*testing.T) port.ZitadelCache { return port.NewMemoryC
 
 ## Examples
 
-The folder `examples/` has a web application, an API and a web application with the hosted login. `examples/README.md` shows how to run them with a mock server or your Zitadel. The folder `gin/examples/web` has the web application for Gin. The folder `docs/` explains each feature, and `SKILL.md` is for AI agents.
+The folder `examples/` has a web application, an API and a web application with the hosted login. `examples/README.md` shows how to run them with a mock server or your Zitadel. The folders `gin/examples/web`, `echo/examples/web` and `fiber/examples/web` have the web application for Gin, Echo and Fiber. The folder `docs/` explains each feature, and `SKILL.md` is for AI agents.
 
 ## License
 
