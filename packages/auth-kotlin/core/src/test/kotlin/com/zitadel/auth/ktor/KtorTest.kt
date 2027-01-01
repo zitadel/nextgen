@@ -4,6 +4,7 @@ import com.zitadel.auth.auth.ZitadelAuth
 import com.zitadel.auth.auth.ZitadelAuthOptions
 import com.zitadel.auth.config.ZitadelAuthConfig
 import com.zitadel.auth.dialect.ZitadelExpectation
+import com.zitadel.auth.dialect.ZitadelPrincipal
 import com.zitadel.auth.guard.ZitadelRejectOptions
 import com.zitadel.auth.identifier.ZitadelAudience
 import com.zitadel.auth.identifier.ZitadelIssuer
@@ -16,13 +17,20 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.request.url
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
+import io.ktor.server.application.install
+import io.ktor.server.auth.Authentication
+import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.principal
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.method
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
@@ -30,6 +38,7 @@ import io.ktor.server.testing.testApplication
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -277,5 +286,157 @@ class KtorTest {
                 .startsWith("https://zitadel.example.com"),
         )
         assertNotNull(response.headers[HttpHeaders.SetCookie])
+    }
+
+    @Test
+    fun signedBodyOverOneMiBIsRefusedWith413AndHandlerDoesNotRun() = testApplication {
+        val fixture = Fixture()
+        val reached = AtomicBoolean(false)
+        application {
+            routing {
+                route("/echo") {
+                    install(ZitadelGuardPlugin) {
+                        guard = fixture.auth.guards().reject(fixture.api)
+                    }
+                    post {
+                        reached.set(true)
+                        call.respondText(call.receiveText())
+                    }
+                }
+            }
+        }
+        val response =
+            client.post("/echo") {
+                header(HttpHeaders.Authorization, fixture.bearer(ADA))
+                header("signature-input", "sig1=()")
+                setBody(ByteArray(1024 * 1024 + 1) { 'a'.code.toByte() })
+            }
+        assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
+        assertFalse(reached.get())
+    }
+
+    @Test
+    fun signedBodyOfExactlyOneMiBReachesTheHandlerWhole() = testApplication {
+        val fixture = Fixture()
+        application {
+            routing {
+                route("/echo") {
+                    install(ZitadelGuardPlugin) {
+                        guard = fixture.auth.guards().reject(fixture.api)
+                    }
+                    post { call.respondText(call.receiveText()) }
+                }
+            }
+        }
+        val body = "b".repeat(1024 * 1024)
+        val response =
+            client.post("/echo") {
+                header(HttpHeaders.Authorization, fixture.bearer(ADA))
+                header("signature-input", "sig1=()")
+                setBody(body)
+            }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(body.length, response.bodyAsText().length)
+    }
+
+    @Test
+    fun malformedQueryIsRefusedWith400WithoutInternalText() = testApplication {
+        val fixture = Fixture()
+        application {
+            routing {
+                route("/admin") {
+                    install(ZitadelGuardPlugin) {
+                        guard = fixture.auth.guards().role(fixture.admin, fixture.api, null)
+                    }
+                    get { call.respondText("ok") }
+                }
+            }
+        }
+        val response = client.get {
+            url("http://localhost/admin?x={")
+            header(HttpHeaders.Authorization, fixture.bearer(ADA))
+        }
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals("", response.bodyAsText())
+    }
+
+    @Test
+    fun guardInstalledInAMethodBlockFailsAtStartup() = testApplication {
+        val fixture = Fixture()
+        application {
+            routing {
+                route("/m") {
+                    method(HttpMethod.Get) {
+                        install(ZitadelGuardPlugin) {
+                            guard = fixture.auth.guards().reject(fixture.api)
+                        }
+                        handle { call.respondText("ok") }
+                    }
+                }
+            }
+        }
+        assertFailsWith<IllegalStateException> { client.get("/m") }
+    }
+
+    @Test
+    fun authenticateProviderRefusesWithout401() = testApplication {
+        val fixture = Fixture()
+        application {
+            install(Authentication) {
+                zitadel("zitadel") {
+                    guard = fixture.auth.guards().role(fixture.admin, fixture.api, null)
+                }
+            }
+            routing {
+                authenticate("zitadel") {
+                    get("/api") { call.respondText("ok") }
+                }
+            }
+        }
+        val response = client.get("/api")
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        assertNotNull(response.headers[HttpHeaders.WWWAuthenticate])
+    }
+
+    @Test
+    fun authenticateProviderRefusesWithout403ForAWrongRole() = testApplication {
+        val fixture = Fixture()
+        application {
+            install(Authentication) {
+                zitadel("zitadel") {
+                    guard = fixture.auth.guards().role(fixture.admin, fixture.api, null)
+                }
+            }
+            routing {
+                authenticate("zitadel") {
+                    get("/api") { call.respondText("ok") }
+                }
+            }
+        }
+        val response = client.get("/api") { header(HttpHeaders.Authorization, fixture.bearer(BOB)) }
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+    }
+
+    @Test
+    fun authenticateProviderSetsThePrincipalOfTheCaller() = testApplication {
+        val fixture = Fixture()
+        application {
+            install(Authentication) {
+                zitadel("zitadel") {
+                    guard = fixture.auth.guards().role(fixture.admin, fixture.api, null)
+                }
+            }
+            routing {
+                authenticate("zitadel") {
+                    get("/api") {
+                        val caller = call.principal<ZitadelPrincipal>()?.id?.value ?: "nobody"
+                        call.respondText(caller)
+                    }
+                }
+            }
+        }
+        val response = client.get("/api") { bearerAuth(fixture.issuer.token(ADA, AUDIENCE)) }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("ada", response.bodyAsText())
     }
 }
