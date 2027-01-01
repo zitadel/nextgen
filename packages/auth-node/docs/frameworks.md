@@ -5,7 +5,7 @@ The library works with the Fetch `Request` and `Response` types, and `@zitadel/a
 | Framework | How it connects |
 | --- | --- |
 | Express 4 and 5 | `toNodeHandler` for the routes, `toNodeMiddleware` for guards and sessions |
-| Fastify 5 | `toFastifyHook` and `fastifyContext` of `@zitadel/auth/fastify`, as a `preHandler` |
+| Fastify 5 | `toFastifyHook`, `toFastifyRoutes` and `fastifyContext` of `@zitadel/auth/fastify`, as an `onRequest` hook |
 | H3 2, with its `serve` | pass `event.req` |
 | Hono 5, with `@hono/node-server` | pass `context.req.raw` |
 
@@ -37,23 +37,26 @@ A guard that reads the body, such as a signature check, leaves it as a `Buffer` 
 
 ## Fastify
 
-Fastify is an optional peer dependency, so the application installs it. `toFastifyHook` takes a guard or `auth.middleware()` and returns a `preHandler`. It sends the refusal or the redirect of the step and otherwise lets the route run. `fastifyContext` gives the session and the caller.
+Fastify is an optional peer dependency, so the application installs it. `toFastifyHook` takes a guard or `auth.middleware()` and returns an `onRequest` hook. Fastify runs that hook before it parses the body and validates the request, so an anonymous request with an invalid body gets 401, not the schema error of the route. The hook sends the refusal or the redirect of the step and otherwise lets the route run. `fastifyContext` gives the session and the caller.
 
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";
-import { fastifyContext, toFastifyHook } from "@zitadel/auth/fastify";
+import { fastifyContext, toFastifyHook, toFastifyRoutes } from "@zitadel/auth/fastify";
 import Fastify from "fastify";
 
 declare const auth: ZitadelAuth;
 
 const app = Fastify();
-app.get("/orders", { preHandler: toFastifyHook(auth.guards.login()) }, async (request) => {
+app.get("/orders", { onRequest: toFastifyHook(auth.guards.login()) }, async (request) => {
   return fastifyContext(request)?.session?.userId;
 });
+await app.register(toFastifyRoutes(auth.routes(), ["/auth/*"]));
 await app.listen({ port: 3000 });
 ```
 
-The hook runs after Fastify has parsed the body, so it cannot give a guard the body. A guard that reads the body, which sets `bodyLimit`, is refused when the hook is created. A guard that fails answers 500 without the reason, as `toNodeMiddleware` does. A route that writes its own `set-cookie` header replaces the session cookies that the hook set, so it must send them too.
+`toFastifyRoutes` serves a Fetch handler on paths, for every method. It takes `auth.routes()` for the login, callback and logout routes, which includes the POST of a logout form, and the endpoint of an MCP server, as in [MCP](mcp.md). It registers as an encapsulated plugin: inside its scope the body reaches the handler as it was sent, and the responses stream. The other routes of the application keep their body parsers.
+
+A guard that reads the body, such as a signature check, is not given the body by an `onRequest` hook, so it fails and answers 500 without the reason, and the route does not run. `toFastifyHook` refuses at setup a guard that declares `bodyLimit`. A route that writes its own `set-cookie` header replaces the session cookies that the hook set, so it must send them too.
 
 ## H3
 

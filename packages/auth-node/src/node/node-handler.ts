@@ -22,17 +22,24 @@ const requests = new WeakMap<IncomingMessage, Request>();
 const approvers = new WeakMap<IncomingMessage, ZitadelGuardParts>();
 
 /**
- * Whether the `Host` of a request has a path, a query or a user in it, which would
- * change the path that guards check a proof against.
+ * Whether a message is not one that the adapters serve: a `Host` with a path, a query
+ * or a user in it, which would change the path that guards check a proof against, or
+ * a target that is not in origin form, such as an absolute URL.
  *
  * @internal
  */
-export function badHost(incoming: Incoming): boolean {
+export function malformed(incoming: Incoming): boolean {
   const host = incoming.headers.host;
-  return host !== undefined && !/^[^\s/?#\\@]+$/.test(host);
+  const target = incoming.originalUrl ?? incoming.url ?? "/";
+  return (host !== undefined && !/^[^\s/?#\\@]+$/.test(host)) || !target.startsWith("/");
 }
 
-function toRequest(
+/**
+ * The Fetch request of an incoming message, whose body is `body`.
+ *
+ * @internal
+ */
+export function toRequest(
   incoming: Incoming,
   signal: AbortSignal,
   body: ReadableStream | undefined,
@@ -47,8 +54,7 @@ function toRequest(
   }
   const origin = `${encrypted ? "https" : "http"}://${headers.get("host") ?? "localhost"}`;
   // Joined as text, so that a target such as `//evil.example` stays a path.
-  const target = incoming.originalUrl ?? incoming.url ?? "/";
-  const url = new URL(target.startsWith("/") ? `${origin}${target}` : origin);
+  const url = new URL(`${origin}${incoming.originalUrl ?? incoming.url ?? "/"}`);
   const bodiless = incoming.method === "GET" || incoming.method === "HEAD";
   const request = new Request(url, {
     method: incoming.method ?? "GET",
@@ -83,7 +89,12 @@ async function write(response: Response, outgoing: ServerResponse): Promise<void
   await pipeline(Readable.fromWeb(body), outgoing);
 }
 
-function aborter(outgoing: ServerResponse): AbortSignal {
+/**
+ * The signal that aborts when the client leaves.
+ *
+ * @internal
+ */
+export function aborter(outgoing: ServerResponse): AbortSignal {
   const aborted = new AbortController();
   outgoing.on("close", () => aborted.abort());
   return aborted.signal;
@@ -102,7 +113,7 @@ export function toNodeHandler(
   handler: (request: Request) => Promise<Response>,
 ): (incoming: IncomingMessage, outgoing: ServerResponse) => void {
   return (incoming, outgoing) => {
-    if (badHost(incoming)) {
+    if (malformed(incoming)) {
       outgoing.writeHead(400).end();
       return;
     }
@@ -120,12 +131,39 @@ export function toNodeHandler(
   };
 }
 
-// The body of the message, read only when a guard asks for it.
-function lazyBody(incoming: Incoming, chunks: Uint8Array[]): ReadableStream {
+function parsedBytes(body: unknown): Uint8Array | undefined {
+  if (body instanceof Uint8Array) {
+    return body;
+  }
+  return typeof body === "string" ? new TextEncoder().encode(body) : undefined;
+}
+
+/**
+ * The body of a message for a guard that asks for it. When the adapter cannot give
+ * the body, because it is absent or already read, the stream fails, so that a guard
+ * never sees an empty body.
+ *
+ * @internal
+ */
+export function unreadBody(incoming: Incoming | undefined, chunks: Uint8Array[]): ReadableStream {
   let source: AsyncIterator<Uint8Array> | undefined;
   return new ReadableStream(
     {
       async pull(controller) {
+        if (incoming === undefined) {
+          controller.error(new Error("The body of the request is not available."));
+          return;
+        }
+        if (incoming.readableEnded) {
+          const parsed = parsedBytes(incoming.body);
+          if (parsed === undefined) {
+            controller.error(new Error("The body of the request is not available."));
+            return;
+          }
+          controller.enqueue(parsed);
+          controller.close();
+          return;
+        }
         source ??= incoming[Symbol.asyncIterator]();
         const { done, value } = await source.next();
         if (done) {
@@ -229,13 +267,13 @@ export function toNodeMiddleware(
 ): (incoming: IncomingMessage, outgoing: ServerResponse, next: (error?: unknown) => void) => void {
   return (incoming: Incoming, outgoing, next) => {
     const chunks: Uint8Array[] = [];
-    if (badHost(incoming)) {
+    if (malformed(incoming)) {
       outgoing.writeHead(400).end();
       return;
     }
     void (async () => {
       const { response, context } = await decideStep(incoming, outgoing, step, () =>
-        lazyBody(incoming, chunks),
+        unreadBody(incoming, chunks),
       );
       if (context === undefined) {
         await write(response, outgoing);

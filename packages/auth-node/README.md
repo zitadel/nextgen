@@ -16,7 +16,7 @@ The package needs Node 24, or a runtime with the Fetch API and Web Crypto. It ha
 | --- | --- | --- |
 | Express 4 and 5 | `toNodeHandler` and `toNodeMiddleware` of `@zitadel/auth/node` | Yes |
 | Plain `node:http` | `toNodeHandler` of `@zitadel/auth/node` | Yes |
-| Fastify 5 | `toFastifyHook` and `fastifyContext` of `@zitadel/auth/fastify` | Yes |
+| Fastify 5 | `toFastifyHook`, `toFastifyRoutes` and `fastifyContext` of `@zitadel/auth/fastify` | Yes |
 | Hono 5 | `context.req.raw` is a web `Request` | Yes |
 | H3 2 | `event.req` is a web `Request` | Yes |
 | Other servers that give a web `Request` | `auth.routes()` and the guards take it | No |
@@ -124,7 +124,7 @@ More: [guards](docs/guards.md).
 
 ### Frameworks
 
-The tests cover Express 4 and 5, Fastify 5, H3 2 and Hono 5. In Express, `toNodeHandler` serves the routes, and `toNodeMiddleware` puts a guard or the session middleware in front of a handler. In Fastify, `toFastifyHook` is a `preHandler` of a route, and `fastifyContext` gives the caller. Fastify is an optional peer, so install it with your app.
+The tests cover Express 4 and 5, Fastify 5, H3 2 and Hono 5. In Express, `toNodeHandler` serves the routes, and `toNodeMiddleware` puts a guard or the session middleware in front of a handler. In Fastify, `toFastifyHook` is an `onRequest` hook of a route, `toFastifyRoutes` serves `auth.routes()` and an MCP endpoint, and `fastifyContext` gives the caller. Fastify is an optional peer, so install it with your app.
 
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";

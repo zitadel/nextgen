@@ -48,6 +48,38 @@ A token must name the server in its `aud` claim. By default the endpoint accepts
 
 `caller(ctx)` gives the user inside a tool.
 
+## Serve it from Fastify
+
+In Fastify, register the endpoint with `toFastifyRoutes` from `@zitadel/auth/fastify`, on the endpoint path and on the metadata path of the resource. Fastify does not parse the body inside that plugin, so the endpoint reads the exact bytes of each call, and the streams of a session reach the client as they are written. The rest of the application keeps its body parsers.
+
+```ts
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import { toFastifyRoutes } from "@zitadel/auth/fastify";
+import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import { caller, ZitadelMcpEndpoint } from "@zitadel/auth/policy";
+import Fastify from "fastify";
+
+function createServer(): McpServer {
+  const server = new McpServer({ name: "todos", version: "1" });
+  server.registerTool("whoami", { description: "Says who you are." }, (ctx) => ({
+    content: [{ type: "text" as const, text: caller(ctx)?.id ?? "" }],
+  }));
+  return server;
+}
+
+const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env));
+const endpoint = new ZitadelMcpEndpoint(auth, createMcpHandler(createServer), {
+  resourceUrl: ZitadelResourceUrl.from("http://localhost:3000/mcp"),
+});
+
+const app = Fastify();
+await app.register(
+  toFastifyRoutes(endpoint.fetch, ["/mcp", "/.well-known/oauth-protected-resource/mcp"]),
+);
+await app.listen({ port: 3000, host: "localhost" });
+```
+
 ## Require scopes per tool
 
 Put `create(...)` in the `_meta` of a tool, prompt or resource. A rule has `public`, `roles`, `scopes`, `callers`, `team`, `login`, `proof` or `visibleToEveryone`.

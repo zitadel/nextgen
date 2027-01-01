@@ -1,1 +1,5 @@
-export { fastifyContext, toFastifyHook } from "./fastify-handler.ts";
+export {
+  fastifyContext,
+  toFastifyHook,
+  toFastifyRoutes,
+} from "./fastify-handler.ts";

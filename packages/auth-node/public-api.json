@@ -115,7 +115,8 @@
       "kind": "other",
       "extras": [
         "fastifyContext",
-        "toFastifyHook"
+        "toFastifyHook",
+        "toFastifyRoutes"
       ]
     },
     "./grant": {

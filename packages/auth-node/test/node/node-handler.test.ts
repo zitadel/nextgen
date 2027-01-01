@@ -107,6 +107,32 @@ describe("toNodeHandler", () => {
     app.close();
   });
 
+  it("answers 400 for a target in absolute form, and does not run the handler", async () => {
+    let ran = false;
+    const app = await serve(async () => {
+      ran = true;
+      return new Response("ran");
+    });
+    const port = Number(new URL(app.url).port);
+    const status = await new Promise((resolve) => {
+      send(
+        {
+          port,
+          host: "127.0.0.1",
+          path: `http://127.0.0.1:${port}/a?b=1`,
+          headers: { host: `127.0.0.1:${port}` },
+        },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        },
+      ).end();
+    });
+    expect(status).toBe(400);
+    expect(ran).toBe(false);
+    app.close();
+  });
+
   it("answers 500 without the reason when the handler fails", async () => {
     const app = await serve(async () => Promise.reject(new Error("secret")));
     const response = await fetch(app.url);
@@ -175,6 +201,9 @@ describe.each([
     });
     app.post("/parsed", framework.text(), toNodeMiddleware(reads), (req, res) => {
       res.send(req.body);
+    });
+    app.post("/json-first", framework.json(), toNodeMiddleware(reads), (_req, res) => {
+      res.send("ran");
     });
     app.get(
       "/broken",
@@ -297,6 +326,17 @@ describe.each([
       await expect(answer.text()).resolves.toBe("hello");
     },
   );
+
+  it("refuses a guard that reads a JSON body that a parser took, rather than an empty one", async () => {
+    using app = await start();
+    const answer = await app.get("/json-first", "", {
+      method: "POST",
+      body: '{"amount":1}',
+      headers: { "content-type": "application/json" },
+    });
+    expect(answer.status).toBe(500);
+    await expect(answer.text()).resolves.not.toContain("ran");
+  });
 
   it.each([
     ["does not use the cookie at a login guard next to a token", "/chain", 302, ""],
