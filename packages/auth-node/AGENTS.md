@@ -11,9 +11,10 @@ Authentication for Node and web runtimes: web login, sessions, logout, route gua
 ## Frameworks
 
 - Express 4 and 5 use `toNodeHandler` and `toNodeMiddleware` of `@zitadel/auth/node`, tested in `test/node/node-handler.test.ts`.
+- Fastify 5 uses `toFastifyHook` and `fastifyContext` of `@zitadel/auth/fastify`, tested in `test/fastify/fastify-handler.test.ts`.
 - H3 2 and Hono 5 take the `Request` of the framework, tested in `spec/middleware.spec.ts`.
 - `docs/frameworks.md` names only frameworks that a test proves.
-- A framework that needs more than this gets its own package, `@zitadel/auth-<framework>`. The main package gets no runtime dependency for a framework.
+- A framework that needs more than this gets its own package, `@zitadel/auth-<framework>`. The main package gets no runtime dependency for a framework. A framework may be an optional peer of its own subpath export when the adapter imports only its types, as Fastify does.
 
 ## Rules
 

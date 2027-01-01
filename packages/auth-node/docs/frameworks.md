@@ -5,6 +5,7 @@ The library works with the Fetch `Request` and `Response` types, and `@zitadel/a
 | Framework | How it connects |
 | --- | --- |
 | Express 4 and 5 | `toNodeHandler` for the routes, `toNodeMiddleware` for guards and sessions |
+| Fastify 5 | `toFastifyHook` and `fastifyContext` of `@zitadel/auth/fastify`, as a `preHandler` |
 | H3 2, with its `serve` | pass `event.req` |
 | Hono 5, with `@hono/node-server` | pass `context.req.raw` |
 
@@ -33,6 +34,26 @@ app.listen(3000);
 ```
 
 A guard that reads the body, such as a signature check, leaves it as a `Buffer` in `req.body`. The body parsers of Express then do not run for that request.
+
+## Fastify
+
+Fastify is an optional peer dependency, so the application installs it. `toFastifyHook` takes a guard or `auth.middleware()` and returns a `preHandler`. It sends the refusal or the redirect of the step and otherwise lets the route run. `fastifyContext` gives the session and the caller.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { fastifyContext, toFastifyHook } from "@zitadel/auth/fastify";
+import Fastify from "fastify";
+
+declare const auth: ZitadelAuth;
+
+const app = Fastify();
+app.get("/orders", { preHandler: toFastifyHook(auth.guards.login()) }, async (request) => {
+  return fastifyContext(request)?.session?.userId;
+});
+await app.listen({ port: 3000 });
+```
+
+The hook runs after Fastify has parsed the body, so it cannot give a guard the body. A guard that reads the body, which sets `bodyLimit`, is refused when the hook is created. A guard that fails answers 500 without the reason, as `toNodeMiddleware` does. A route that writes its own `set-cookie` header replaces the session cookies that the hook set, so it must send them too.
 
 ## H3
 

@@ -48,6 +48,7 @@ On Zitadel v4, access tokens carry the project ID as audience. Set `audiences` o
 | --- | --- | --- |
 | Express 4 and 5 | `toNodeHandler` and `toNodeMiddleware` of `@zitadel/auth/node` | Yes |
 | Plain `node:http` | `toNodeHandler` of `@zitadel/auth/node` | Yes |
+| Fastify 5 | `toFastifyHook` and `fastifyContext` of `@zitadel/auth/fastify` | Yes |
 | Hono 5 | `context.req.raw` is a web `Request` | Yes |
 | H3 2 | `event.req` is a web `Request` | Yes |
 | Other servers that give a web `Request` | `auth.routes()` and the guards take it | No |

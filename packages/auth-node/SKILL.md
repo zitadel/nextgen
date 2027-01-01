@@ -113,7 +113,7 @@ export const pay = auth.guards.stepUp({ mfa: true, maxAgeSeconds: 300 });
 
 `stepUp` asks for a stronger or newer login. Details: [guards](docs/guards.md).
 
-In Express, mount `toNodeHandler(auth.routes())` before any body parser. Put `toNodeMiddleware(guard)` or `toNodeMiddleware(auth.middleware())` in front of a handler, and read `nodeContext(req)`. Both come from `@zitadel/auth/node`. H3 2 takes `event.req`, and Hono takes `context.req.raw`. Details: [frameworks](docs/frameworks.md).
+In Express, mount `toNodeHandler(auth.routes())` before any body parser. Put `toNodeMiddleware(guard)` or `toNodeMiddleware(auth.middleware())` in front of a handler, and read `nodeContext(req)`. Both come from `@zitadel/auth/node`. In Fastify, pass `{ preHandler: toFastifyHook(guard) }` to a route and read `fastifyContext(request)`, both from `@zitadel/auth/fastify`; Fastify is an optional peer. H3 2 takes `event.req`, and Hono takes `context.req.raw`. Details: [frameworks](docs/frameworks.md).
 
 ## Protect an API
 

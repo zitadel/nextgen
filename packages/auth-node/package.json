@@ -82,6 +82,12 @@
       "import": "./dist/failure/index.mjs",
       "default": "./dist/failure/index.mjs"
     },
+    "./fastify": {
+      "@zitadel/source": "./src/fastify/index.ts",
+      "types": "./dist/fastify/index.d.mts",
+      "import": "./dist/fastify/index.mjs",
+      "default": "./dist/fastify/index.mjs"
+    },
     "./grant": {
       "@zitadel/source": "./src/grant/index.ts",
       "types": "./dist/grant/index.d.mts",
@@ -214,6 +220,7 @@
     "@zitadel/vitest-config": "workspace:*",
     "express": "catalog:",
     "express-5": "npm:express@^5.3.0",
+    "fastify": "catalog:",
     "h3": "^2.1.2",
     "hono": "^5.0.6",
     "testcontainers": "^11.5.1",
@@ -227,6 +234,7 @@
   "peerDependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
     "@opentelemetry/api": "^1.9.0",
+    "fastify": "^5.12.10",
     "undici": "^7.30.4 || ^8.14.1"
   },
   "peerDependenciesMeta": {
@@ -234,6 +242,9 @@
       "optional": true
     },
     "@opentelemetry/api": {
+      "optional": true
+    },
+    "fastify": {
       "optional": true
     },
     "undici": {

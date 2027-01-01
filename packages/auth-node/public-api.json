@@ -110,6 +110,14 @@
         "ZitadelProblemFields"
       ]
     },
+    "./fastify": {
+      "source": "src/fastify/index.ts",
+      "kind": "other",
+      "extras": [
+        "fastifyContext",
+        "toFastifyHook"
+      ]
+    },
     "./grant": {
       "source": "src/grant/index.ts",
       "kind": "other",

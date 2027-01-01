@@ -24,7 +24,7 @@ export default defineConfig({
         root: import.meta.dirname,
         include: ["test/**/*.test.ts"],
         // These parts need Node itself.
-        exclude: ["test/index.test.ts", "test/node/**", "test/telemetry/**"],
+        exclude: ["test/index.test.ts", "test/node/**", "test/fastify/**", "test/telemetry/**"],
       }),
     ],
   },

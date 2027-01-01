@@ -369,6 +369,7 @@ describe("the node section of the shared names", () => {
         "ZitadelProblem",
         "ZitadelProblemFields",
       ],
+      fastify: ["fastifyContext", "toFastifyHook"],
       grant: [
         "ZitadelAssertionGrant",
         "ZitadelCodeGrant",

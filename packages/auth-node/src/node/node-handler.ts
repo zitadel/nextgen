@@ -21,9 +21,13 @@ const contexts = new WeakMap<IncomingMessage, ZitadelGuardContext>();
 const requests = new WeakMap<IncomingMessage, Request>();
 const approvers = new WeakMap<IncomingMessage, ZitadelGuardParts>();
 
-// A `Host` with a path, a query or a user in it would change the path that
-// guards check a proof against.
-function badHost(incoming: Incoming): boolean {
+/**
+ * Whether the `Host` of a request has a path, a query or a user in it, which would
+ * change the path that guards check a proof against.
+ *
+ * @internal
+ */
+export function badHost(incoming: Incoming): boolean {
   const host = incoming.headers.host;
   return host !== undefined && !/^[^\s/?#\\@]+$/.test(host);
 }
@@ -137,6 +141,76 @@ function lazyBody(incoming: Incoming, chunks: Uint8Array[]): ReadableStream {
 }
 
 /**
+ * The one request of a message for all of its steps, so that a session is opened and renewed once.
+ *
+ * @internal
+ */
+function stepRequest(
+  incoming: Incoming,
+  outgoing: ServerResponse,
+  body: () => ReadableStream | undefined,
+): Request {
+  let request = requests.get(incoming);
+  if (request === undefined || request.bodyUsed) {
+    const used = request;
+    request = toRequest(incoming, aborter(outgoing), body());
+    if (used !== undefined) {
+      keepCaller(used, request);
+    }
+    requests.set(incoming, request);
+  }
+  return request;
+}
+
+/**
+ * Runs one step for a message. The context is set when the step proceeds.
+ *
+ * @internal
+ */
+export async function decideStep(
+  incoming: Incoming,
+  outgoing: ServerResponse,
+  step: ZitadelGuard | ZitadelSessionMiddleware,
+  body: () => ReadableStream | undefined,
+): Promise<{ readonly response: Response; readonly context: ZitadelGuardContext | undefined }> {
+  let context: ZitadelGuardContext | undefined;
+  const pass = async (_request: Request, found: ZitadelGuardContext): Promise<Response> => {
+    context = found;
+    return new Response(null);
+  };
+  const request = stepRequest(incoming, outgoing, body);
+  const response = await ("decide" in step
+    ? wrap(step, pass)(request)
+    : step.handle(request, pass));
+  return { response, context };
+}
+
+/**
+ * Keeps the context that a step that proceeded found, for the handler and the steps after it.
+ *
+ * @internal
+ */
+export function keepStep(
+  incoming: Incoming,
+  step: ZitadelGuard | ZitadelSessionMiddleware,
+  context: ZitadelGuardContext,
+): void {
+  const approver = approvers.get(incoming);
+  const another = !("decide" in step) && approver && !step.opens(approver.sessions);
+  const owner =
+    "decide" in step && context.principal ? finderOf(step, context.principal) : undefined;
+  if (owner !== undefined && approver === undefined) {
+    approvers.set(incoming, owner);
+  }
+  const kept = another ? undefined : contexts.get(incoming);
+  contexts.set(incoming, {
+    ...context,
+    principal: kept?.principal ?? context.principal,
+    session: kept?.session ?? context.session,
+  });
+}
+
+/**
  * A guard or the session middleware as an Express or Connect middleware. It
  * calls `next` when the request can go on, and answers it otherwise.
  *
@@ -155,29 +229,14 @@ export function toNodeMiddleware(
 ): (incoming: IncomingMessage, outgoing: ServerResponse, next: (error?: unknown) => void) => void {
   return (incoming: Incoming, outgoing, next) => {
     const chunks: Uint8Array[] = [];
-    let context: ZitadelGuardContext | undefined;
-    const pass = async (_request: Request, found: ZitadelGuardContext): Promise<Response> => {
-      context = found;
-      return new Response(null);
-    };
     if (badHost(incoming)) {
       outgoing.writeHead(400).end();
       return;
     }
     void (async () => {
-      // One request for all steps, so that a session is opened and renewed once.
-      let request = requests.get(incoming);
-      if (request === undefined || request.bodyUsed) {
-        const used = request;
-        request = toRequest(incoming, aborter(outgoing), lazyBody(incoming, chunks));
-        if (used !== undefined) {
-          keepCaller(used, request);
-        }
-        requests.set(incoming, request);
-      }
-      const response = await ("decide" in step
-        ? wrap(step, pass)(request)
-        : step.handle(request, pass));
+      const { response, context } = await decideStep(incoming, outgoing, step, () =>
+        lazyBody(incoming, chunks),
+      );
       if (context === undefined) {
         await write(response, outgoing);
         return;
@@ -193,19 +252,7 @@ export function toNodeMiddleware(
         // The parsers of Express then leave the request as it is.
         incoming._body = true;
       }
-      const approver = approvers.get(incoming);
-      const another = !("decide" in step) && approver && !step.opens(approver.sessions);
-      const owner =
-        "decide" in step && context.principal ? finderOf(step, context.principal) : undefined;
-      if (owner !== undefined && approver === undefined) {
-        approvers.set(incoming, owner);
-      }
-      const kept = another ? undefined : contexts.get(incoming);
-      contexts.set(incoming, {
-        ...context,
-        principal: kept?.principal ?? context.principal,
-        session: kept?.session ?? context.session,
-      });
+      keepStep(incoming, step, context);
       next();
     })().catch(next);
   };
