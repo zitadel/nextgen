@@ -49,7 +49,7 @@ A layer may import from layers below it, never above.
   features and the shell draw them.
 - `api/`, `auth/` and `runtime/` are the console's connection to its server:
   the client, the session and the deployment document.
-- `analytics/` sends the page views and project selections every build reports (ADR 0008). It reads
+- `analytics/` sends the page views, project selections and completed actions every build reports (ADR 0008). It reads
   the router and the deployment document, and knows no screen.
 - `addon/` mounts add-on screens on the route tree and exports the component kit,
   so it reaches across the layers. Features may report through

@@ -133,6 +133,7 @@ describe("sendEvent", () => {
   it.each([
     ["viewed_page", { page: "/users", view: "list", tab: "active" }],
     ["selected_project", { page: "/projects" }],
+    ["completed_action", { operation: "createUser", page: "/users", view: "list" }],
   ])(
     "sends %s with the header and exactly the properties the catalog lists",
     async (event, properties) => {

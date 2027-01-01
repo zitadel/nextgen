@@ -1,6 +1,6 @@
 # Console ADR 0008: Product analytics in the console
 
-> **Status:** Proposed (page views and project selection implemented)
+> **Status:** Proposed (page views, project selection and completed actions implemented)
 > **Date:** 2026-12-02
 > **Implementation state:** §1 to §4 are implemented. The user both the CLI
 > and the console name (§4) is [ADR 096](../../../../docs/adrs/096-shared-analytics-identifier.md)'s.
@@ -57,6 +57,26 @@ No screen has tracking code of its own, so a new screen, an add-on's
 included, is covered when its route exists. The console sends no click or
 form event; one that is added later follows the same rule and is sent from
 a shared component, not from a screen.
+
+### 1a. One event for every change the API confirmed
+
+The console sends `completed_action` each time the server answers one of its
+changes with success (`src/analytics/actions.ts`). `operation` is the API
+operation's name (`createUser`, `rollbackDeployment`), and `page` and `view`
+say where it was done from. Which operations change something is the API's
+own operation table's to say (`readOnly`), not the method: a query sent as a
+`POST` is a read.
+
+The console's API client names every operation it was answered
+(`onAnswered` in `src/api/zitadel.ts`), and the event is sent from there. No
+form, button or dialog has tracking code, so a change to a screen cannot lose
+the event, and a new form is covered once it calls the API. The name is the
+API contract's, which outlives any screen.
+
+It counts what happened, not what was clicked: a form the browser refused to
+submit and a call the server refused send nothing. Nothing of the request or
+its answer is sent. The four invitation events (root ADR 086 §9) stay events
+of their own: they carry the role and the journey, which this one cannot.
 
 ### 2. The server's operator decides
 
