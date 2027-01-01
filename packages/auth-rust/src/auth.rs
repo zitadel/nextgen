@@ -159,7 +159,7 @@ impl ZitadelAuthBuilder {
     pub fn build(mut self) -> Result<ZitadelAuth> {
         let mut receivers = self.receiver_paths()?;
         let (services, running) = self.services()?;
-        #[cfg(all(feature = "mcp", feature = "reqwest"))]
+        #[cfg(all(feature = "mcp-rmcp-3", feature = "reqwest"))]
         let own_transport = self.http_client.is_some();
         let config = self.config;
         if config.leeway > ZitadelAuthConfig::MAX_LEEWAY {
@@ -379,7 +379,7 @@ impl ZitadelAuthBuilder {
                 default_guard,
                 login_guard,
                 private_hosts: self.private_hosts,
-                #[cfg(all(feature = "mcp", feature = "reqwest"))]
+                #[cfg(all(feature = "mcp-rmcp-3", feature = "reqwest"))]
                 own_transport,
                 web,
                 login,
@@ -657,7 +657,7 @@ struct Inner {
     #[cfg_attr(not(feature = "mcp-rmcp-3"), allow(dead_code))]
     private_hosts: Vec<String>,
     #[cfg_attr(not(feature = "reqwest"), allow(dead_code))]
-    #[cfg(all(feature = "mcp", feature = "reqwest"))]
+    #[cfg(all(feature = "mcp-rmcp-3", feature = "reqwest"))]
     own_transport: bool,
     web: Option<Web>,
     login: ZitadelLogin,

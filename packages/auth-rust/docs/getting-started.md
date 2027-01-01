@@ -43,5 +43,7 @@ The examples in `examples/` show an API, a web application and an MCP server.
 | [Actix Web](https://actix.rs) | [`zitadel-auth-actix`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md) | the guard, the session middleware, the login routes and extractors | Yes |
 | [Warp](https://github.com/seanmonstar/warp) | `zitadel-auth` with the feature `warp` | the route `ZitadelWarpRequire::protect` | Yes |
 | [Rocket](https://rocket.rs) | `zitadel-auth` with the feature `rocket` | the route wrapper `ZitadelRocketRequire`, its fairing and the request guard `ZitadelRocketPrincipal` | Yes |
+| [Poem](https://github.com/poem-web/poem) | `zitadel-auth` with the feature `poem` | the middleware `ZitadelPoemRequire`, the extractor `ZitadelPoemPrincipal` and the login routes `ZitadelPoemRoutes` | Yes |
+| [Salvo](https://salvo.rs) | `zitadel-auth` with the feature `salvo` | the hoop `ZitadelSalvoRequire`, the depot principal `ZitadelSalvoPrincipal` and the login routes `ZitadelSalvoRoutes` | Yes |
 
 "Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.

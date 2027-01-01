@@ -1,0 +1,369 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use http::header::SET_COOKIE;
+use http::{HeaderValue, StatusCode};
+use poem::endpoint::make;
+use poem::listener::Listener;
+use poem::test::TestClient;
+use poem::{Endpoint, EndpointExt, Request, Route, handler};
+use serde_json::json;
+
+use super::*;
+use crate::dialect::{ZitadelDialect as _, ZitadelPrincipal, ZitadelV5Dialect};
+use crate::failure::ZitadelAuthError;
+use crate::guard::{
+    ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, from_fn,
+};
+use crate::poem::ZitadelPoemPrincipal;
+
+fn principal(sub: &str) -> ZitadelPrincipal {
+    let claims = json!({"sub": sub, "sid": "s"});
+    let claims = claims.as_object().cloned().unwrap_or_default();
+    ZitadelV5Dialect
+        .principal(&claims.into())
+        .expect("a principal")
+}
+
+fn approve(sub: &str) -> ZitadelGuardResult {
+    ZitadelGuardResult::Proceed(ZitadelProceed {
+        principal: Some(principal(sub)),
+        ..ZitadelProceed::default()
+    })
+}
+
+/// Admits the caller of the `x-sub` header, and refuses a caller without one.
+fn by_sub() -> impl ZitadelGuard {
+    from_fn(|request: ZitadelGuardRequest| async move {
+        match request
+            .parts
+            .headers
+            .get("x-sub")
+            .and_then(|v| v.to_str().ok())
+        {
+            Some(sub) => approve(sub),
+            None => ZitadelGuardResult::refuse(ZitadelAuthError::login_required(None)),
+        }
+    })
+}
+
+/// Admits the caller of the `x-sub` header with the role `admin` in `x-role`.
+fn by_role() -> impl ZitadelGuard {
+    from_fn(|request: ZitadelGuardRequest| async move {
+        let Some(sub) = request
+            .parts
+            .headers
+            .get("x-sub")
+            .and_then(|v| v.to_str().ok())
+        else {
+            return ZitadelGuardResult::refuse(ZitadelAuthError::login_required(None));
+        };
+        match request
+            .parts
+            .headers
+            .get("x-role")
+            .and_then(|v| v.to_str().ok())
+        {
+            Some("admin") => approve(sub),
+            _ => ZitadelGuardResult::refuse(ZitadelAuthError::permission_missing(vec![
+                "admin".to_owned(),
+            ])),
+        }
+    })
+}
+
+/// Admits `sub` whatever the request says.
+fn fixed(sub: &'static str) -> impl ZitadelGuard {
+    from_fn(move |_: ZitadelGuardRequest| async move { approve(sub) })
+}
+
+/// Admits `ada` when the path of the request is `/api/private`, which is the full path of the
+/// request even when the route is nested.
+fn by_full_path() -> impl ZitadelGuard {
+    from_fn(|request: ZitadelGuardRequest| async move {
+        if request.parts.uri.path() == "/api/private" {
+            approve("ada")
+        } else {
+            ZitadelGuardResult::refuse(ZitadelAuthError::login_required(None))
+        }
+    })
+}
+
+/// A guard that reads a body up to `limit` bytes and admits `ada`.
+struct Reads(usize);
+
+#[async_trait::async_trait]
+impl ZitadelGuard for Reads {
+    async fn decide(&self, _: ZitadelGuardRequest) -> ZitadelGuardResult {
+        approve("ada")
+    }
+
+    fn body_limit(&self) -> usize {
+        self.0
+    }
+}
+
+/// Admits `ada`, and renews the session cookie.
+fn renewing() -> impl ZitadelGuard {
+    from_fn(|_: ZitadelGuardRequest| async move {
+        let mut headers = http::HeaderMap::new();
+        headers.insert(SET_COOKIE, HeaderValue::from_static("renewed=1; Path=/"));
+        ZitadelGuardResult::Proceed(ZitadelProceed {
+            principal: Some(principal("ada")),
+            headers,
+            ..ZitadelProceed::default()
+        })
+    })
+}
+
+#[handler]
+#[allow(clippy::needless_pass_by_value)]
+fn who(principal: ZitadelPoemPrincipal) -> String {
+    principal.principal().id().to_string()
+}
+
+/// A route that counts the requests it handles and answers with the body it was sent.
+fn counting(hits: Arc<AtomicUsize>) -> impl Endpoint<Output = String> {
+    make(move |mut request: Request| {
+        let hits = Arc::clone(&hits);
+        async move {
+            hits.fetch_add(1, Ordering::SeqCst);
+            request.take_body().into_string().await.unwrap_or_default()
+        }
+    })
+}
+
+fn route(guard: impl ZitadelGuard + 'static, hits: &Arc<AtomicUsize>) -> Route {
+    Route::new().at(
+        "/private",
+        counting(Arc::clone(hits)).with(ZitadelPoemRequire::new(guard)),
+    )
+}
+
+#[tokio::test]
+async fn an_anonymous_request_is_refused_with_401() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let client = TestClient::new(route(by_role(), &hits));
+
+    let answer = client.get("/private").send().await;
+
+    answer.assert_status(StatusCode::UNAUTHORIZED);
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_caller_without_the_role_is_refused_with_403() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let client = TestClient::new(route(by_role(), &hits));
+
+    let answer = client
+        .get("/private")
+        .header("x-sub", "ada")
+        .header("x-role", "user")
+        .send()
+        .await;
+
+    answer.assert_status(StatusCode::FORBIDDEN);
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_caller_with_the_role_reaches_the_handler_with_the_principal() {
+    let app = Route::new().at("/who", who.with(ZitadelPoemRequire::new(by_role())));
+    let client = TestClient::new(app);
+
+    let answer = client
+        .get("/who")
+        .header("x-sub", "ada")
+        .header("x-role", "admin")
+        .send()
+        .await;
+
+    answer.assert_status(StatusCode::OK);
+    answer.assert_text("ada").await;
+}
+
+#[tokio::test]
+async fn a_body_over_the_limit_is_refused_with_413_before_the_handler() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let client = TestClient::new(route(Reads(4), &hits));
+
+    let answer = client
+        .post("/private")
+        .body("more than four bytes")
+        .send()
+        .await;
+
+    answer.assert_status(StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn the_handler_reads_the_body_that_the_guard_read() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let client = TestClient::new(route(Reads(1024), &hits));
+
+    let answer = client.post("/private").body("ping").send().await;
+
+    answer.assert_status(StatusCode::OK);
+    answer.assert_text("ping").await;
+}
+
+#[tokio::test]
+async fn a_guard_that_is_stacked_with_a_refusing_guard_stays_closed() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let app = Route::new().at(
+        "/private",
+        counting(Arc::clone(&hits))
+            .with(ZitadelPoemRequire::new(by_role()))
+            .with(ZitadelPoemRequire::new(fixed("ada"))),
+    );
+    let client = TestClient::new(app);
+
+    let answer = client
+        .get("/private")
+        .header("x-sub", "ada")
+        .header("x-role", "user")
+        .send()
+        .await;
+
+    answer.assert_status(StatusCode::FORBIDDEN);
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn stacked_guards_refuse_a_second_caller() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let app = Route::new().at(
+        "/private",
+        counting(Arc::clone(&hits))
+            .with(ZitadelPoemRequire::new(by_sub()))
+            .with(ZitadelPoemRequire::new(fixed("bob"))),
+    );
+    let client = TestClient::new(app);
+
+    let answer = client.get("/private").header("x-sub", "ada").send().await;
+
+    assert_ne!(answer.0.status(), StatusCode::OK);
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn stacked_guards_admit_the_same_caller() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let app = Route::new().at(
+        "/private",
+        counting(Arc::clone(&hits))
+            .with(ZitadelPoemRequire::new(fixed("ada")))
+            .with(ZitadelPoemRequire::new(by_sub())),
+    );
+    let client = TestClient::new(app);
+
+    let answer = client.get("/private").header("x-sub", "ada").send().await;
+
+    answer.assert_status(StatusCode::OK);
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn the_guard_cookies_reach_the_answer_of_a_failing_handler() {
+    let app = Route::new().at(
+        "/private",
+        make(|_: Request| async move {
+            Err::<String, _>(poem::Error::from_status(StatusCode::INTERNAL_SERVER_ERROR))
+        })
+        .with(ZitadelPoemRequire::new(renewing())),
+    );
+    let client = TestClient::new(app);
+
+    let answer = client.get("/private").send().await;
+
+    answer.assert_status(StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(
+        answer
+            .0
+            .headers()
+            .get_all(SET_COOKIE)
+            .iter()
+            .any(|cookie| cookie.to_str().is_ok_and(|c| c.starts_with("renewed=1")))
+    );
+}
+
+#[tokio::test]
+async fn the_guard_sees_the_full_path_of_a_nested_route() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let app = Route::new().nest(
+        "/api",
+        Route::new().at(
+            "/private",
+            counting(Arc::clone(&hits)).with(ZitadelPoemRequire::new(by_full_path())),
+        ),
+    );
+    let acceptor = poem::listener::TcpListener::bind("127.0.0.1:0")
+        .into_acceptor()
+        .await
+        .expect("a port to listen on");
+    let address = poem::listener::Acceptor::local_addr(&acceptor)
+        .remove(0)
+        .as_socket_addr()
+        .copied()
+        .expect("a socket address");
+    let server = tokio::spawn(poem::Server::new_with_acceptor(acceptor).run(app));
+
+    let answer = reqwest::get(format!("http://{address}/api/private"))
+        .await
+        .expect("an answer");
+    server.abort();
+
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+}
+
+#[handler]
+async fn size(body: Body) -> String {
+    body.into_bytes()
+        .await
+        .map_or(0, |bytes| bytes.len())
+        .to_string()
+}
+
+#[tokio::test]
+async fn a_guard_without_a_body_limit_streams_the_body_to_the_handler_untouched() {
+    let client =
+        TestClient::new(Route::new().at("/size", size.with(ZitadelPoemRequire::new(Reads(0)))));
+    let body = vec![b'x'; 2 * 1024 * 1024];
+
+    let answer = client.post("/size").body(body).send().await;
+
+    answer.assert_status(StatusCode::OK);
+    answer.assert_text("2097152").await;
+}
+
+#[tokio::test]
+async fn a_guard_that_proceeds_without_a_principal_refuses_before_the_handler() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let guard = from_fn(|_: ZitadelGuardRequest| async {
+        ZitadelGuardResult::Proceed(ZitadelProceed::default())
+    });
+    let client = TestClient::new(route(guard, &hits));
+
+    let answer = client.get("/private").send().await;
+
+    answer.assert_status(StatusCode::UNAUTHORIZED);
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_host_that_is_not_an_authority_is_refused_with_400_before_the_handler() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let client = TestClient::new(route(fixed("ada"), &hits));
+
+    let answer = client
+        .get("/private")
+        .header("host", "not an authority")
+        .send()
+        .await;
+
+    answer.assert_status(StatusCode::BAD_REQUEST);
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+}

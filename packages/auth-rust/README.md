@@ -1,6 +1,6 @@
 # zitadel-auth
 
-Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works with any `tower` server and has an endpoint for MCP servers (feature `mcp`). axum and Actix Web have their own crates, and Warp and Rocket have adapters behind the features `warp` and `rocket`. The library is not released yet.
+Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works with any `tower` server and has an endpoint for MCP servers (feature `mcp`). axum and Actix Web have their own crates, and Warp, Rocket, Poem and Salvo have adapters behind the features `warp`, `rocket`, `poem` and `salvo`. The library is not released yet.
 
 ## Supported frameworks
 
@@ -11,6 +11,8 @@ Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works 
 | [Actix Web](https://actix.rs) | [`zitadel-auth-actix`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md) | the guard, the session middleware, the login routes and extractors | Yes |
 | [Warp](https://github.com/seanmonstar/warp) | `zitadel-auth` with the feature `warp` | the route `ZitadelWarpRequire::protect`, and the MCP filter `mcp` with the feature `mcp`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
 | [Rocket](https://rocket.rs) | `zitadel-auth` with the feature `rocket` | the route wrapper `ZitadelRocketRequire`, its fairing, the request guard `ZitadelRocketPrincipal`, and the MCP routes `mcp` with the feature `mcp`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
+| [Poem](https://github.com/poem-web/poem) | `zitadel-auth` with the feature `poem` | the middleware `ZitadelPoemRequire`, the session middleware `ZitadelPoemSession`, the extractor `ZitadelPoemPrincipal`, the login routes `ZitadelPoemRoutes` and the MCP endpoint `ZitadelPoemMcp` with the feature `mcp`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
+| [Salvo](https://salvo.rs) | `zitadel-auth` with the feature `salvo` | the hoop `ZitadelSalvoRequire`, the session hoop `ZitadelSalvoSession`, the caller in the depot `ZitadelSalvoPrincipal` read with `ZitadelSalvoDepotExt`, the login routes `ZitadelSalvoRoutes` and the MCP handler `ZitadelSalvoMcp` with the feature `mcp`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
 
 "Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
 
@@ -25,7 +27,7 @@ zitadel-auth-axum = "0.1" # for axum
 zitadel-auth = { version = "0.1", features = ["testkit"] }
 ```
 
-The features `tokio` and `reqwest` are on by default. The other features are `mcp`, `opentelemetry` and `testkit`, and `warp` and `rocket` for the two adapters in the table above, which are off by default. The MCP routes of each adapter need the feature `mcp` too. For Actix Web, add the crate `zitadel-auth-actix` instead of `zitadel-auth-axum`.
+The features `tokio` and `reqwest` are on by default. The other features are `mcp`, `opentelemetry` and `testkit`, and `warp`, `rocket`, `poem` and `salvo` for the adapters in the table above, which are off by default. The MCP routes of each adapter need the feature `mcp` too. For Actix Web, add the crate `zitadel-auth-actix` instead of `zitadel-auth-axum`.
 
 ## Quick start
 

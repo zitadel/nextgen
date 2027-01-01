@@ -544,7 +544,12 @@ where
     }
 }
 
-#[cfg(any(feature = "warp", feature = "rocket"))]
+#[cfg(any(
+    feature = "warp",
+    feature = "rocket",
+    feature = "poem",
+    feature = "salvo"
+))]
 /// What a framework adapter does with the decision of a guard.
 #[allow(clippy::large_enum_variant)]
 pub(crate) enum Decided {
@@ -566,13 +571,30 @@ pub(crate) async fn decide(
     parts: http::request::Parts,
     body: Option<Bytes>,
 ) -> Decided {
+    decide_with(guard, parts, body).await.0
+}
+
+#[cfg(any(
+    feature = "warp",
+    feature = "rocket",
+    feature = "poem",
+    feature = "salvo"
+))]
+/// Runs a guard like [`decide`], and also returns the extensions of the request after the guard.
+/// An adapter that runs guards one after another gives the extensions of one guard to the next,
+/// so that the guards approve one caller.
+pub(crate) async fn decide_with(
+    guard: &dyn ZitadelGuard,
+    parts: http::request::Parts,
+    body: Option<Bytes>,
+) -> (Decided, http::Extensions) {
     let local = own_machine(&parts);
     let instance = guard.owner();
     let mut seen = ZitadelGuardRequest { parts, body };
     let copy = seen.copy();
     let decision = observed(guard, copy).await;
     let decision = chained(&seen.parts.extensions, decision);
-    match decision {
+    let decided = match decision {
         ZitadelGuardResult::Proceed(proceed) => {
             let extensions = &mut seen.parts.extensions;
             if proceed.principal.is_some() && proceed.session.is_none() {
@@ -613,10 +635,16 @@ pub(crate) async fn decide(
             secure_cookies(local, response.headers_mut());
             Decided::Answer(response)
         }
-    }
+    };
+    (decided, seen.parts.extensions)
 }
 
-#[cfg(any(feature = "warp", feature = "rocket"))]
+#[cfg(any(
+    feature = "warp",
+    feature = "rocket",
+    feature = "poem",
+    feature = "salvo"
+))]
 /// The answer with its body in memory, for a framework that writes bytes.
 pub(crate) async fn buffered(response: http::Response<ZitadelBody>) -> http::Response<Bytes> {
     let (parts, body) = response.into_parts();

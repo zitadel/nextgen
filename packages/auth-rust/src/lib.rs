@@ -16,6 +16,8 @@ pub mod hosted {
     pub use crate::proxy::{ZitadelHostedProxy, ZitadelProxyHeaders};
     pub use crate::session::{ZitadelHostedSession, ZitadelMe};
 }
+#[cfg(any(feature = "poem", feature = "salvo"))]
+mod adapter;
 pub mod identifier;
 pub mod jose;
 pub mod login;
@@ -25,6 +27,9 @@ pub mod middleware;
 mod options;
 mod parts;
 pub mod permission;
+#[cfg(feature = "poem")]
+#[cfg_attr(docsrs, doc(cfg(feature = "poem")))]
+pub mod poem;
 #[cfg(feature = "mcp-rmcp-3")]
 #[cfg_attr(docsrs, doc(cfg(feature = "mcp")))]
 pub mod policy;
@@ -35,6 +40,9 @@ pub mod resource;
 #[cfg(feature = "rocket")]
 #[cfg_attr(docsrs, doc(cfg(feature = "rocket")))]
 pub mod rocket;
+#[cfg(feature = "salvo")]
+#[cfg_attr(docsrs, doc(cfg(feature = "salvo")))]
+pub mod salvo;
 pub mod session;
 pub mod telemetry;
 #[cfg(any(test, feature = "testkit"))]
@@ -45,10 +53,28 @@ pub mod token;
 pub mod warp;
 pub mod webhook;
 
+#[cfg(all(feature = "poem", feature = "mcp-rmcp-3"))]
+#[cfg_attr(docsrs, doc(cfg(all(feature = "poem", feature = "mcp"))))]
+pub use self::poem::ZitadelPoemMcp;
+#[cfg(feature = "poem")]
+#[cfg_attr(docsrs, doc(cfg(feature = "poem")))]
+pub use self::poem::{
+    ZitadelPoemPrincipal, ZitadelPoemRequire, ZitadelPoemRoutes, ZitadelPoemSession,
+    ZitadelPoemSessionEndpoint,
+};
 #[cfg(feature = "rocket")]
 #[cfg_attr(docsrs, doc(cfg(feature = "rocket")))]
 pub use self::rocket::{
     ZitadelRocketFairing, ZitadelRocketPrincipal, ZitadelRocketRequire, ZitadelRocketSetupError,
+};
+#[cfg(all(feature = "salvo", feature = "mcp-rmcp-3"))]
+#[cfg_attr(docsrs, doc(cfg(all(feature = "salvo", feature = "mcp"))))]
+pub use self::salvo::ZitadelSalvoMcp;
+#[cfg(feature = "salvo")]
+#[cfg_attr(docsrs, doc(cfg(feature = "salvo")))]
+pub use self::salvo::{
+    ZitadelSalvoDepotExt, ZitadelSalvoPrincipal, ZitadelSalvoRequire, ZitadelSalvoRoutes,
+    ZitadelSalvoSession,
 };
 #[cfg(feature = "warp")]
 #[cfg_attr(docsrs, doc(cfg(feature = "warp")))]

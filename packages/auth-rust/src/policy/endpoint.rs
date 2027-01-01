@@ -1090,7 +1090,7 @@ impl ZitadelMcpEndpoint {
     }
 
     /// The largest request body that the endpoint reads.
-    #[cfg(feature = "rocket")]
+    #[cfg(any(feature = "rocket", feature = "poem", feature = "salvo"))]
     pub(crate) fn body_limit(&self) -> usize {
         self.inner.body_limit
     }
