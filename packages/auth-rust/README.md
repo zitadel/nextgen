@@ -9,8 +9,8 @@ Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works 
 | Any `tower` server | `zitadel-auth` | guard layers, the session middleware and the login routes as services | With axum |
 | [axum](https://github.com/tokio-rs/axum) | [`zitadel-auth-axum`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/axum/README.md) | the extractors `ZitadelCurrentSession` and `ZitadelCurrentPrincipal`, next to the `tower` services | Yes |
 | [Actix Web](https://actix.rs) | [`zitadel-auth-actix`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md) | the guard, the session middleware, the login routes and extractors | Yes |
-| [Warp](https://github.com/seanmonstar/warp) | `zitadel-auth` with the feature `warp` | the filter `ZitadelWarpRequire`, its rejection and `recover`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
-| [Rocket](https://rocket.rs) | `zitadel-auth` with the feature `rocket` | the route wrapper `ZitadelRocketRequire` and the request guard `ZitadelRocketPrincipal`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
+| [Warp](https://github.com/seanmonstar/warp) | `zitadel-auth` with the feature `warp` | the route `ZitadelWarpRequire::protect`, and the MCP filter `mcp` with the feature `mcp`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
+| [Rocket](https://rocket.rs) | `zitadel-auth` with the feature `rocket` | the route wrapper `ZitadelRocketRequire`, its fairing, the request guard `ZitadelRocketPrincipal`, and the MCP routes `mcp` with the feature `mcp`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
 
 "Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
 
@@ -25,7 +25,7 @@ zitadel-auth-axum = "0.1" # for axum
 zitadel-auth = { version = "0.1", features = ["testkit"] }
 ```
 
-The features `tokio` and `reqwest` are on by default. The other features are `mcp`, `opentelemetry` and `testkit`, and `warp` and `rocket` for the two adapters in the table above, which are off by default. For Actix Web, add the crate `zitadel-auth-actix` instead of `zitadel-auth-axum`.
+The features `tokio` and `reqwest` are on by default. The other features are `mcp`, `opentelemetry` and `testkit`, and `warp` and `rocket` for the two adapters in the table above, which are off by default. The MCP routes of each adapter need the feature `mcp` too. For Actix Web, add the crate `zitadel-auth-actix` instead of `zitadel-auth-axum`.
 
 ## Quick start
 

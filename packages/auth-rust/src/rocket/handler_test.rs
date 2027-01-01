@@ -1,25 +1,15 @@
-use std::sync::Arc;
-
-use async_trait::async_trait;
 use rocket::http::{Header, Status};
 use rocket::local::asynchronous::Client;
-use rocket::{Build, Rocket, get, routes};
+use rocket::{Build, Rocket, catch, catchers, get, routes};
 use serde_json::json;
 
-use super::*;
 use crate::dialect::{ZitadelDialect as _, ZitadelV5Dialect};
 use crate::failure::ZitadelAuthError;
 use crate::guard::{
-    ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, ZitadelRefuse,
+    ZitadelAllGuards, ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed,
     ZitadelRejectGuard, from_fn,
 };
-use crate::rocket::ZitadelRocketPrincipal;
-
-#[get("/private")]
-#[allow(clippy::needless_pass_by_value)]
-fn private(caller: ZitadelRocketPrincipal) -> String {
-    caller.principal().id().to_string()
-}
+use crate::rocket::{ZitadelRocketPrincipal, ZitadelRocketRequire, ZitadelRocketSetupError};
 
 fn principal(sub: &str) -> crate::dialect::ZitadelPrincipal {
     let claims = json!({"sub": sub, "sid": "s"});
@@ -27,13 +17,6 @@ fn principal(sub: &str) -> crate::dialect::ZitadelPrincipal {
     ZitadelV5Dialect
         .principal(&claims.into())
         .expect("a principal")
-}
-
-fn rocket(guard: impl ZitadelGuard + 'static) -> Rocket<Build> {
-    rocket::build().mount(
-        "/",
-        ZitadelRocketRequire::new(guard).protect(routes![private]),
-    )
 }
 
 fn found(sub: &'static str) -> impl ZitadelGuard {
@@ -45,105 +28,283 @@ fn found(sub: &'static str) -> impl ZitadelGuard {
     })
 }
 
+fn admin_or(sub: &'static str) -> impl ZitadelGuard {
+    from_fn(move |request: ZitadelGuardRequest| async move {
+        if request.parts.headers.contains_key("x-admin") {
+            ZitadelGuardResult::Proceed(ZitadelProceed {
+                principal: Some(principal(sub)),
+                ..ZitadelProceed::default()
+            })
+        } else {
+            ZitadelGuardResult::refuse(ZitadelAuthError::permission_missing(Vec::new()))
+        }
+    })
+}
+
+#[get("/private")]
+#[allow(clippy::needless_pass_by_value)]
+fn private(caller: ZitadelRocketPrincipal) -> String {
+    caller.principal().id().to_string()
+}
+
+#[get("/item/<id>")]
+#[allow(clippy::needless_pass_by_value)]
+fn item(id: u32, caller: ZitadelRocketPrincipal) -> String {
+    format!("guarded {id} {}", caller.principal().id())
+}
+
+#[get("/item/<name>", rank = 5)]
+fn fallback(name: &str, caller: Option<ZitadelRocketPrincipal>) -> String {
+    format!(
+        "fallback {name} {:?}",
+        caller.map(|c| c.principal().id().to_string())
+    )
+}
+
+#[catch(401)]
+fn unauthorized() -> &'static str {
+    "catcher"
+}
+
+fn app(guard: impl ZitadelGuard + 'static) -> Rocket<Build> {
+    rocket::build()
+        .attach(ZitadelRocketRequire::fairing())
+        .mount(
+            "/",
+            ZitadelRocketRequire::new(guard)
+                .protect(routes![private])
+                .expect("a guard that does not read the body"),
+        )
+}
+
 #[test]
-fn a_refusal_keeps_its_status_and_headers_and_an_empty_body() {
-    rocket::async_test(async {
-        let client = Client::untracked(rocket(ZitadelRejectGuard::new(Arc::new(ZitadelV5Dialect))))
-            .await
-            .expect("a client");
+fn a_body_guard_is_refused_at_setup() {
+    struct Reads;
 
-        let answer = client.get("/private").dispatch().await;
+    #[rocket::async_trait]
+    impl ZitadelGuard for Reads {
+        async fn decide(&self, _: ZitadelGuardRequest) -> ZitadelGuardResult {
+            ZitadelGuardResult::Proceed(ZitadelProceed::default())
+        }
 
-        assert_eq!(answer.status(), Status::Unauthorized);
-        assert!(answer.headers().get_one("www-authenticate").is_some());
-        assert_eq!(
-            answer.into_bytes().await.unwrap_or_default(),
-            Vec::<u8>::new()
-        );
-    });
+        fn body_limit(&self) -> usize {
+            1024
+        }
+    }
+
+    let refused = ZitadelRocketRequire::new(Reads).protect(routes![private]);
+
+    assert_eq!(refused.err(), Some(ZitadelRocketSetupError::BodyGuard));
 }
 
 #[test]
 fn a_caller_reaches_the_route() {
     rocket::async_test(async {
-        let client = Client::untracked(rocket(found("ada")))
+        let client = Client::untracked(app(found("alice")))
             .await
             .expect("a client");
 
         let answer = client.get("/private").dispatch().await;
 
         assert_eq!(answer.status(), Status::Ok);
-        assert_eq!(answer.into_string().await.as_deref(), Some("ada"));
+        assert_eq!(
+            answer.into_string().await.as_deref(),
+            Some(principal("alice").id().to_string().as_str())
+        );
     });
 }
 
 #[test]
-fn a_refused_permission_is_forbidden() {
+fn a_second_guard_of_another_caller_is_refused() {
     rocket::async_test(async {
-        let guard = from_fn(|_: ZitadelGuardRequest| async {
-            ZitadelGuardResult::Refuse(ZitadelRefuse::from(ZitadelAuthError::permission_missing(
-                Vec::new(),
-            )))
-        });
-        let client = Client::untracked(rocket(guard)).await.expect("a client");
+        let inner = ZitadelRocketRequire::new(admin_or("bob"))
+            .protect(routes![private])
+            .expect("a guard that does not read the body");
+        let app = rocket::build()
+            .attach(ZitadelRocketRequire::fairing())
+            .mount(
+                "/",
+                ZitadelRocketRequire::new(found("alice"))
+                    .protect(inner)
+                    .expect("setup"),
+            );
+        let client = Client::untracked(app).await.expect("a client");
 
-        let answer = client.get("/private").dispatch().await;
+        let answer = client
+            .get("/private")
+            .header(Header::new("x-admin", "yes"))
+            .dispatch()
+            .await;
 
         assert_eq!(answer.status(), Status::Forbidden);
     });
 }
 
 #[test]
-fn the_headers_and_cookies_of_the_guard_reach_the_client() {
+fn a_second_guard_of_the_same_caller_is_admitted() {
     rocket::async_test(async {
-        let guard = from_fn(|_: ZitadelGuardRequest| async {
-            let mut headers = http::HeaderMap::new();
-            headers.insert("x-proof", http::HeaderValue::from_static("1"));
-            ZitadelGuardResult::Proceed(ZitadelProceed {
-                principal: Some(principal("ada")),
-                headers,
-                cookies: vec![http::HeaderValue::from_static("renewed=1; Path=/")],
-                ..ZitadelProceed::default()
-            })
-        });
-        let client = Client::untracked(rocket(guard)).await.expect("a client");
+        let inner = ZitadelRocketRequire::new(admin_or("alice"))
+            .protect(routes![private])
+            .expect("setup");
+        let app = rocket::build()
+            .attach(ZitadelRocketRequire::fairing())
+            .mount(
+                "/",
+                ZitadelRocketRequire::new(found("alice"))
+                    .protect(inner)
+                    .expect("setup"),
+            );
+        let client = Client::untracked(app).await.expect("a client");
+
+        let answer = client
+            .get("/private")
+            .header(Header::new("x-admin", "yes"))
+            .dispatch()
+            .await;
+
+        assert_eq!(answer.status(), Status::Ok);
+    });
+}
+
+#[test]
+fn a_forward_does_not_leak_the_caller_to_an_unguarded_route() {
+    rocket::async_test(async {
+        let app = rocket::build()
+            .attach(ZitadelRocketRequire::fairing())
+            .mount(
+                "/",
+                ZitadelRocketRequire::new(found("alice"))
+                    .protect(routes![item])
+                    .expect("setup"),
+            )
+            .mount("/", routes![fallback]);
+        let client = Client::untracked(app).await.expect("a client");
+
+        let body = client.get("/item/abc").dispatch().await.into_string().await;
+
+        assert_eq!(body.as_deref(), Some("fallback abc None"));
+    });
+}
+
+#[test]
+fn a_refusal_goes_through_the_catchers_of_the_application() {
+    rocket::async_test(async {
+        let app = rocket::build()
+            .attach(ZitadelRocketRequire::fairing())
+            .mount(
+                "/",
+                ZitadelRocketRequire::new(ZitadelRejectGuard::new(std::sync::Arc::new(
+                    ZitadelV5Dialect,
+                )))
+                .protect(routes![private])
+                .expect("setup"),
+            )
+            .register("/", catchers![unauthorized]);
+        let client = Client::untracked(app).await.expect("a client");
 
         let answer = client.get("/private").dispatch().await;
 
-        assert_eq!(answer.status(), Status::Ok);
-        assert_eq!(answer.headers().get_one("x-proof"), Some("1"));
+        assert_eq!(answer.into_string().await.as_deref(), Some("catcher"));
+    });
+}
+
+#[test]
+fn an_invalid_host_is_a_bad_request_and_the_guard_does_not_run() {
+    use std::sync::{Arc, Mutex};
+
+    rocket::async_test(async {
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let recorder = Arc::clone(&seen);
+        let guard = from_fn(move |request: ZitadelGuardRequest| {
+            let recorder = Arc::clone(&recorder);
+            async move {
+                recorder
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push(request.parts.uri.to_string());
+                ZitadelGuardResult::refuse(ZitadelAuthError::permission_missing(Vec::new()))
+            }
+        });
+        let client = Client::untracked(app(guard)).await.expect("a client");
+
+        let answer = client
+            .get("/private?x=1")
+            .header(Header::new("host", "a b"))
+            .dispatch()
+            .await;
+
+        assert_eq!(answer.status(), Status::BadRequest);
         assert!(
-            answer
-                .headers()
-                .get_one("set-cookie")
-                .is_some_and(|c| c.starts_with("renewed=1"))
+            seen.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_empty()
         );
     });
 }
 
-struct Limited;
+#[test]
+fn a_gate_on_the_path_answers_the_requested_path_and_not_a_host_rebuilt_one() {
+    use std::sync::{Arc, Mutex};
 
-#[async_trait]
-impl ZitadelGuard for Limited {
-    async fn decide(&self, _: ZitadelGuardRequest) -> ZitadelGuardResult {
-        ZitadelGuardResult::Proceed(ZitadelProceed::default())
-    }
+    rocket::async_test(async {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let recorder = Arc::clone(&seen);
+        let gate = from_fn(move |request: ZitadelGuardRequest| {
+            let recorder = Arc::clone(&recorder);
+            async move {
+                recorder
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push(request.parts.uri.to_string());
+                ZitadelGuardResult::Proceed(ZitadelProceed::default())
+            }
+        });
+        let client = Client::untracked(app(gate)).await.expect("a client");
 
-    fn body_limit(&self) -> usize {
-        4
-    }
+        let answer = client
+            .get("/private?x=1")
+            .header(Header::new("host", "localhost"))
+            .dispatch()
+            .await;
+
+        assert_eq!(answer.status(), Status::Unauthorized);
+        assert_eq!(
+            seen.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_slice(),
+            ["/private?x=1"]
+        );
+    });
 }
 
 #[test]
-fn a_guard_that_reads_the_body_fails_closed() {
+fn a_chain_of_guards_refuses_a_second_caller_in_one_decision() {
     rocket::async_test(async {
-        let client = Client::untracked(rocket(Limited)).await.expect("a client");
+        let chain = ZitadelAllGuards::new(vec![
+            std::sync::Arc::new(found("alice")) as std::sync::Arc<dyn ZitadelGuard>,
+            std::sync::Arc::new(found("bob")) as std::sync::Arc<dyn ZitadelGuard>,
+        ])
+        .expect("a chain of two guards");
+        let client = Client::untracked(app(chain)).await.expect("a client");
 
-        let answer = client
-            .get("/private")
-            .header(Header::new("content-length", "0"))
-            .dispatch()
-            .await;
+        let answer = client.get("/private").dispatch().await;
+
+        assert_ne!(answer.status(), Status::Ok);
+    });
+}
+
+#[test]
+fn a_protected_route_without_the_fairing_is_a_server_error() {
+    rocket::async_test(async {
+        let app = rocket::build().mount(
+            "/",
+            ZitadelRocketRequire::new(found("alice"))
+                .protect(routes![private])
+                .expect("setup"),
+        );
+        let client = Client::untracked(app).await.expect("a client");
+
+        let answer = client.get("/private").dispatch().await;
 
         assert_eq!(answer.status(), Status::InternalServerError);
     });

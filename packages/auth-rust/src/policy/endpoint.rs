@@ -1089,6 +1089,12 @@ impl ZitadelMcpEndpoint {
         &self.inner.address
     }
 
+    /// The largest request body that the endpoint reads.
+    #[cfg(feature = "rocket")]
+    pub(crate) fn body_limit(&self) -> usize {
+        self.inner.body_limit
+    }
+
     fn document_of(&self, kind: Kind) -> ZitadelMcpDocument {
         ZitadelMcpDocument {
             endpoint: self.clone(),

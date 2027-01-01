@@ -1,53 +1,97 @@
+use std::convert::Infallible;
+use std::future::Future;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use bytes::Bytes;
-use http::header::{HOST, SET_COOKIE};
-use http::{HeaderMap, Method};
+use bytes::{Buf, Bytes, BytesMut};
+use futures_util::TryStreamExt;
+use http::header::{CACHE_CONTROL, SET_COOKIE};
+use http::{HeaderMap, Method, StatusCode};
 use warp::filters::BoxedFilter;
 use warp::filters::path::FullPath;
-use warp::reject::Rejection;
-use warp::{Filter, Reply};
+use warp::reply::Response;
+use warp::{Filter, Rejection, Reply};
 
-use super::rejection::ZitadelWarpRejection;
 use crate::dialect::ZitadelPrincipal;
 use crate::failure::ZitadelAuthError;
 use crate::guard::{Decided, ZitadelGuard, ZitadelRefuse, buffered, decide};
 
-/// Puts a guard in front of a route. The filter gives the handler the caller, or rejects the
-/// request with the answer of the guard. Put it after the filters of the path and the method.
+/// The body that a route reads when its guard does not ask for one.
+const DEFAULT_BODY_LIMIT: usize = 1024 * 1024;
+
+/// Protects a route with a guard. [`protect`](Self::protect) is the only way to use a guard: its
+/// filter answers every outcome of the guard, so a refusal can never fall through to another
+/// route of an `or`.
 #[derive(Clone)]
 pub struct ZitadelWarpRequire {
     guard: Arc<dyn ZitadelGuard>,
 }
 
 impl ZitadelWarpRequire {
-    /// Every request must pass the guard. To check several rules, combine the guards into one
-    /// with `ZitadelAllGuards`, because each filter decides on its own.
+    /// Every request of the route must pass the guard. To check several rules, combine the
+    /// guards into one with `ZitadelAllGuards`, which decides them as one chain.
     pub fn new(guard: impl ZitadelGuard + 'static) -> Self {
         Self {
             guard: Arc::new(guard),
         }
     }
 
-    /// The filter. Answer its rejections with [`recover`](super::recover).
-    pub fn filter(&self) -> BoxedFilter<(ZitadelWarpPrincipal,)> {
+    /// The route. `matched` must only match the method and the path, since a request that does
+    /// not match falls through to the next route. Once it matches, the guard decides, and the
+    /// answer is a reply: a refusal, a body over the limit, or the handler's answer with the
+    /// headers and cookies of the guard. `handler` gets the value of `matched`, the caller and
+    /// the body that the guard read.
+    pub fn protect<M, T, H, Fut, R>(&self, matched: M, handler: H) -> BoxedFilter<(Response,)>
+    where
+        M: Filter<Extract = (T,), Error = Rejection> + Send + Sync + 'static,
+        T: Send + 'static,
+        H: Fn(T, ZitadelWarpPrincipal, Bytes) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = R> + Send,
+        R: Reply,
+    {
         let guard = Arc::clone(&self.guard);
-        let limit = guard.body_limit();
-        request(limit)
-            .and_then(move |incoming: Incoming| {
-                let guard = Arc::clone(&guard);
-                async move { admit(guard.as_ref(), incoming, limit).await }
-            })
+        let limit = match guard.body_limit() {
+            0 => DEFAULT_BODY_LIMIT,
+            limit => limit,
+        };
+        let handler = Arc::new(handler);
+        matched
+            .and(warp::method())
+            .and(warp::path::full())
+            .and(query())
+            .and(warp::header::headers_cloned())
+            .and(warp::addr::remote())
+            .and(body(limit))
+            .and_then(
+                move |value: T,
+                      method: Method,
+                      path: FullPath,
+                      query: String,
+                      headers: HeaderMap,
+                      remote: Option<SocketAddr>,
+                      body: Result<Bytes, BodyError>| {
+                    let guard = Arc::clone(&guard);
+                    let handler = Arc::clone(&handler);
+                    async move {
+                        let reads = guard.body_limit() > 0;
+                        let Some(parts) = parts(method, &path, &query, headers, remote) else {
+                            return Ok::<Response, Rejection>(status(StatusCode::BAD_REQUEST));
+                        };
+                        Ok::<Response, Rejection>(
+                            admit(guard.as_ref(), handler.as_ref(), value, parts, body, reads)
+                                .await,
+                        )
+                    }
+                },
+            )
             .boxed()
     }
 }
 
-/// The caller that a guard approved, with the headers of its answer.
+/// The caller that a guard approved, with the headers of its answer applied by the route.
 #[derive(Debug, Clone)]
 pub struct ZitadelWarpPrincipal {
     principal: ZitadelPrincipal,
-    headers: HeaderMap,
 }
 
 impl ZitadelWarpPrincipal {
@@ -55,65 +99,45 @@ impl ZitadelWarpPrincipal {
     pub fn principal(&self) -> &ZitadelPrincipal {
         &self.principal
     }
+}
 
-    /// The answer of the handler with the headers of the guard, such as a renewed session cookie.
-    /// A cookie that the handler wrote itself, such as at logout, wins by its name.
-    pub fn answer(&self, reply: impl Reply) -> warp::reply::Response {
-        let mut response = reply.into_response();
-        let written: Vec<Vec<u8>> = response
-            .headers()
-            .get_all(SET_COOKIE)
-            .iter()
-            .map(|c| cookie_name(c.as_bytes()).to_vec())
-            .collect();
-        for (name, value) in &self.headers {
-            if name == SET_COOKIE && written.iter().any(|w| w == cookie_name(value.as_bytes())) {
-                continue;
-            }
-            response.headers_mut().append(name.clone(), value.clone());
+/// Why the body of a route could not be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BodyError {
+    TooLarge,
+    Unreadable,
+}
+
+fn query() -> impl Filter<Extract = (String,), Error = Infallible> + Clone {
+    warp::query::raw().or(warp::any().map(String::new)).unify()
+}
+
+/// Reads the body up to `limit` bytes. A body over the limit is an error, and so is one that
+/// cannot be read, but a request without a body reads as empty, whatever its method.
+fn body(
+    limit: usize,
+) -> impl Filter<Extract = (Result<Bytes, BodyError>,), Error = Infallible> + Clone {
+    warp::body::stream()
+        .and_then(move |stream| async move { Ok::<_, Rejection>(read(stream, limit).await) })
+        .or(warp::any().map(|| Err(BodyError::Unreadable)))
+        .unify()
+}
+
+async fn read<S, B>(stream: S, limit: usize) -> Result<Bytes, BodyError>
+where
+    S: futures_util::Stream<Item = Result<B, warp::Error>>,
+    B: Buf,
+{
+    let mut stream = std::pin::pin!(stream);
+    let mut bytes = BytesMut::new();
+    while let Some(mut chunk) = stream.try_next().await.map_err(|_| BodyError::Unreadable)? {
+        let len = chunk.remaining();
+        if bytes.len() + len > limit {
+            return Err(BodyError::TooLarge);
         }
-        response
+        bytes.extend_from_slice(&chunk.copy_to_bytes(len));
     }
-}
-
-fn cookie_name(value: &[u8]) -> &[u8] {
-    value.split(|b| *b == b'=').next().unwrap_or_default()
-}
-
-/// The request of a filter, as the guard sees it.
-struct Incoming {
-    parts: http::request::Parts,
-    body: Bytes,
-}
-
-fn request(limit: usize) -> BoxedFilter<(Incoming,)> {
-    warp::method()
-        .and(warp::path::full())
-        .and(warp::query::raw().or(warp::any().map(String::new)).unify())
-        .and(warp::header::headers_cloned())
-        .and(warp::addr::remote())
-        .and(body(limit))
-        .map(
-            |method: Method,
-             path: FullPath,
-             query: String,
-             headers: HeaderMap,
-             remote: Option<SocketAddr>,
-             body: Bytes| Incoming {
-                parts: parts(method, &path, &query, headers, remote),
-                body,
-            },
-        )
-        .boxed()
-}
-
-fn body(limit: usize) -> BoxedFilter<(Bytes,)> {
-    if limit == 0 {
-        return warp::any().map(Bytes::new).boxed();
-    }
-    warp::body::content_length_limit(u64::try_from(limit).unwrap_or(u64::MAX))
-        .and(warp::body::bytes())
-        .boxed()
+    Ok(bytes.freeze())
 }
 
 fn parts(
@@ -122,11 +146,7 @@ fn parts(
     query: &str,
     headers: HeaderMap,
     remote: Option<SocketAddr>,
-) -> http::request::Parts {
-    let host = headers
-        .get(HOST)
-        .and_then(|h| h.to_str().ok())
-        .unwrap_or_default();
+) -> Option<http::request::Parts> {
     let query = if query.is_empty() {
         String::new()
     } else {
@@ -134,40 +154,86 @@ fn parts(
     };
     let mut request = http::Request::new(());
     *request.method_mut() = method;
-    if let Ok(uri) = format!("http://{host}{}{query}", path.as_str()).parse() {
-        *request.uri_mut() = uri;
-    }
+    *request.uri_mut() = http::Uri::builder()
+        .path_and_query(format!("{}{query}", path.as_str()))
+        .build()
+        .ok()?;
     *request.headers_mut() = headers;
     if let Some(remote) = remote {
         request.extensions_mut().insert(remote);
     }
-    request.into_parts().0
+    Some(request.into_parts().0)
 }
 
-async fn admit(
+async fn admit<T, H, Fut, R>(
     guard: &dyn ZitadelGuard,
-    incoming: Incoming,
-    limit: usize,
-) -> Result<ZitadelWarpPrincipal, Rejection> {
-    let body = (limit > 0).then_some(incoming.body);
-    match decide(guard, incoming.parts, body).await {
-        Decided::Answer(answer) => Err(refusal(buffered(answer).await)),
+    handler: &H,
+    value: T,
+    parts: http::request::Parts,
+    body: Result<Bytes, BodyError>,
+    reads: bool,
+) -> Response
+where
+    H: Fn(T, ZitadelWarpPrincipal, Bytes) -> Fut,
+    Fut: Future<Output = R>,
+    R: Reply,
+{
+    let body = match body {
+        Ok(body) => body,
+        Err(BodyError::TooLarge) => return status(StatusCode::PAYLOAD_TOO_LARGE),
+        Err(BodyError::Unreadable) => return status(StatusCode::BAD_REQUEST),
+    };
+    let seen = reads.then(|| body.clone());
+    match decide(guard, parts, seen).await {
+        Decided::Answer(answer) => into_warp(buffered(answer).await),
         Decided::Proceed {
             principal: Some(principal),
             headers,
-        } => Ok(ZitadelWarpPrincipal { principal, headers }),
+        } => {
+            let principal = ZitadelWarpPrincipal { principal };
+            let mut response = handler(value, principal, body).await.into_response();
+            apply(&mut response, &headers);
+            response
+        }
         Decided::Proceed {
             principal: None, ..
         } => {
-            let answer =
-                ZitadelRefuse::from(ZitadelAuthError::login_required(None)).into_response();
-            Err(refusal(buffered(answer).await))
+            let refusal = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
+            into_warp(buffered(refusal.into_response()).await)
         }
     }
 }
 
-fn refusal(response: http::Response<Bytes>) -> Rejection {
-    warp::reject::custom(ZitadelWarpRejection::new(response))
+fn status(code: StatusCode) -> Response {
+    code.into_response()
+}
+
+fn into_warp(response: http::Response<Bytes>) -> Response {
+    response.into_response()
+}
+
+/// Writes the headers of the guard into the answer. A `Set-Cookie` that the handler wrote itself
+/// wins by its name, and a `Cache-Control` of the guard replaces the one of the handler.
+fn apply(response: &mut Response, headers: &HeaderMap) {
+    if headers.contains_key(CACHE_CONTROL) {
+        response.headers_mut().remove(CACHE_CONTROL);
+    }
+    let written: Vec<Vec<u8>> = response
+        .headers()
+        .get_all(SET_COOKIE)
+        .iter()
+        .map(|c| cookie_name(c.as_bytes()).to_vec())
+        .collect();
+    for (name, value) in headers {
+        if name == SET_COOKIE && written.iter().any(|w| w == cookie_name(value.as_bytes())) {
+            continue;
+        }
+        response.headers_mut().append(name.clone(), value.clone());
+    }
+}
+
+fn cookie_name(value: &[u8]) -> &[u8] {
+    value.split(|b| *b == b'=').next().unwrap_or_default()
 }
 
 #[cfg(test)]

@@ -47,10 +47,12 @@ pub mod webhook;
 
 #[cfg(feature = "rocket")]
 #[cfg_attr(docsrs, doc(cfg(feature = "rocket")))]
-pub use self::rocket::{ZitadelRocketPrincipal, ZitadelRocketRequire};
+pub use self::rocket::{
+    ZitadelRocketFairing, ZitadelRocketPrincipal, ZitadelRocketRequire, ZitadelRocketSetupError,
+};
 #[cfg(feature = "warp")]
 #[cfg_attr(docsrs, doc(cfg(feature = "warp")))]
-pub use self::warp::{ZitadelWarpPrincipal, ZitadelWarpRejection, ZitadelWarpRequire};
+pub use self::warp::{ZitadelWarpPrincipal, ZitadelWarpRequire};
 pub use auth::{ZitadelAuth, ZitadelAuthBuilder, ZitadelGuards, ZitadelParts};
 pub use authorize::{
     ZitadelAssurance, ZitadelAssuranceStep, ZitadelAuthorizeAnswer, ZitadelAuthorizeRequest,

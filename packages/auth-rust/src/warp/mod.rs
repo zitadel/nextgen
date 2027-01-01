@@ -1,8 +1,10 @@
-//! The Warp adapter: a filter that gives the handler the caller, and answers a refusal with the
-//! status and headers of the guard.
+//! The Warp adapter: a route that a guard protects. Every outcome of the guard is a reply, so a
+//! refusal never falls through to another route.
 
 mod filter;
-mod rejection;
+#[cfg(feature = "mcp-rmcp-3")]
+mod mcp;
 
 pub use filter::{ZitadelWarpPrincipal, ZitadelWarpRequire};
-pub use rejection::{ZitadelWarpRejection, recover};
+#[cfg(feature = "mcp-rmcp-3")]
+pub use mcp::mcp;

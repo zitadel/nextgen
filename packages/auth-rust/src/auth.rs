@@ -1089,6 +1089,7 @@ impl ZitadelAuth {
     }
 
     /// The resolved transport, time, cache and locker.
+    #[cfg(any(test, feature = "mcp-rmcp-3"))]
     pub(crate) fn services(&self) -> &ZitadelServices {
         &self.inner.services
     }

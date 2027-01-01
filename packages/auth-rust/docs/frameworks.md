@@ -6,25 +6,31 @@ Use the adapter of your framework when it has one. Any other framework can call 
 
 ## Warp
 
-Turn on the feature `warp`. `ZitadelWarpRequire::new(guard).filter()` is a filter that extracts `ZitadelWarpPrincipal`. Put it after the filters of the path and the method. A refusal of the guard is a rejection that keeps the status, the headers and the body of the guard, and `recover` writes it. Other rejections pass on, so a path that no route matches still answers 404. Each route has one guard: combine several rules into one guard with `ZitadelAllGuards`, because separate filters do not compare their callers.
+Turn on the feature `warp`. `ZitadelWarpRequire::new(guard).protect(matched, handler)` is the only way to protect a route. `matched` matches the method and the path and extracts one value, and `handler` gets that value, the `ZitadelWarpPrincipal` of the caller and the body that the guard read. The route is a filter that answers every outcome of the guard as a reply, so a refusal, a body over the limit and a failing request never fall through to another route of an `or`.
 
 ```rust
+use bytes::Bytes;
 use warp::Filter;
-use zitadel_auth::warp::{ZitadelWarpPrincipal, ZitadelWarpRequire, recover};
+use zitadel_auth::warp::{ZitadelWarpPrincipal, ZitadelWarpRequire};
 
 let guard = ZitadelWarpRequire::new(auth.guards().login()?);
-let route = warp::path("private")
-    .and(warp::get())
-    .and(guard.filter())
-    .map(|caller: ZitadelWarpPrincipal| caller.answer("hello"))
-    .recover(recover);
+let private = guard.protect(
+    warp::path("private").and(warp::get()).map(|| ()),
+    |(): (), caller: ZitadelWarpPrincipal, _body: Bytes| async move {
+        format!("hello {}", caller.principal().id())
+    },
+);
 ```
 
-`caller.answer(reply)` adds the headers of the guard to the answer of the handler, such as a renewed session cookie. A guard with a body limit sees the body only when the request has a `Content-Length` header within the limit; Warp refuses other requests before the guard runs. A request that has no caller, because the guard proceeded without one, is answered 401.
+The headers and cookies of the guard, such as a renewed session cookie, go on the answer of the handler, and a `Set-Cookie` that the handler wrote itself wins by its name. The guard sees the path and the query of the request, and never the `Host` header. To check several rules, combine the guards into one with `ZitadelAllGuards`, because a route takes exactly one guard.
+
+A guard with a body limit reads the body up to that limit, and a larger body is answered `413`. A request without a body, such as a `GET`, passes the limit.
+
+With the features `warp` and `mcp`, the function `zitadel_auth::warp::mcp(service)` serves an MCP endpoint as a filter. Mount the endpoint on its path, for example `warp::path!("mcp").and(mcp(service))`, and its metadata document on its own path with `mcp(endpoint.metadata())`. The request and the answer stream, and the endpoint enforces its own body limit.
 
 ## Rocket
 
-Turn on the feature `rocket`. `ZitadelRocketRequire::new(guard).protect(routes![...])` returns the routes, each behind the guard, and `mount` takes them in place of the plain routes. A refusal of the guard is the answer of the route, with the status and the headers of the guard. A route gets the caller with the request guard `ZitadelRocketPrincipal`. Without a caller the request is answered 401.
+Turn on the feature `rocket`, and attach the fairing once: `rocket::build().attach(ZitadelRocketRequire::fairing())`. `ZitadelRocketRequire::new(guard).protect(routes![...])` returns the routes, each behind the guard, and `mount` takes them in place of the plain routes. A refusal of the guard is an error of the route, so the catchers of the application answer it, and the fairing writes the headers of the guard on that answer, also a renewed session cookie on a failing route. Without the fairing a protected route answers `500`.
 
 ```rust
 use rocket::{get, routes};
@@ -32,11 +38,16 @@ use zitadel_auth::rocket::{ZitadelRocketPrincipal, ZitadelRocketRequire};
 
 #[get("/private")]
 fn private(caller: ZitadelRocketPrincipal) -> String {
-    caller.principal().id().to_string()
+    format!("hello {}", caller.principal().id())
 }
 
 let guard = ZitadelRocketRequire::new(auth.guards().login()?);
-rocket::build().mount("/", guard.protect(routes![private]));
+let routes = guard.protect(routes![private])?;
+rocket::build()
+    .attach(ZitadelRocketRequire::fairing())
+    .mount("/", routes);
 ```
 
-Rocket does not let a handler read a body twice, so a guard with a body limit is answered 500 and its route does not run. Use a guard without a body limit on Rocket routes, or a separate route that reads the body itself.
+`protect` returns `ZitadelRocketSetupError::BodyGuard` for a guard with a body limit, because Rocket does not give a body that a guard has read back to the route. Use a guard without a body limit on Rocket routes. A request whose URI or `Host` header is not valid is answered `400`, and the guard does not run. Two protected routes that a request reaches in turn must admit the same caller, or the second is refused with `403`. A route that forwards does not leave its caller to the route that follows it.
+
+With the features `rocket` and `mcp`, the functions `zitadel_auth::rocket::mcp(path, &endpoint, &service)` and `metadata(path, &endpoint, &document)` return the routes of an MCP endpoint, which the request body reads up to the body limit of the endpoint. The answer streams to the client as it is produced.
