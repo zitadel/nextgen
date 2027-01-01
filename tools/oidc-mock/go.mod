@@ -2,7 +2,7 @@ module github.com/zitadel/nextgen/tools/oidc-mock
 
 go 1.26.0
 
-require github.com/zitadel/oidc/v3 v3.55.1
+require github.com/zitadel/oidc/v3 v3.56.0
 
 require (
 	github.com/bmatcuk/doublestar/v4 v4.10.7 // indirect
