@@ -32,7 +32,7 @@ jobs:
           aws-region: us-east-1
 
       # A commit, because the newest release (v1.0.298) is older than the model.
-      - uses: anthropics/claude-code-action@d5bb3f4e60fb9de377ffdd760488cd5aaa44232a # main, 2026-12-23
+      - uses: anthropics/claude-code-action@b4703608000d30d6a111cd21abd87d051ab75da9 # main, 2026-12-23
         with:
           use_bedrock: "true"
           github_token: ${{ github.token }}
