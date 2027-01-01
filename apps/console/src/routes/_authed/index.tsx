@@ -23,8 +23,8 @@ import { formatDate } from "@/lib/date";
  *
  * `/` is where sign-in, `zitadel console`, the logo of a project and the claim
  * flow's "Open the console" land, and where choosing a project goes when no
- * screen was asked for. With no project selected and several to choose from,
- * the `_authed` guard sends `/` to Projects itself rather than by way of
+ * screen was asked for. With no project selected and none the `_authed` guard
+ * can pick, it sends `/` to Projects itself rather than by way of
  * "Continue to Overview": arriving at the console asked for no screen (D22).
  */
 export const Route = createFileRoute("/_authed/")({

@@ -8,6 +8,7 @@ import { getPlatformProjectId } from "@/runtime/runtime";
 
 import { toProjectRef } from "./model";
 import { listMyProjectsCached, useMyProjects } from "./my-projects";
+import { forgetRecentProject, readRecentProjects } from "./recent-projects";
 
 /**
  * The console's selected project (Console ADR 0004 §§1, 5–6).
@@ -156,17 +157,19 @@ export function selectsPlatformProject(search: Record<string, unknown>): boolean
  * Only a project the person can act on is ever chosen for them — one
  * `GET /users/me/projects` lists — because the session authorizes every
  * management call through their grants on it (#1300). Standalone optimises for
- * one project (ADR 0004 §6), so their only project is selected; with none or
- * several, nothing is, and scoped screens go to Projects, which lists the
- * choice or says there is none. One listed project is not the only one while
- * more pages follow.
+ * one project (ADR 0004 §6), so their only project is selected. With several,
+ * it is the one `userId` opened last in this browser that they can still act
+ * on: listed on the first page, or, while more pages follow, read. With none
+ * of those, nothing is selected, and scoped screens go to Projects, which
+ * lists the choice or says there is none. One listed project is not the only
+ * one while more pages follow.
  *
  * The sign-in project (`getConsoleProjectId()`) is deliberately not a
  * fallback. It is the platform project on a deployment that bootstraps one,
  * and selecting a project without a grant on it only turns every screen into
  * an authorization error. A failed read selects nothing for the same reason.
  */
-export async function resolveDefaultProjectScope(): Promise<string | undefined> {
+export async function resolveDefaultProjectScope(userId?: string): Promise<string | undefined> {
   let page: Awaited<ReturnType<typeof listMyProjectsCached>>;
   try {
     page = await listMyProjectsCached();
@@ -174,7 +177,22 @@ export async function resolveDefaultProjectScope(): Promise<string | undefined> 
     return undefined;
   }
   const { projects } = page;
-  return projects.length === 1 && !page.next_page_token ? projects[0]?.id : undefined;
+  if (projects.length === 1 && !page.next_page_token) return projects[0]?.id;
+  if (!userId) return undefined;
+  for (const recent of readRecentProjects(userId)) {
+    if (projects.some((project) => project.id === recent.id)) return recent.id;
+    if (!page.next_page_token) continue;
+    try {
+      await api.getProject(recent.id);
+      return recent.id;
+    } catch (cause) {
+      // Unknown whether it is still theirs: choose nothing over an older one.
+      if (!isRefusal(cause)) return undefined;
+      // Gone, or no longer theirs: never offered again.
+      forgetRecentProject(userId, recent.id);
+    }
+  }
+  return undefined;
 }
 
 /**

@@ -144,19 +144,23 @@ function useShellView(): NavView {
 }
 
 /**
- * Home is Projects, the list of every project, from any screen. It is the
- * root's, so it holds the root rather than the project left behind (D44).
+ * Home is the selected project's Overview. On a screen above every project it
+ * is the project the `_authed` guard picks, or Projects when the person has to
+ * choose. For the platform (D42), which has no Overview, it is Projects, the
+ * root's first screen, holding the platform (D44).
  */
 function HomeLink({ className }: { className: string }) {
   const rootSearch = useRootSearch();
-  return (
-    <Link
-      to="/projects"
-      search={rootSearch}
-      aria-label="Home"
-      className={`inline-flex items-center ${className}`}
-    >
-      <ZitadelLogo className="h-auto w-20" />
+  const atPlatform = usePlatformSelected();
+  const props = { "aria-label": "Home", className: `inline-flex items-center ${className}` };
+  const logo = <ZitadelLogo className="h-auto w-20" />;
+  return atPlatform ? (
+    <Link to="/projects" search={rootSearch} {...props}>
+      {logo}
+    </Link>
+  ) : (
+    <Link to="/" {...props}>
+      {logo}
     </Link>
   );
 }
@@ -273,8 +277,8 @@ const NAV_LABEL: Record<NavView, string> = {
  * picker of the list's views, not routes, and its filters in a group of
  * their own (D30). The events feature draws both.
  *
- * A team's list is its pages, Users then Team settings, under a heading that
- * leads back to Teams (Console ADR 0005 §2). Their paths carry the team's id, which each row's
+ * A team's list is its pages, Users then Team settings (Console ADR 0005
+ * §2). Their paths carry the team's id, which each row's
  * link keeps from the URL.
  *
  * Rows are 32px with no gap, the glyph 8px in and the label 8px after it.
@@ -309,7 +313,6 @@ function NavList({ view }: { view: NavView }) {
               <ListHeading name="Events" to="/" back="the project" />
             ))}
           {view === "events" && <EventViewPicker />}
-          {view === "team" && <ListHeading name="Team" to="/teams" back="Teams" />}
           {items.map(({ to, project, nav: { icon: Icon, label: name } }) => (
             <SidebarMenuItem key={to}>
               <SidebarMenuButton
@@ -432,7 +435,7 @@ function ListHeading({
   back,
 }: {
   name: string;
-  to: "/projects" | "/" | "/teams";
+  to: "/projects" | "/";
   /** Where the row leads, as a sentence ends: "Back to Projects". */
   back: string;
 }) {

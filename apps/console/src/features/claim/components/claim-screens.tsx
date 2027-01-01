@@ -174,7 +174,7 @@ export function CompleteClaim({
   const settled = outcome.kind === "claimed" || outcome.kind === "already_claimed";
   return (
     <>
-      <ClaimOutcomeCard outcome={outcome} retry={retry} />
+      <ClaimOutcomeCard outcome={outcome} projectId={projectId} retry={retry} />
       {window && !settled && <ClaimWindowBadge window={window} />}
     </>
   );

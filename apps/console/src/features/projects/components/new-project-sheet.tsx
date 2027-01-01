@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import { FormSheet, FormSheetHeader } from "@/components/form-sheet";
 import { InlineCode } from "@/components/ui/inline-code";
@@ -8,8 +8,8 @@ import { ProjectLifecycle } from "./project-lifecycle";
 import { ProjectCreateCommand } from "./project-create-command";
 
 /**
- * The New project drawer, opened from beside the Projects title (decisions log
- * D15, D19, D27).
+ * The New project drawer, opened from beside the Projects title and from the
+ * project switcher (decisions log D15, D19, D27).
  *
  * A project is created from the app it signs people in to: the CLI's
  * `project create` creates it and writes its keys into the app's folder, and
@@ -21,12 +21,20 @@ import { ProjectCreateCommand } from "./project-create-command";
  */
 export function NewProjectSheet({
   children,
+  open,
+  onOpenChange,
+  returnFocus,
 }: {
   /** The trigger: the Projects title's `New project` button. */
-  children: ReactNode;
+  children?: ReactNode;
+  /** For an opener that is no trigger, as a menu's row that closes first. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** What holds focus once it closes, for an opener that is no trigger. */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   return (
-    <FormSheet trigger={children}>
+    <FormSheet trigger={children} open={open} onOpenChange={onOpenChange} returnFocus={returnFocus}>
       {() => (
         <>
           <FormSheetHeader title="New project" />

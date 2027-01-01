@@ -14,6 +14,7 @@ import {
   CommandSeparator,
   ITEM_FILLED_DESCRIPTION,
 } from "@/components/ui/command";
+import { IdText } from "@/components/id-text";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -198,6 +199,11 @@ export interface ComboboxOption {
    * under it, so it is not read as one more of them.
    */
   chip?: "destructive" | "warning" | "secondary";
+  /**
+   * The description is the row's id: set in the mono face and cut in the
+   * middle, so ids that share a prefix still read apart.
+   */
+  describedById?: boolean;
   /** More words search matches the row by, which the row does not draw. */
   keywords?: string[];
 }
@@ -219,8 +225,15 @@ const GROUP = "[&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:u
 /** What the list says when it has no rows: `CommandEmpty`'s own look. */
 const EMPTY = "py-6 text-center text-sm";
 
-/** The footer row's cmdk value, apart from the ids and names options carry. */
+/** A footer row's cmdk value, apart from the ids and names options carry. */
 const FOOTER_VALUE = "combobox:footer";
+
+/** An action under the list's rows. */
+export interface ComboboxFooter {
+  label: string;
+  icon?: ReactNode;
+  onSelect: () => void;
+}
 
 /**
  * The popover list: search field, empty state, and rows, in captioned groups
@@ -260,14 +273,18 @@ export function ComboboxContent({
    * a server search, which reaches past what the caller holds.
    */
   search?: { query: string; onQueryChange: (query: string) => void };
-  /** An action beneath the rows, reached by arrow like them; it closes the list. */
-  footer?: { label: string; icon?: ReactNode; onSelect: () => void };
+  /**
+   * Actions beneath the rows, each under a rule of its own and reached by arrow
+   * like the rows; choosing one closes the list.
+   */
+  footer?: ComboboxFooter | ComboboxFooter[];
   /** The list's accessible name. */
   label?: string;
   /** For the popover: by default it is as wide as its trigger. */
   className?: string;
 }) {
   const [navigating, setNavigating] = useState(false);
+  const footers = footer === undefined ? [] : Array.isArray(footer) ? footer : [footer];
   const sections = (groups ?? [{ options: options ?? [] }]).filter(
     (group) => group.options.length > 0,
   );
@@ -378,7 +395,16 @@ export function ComboboxContent({
                           )}
                         </span>
                       ) : (
-                        <CommandItemText label={option.label} description={option.description} />
+                        <CommandItemText
+                          label={option.label}
+                          description={
+                            option.description && option.describedById ? (
+                              <IdText id={option.description} className="font-mono" />
+                            ) : (
+                              option.description
+                            )
+                          }
+                        />
                       )}
                       {isSelected && indicator === "check" && (
                         <Check className="absolute right-2 size-4" aria-hidden />
@@ -390,28 +416,29 @@ export function ComboboxContent({
               {group.ruled && <CommandSeparator className="bg-foreground/10" />}
             </Fragment>
           ))}
-          {footer && (
-            <>
+          {footers.map((action, index) => (
+            <Fragment key={action.label}>
               {/* `foreground/10`, as the account menu's hairlines: `border` is
                   the popover's own colour on the dark theme and would not show. */}
               <CommandSeparator alwaysRender className="bg-foreground/10" />
-              <CommandGroup>
+              {/* Shown whatever is typed, the group with its row: it is a way
+                  out, not a match. */}
+              <CommandGroup forceMount>
                 <CommandItem
-                  // Shown whatever is typed: it is a way out, not a match.
                   forceMount
-                  value={FOOTER_VALUE}
+                  value={`${FOOTER_VALUE}:${index}`}
                   className={cn(ITEM_SIMPLE, !navigating && ITEM_RESTING)}
                   onSelect={() => {
                     onClose();
-                    footer.onSelect();
+                    action.onSelect();
                   }}
                 >
-                  {footer.icon}
-                  <span className="min-w-0 flex-1 truncate">{footer.label}</span>
+                  {action.icon}
+                  <span className="min-w-0 flex-1 truncate">{action.label}</span>
                 </CommandItem>
               </CommandGroup>
-            </>
-          )}
+            </Fragment>
+          ))}
         </CommandList>
       </Command>
     </PopoverContent>

@@ -10,7 +10,7 @@ import { formatDate } from "@/lib/date";
 
 /**
  * A team: a list of its own in the sidebar, as Project settings is (D40),
- * under a heading that leads back to Teams (Console ADR 0005 §2). Its pages
+ * left by the team switcher's All teams (Console ADR 0005 §2). Its pages
  * are the routes beneath this one: Users, where a team lands, and Team
  * settings (the rename).
  *

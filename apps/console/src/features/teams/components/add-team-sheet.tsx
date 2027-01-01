@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
@@ -19,17 +19,20 @@ export function AddTeamSheet({
   children,
   open,
   onOpenChange,
+  returnFocus,
   onCreated,
 }: {
   /** The trigger — the Teams toolbar's `Add` button. Without one, `open` opens it. */
   children?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** What holds focus once it closes, for an opener that is no trigger. */
+  returnFocus?: RefObject<HTMLElement | null>;
   /** Called with the new team after a successful create, so the caller can refresh or open it. */
   onCreated: (team: { id: string }) => void | Promise<void>;
 }) {
   return (
-    <FormSheet trigger={children} open={open} onOpenChange={onOpenChange}>
+    <FormSheet trigger={children} open={open} onOpenChange={onOpenChange} returnFocus={returnFocus}>
       {(close) => <AddTeamForm onCreated={onCreated} onClose={close} />}
     </FormSheet>
   );

@@ -135,7 +135,11 @@ describe("claim page", () => {
     expect(bodies).toEqual([{ challenge_id: CHALLENGE_ID }]);
     // One next step, not two: the console is where the developer goes, and the
     // CLI picks the claim up on its own without being told to.
-    expect(screen.getByRole("link", { name: "Open the console" })).toBeInTheDocument();
+    // It opens the claimed project, whichever one was opened last.
+    expect(screen.getByRole("link", { name: "Open the console" })).toHaveAttribute(
+      "href",
+      `/?project=${PROJECT_ID}`,
+    );
     expect(screen.queryByText(/terminal/i)).not.toBeInTheDocument();
   });
 
