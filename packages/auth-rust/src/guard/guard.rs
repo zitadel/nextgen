@@ -544,6 +544,88 @@ where
     }
 }
 
+#[cfg(any(feature = "warp", feature = "rocket"))]
+/// What a framework adapter does with the decision of a guard.
+#[allow(clippy::large_enum_variant)]
+pub(crate) enum Decided {
+    /// The handler runs, with these headers in its answer.
+    Proceed {
+        /// The caller.
+        principal: Option<ZitadelPrincipal>,
+        /// The headers of the answer: cookies of the guard and the other ones.
+        headers: HeaderMap,
+    },
+    /// The request ends with this answer.
+    Answer(http::Response<ZitadelBody>),
+}
+
+#[cfg(any(feature = "warp", feature = "rocket"))]
+/// Runs a guard for a framework adapter with the rules of the `tower` layer.
+pub(crate) async fn decide(
+    guard: &dyn ZitadelGuard,
+    parts: http::request::Parts,
+    body: Option<Bytes>,
+) -> Decided {
+    let local = own_machine(&parts);
+    let instance = guard.owner();
+    let mut seen = ZitadelGuardRequest { parts, body };
+    let copy = seen.copy();
+    let decision = observed(guard, copy).await;
+    let decision = chained(&seen.parts.extensions, decision);
+    match decision {
+        ZitadelGuardResult::Proceed(proceed) => {
+            let extensions = &mut seen.parts.extensions;
+            if proceed.principal.is_some() && proceed.session.is_none() {
+                extensions.remove::<ZitadelUserSession>();
+            }
+            if let Some(principal) = &proceed.principal {
+                let first = extensions.get::<Approved>().and_then(|a| a.1);
+                extensions.insert(Approved(principal.clone(), first.or(instance)));
+                extensions.insert(principal.clone());
+            }
+            if let Some(session) = &proceed.session {
+                extensions.insert(session.clone());
+            }
+            let mut headers = proceed.headers;
+            if !proceed.cookies.is_empty() {
+                crate::proxy::private(&mut headers);
+            }
+            for cookie in proceed.cookies {
+                headers.append(http::header::SET_COOKIE, secure(local, cookie));
+            }
+            Decided::Proceed {
+                principal: proceed.principal,
+                headers,
+            }
+        }
+        ZitadelGuardResult::Redirect(redirect) => {
+            let mut response: http::Response<ZitadelBody> = redirect.found();
+            secure_cookies(local, response.headers_mut());
+            Decided::Answer(response)
+        }
+        ZitadelGuardResult::Refuse(refuse) => {
+            tracing::warn!(
+                code = %refuse.code,
+                status = refuse.status.as_u16(),
+                "a request was refused"
+            );
+            let mut response = refuse.into_response();
+            secure_cookies(local, response.headers_mut());
+            Decided::Answer(response)
+        }
+    }
+}
+
+#[cfg(any(feature = "warp", feature = "rocket"))]
+/// The answer with its body in memory, for a framework that writes bytes.
+pub(crate) async fn buffered(response: http::Response<ZitadelBody>) -> http::Response<Bytes> {
+    let (parts, body) = response.into_parts();
+    let bytes = http_body_util::BodyExt::collect(body)
+        .await
+        .map_or_else(|_| Bytes::new(), http_body_util::Collected::to_bytes);
+    http::Response::from_parts(parts, bytes)
+}
+
 impl Default for ZitadelBody {
     fn default() -> Self {
         Self::empty()

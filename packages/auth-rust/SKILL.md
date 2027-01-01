@@ -105,7 +105,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-These guards are for browsers that hold a session. On an API, a request with an access token and no session goes to the login page, so protect the API with the resource guard under "Protect an API" instead. The permission and step-up guards find the session themselves. A guard refuses a write with a session from another origin with 403, so call such a route with a token. For Actix Web use `zitadel-auth-actix` with `ZitadelRequire` and `ZitadelSessionMiddleware`.
+These guards are for browsers that hold a session. On an API, a request with an access token and no session goes to the login page, so protect the API with the resource guard under "Protect an API" instead. The permission and step-up guards find the session themselves. A guard refuses a write with a session from another origin with 403, so call such a route with a token. For Actix Web use `zitadel-auth-actix` with `ZitadelRequire` and `ZitadelSessionMiddleware`. For Warp enable the feature `warp`, and for Rocket the feature `rocket`; `docs/frameworks.md` shows both.
 
 ## Protect an API
 

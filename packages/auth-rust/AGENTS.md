@@ -6,8 +6,8 @@ The Rust library `zitadel-auth`, `zitadel-auth-axum` in `axum/` and `zitadel-aut
 Supported frameworks: `tower` is built in, and axum and Actix Web have their own crates.
 
 - Code that every `tower` server can use stays in `zitadel-auth`, also MCP and telemetry.
-- Code for one framework goes into its own crate. The main crate has no dependency on a
-  framework, except as a `dev-dependency` for documents and specs.
+- Code for one framework goes into its own crate. Warp and Rocket are the exception: their modules
+  are behind the optional features `warp` and `rocket`, so the default build depends on neither.
 - `examples/` shows the main crate alone, on `tower` and `hyper`. Each framework crate has its own
   `README.md`, `SKILL.md` and exactly one example, `examples/web`, with a `make serve` target.
 

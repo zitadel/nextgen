@@ -23,6 +23,10 @@ opentelemetry = ["opentelemetry-0_33"]
 opentelemetry-0_33 = ["dep:opentelemetry"]
 mcp = ["mcp-rmcp-3"]
 mcp-rmcp-3 = ["dep:rmcp", "dep:futures-core", "dep:sse-stream", "tokio", "tokio/sync"]
+# The Warp filter and its rejection. Not on by default, so the library does not depend on Warp.
+warp = ["dep:warp"]
+# The Rocket request guard and route wrapper. Not on by default, so the library does not depend on Rocket.
+rocket = ["dep:rocket"]
 
 [dependencies]
 opentelemetry = { version = "0.33", default-features = false, features = ["metrics"], optional = true }
@@ -60,6 +64,8 @@ url = { version = "2", features = ["serde"] }
 zeroize = { version = "1", features = ["serde"] }
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls"], optional = true }
 aes-kw = "0.3.1"
+warp = { version = "0.4", optional = true }
+rocket = { version = "0.5", optional = true }
 
 [dev-dependencies]
 trybuild = "1"
@@ -75,6 +81,7 @@ rmcp = { version = "3", default-features = false, features = [
 bytes = "1"
 http = "1"
 http-body-util = "0.1"
+warp = { version = "0.4", features = ["test"] }
 reqwest = { version = "0.13", default-features = false, features = [
     "cookies",
     "form",

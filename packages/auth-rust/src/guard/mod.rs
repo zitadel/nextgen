@@ -4,6 +4,8 @@ mod guard;
 mod guards;
 
 pub(crate) use guard::Approved;
+#[cfg(any(feature = "warp", feature = "rocket"))]
+pub(crate) use guard::{Decided, buffered, decide};
 
 pub use guard::*;
 pub use guards::*;

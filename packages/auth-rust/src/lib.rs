@@ -32,13 +32,25 @@ pub mod port;
 pub mod proof;
 pub mod proxy;
 pub mod resource;
+#[cfg(feature = "rocket")]
+#[cfg_attr(docsrs, doc(cfg(feature = "rocket")))]
+pub mod rocket;
 pub mod session;
 pub mod telemetry;
 #[cfg(any(test, feature = "testkit"))]
 pub mod testkit;
 pub mod token;
+#[cfg(feature = "warp")]
+#[cfg_attr(docsrs, doc(cfg(feature = "warp")))]
+pub mod warp;
 pub mod webhook;
 
+#[cfg(feature = "rocket")]
+#[cfg_attr(docsrs, doc(cfg(feature = "rocket")))]
+pub use self::rocket::{ZitadelRocketPrincipal, ZitadelRocketRequire};
+#[cfg(feature = "warp")]
+#[cfg_attr(docsrs, doc(cfg(feature = "warp")))]
+pub use self::warp::{ZitadelWarpPrincipal, ZitadelWarpRejection, ZitadelWarpRequire};
 pub use auth::{ZitadelAuth, ZitadelAuthBuilder, ZitadelGuards, ZitadelParts};
 pub use authorize::{
     ZitadelAssurance, ZitadelAssuranceStep, ZitadelAuthorizeAnswer, ZitadelAuthorizeRequest,
