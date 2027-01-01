@@ -159,7 +159,9 @@ func Capture(parent error, callerSkip int) Origin {
 	return origin
 }
 
-const captureFrames = 2 // Capture and NewReportLocation between caller and runtime.Caller.
+// captureFrames is Capture itself: NewReportLocation counts skip from its own
+// caller.
+const captureFrames = 1
 
 func deepestReportLocation(err error) *sloggcp.ReportLocation {
 	var deepest *sloggcp.ReportLocation

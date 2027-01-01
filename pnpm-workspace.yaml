@@ -247,7 +247,7 @@ overrides:
   # 8.4.2 uses minimatch 11's public API for package matching.
   "@verdaccio/core@>=8.0.0 <8.4.2": "^8.4.2"
   "baseline-browser-mapping@>=2.0.0 <2.11.0": "^2.11.0"
-  "body-parser@>=1.0.0 <1.20.6": "^1.20.6"
+  "body-parser@>=1.0.0 <1.20.9": "^1.20.9"
   "brace-expansion@>=1.0.0 <1.1.17": "^1.1.17"
   "esbuild@>=0.27.3 <0.28.1": "^0.28.1"
   "brace-expansion@>=2.0.0 <2.1.7": "^2.1.7"
@@ -260,7 +260,7 @@ overrides:
   "devalue@>=5.0.0 <5.9.3": "^5.9.3"
   "domutils@>=4.0.0 <4.1.0": "^4.1.0"
   "fast-uri@>=3.0.0 <3.1.9": "^3.1.9"
-  "glob@>=9.0.0 <14.0.2": "^14.0.2"
+  "glob@>=9.0.0 <15.0.14": "^15.0.14"
   "handlebars@>=4.0.0 <4.7.10": "^4.7.10"
   "happy-dom@<21.0.4": "^21.0.4"
   # Releases built for parse5 8: hast-util-raw 9.1 drops text when it runs on it.
@@ -269,18 +269,19 @@ overrides:
   "http-cache-semantics@<4.3.0": "^4.3.0"
   "immutable@>=5.0.0 <5.1.8": "5.1.9"
   "js-yaml@>=3.0.0 <3.15.2": "^3.15.2"
-  "js-yaml@>=4.0.0 <4.3.0": "^4.3.0"
+  "js-yaml@>=4.0.0 <4.3.3": "^4.3.3"
   "linkify-it@>=5.0.0 <5.0.2": "^5.0.2"
   "markdown-it@>=14.0.0 <14.3.3": "^14.3.3"
   # Jake's filelist calls the default export of 5.x. 9 and later use named exports.
-  "minimatch@>=9.0.0 <11.0.12": "^11.0.12"
+  "minimatch@>=9.0.0 <11.0.25": "^11.0.25"
   "nanoid@>=5.0.0 <5.1.16": "^5.1.16"
-  "node-forge@<1.4.4": "^1.4.4"
+  "node-forge@<1.5.0": "^1.5.0"
   # No parse5 7 release carries the fix. Keep with the hast-util overrides above.
   "parse5@>=7.0.0 <8.1.1": "^8.1.1"
   "postcss@>=8.0.0 <8.5.18": "^8.5.18"
   "postcss-selector-parser@>=7.0.0 <7.1.8": "^7.1.8"
   "proxy-addr@>=2.0.0 <2.0.8": "^2.0.8"
+  "semver@>=5.0.0 <5.7.3": "^5.7.3"
   "semver@>=6.0.0 <6.3.2": "^6.3.2"
   "semver@>=7.0.0 <7.8.6": "^7.8.6"
   "seroval@>=1.0.0 <1.6.11": "^1.6.11"
@@ -294,6 +295,7 @@ overrides:
   "undici@>=8.0.0 <8.14.1": "^8.14.1"
   "uuid@<11.1.1": "^11.1.1"
   "vite@>=8.3.0 <8.3.3": "^8.3.3"
+  "ws@>=8.0.0 <8.23.4": "^8.23.4"
   # Qwik Router's zod 3 stays: no 3.x release carries the fix, and its API is v3.
   "zod@>=4.0.0 <4.6.6": "^4.6.6"
 

@@ -1,0 +1,46 @@
+name: claude-bedrock-review
+
+# Trial: comment `/claude-review` on a pull request, and Claude reviews it on
+# our AWS account. Setup and off switch: deploy/aws/README.md.
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  review:
+    if: >-
+      vars.CLAUDE_REVIEW_ROLE_ARN != '' &&
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/claude-review') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Without this, /code-review does not follow REVIEW.md.
+      - run: git remote set-head origin --auto
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.CLAUDE_REVIEW_ROLE_ARN }}
+          aws-region: us-east-1
+
+      # A commit, because the newest release (v1.0.298) is older than the model.
+      - uses: anthropics/claude-code-action@d5bb3f4e60fb9de377ffdd760488cd5aaa44232a # main, 2026-12-23
+        with:
+          use_bedrock: "true"
+          github_token: ${{ github.token }}
+          trigger_phrase: /claude-review
+          track_progress: "true"
+          prompt: Run /code-review --comment ${{ github.event.issue.number }}
+          claude_args: |
+            --model global.anthropic.claude-opus-5-6
+            --max-budget-usd 10
+            --permission-mode default
+            --allowedTools "Bash(gh pr diff:*),mcp__github_inline_comment__create_inline_comment"
