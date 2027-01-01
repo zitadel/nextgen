@@ -15,13 +15,11 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	platformbootstrap "github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/domain"
-	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // TestPlatformProjectSignsInFromTheConsole bootstraps the platform project as
 // the server does on start, twice, and signs in to it from the console's
-// origin the way the console does: the flow opens and its first step is
-// submitted there.
+// origin the way the console does.
 func TestPlatformProjectSignsInFromTheConsole(t *testing.T) {
 	projects := harness.EnsureProjectService(t)
 	require.NoError(t, platformbootstrap.Ensure(t.Context(), projects, harness.EnsureServiceDB(t), true))
@@ -57,16 +55,8 @@ func TestPlatformProjectSignsInFromTheConsole(t *testing.T) {
 	require.NoError(t, deploy())
 	assert.Equal(t, settled, served(), "a restart that changes nothing deploys nothing")
 
-	noOrigin, body := openFlow(t, domain.PlatformProjectID, "")
-	require.Equal(t, http.StatusCreated, noOrigin.StatusCode, "a caller with no origin is served the newest primary deployment: %s", body)
-
-	resp, body := openFlow(t, domain.PlatformProjectID, helpers.ConsoleOrigin)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))
-	var opened api.FlowResponse
-	require.NoError(t, opened.UnmarshalJSON(body), string(body))
-
-	resp, body = submitFlow(t, domain.PlatformProjectID, opened.ID, flowCookie(t, resp), helpers.ConsoleOrigin)
-	assert.Less(t, resp.StatusCode, http.StatusBadRequest, string(body))
-	var answered api.FlowResponse
-	require.NoError(t, answered.UnmarshalJSON(body), string(body))
+	console := visitorAt(domain.PlatformProjectID, helpers.ConsoleOrigin)
+	attempt := console.start(t, map[string]any{}).AttemptID.Value
+	console.refused(t, console.verifyPath(attempt), map[string]any{"identifier": "nobody@example.test", "password": "a guess"},
+		http.StatusForbidden, "sign_in.refused")
 }

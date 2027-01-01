@@ -15,19 +15,12 @@ import {
   explainWalk,
   PAGE_SHAPES,
   together,
-  WALK_SHAPES,
   type Places,
   type WalkFailure,
 } from "../../src/explain";
 import type { StuckStep } from "../../src/login";
-import { MFA_REFUSAL } from "../../src/rules";
-
-const flow = ".zitadel/flows/default-login.json";
 
 const places: Places = {
-  flows: new Map(
-    ["identifier", "password", "passkey", "register", "register-sso"].map((step) => [step, flow]),
-  ),
   connections: new Map([["google", ".zitadel/connections/google.json"]]),
   schema: ".zitadel/schemas/default-human-user.json",
 };
@@ -43,207 +36,81 @@ const walk = (more: Partial<WalkFailure>): WalkFailure => ({
   stopped: "stuck",
   failure: "the walk's own words",
   signedIn: false,
-  required: [],
   places,
   ...more,
 });
 
-const google = { slug: "google", configured: true, supplies: ["email"] };
+const google = { slug: "google", configured: true };
 
-/** One walk per row of the table, as the scenarios produce them. */
-const shapes: Record<string, WalkFailure> = {
-  "there is no flow at all": walk({
-    stopped: "refused",
-    closed: "register",
-    places: { ...places, flows: new Map() },
-  }),
-  "sign-up is closed": walk({ stopped: "refused", closed: "register" }),
-  "sign-in is closed": walk({ stopped: "refused", closed: "login" }),
-  "the walk broke": walk({ stopped: "broken", failure: "the google callback answered 500" }),
-  "got in without the provider": walk({ signedIn: true, provider: google }),
+const refused = (error?: string): Partial<WalkFailure> => ({
+  stopped: "refused",
+  stuck: stuck({ step: "sign-in", why: "refused", error }),
+});
+
+/** One walk over the sign-in calls per row of their table, as the scenarios produce them. */
+const calls: Record<string, WalkFailure> = {
+  "sign-up is closed": walk({ stopped: "refused", closed: true }),
+  "the walk broke": walk({ stopped: "broken", failure: "the server answered 500" }),
   "the provider is gone": walk({
     provider: { ...google, configured: false },
-    stuck: stuck({
-      step: "password",
-      why: "provider",
-      fields: ["x-auth-methods#password"],
-      lacks: ["password"],
-    }),
+    stuck: stuck({ step: "sign-in", why: "provider" }),
   }),
   "the provider is not offered": walk({
     provider: google,
-    stuck: stuck({ step: "password", why: "provider", fields: ["x-auth-methods#password"] }),
+    stuck: stuck({ step: "sign-in", why: "provider" }),
   }),
-  "a passkey is required and cannot be created": walk({
-    stopped: "refused",
-    stuck: stuck({
-      step: "passkey",
-      why: "refused",
-      offers: [
-        { name: "passkey", kind: "passkey" },
-        { name: "skip", kind: "navigate" },
-      ],
-      lacks: ["passkey"],
-      error: MFA_REFUSAL,
-    }),
-  }),
-  "the flow ends without a second factor": walk({
-    stopped: "refused",
-    stuck: stuck({ step: "password", why: "refused", error: MFA_REFUSAL }),
-  }),
-  "the provider's user cannot be created": walk({
-    stopped: "refused",
+  "the provider's user gets no account": walk({
     provider: google,
-    required: ["email", "terms_accepted"],
-    stuck: stuck({
-      step: "register-sso",
-      why: "refused",
-      fields: ["email"],
-      error: "error.sso_user_cannot_be_created",
-    }),
+    ...refused("No account (sign_in.no_account)"),
   }),
-  "the connection does not create users": walk({
-    stopped: "refused",
+  "the schema refuses what the provider said": walk({
     provider: google,
-    stuck: stuck({ step: "identifier", why: "refused", error: "error.sso_creation_disabled" }),
+    ...refused("Not a name (sign_in.provider_data_rejected)"),
   }),
-  "the provider's user has no account and the step sends them nowhere": walk({
-    stopped: "refused",
-    provider: google,
-    stuck: stuck({ step: "identifier", why: "refused", error: "error.sso_user_not_found" }),
+  "the server refused them": walk(refused("Wrong password (sign_in.refused)")),
+  "the person has no password": walk({
+    stuck: stuck({ step: "sign-in", why: "nothing", lacks: ["password"] }),
   }),
-  "the account is not found": walk({
-    stopped: "refused",
-    stuck: stuck({ step: "identifier", why: "refused", error: "error.user_not_found" }),
+  "the person has no passkey": walk({
+    stuck: stuck({ step: "sign-in", why: "nothing", lacks: ["passkey"] }),
   }),
-  "a step refused what the person did": walk({
-    stopped: "refused",
-    stuck: stuck({ step: "register", why: "refused", error: "error.email_invalid" }),
-  }),
-  "a step asks for a password the person does not have": walk({
-    stuck: stuck({
-      step: "password",
-      why: "nothing",
-      fields: ["x-auth-methods#password"],
-      offers: [{ name: "submit", kind: "submit" }],
-      lacks: ["password"],
-    }),
-  }),
-  "a step takes only a passkey the person does not have": walk({
-    stuck: stuck({
-      step: "passkey",
-      why: "nothing",
-      offers: [{ name: "passkey", kind: "passkey" }],
-      lacks: ["passkey"],
-    }),
+  "the settings turn every way in off": walk({
+    stuck: stuck({ step: "sign-in", why: "nothing" }),
   }),
 };
 
 describe("explainWalk", () => {
   it("has a walk for every row of the table, and each lands on its own row", () => {
-    expect(Object.keys(shapes)).toEqual([...WALK_SHAPES]);
-    for (const [shape, failure] of Object.entries(shapes)) {
+    expect(Object.keys(calls)).toEqual([...CALL_SHAPES]);
+    for (const [shape, failure] of Object.entries(calls)) {
       expect(explainWalk(failure).shape).toBe(shape);
     }
   });
 
-  it("says what a returning user without a passkey is missing, and where to add it", () => {
-    const { explanation, suggestedFix } = explainWalk(
-      shapes["a passkey is required and cannot be created"] as WalkFailure,
-    );
-    expect(explanation).toBe(
-      `Step "passkey" asks for a passkey. This person has none, and the step offers no way to create one. MFA is on, so the server refuses to finish the sign-in without it (${MFA_REFUSAL}).`,
-    );
-    expect(suggestedFix).toBe(
-      `Add an action of kind "passkey_register" to step "passkey" in ${flow}, with a transition for it, so that someone without a passkey can create one there.`,
-    );
-  });
-
-  it("does not blame the missing passkey on a step that lets people create one", () => {
-    const failure = walk({
-      stopped: "refused",
-      stuck: stuck({
-        step: "passkey",
-        why: "refused",
-        offers: [{ name: "passkey_register", kind: "passkey_register" }],
-        lacks: ["passkey"],
-        error: MFA_REFUSAL,
-      }),
-    });
-    expect(explainWalk(failure).shape).toBe("the flow ends without a second factor");
-  });
-
-  it("names the property a provider sign-up is missing, and both places it can come from", () => {
-    const { explanation, suggestedFix } = explainWalk(
-      shapes["the provider's user cannot be created"] as WalkFailure,
-    );
-    expect(explanation).toContain('the schema requires "terms_accepted"');
-    expect(explanation).not.toContain('"email"');
-    expect(suggestedFix).toBe(
-      `Add "terms_accepted" to "fields" of step "register-sso" in ${flow}, or map a claim that google sends to it under "claim_mapping" in .zitadel/connections/google.json.`,
-    );
-  });
-
-  it("does not guess a missing property when the step and the provider cover them all", () => {
-    const failure = shapes["the provider's user cannot be created"] as WalkFailure;
-    const { explanation } = explainWalk({ ...failure, required: ["email"] });
-    expect(explanation).toContain("a required property is still missing, or the schema rejects");
-  });
-
-  it("tells a removed connection from one no step offers", () => {
-    const gone = explainWalk(shapes["the provider is gone"] as WalkFailure);
+  it("tells a removed connection from one that is not offered", () => {
+    const gone = explainWalk(calls["the provider is gone"] as WalkFailure);
     expect(gone.explanation).toContain("This configuration has no google connection");
-    expect(gone.explanation).toContain('when step "password" asks for a password');
     expect(gone.suggestedFix).toBe(
       "Keep .zitadel/connections/google.json until these people have another way in.",
     );
-    const hidden = explainWalk(shapes["the provider is not offered"] as WalkFailure);
+    const hidden = explainWalk(calls["the provider is not offered"] as WalkFailure);
     expect(hidden.suggestedFix).toBe(
-      `Add "google" to "sso_providers" of a step that comes before "password" in ${flow}.`,
+      'Add "google" to "providers" of "x-auth-methods.sso" in .zitadel/schemas/default-human-user.json, with "enabled" set to true.',
     );
   });
 
   it("offers the promise that closes sign-up for good, and the way to open it again", () => {
-    const { suggestedFix } = explainWalk(shapes["sign-up is closed"] as WalkFailure);
+    const { explanation, suggestedFix } = explainWalk(calls["sign-up is closed"] as WalkFailure);
+    expect(explanation).toContain('.zitadel/policies/sign_up.json sets "open" to false');
     expect(suggestedFix).toContain('"ends": "refused"');
-    expect(suggestedFix).toContain(`put the "register" entry back under "purposes" in ${flow}`);
-  });
-
-  it("suggests a passkey only on a step that does not offer one yet", () => {
-    const failure = shapes["a step asks for a password the person does not have"] as WalkFailure;
-    expect(explainWalk(failure).suggestedFix).toContain('an action of kind "passkey"');
-    const offered = explainWalk({
-      ...failure,
-      stuck: stuck({
-        step: "password",
-        why: "nothing",
-        offers: [{ name: "passkey", kind: "passkey" }],
-        lacks: ["password"],
-      }),
-    });
-    expect(offered.suggestedFix).toBeUndefined();
+    expect(suggestedFix).toContain('set "open" to true');
   });
 
   it("keeps the walk's own words, as a sentence, for a shape it does not know", () => {
-    const failure = walk({
-      failure: 'the only way on led to "register", which is for register, not login',
-      stuck: stuck({ step: "register", why: "left" }),
+    const failure = "the server gives no session for the first factor alone";
+    expect(explainWalk(walk({ stopped: "refused", failure }))).toEqual({
+      explanation: "The server gives no session for the first factor alone.",
     });
-    expect(explainWalk(failure)).toEqual({
-      explanation: 'The only way on led to "register", which is for register, not login.',
-    });
-  });
-
-  it("names the flows folder when the step is not one of the configuration's", () => {
-    const elsewhere: Places = {
-      flows: new Map([
-        ["identifier", ".zitadel/flows/a.json"],
-        ["start", ".zitadel/flows/b.json"],
-      ]),
-      connections: new Map(),
-    };
-    const { suggestedFix } = explainWalk(walk({ closed: "login", places: elsewhere }));
-    expect(suggestedFix).toContain("in the flow under .zitadel/flows/");
   });
 });
 
@@ -263,7 +130,7 @@ describe("explainFinding", () => {
       places,
     );
     expect(explained.explanation).toBe(
-      '"first_name" is mapped to the claim "first_name", which google does not send, so google never fills it and the person has to type it on step "register-sso".',
+      '"first_name" is mapped to the claim "first_name", which google does not send, so google never fills it and the person has to type it on page "register-sso".',
     );
     expect(explained.suggestedFix).toBe(
       'In .zitadel/connections/google.json, map "first_name" to a claim google sends: email, given_name.',
@@ -298,7 +165,7 @@ describe("explainFinding", () => {
       places,
     );
     expect(explained.explanation).toBe(
-      'The new user has no "nickname", which .zitadel/schemas/default-human-user.json requires: no step of sign-up asks for it and google does not supply it.',
+      'The new user has no "nickname", which .zitadel/schemas/default-human-user.json requires: no page of sign-up asks for it and google does not supply it.',
     );
     expect(explained.suggestedFix).toContain('take it out of "required"');
   });
@@ -354,10 +221,10 @@ describe("what is explained without a walk", () => {
   });
 
   it("gives what the deploy suggests as the fix for a change the server refused", () => {
-    const suggested = "Add a schema or a flow under .zitadel/";
+    const suggested = "Add a schema or a policy under .zitadel/";
     expect(
       explainApply("change", "There is nothing in .zitadel/ to deploy", suggested).suggestedFix,
-    ).toBe("Add a schema or a flow under .zitadel/.");
+    ).toBe("Add a schema or a policy under .zitadel/.");
     expect(explainApply("before", "no", suggested).suggestedFix).toBe(
       "Compare with a baseline the server accepts.",
     );
@@ -385,26 +252,19 @@ describe("what is explained without a walk", () => {
     );
   });
 
-  it("tells a skipped second factor from a floor it could not test", () => {
-    const skipped = explainFloor({
-      status: "failed",
-      methods: ["password"],
-      skippedAt: "passkey",
-      places,
-    });
-    expect(skipped.explanation).toContain('took the skip link on step "passkey"');
-    expect(skipped.suggestedFix).toContain(`Take the skip action off step "passkey" in ${flow}`);
-    const never = explainFloor({ status: "failed", methods: ["password"], places });
-    expect(never.explanation).toContain("no step asked for a second factor");
-    const unknown = explainFloor({
-      status: "unverified",
-      methods: [],
-      failure: "sign-up is closed",
-      places,
-    });
-    expect(unknown.explanation).toContain(
-      "before any skip link could be tried (sign-up is closed)",
+  it("tells a session on one factor from a floor it could not test", () => {
+    const broken = explainFloor({ status: "failed", methods: ["password"], places });
+    expect(broken.explanation).toBe(
+      "MFA is on, and the server gave someone a session with only password.",
     );
+    const unknown = { status: "unverified", methods: [], places } as const;
+    expect(explainFloor({ ...unknown, failure: "sign-up is closed" }).explanation).toContain(
+      "before anyone came to a second factor (sign-up is closed)",
+    );
+    expect(
+      explainFloor({ ...unknown, skippedAt: "second factor", failure: "the server answered 500" })
+        .explanation,
+    ).toContain("After someone gave the first factor again the sign-in stopped");
   });
 
   it("explains an accept that covers nothing, and a connection a revert takes away", () => {
@@ -435,7 +295,7 @@ describe("explainPromiseBreak", () => {
         { kind: "not_enrolled", credential: "passkey", session: "password" },
         places,
       ).suggestedFix,
-    ).toContain('an action of kind "passkey_register"');
+    ).toContain('Require a second factor ("mfa_enforced" in');
     expect(
       explainPromiseBreak(
         {
@@ -448,7 +308,7 @@ describe("explainPromiseBreak", () => {
       ),
     ).toEqual({
       explanation:
-        '"first_name" did not come from the provider: the person had to type it on step "register-sso".',
+        '"first_name" did not come from the provider: the person had to type it on page "register-sso".',
       suggestedFix:
         'Map a claim the provider sends to "first_name" under "claim_mapping" in .zitadel/connections/google.json.',
     });
@@ -487,7 +347,7 @@ describe("explainPromiseBreak", () => {
   });
 });
 
-/** The same for an app that draws its own login: one walk per row of its table. */
+/** The same for an app that draws its own login, with a table of its own. */
 describe("an app's own pages", () => {
   const own: Places = {
     ...places,
@@ -496,7 +356,7 @@ describe("an app's own pages", () => {
   const visit = (more: Partial<WalkFailure>): WalkFailure => walk({ places: own, ...more });
   const page = "Sign in (/sign-in)";
   const pages: Record<string, WalkFailure> = {
-    "the app has no sign-up page": visit({ stopped: "refused", closed: "register" }),
+    "the app has no sign-up page": visit({ stopped: "refused", closed: true }),
     "the app crashed": visit({
       stopped: "broken",
       failure: 'the app answered 500 on /join, and printed "no such column"',
@@ -549,7 +409,7 @@ describe("an app's own pages", () => {
     }
   });
 
-  it("never sends anyone to a flow file, which the app does not use", () => {
+  it("speaks of the pages people see, whatever went wrong", () => {
     const said = Object.values(pages).map((failure) => JSON.stringify(explainWalk(failure)));
     const findings = [
       explainFinding({ kind: "missing_property", property: "first_name" }, own),
@@ -561,7 +421,7 @@ describe("an app's own pages", () => {
     ].map((explained) => JSON.stringify(explained));
 
     for (const words of [...said, ...findings]) {
-      expect(words).not.toMatch(/flows\/|\bstep\b/);
+      expect(words).not.toMatch(/\bstep\b/);
     }
   });
 
@@ -569,91 +429,5 @@ describe("an app's own pages", () => {
     expect(explainWalk(pages["the page turned them away"] as WalkFailure).explanation).toBe(
       `Page "${page}" did not let this person on. It said: We take no new accounts.`,
     );
-  });
-
-  it("points a project without a flow at the entry for an app", () => {
-    const { shape, suggestedFix } = explainWalk(
-      walk({ stopped: "refused", closed: "login", places: { ...places, flows: new Map() } }),
-    );
-    expect(shape).toBe("there is no flow at all");
-    expect(suggestedFix).toContain('{ "app": { "command":');
-  });
-});
-
-/** The same for the sign-in calls: one walk per row of their table. */
-describe("the sign-in calls", () => {
-  const own: Places = { ...places, flows: new Map(), calls: true };
-  const call = (more: Partial<WalkFailure>): WalkFailure => walk({ places: own, ...more });
-  const refused = (error?: string): Partial<WalkFailure> => ({
-    stopped: "refused",
-    stuck: stuck({ step: "sign-in", why: "refused", error }),
-  });
-  const calls: Record<string, WalkFailure> = {
-    "sign-up is closed": call({ stopped: "refused", closed: "register" }),
-    "the walk broke": call({ stopped: "broken", failure: "the server answered 500" }),
-    "the provider is gone": call({
-      provider: { ...google, configured: false },
-      stuck: stuck({ step: "sign-in", why: "provider" }),
-    }),
-    "the server knows no providers": call({
-      provider: google,
-      stuck: stuck({ step: "sign-in", why: "provider", error: "it knows none" }),
-    }),
-    "the provider is not offered": call({
-      provider: google,
-      stuck: stuck({ step: "sign-in", why: "provider" }),
-    }),
-    "the provider's user gets no account": call({
-      provider: google,
-      ...refused("No account (sign_in.no_account)"),
-    }),
-    "the schema refuses what the provider said": call({
-      provider: google,
-      ...refused("Not a name (sign_in.provider_data_rejected)"),
-    }),
-    "the server refused them": call(refused("Wrong password (sign_in.invalid_credentials)")),
-    "the person has no password": call({
-      stuck: stuck({ step: "sign-in", why: "nothing", lacks: ["password"] }),
-    }),
-    "the person has no passkey": call({
-      stuck: stuck({ step: "sign-in", why: "nothing", lacks: ["passkey"] }),
-    }),
-    "the settings turn every way in off": call({
-      stuck: stuck({ step: "sign-in", why: "nothing" }),
-    }),
-  };
-
-  it("has a walk for every row of the table, and each lands on its own row", () => {
-    expect(Object.keys(calls)).toEqual([...CALL_SHAPES]);
-    for (const [shape, failure] of Object.entries(calls)) {
-      expect(explainWalk(failure).shape).toBe(shape);
-    }
-  });
-
-  it("never sends anyone to a flow file, which the calls do not read", () => {
-    const said = [
-      ...Object.values(calls).map(explainWalk),
-      explainFinding({ kind: "missing_property", property: "first_name" }, own),
-      explainFinding({ kind: "one_factor", methods: ["password"] }, own),
-      explainPromiseBreak({ kind: "got_in", session: "password" }, own),
-      explainPromiseBreak(
-        { kind: "not_enrolled", credential: "passkey", session: "password" },
-        own,
-      ),
-      explainFloor({ status: "failed", methods: ["password"], places: own }),
-    ].map((explained) => JSON.stringify(explained));
-
-    for (const words of said) {
-      expect(words).not.toMatch(/flows\/|\bstep\b|\bflow\b/);
-    }
-  });
-
-  it("names the policy that closes sign-up, to close it and to open it", () => {
-    expect(explainWalk(calls["sign-up is closed"] as WalkFailure).explanation).toContain(
-      '.zitadel/policies/sign_up.json sets "open" to false',
-    );
-    expect(
-      explainPromiseBreak({ kind: "got_in", session: "password" }, own).suggestedFix,
-    ).toContain('"open": false in .zitadel/policies/sign_up.json');
   });
 });

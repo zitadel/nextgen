@@ -83,13 +83,9 @@
         }
       }
     },
-    "preset": {
-      "enum": ["password-first", "passkey-first", "password-passkey"],
-      "description": "The sign-in preset `zitadel project create --preset` started from. Guidance only: the schema and flow files decide behavior."
-    },
     "useCase": {
       "enum": ["minimal", "consumer", "business"],
-      "description": "Who signs in, as `zitadel project create --use-case` recorded it. Guidance only: the schema and flow files decide behavior."
+      "description": "Who signs in, as `zitadel project create --use-case` recorded it. Guidance only: the schema files decide behavior."
     }
   }
 }

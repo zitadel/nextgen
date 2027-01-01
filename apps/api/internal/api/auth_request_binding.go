@@ -9,10 +9,10 @@ import (
 
 type authRequestBindingKey struct{}
 
-// WithAuthRequestBinding lets the flow that answers an authorization request
+// WithAuthRequestBinding lets the sign-in that answers an authorization request
 // read the cookie that binds the request to this browser (ADR 081 §8.3). The
 // cookie is named after the request's handle, so no parameter of the spec can
-// carry it. A chain without this middleware starts no flow for a request.
+// carry it. A chain without this middleware starts no sign-in for a request.
 func WithAuthRequestBinding(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		nonce := func(handle string) string { return oauth.BindingNonce(r, handle) }

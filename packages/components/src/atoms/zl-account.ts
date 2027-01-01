@@ -30,7 +30,7 @@ import "./zl-icon.js";
  *               confirms no account
  *   avatar      the `<zl-avatar>` generated from `identifier`. Leave it off
  *               where no account exists yet, such as a sign-up step.
- *   action      the flow action the whole chip runs, typically the step's
+ *   action      the action the whole chip runs, typically the step's
  *               `back`; it then shows a swap icon. Without one the chip is
  *               static.
  *   label       what the action does, for its accessible name and tooltip

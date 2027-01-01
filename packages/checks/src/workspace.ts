@@ -125,12 +125,20 @@ export class CheckProject {
    * Make `configDir` (a folder holding `.zitadel/`) the project's
    * configuration, as one change: copy it in, stage any referenced files
    * outside `.zitadel/`, point its connections at the double, and apply it.
+   *
+   * @param leaveOut - Files to apply it without, by their path in `configDir`.
    */
-  async apply(configDir: string, idp: IdpDouble, label: string): Promise<string[]> {
+  async apply(
+    configDir: string,
+    idp: IdpDouble,
+    label: string,
+    leaveOut: string[] = [],
+  ): Promise<string[]> {
     const target = join(this.dir, ".zitadel");
     const secret = await readFile(join(target, "secret"), "utf8");
     await this.clearWorkspace();
     await copyConfiguration(configDir, this.dir);
+    await Promise.all(leaveOut.map((file) => rm(join(this.dir, file))));
     await writeFile(join(target, "secret"), secret, { mode: 0o600 });
     const variables = {
       ...(await disposableClientSecrets(target)),

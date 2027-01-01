@@ -1,7 +1,7 @@
 # Agent Instructions — `packages/api-mock`
 
-`@zitadel/api-mock` stands in for the Zitadel API: MSW handlers for the typed
-`@zitadel/api` Flow API and the platform API, and a standalone server built on
+`@zitadel/api-mock` stands in for the Zitadel API: MSW handlers for the sign-in
+calls, the session endpoints and the platform API, and a standalone server built on
 the same handlers. Storybook, the component, SDK and CLI tests use it in
 process; the demos run the server (`turbo run start --filter=@zitadel/api-mock`).
 
@@ -9,91 +9,77 @@ It is not published, but it builds to `dist/` (tsdown) like every package:
 consumers resolve its export map (`@zitadel/source` points in-repo tooling at
 the source) and depend on `@zitadel/api-mock#build`.
 
-## The flow shape mirrors the real default flow
+## The sign-in calls mirror the server
 
-A mock flow that drifts from the server's makes every consumer prove the wrong
-thing. The authority is
-[`packages/config/defaults/default-login.json`](../config/defaults/default-login.json),
-which the server embeds (`configdefaults.DefaultLoginFlowDefinition()`).
+A fake that answers what the server would not makes every page test prove the
+wrong thing. The authority is `internal/service/app_sign_in*.go`, with the
+rules in [ADR 104](../../docs/adrs/104-sign-in-calls-from-a-browser.md).
 
-- Diff a step fixture against that JSON before changing it.
-  `src/fixtures/default-conformance.spec.ts` fails a fixture that misses a
-  declared action or grows one beyond its documented allowlist.
-- Never invent a step shape for a test or a design: the flow definition
-  changes first.
-- Sign-in is split: `identifier` → `password` → `done`, never a combined
-  email-and-password card.
-- Credential fields are keyed by the schema pointer `x-auth-methods#password`
-  (`PASSWORD_FIELD`), never `"password"`, which the server refuses with
-  `req.invalid`.
-- The steps `zitadel connection add` adds (`register-sso`,
-  `sso-conflict`) follow
-  [`default-login.scaffold.json`](../../docs/design/idp/schemas/default-login.scaffold.json),
-  which the CLI's `applySsoToFlow` test keeps in step with the generator.
-- The documented exceptions: `identifier` keeps a `recover` navigate (the
-  default flow has no recovery step yet); `passkey-upsell`/`passkey-setup`
-  stay for direct actor injection; `register-sso` serves
-  `given_name`/`family_name` and a `sign_in` navigate where the scaffold
-  collects `email` with one `submit`.
-
-## Architecture
-
-- The xstate machine (`src/flow-machine.ts`) picks the step. Its state names,
-  the `FlowStepName` union, are the wire step names; there is no mapping.
-- Fixtures (`src/fixtures/login.ts`) return orval's `CreateFlow201`, which is
-  structurally the get and submit responses too, so one set serves all three
-  handlers (`src/handlers.ts`). Never declare shadow step, field or branding
-  types.
+- `src/sign-in.ts` keeps what each sign-in has proven and derives the next
+  actions from it. It has no steps or screens: those are the login's own
+  (`packages/components/src/orchestrator/sign-in-driver.ts`).
+- The project behind it is `applySignInSettings({ password, passkey, providers,
+  secondFactor, signUpOpen, fields, captcha })`. What a call leaves out is as in
+  a new project (`packages/config/defaults`), so set only what a test is about.
+- An answer lists only what the call's `can` names, and a page that can show
+  nothing of it gets `sign_in.action_not_supported`, so a page that forgot an
+  action fails here too.
+- Never invent an answer for a test or a design: the API changes first.
+  Answers are orval types; never declare shadow types.
+- It speaks to a browser: it hands out `handoff_token`, and a body field only a
+  server may send is refused with `req.invalid`.
+- Not mirrored: the attempt's cookie and `Origin` rules, `continue_session` and
+  `max_age`, `prompt=none` and remembered consent, the 15 minutes an attempt
+  lives, more than one user schema, and password policies beyond the length.
 - Only `setupMock(worker)` and the test-only `./vitest-browser` harness may
   use `msw/browser`: the same handlers must run in node.
 
-## Adding a flow step
+## People and error paths
 
-1. Add a state named as on the wire to `src/flow-machine.ts`, wire it into its
-   `SUBMIT` transition, and add the name to `FlowStepName`.
-2. Add a fixture builder returning `CreateFlow201` to `src/fixtures/login.ts`
-   (or a sibling for other flows), wrapped with `wrap(...)`.
-3. Add its `case` to `currentResponse()` in `src/handlers.ts`.
-4. Walk the new branch through the typed orval client in `src/index.spec.ts`.
-
-## Fixtures for error paths
-
-Emails that trigger error paths (`REGISTRATION_ERRORS`, `LOGIN_ERRORS`,
-`PASSKEY_UPSELL_ERRORS`) are in `src/lib/authn/authn-store.ts`; any other email
-takes the happy path, unless `setupMockHandlers({ accounts })` opts into the
-default flow's switch between sign-in and sign-up (its JSDoc has the rules).
+- Everybody who signs in has an account and any password is right, except for
+  the fixtures in `src/lib/authn/authn-store.ts`: `wrong@example.com` (always
+  refused), `server@example.com` (a 500) and `exists@example.com` (taken, so
+  its sign-up is refused). `setupMockHandlers({ accounts })` lists the accounts
+  there are instead.
+- `refuseNextSignInCall(status, body)` answers the next of the three calls with
+  any other error once, `delayNextSignInCallUntil(released)` holds it. Use them
+  for every such case, not a new fixture address.
+- `registerCredential(email, id)` gives somebody a passkey. The fake checks its
+  id, never its signature.
+- The sign-up's captcha is a real proof of work whose first counter solves it.
+  `signupProof(attemptId)` in `src/fixtures/signup-pow.ts` is its answer.
 
 ## The provider's return
 
-- The `sso` submit answers `sso-redirect` and records the submission's
-  `return_target`. As on the engine (`internal/api/flow.go`), the target must
-  pass `parseRedirectTarget` (`src/redirect-target.ts`, a port of
-  `httputil.ParseRedirectTarget`) and be on the request origin, or the submit
-  is refused with `req.invalid`, so a client the server would refuse fails
-  against the mock too.
+- A `redirect` needs a `return_to` that passes `parseRedirectTarget`
+  (`src/redirect-target.ts`, a port of `httputil.ParseRedirectTarget`) and is
+  on the request origin, or the call is refused with `req.invalid`, so a client
+  the server would refuse fails against the mock too.
 - The refused and accepted targets are one list,
   `internal/httputil/testdata/redirect_targets.json`, read by the Go tests and
   `src/redirect-target.spec.ts`. A new way around the check goes there and
   into both implementations.
-- The return is `GET /__nextgen/idp/callback` (or `/idp/callback`), not a
-  submit, as on the engine (`internal/api/idp_callback.go`): its query
-  (`code`, `email`, `error`) decides the next step, and it answers with a
-  `303` to the recorded target. `returnFromProvider(...)` drives the same
-  transition in process.
+- The return is `GET /__nextgen/idp/callback` (or `/idp/callback`), as on the
+  server (`internal/api/idp_callback.go`): its query (`state`, `code`, `email`,
+  `error`) is what the provider said, and it answers with a `303` to the
+  `return_to`. The next `verifySignIn` settles it. `returnFromProvider(...)`
+  leaves a sign-in at that point in process and returns its `attempt_id`. With
+  `remembered` the provider signed the person in from an older session, which
+  does not count for a new passkey: the answer sends them there again.
+- `applyTerminalResume()` makes every resumed sign-in one that is done, for the
+  hosts that render the login before the page listens.
 
 ## Authorization requests
 
-- Open a request with the handle's `openAuthRequest(...)`, then start the flow with its `id` as
+- Open a request with the handle's `openAuthRequest(...)`, then sign in with its `id` as
   `auth_request_id`: the mock serves no authorization endpoint, so nothing else opens one.
-- The `consent` step is in no flow definition: its fixture follows `consentStep` in
-  `internal/flowengine/auth_request.go`, which is its authority.
 - The request's binding cookie is not checked: a handle nobody opened is the one refusal
-  (`flow.auth_request_invalid`).
+  (`sign_in.auth_request_invalid`).
 
 ## Sessions
 
 - `applySession(...)` is how a test reaches the signed-in state: `GET /projects/{project_id}/sessions/me` then answers
-  with that session, so a session read reports an authenticated user without driving a flow.
+  with that session, so a session read reports an authenticated user without a sign-in.
   `clearSession()` and `reset()` put it back to signed out.
 - `refuseNextSessionRead(status, body)` makes the next `GET /projects/{project_id}/sessions/me` answer that status and
   body once, then the normal answer resumes; use it for every refusal case, not a per-status helper.
@@ -132,8 +118,8 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
 
 ## Branding
 
-- `applyBranding(...)` overlays every response; clear it between tests with
-  `clearBranding()`. Its type stays open (`CreateFlow201Branding &
+- `applyBranding(...)` goes out with every answer that carries the branding; clear it between tests with
+  `clearBranding()`. Its type stays open (`CreateSignIn200Branding &
   Record<string, unknown>`) so this package never depends on the components'
   types.
 - `createMockApp({ issuer })` (`src/server.ts`, the `./server` export) applies
@@ -145,8 +131,8 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
 - `pnpm test` runs both Vitest projects: `unit` (node, `*.spec.ts`) and
   `browser` (Chromium, `*.browser.spec.ts`; needs
   `pnpm exec playwright install`). `pnpm test:unit` is the fast lane.
-- `src/index.spec.ts` is the handlers' contract: for a step-routing
-  regression, add its case there first.
+- `src/sign-in.spec.ts` is the contract of the three calls: for a wrong answer,
+  add its case there first.
 - `src/spec-conformance.spec.ts` checks each answer it gets against the OpenAPI
   spec, and fails a server route with no success answer. Only answers through
   that file's `fetch` count: test a new handler and its refusals there.

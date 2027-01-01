@@ -25,7 +25,7 @@ type Engine = NonNullable<CheckHost["engine"]>;
 const SERVER = "http://127.0.0.1:8099";
 
 /** A file every configuration here holds, from the folder being checked. */
-const FLOW = ".zitadel/flows/default-login.json";
+const POLICY = ".zitadel/policies/authentication.json";
 
 /** What `--baseline` is told when its value is refused. */
 const BASELINE_HINT =
@@ -62,7 +62,7 @@ const LOCKED_OUT: CheckResult = {
   trail: ["identifier", "password", "stuck"],
   reason: "stuck at passkey: nothing offers to register one",
   explanation: "The password step requires a passkey, but no enrollment action is available.",
-  suggestedFix: "Enable passkey registration in .zitadel/flows/default-login.json.",
+  suggestedFix: "Enable passkeys in .zitadel/schemas/default-human-user.json.",
   notes: [],
   warnings: [],
 };
@@ -167,7 +167,7 @@ function aReportOf(...results: CheckResult[]): CheckReport {
       .map((check) => {
         return check.id;
       }),
-    login: "flow",
+    login: "calls",
     durationMs: 1200,
   };
 }
@@ -209,7 +209,7 @@ function anEngineReporting(...results: CheckResult[]): {
  * @returns The folder.
  */
 async function aConfigurationIn(dir: string): Promise<string> {
-  await write(dir, { [FLOW]: "{}\n" });
+  await write(dir, { [POLICY]: "{}\n" });
   return dir;
 }
 
@@ -347,7 +347,7 @@ describe("check", () => {
   describe("with a file of the configuration the checks cannot read", () => {
     it("refuses, naming the file and what is wrong with it", async ({ dir }) => {
       const engine: Engine = async () => {
-        throw new ConfigurationError(FLOW, "not valid JSON (Unexpected end of JSON input)");
+        throw new ConfigurationError(POLICY, "not valid JSON (Unexpected end of JSON input)");
       };
       await aConfigurationIn(dir);
 
@@ -361,7 +361,7 @@ describe("check", () => {
 
       expect(result).toFailWith("E_VALIDATION");
       expect(result).toExplainExactly(
-        `The checks cannot read ${FLOW}: not valid JSON (Unexpected end of JSON input)`,
+        `The checks cannot read ${POLICY}: not valid JSON (Unexpected end of JSON input)`,
       );
       expect(result).toHintAt("Fix the file and run the checks again.");
     });
@@ -461,7 +461,7 @@ describe("check", () => {
         data: {
           title: "2 login checks passed",
           verdict: "passed",
-          login: "flow",
+          login: "calls",
           counts: { passed: 2, failed: 0, unverified: 0, accepted: 0 },
           checks: [
             {
@@ -563,7 +563,7 @@ describe("check", () => {
 
     it("suggests the deploy too in a project, aimed at the project alone", async ({ dir }) => {
       const { engine } = anEngineReporting(SIGNED_UP);
-      await makeProject(dir, { flows: { "default-login": {} } });
+      await makeProject(dir, { schemas: { "default-human-user": {} } });
 
       const result = await runCommandForTest(aCheckRunBy(engine), "check", [
         "--cwd",
@@ -681,7 +681,7 @@ describe("check", () => {
       expect(parseJson(result.stdout)).toMatchObject({
         details: {
           verdict: "failed",
-          login: "flow",
+          login: "calls",
           counts: { passed: 1, failed: 1, unverified: 0, accepted: 0 },
           checks: [
             { id: "signup:password", status: "passed" },
@@ -692,7 +692,7 @@ describe("check", () => {
               status: "failed",
               explanation:
                 "The password step requires a passkey, but no enrollment action is available.",
-              suggested_fix: "Enable passkey registration in .zitadel/flows/default-login.json.",
+              suggested_fix: "Enable passkeys in .zitadel/schemas/default-human-user.json.",
               reason: "stuck at passkey: nothing offers to register one",
               trail: ["identifier", "password", "stuck"],
               notes: [],
@@ -1061,7 +1061,7 @@ describe("check", () => {
     describe("with a file of the configuration the checks cannot read", () => {
       it("refuses, naming the file and what is wrong with it", async ({ dir }) => {
         const { engine } = anEngineReporting(SIGNED_UP);
-        await write(dir, { [FLOW]: "{" });
+        await write(dir, { [POLICY]: "{" });
 
         const result = await runCommandForTest(aCheckRunBy(engine), "check", [
           "--cwd",
@@ -1071,7 +1071,7 @@ describe("check", () => {
         ]);
 
         expect(result).toFailWith("E_VALIDATION");
-        expect(result).toExplain(`The checks cannot read ${FLOW}: not valid JSON`);
+        expect(result).toExplain(`The checks cannot read ${POLICY}: not valid JSON`);
         expect(result).toHintAt("Fix the file and run the checks again.");
       });
     });
@@ -1120,7 +1120,7 @@ describe("check", () => {
         "",
         "  The password step requires a passkey, but no enrollment action is available.",
         "",
-        "  Suggested fix: Enable passkey registration in .zitadel/flows/default-login.json.",
+        "  Suggested fix: Enable passkeys in .zitadel/schemas/default-human-user.json.",
         "  If the change means this, pass --accept existing:password",
       ]);
     });
@@ -1179,7 +1179,7 @@ describe("check", () => {
           "",
           "  The password step requires a passkey, but no enrollment action is available.",
           "",
-          "  Suggested fix: Enable passkey registration in .zitadel/flows/default-login.json.",
+          "  Suggested fix: Enable passkeys in .zitadel/schemas/default-human-user.json.",
         ]);
       },
     );
@@ -1224,7 +1224,7 @@ describe("check", () => {
           "",
           "  The password step requires a passkey, but no enrollment action is available.",
           "",
-          "  Suggested fix: Enable passkey registration in .zitadel/flows/default-login.json.",
+          "  Suggested fix: Enable passkeys in .zitadel/schemas/default-human-user.json.",
           "  If the change means this, pass --accept existing:password",
           "",
           "✗ A returning user who holds a password can still sign in",
@@ -1313,7 +1313,7 @@ describe("check", () => {
           "",
           "  The password step requires a passkey, but no enrollment action is available.",
           "",
-          "  Suggested fix: Enable passkey registration in .zitadel/flows/default-login.json.",
+          "  Suggested fix: Enable passkeys in .zitadel/schemas/default-human-user.json.",
           "  If the change means this, pass --accept profile:password",
         ]);
       });
@@ -1342,8 +1342,8 @@ describe("check", () => {
 
       const drawn = aCommand().draw(run);
 
-      expect(drawn.where).toBe(
-        "The checks ran on a local server started for them and stopped again. Your project was not touched.",
+      expect(drawn.where).toMatch(
+        /^The checks ran on a local server started for them and stopped again\. Your project was not touched\. /,
       );
     });
 
@@ -1358,9 +1358,9 @@ describe("check", () => {
     it("says of the sign-in calls that no page was seen, and how to have those checked", () => {
       const run = aRunOf(SIGNED_UP);
 
-      const drawn = aCommand().draw({ ...run, report: { ...run.report, login: "calls" } });
+      const drawn = aCommand().draw(run);
 
-      expect(drawn.where).toContain(" They made the sign-in calls your app's server makes");
+      expect(drawn.where).toContain(" They made the sign-in calls your app makes");
       expect(drawn.where).toMatch(/Name the app under "app" in \.zitadel\/checks\.json/);
     });
 
@@ -1369,8 +1369,8 @@ describe("check", () => {
 
       const drawn = aCommand().draw(run);
 
-      expect(drawn.where).toBe(
-        `The checks ran on ${SERVER}, in a project of their own that stays there. Your project was not touched.`,
+      expect(drawn.where).toContain(
+        `The checks ran on ${SERVER}, in a project of their own that stays there. Your project was not touched. `,
       );
     });
   });

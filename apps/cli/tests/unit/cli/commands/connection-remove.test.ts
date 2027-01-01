@@ -1,18 +1,12 @@
 import { describe, expect } from "vitest";
 
 import {
-  aFlowOffering,
   aProject,
   aSchema,
   commandJson,
   commandText,
   DEFAULT_SCHEMA,
-  DONE_STEP,
-  IDENTIFIER_STEP,
-  LOGIN_FLOW_FILE,
-  PASSWORD_STEP,
   SCHEMA_FILE,
-  SUBMIT_ACTION,
   writeProject,
 } from "@tests/helpers/sign-in-methods";
 import { authMethods, type ConfigDocuments } from "@tests/helpers/config";
@@ -42,20 +36,6 @@ const GOOGLE_ONLY = { password: { enabled: false }, sso: { enabled: true, provid
  * Where a schema records its SSO providers.
  */
 const SSO_ENTRY = ["x-auth-methods", "sso"];
-
-/**
- * Where a login flow's entry step lists the providers it offers.
- */
-const ENTRY_PROVIDERS = ["steps", 0, "sso_providers"];
-
-/**
- * Where the default schema and its login flow offer Google, and what each holds
- * there until a run changes it.
- */
-const GOOGLE_OFFERED_IN = [
-  { file: SCHEMA_FILE, property: SSO_ENTRY, unchanged: PASSWORD_AND_GOOGLE.sso },
-  { file: LOGIN_FLOW_FILE, property: ENTRY_PROVIDERS, unchanged: ["google"] },
-];
 
 /**
  * Where the second schema of a Project lives.
@@ -115,13 +95,6 @@ const CONNECTION_KEPT =
   "you delete the file; the server keeps it either way, as deleting a connection is not supported yet.";
 
 /**
- * The notice that the steps `connection add` added stay in the login flow.
- */
-const STEPS_KEPT =
-  "The steps register-sso and sso-conflict stay in .zitadel/flows/default-human-user-login.json " +
-  "for the next provider you add.";
-
-/**
  * The warning for a schema left with no way to sign in.
  */
 const LEFT_WITHOUT_SIGN_IN =
@@ -139,82 +112,23 @@ const WOULD_BE_LEFT_WITHOUT_SIGN_IN =
 const UNKNOWN_PROVIDER = "default-human-user has no provider named gogle";
 
 /**
- * The refusal of a change a login flow cannot be checked against.
- */
-const UNCHECKABLE_FLOW = "cannot be checked against the changed schema";
-
-/**
- * A login flow whose login purpose names a step that does not exist, so it
- * cannot be checked.
- */
-const BROKEN_FLOW = { ...aFlowOffering(["google"]), purposes: { login: "missing" } };
-
-/**
- * The flow `connection add` leaves: providers on the entry step, and the steps it
- * adds for a user it does not know and a user who already exists.
- *
- * @param providers - The providers the flow offers.
- * @returns The flow document.
- */
-function anEnabledFlow(providers: readonly string[]) {
-  return {
-    ...aFlowOffering(providers),
-    steps: [
-      {
-        ...IDENTIFIER_STEP,
-        sso_providers: providers,
-        transitions: {
-          ...IDENTIFIER_STEP.transitions,
-          sso_authenticated: { target: "done" },
-          sso_user_not_found: { target: "register-sso" },
-          user_already_exists: { target: "sso-conflict" },
-        },
-      },
-      PASSWORD_STEP,
-      {
-        name: "register-sso",
-        fields: ["email"],
-        actions: [SUBMIT_ACTION],
-        on_success: "create_user_with_sso",
-        transitions: { submit: { target: "done" } },
-      },
-      {
-        name: "sso-conflict",
-        fields: ["x-auth-methods#password"],
-        actions: [SUBMIT_ACTION],
-        sso_providers: providers,
-        transitions: {
-          submit: { target: "done" },
-          sso_authenticated: { target: "done" },
-          sso_user_not_found: { target: "register-sso" },
-        },
-      },
-      DONE_STEP,
-    ],
-  };
-}
-
-/**
  * A Project as `connection add` leaves it for these providers, with the Google
  * connection beside it.
  *
- * @param providers - The providers the schema and its flow offer.
+ * @param providers - The providers the schema offers.
  * @returns The documents.
  */
 function anEnabledProject(providers: readonly string[]): ConfigDocuments {
   return {
-    ...aProject(
-      { password: { enabled: true }, sso: { enabled: true, providers } },
-      anEnabledFlow(providers),
-    ),
+    ...aProject({ password: { enabled: true }, sso: { enabled: true, providers } }),
     connections: { "google.json": GOOGLE_CONNECTION },
   };
 }
 
 /**
- * A Project that offers Google from its schema and its flow.
+ * A Project that offers Google from its schema.
  */
-const GOOGLE_OFFERED = aProject(PASSWORD_AND_GOOGLE, aFlowOffering(["google"]));
+const GOOGLE_OFFERED = aProject(PASSWORD_AND_GOOGLE);
 
 /**
  * A Project that offers Google, beside a GitHub connection the schema does not
@@ -233,14 +147,6 @@ describe("connection remove", () => {
       await runCliForTest(commandJson(dir, "connection", "remove", "google"));
 
       expect(await readJson(dir, SCHEMA_FILE)).toHaveProperty(SSO_ENTRY, { enabled: false });
-    });
-
-    it("removes the provider from the flow", async ({ dir }) => {
-      await writeProject(dir, GOOGLE_OFFERED);
-
-      await runCliForTest(commandJson(dir, "connection", "remove", "google"));
-
-      expect(await readJson(dir, LOGIN_FLOW_FILE)).not.toHaveProperty(ENTRY_PROVIDERS);
     });
 
     it("carries the headline it draws as data.title", async ({ dir }) => {
@@ -262,7 +168,7 @@ describe("connection remove", () => {
         data: {
           method: "sso",
           provider: "google",
-          changed: [SCHEMA_FILE, LOGIN_FLOW_FILE],
+          changed: [SCHEMA_FILE],
           usable: ["password"],
         },
       });
@@ -282,46 +188,24 @@ describe("connection remove", () => {
         },
       });
     });
-
-    it("warns when the schema is left with methods no flow offers", async ({ dir }) => {
-      const googleAlone = {
-        ...aFlowOffering(["google"]),
-        steps: [
-          {
-            name: "identifier",
-            sso_providers: ["google"],
-            transitions: { sso_authenticated: { target: "done" } },
-          },
-          DONE_STEP,
-        ],
-      };
-      await writeProject(dir, aProject(PASSWORD_AND_GOOGLE, googleAlone));
-
-      const result = await runCliForTest(commandJson(dir, "connection", "remove", "google"));
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        warnings: [
-          "No login flow for default-human-user offers a method it enables, so nobody can sign in until one does.",
-        ],
-      });
-    });
   });
 
   describe("with other providers", () => {
-    const twoProviders = aProject(
-      { password: { enabled: true }, sso: { enabled: true, providers: ["google", "github"] } },
-      aFlowOffering(["google", "github"]),
-    );
-
-    it.for([
-      { file: SCHEMA_FILE, property: SSO_ENTRY, kept: { enabled: true, providers: ["github"] } },
-      { file: LOGIN_FLOW_FILE, property: ENTRY_PROVIDERS, kept: ["github"] },
-    ])("keeps the other providers in $file", async ({ file, property, kept }, { dir }) => {
-      await writeProject(dir, twoProviders);
+    it("keeps the other providers in the schema", async ({ dir }) => {
+      await writeProject(
+        dir,
+        aProject({
+          password: { enabled: true },
+          sso: { enabled: true, providers: ["google", "github"] },
+        }),
+      );
 
       await runCliForTest(commandJson(dir, "connection", "remove", "google"));
 
-      expect(await readJson(dir, file)).toHaveProperty(property, kept);
+      expect(await readJson(dir, SCHEMA_FILE)).toHaveProperty(SSO_ENTRY, {
+        enabled: true,
+        providers: ["github"],
+      });
     });
   });
 
@@ -362,16 +246,13 @@ describe("connection remove", () => {
       });
     });
 
-    it.for(GOOGLE_OFFERED_IN)(
-      "leaves $file as it was",
-      async ({ file, property, unchanged }, { dir }) => {
-        await writeProject(dir, GOOGLE_OFFERED);
+    it("leaves the schema as it was", async ({ dir }) => {
+      await writeProject(dir, GOOGLE_OFFERED);
 
-        await runCliForTest(commandJson(dir, "connection", "remove", "google", "--dry-run"));
+      await runCliForTest(commandJson(dir, "connection", "remove", "google", "--dry-run"));
 
-        expect(await readJson(dir, file)).toHaveProperty(property, unchanged);
-      },
-    );
+      expect(await readJson(dir, SCHEMA_FILE)).toHaveProperty(SSO_ENTRY, PASSWORD_AND_GOOGLE.sso);
+    });
 
     it("lists the files it would change", async ({ dir }) => {
       await writeProject(dir, GOOGLE_OFFERED);
@@ -381,36 +262,8 @@ describe("connection remove", () => {
       );
 
       expect(parseJson(result.stdout)).toMatchObject({
-        data: { changed: [SCHEMA_FILE, LOGIN_FLOW_FILE] },
+        data: { changed: [SCHEMA_FILE] },
       });
-    });
-  });
-
-  describe("when the schema no longer lists the provider", () => {
-    const flowOnly = aProject(authMethods("password"), aFlowOffering(["google"]));
-
-    it("reports only the flow as changed", async ({ dir }) => {
-      await writeProject(dir, flowOnly);
-
-      const result = await runCliForTest(commandJson(dir, "connection", "remove", "google"));
-
-      expect(parseJson(result.stdout)).toMatchObject({ data: { changed: [LOGIN_FLOW_FILE] } });
-    });
-
-    it("removes the provider from the flow", async ({ dir }) => {
-      await writeProject(dir, flowOnly);
-
-      await runCliForTest(commandJson(dir, "connection", "remove", "google"));
-
-      expect(await readJson(dir, LOGIN_FLOW_FILE)).not.toHaveProperty(ENTRY_PROVIDERS);
-    });
-
-    it("says it changed only the login flows", async ({ dir }) => {
-      await writeProject(dir, flowOnly);
-
-      const result = await runCliForTest(commandText(dir, "connection", "remove", "google"));
-
-      expect(result.stdout).toContain("Removed google from the login flows of default-human-user");
     });
   });
 
@@ -419,10 +272,6 @@ describe("connection remove", () => {
       schemas: {
         "default-human-user.json": aSchema(PASSWORD_AND_GOOGLE),
         "staff.json": aSchema(PASSWORD_AND_GOOGLE, "staff"),
-      },
-      flows: {
-        "default-human-user-login.json": aFlowOffering(["google"]),
-        "staff-login.json": aFlowOffering(["google"], "staff"),
       },
     };
 
@@ -436,18 +285,13 @@ describe("connection remove", () => {
       });
     });
 
-    it.for(GOOGLE_OFFERED_IN)(
-      "leaves the other schema's $file alone",
-      async ({ file, property, unchanged }, { dir }) => {
-        await writeProject(dir, twoSchemas);
+    it("leaves the other schema alone", async ({ dir }) => {
+      await writeProject(dir, twoSchemas);
 
-        await runCliForTest(
-          commandJson(dir, "connection", "remove", "google", "--schema", "staff"),
-        );
+      await runCliForTest(commandJson(dir, "connection", "remove", "google", "--schema", "staff"));
 
-        expect(await readJson(dir, file)).toHaveProperty(property, unchanged);
-      },
-    );
+      expect(await readJson(dir, SCHEMA_FILE)).toHaveProperty(SSO_ENTRY, PASSWORD_AND_GOOGLE.sso);
+    });
   });
 
   describe("with a provider that has a connection the schema does not offer", () => {
@@ -494,18 +338,15 @@ describe("connection remove", () => {
     });
   });
 
-  describe("when connection add left a connection and steps behind", () => {
-    it("names the connection file, its variables and the steps it kept", async ({ dir }) => {
+  describe("when connection add left a connection behind", () => {
+    it("names the connection file and its variables", async ({ dir }) => {
       await writeProject(dir, anEnabledProject(["google"]));
 
       const result = await runCliForTest(commandJson(dir, "connection", "remove", "google"));
 
       expect(parseJson(result.stdout)).toMatchObject({
         data: {
-          notices: [
-            { severity: "info", message: CONNECTION_KEPT },
-            { severity: "info", message: STEPS_KEPT },
-          ],
+          notices: [{ severity: "info", message: CONNECTION_KEPT }],
         },
       });
     });
@@ -555,23 +396,12 @@ describe("connection remove", () => {
     it.for([
       ".zitadel/connections/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay",
       "deleting a connection is not supported yet",
-      "The steps register-sso and sso-conflict stay in .zitadel/flows/default-human-user-login.json",
     ])("says in its text output: %s", async (said, { dir }) => {
       await writeProject(dir, anEnabledProject(["google"]));
 
       const result = await runCliForTest(commandText(dir, "connection", "remove", "google"));
 
       expect(result.stdout + result.stderr).toContain(said);
-    });
-
-    it("does not name the steps while another provider still uses them", async ({ dir }) => {
-      await writeProject(dir, anEnabledProject(["google", "github"]));
-
-      const result = await runCliForTest(commandJson(dir, "connection", "remove", "google"));
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        data: { notices: [{ message: CONNECTION_KEPT }] },
-      });
     });
 
     describe("when another schema offers the provider", () => {
@@ -608,30 +438,6 @@ describe("connection remove", () => {
         );
 
         expect(parseJson(result.stdout)).not.toHaveProperty(["data", "next_actions"]);
-      });
-    });
-
-    it("keeps the connection while another schema's flow still offers it", async ({ dir }) => {
-      const enabled = anEnabledProject(["google"]);
-      await writeProject(dir, {
-        ...enabled,
-        schemas: { ...enabled.schemas, "staff.json": aSchema(authMethods("password"), "staff") },
-        flows: { ...enabled.flows, "staff-login.json": aFlowOffering(["google"], "staff") },
-      });
-
-      const result = await runCliForTest(
-        commandJson(dir, "connection", "remove", "google", "--schema", DEFAULT_SCHEMA),
-      );
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        data: {
-          notices: expect.arrayContaining([
-            expect.objectContaining({
-              message:
-                ".zitadel/connections/google.json stays: google is still offered by .zitadel/flows/staff-login.json.",
-            }),
-          ]),
-        },
       });
     });
 
@@ -728,26 +534,6 @@ describe("connection remove", () => {
       });
     });
 
-    it("does not name the steps of a flow it did not change", async ({ dir }) => {
-      const enabled = anEnabledProject(["google"]);
-      await writeProject(dir, {
-        ...enabled,
-        flows: {
-          ...enabled.flows,
-          "default-human-user-signup.json": {
-            ...anEnabledFlow([]),
-            name: "default-human-user-signup",
-          },
-        },
-      });
-
-      const result = await runCliForTest(commandJson(dir, "connection", "remove", "google"));
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        data: { notices: [{ message: CONNECTION_KEPT }, { message: STEPS_KEPT }] },
-      });
-    });
-
     it("reports nothing kept when it changed nothing", async ({ dir }) => {
       const enabled = anEnabledProject(["google"]);
       await writeProject(dir, {
@@ -814,10 +600,7 @@ describe("connection remove", () => {
     it("asks for a provider and names the ones offered", async ({ dir }) => {
       await writeProject(
         dir,
-        aProject(
-          { password: { enabled: true }, sso: { enabled: true, providers: ["github"] } },
-          aFlowOffering(["github"]),
-        ),
+        aProject({ password: { enabled: true }, sso: { enabled: true, providers: ["github"] } }),
       );
 
       const result = await runCliForTest(commandJson(dir, "connection", "remove"));
@@ -830,7 +613,7 @@ describe("connection remove", () => {
     });
 
     it("says when the schema offers no provider at all", async ({ dir }) => {
-      await writeProject(dir, aProject(authMethods("password"), aFlowOffering([])));
+      await writeProject(dir, aProject(authMethods("password")));
 
       const result = await runCliForTest(commandJson(dir, "connection", "remove"));
 
@@ -840,7 +623,7 @@ describe("connection remove", () => {
     });
 
     describe("when it would remove the last way to sign in", () => {
-      const googleOnly = aProject(GOOGLE_ONLY, aFlowOffering(["google"]));
+      const googleOnly = aProject(GOOGLE_ONLY);
 
       it("refuses", async ({ dir }) => {
         await writeProject(dir, googleOnly);
@@ -973,50 +756,6 @@ describe("connection remove", () => {
       });
     });
 
-    describe("when a flow has errors that prevent checking it", () => {
-      const broken = aProject(PASSWORD_AND_GOOGLE, BROKEN_FLOW);
-
-      it("refuses", async ({ dir }) => {
-        await writeProject(dir, broken);
-
-        const result = await runCliForTest(commandJson(dir, "connection", "remove", "google"));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          message: expect.stringContaining(UNCHECKABLE_FLOW),
-        });
-      });
-
-      it("suggests a dry run of deploy, which reports those flow errors", async ({ dir }) => {
-        await writeProject(dir, broken);
-
-        const result = await runCliForTest(commandJson(dir, "connection", "remove", "google"));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          next_commands: expect.arrayContaining([expect.stringContaining("deploy --dry-run")]),
-        });
-      });
-
-      it("writes nothing", async ({ dir }) => {
-        await writeProject(dir, broken);
-
-        await runCliForTest(commandJson(dir, "connection", "remove", "google"));
-
-        expect(await readJson(dir, SCHEMA_FILE)).toHaveProperty(SSO_ENTRY, PASSWORD_AND_GOOGLE.sso);
-      });
-
-      it("does not let --force past it", async ({ dir }) => {
-        await writeProject(dir, broken);
-
-        const result = await runCliForTest(
-          commandJson(dir, "connection", "remove", "google", "--force"),
-        );
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          message: expect.stringContaining(UNCHECKABLE_FLOW),
-        });
-      });
-    });
-
     it("refuses a schema that points at an external url", async ({ dir }) => {
       await writeProject(dir, {
         schemas: {
@@ -1025,7 +764,6 @@ describe("connection remove", () => {
             url: "https://schemas.test.invalid/customers.json",
           },
         },
-        flows: { "default-human-user-login.json": aFlowOffering(["google"]) },
       });
 
       const result = await runCliForTest(commandJson(dir, "connection", "remove", "google"));
@@ -1038,7 +776,7 @@ describe("connection remove", () => {
     it("refuses a project holding a file its contract refuses, naming the file", async ({
       dir,
     }) => {
-      await writeProject(dir, aProject([], aFlowOffering(["google"])));
+      await writeProject(dir, aProject([]));
 
       const result = await runCliForTest(commandJson(dir, "connection", "remove", "google"));
 

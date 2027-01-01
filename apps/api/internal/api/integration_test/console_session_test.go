@@ -54,19 +54,6 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		require.IsType(t, &api.Schema{}, got, helpers.MustMarshal(t, got))
 	})
 
-	t.Run("flow definitions", func(t *testing.T) {
-		t.Parallel()
-		resp, err := session.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: projectID})
-		require.NoError(t, err)
-		listed, ok := resp.(*api.FlowDefinitionListResponse)
-		require.True(t, ok, helpers.MustMarshal(t, resp))
-		require.NotEmpty(t, listed.FlowDefinitions, "the platform project is seeded with defaults")
-
-		got, err := session.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: api.ProjectID(projectID), FlowDefinitionID: listed.FlowDefinitions[0].ID})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, got, helpers.MustMarshal(t, got))
-	})
-
 	t.Run("branding", func(t *testing.T) {
 		t.Parallel()
 		// Branding is not seeded, and creating it stays secret-only.
@@ -381,14 +368,6 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		assert.True(t, denied.IsSchNotFound(), helpers.MustMarshal(t, resp))
 	})
 
-	t.Run("cannot list another project's flow definitions", func(t *testing.T) {
-		resp, err := session.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: otherID})
-		require.NoError(t, err)
-		require.IsType(t, &api.ListFlowDefinitionsNotFound{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.ListFlowDefinitionsNotFound)
-		assert.True(t, denied.IsFlowdefNotFound(), helpers.MustMarshal(t, resp))
-	})
-
 	t.Run("cannot list another project's branding", func(t *testing.T) {
 		resp, err := session.ListBranding(t.Context(), api.ListBrandingParams{ProjectID: otherID})
 		require.NoError(t, err)
@@ -575,20 +554,6 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		require.IsType(t, &api.GetSchemaNotFound{}, resp, helpers.MustMarshal(t, resp))
 		denied := resp.(*api.GetSchemaNotFound)
 		assert.True(t, denied.IsSchNotFound(), helpers.MustMarshal(t, resp))
-	})
-
-	t.Run("cannot read another project's flow definition", func(t *testing.T) {
-		listed, err := otherSecret.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: otherID})
-		require.NoError(t, err)
-		flows, ok := listed.(*api.FlowDefinitionListResponse)
-		require.True(t, ok, helpers.MustMarshal(t, listed))
-		require.NotEmpty(t, flows.FlowDefinitions)
-
-		resp, err := session.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: otherID, FlowDefinitionID: flows.FlowDefinitions[0].ID})
-		require.NoError(t, err)
-		require.IsType(t, &api.GetFlowDefinitionNotFound{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.GetFlowDefinitionNotFound)
-		assert.True(t, denied.IsFlowdefNotFound(), helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("cannot read another project's branding", func(t *testing.T) {
@@ -786,19 +751,6 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		got, ok := resp.(*api.Schema)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		require.Equal(t, schemas.Schemas[0].ID, got.ID)
-	})
-
-	t.Run("flow definition", func(t *testing.T) {
-		t.Parallel()
-		listed, err := session.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: customerProjectID})
-		require.NoError(t, err)
-		flows, ok := listed.(*api.FlowDefinitionListResponse)
-		require.True(t, ok, helpers.MustMarshal(t, listed))
-		require.NotEmpty(t, flows.FlowDefinitions)
-
-		resp, err := session.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: api.ProjectID(customerProjectID), FlowDefinitionID: flows.FlowDefinitions[0].ID})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("branding", func(t *testing.T) {
@@ -1502,20 +1454,14 @@ func TestPersonalTeamOwnerRenamesTheirTeam(t *testing.T) {
 	}
 }
 
-// seedRelease builds a release pinning the project's seeded flow definition
-// and the user schema it names (a release must resolve its own references),
-// through the project secret: that is the only principal the build accepts.
+// seedRelease builds a release pinning the project's user schemas, through the
+// project secret: that is the only principal the build accepts.
 func seedRelease(t *testing.T, secret *helpers.ApiClient, projectID string) api.Release {
 	t.Helper()
-	flows, err := secret.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(projectID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionListResponse{}, flows, helpers.MustMarshal(t, flows))
-	definitions := flows.(*api.FlowDefinitionListResponse).FlowDefinitions
-	require.NotEmpty(t, definitions)
 	schemas, err := secret.ListSchemas(t.Context(), api.ListSchemasParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListSchemasResponse{}, schemas, helpers.MustMarshal(t, schemas))
-	pointers := []api.CreateReleasePointer{{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: definitions[0].ID}}
+	var pointers []api.CreateReleasePointer
 	for _, schema := range schemas.(*api.ListSchemasResponse).Schemas {
 		pointers = append(pointers, api.CreateReleasePointer{Kind: api.ReleasePointerKindSchema, RevisionID: schema.ID})
 	}

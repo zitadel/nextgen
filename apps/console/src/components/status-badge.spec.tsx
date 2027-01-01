@@ -9,7 +9,7 @@ describe("status tones", () => {
     expect(statusTone("live")).toBe("positive");
     expect(statusTone("suspended")).toBe("caution");
     expect(statusTone("pending_purge")).toBe("critical");
-    for (const off of ["deactivated", "inactive", "draft"]) {
+    for (const off of ["deactivated", "inactive"]) {
       expect(statusTone(off)).toBe("neutral");
     }
   });

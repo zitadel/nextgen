@@ -26,54 +26,18 @@ const (
 	uvPasskeyOnly = `{"passkey": {"enabled": true}}`
 )
 
-func TestPasskeyUserVerification_FlowWithoutPasswordIsRequired(t *testing.T) {
+func TestPasskeyUserVerification_SignInWithoutPasswordIsRequired(t *testing.T) {
 	t.Parallel()
-	testServer := harness.EnsureTestServer(t)
 	project, _ := uvProject(t)
-	show := domain.FlowStepCompleteShow
-	uvDeploy(t, project.ID, uvPasskeyOnly, true, []service.BuildFlowDefinition{{Request: service.FlowDefinitionRequest{
-		ProjectID: project.ID,
-		Name:      "uv-login",
-		// The API sets this for every definition, and Postgres refuses it empty.
-		SchemaVersion: "1.0.0",
-		UserSchema:    uvObjectType,
-		Purposes:      map[string]string{"login": "passkey-step"},
-		Steps: []domain.FlowDefinitionStep{
-			{
-				Name:        "passkey-step",
-				Actions:     []domain.FlowStepAction{{Name: "passkey", Kind: domain.FlowActionKindPasskey, Primary: true}},
-				Transitions: map[string]domain.FlowStepTransition{"passkey": {Target: "done"}},
-			},
-			{Name: "done", Complete: &show},
-		},
-	}}})
+	uvDeploy(t, project.ID, uvPasskeyOnly, true)
 
-	client, err := helpers.NewApiClient(testServer.URL)
-	require.NoError(t, err)
-	harness.SetProjectSecretOnApiClient(t, client, project)
-	created, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		Purpose: api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowResponseHeaders{}, created, helpers.MustMarshal(t, created))
-	flow := created.(*api.FlowResponseHeaders)
-
-	issued, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flow.SetCookie)), &api.FlowSubmitRequest{
-		Action: "passkey",
-	}, api.SubmitFlowStepParams{
-		ProjectID: api.ProjectID(project.ID),
-		FlowID:    flow.Response.ID,
-		Origin:    api.NewOptURI(*passkeyOrigin(t, testServer.URL)),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowResponseHeaders{}, issued, helpers.MustMarshal(t, issued))
-	challenge := issued.(*api.FlowResponseHeaders).Response.Step.Challenge
-	require.True(t, challenge.Set && challenge.Value.Options.Set, "expected challenge options: %s", helpers.MustMarshal(t, issued))
+	page := visitorAt(project.ID, primaryOriginForTests).start(t, map[string]any{})
+	require.Equal(t, []api.SignInActionType{api.SignInActionTypePasskey}, actionTypes(page))
 
 	var options struct {
 		UserVerification string `json:"userVerification"`
 	}
-	require.NoError(t, json.Unmarshal([]byte(helpers.MustMarshal(t, challenge.Value.Options.Value)), &options))
+	require.NoError(t, json.Unmarshal([]byte(helpers.MustMarshal(t, page.Actions[0].Options)), &options))
 	assert.Equal(t, "required", options.UserVerification)
 }
 
@@ -112,7 +76,7 @@ func TestPasskeyUserVerification_SessionAPI(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			project, team := uvProject(t)
-			schemaURL := uvDeploy(t, project.ID, tt.authMethods, tt.mfa, nil)
+			schemaURL := uvDeploy(t, project.ID, tt.authMethods, tt.mfa)
 			const email = "uv@example.com"
 			createAttemptUser(t, project, team, schemaURL, "user_uv01", map[string]string{"email": email})
 
@@ -165,7 +129,7 @@ func uvProject(t *testing.T) (*domain.Project, *domain.Team) {
 // mfa is set, the authentication policy with mfa_enforced and the
 // factor_enrollment policy it needs. It returns the schema revision the
 // release pins.
-func uvDeploy(t *testing.T, projectID, authMethods string, mfa bool, flows []service.BuildFlowDefinition) string {
+func uvDeploy(t *testing.T, projectID, authMethods string, mfa bool) string {
 	t.Helper()
 	bundle := service.BuildReleaseInput{
 		ProjectID: projectID,
@@ -179,7 +143,6 @@ func uvDeploy(t *testing.T, projectID, authMethods string, mfa bool, flows []ser
 			"x-identifier": "email",
 			"properties": {"email": {"type": "string", "format": "email", "x-unique": "project"}}
 		}`, helpers.BuiltinSchemaBaseURL, uvObjectType, authMethods)}},
-		FlowDefinitions: flows,
 	}
 	if mfa {
 		bundle.Policies = []service.BuildPolicy{

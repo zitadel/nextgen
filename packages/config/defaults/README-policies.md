@@ -49,21 +49,21 @@ login creates a user. `zitadel project create` writes it as Zitadel's default:
 ```
 
 Every sign-up with a password or a passkey solves a proof of work in the
-browser before Zitadel creates the user, and each sign-up flow is limited in
-how often it can try. Zitadel applies both with or without this file, so
+browser before Zitadel creates the user, and each sign-up is limited in how
+often it can try. Zitadel applies both with or without this file, so
 deleting it, or deploying `"config": {}`, protects sign-ups the same way. The
 file shows that protection where you keep your other settings. Sign-ups through
 a sign-in provider are not challenged: each needs an account at the provider.
 
 | Setting | What it does | Values |
 | --- | --- | --- |
-| `open` | Whether strangers can create an account. `false` refuses every sign-up, whatever the login page shows, also one through a provider such as Google. A flow keeps showing its sign-up steps, so take them out too. Left out, sign-up is open. | `true` or `false` |
+| `open` | Whether strangers can create an account. `false` refuses every sign-up, whatever the login page shows, also one through a provider such as Google, and the login no longer links to it. Left out, sign-up is open. | `true` or `false` |
 | `challenge` | The challenge a sign-up with a password or a passkey must solve before the user is created. | `zitadel_pow`, the built-in proof of work, or `turnstile`, your own Cloudflare Turnstile widget |
 
-`turnstile` is for an app that draws its own login and signs people up with
-`createSignUp`: put the widget's secret key in the project's secret variable
-`TURNSTILE_SECRET_KEY`. A login flow cannot show the widget, so Zitadel refuses
-a release that has both `turnstile` and a flow that signs people up.
+For `turnstile`, put the widget's secret key in the project's secret variable
+`TURNSTILE_SECRET_KEY`. Your app shows the widget itself: give the login
+component a `solveCaptcha` function that returns the widget's token, or send
+the token with `createSignUp` when your app draws its own login.
 
 Users your backend creates through the API are never challenged: its
 credentials already name the caller.
@@ -119,27 +119,11 @@ With `"mfa_enforced": true`, a release is refused unless all of these hold:
 - Every user schema that enables `password`, `passkey` or `sso` in
   `x-auth-methods` also enables `passkey`. Only a passkey meets `mfa_enforced`
   so far.
-- Every flow definition of a checked schema offers a passkey. Its `login`
-  purpose, if it has one, reaches a step with a `kind: passkey` action. Its
-  `register` purpose, if it has one, reaches a step with a
-  `kind: passkey_register` action. When the flow definition has both purposes,
-  a step that one purpose reaches only by changing to the other does not
-  count. Under `login`, a step reached only through `user_already_exists` does
-  not count either. A flow definition without one of the two purposes is still
-  checked for it when a step routes `user_already_exists` (to sign-in), or
-  `user_not_found` or `sso_user_not_found` (to sign-up). The check then starts
-  at the step that the transition points to. A purpose that reaches only
-  steps with `complete` is not checked.
 
-The error shows the policy, the schema or the flow definition to change. For
-a flow definition it lists the steps that count.
+The error shows the policy or the schema to change.
 
-The default login flow has no passkey action, so it cannot be deployed with
-`"mfa_enforced": true`. To fix it, edit the flow file in `.zitadel/flows/`. Add
-a `passkey` action to a login step and a `passkey_register` action to a
-register step, each with a transition of the same name. The section "Offer a
-password or a passkey" in `.zitadel/flows/README.md` shows how. The
-`passkey-first` preset's flow is a complete example.
+Somebody who has no passkey yet is asked to add one before their next sign-in
+ends, so nobody has to prepare for the setting.
 
 `zitadel policy test` takes `authentication.test.json`. It takes no test file
 for the factor enrollment policy yet.

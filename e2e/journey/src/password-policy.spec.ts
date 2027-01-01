@@ -4,9 +4,9 @@ import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 import {
-  clickFlowAction,
-  fillFlowField,
-  flowField,
+  clickLoginAction,
+  fillLoginField,
+  loginField,
   identity,
   loginWithPassword,
   registerWithPassword,
@@ -260,12 +260,12 @@ async function expectRefused(page: Page, email: string, password: string, refusa
   await registerWithPassword(page, { email, password, profile: registrationProfile });
   await expect(page.getByText(refusal).first()).toBeVisible();
   // Still on the password step: the refusal kept the user from signing up.
-  await expect(flowField(page, "password", { label: /password/i })).toBeVisible();
+  await expect(loginField(page, "password", { label: /password/i })).toBeVisible();
   await expect(page).not.toHaveURL(/\/profile(?:[/?#]|$)/);
 }
 
 /** Replaces the password on the current step and submits it. */
 async function submitPassword(page: Page, password: string): Promise<void> {
-  await fillFlowField(page, "password", password, { label: /password/i });
-  await clickFlowAction(page, "submit");
+  await fillLoginField(page, "password", password, { label: /password/i });
+  await clickLoginAction(page, "submit");
 }

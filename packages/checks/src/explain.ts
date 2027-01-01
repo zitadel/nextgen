@@ -15,7 +15,6 @@ import { PAGE_WALKS } from "./app/explain";
 import { CALL_WALKS } from "./calls/explain";
 import { CHECKS_FILE } from "./configuration";
 import type { Credential, StuckStep } from "./login";
-import { MFA_REFUSAL } from "./rules";
 
 /** What a failed or unverified check means, and what would fix it. */
 export interface Explanation {
@@ -31,32 +30,15 @@ export interface Explanation {
  * to the folder that holds `.zitadel/`.
  */
 export interface Places {
-  /** The file of the flow that defines a step, by the step's name. */
-  flows: ReadonlyMap<string, string>;
   /** The file of a connection, by its slug. */
   connections: ReadonlyMap<string, string>;
   /** The file of the schema people sign in with. */
   schema?: string;
   /** The app whose pages were walked, when it draws the login itself. */
   app?: AppSettings;
-  /** Whether the sign-in calls were walked, which no file of a flow is behind. */
-  calls?: true;
 }
 
 const AUTHENTICATION_POLICY = ".zitadel/policies/authentication.json";
-
-/** What the login asks people on. A stored flow has steps, and any other login has pages. */
-export const screenOf = ({ app, calls }: Places): string => (app || calls ? "page" : "step");
-
-/** The flow file a step lives in; the only flow file when the step is not known. */
-function flowFile(places: Places, step?: string): string {
-  const named = step === undefined ? undefined : places.flows.get(step);
-  if (named) {
-    return named;
-  }
-  const files = [...new Set(places.flows.values())];
-  return files.length === 1 && files[0] ? files[0] : "the flow under .zitadel/flows/";
-}
 
 function connectionFile(places: Places, slug: string): string {
   return places.connections.get(slug) ?? `.zitadel/connections/${slug}.json`;
@@ -65,11 +47,6 @@ function connectionFile(places: Places, slug: string): string {
 /** `a`, `a and b`, `a, b and c`. */
 function listed(items: readonly string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
-
-/** `"a"`, `"a" and "b"`, `"a", "b" and "c"`. */
-function quoted(names: readonly string[]): string {
-  return listed(names.map((name) => `"${name}"`));
 }
 
 /** Words quoted as they came, ended with a full stop when they have none. */
@@ -112,19 +89,15 @@ export interface WalkFailure {
   failure: string;
   /** The person got a session all the same, though not the way they came for. */
   signedIn: boolean;
-  /** The purpose no flow serves, when the server would not start one. */
-  closed?: "login" | "register";
+  /** Nobody new can sign up. */
+  closed?: true;
   stuck?: StuckStep;
   /** The connection the person came to sign in with. */
   provider?: {
     slug: string;
     /** Whether the configuration the walk ran under has the connection. */
     configured: boolean;
-    /** The properties it filled: the mapped claims it sent. */
-    supplies: readonly string[];
   };
-  /** The properties the schema requires of a user. */
-  required: readonly string[];
   places: Places;
 }
 
@@ -135,190 +108,13 @@ export interface WalkRow {
   say(failure: WalkFailure): Explanation;
 }
 
-const refusedWith = (failure: WalkFailure, error: string): boolean =>
-  failure.stuck?.why === "refused" && failure.stuck.error === error;
-
-const offers = (stuck: StuckStep, kind: string): boolean =>
-  stuck.offers.some((action) => action.kind === kind);
-
-/** What a step that takes a credential asks for, read off its fields. */
-const asksFor = (stuck: StuckStep): string =>
-  stuck.fields.some((field) => /(^|[#/.])password$/i.test(field)) ? "a password" : "a passkey";
-
-/**
- * The shapes a walk fails in, most specific first: the first row that fits
- * explains it.
- */
-const WALKS: readonly WalkRow[] = [
-  {
-    shape: "there is no flow at all",
-    when: (failure) => failure.closed !== undefined && failure.places.flows.size === 0,
-    say: ({ closed }) => ({
-      explanation: `This configuration has no flow, so the login Zitadel serves lets nobody ${
-        closed === "register" ? "sign up" : "sign in"
-      }.`,
-      suggestedFix: `If your app draws its own login, name it in ${CHECKS_FILE} and the checks walk its pages instead: { "app": { "command": "npm run build && npm start", "sign_in": "/sign-in", "sign_up": "/sign-up", "account": "/account" } }. If it does not, add a flow under .zitadel/flows/.`,
-    }),
-  },
-  {
-    shape: "sign-up is closed",
-    when: (failure) => failure.closed === "register",
-    say: ({ places }) => ({
-      explanation:
-        'No flow in this configuration serves sign-up (the "register" purpose), so a new person has nowhere to create an account.',
-      suggestedFix: `If sign-up is meant to be closed, accept this check by name and promise it in ${CHECKS_FILE}, so that it stays closed: { "name": "no-self-registration", "who": "new", "does": "sign_up", "ends": "refused" }. If it is not, put the "register" entry back under "purposes" in ${flowFile(places)}.`,
-    }),
-  },
-  {
-    shape: "sign-in is closed",
-    when: (failure) => failure.closed === "login",
-    say: ({ places }) => ({
-      explanation:
-        'No flow in this configuration serves sign-in (the "login" purpose), so nobody can sign in.',
-      suggestedFix: `Put a "login" entry under "purposes" in ${flowFile(places)}, naming the step sign-in starts on.`,
-    }),
-  },
-  {
-    shape: "the walk broke",
-    when: (failure) => failure.stopped === "broken",
-    say: ({ failure }) => ({
-      explanation: `The walk broke before it reached an answer (${failure}). That says nothing about the login itself.`,
-      suggestedFix: "Run the checks again. If it breaks the same way, the server's log says why.",
-    }),
-  },
-  {
-    shape: "got in without the provider",
-    when: (failure) => failure.signedIn && failure.provider !== undefined,
-    say: ({ provider, places }) => ({
-      explanation: `No step on the way offered ${provider?.slug}, and the flow let the person in without it. Whoever comes to sign in with ${provider?.slug} never sees it.`,
-      suggestedFix: `Add "${provider?.slug}" to "sso_providers" of the step sign-in starts on, in ${flowFile(places)}.`,
-    }),
-  },
-  {
-    shape: "the provider is gone",
-    when: (failure) => failure.stuck?.why === "provider" && failure.provider?.configured === false,
-    say: ({ provider, stuck, places }) => ({
-      explanation: `This configuration has no ${provider?.slug} connection, so no step offers it. Someone whose account came from ${provider?.slug} has nothing to give when step "${stuck?.step}" asks for ${stuck ? asksFor(stuck) : "a credential"}.`,
-      suggestedFix: `Keep ${connectionFile(places, provider?.slug ?? "")} until these people have another way in.`,
-    }),
-  },
-  {
-    shape: "the provider is not offered",
-    when: (failure) => failure.stuck?.why === "provider" && failure.provider !== undefined,
-    say: ({ provider, stuck, places }) => ({
-      explanation: `No step offers ${provider?.slug} before step "${stuck?.step}" asks for ${stuck ? asksFor(stuck) : "a credential"}. Someone who signs in with ${provider?.slug} has none to give.`,
-      suggestedFix: `Add "${provider?.slug}" to "sso_providers" of a step that comes before "${stuck?.step}" in ${flowFile(places, stuck?.step)}.`,
-    }),
-  },
-  {
-    shape: "a passkey is required and cannot be created",
-    when: (failure) =>
-      refusedWith(failure, MFA_REFUSAL) &&
-      failure.stuck !== undefined &&
-      failure.stuck.lacks.includes("passkey") &&
-      !offers(failure.stuck, "passkey_register"),
-    say: ({ stuck, places }) => ({
-      explanation: `Step "${stuck?.step}" asks for a passkey. This person has none, and the step offers no way to create one. MFA is on, so the server refuses to finish the sign-in without it (${MFA_REFUSAL}).`,
-      suggestedFix: `Add an action of kind "passkey_register" to step "${stuck?.step}" in ${flowFile(places, stuck?.step)}, with a transition for it, so that someone without a passkey can create one there.`,
-    }),
-  },
-  {
-    shape: "the flow ends without a second factor",
-    when: (failure) => refusedWith(failure, MFA_REFUSAL),
-    say: ({ stuck, places }) => ({
-      explanation: `MFA is on, and the sign-in reached the end of the flow on step "${stuck?.step}" without a second factor, so the server refused to finish it (${MFA_REFUSAL}).`,
-      suggestedFix: `Give the flow in ${flowFile(places, stuck?.step)} a step on which this person can use or create a second factor before it ends.`,
-    }),
-  },
-  {
-    shape: "the provider's user cannot be created",
-    when: (failure) => refusedWith(failure, "error.sso_user_cannot_be_created"),
-    say: ({ stuck, provider, required, places }) => {
-      const slug = provider?.slug ?? "the provider";
-      const missing = required.filter(
-        (name) => !stuck?.fields.includes(name) && !provider?.supplies.includes(name),
-      );
-      if (missing.length === 0) {
-        return {
-          explanation: `The server cannot create the user on step "${stuck?.step}" from what ${slug} sent and the step collected (error.sso_user_cannot_be_created): a required property is still missing, or the schema rejects a value ${slug} verified.`,
-          suggestedFix: `Compare "required" in ${places.schema ?? "the user schema"} with the "fields" of step "${stuck?.step}" and the "claim_mapping" of the connection.`,
-        };
-      }
-      const it = missing.length === 1 ? "it" : "them";
-      return {
-        explanation: `A sign-up with ${slug} cannot create the user on step "${stuck?.step}": the schema requires ${quoted(missing)}, which neither the step asks for nor ${slug} supplies (error.sso_user_cannot_be_created).`,
-        suggestedFix: `Add ${quoted(missing)} to "fields" of step "${stuck?.step}" in ${flowFile(places, stuck?.step)}, or map a claim that ${slug} sends to ${it} under "claim_mapping" in ${connectionFile(places, slug)}.`,
-      };
-    },
-  },
-  {
-    shape: "the connection does not create users",
-    when: (failure) => refusedWith(failure, "error.sso_creation_disabled"),
-    say: ({ stuck, provider, places }) => {
-      const slug = provider?.slug ?? "the provider";
-      return {
-        explanation: `The ${slug} connection does not create users ("provisioning.creation" is "disabled"), so someone new who comes with ${slug} is turned away on step "${stuck?.step}" (error.sso_creation_disabled).`,
-        suggestedFix: `Set "provisioning.creation" to "auto" in ${connectionFile(places, slug)}. If new people are not meant to come in this way, promise the refusal in ${CHECKS_FILE} instead.`,
-      };
-    },
-  },
-  {
-    shape: "the provider's user has no account and the step sends them nowhere",
-    when: (failure) => refusedWith(failure, "error.sso_user_not_found"),
-    say: ({ stuck, provider, places }) => {
-      const slug = provider?.slug ?? "the provider";
-      return {
-        explanation: `${slug} knows the person and the project has no account for them, and step "${stuck?.step}" has no "sso_user_not_found" transition to send them on (error.sso_user_not_found).`,
-        suggestedFix: `Add an "sso_user_not_found" transition to step "${stuck?.step}" in ${flowFile(places, stuck?.step)}, to the step that completes a sign-up with a provider.`,
-      };
-    },
-  },
-  {
-    shape: "the account is not found",
-    when: (failure) => refusedWith(failure, "error.user_not_found"),
-    say: ({ stuck, places }) => ({
-      explanation: `The server found no account for what the person entered on step "${stuck?.step}", and the step has no "user_not_found" transition to send them on (error.user_not_found).`,
-      suggestedFix: `Check that step "${stuck?.step}" in ${flowFile(places, stuck?.step)} still asks for the property that ${places.schema ?? "the user schema"} names in "x-identifier".`,
-    }),
-  },
-  {
-    shape: "a step refused what the person did",
-    when: (failure) => failure.stuck?.why === "refused",
-    say: ({ stuck }) => ({
-      explanation: `The server refused what the person did on step "${stuck?.step}" (${stuck?.error ?? "no reason given"}).`,
-    }),
-  },
-  {
-    shape: "a step asks for a password the person does not have",
-    when: (failure) => failure.stuck?.why === "nothing" && failure.stuck.lacks.includes("password"),
-    say: ({ stuck, places }) => ({
-      explanation: `Step "${stuck?.step}" asks for a password, which this person does not have, and offers nothing else they could use.`,
-      ...(stuck && !offers(stuck, "passkey")
-        ? {
-            suggestedFix: `Add an action of kind "passkey" to step "${stuck.step}", or to a step before it, in ${flowFile(places, stuck.step)}, so that someone without a password can use their passkey.`,
-          }
-        : {}),
-    }),
-  },
-  {
-    shape: "a step takes only a passkey the person does not have",
-    when: (failure) => failure.stuck?.why === "nothing" && failure.stuck.lacks.includes("passkey"),
-    say: ({ stuck, places }) => ({
-      explanation: `Step "${stuck?.step}" takes only a passkey, which this person does not have, and offers no way to create one or to go on without it.`,
-      suggestedFix: `Add an action of kind "passkey_register" to step "${stuck?.step}" in ${flowFile(places, stuck?.step)}, with a transition for it.`,
-    }),
-  },
-];
-
 /** The names of the shapes each table of walks knows, in the order it tries them. */
-export const WALK_SHAPES: readonly string[] = WALKS.map((row) => row.shape);
 export const PAGE_SHAPES: readonly string[] = PAGE_WALKS.map((row) => row.shape);
 export const CALL_SHAPES: readonly string[] = CALL_WALKS.map((row) => row.shape);
 
 /** Explain a walk that did not end the way its check needs. */
 export function explainWalk(failure: WalkFailure): Explanation & { shape?: string } {
-  const { app, calls } = failure.places;
-  const rows = app ? PAGE_WALKS : calls ? CALL_WALKS : WALKS;
+  const rows = failure.places.app ? PAGE_WALKS : CALL_WALKS;
   const row = rows.find((candidate) => candidate.when(failure));
   return row ? { ...row.say(failure), shape: row.shape } : inItsOwnWords(failure.failure);
 }
@@ -385,20 +181,17 @@ export function explainFinding(finding: Finding, places: Places): Explanation {
         }: ${
           places.app
             ? "the app let the person in before they showed a second factor"
-            : `${places.calls ? "the sign-in" : "the flow"} ended without a second factor and the server let it through`
+            : "the sign-in ended without a second factor and the server let it through"
         }.`,
         ...(places.app ? { suggestedFix: SECOND_FACTOR_FIRST } : {}),
       };
     case "missing_property": {
       const schema = places.schema ?? "the user schema";
       return {
-        explanation: `The new user has no "${finding.property}", which ${schema} requires: no ${screenOf(places)} of sign-up asks for it${
+        explanation: `The new user has no "${finding.property}", which ${schema} requires: no page of sign-up asks for it${
           finding.provider ? ` and ${finding.provider} does not supply it` : ""
         }.`,
-        suggestedFix:
-          places.app || places.calls
-            ? `Ask for "${finding.property}" when people sign up, or take it out of "required" in ${schema}.`
-            : `Add "${finding.property}" to "fields" of a step people pass when they sign up, or take it out of "required" in ${schema}.`,
+        suggestedFix: `Ask for "${finding.property}" when people sign up, or take it out of "required" in ${schema}.`,
       };
     }
     case "claim":
@@ -409,9 +202,8 @@ export function explainFinding(finding: Finding, places: Places): Explanation {
 function explainClaim(finding: Extract<Finding, { kind: "claim" }>, places: Places): Explanation {
   const { property, claim, provider, providerName, askedOn } = finding;
   const file = connectionFile(places, provider);
-  const kind = screenOf(places);
   const consequence = askedOn
-    ? ` and the person has to type it on ${kind} "${askedOn}"`
+    ? ` and the person has to type it on page "${askedOn}"`
     : finding.filled
       ? ""
       : " and it stays empty";
@@ -432,7 +224,7 @@ function explainClaim(finding: Extract<Finding, { kind: "claim" }>, places: Plac
   }
   return {
     explanation: `${provider} sent the claim "${claim}", and the user ended up with another value in "${property}"${
-      askedOn ? `: ${kind} "${askedOn}" had the person type it` : ""
+      askedOn ? `: page "${askedOn}" had the person type it` : ""
     }.`,
   };
 }
@@ -525,32 +317,21 @@ export function explainFloor(attempt: {
       suggestedFix: SECOND_FACTOR_FIRST,
     };
   }
-  if (attempt.status === "failed" && places.calls) {
+  if (attempt.status === "failed") {
     return {
       explanation: `MFA is on, and the server gave someone a session with only ${session}.`,
     };
-  }
-  if (attempt.status === "failed") {
-    return skippedAt
-      ? {
-          explanation: `MFA is on, and someone who took the skip link on step "${skippedAt}" got a session with only ${session}. The second factor can be skipped.`,
-          suggestedFix: `Take the skip action off step "${skippedAt}" in ${flowFile(places, skippedAt)}, or point it at a step that still asks for a second factor.`,
-        }
-      : {
-          explanation: `MFA is on, and a sign-up ended in a session with only ${session}: no step asked for a second factor.`,
-          suggestedFix: `Give the flow in ${flowFile(places)} a step on which people use or create a second factor before it ends.`,
-        };
   }
   const stopped = attempt.failure ?? "no reason given";
   return {
     explanation: skippedAt
       ? `After ${
-          places.calls
-            ? "someone gave the first factor again"
-            : `the skip link on ${screenOf(places)} "${skippedAt}"`
+          places.app
+            ? `the skip link on page "${skippedAt}"`
+            : "someone gave the first factor again"
         } the sign-in stopped for another reason than the MFA refusal (${stopped}), so this run does not show that MFA holds.`
       : `The sign-in stopped before ${
-          places.calls ? "anyone came to a second factor" : "any skip link could be tried"
+          places.app ? "any skip link could be tried" : "anyone came to a second factor"
         } (${stopped}), so this run does not show that MFA holds.`,
     suggestedFix:
       "Fix what stops the sign-in first. The check can tell once someone gets as far as the second factor.",
@@ -615,22 +396,18 @@ export function explainPromiseBreak(broken: PromiseBreak, places: Places): Expla
       };
     case "not_enrolled":
       return {
-        explanation: `The person got in without creating a ${broken.credential} (signed in with ${broken.session}): no ${screenOf(places)} on the way had them create one.`,
+        explanation: `The person got in without creating a ${broken.credential} (signed in with ${broken.session}): no page on the way had them create one.`,
         suggestedFix: places.app
           ? `Have the app offer to create a ${broken.credential} to these people when they sign in.`
-          : places.calls
-            ? broken.credential === "passkey"
-              ? `Require a second factor ("mfa_enforced" in ${AUTHENTICATION_POLICY}): the sign-in then has everyone without one create a passkey.`
-              : "Have the app offer to choose a password to these people."
-            : broken.credential === "passkey"
-              ? `Add an action of kind "passkey_register" to a step these people pass when they sign in, in ${flowFile(places)}.`
-              : `Add a step to ${flowFile(places)} that has these people choose a password when they sign in.`,
+          : broken.credential === "passkey"
+            ? `Require a second factor ("mfa_enforced" in ${AUTHENTICATION_POLICY}): the sign-in then has everyone without one create a passkey.`
+            : "Have the app offer to choose a password to these people.",
       };
     case "not_from_provider": {
       const file = broken.connection ? connectionFile(places, broken.connection) : undefined;
       return {
         explanation: broken.askedOn
-          ? `"${broken.property}" did not come from the provider: the person had to type it on ${screenOf(places)} "${broken.askedOn}".`
+          ? `"${broken.property}" did not come from the provider: the person had to type it on page "${broken.askedOn}".`
           : `"${broken.property}" did not come from the provider: no claim landed in it.`,
         suggestedFix: `Map a claim the provider sends to "${broken.property}" under "claim_mapping"${
           file ? ` in ${file}` : " of the connection"

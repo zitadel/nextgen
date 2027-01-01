@@ -2,12 +2,12 @@ import type { ZitadelProject } from "@zitadel/sdk-core/config";
 import { proxyPathAttr } from "@zitadel/sdk-core/types";
 import type { ZitadelLogin as ZitadelLoginElement } from "@zitadel/components";
 import type {
-  ZitadelFlowPurpose,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowStepDetail,
+  ZitadelSignInPurpose,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginStepDetail,
   ZitadelLoginHandlers,
 } from "@zitadel/sdk-core/types";
 
@@ -73,19 +73,54 @@ const Base = defineComponent({
      */
     proxyPath: { type: String, default: undefined },
     /**
-     * The purpose of the flow. The older name of {@link ZitadelLoginProps.flowPurpose}: both set
-     * the same thing, and {@link ZitadelLoginProps.flowPurpose} wins when both are set. A purpose
-     * that is set, `login` included, wins over the page's `flow_purpose` query parameter.
+     * The screen to open: `"login"` to sign in, `"register"` to create an account.
      *
-     * Use `"login"` for a sign-in page and the other purposes for registration or recovery pages.
-     * The flow starts when the widget mounts, so changing the value later does not restart it.
+     * Unset, the `purpose` query parameter of the page is used, which `signIn()`, the server
+     * `ensureAuthenticated()` and the `signedIn()` guards set. A purpose that is set, `login`
+     * included, wins over the parameter. The sign-up screen opens only where the project's sign-up
+     * policy lets people create an account.
      *
-     * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
+     * @defaultValue unset, which opens the sign-in screen unless the page's `purpose` says otherwise
+     * @example "register"
      */
     purpose: {
-      type: String as PropType<ZitadelFlowPurpose>,
+      type: String as PropType<ZitadelSignInPurpose>,
       default: undefined,
     },
+    /**
+     * How many screens a login name and a password take: `"one"` or `"two"`.
+     *
+     * It changes the look only: what a person has to prove is the project's setting.
+     *
+     * @defaultValue "two"
+     */
+    steps: { type: String as PropType<"one" | "two">, default: undefined },
+    /**
+     * The way to sign in that is offered first where the project allows both: `"password"` or
+     * `"passkey"`.
+     *
+     * It changes the look only: which ways there are is set in the project's user schema.
+     *
+     * @defaultValue "password"
+     */
+    first: { type: String as PropType<"password" | "passkey">, default: undefined },
+    /**
+     * Whether people who signed in with a password and have no passkey yet are asked to add one.
+     *
+     * They can skip it. The component writes it as the `offer-passkey` attribute, present when
+     * `true` and absent otherwise.
+     *
+     * @defaultValue false
+     */
+    offerPasskey: { type: Boolean, default: undefined },
+    /**
+     * Gets the token of the captcha for a sign-up, where the project uses a captcha of its own.
+     *
+     * Show its widget in your page and resolve with the token it gives. It is not needed with
+     * Zitadel's own captcha. The component binds it as a DOM property, so it is not part of
+     * server-rendered markup.
+     */
+    solveCaptcha: { type: Function as PropType<() => Promise<string>>, default: undefined },
     /**
      * The address to navigate to after a completed sign-in.
      *
@@ -112,13 +147,13 @@ const Base = defineComponent({
      */
     forcePostSignInUrl: { type: Boolean, default: undefined },
     /**
-     * The id of an existing flow to resume instead of starting a new one.
+     * The id of a sign-in to resume instead of starting a new one.
      *
-     * Use it when the server rendered or created the flow and the widget must continue it. Unset,
-     * `null` or `""` falls back to the `flow` query parameter, so clearing the prop behaves like
-     * never setting it. An id that no longer resolves starts a new flow.
+     * Unset, `null` or `""` falls back to the `sign_in` query parameter, which an identity
+     * provider's callback sends the browser back with, so clearing the prop behaves like never
+     * setting it. A sign-in that is over starts a new one instead.
      */
-    resumeFlowId: { type: String as PropType<string | null>, default: undefined },
+    resumeAttemptId: { type: String as PropType<string | null>, default: undefined },
     /**
      * The copy overrides that the widget merges over its built-in dictionaries.
      *
@@ -147,30 +182,6 @@ const Base = defineComponent({
      */
     lang: { type: String, default: undefined },
     /**
-     * The name of the flow definition to run.
-     *
-     * Unset, the widget runs the default flow of the project for the
-     * {@link ZitadelLoginProps.purpose}.
-     */
-    flowName: { type: String, default: undefined },
-    /**
-     * The screen to open, such as `"register"` for the sign-up screen.
-     *
-     * It sets the same thing as {@link ZitadelLoginProps.purpose}, and wins over it when both are
-     * set. When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter of the
-     * page is used, which `signIn()`, the server `ensureAuthenticated()` and the `signedIn()`
-     * guards set; a value of that parameter that is not a known purpose is ignored. A value set
-     * here is sent as it is, without a check, and the server refuses a purpose that it does not
-     * know.
-     *
-     * @defaultValue unset, so {@link ZitadelLoginProps.purpose} applies
-     * @example "register"
-     */
-    flowPurpose: {
-      type: String as PropType<ZitadelFlowPurpose>,
-      default: undefined,
-    },
-    /**
      * The account name to pre-fill in the sign-in field, such as an email address.
      *
      * It must have at most 254 characters and no control or bidirectional control character. The widget never submits it for
@@ -182,14 +193,14 @@ const Base = defineComponent({
      */
     accountName: { type: String, default: undefined },
     /**
-     * The team to scope the sign-in to.
+     * The user schema that a new account gets, by its `objectType`.
      *
-     * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
-     * parameter of the page is used. A value that is not acceptable is ignored with a warning.
+     * Leave it unset in a project with one user schema. A project with several has to name one
+     * before anybody can sign up here.
      *
-     * @example "team-1"
+     * @example "customer"
      */
-    teamId: { type: String, default: undefined },
+    userSchema: { type: String, default: undefined },
     /**
      * The layout of the widget: `"widget"` or `"page"`.
      *
@@ -234,24 +245,24 @@ const Base = defineComponent({
      */
     suppressPasswordToggle: { type: Boolean, default: undefined },
     /**
-     * The callback that runs with the {@link ZitadelFlowStepDetail} each time the flow enters a
+     * The callback that runs with the {@link ZitadelLoginStepDetail} each time the login shows a
      * step, the first one included.
      *
-     * A template binds it as the listener `@flow-step="onStep"`, which Vue hands the component as
+     * A template binds it as the listener `@login-step="onStep"`, which Vue hands the component as
      * this prop. The widget does not wait for what the callback returns, because this event's
      * detail carries no `waitUntil`.
      *
      * @example
      * ```html
-     * <ZitadelLogin :project="project" @flow-step="onStep" />
+     * <ZitadelLogin :project="project" @login-step="onStep" />
      * ```
      */
-    onFlowStep: {
-      type: Function as PropType<ZitadelLoginHandlers["onFlowStep"]>,
+    onLoginStep: {
+      type: Function as PropType<ZitadelLoginHandlers["onLoginStep"]>,
       default: undefined,
     },
     /**
-     * The callback that runs with the {@link ZitadelFlowInputDetail} when the user changes a field.
+     * The callback that runs with the {@link ZitadelLoginInputDetail} when the user changes a field.
      *
      * It runs for every field of a step, the password field included, where the value is the
      * plain-text password, so never log or persist it. The widget still owns the form: the callback
@@ -259,15 +270,15 @@ const Base = defineComponent({
      *
      * @example
      * ```html
-     * <ZitadelLogin :project="project" @flow-input="onInput" />
+     * <ZitadelLogin :project="project" @login-input="onInput" />
      * ```
      */
-    onFlowInput: {
-      type: Function as PropType<ZitadelLoginHandlers["onFlowInput"]>,
+    onLoginInput: {
+      type: Function as PropType<ZitadelLoginHandlers["onLoginInput"]>,
       default: undefined,
     },
     /**
-     * The callback that runs with the {@link ZitadelFlowCompleteDetail} when the flow succeeds.
+     * The callback that runs with the {@link ZitadelLoginCompleteDetail} when the sign-in succeeds.
      *
      * The component registers whatever the callback returns on the detail's `waitUntil`, so an
      * `async` callback finishes, for at most two seconds, before the widget navigates to
@@ -276,15 +287,15 @@ const Base = defineComponent({
      *
      * @example
      * ```html
-     * <ZitadelLogin :project="project" @flowComplete="adoptSession" />
+     * <ZitadelLogin :project="project" @login-complete="adoptSession" />
      * ```
      */
-    onFlowComplete: {
-      type: Function as PropType<ZitadelLoginHandlers["onFlowComplete"]>,
+    onLoginComplete: {
+      type: Function as PropType<ZitadelLoginHandlers["onLoginComplete"]>,
       default: undefined,
     },
     /**
-     * The callback that runs with the {@link ZitadelFlowRedirectDetail} when the widget is about to
+     * The callback that runs with the {@link ZitadelLoginRedirectDetail} when the widget is about to
      * hand the browser to an identity provider.
      *
      * Nobody is signed in yet at this point. The component registers whatever the callback returns
@@ -293,26 +304,26 @@ const Base = defineComponent({
      *
      * @example
      * ```html
-     * <ZitadelLogin :project="project" @flow-redirect="onRedirect" />
+     * <ZitadelLogin :project="project" @login-redirect="onRedirect" />
      * ```
      */
-    onFlowRedirect: {
-      type: Function as PropType<ZitadelLoginHandlers["onFlowRedirect"]>,
+    onLoginRedirect: {
+      type: Function as PropType<ZitadelLoginHandlers["onLoginRedirect"]>,
       default: undefined,
     },
     /**
-     * The callback that runs with the {@link ZitadelFlowErrorDetail} when the flow fails.
+     * The callback that runs with the {@link ZitadelLoginErrorDetail} when the sign-in fails.
      *
      * Use it to log the failure or to show your own message beside the widget. The widget does not
      * wait for what the callback returns, because this event's detail carries no `waitUntil`.
      *
      * @example
      * ```html
-     * <ZitadelLogin :project="project" @flow-error="console.error" />
+     * <ZitadelLogin :project="project" @login-error="console.error" />
      * ```
      */
-    onFlowError: {
-      type: Function as PropType<ZitadelLoginHandlers["onFlowError"]>,
+    onLoginError: {
+      type: Function as PropType<ZitadelLoginHandlers["onLoginError"]>,
       default: undefined,
     },
   },
@@ -350,19 +361,21 @@ const Base = defineComponent({
         purpose: props.purpose,
         "post-sign-in-url": props.postSignInUrl || undefined,
         "force-post-sign-in-url": props.forcePostSignInUrl ? "" : undefined,
-        "resume-flow-id": props.resumeFlowId || undefined,
+        "resume-attempt-id": props.resumeAttemptId || undefined,
         // Same raw-unwrap rationale as `project`: hand the widget the plain
         // dictionaries, not Vue's reactive proxy.
         locales: props.locales === undefined ? undefined : toRaw(props.locales),
-        "flow-name": props.flowName,
-        "flow-purpose": props.flowPurpose,
         "account-name": props.accountName,
-        "team-id": props.teamId,
+        "user-schema": props.userSchema,
+        "offer-passkey": props.offerPasskey ? "" : undefined,
+        solveCaptcha: props.solveCaptcha,
         // A string prop with a default is bound as an attribute (the "^" prefix on
         // the client, see `forceAttr`): Vue assigns an unset property as "", which
         // the element cannot tell from an intended empty string, while an unset
         // attribute is simply removed.
         [`${attr}lang`]: props.lang,
+        [`${attr}steps`]: props.steps,
+        [`${attr}first`]: props.first,
         [`${attr}variant`]: props.variant,
         [`${attr}theme`]: props.theme,
         "suppress-header": props.suppressHeader ? "" : undefined,
@@ -371,16 +384,16 @@ const Base = defineComponent({
         // detail to the callback and registers what it returns on the detail's
         // `waitUntil`, which an `emit` cannot do because it drops the handler's
         // return value.
-        onZitadelFlowStep: (event: Event) =>
-          withDetail(event, handlerFor("onFlowStep", props.onFlowStep)),
-        onZitadelFlowInput: (event: Event) =>
-          withDetail(event, handlerFor("onFlowInput", props.onFlowInput)),
-        onZitadelFlowComplete: (event: Event) =>
-          withDetail(event, handlerFor("onFlowComplete", props.onFlowComplete)),
-        onZitadelFlowRedirect: (event: Event) =>
-          withDetail(event, handlerFor("onFlowRedirect", props.onFlowRedirect)),
-        onZitadelFlowError: (event: Event) =>
-          withDetail(event, handlerFor("onFlowError", props.onFlowError)),
+        onZitadelLoginStep: (event: Event) =>
+          withDetail(event, handlerFor("onLoginStep", props.onLoginStep)),
+        onZitadelLoginInput: (event: Event) =>
+          withDetail(event, handlerFor("onLoginInput", props.onLoginInput)),
+        onZitadelLoginComplete: (event: Event) =>
+          withDetail(event, handlerFor("onLoginComplete", props.onLoginComplete)),
+        onZitadelLoginRedirect: (event: Event) =>
+          withDetail(event, handlerFor("onLoginRedirect", props.onLoginRedirect)),
+        onZitadelLoginError: (event: Event) =>
+          withDetail(event, handlerFor("onLoginError", props.onLoginError)),
       });
     };
   },
@@ -398,28 +411,29 @@ const Base = defineComponent({
  * standard HTML attributes as described by {@link ZitadelLoginProps} and passes only those to the
  * element.
  *
- * The widget's events reach the app as the callbacks `onFlowStep`, `onFlowInput`,
- * `onFlowComplete`, `onFlowRedirect` and `onFlowError`, each with the `detail` of the matching
- * `zitadel-*` event: a {@link ZitadelFlowStepDetail} when the flow enters a step, a
- * {@link ZitadelFlowInputDetail} when the user changes a field, a
- * {@link ZitadelFlowCompleteDetail} when the flow succeeds, a {@link ZitadelFlowRedirectDetail}
- * when the widget is about to navigate away, and a {@link ZitadelFlowErrorDetail} when the flow
- * fails. A template writes them as listeners, `@flow-error="onError"`, which Vue hands the
- * component as the `onFlowError` prop; a render function passes the `onFlowError` prop itself.
+ * The widget's events reach the app as the callbacks `onLoginStep`, `onLoginInput`,
+ * `onLoginComplete`, `onLoginRedirect` and `onLoginError`, each with the `detail` of the matching
+ * `zitadel-*` event: a {@link ZitadelLoginStepDetail} when the login shows a step, a
+ * {@link ZitadelLoginInputDetail} when the user changes a field, a
+ * {@link ZitadelLoginCompleteDetail} when the sign-in succeeds, a
+ * {@link ZitadelLoginRedirectDetail} when the widget is about to navigate away, and a
+ * {@link ZitadelLoginErrorDetail} when the sign-in fails. A template writes them as listeners,
+ * `@login-error="onError"`, which Vue hands the component as the `onLoginError` prop; a render
+ * function passes the `onLoginError` prop itself.
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * `zitadel-login-complete` and `zitadel-login-redirect` carry `waitUntil`; the other
  * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * On the server, and on edge runtimes where the element is not defined, the component renders the
- * tag with its `project-id` and `proxy-path` attributes and nothing inside. The flow itself renders
- * only in the browser, after hydration. A string prop that is left unset is bound as an attribute
- * on the client and removed, so the element keeps its own default. The kebab-case attributes are
- * the only form the widget reads when it upgrades before Vue hydrates, which is why they are
- * written in addition to the properties. Importing the package loads the element definitions in the
- * browser, so the element is upgraded before Vue patches it and the `project` handle is bound as a
- * property and not as a stringified attribute.
+ * tag with its `project-id` and `proxy-path` attributes and nothing inside. The login itself
+ * renders only in the browser, after hydration. A string prop that is left unset is bound as an
+ * attribute on the client and removed, so the element keeps its own default. The kebab-case
+ * attributes are the only form the widget reads when it upgrades before Vue hydrates, which is why
+ * they are written in addition to the properties. Importing the package loads the element
+ * definitions in the browser, so the element is upgraded before Vue patches it and the `project`
+ * handle is bound as a property and not as a stringified attribute.
  *
  * A Vue `ref` on this component resolves to the component instance and not to the inner element.
  * The rendered element is exposed as `element`, a `Ref` whose value is the `ZitadelLogin` element
@@ -434,7 +448,7 @@ const Base = defineComponent({
  * </script>
  *
  * <template>
- *   <ZitadelLogin :project="project" post-sign-in-url="/dashboard" @flow-error="console.error" />
+ *   <ZitadelLogin :project="project" post-sign-in-url="/dashboard" @login-error="console.error" />
  * </template>
  * ```
  */

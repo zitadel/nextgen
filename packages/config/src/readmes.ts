@@ -3,19 +3,10 @@ import { fileURLToPath } from "node:url";
 
 /**
  * README content the CLI copies to `.zitadel/schemas/README.md` during setup.
- * Source of truth is `packages/config/defaults/README-schemas.md`; the Go
- * server-side embed reads the same file (see `defaults.go`).
+ * Source of truth is `packages/config/defaults/README-schemas.md`.
  */
 export function schemasReadmeContent(): string {
   return readFileSync(readmeUrl("README-schemas.md"), "utf8");
-}
-
-/**
- * README content the CLI copies to `.zitadel/flows/README.md` during setup.
- * Source of truth is `packages/config/defaults/README-flows.md`.
- */
-export function flowsReadmeContent(): string {
-  return readFileSync(readmeUrl("README-flows.md"), "utf8");
 }
 
 /**

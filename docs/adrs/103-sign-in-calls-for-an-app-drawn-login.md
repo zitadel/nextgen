@@ -67,8 +67,8 @@ and user agent on in `client`. The request's event keeps them in
 app's claim about its visitor, so an event never shows them as observed, and no
 limit may trust them alone.
 
-A call from the browser needs a credential made for browsers and limits per
-visitor. That is a later decision ([#560](https://github.com/zitadel/nextgen/issues/560)).
+A call from the browser follows rules of its own
+([ADR 104](104-sign-in-calls-from-a-browser.md)).
 
 ### 3. An answer tells a stranger nothing
 
@@ -123,10 +123,8 @@ We keep one login component for everyone else, rebuilt on the same calls. Its
 options decide how it shows a step, such as one page or two. An option never
 switches a rule off, and the component holds no rule of its own.
 
-This is the direction, not a removal. The stored flows and the flow API stay
-until the calls also cover sign-in through a provider, a call from the browser
-and the answer to another app's OAuth request. Each removal is its own decision
-then.
+[ADR 104](104-sign-in-calls-from-a-browser.md) adds what the calls still
+missed, and deletes the stored flows and the flow API.
 
 ## Consequences
 

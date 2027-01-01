@@ -1,8 +1,7 @@
 import type { ConfigOptions, Issue, JsonObject } from "@/lib/zitadel";
-import { isJsonObject, listAt } from "@/lib/zitadel/utils/json";
 import { SSO_RULES } from "@/lib/zitadel/rules/sso";
 import { aConfig, anOidcConnection, type ConfigDocuments } from "@tests/helpers/config";
-import { aFlowOffering, aSchemaListing } from "@tests/helpers/schemas";
+import { aSchemaListing } from "@tests/helpers/schemas";
 
 /**
  * The file name of the schema in these tests.
@@ -15,16 +14,6 @@ export const SCHEMA_FILE = "staff.json";
 export const SCHEMA_PATH = `.zitadel/schemas/${SCHEMA_FILE}`;
 
 /**
- * The file name of the flow in these tests.
- */
-export const FLOW_FILE = "login.json";
-
-/**
- * Where the flow in these tests sits.
- */
-export const FLOW_PATH = `.zitadel/flows/${FLOW_FILE}`;
-
-/**
  * The file name of the connection in these tests.
  */
 export const CONNECTION_FILE = "acme.json";
@@ -35,8 +24,7 @@ export const CONNECTION_FILE = "acme.json";
 export const CONNECTION_PATH = `.zitadel/connections/${CONNECTION_FILE}`;
 
 /**
- * The connection the schema and flow name, mapping the email claim it asks
- * for.
+ * The connection the schema lists, mapping the email claim it asks for.
  */
 export const ACME = anOidcConnection({
   claim_mapping: { email: "email" },
@@ -53,9 +41,9 @@ const NO_EMAIL_SCHEMA = aSchemaListing(["acme"], {
 });
 
 /**
- * Every project below lists `acme` in its schema, offers it in its flow
- * and keeps the connection `acme.json`: the documents of a project whose
- * files agree, but for what a row changes.
+ * Every project below lists `acme` in its schema and keeps the connection
+ * `acme.json`: the documents of a project whose files agree, but for what a
+ * row changes.
  *
  * @param connection - The connection file `acme.json` holds.
  * @param overrides - Documents to set in place of the agreeing ones.
@@ -64,23 +52,9 @@ const NO_EMAIL_SCHEMA = aSchemaListing(["acme"], {
 export function agreeing(connection: JsonObject, overrides: ConfigDocuments = {}): ConfigDocuments {
   return {
     schemas: { [SCHEMA_FILE]: aSchemaListing(["acme"]) },
-    flows: { [FLOW_FILE]: aFlowOffering(["acme"]) },
     connections: { [CONNECTION_FILE]: connection },
     ...overrides,
   };
-}
-
-/**
- * A flow whose entry step offers `acme` and whose other steps are as given.
- *
- * @param step - Keys to set on the entry step in place of the routed ones.
- * @param extra - Further steps.
- * @returns The flow document.
- */
-export function aFlowStepping(step: JsonObject, extra: readonly JsonObject[] = []): JsonObject {
-  const offering = aFlowOffering(["acme"]);
-  const entry = listAt(offering, "steps")[0];
-  return { ...offering, steps: [{ ...(isJsonObject(entry) ? entry : {}), ...step }, ...extra] };
 }
 
 /**

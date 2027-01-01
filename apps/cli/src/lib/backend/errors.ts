@@ -10,7 +10,6 @@ import { describeRejection } from "./rejection";
  * reason has one wording in `src/cli/core/advice.ts`.
  */
 export type BackendReason =
-  | "backend-flow-unnamed"
   | "backend-insecure-transport"
   | "backend-method-not-offered"
   | "backend-operation-method"

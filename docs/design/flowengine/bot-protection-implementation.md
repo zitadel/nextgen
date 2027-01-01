@@ -1,33 +1,36 @@
 # Minimal signup proof of work
 
-> **Status:** Implemented for the Flow API's password `create_user` mutation
-> and for a passkey registration that creates its user.
+> **Status:** Implemented for every account `createSignUp` creates, with a
+> password or with a passkey.
 > The protocol identifier remains provisional: `zitadel_pow_poc_v1`.
 
-The default signup announces `step.gates.signup_pow` on its password step.
-Start and Submit do not issue challenges; GET prepares the public puzzle. The
-server injects this gate by the step's `on_success: create_user`, independent of
-its name, purpose or template. Editing the template cannot remove enforcement.
-There is no new endpoint, provider registry, policy or configuration surface.
+`createSignUp` without `attributes` answers what a sign-up page has to show,
+with the public puzzle under `captcha.challenge`. The server asks for the
+solution before it creates an account, whatever the page draws, so editing a
+template cannot remove enforcement. The project's `sign_up` policy chooses the
+challenge: `zitadel_pow`, the default, is this one, and `turnstile` is the
+project's own Cloudflare Turnstile. There is no provider registry.
 
 ## Request path
 
-1. GET of the signup step reuses a challenge with more than a minute remaining
-   or issues one with a five-minute lifetime. The browser receives only the public puzzle.
-2. On submit, `<zitadel-login>` refreshes the step and solves the puzzle through
-   native asynchronous Web Crypto. The existing loading state covers this work.
-   It submits the full proof as the JSON string `gate_proofs.signup_pow`.
-3. The shared signup handler verifies and atomically consumes the proof before
-   allocating a user ID, hashing the password or running user mutations.
-4. Only one concurrent submission can consume it. A failed mutation still spends
-   the proof. Re-rendering or retrying obtains another challenge. Password policy and field/identifier
-   validation failures before consumption leave the pending challenge usable.
+1. The first `createSignUp` call starts an attempt and issues its challenge,
+   with a five-minute lifetime. The answer carries only the public puzzle and
+   the `attempt_id` it belongs to.
+2. `<zitadel-login>` starts to solve the puzzle through native asynchronous Web
+   Crypto while the person fills in the form. The loading state covers what is
+   left when they submit. The second `createSignUp` call sends the full proof as
+   the JSON string `captcha`, with the `attempt_id`.
+3. The server verifies and atomically consumes the proof before it looks up
+   whether an account exists, hashes the password or creates the user.
+4. Only one concurrent call can consume it. A failed creation still spends the
+   proof, and a retry needs another challenge. A refused property or password
+   comes before consumption and leaves the pending challenge usable.
 
-A proof authorizes one signup attempt within one project and flow. It does not
-prove humanity, authenticate a user, or bind a password chosen after issuance.
-It is never an authentication factor. Replaying an older flow cookie does not
-restore a spent challenge. Missing, malformed, expired and spent proofs return
-`403 flow.proof_invalid`; the client can refresh and retry.
+A proof authorizes one try at creating an account, on one attempt of one
+project. It does not prove humanity, authenticate a user, or bind a password
+chosen after issuance. It is never an authentication factor. Missing, malformed,
+expired and spent proofs return `403 sign_up.captcha_refused`; the client asks
+for a new challenge and retries.
 
 ## Fixed initial costs and limits
 
@@ -42,22 +45,23 @@ signup path and browser solver enable level one only. Unknown profiles fail
 closed; adding an algorithm later requires a new supported profile and solver.
 No client-selected iteration or memory parameters are accepted.
 
-Each flow has a fixed one-minute budget of **10 issuance attempts** and **20
+Each attempt has a fixed one-minute budget of **10 issuance attempts** and **20
 proof submissions**, committed before cryptographic work. A malformed proof is
-refused before the budget and spends none of it. Exhaustion returns
-`429 flow.rate_limited`. Refreshing a reusable challenge is free. Replicas share
-the counters; exhausting one flow cannot exhaust another flow's allowance.
+refused before the budget and spends none of it. Exhaustion also returns
+`403 sign_up.captcha_refused`: the budget is the attempt's own, so a new sign-up
+helps. Refreshing a reusable challenge is free. Replicas share
+the counters; exhausting one attempt cannot exhaust another one's allowance.
 Concurrent issuers may each spend an issuance attempt but return the same puzzle.
-These are retry limits, not a defense against creating new flows. Deployments
+These are retry limits, not a defense against creating new attempts. Deployments
 must apply ingress request limits for that attack; this implementation does not
 trust forwarded IP headers or impose a shared signup quota on a project.
 
 ## Persistence and secrets
 
-SQLite and PostgreSQL store pending challenges and per-flow counters.
-Only the flow's counter row is locked for issuance and consumption; the project's
+SQLite and PostgreSQL store pending challenges and per-attempt counters.
+Only the attempt's counter row is locked for issuance and consumption; the project's
 parent row is never explicitly locked. Compare-and-delete consumes a proof once,
-with expiry sampled after the flow lock. Issuance and consumption emit audit
+with expiry sampled after the attempt's lock. Issuance and consumption emit audit
 events in their transactions. One issuance in 16 also removes the project's expired
 challenges and counters inactive for an hour, so concurrent signups in a project
 rarely run the same delete. A failed sweep is logged and never fails the issuance.
@@ -74,33 +78,30 @@ and key-service calls stay outside retryable database transactions.
 
 The browser solver has a 512-trial bound and a monotonic 30-second deadline; server time alone decides expiry. It
 cancels when the component disconnects, uses no third-party script, WASM or
-worker bundle, and requires Web Crypto on a secure origin. Existing back and SSO
-actions do not solve signup puzzles. Headless clients must implement the same
-challenge/proof exchange; old clients without a solver receive a proof refusal.
+worker bundle, and requires Web Crypto on a secure origin. Headless clients must
+implement the same challenge/proof exchange; a client without a solver receives
+the captcha refusal.
 
-A step carrying a passkey registration that creates its user announces the
-gate too, and the attestation carries the proof. The widget fetches and solves
-the puzzle while the ceremony runs and takes the ceremony off the step if that
-fails, so a failed check leaves no passkey behind for an account that was
-never made. Only a refusal of the attestation itself can still follow a
-stored passkey, as a failed attestation always could.
+A sign-up without a password checks the proof first and answers with the passkey
+ceremony after it, so a failed check leaves no passkey behind for an account
+that was never made. The account itself is created with its passkey
+([ADR 103](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md)).
 
 ## Scope and verification
 
-CEL, ten free attempts followed by increasing costs, external providers, Cloud
-BotID, algorithm configuration, and protection for SSO signup are deferred.
+CEL, ten free attempts followed by increasing costs, Cloud BotID, algorithm
+configuration, and protection for SSO signup are deferred.
 Passwap remains the password-hashing library; it is not needed for these fixed
 protocol KDF parameters. There is no ALTCHA library or hosted service dependency.
 Mobile calibration and attacker economics remain unvalidated.
 
 `turbo run test:pow --filter=@zitadel/server` checks the Go core and independent Web Crypto vectors.
-Portable storage tests cover atomic replay rejection, project/flow isolation,
-expiry and flow-isolated quotas. HTTP tests cover signup refusal, acceptance, live-attempt proof replay and completed-cookie rejection. Component tests exercise the signup exchange; Chromium tests check the
+Portable storage tests cover atomic replay rejection, project and attempt
+isolation, expiry and per-attempt quotas. HTTP tests cover signup refusal,
+acceptance and proof replay. Component tests exercise the signup exchange; Chromium tests check the
 solver against the same [public MIT vectors](testdata/README.md).
 
-Start, Submit and GETs that resolve parked SSO state preserve a successful transition even if challenge
-issuance is unavailable: they announce the gate without issuing. The next GET prepares the puzzle. The browser's
-pre-submit GET can fail independently and be retried. Solver failures and proof
-or rate refusals preserve the form; terminal flow errors and server faults use
-the existing error screen. A solved proof is reused while its challenge remains
-current, so correcting a policy-rejected password does not require another solve.
+Solver failures and refused proofs preserve the form; a server fault uses the
+existing error screen. A refused proof is solved once more before the person
+hears about it. A solved proof is reused while its challenge remains current, so
+correcting a policy-rejected password does not require another solve.

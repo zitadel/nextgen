@@ -167,7 +167,7 @@ func signInCalls(t *testing.T, store *signInStore) (context.Context, service.Sig
 	db := service.NewPool(store)
 	return ctx, service.NewSignInService(service.SignInDeps{
 		DB: db, Schemas: store, Hashers: store,
-		Attempts: service.NewAuthAttemptService(db, nil, nil, nil, store, store, nil),
+		Attempts: service.NewAuthAttemptService(db, nil, nil, store, store, nil),
 	})
 }
 
@@ -175,7 +175,7 @@ func signInCalls(t *testing.T, store *signInStore) (context.Context, service.Sig
 // and offering that asks the attempt for nothing that would notice.
 func TestSignIn_ExpiredOffersNothing(t *testing.T) {
 	ctx, calls := signInCalls(t, &signInStore{attempt: &domain.AuthAttempt{
-		ProjectID: "proj_1", ID: "att_1", CreatedAt: time.Now().Add(-time.Hour), TimeToLive: new(time.Minute),
+		ProjectID: "proj_1", ID: "att_1", CreatedAt: time.Now().Add(-time.Hour), TimeToLive: new(time.Minute), SignIn: &domain.AttemptSignIn{},
 	}})
 	_, err := calls.Verify(ctx, "att_1", service.SignInInput{ProjectID: "proj_1", Origin: "http://127.0.0.1:3000"})
 	assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidState())
@@ -191,7 +191,7 @@ func TestSignIn_RefusalsCostTheSame(t *testing.T) {
 	right := &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "right")}
 	signIn := func(store *signInStore, password string) error {
 		ctx, calls := signInCalls(t, store)
-		_, err := calls.Start(ctx, service.SignInInput{ProjectID: "proj_1", Origin: "https://example.com", Proof: service.SignInProof{
+		_, err := calls.Start(ctx, service.SignInInput{ProjectID: "proj_1", Proof: service.SignInProof{
 			Identifier: "somebody@example.com", Password: password,
 		}})
 		return err

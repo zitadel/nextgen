@@ -15,12 +15,12 @@
  * return a sanitised payload with the offending fields stripped (set to
  * `undefined`) so the orchestrator falls back to the bundled defaults.
  */
-import { CreateFlow201BrandingLayout } from "@zitadel/api/generated/model";
+import { CreateSignIn200BrandingLayout } from "@zitadel/api/generated/model";
 import { isCanonicalLoopbackHttpUrl } from "@zitadel/config/branding-url";
 
 import type { Branding, BrandingThemeSide } from "./branding.js";
 
-const VALID_LAYOUTS = new Set<string>(Object.values(CreateFlow201BrandingLayout));
+const VALID_LAYOUTS = new Set<string>(Object.values(CreateSignIn200BrandingLayout));
 
 export type BrandingValidationResult = {
   branding: Branding | undefined;
@@ -47,7 +47,7 @@ export function validateBranding(
 
   if (out.layout && !VALID_LAYOUTS.has(out.layout)) {
     issues.push(`Unknown layout "${out.layout}" — falling back to "centered".`);
-    out.layout = CreateFlow201BrandingLayout.centered;
+    out.layout = CreateSignIn200BrandingLayout.centered;
   }
 
   out.logo_url = sanitiseUrl(out.logo_url, "logo_url", issues, { allowed: allowLoopbackHttp });

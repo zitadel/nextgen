@@ -171,7 +171,7 @@ describe("bundleIsDirty", () => {
     expect(dirty).toBe(false);
   });
 
-  it.for([".zitadel/state.json", ".zitadel/meta/schema.json", ".zitadel/secret"])(
+  it.for([".zitadel/meta/schema.json", ".zitadel/secret"])(
     "is false for an uncommitted %s, which no release carries",
     async (path, { dir }) => {
       await aCleanCommit(dir);
@@ -415,9 +415,9 @@ describe("diffConfigFilesAgainst", () => {
     const sha = await aCleanCommit(dir);
     await write(dir, {
       [MARKER]: '{ "edited": true }\n',
-      ".zitadel/flows/kiosk login.json": "{}\n",
-      '.zitadel/flows/say "hi".json': "{}\n",
-      ".zitadel/flows/émigré.json": "{}\n",
+      ".zitadel/schemas/kiosk login.json": "{}\n",
+      '.zitadel/schemas/say "hi".json': "{}\n",
+      ".zitadel/schemas/émigré.json": "{}\n",
     });
     const shown = await diffConfigAgainst(dir, sha);
 

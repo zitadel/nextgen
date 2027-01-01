@@ -27,52 +27,16 @@ describe.skipIf(!serverBinary)("login outcome checks (real instance)", { concurr
   });
 
   it.each(all)("$id: $change", async (scenario) => {
-    const { report, listed } = await run(scenario, server.baseUrl, "flow");
-    expectListedAsRun(listed, report);
-    expectOutcome(report.results, report, scenario);
-    expect(report.verdict).toBe(expectedVerdict(scenario));
-  });
-
-  // The same people on the calls an app's server makes. What comes out
-  // differently there is written down with the scenario.
-  it.each(all)("over the sign-in calls, $id: $change", async (scenario) => {
-    const { report, listed } = await run(scenario, server.baseUrl, "calls");
+    const { report, listed } = await run(scenario, server.baseUrl);
     expect(report.login).toBe("calls");
     expectListedAsRun(listed, report);
-    const expected = { ...scenario, ...scenario.overCalls };
-    // A server whose calls know no identity provider cannot answer for one.
-    const providers = !report.results.some((result) =>
-      `${result.explanation} ${result.reason}`.includes(NO_PROVIDERS),
-    );
-    if (providers) {
-      expectOutcome(report.results, report, expected);
-      expect(report.verdict).toBe(expectedVerdict(expected));
-    } else {
-      const about = (text: string) =>
-        !/google|entra|microsoft|password connection|connection:password/i.test(text);
-      expectOutcome(
-        report.results.filter(({ id, title }) => about(id) && about(title)),
-        { accepted: report.accepted.filter(about) },
-        {
-          fails: expected.fails.filter(about),
-          unverified: expected.unverified?.filter(about),
-          accepted: expected.accepted?.filter(about),
-          warns: expected.warns?.filter(about),
-          passes: expected.passes?.filter(about),
-        },
-      );
-    }
+    expectOutcome(report, scenario);
+    expect(report.verdict).toBe(expectedVerdict(scenario));
   });
 });
 
-const NO_PROVIDERS = "do not know identity providers yet";
-
 /** What came out of a run is what the scenario says, and nothing else failed. */
-function expectOutcome(
-  results: CheckResult[],
-  { accepted }: Pick<CheckReport, "accepted">,
-  expected: Pick<Scenario, "fails" | "unverified" | "accepted" | "warns" | "passes">,
-): void {
+function expectOutcome({ results, accepted }: CheckReport, expected: Scenario): void {
   const titles = (status: CheckResult["status"]) =>
     results.filter((result) => result.status === status).map((result) => result.title);
   expectTitles(titles("failed"), expected.fails);
@@ -131,14 +95,13 @@ function expectListedAsRun(listed: ListedCheck[], report: CheckReport): void {
 async function run(
   scenario: Scenario,
   baseUrl: string,
-  login: "flow" | "calls",
 ): Promise<{ report: CheckReport; listed: ListedCheck[] }> {
   const { remove, ...dirs } = await scenarioDirs(scenario);
   const { accept, revert } = scenario;
   try {
     return {
-      listed: await listChecks({ ...dirs, revert, login }),
-      report: await runChecks({ ...dirs, baseUrl, accept, revert, login }),
+      listed: await listChecks({ ...dirs, revert }),
+      report: await runChecks({ ...dirs, baseUrl, accept, revert }),
     };
   } finally {
     await remove();

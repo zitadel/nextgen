@@ -259,40 +259,6 @@ describe("UserService.exists", () => {
   });
 });
 
-describe("UserService.hasIdentityLink", () => {
-  it("is true for a user who signs in through a provider", async ({ server, client }) => {
-    answering(server, "listUserIdentityLinks", { identity_links: [{ id: "lnk_1" }] });
-
-    await expect(new UserService(client, "proj_1").hasIdentityLink("usr_1")).resolves.toBe(true);
-  });
-
-  it("is false for a user who holds none", async ({ server, client }) => {
-    answering(server, "listUserIdentityLinks", { identity_links: [] });
-
-    await expect(new UserService(client, "proj_1").hasIdentityLink("usr_1")).resolves.toBe(false);
-  });
-
-  it("answers a user who has gone since as holding none, rather than failing", async ({
-    server,
-    client,
-  }) => {
-    answering(server, "listUserIdentityLinks", refusal(404, "usr.not_found"));
-
-    await expect(new UserService(client, "proj_1").hasIdentityLink("usr_1")).resolves.toBe(false);
-  });
-
-  it("raises anything else, so a refused read is not read as no links", async ({
-    server,
-    client,
-  }) => {
-    answering(server, "listUserIdentityLinks", refusal(403, "usr.permission_denied"));
-
-    expect(
-      await rejectionOf(() => new UserService(client, "proj_1").hasIdentityLink("usr_1")),
-    ).toBeInstanceOf(ForbiddenError);
-  });
-});
-
 describe("UserService.credentials", () => {
   it("returns the asked credentials the user holds", async ({ server, client }) => {
     answeringCredentials(server);

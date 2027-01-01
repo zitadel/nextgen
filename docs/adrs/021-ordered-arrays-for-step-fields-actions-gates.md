@@ -8,6 +8,12 @@
 > `actions` in both `flow-step.yaml` and `flow-definition-step.yaml`. `gates`
 > shipped as a map keyed by gate type — the array form was not adopted for
 > gates. `transitions` remains a dictionary as decided below.
+>
+> **Amendment (2026-12-24):** both payloads are gone with stored flows
+> ([ADR 104](104-sign-in-calls-from-a-browser.md) §10). The decision lives on in
+> the step `<zitadel-login>` builds for its templates
+> (`packages/components/src/orchestrator/step.ts`): `fields` and `actions` are
+> ordered arrays of named entries, and there is no `gates`.
 
 ## Decision
 

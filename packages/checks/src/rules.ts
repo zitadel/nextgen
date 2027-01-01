@@ -67,19 +67,16 @@ export interface SkipAttempt {
   /** The person ended up signed in. */
   ok: boolean;
   factors: SessionFactor[];
-  /** The step whose skip link the person took, when one offered it. */
+  /** The page whose skip link the person took, or the step where they tried without one. */
   skippedAt?: string;
   /** How they tried to get around it, where there is no skip link to take. */
   skipped?: string;
-  /** The step that refused to let the person on, and the server's reason. */
-  refusal?: { step: string; error: string };
   failure?: string;
   /** They got in, though not with a session a check accepts. */
   signedIn?: boolean;
   /**
-   * They did not get in, where nothing tells the refusal for a missing second
-   * factor from another: on an app's own pages, or over the sign-in calls. It
-   * counts once they tried to get around it.
+   * They did not get in, and nothing says that it was for another reason than
+   * the missing second factor. It counts once they tried to get around it.
    */
   turnedAway?: boolean;
 }
@@ -94,19 +91,12 @@ export interface Verdict {
 }
 
 /**
- * The step error the server answers with when an action would complete the
- * flow and the verified factors do not meet the authentication policy. It is
- * the only refusal that shows MFA was enforced.
- */
-export const MFA_REFUSAL = "error.unmet_authentication_requirements";
-
-/**
- * Whether MFA held against someone taking the skip link. It holds when they
- * got in with two factor types all the same, or when the server refused them
- * for not meeting the authentication policy. It is broken when they got in on
- * fewer. Anything else proves nothing either way and is unverified: a walk
- * that broke before the skip, and also a refusal for any other reason after
- * it, such as a field the step rejected.
+ * Whether MFA held against someone who tried to get around it. It holds when
+ * they got in with two factor types all the same, or when they were turned
+ * away once they had tried. It is broken when they got in on fewer. Anything
+ * else proves nothing either way and is unverified: a walk that broke before
+ * they could try, and one that stopped after it for a reason of its own, such
+ * as a server error.
  */
 export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
   const methods = attempt.factors
@@ -127,14 +117,6 @@ export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
         : `no step offers a way around the second factor; signed in with ${methods.join(" + ")}`,
     };
   }
-  if (attempt.refusal?.error === MFA_REFUSAL) {
-    return {
-      status: "passed",
-      note: attempt.skippedAt
-        ? `${skipped} and was refused on "${attempt.refusal.step}" (${MFA_REFUSAL}), as it should be`
-        : `no step offers a way around the second factor, and the server refused a session on one factor on "${attempt.refusal.step}" (${MFA_REFUSAL})`,
-    };
-  }
   const stopped = attempt.failure ?? "no reason given";
   if (attempt.signedIn) {
     return { status: "failed", reason: stopped };
@@ -149,7 +131,9 @@ export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
     status: "unverified",
     reason: attempt.skippedAt
       ? `${skipped}, and the sign-in then stopped for a reason that is not the MFA refusal (${stopped}); that does not show MFA held`
-      : `the sign-in stopped before any skip link could be tried (${stopped})`,
+      : `the sign-in stopped before ${
+          attempt.skipped ? "anyone came to a second factor" : "any skip link could be tried"
+        } (${stopped})`,
   };
 }
 
@@ -173,7 +157,7 @@ export function judgeClaim(input: {
   sent: unknown;
   /** What the user holds in the property after the sign-in. */
   stored: unknown;
-  /** What made the person type the property, when something did: `step "email"`. */
+  /** What made the person type the property, when something did: `page "Sign up"`. */
   askedOn?: string;
 }): ClaimVerdict {
   const { property, claim, provider, sent, stored, askedOn } = input;

@@ -36,8 +36,8 @@ func writeExport(t *testing.T, path string, ops map[string]map[string]float64) {
 func TestSummarizeMergesRunsPerOperation(t *testing.T) {
 	dir := t.TempDir()
 	writeExport(t, filepath.Join(dir, "login-5.json"), map[string]map[string]float64{
-		"create_flow":     {"count": 282, "rate": 56.4, "failed": 0, "med": 3.97, "p95": 23.12, "p99": 31.07},
-		"submit_password": {"count": 282, "rate": 56.4, "failed": 2, "errors": 3, "med": 74.18, "p95": 91.34, "p99": 106.97},
+		"create_sign_in":  {"count": 282, "rate": 56.4, "failed": 0, "med": 3.97, "p95": 23.12, "p99": 31.07},
+		"verify_password": {"count": 282, "rate": 56.4, "failed": 2, "errors": 3, "med": 74.18, "p95": 91.34, "p99": 106.97},
 	})
 	writeExport(t, filepath.Join(dir, "getUser-1.json"), map[string]map[string]float64{
 		"get_user": {"count": 5578, "rate": 1117, "failed": 0, "med": 0.64, "p95": 1.57, "p99": 3.28},
@@ -53,8 +53,8 @@ func TestSummarizeMergesRunsPerOperation(t *testing.T) {
 	}
 	want := []Row{
 		{Scenario: "getUser", VUs: 1, Op: "get_user", N: 5578, RPS: 1117, Failed: 0, Duration: Quantiles{0.64, 1.57, 3.28}},
-		{Scenario: "login", VUs: 5, Op: "create_flow", N: 282, RPS: 56.4, Failed: 0, Duration: Quantiles{3.97, 23.12, 31.07}},
-		{Scenario: "login", VUs: 5, Op: "submit_password", N: 282, RPS: 56.4, Failed: 2, Errors: 3, Duration: Quantiles{74.18, 91.34, 106.97}},
+		{Scenario: "login", VUs: 5, Op: "create_sign_in", N: 282, RPS: 56.4, Failed: 0, Duration: Quantiles{3.97, 23.12, 31.07}},
+		{Scenario: "login", VUs: 5, Op: "verify_password", N: 282, RPS: 56.4, Failed: 2, Errors: 3, Duration: Quantiles{74.18, 91.34, 106.97}},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("rows = %d, want %d: %+v", len(rows), len(want), rows)
@@ -135,8 +135,8 @@ func TestSummarizeSkipsOperationsWithoutRequests(t *testing.T) {
 }
 
 func TestMarkdownHasOneRowPerOperation(t *testing.T) {
-	md := Markdown(SweepMeta{Commit: "abc"}, []Row{{Scenario: "login", Op: "create_flow", VUs: 1, N: 3}})
-	if want := "| login | create_flow | 1 | 3 |"; !strings.Contains(md, want) {
+	md := Markdown(SweepMeta{Commit: "abc"}, []Row{{Scenario: "login", Op: "create_sign_in", VUs: 1, N: 3}})
+	if want := "| login | create_sign_in | 1 | 3 |"; !strings.Contains(md, want) {
 		t.Errorf("markdown lacks %q:\n%s", want, md)
 	}
 }

@@ -18,8 +18,6 @@ const (
 	TokenTypeOIDCAccessToken
 	TokenTypeSAMLAssertion
 	TokenTypePersonalAccessToken
-	// TokenTypeFlow is carried in a flow-engine cookie; it is not stored and must not be used as a bearer token.
-	TokenTypeFlow
 	// TokenTypeJWTProfile is a self-signed JWT verified with a stored public key; it is not stored but may be used as a bearer token.
 	TokenTypeJWTProfile
 	// TokenTypeProjectToken is the confidential-plane project secret (ADR 036)
@@ -42,8 +40,6 @@ func (t TokenType) Persistable() bool {
 		return true
 	case TokenTypePersonalAccessToken:
 		return true
-	case TokenTypeFlow:
-		return false
 	case TokenTypeJWTProfile:
 		return false
 	case TokenTypeProjectToken:

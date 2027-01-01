@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it, vi } from "vitest";
+
+import { en } from "@zitadel/components/locales";
 
 import {
   CREATE_USER_STEPS,
@@ -86,29 +86,22 @@ describe("the page the sign-up page opens next", () => {
   });
 });
 
-it("knows the step that creates the user by the name the platform flow gives it", () => {
-  const flow = JSON.parse(
-    readFileSync(
-      new URL("../../../packages/config/defaults/default-login.json", import.meta.url),
-      "utf8",
-    ),
-  ) as { steps: { name: string; on_success?: string }[] };
-  const creating = flow.steps.filter((step) => step.on_success === "create_user");
-  expect(creating.map((step) => step.name)).toEqual([...CREATE_USER_STEPS]);
+it("knows the steps that create the user by the names the login gives them", () => {
+  for (const step of CREATE_USER_STEPS) expect(en).toHaveProperty([`${step}.title`]);
 });
 
 describe("a sign-up the widget finishes", () => {
-  /** A widget on a page, its flow's steps rendered in order, then its end. */
-  function flow(steps: { name: string; complete?: string }[]) {
+  /** A widget on a page, its steps rendered in order, then its end. */
+  function walk(steps: { name: string; complete?: string }[]) {
     const page = new EventTarget();
     const onSignUp = vi.fn(async () => {});
     const waited: unknown[] = [];
     watchSignUps(page, onSignUp);
     for (const step of steps) {
-      page.dispatchEvent(new CustomEvent("zitadel-flow-step", { detail: { step } }));
+      page.dispatchEvent(new CustomEvent("zitadel-login-step", { detail: { step } }));
     }
     page.dispatchEvent(
-      new CustomEvent("zitadel-flow-complete", {
+      new CustomEvent("zitadel-login-complete", {
         detail: { behavior: "show", waitUntil: (work: unknown) => waited.push(work) },
       }),
     );
@@ -117,13 +110,12 @@ describe("a sign-up the widget finishes", () => {
 
   const done = { name: "done", complete: "show" };
 
-  it("is reported once, and the widget waits for it before it leaves the page", () => {
-    const { onSignUp, waited } = flow([
-      { name: "identifier" },
-      { name: "register" },
-      { name: "register-password" },
-      done,
-    ]);
+  it.each([
+    ["with a password", [{ name: "register" }, { name: "register-password" }]],
+    ["with a passkey", [{ name: "register" }]],
+    ["with a provider", [{ name: "register-sso" }]],
+  ])("is reported once %s, and the widget waits for it before it leaves the page", (_, steps) => {
+    const { onSignUp, waited } = walk([...steps, done]);
     expect(onSignUp).toHaveBeenCalledOnce();
     expect(waited).toHaveLength(1);
   });
@@ -135,6 +127,6 @@ describe("a sign-up the widget finishes", () => {
       [{ name: "register" }, { name: "register-password" }, { name: "password" }, done],
     ],
   ])("is not %s", (_, steps) => {
-    expect(flow(steps).onSignUp).not.toHaveBeenCalled();
+    expect(walk(steps).onSignUp).not.toHaveBeenCalled();
   });
 });

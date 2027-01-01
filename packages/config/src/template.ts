@@ -131,9 +131,8 @@ function getParseEngine(): Liquid {
 }
 
 /**
- * Validates a login template. Pure and non-throwing, like
- * `validateFlowDefinition`: returns an issue list, empty when the template
- * is valid.
+ * Validates a login template. Pure and non-throwing: returns an issue list,
+ * empty when the template is valid.
  */
 export function validateLoginTemplate(template: string): TemplateValidationIssue[] {
   const issues: TemplateValidationIssue[] = [];

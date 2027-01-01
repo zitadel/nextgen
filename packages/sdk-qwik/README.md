@@ -32,7 +32,7 @@ export default component$(() => {
 
 `<ZitadelLogout project={project} postSignOutUrl="/login" />` works the same way.
 
-`ZitadelLogin` also takes `resumeFlowId`, an existing flow to resume instead of starting a new one; unset, `null` or `""` falls back to the `flow` query parameter.
+`ZitadelLogin` also takes `resumeAttemptId`, the id of a sign-in to resume instead of starting a new one; unset, `null` or `""` falls back to the `sign_in` query parameter.
 
 The signed-in session card is `<ZitadelSession project={project} />` (exported as `ZitadelSession`).
 
@@ -50,15 +50,17 @@ The signed-in session card is `<ZitadelSession project={project} />` (exported a
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
 | `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
-| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
-| `flowPurpose` | `ZitadelFlowPurpose` | unset | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
+| `purpose` | `"login"` or `"register"` | unset | Login | Screen to open. Unset reads the `purpose` query parameter of the page, and then opens the sign-in screen. |
+| `steps` | `"one"` or `"two"` | `"two"` | Login | Asks for the login name and the password on one screen or on two. |
+| `first` | `"password"` or `"passkey"` | `"password"` | Login | The way to sign in that is offered first where the project allows both. |
+| `offerPasskey` | `boolean` | `false` | Login | Asks people who signed in with a password and have no passkey yet to add one. They can skip it. |
+| `solveCaptcha` | `() => Promise<string>` | unset | Login | Resolves with the token of the project's own captcha, such as Cloudflare Turnstile. Zitadel's own captcha needs no function. |
 | `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control or bidirectional control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
-| `teamId` | `string` | unset | Login | Scopes the sign-in to one team, at most 128 characters and no control or bidirectional control characters. Also read from the `team_id` query parameter. |
-| `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
+| `userSchema` | `string` | unset | Login | The user schema a new account gets, by its `objectType`. Needed only in a project with several. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. When the page's `next` query parameter names a path on the same origin, as the server SDKs' middleware sets it for a signed-out visit to a protected route, the widget returns there instead. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own. |
 | `postSignOutUrl` | `string` | unset | Logout, Session | Where to navigate after sign-out. |
-| `resumeFlowId` | `string` or `null` | unset | Login | An existing flow's id to resume instead of starting a new flow; unset, `null` or `""` falls back to the `flow` query parameter, and an id that no longer resolves starts a new flow. |
+| `resumeAttemptId` | `string` or `null` | unset | Login | The id of a sign-in to resume instead of starting a new one; unset, `null` or `""` falls back to the `sign_in` query parameter, and a sign-in that is over starts a new one. |
 | `variant` | `"widget"` or `"page"` | `"widget"` | Login, Session | `widget` is content-sized and paints no page chrome; `page` claims the viewport, paints the surface background and loads the brand font, and on Login focuses the first field. |
 | `theme` | `"light"`, `"dark"` or `"auto"` | unset | Login, Logout, Session | Colour mode. Unset follows the tenant's branding theme on Login, then the variant default (`dark` for `page`, `auto` for `widget`); Logout defaults to `auto`. `auto` follows `prefers-color-scheme`. |
 | `suppressHeader` | `boolean` | `false` | Login, Session | Visually hides the widget's own heading block while keeping it in the accessibility tree, for pages that already carry the heading. |
@@ -68,7 +70,7 @@ The signed-in session card is `<ZitadelSession project={project} />` (exported a
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides merged over the builtin dictionaries, keyed by primary language subtag, for example `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | BCP-47 language override. |
 
-`accountName`, `flowPurpose` and `teamId` start the sign-in the way the URL parameters of the same meaning do. The widget reads `account_name`, `flow_purpose` and `team_id` from the page's query string, as it reads `next`. A prop wins over the parameter of the same meaning, and an invalid parameter value is ignored. A `purpose` that is set, `login` included, wins over the `flow_purpose` query parameter; when it is unset, the parameter decides. Only `login` and `register` run on the default flow, and a purpose from the URL that the project has no flow for falls back to the page's own `purpose`. The widget sends `accountName` as the flow's `hint.login_name`, `flowPurpose` as its `purpose` and `teamId` as its `hint.team_id`, and pre-fills the identifier field. It never submits the account name for the visitor and never looks it up. An authorization request's own login hint takes precedence over `accountName`. `purpose` is the older name of `flowPurpose`; it still works, and `flowPurpose` wins when both are set.
+`accountName` and `purpose` start the sign-in the way the URL parameters of the same meaning do. The widget reads `account_name` and `purpose` from the page's query string, as it reads `next`. A prop wins over the parameter of the same meaning, and an invalid parameter value is ignored. The sign-up screen opens only where the project's sign-up policy lets people create an account. The widget pre-fills the login name with `accountName` and never submits it for the visitor. It never submits the account name for the visitor and never looks it up. An authorization request's own login hint takes precedence over `accountName`.
 
 **Security:** the account name is visible in the URL, in logs and in browser history. It carries no secret and the server never trusts it, so pass an address and never a password or token.
 
@@ -76,18 +78,18 @@ Each widget event reaches the callback in the last column, which receives the ev
 
 | Widget event | Fires when | Detail | Widgets | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login | `onFlowStep$` |
-| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput$` |
-| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete$` |
-| `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect$` |
-| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError$` |
+| `zitadel-login-step` | The login shows a step, the first one included. | `{ step }` | Login | `onLoginStep$` |
+| `zitadel-login-input` | The visitor edits a field. | `{ name, value }` | Login | `onLoginInput$` |
+| `zitadel-login-complete` | The sign-in succeeded. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onLoginComplete$` |
+| `zitadel-login-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onLoginRedirect$` |
+| `zitadel-login-error` | The sign-in failed. | `{ message }` | Login | `onLoginError$` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout$` |
 
 ```tsx
-<ZitadelLogin project={project} theme="light" onFlowComplete$={(detail) => track(detail)} />
+<ZitadelLogin project={project} theme="light" onLoginComplete$={(detail) => track(detail)} />
 ```
 
-A Qwik callback does not hold up the navigation: the widget navigates after `zitadel-flow-complete`, `zitadel-flow-redirect` or `zitadel-signout` without waiting for it (see [Server rendering](#server-rendering) for the limit).
+A Qwik callback does not hold up the navigation: the widget navigates after `zitadel-login-complete`, `zitadel-login-redirect` or `zitadel-signout` without waiting for it (see [Server rendering](#server-rendering) for the limit).
 
 ## Reading the session in your own UI
 
@@ -121,7 +123,7 @@ The project and proxy path come from `configureZitadel()`, and the proxy path fa
 
 On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
 
-Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the hook shares the session with `signOut()` and with the stock session and logout components, so it shows their sign-out without another read. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the hook shares the session with `signOut()` and with the stock session and logout components, so it shows their sign-out without another read. The hook does not read again on the `zitadel-login-complete` event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
 
 Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with a server-side read instead.
 
@@ -139,7 +141,7 @@ await signOut({ redirectTo: "/" });
 
 `signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `ZitadelLogin` on that page returns to the path after sign-in, if it has a `postSignInUrl`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
 
-`signIn({ redirectTo, loginPath, accountName, flowPurpose, teamId })` also puts `accountName`, `flowPurpose` and `teamId` on the login URL as the `account_name`, `flow_purpose` and `team_id` query parameters, next to `next`. Omitted options add nothing. An invalid `flowPurpose`, `accountName` or `teamId` is refused with the error code `E_ZITADEL_NAVIGATION_REFUSED`, and nothing is navigated; the message never holds the account name. For example, `signIn({ accountName: "ada@example.com", flowPurpose: "register" })` goes to `/login?account_name=ada%40example.com&flow_purpose=register`.
+`signIn({ redirectTo, loginPath, accountName, purpose })` also puts `accountName` and `purpose` on the login URL as the `account_name` and `purpose` query parameters, next to `next`. Omitted options add nothing. An invalid `purpose` or `accountName` is refused with the error code `E_ZITADEL_NAVIGATION_REFUSED`, and nothing is navigated; the message never holds the account name. For example, `signIn({ accountName: "ada@example.com", purpose: "register" })` goes to `/login?account_name=ada%40example.com&purpose=register`.
 
 `signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `ZitadelLogout` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event, unless the page still showed that user: then the event fires once. Unless `redirectTo` leaves the page, the session hooks and a mounted `ZitadelSession` or `ZitadelLogout` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.
 
@@ -234,7 +236,7 @@ export const SaveName = component$(() => {
 
 ## Server rendering
 
-If your app renders on the server, pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. `ZitadelLogout` and `ZitadelSession` do the same, and the other string and boolean options (`purpose`, `flowPurpose`, `accountName`, `teamId`, `flowName`, `postSignInUrl`, `forcePostSignInUrl`, `resumeFlowId`, `postSignOutUrl`, `variant`, `theme`, `heading`, `logoutLabel`, `lang`, `suppressHeader`, `suppressPasswordToggle`) are written as attributes too. A `project` handle contributes its `projectId`, `proxyPath`, `url` and `publishableKey` as attributes; the rest of the handle, and `locales`, are set as element properties after hydration, so a widget that needs `locales` still gets them only on the client. Each `on…$` callback is wrapped in a Qwik QRL that loads the first time it is needed. The widget can navigate before that handler has run, so it does not wait for async work in a callback, and that work can be cut off, and a terminal event that fires before the wrapper attaches its listeners can be missed. This is a known limit of the SDK, and it is not buffered yet. An unset, empty or `null` `resumeFlowId`, `postSignInUrl` and `postSignOutUrl` write no attribute, a `false` flag writes none, and an empty `proxyPath` is written as `/`.
+If your app renders on the server, pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the login. `ZitadelLogout` and `ZitadelSession` do the same, and the other string and boolean options (`purpose`, `steps`, `first`, `offerPasskey`, `accountName`, `userSchema`, `postSignInUrl`, `forcePostSignInUrl`, `resumeAttemptId`, `postSignOutUrl`, `variant`, `theme`, `heading`, `logoutLabel`, `lang`, `suppressHeader`, `suppressPasswordToggle`) are written as attributes too. A `project` handle contributes its `projectId`, `proxyPath`, `url` and `publishableKey` as attributes; the rest of the handle, and `locales`, are set as element properties after hydration, so a widget that needs `locales` still gets them only on the client. Each `on…$` callback is wrapped in a Qwik QRL that loads the first time it is needed. The widget can navigate before that handler has run, so it does not wait for async work in a callback, and that work can be cut off, and a terminal event that fires before the wrapper attaches its listeners can be missed. This is a known limit of the SDK, and it is not buffered yet. An unset, empty or `null` `resumeAttemptId`, `postSignInUrl` and `postSignOutUrl` write no attribute, a `false` flag writes none, and an empty `proxyPath` is written as `/`.
 
 ## Serving under a base path
 

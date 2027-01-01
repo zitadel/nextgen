@@ -37,13 +37,13 @@ const STAGES: Stage[] = [
     icon: SquareTerminal,
     title: "Create",
     command: "project create --origin …",
-    body: "Creates the project for your app’s URL and writes its keys and a starter user schema, login flow and policies to your app’s folder.",
+    body: "Creates the project for your app’s URL and writes its keys and a starter user schema and policies to your app’s folder.",
   },
   {
     icon: MonitorCog,
     title: "Build locally",
     command: "start",
-    body: "Runs Zitadel on your machine. Shape user schemas, flows and policies in .zitadel/ beside your code; doctor checks the setup.",
+    body: "Runs Zitadel on your machine. Shape user schemas and policies in .zitadel/ beside your code; doctor checks the setup.",
   },
   {
     icon: Rocket,
@@ -91,8 +91,8 @@ export function ProjectLifecycle({ className }: { className?: string }) {
           From your app’s folder to production
         </h2>
         <p className="text-sm text-muted-foreground">
-          A project is the sign-in of one app in one environment: its users, user schemas, login
-          flow and branding. You shape it as code with the CLI, and watch it run here.
+          A project is the sign-in of one app in one environment: its users, user schemas and
+          branding. You shape it as code with the CLI, and watch it run here.
         </p>
       </header>
 
@@ -104,8 +104,8 @@ export function ProjectLifecycle({ className }: { className?: string }) {
 
       <div className="grid gap-3 @3xl/lifecycle:grid-cols-2">
         <Ownership icon={FolderGit2} title="Changed in your repository">
-          User schemas, login flows and policies live in <InlineCode>.zitadel/</InlineCode> beside
-          your code. Review them like code, and ship them with <InlineCode>deploy</InlineCode>.
+          User schemas, policies and branding live in <InlineCode>.zitadel/</InlineCode> beside your
+          code. Review them like code, and ship them with <InlineCode>deploy</InlineCode>.
         </Ownership>
         <Ownership icon={Users} title="Run from the console">
           The people: who signed up, the teams they belong to and who administers each project. What

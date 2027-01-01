@@ -10,7 +10,7 @@ import {
   isCancellation,
   toZitadelError,
 } from "@/lib/errors";
-import { BrokenFlowsError, ConfigError, ConflictError, NotFoundError } from "@/lib/zitadel";
+import { ConfigError, ConflictError, NotFoundError } from "@/lib/zitadel";
 
 describe("EXIT_CODES", () => {
   it("maps every error code to its documented exit number", () => {
@@ -139,28 +139,6 @@ describe("toZitadelError", () => {
       }),
       "E_VALIDATION",
     ],
-    [
-      "a BrokenFlowsError for a flow that would break",
-      new BrokenFlowsError({
-        kind: "broken",
-        file: "default-human-user.json",
-        heading: "A login flow would break:",
-        issues: [],
-      }),
-      "E_VALIDATION",
-    ],
-    [
-      "a BrokenFlowsError for a method still in use",
-      new BrokenFlowsError({
-        kind: "method-in-use",
-        method: "password",
-        uses: [],
-        file: "default-human-user.json",
-        heading: "A login flow would break:",
-        issues: [],
-      }),
-      "E_VALIDATION",
-    ],
   ])("maps %s to %s", (_name, err, code) => {
     expect(toZitadelError(err).code).toBe(code);
   });
@@ -172,20 +150,6 @@ describe("toZitadelError", () => {
     });
     const result = toZitadelError(err);
     expect([result.message, result.details]).toEqual(["boom", { file: "a.json" }]);
-  });
-
-  it("passes a BrokenFlowsError's message and details on", () => {
-    const err = new BrokenFlowsError({
-      kind: "broken",
-      file: "default-human-user.json",
-      heading: "A login flow would break:",
-      issues: [],
-    });
-    const result = toZitadelError(err);
-    expect([result.message, result.details]).toEqual([
-      "A login flow would break:",
-      { file: "default-human-user.json", issues: [] },
-    ]);
   });
 
   it("leaves out the details a ConfigError was made with none of", () => {
@@ -310,22 +274,17 @@ describe("toZitadelError", () => {
   it("surfaces the server's message + nested details.details on ApiError 400", () => {
     const err = responseFailure(
       400,
-      "http://mock/flow_definitions/flow_1?project_id=proj_1",
+      "http://mock/schemas/sch_1?project_id=proj_1",
       {
-        code: "flowdef.invalid",
-        message: "flow definition: invalid",
-        details: {
-          details:
-            "required fields [company] in user schema are missing in the flow definition steps",
-        },
+        code: "sch.invalid_request",
+        message: "schema: invalid",
+        details: { details: "x-sign-up names unknown property company" },
       },
-      "PUT http://mock/flow_definitions/flow_1?project_id=proj_1 returned 400",
+      "PUT http://mock/schemas/sch_1?project_id=proj_1 returned 400",
     );
     const result = toZitadelError(err);
     expect(result.code).toBe("E_VALIDATION");
-    expect(result.message).toBe(
-      "flow definition: invalid: required fields [company] in user schema are missing in the flow definition steps",
-    );
+    expect(result.message).toBe("schema: invalid: x-sign-up names unknown property company");
   });
 
   it("uses the server's message when details is a plain string", () => {
@@ -460,7 +419,7 @@ describe("a failure as a person is shown it", () => {
       ["npm install failed"],
       ["http://localhost:9/users/query got no response"],
       ["usr_1 was not found on the project"],
-      [".zitadel/state.json could not be read"],
+      [".zitadel/secret could not be read"],
       ["--client-id was given an empty value"],
       ["POST http://localhost:9/users/query got no response"],
     ])("leaves %j exactly as it was thrown", (message) => {

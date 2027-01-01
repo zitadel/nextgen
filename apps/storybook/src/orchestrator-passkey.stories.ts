@@ -33,11 +33,10 @@ export default {
   args: { ...orchestratorDefaultArgs, passkey: true },
   argTypes: {
     ...orchestratorArgTypes,
-    // This group is defined by passkeys being enabled on a login flow, so lock
-    // the two controls that would break it: `purpose` (passkey is offered on the
-    // login steps — identifier and password — so the `register` entry step has
-    // no passkey action) and `passkey` itself (turning it off removes the action
-    // these stories depend on, timing out PasskeyLogin's play). The rest —
+    // This group is defined by passkeys being on, so lock the two controls that
+    // would break it: `purpose` (the sign-up's first screen has no passkey
+    // button) and `passkey` itself (turning it off removes the button these
+    // stories depend on, timing out PasskeyLogin's play). The rest — steps,
     // variant, theme, branding, sso — stay.
     purpose: {
       ...orchestratorArgTypes.purpose,
@@ -56,17 +55,19 @@ export default {
 type Story = StoryObj<OrchestratorArgs>;
 
 /**
- * Passkeys enabled on the project: the identifier step adds a "Sign in with a
- * passkey" action alongside the email field (the `passkey` flow-engine knob).
- * Choosing it drives the flow to the dedicated `passkey-login` step, where the
- * WebAuthn ceremony runs via the invisible `<zl-passkey>` -- see `PasskeyLogin`
- * for the step the choice leads to.
+ * Passkeys enabled on the project: the first screen adds a "Sign in with a
+ * passkey" button alongside the email field (the `passkey` knob). Choosing it
+ * leads to a screen of its own, where the WebAuthn ceremony runs via the
+ * invisible `<zl-passkey>` -- see `PasskeyLogin`.
  */
 export const PasskeyOffered: Story = { args: { passkey: true } };
 
+/** The passkey button leads, and the password waits behind a link (`first="passkey"`). */
+export const PasskeyFirst: Story = { args: { first: "passkey" } };
+
 /**
- * The dedicated passkey sign-in step (`passkey-login`), reached by choosing "Sign
- * in with a passkey" on the identifier. That step mounts the invisible
+ * The dedicated passkey sign-in step (`passkey`), reached by choosing "Sign
+ * in with a passkey" on the first screen. That step mounts the invisible
  * `<zl-passkey>`, which fires a real `navigator.credentials.get()` ceremony -- the
  * OS passkey prompt -- the instant it renders, and that can't complete in the
  * workbench. `holdPasskeyCeremony` keeps it in flight: under Vitest a virtual
@@ -77,13 +78,12 @@ export const PasskeyOffered: Story = { args: { passkey: true } };
  * "waiting for your passkey" UI instead of raising the prompt; the returned
  * teardown restores it. This is the one story here that runs in the Storybook
  * test run (`!no-test`), on the design-system default branding, because the
- * `centered` preset's primary button misses the 4.5:1 contrast check. The legacy
- * `passkey-setup` / `passkey-upsell` pair is deliberately not storied -- the
- * default flow no longer routes through it. See apps/storybook/AGENTS.md.
+ * `centered` preset's primary button misses the 4.5:1 contrast check. See
+ * apps/storybook/AGENTS.md.
  */
 export const PasskeyLogin: Story = {
   args: { passkey: true, branding: "none" },
-  // This story drives a fixed identifier → passkey-login journey, so the
+  // This story drives a fixed journey to the passkey screen, so the
   // operator-preview control doesn't apply (preview freezes the entry step and
   // submits nothing). Lock it rather than let it silently no-op in the URL.
   argTypes: {

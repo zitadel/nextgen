@@ -11,8 +11,8 @@ const sessionStateCacheControl = "private, no-store"
 
 // WithSessionStateNoStore prevents responses that carry session state or a
 // credential from being stored: GET .../sessions/me and GET
-// .../sessions/me/csrf, and the flow start, step render and submit, which set
-// the flow cookie and can return the single-use handoff token, of a project
+// .../sessions/me/csrf, and the sign-in and sign-up calls, which set cookies
+// and can return a session token or the single-use handoff token, of a project
 // (/projects/{project_id}/...) and of the platform (/platform/...). It wraps
 // the generated server so the header is also present on security and
 // decoding errors emitted before the operation handler runs. It runs ahead of
@@ -29,8 +29,6 @@ func WithSessionStateNoStore(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
-
-const flowCollection = "/flows"
 
 func isNoStoreOperation(method, path string) bool {
 	if rest, ok := strings.CutPrefix(path, client.PathPrefix); ok && strings.HasPrefix(rest, "/") {
@@ -51,23 +49,9 @@ func isNoStoreOperation(method, path string) bool {
 	if method == http.MethodGet && (path == "/sessions/me" || path == "/sessions/me/csrf") {
 		return true
 	}
-	// Flow start shares the step response, and with it the documented header.
-	if method == http.MethodPost && path == flowCollection {
-		return true
-	}
-	rest, ok := strings.CutPrefix(path, flowCollection+"/")
-	if !ok || rest == "" {
-		return false
-	}
-	id, sub, nested := strings.Cut(rest, "/")
-	if id == "" {
-		return false
-	}
-	switch {
-	case method == http.MethodGet && !nested:
-		return true
-	case method == http.MethodPost && nested && sub == "submit":
-		return true
+	if method == http.MethodPost {
+		attempt, isVerify := strings.CutSuffix(path, "/verify")
+		return path == "/sign_ins" || path == "/sign_ups" || isVerify && strings.HasPrefix(attempt, "/sign_ins/")
 	}
 	return false
 }

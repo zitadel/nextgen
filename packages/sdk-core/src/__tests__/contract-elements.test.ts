@@ -71,7 +71,7 @@ describe("widget tags ↔ @zitadel/components", () => {
  * The SPA SDK wrappers take their props from the config types in `types.ts`,
  * while the elements' real public properties are the Lit reactive properties
  * in `@zitadel/components`. Nothing tied the two together, so a property added
- * to an element (`resumeFlowId`) was silently missing from every wrapper. This
+ * to an element (`resumeAttemptId`) was silently missing from every wrapper. This
  * lives here, not in `@zitadel/components`, because the dependency points this
  * way: `sdk-core` already depends on the components (for the event guard
  * above) and the components never import `sdk-core`.
@@ -91,13 +91,15 @@ const LOGIN_CONFIG_KEYS = {
   suppressHeader: true,
   suppressPasswordToggle: true,
   purpose: true,
-  flowName: true,
-  flowPurpose: true,
+  steps: true,
+  first: true,
+  offerPasskey: true,
+  solveCaptcha: true,
   accountName: true,
-  teamId: true,
+  userSchema: true,
   postSignInUrl: true,
   forcePostSignInUrl: true,
-  resumeFlowId: true,
+  resumeAttemptId: true,
   locales: true,
   lang: true,
 } satisfies Record<keyof ZitadelLoginConfig, true>;
@@ -134,7 +136,6 @@ const LOGIN_ELEMENT_ONLY: Record<string, string> = {
   url: URL_REASON,
   ...HANDLE_REASONS,
   previewState: "operator preview mode, not part of the shared login config",
-  previewSuccessStep: "operator preview mode, not part of the shared login config",
 };
 
 const SESSION_ELEMENT_ONLY: Record<string, string> = { url: URL_REASON, ...HANDLE_REASONS };

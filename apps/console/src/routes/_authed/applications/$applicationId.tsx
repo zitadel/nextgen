@@ -45,8 +45,8 @@ function ApplicationDetail() {
     <Page>
       <DetailHeader
         icon={AppWindow}
-        // The slug: what flows and other documents call the application, and
-        // fixed for its life.
+        // The slug: what other documents call the application, and fixed for
+        // its life.
         title={application.slug}
         meta={[
           { label: "Application ID", value: application.id, copyable: true },

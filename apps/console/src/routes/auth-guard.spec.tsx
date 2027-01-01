@@ -17,7 +17,7 @@ import { server } from "@/test/msw";
  * away, and sign-out lands back on the login screen.
  *
  * The auth module is mocked at the module boundary; the widget is stubbed
- * because `<zitadel-login>` drives real flow requests on mount, which a
+ * because `<zitadel-login>` makes real sign-in calls on mount, which a
  * jsdom spec neither needs nor supports (the widget has its own browser
  * suite in `@zitadel/components`).
  */

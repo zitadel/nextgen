@@ -55,9 +55,9 @@ if (options.help) {
   process.exit(0);
 }
 
-// A "journey variant" is one unit of work: a preset/remote posture and the
+// A "journey variant" is one unit of work: a login/remote posture and the
 // frameworks it runs. Non-CI derives a single variant from the parsed
-// options; `--ci` runs the fixed CI set (fresh-app matrix, passkey preset,
+// options; `--ci` runs the fixed CI set (fresh-app matrix, passkey-first login,
 // remote https) in this one process so they
 // share the module-level `usedPorts` and never need cross-process port juggling.
 //
@@ -229,15 +229,16 @@ function printUsage() {
 Options:
   --framework <id>         Run one framework: next, nuxt, react, vue, or angular
   --ci                     Run the full CI journey set (fresh-app matrix,
-                           passkey preset, remote https) in one process;
-                           incompatible with --framework/--preset/--remote
+                           passkey-first login, remote https) in one process;
+                           incompatible with --framework/--first/--remote
   --matrix <single|full>   Fresh-app framework scope under --ci (default: full)
   --only <variant>/<fw>    With --ci, run one journey of the set (e.g.
                            fresh-app/vue) in its own slice of the port block
   --concurrency <n>        Number of framework journeys to run in parallel (default: 5)
   --runtime <binary|docker> Local runtime backend (default: binary)
   --image <docker-tag>     Use an existing local runtime image instead of building one
-  --preset <id>            Pass a sign-in preset to project create (e.g. passkey-first)
+  --first <method>         What the app's login offers first: password (default)
+                           or passkey
   --remote                 Create the project on a local https edge for
                            zitadel.test (scripts/https-edge.mjs) in front of the
                            local runtime, instead of --server local: the app
@@ -265,7 +266,7 @@ function buildJourneyVariants() {
     return [
       {
         id: "journey",
-        preset: options.preset,
+        first: options.first,
         remote: options.remote,
         frameworkIds: options.frameworkIds,
       },
@@ -322,7 +323,7 @@ async function createJourneyContext(variant, framework) {
     oidcMockPort,
     playwrightOutputDir: join(playwrightRoot, "output"),
     playwrightReportDir: join(playwrightRoot, "report"),
-    preset: variant.preset,
+    first: variant.first,
     remote: variant.remote,
     // The lane's row in the closing timing table, filled in as it runs.
     timing: { id: `${variant.id}/${framework.id}`, phases: [] },
@@ -387,11 +388,11 @@ async function runFrameworkJourney(context) {
       // Pin every JOURNEY_* variable prepare-app reads: a preceding CI
       // journey step exports its final values through GITHUB_ENV, so the
       // inherited process.env may carry another run's (deleted) app dir
-      // or preset.
+      // or login option.
       JOURNEY_APP_DIR: context.appDir,
       JOURNEY_APP_URL: context.appUrl,
       JOURNEY_FRAMEWORK: framework.id,
-      JOURNEY_PRESET: context.preset,
+      JOURNEY_FIRST: context.first,
       // What project create's --server points at: the local runtime, or the
       // remote lane's https edge in front of it.
       JOURNEY_SERVER: edge?.url ?? "local",
@@ -459,8 +460,8 @@ async function runFrameworkJourney(context) {
             // The claim spec spawns the CLI through the journey registry, which
             // needs the same npmrc the prepare-app steps used.
             NPM_CONFIG_USERCONFIG: registryPaths.npmrcPath,
-            // Always explicit ("" = default preset): see the prepare-app note.
-            JOURNEY_PRESET: context.preset,
+            // Always explicit ("" = the login's own default): see the prepare-app note.
+            JOURNEY_FIRST: context.first,
             // Always explicit ("" = no mock in this lane): the specs that
             // sign in through the mock skip without it.
             JOURNEY_OIDC_MOCK_URL: context.oidcMock?.issuer ?? "",

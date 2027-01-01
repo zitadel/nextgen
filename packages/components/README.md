@@ -9,10 +9,9 @@ The package exports:
   `<zl-pill>`, `<zl-card>`, `<zl-checkbox>`, `<zl-select>`,
   `<zl-page-shell>`, `<zl-sso-providers>`, and `<zl-passkey>` (a WebAuthn ceremony
   handler that renders only its pending status and cancel button). Form-associated, accessible,
-  branding-aware Lit elements that map 1:1 to the flow API
-  field/action/error primitives and the Figma design system.
+  branding-aware Lit elements that follow the Figma design system.
 - **Orchestrators** — `<zitadel-login>`, a single drop-in element that calls
-  the flow API, renders each step through a Liquid template, manages focus
+  the sign-in and sign-up calls, renders each step through a Liquid template, manages focus
   and form submission, and applies branding/theme/locale; `<zitadel-logout>`
   for sign-out; and `<zitadel-session>`, the post-sign-in "signed in" card
   (session read + sign-out in one element).
@@ -27,7 +26,7 @@ and indirectly by the `apps/console` shell.
 
 Pre-release substrate. APIs are stabilising alongside
 [`docs/design/branding/`](../../docs/design/branding/) and
-[`docs/design/flowengine/`](../../docs/design/flowengine/). Expect minor breaks
+[ADR 104](../../docs/adrs/104-sign-in-calls-from-a-browser.md). Expect minor breaks
 until the first published version. See
 [`docs/design/branding/form-participation.md`](../../docs/design/branding/form-participation.md)
 for the form-association / accessibility decisions baked into every input atom.
@@ -67,8 +66,9 @@ language. `<zitadel-login>` reads the global project handle from
 
 What `<zitadel-login>` handles for you:
 
-- `POST /projects/{project_id}/flows` on mount, `POST /projects/{project_id}/flows/{flow_id}/submit` for every step, terminal
-  `redirect` / `show` honoured automatically.
+- `POST /projects/{project_id}/sign_ins` (or `/sign_ups`) to begin and `POST /projects/{project_id}/sign_ins/{attempt_id}/verify` for
+  every proof after that. The server answers what the person can do next, and the element draws the screen for it: the login name,
+  the password, a passkey, a provider, missing sign-up fields, consent.
 - Native `<form>` semantics: Enter submits, password managers see the inputs,
   `<button type="submit">` works, browser autofill works.
 - Focus moved to the first field on every step change (and on load in
@@ -80,8 +80,8 @@ What `<zitadel-login>` handles for you:
   follows `prefers-color-scheme`).
 - Mandatory gates (terms, captcha) enforced before submit.
 - Output sanitised before injection with the browser's `Element.setHTML()`, or DOMPurify (loaded on demand) where the browser lacks it: safe HTML plus the `<zl-*>` atoms and the attributes their manifests declare.
-- Stateless server: each flow's HttpOnly `_zflow_{flow_id}` cookie is the
-  source of truth between requests; every call runs with
+- Each sign-in is tied to the browser that began it by an HttpOnly cookie
+  (`__Host-_zsignin_<attempt id>`); every call runs with
   `credentials: "include"`.
 
 ### React / Astro / Next
@@ -118,9 +118,8 @@ export function Login({ locales }: Props) {
 The orchestrator calls the typed `@zitadel/api` fetch client
 directly — there is no transport abstraction to swap. Intercept at the
 network layer via the workspace-internal `@zitadel/api-mock`
-package, which walks an xstate flow machine through identifier →
-password → done (with register and SSO branches) using orval-typed step
-fixtures:
+package, which answers the sign-in and sign-up calls the way the server
+does, for the settings a test gives it (`applySignInSettings`):
 
 - **Tests (`msw/node`)** — pass `setupMockHandlers()` from
   `@zitadel/api-mock` into `setupServer(...)`.
@@ -142,7 +141,7 @@ fixtures:
 
 | Surface | Command | What it gives you |
 | --- | --- | --- |
-| **Storybook** | `turbo run dev --filter=@zitadel/storybook` ([:6006](http://localhost:6006)) | The workbench for the Lit atoms and the `<zitadel-login>` orchestrator (MSW via `msw-storybook-addon`, flow/branding as controls). |
+| **Storybook** | `turbo run dev --filter=@zitadel/storybook` ([:6006](http://localhost:6006)) | The workbench for the Lit atoms and the `<zitadel-login>` orchestrator (MSW via `msw-storybook-addon`, options and branding as controls). |
 | **demo-next** | `turbo run start --filter=@zitadel/api-mock` + `turbo run dev --filter=@zitadel/demo-next` | Next.js SDK, middleware, cookies, built `dist/` ([:3002/login](http://localhost:3002/login)). See [`apps/demo-next`](../../apps/demo-next/README.md). |
 | **demo-nuxt** | mock on `:8080`, then `turbo run dev --filter=@zitadel/demo-nuxt` | Nuxt SDK, middleware, cookies, built `dist/` ([:3001/login](http://localhost:3001/login)). See [`apps/demo-nuxt`](../../apps/demo-nuxt/README.md). |
 
@@ -174,7 +173,7 @@ form-associated inputs.
 | Locale | `el.lang = 'de'` / `el.locales = { ... }` | i18n / custom copy |
 | MSW mocks | `setupWorker` / `setupServer` from `msw` | offline / staging / fixtures |
 | Custom template | `zitadel branding eject` → edit Liquid → `zitadel deploy`, or `branding.liquid_template` on the payload | tenant-supplied layouts |
-| Atoms-only | hand-built form | non-standard flow shells |
+| Atoms-only | hand-built form | a login of your own on the sign-in calls |
 
 For styling, start with the generated `--zl-*` variables from
 `@zitadel/design-tokens`, then use host CSS on `zitadel-login { ... }` for page
@@ -251,10 +250,7 @@ Automation can use the stable host and native shadow-root hooks that the default
 template emits. Host atoms expose hooks such as `zitadel-field-email`,
 `zitadel-field-password`, and `zitadel-action-submit`; their native shadow
 controls expose hooks such as `zitadel-input-email`, `zitadel-input-password`,
-and `zitadel-action-submit-button`. Hooks are method-named even when the flow
-engine names a credential field `x-auth-methods#<method>` — the `name`
-attribute keeps that raw form key, only the `data-testid` hooks are normalised
-(`hookName` in `src/internal/hook-name.ts`). For sign-out, `<zitadel-session>`'s
+and `zitadel-action-submit-button`. For sign-out, `<zitadel-session>`'s
 button carries `zitadel-session-logout`, and its native button
 `zitadel-session-logout-button`. `<zitadel-logout>` has no hook. By default it
 shows an avatar menu: open it ("Open user menu"), then target the `.signout-btn`
@@ -268,7 +264,7 @@ renders the bundled `default.liquid`. Tracked as a follow-up.
 
 ## Server rendering and late configuration
 
-A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-purpose`, `account-name`, `team-id`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose`, `flow-purpose`, `account-name`, `team-id` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project, then fetch the identity with the configuration current at that moment. They fetch it again, with the configuration current then, when they are attached again, when the Back button restores the page and when another tab signs in or out.
+A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `account-name`, `user-schema`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose`, `account-name` or `user-schema` that arrives after the start does not change the sign-in already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project, then fetch the identity with the configuration current at that moment. They fetch it again, with the configuration current then, when they are attached again, when the Back button restores the page and when another tab signs in or out.
 
 So the configuration has to be there when the element starts. Give a raw element `project-id` and `proxy-path` as attributes in the server markup, configure globally with `configureZitadel()` before the bundle loads, or mount the widget on the client only, after hydration. Which of these a framework wrapper supports differs, so follow the page for your SDK.
 
@@ -276,7 +272,7 @@ Do not build on server-rendered markup that carries an object-valued prop. React
 
 ### Edge runtimes
 
-Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with the `browser` condition next to `workerd`, `worker` or `edge-light`, so Lit's browser build throws `HTMLElement is not defined` as soon as it is imported. When one of those conditions is active together with `browser`, the package root therefore resolves to a build that never loads Lit and defines no element. It keeps what does not need one: `en` and `businessLocales`, `tokens` and `cssVars`, the branding helpers, the attribution markup and the flow API client. The elements, their manifests, the sanitiser and `ThemeController` are not in it, so a bundle for those runtimes fails at build time if it imports one. The other entries (`./atoms`, `./manifests`, `./orchestrator`, `./standalone`) are unchanged and still need a DOM, as does the root under `browser` alone. Without `browser`, `workerd`, `worker` and `edge-light` resolve to the full root as before.
+Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with the `browser` condition next to `workerd`, `worker` or `edge-light`, so Lit's browser build throws `HTMLElement is not defined` as soon as it is imported. When one of those conditions is active together with `browser`, the package root therefore resolves to a build that never loads Lit and defines no element. It keeps what does not need one: `en` and `businessLocales`, `tokens` and `cssVars`, the branding helpers, the attribution markup and the API client. The elements, their manifests, the sanitiser and `ThemeController` are not in it, so a bundle for those runtimes fails at build time if it imports one. The other entries (`./atoms`, `./manifests`, `./orchestrator`, `./standalone`) are unchanged and still need a DOM, as does the root under `browser` alone. Without `browser`, `workerd`, `worker` and `edge-light` resolve to the full root as before.
 
 ## Element APIs
 
@@ -286,36 +282,39 @@ Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with th
 | --- | --- | --- |
 | `variant` | `'widget' \| 'page'` | Sizing/chrome mode. `widget` (default): content-sized, transparent, no font injection, no initial focus grab. `page`: full-page chrome for dedicated login routes |
 | `theme` | `'light' \| 'dark' \| 'auto'` | Colour mode. Unset defers to `branding.theme.mode`, then to the variant default (`dark` for `page`, `auto` for `widget`). Resolved value lands on `data-theme` |
-| `purpose` | `'login' \| 'register' \| 'recovery' \| 'profiling' \| 'reauth' \| 'link_account'` | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
-| `flowPurpose` / `flow-purpose` | `'login' \| 'register' \| 'recovery' \| 'profiling' \| 'reauth' \| 'link_account'` | Screen to open. Unset, so `purpose` applies. Also read from the `flow_purpose` query parameter |
+| `purpose` | `'login' \| 'register'` | Screen to open. Also read from the `purpose` query parameter. The sign-up screen opens only where the project's sign-up policy lets people create an account |
+| `steps` | `'two' \| 'one'` | How many screens a login name and a password take. `two` (default) asks for the login name first; `one` asks for both at once |
+| `first` | `'password' \| 'passkey'` | The way to sign in that is offered first where the project allows both. Default `password` |
+| `offerPasskey` / `offer-passkey` | `boolean` | Ask people who signed in with a password and have no passkey yet to add one. They can skip it |
+| `solveCaptcha` | `() => Promise<string>` | Gets the token of your own captcha for a sign-up. Object property (not an attribute). Leave it unset with Zitadel's own captcha, which the element solves by itself |
+| `userSchema` / `user-schema` | `string` | The user schema a new account gets, by its `objectType`. Needed only in a project with several |
 | `accountName` / `account-name` | `string` | Pre-fills the sign-in field, at most 254 characters and no control or bidirectional control characters. Never submitted or looked up. Also read from the `account_name` query parameter |
-| `teamId` / `team-id` | `string` | Scopes the sign-in to one team, at most 128 characters and no control or bidirectional control characters. Also read from the `team_id` query parameter |
-| `flowName` / `flow-name` | `string` | Run the flow definition with this `name` instead of the project default |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property (not an attribute). When unset, the element falls back to the global handle from `getZitadelConfig()` |
 | `lang` | `string` | BCP 47 tag (e.g. `"de"`, `"en-US"`). Resolves to a built-in dictionary; falls back to `<html lang>` / `navigator.language` |
 | `locales` | `Record<string, Locale>` | Custom locale dictionaries keyed by language code; spread over the built-in dictionary so partial overrides work. The `en` entries also fill whatever another language has no text for. The widget loads the built-in translation for the page's language itself; import one from `@zitadel/components/locales` only to extend it |
-| `postSignInUrl` / `post-sign-in-url` | `string` | After `complete: "show"`, exchange the `handoff_token` for a session cookie and navigate here, or back to the path in the page's `next` query parameter when that is a path on the page's origin: every server SDK's middleware sends a signed-out visit to a protected route to the login page with `?next=<path>`. A `next` that is a URL, starts with `//`, or holds a `\` or a control or bidirectional control character is ignored |
+| `postSignInUrl` / `post-sign-in-url` | `string` | After sign-in, exchange the `handoff_token` for a session cookie and navigate here, or back to the path in the page's `next` query parameter when that is a path on the page's origin: every server SDK's middleware sends a signed-out visit to a protected route to the login page with `?next=<path>`. A `next` that is a URL, starts with `//`, or holds a `\` or a control or bidirectional control character is ignored |
 | `forcePostSignInUrl` / `force-post-sign-in-url` | `boolean` | Navigate to `post-sign-in-url` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own |
-| `resumeFlowId` / `resume-flow-id` | `string` | Resume an existing flow handle instead of starting fresh. Unset, `null` or `""` fall back to the `flow` query parameter. Every SDK's login wrapper takes it as `resumeFlowId` |
-| `previewState` / `preview-state` | `'default' \| 'validation_error' \| 'submission_error' \| 'loading' \| 'success'` | Preview mode for operator surfaces such as the console's branding screen. The flow still starts, so the step is the one the project serves; the element then shows it in this state, submits nothing and follows no link. Only the purpose's entry step can be previewed. `LOGIN_PREVIEW_STATES` lists the values, and `loginPreviewStatesFor(step)` the ones that show a served step differently from `default`; any other value runs the flow for real |
-| `previewSuccessStep` / `preview-success-step` | `string` | The terminal step the `success` preview paints, for a flow definition that names it differently from the default flow's `done` |
+| `resumeAttemptId` / `resume-attempt-id` | `string` | Resume a sign-in by its id instead of starting a new one. Unset, `null` or `""` fall back to the `sign_in` query parameter, which is how a provider's callback hands a sign-in back. Every SDK's login wrapper takes it as `resumeAttemptId` |
+| `previewState` / `preview-state` | `'default' \| 'validation_error' \| 'submission_error' \| 'loading' \| 'success'` | Preview mode for operator surfaces such as the console's branding screen. A sign-in still starts, so the step is the one the project serves; the element then shows it in this state, submits nothing and follows no link. Only the purpose's entry step can be previewed. `LOGIN_PREVIEW_STATES` lists the values, and `loginPreviewStatesFor(step)` the ones that show a step differently from `default`; any other value runs the login for real |
 
-`accountName`, `flowPurpose` and `teamId` start the sign-in the way the URL parameters of the same meaning do. The widget reads `account_name`, `flow_purpose` and `team_id` from the page's query string, as it reads `next`. A prop wins over the parameter of the same meaning, and an invalid parameter value is ignored. A `purpose` that is set, `login` included, wins over the `flow_purpose` query parameter; when it is unset, the parameter decides. Only `login` and `register` run on the default flow, and a purpose from the URL that the project has no flow for falls back to the page's own `purpose`. The widget sends `accountName` as the flow's `hint.login_name`, `flowPurpose` as its `purpose` and `teamId` as its `hint.team_id`, and pre-fills the identifier field. It never submits the account name for the visitor and never looks it up. An authorization request's own login hint takes precedence over `accountName`. `purpose` is the older name of `flowPurpose`; it still works, and `flowPurpose` wins when both are set.
+These options change how the login looks. What a person has to prove, which providers there are and whether strangers may sign up are the project's settings: its user schema, policies and connections in `.zitadel/`. No option switches one of those rules off.
+
+The element reads `purpose` and `account_name` from the page's query string, as it reads `next`. A prop wins over the parameter of the same meaning, `login` included, and an invalid parameter value is ignored. The element never submits the account name for the visitor and never looks it up. An authorization request's own login hint takes precedence over `accountName`.
 
 **Security:** the account name is visible in the URL, in logs and in browser history. It carries no secret and the server never trusts it, so pass an address and never a password or token.
 
-Events: `zitadel-flow-input`, `zitadel-flow-step`, `zitadel-flow-complete`,
-`zitadel-flow-error`, `zitadel-flow-redirect`. `zitadel-flow-step` fires for
+Events: `zitadel-login-input`, `zitadel-login-step`, `zitadel-login-complete`,
+`zitadel-login-error`, `zitadel-login-redirect`. `zitadel-login-step` fires for
 every applied step including the first, so a host app can drive its own chrome
 (progress, headings, analytics) from mount onwards rather than from the first
 submit. A heading follows `step.purpose`, `login` or `register`: the login
-switches between them by itself when an email does or does not have an account,
-and then shows the visitor a notice saying why. To hide the notice, set its text
-to `""` in `locales` (`notice.user_not_found`, `notice.user_already_exists`,
-`notice.sso_user_not_found`). An `""` under `en` hides it in every language,
+switches between them by itself, for example when somebody signs up with an
+address that already has an account, and then shows the visitor a notice saying
+why. To hide the notice, set its text
+to `""` in `locales` (`notice.user_already_exists`, `notice.sso_user_not_found`). An `""` under `en` hides it in every language,
 unless that language has its own text for it.
 
-`zitadel-flow-redirect` fires when a step hands the browser to an identity
+`zitadel-login-redirect` fires when a step hands the browser to an identity
 provider, carrying the URL to send it to. The widget then navigates there
 itself, with `window.location.assign`: the provider's authorization endpoint
 is a full-page destination on another origin, so there is nothing a router
@@ -324,14 +323,14 @@ cancelable, and a host listener cannot substitute its own navigation. Use it
 to record the hand-off (analytics, a spinner, saving scroll state) before the
 page goes away. The detail carries `waitUntil(promise)`: the widget waits for
 the promises its listeners pass, up to two seconds, before it navigates.
-`zitadel-flow-complete` carries it too, for the navigation
-that follows it. The framework wrappers surface it as `onFlowRedirect`, except
-Vue and Angular, which emit `flowRedirect`, and Qwik, which takes
-`onFlowRedirect$`.
+`zitadel-login-complete` carries it too, for the navigation
+that follows it. The framework wrappers surface it as `onLoginRedirect`, except
+Vue and Angular, which emit `loginRedirect`, and Qwik, which takes
+`onLoginRedirect$`.
 A login page the OAuth authorization endpoint sends a browser to carries the
 request's handle in its `auth_request` query parameter. The element reads it
-there and sends it with the flow it starts, so the page needs no code for it.
-Such a flow ends in a redirect to the OAuth client: the element exchanges the
+there and sends it with the sign-in it starts, so the page needs no code for it.
+Such a sign-in ends in a redirect to the OAuth client: the element exchanges the
 `handoff_token` first, so the visitor is signed in on the login's origin too,
 and then follows `redirect_uri`. For a client that is not the project's own,
 the server puts a `consent` step before that. A template renders it like any
@@ -349,7 +348,7 @@ delete without opening anything. `accept` submits the ticked scopes as `fields.s
 disabled until one of the API's scopes is ticked: to grant nothing, the
 visitor denies. Meanwhile the choice says why (`consent.required`), and
 Enter opens the first section at its first scope. A grant the server refuses
-(`flow.consent_scopes_invalid`) keeps the step, with the reason as its
+keeps the step, with the reason as its
 error. A template that leaves the summary out, such as one written
 before the step existed, gets it back before its first button. The scopes
 offered and the ones ticked to start are always the server's: the element
@@ -363,13 +362,13 @@ a client nobody registered, which is known by the metadata document it
 publishes, the summary also shows the host that serves that document, and a
 warning when the answer goes to a program on the visitor's own device.
 
-Every step of such a flow knows the client that asks, as `client` in the
+Every step of such a sign-in knows the client that asks, as `client` in the
 template context (`client.name`, `client.redirect_host`, `client.first_party`;
-`null` in any other flow), and a text names it through `{client}`. The first
+`null` in any other sign-in), and a text names it through `{client}`. The first
 step says which application the visitor signs in to: where `locales` has a
 `<step>.description.client` text, it replaces the step's description, as
-"to continue to Acme Reports" does on `identifier`, `register` and
-`choose-register`. A `<step>.description` you wrote yourself stays as it is
+"to continue to Acme Reports" does on `identifier` and `register`. A
+`<step>.description` you wrote yourself stays as it is
 until you write its `.client` text too, and a `.client` text set to `""`
 keeps the built-in description, under `en` for every language. The name is
 the client's own text; only the consent step shows the host that proves who
@@ -445,7 +444,7 @@ Single button atom covering every button variant:
 | `label` | `string` | Convenience text; default slot is also supported |
 
 Emits `zl-submit` for both primary submits and secondary navigations — the
-orchestrator switches on `type`/`action` to decide whether to advance the flow
+orchestrator switches on `type`/`action` to decide whether to go on to the next step
 or just notify.
 
 ### `<zl-alert>`
@@ -510,7 +509,7 @@ With an SDK, watch its session hook instead, which reads again on the same
 event. A sign-in is announced when `<zitadel-login>` exchanges the
 handoff itself, either for `post-sign-in-url` or before it returns an
 authorization request to the client; an app that takes the handoff from
-`zitadel-flow-complete` does not announce one. Only tabs of the same origin (scheme, host and port)
+`zitadel-login-complete` does not announce one. Only tabs of the same origin (scheme, host and port)
 hear each other, so `example.com` and `www.example.com` do not. A browser
 without `BroadcastChannel`, or one that blocks the site's storage, does not hear
 other tabs.
@@ -592,8 +591,9 @@ else runs in jsdom.
 
 - [`docs/design/branding/`](../../docs/design/branding/) — token spec, theme,
   template chrome, **and the form-participation ADR**.
-- [`docs/design/flowengine/`](../../docs/design/flowengine/) — flow engine,
-  step shape, template security, visualizer.
+- [ADR 103](../../docs/adrs/103-sign-in-calls-for-an-app-drawn-login.md) and
+  [ADR 104](../../docs/adrs/104-sign-in-calls-from-a-browser.md) — the sign-in
+  and sign-up calls, and what they allow from a browser.
 
 ## License
 

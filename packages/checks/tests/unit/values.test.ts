@@ -127,7 +127,7 @@ describe("generate", () => {
   ])("answers a property of the format %s with one", (format, looks) => {
     const definition = { type: "string", format };
     expect(generate(fieldFor("it", definition), persona)).toMatch(looks);
-    // The same where a step says the format and calls the field a text.
+    // The same where the server says the format and calls the field a text.
     expect(generate({ name: "it", type: "text", validation: { format } }, persona)).toMatch(looks);
   });
 
@@ -169,15 +169,15 @@ describe("generate", () => {
     }
   });
 
-  it("knows the limits of a number that a step does not tell", () => {
-    const step = { name: "age", type: "text", required: true };
+  it("knows the limits of a number that the server does not tell", () => {
+    const field = { name: "age", type: "text", required: true };
     const age = { type: "integer", minimum: 18, maximum: 35 };
 
-    expect(generate(knowing(step, age), persona)).toSatisfy(
+    expect(generate(knowing(field, age), persona)).toSatisfy(
       (value: number) => value >= 18 && value <= 35,
     );
-    expect(knowing(step, undefined)).toEqual(step);
-    expect(knowing(step, { type: "string" })).toEqual(step);
+    expect(knowing(field, undefined)).toEqual(field);
+    expect(knowing(field, { type: "string" })).toEqual(field);
   });
 
   it.each<[LengthBounds | undefined, RegExp]>([
@@ -213,17 +213,17 @@ describe("generate", () => {
     },
   );
 
-  it("gives a persona the same answer each time a step asks", () => {
+  it("gives a persona the same answer each time a login asks", () => {
     const person = new Persona("p");
     const field = { name: "company", type: "text" };
     expect(person.valueFor(field)).toBe(person.valueFor(field));
-    const password = { name: "x-auth-methods#password", type: "password" };
+    const password = { name: "password", type: "password" };
     expect(person.valueFor(password)).toBe(person.valueFor(password));
   });
 
-  it("makes a password as long as the step demands, or exactly that long", () => {
+  it("makes a password as long as the login demands, or exactly that long", () => {
     const strict = {
-      name: "x-auth-methods#password",
+      name: "password",
       type: "password",
       validation: { min_length: 40 },
     };
@@ -243,12 +243,12 @@ describe("generate", () => {
     { min: 15, max: Infinity, length: 22 },
   ])("makes no password longer than it may be: $min to $max", ({ length, ...bounds }) => {
     expect(makePassword(bounds, false)).toHaveLength(length);
-    const step = {
-      name: "x-auth-methods#password",
+    const field = {
+      name: "password",
       type: "password",
       validation: { min_length: bounds.min, max_length: bounds.max },
     };
-    expect(new Persona("p").valueFor(step)).toHaveLength(length);
+    expect(new Persona("p").valueFor(field)).toHaveLength(length);
   });
 });
 

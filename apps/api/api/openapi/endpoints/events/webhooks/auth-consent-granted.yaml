@@ -3,9 +3,9 @@ post:
   operationId: authConsentGranted
   summary: auth.consent.granted
   description: |
-    A person consented to an app in the login flow, and the answer is
-    remembered for the app's next request. The payload lists the scopes
-    granted and declined; `client_id` names the app.
+    A person consented to an app in the login, and the answer is remembered
+    for the app's next request. The payload lists the scopes granted and
+    declined; `client_id` names the app.
 
     The body is the event as `GET /events` returns it.
   tags:

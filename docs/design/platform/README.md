@@ -16,10 +16,17 @@
 > fuller design below (team resolution, secret rotation at claim, OAuth
 > authenticators) remains target design beyond the shipped MVP — see the
 > per-document notes.
+>
+> **Amended 2026-12-24:** the flow engine and its stored flow definitions are
+> retired ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)).
+> A login now asks the [sign-in calls](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md)
+> what to show next, and the project's settings (user schemas, policies,
+> connections, branding) decide it. Read "flow engine" below as those calls, and
+> leave "flow definitions" out of the list of configuration.
 
 ## How this relates to the flow engine
 
-The [flow engine](../flowengine/README.md) runs the state machine that drives login, registration, and recovery — steps, factors, policy decisions, the resulting session. This folder describes what sits around that: how a Zitadel project comes into being without a signup form, how it is configured from source control, how the customer's app talks to Zitadel's backend, and how a project transitions from anonymous capability to owned-by-a-team.
+The flow engine runs the state machine that drives login, registration, and recovery — steps, factors, policy decisions, the resulting session. This folder describes what sits around that: how a Zitadel project comes into being without a signup form, how it is configured from source control, how the customer's app talks to Zitadel's backend, and how a project transitions from anonymous capability to owned-by-a-team.
 
 Both sets of documents are siblings. The flow engine docs can be read standalone if you only care about login/registration internals. The platform docs can be read standalone if you only care about setup, config, and claim. The two meet at `configuration-surface.md` (flow definitions are uploaded via `npx zitadel push`) and at `claim-flow.md` (claim attaches ownership; it does not move anything the flow engine cares about).
 
@@ -129,6 +136,5 @@ Integration level is orthogonal to pricing tier (Free / Pro / Enterprise). Full 
 
 - [Glossary](../glossary.md) — canonical vocabulary across all design docs
 - [API Design Guide](../api/README.md) — hierarchy, credentials, URL architecture, auth_attempts, conventions
-- [Flow Engine](../flowengine/README.md) — the state machine that runs inside sessions
-- [Session API](../flowengine/session-api.md) — the primitive the flow engine operates on
-- [User Schema Integration](../flowengine/user-schema.md) — schemas are a `configuration-surface.md` artifact
+- [ADR 103](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md) — the calls a login is built on
+- [Session API](../flowengine/session-api.md) — the primitive a completed sign-in produces

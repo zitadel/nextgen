@@ -22,6 +22,7 @@ import {
   factsFor,
   fromBaseline,
   readConfigFacts,
+  storedFlows,
   type ConfigFacts,
   type ConnectionInfo,
   type SchemaProperty,
@@ -37,7 +38,6 @@ import {
   explainRevertedConnection,
   explainStaleAccept,
   explainWalk,
-  screenOf,
   together,
   type Explanation,
   type Finding,
@@ -109,12 +109,6 @@ export interface CheckOptions {
   apply: Apply;
   /** Stops the run: every request in flight is given up, and the run throws the signal's reason. */
   signal?: AbortSignal;
-  /**
-   * Walks this login and not the one the configuration has. Settings that let
-   * people in through the stored flow and not through the sign-in calls, or
-   * the other way round, show up when the same change is checked with both.
-   */
-  login?: "flow" | "calls";
   /**
    * The app origin the sign-ins come from. An app the checks start has to
    * listen on its port; without one they pick a free port for it.
@@ -192,8 +186,8 @@ export interface CheckReport {
    */
   verdict: ReturnType<typeof runVerdict>;
   /**
-   * Which login people were walked through: the stored flow, the sign-in calls
-   * an app's server makes, or the pages of the app that `checks.json` names.
+   * Which login people were walked through: the sign-in calls an app's server
+   * makes, or the pages of the app that `checks.json` names.
    */
   login: LoginKind;
   /** How many checks came to each status. */
@@ -209,9 +203,8 @@ export interface CheckReport {
  * sign up, sign in, use their provider and their second factor, and can the
  * people who signed up before the change still get in. The checks are derived
  * from the configuration, so nobody writes them; each one walks the login on a
- * throwaway project: the stored flow over the Flow API, the sign-in calls
- * where there is no flow, or, where `checks.json` names an app that draws its
- * own, the app's pages in a browser.
+ * throwaway project: the sign-in calls, or, where `checks.json` names an app
+ * that draws its own login, the app's pages in a browser.
  */
 export async function runChecks(options: CheckOptions): Promise<CheckReport> {
   const started = Date.now();
@@ -225,7 +218,7 @@ export async function runChecks(options: CheckOptions): Promise<CheckReport> {
   const revert = options.revert === true && options.baselineDir !== undefined;
   // The login as it is now stands for before the change too: what changes is
   // the configuration it runs against.
-  const login = await chooseLogin(options);
+  const login = await chooseLogin(options.configDir);
   const before = options.baselineDir
     ? await fromBaseline(readConfigFacts(options.baselineDir, login))
     : undefined;
@@ -650,9 +643,10 @@ async function walkAll(
 
 /**
  * The floor: with MFA on, nobody gets a session on one factor. Someone new
- * takes the skip link while signing up. Where sign-up does not get that far,
- * as in a project that has closed it, someone who holds only a password, or
- * only a passkey where there are no passwords, takes it at sign-in instead.
+ * tries to get around the second one while signing up. Where sign-up does not
+ * get that far, as in a project that has closed it, someone who holds only a
+ * password, or only a passkey where there are no passwords, tries at sign-in
+ * instead.
  */
 async function floorCheck(
   walk: Walk,
@@ -660,20 +654,20 @@ async function floorCheck(
   facts: ConfigFacts,
   origin: string,
 ): Promise<CheckResult> {
-  // Only the Flow API names the refusal. An app words it as it likes, and the
-  // sign-in calls go on asking for the second factor, so there it is enough
-  // that whoever tries to go on without one stays out.
+  const { app } = facts.places;
+  // Nothing names the refusal: an app words it as it likes, and the sign-in
+  // calls go on asking for the second factor. So it is enough that whoever
+  // tries to go on without one stays out.
   // A session on one factor breaks the floor, whatever the app does with it.
   const judged = (attempt: JourneyResult) =>
     judgeSkipAttempt({
       ...attempt,
       ...(attempt.session ? { ok: true, factors: attempt.session } : {}),
-      ...(facts.places.calls ? { skipped: "gave the first factor again" } : {}),
+      ...(app ? {} : { skipped: "gave the first factor again" }),
       turnedAway:
-        (facts.places.app !== undefined || facts.places.calls === true) &&
         attempt.stopped !== "broken" &&
         // A page may word its refusal like one of what was typed.
-        !(facts.places.calls && attempt.inconclusive),
+        (app !== undefined || !attempt.inconclusive),
     });
   let journey = await walk(
     makeUp("skips-mfa", origin, facts),
@@ -784,12 +778,10 @@ const BY_LINK: Door = {
 };
 
 /**
- * Where people sign in, somebody nobody knows is often sent on to sign up. The
- * call that signs people in never makes an account, and a link in a stored
- * flow starts the sign-up that turned them away.
+ * Where people sign in, somebody nobody knows is often sent on to sign up. An
+ * app may do so, and the calls make no account for who somebody types there.
  */
 const SIGN_IN_DOORS: Record<LoginKind, Door[]> = {
-  flow: [BY_FORM],
   calls: [],
   app: [BY_LINK, BY_FORM],
 };
@@ -1018,13 +1010,19 @@ async function apply(
   id: ApplyId,
 ): Promise<CheckResult> {
   try {
-    const warnings = await project.apply(dir, idp, APPLIED[id]);
+    // A deploy refuses them, and what was there before the change cannot be
+    // edited to do without.
+    const flows = id === "apply:change" ? [] : await storedFlows(dir);
+    const warnings = await project.apply(dir, idp, APPLIED[id], flows);
     return {
       ...applyName(id),
       status: "passed",
       trail: [],
       notes: [],
-      warnings: warnings.map((warning) => `on deploy: ${warning}`),
+      warnings: [
+        ...(flows.length > 0 && id === "apply:before" ? [WITHOUT_FLOWS] : []),
+        ...warnings.map((warning) => `on deploy: ${warning}`),
+      ],
     };
   } catch (error) {
     const failure = error instanceof ApplyError ? error.detail : String(error);
@@ -1040,6 +1038,9 @@ async function apply(
     };
   }
 }
+
+const WITHOUT_FLOWS =
+  'the login flow in .zitadel/flows/ is left out, since nothing reads it any more. If it kept sign-up closed, set "open": false in .zitadel/policies/sign_up.json, or anyone can sign up.';
 
 const PHASES = {
   "apply:before": "before",
@@ -1142,13 +1143,9 @@ async function judge(
               provider: {
                 slug: connection.slug,
                 configured: facts.connections.some(({ slug }) => slug === connection.slug),
-                supplies: Object.entries(connection.claimMapping)
-                  .filter(([, claim]) => expect.provider?.sent[claim] !== undefined)
-                  .map(([property]) => property),
               },
             }
           : {}),
-        required: [...facts.required],
         places,
       }),
     );
@@ -1186,7 +1183,7 @@ async function judge(
       // Someone from before the change got in; that no step asks them for
       // the new property is worth knowing, not a lockout.
       if (group === "existing" || group === "profiles") {
-        result.warnings.push(`${message}, and no ${screenOf(places)} of the sign-in asks for it`);
+        result.warnings.push(`${message}, and no page of the sign-in asks for it`);
       } else {
         found(message, {
           kind: "missing_property",
@@ -1208,7 +1205,7 @@ async function judge(
         provider: providerName,
         sent: sent[claim],
         stored,
-        askedOn: askedOn && `${screenOf(places)} "${askedOn}"`,
+        askedOn: askedOn && `page "${askedOn}"`,
       });
       if (verdict.ok) {
         result.notes.push(verdict.line);

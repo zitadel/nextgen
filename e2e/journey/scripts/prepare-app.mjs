@@ -1,4 +1,4 @@
-import { appendFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,13 +27,14 @@ export async function prepareApp(options = {}) {
   const appPort = appPortFromUrl(appUrl);
   const zitadelPort = optionalPort(env.JOURNEY_ZITADEL_PORT, "JOURNEY_ZITADEL_PORT");
   const runtime = localRuntime(env.JOURNEY_RUNTIME);
-  const preset = options.preset ?? env.JOURNEY_PRESET ?? "";
+  const first = options.first ?? env.JOURNEY_FIRST ?? "";
   // `local`, or the remote lane's https edge in front of the same local runtime.
   const server = options.server ?? (env.JOURNEY_SERVER || "local");
   const fs = {
     appendFile: options.appendFile ?? appendFile,
     cp: options.cp ?? cp,
     mkdir: options.mkdir ?? mkdir,
+    readdir: options.readdir ?? readdir,
     readFile: options.readFile ?? readFile,
     rm: options.rm ?? rm,
     writeFile: options.writeFile ?? writeFile,
@@ -63,7 +64,7 @@ export async function prepareApp(options = {}) {
     // journey registry, then linked to a new project and deployed, as an
     // agent does with the zitadel-add-login skill.
     await timePhase(phases, "copy", () =>
-      copyFixtureApp({ appDir, appPort, framework, fs, repoRoot }),
+      copyFixtureApp({ appDir, appPort, first, framework, fs, repoRoot }),
     );
     await timePhase(phases, "install", () =>
       runInstall({ appDir, env: npmEnv, outputDir, runCapture: runCaptureFn, fs }),
@@ -108,7 +109,6 @@ export async function prepareApp(options = {}) {
           "--server",
           server,
           ...(framework.publicPrefix ? ["--public-prefix", framework.publicPrefix] : []),
-          ...(preset ? ["--preset", preset] : []),
         ],
         writeFile: fs.writeFile,
       }),
@@ -151,10 +151,10 @@ export async function prepareApp(options = {}) {
     appUrl,
     cliPackage,
     doctorPath: join(outputDir, "doctor.json"),
+    first: first || null,
     framework: framework.id,
     frameworkDisplayName: framework.displayName,
     localRuntimeUrl: startJson?.data?.urls?.api ?? null,
-    preset: preset || null,
     projectCreatePath: join(outputDir, "project-create.json"),
     projectId: createJson?.data?.project_id ?? null,
     runtime,
@@ -172,8 +172,8 @@ export async function prepareApp(options = {}) {
   await exportEnv("JOURNEY_APP_DIR", appDir, fs.appendFile, env);
   await exportEnv("JOURNEY_APP_URL", appUrl, fs.appendFile, env);
   await exportEnv("JOURNEY_FRAMEWORK", framework.id, fs.appendFile, env);
-  if (preset) {
-    await exportEnv("JOURNEY_PRESET", preset, fs.appendFile, env);
+  if (first) {
+    await exportEnv("JOURNEY_FIRST", first, fs.appendFile, env);
   }
   await exportEnv("JOURNEY_OUTPUT_DIR", outputDir, fs.appendFile, env);
   await exportOutput("app_dir", appDir, fs.appendFile, env);
@@ -223,8 +223,9 @@ const FIXTURE_LANE_PACKAGES = new Set([
  * its `catalog:` range from pnpm-workspace.yaml), and its dev server on the
  * journey's port. Exact versions keep npm from resolving a catalog range past
  * a package another one pins (`@angular/forms` peers on one `@angular/core`).
+ * With `first`, the app's login offers that method first.
  */
-export async function copyFixtureApp({ appDir, appPort, framework, fs, repoRoot }) {
+export async function copyFixtureApp({ appDir, appPort, first, framework, fs, repoRoot }) {
   const fixtureDir = join(repoRoot, "conformance", "fixtures", framework.id);
   await fs.cp(fixtureDir, appDir, {
     recursive: true,
@@ -241,6 +242,31 @@ export async function copyFixtureApp({ appDir, appPort, framework, fs, repoRoot 
     manifestPath,
     `${JSON.stringify(customerManifest(manifest, { appPort, catalog, installed }), null, 2)}\n`,
   );
+  if (first) {
+    await offerFirst({ appDir, first, fs });
+  }
+}
+
+/**
+ * Give the login on the app's pages the option `first`, as a customer would:
+ * beside the page to go to afterwards, which every app names, as an attribute
+ * or as a prop.
+ */
+async function offerFirst({ appDir, first, fs }) {
+  const option = /(?:post-sign-in-url|\[?postSignInUrl\]?)=/g;
+  let changed = 0;
+  for (const entry of await fs.readdir(appDir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    const source = await fs.readFile(path, "utf8");
+    const edited = source.replace(option, `first="${first}" $&`);
+    if (edited === source) continue;
+    await fs.writeFile(path, edited);
+    changed += 1;
+  }
+  if (changed === 0) {
+    throw new Error(`no page in ${appDir} shows a login to give first="${first}"`);
+  }
 }
 
 /**

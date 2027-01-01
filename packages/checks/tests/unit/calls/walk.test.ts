@@ -28,6 +28,8 @@ const session = {
 };
 const done = { attempt_id: "att_1", state: "done", actions: [], session };
 const asks = (...actions: object[]) => ({ attempt_id: "att_1", state: "in_progress", actions });
+/** A password from somebody the server does not know yet: it asks for any login name. */
+const password = { type: "password", identifier: { name: "identifier", type: "text" } };
 
 interface Asked {
   path: string;
@@ -81,7 +83,6 @@ async function serve(script: (asked: Asked, count: number) => Said) {
   const queued: unknown[][] = [];
   const idp = { enqueue: (...queue: unknown[]) => queued.push(queue) } as unknown as IdpDouble;
   return {
-    baseUrl,
     requests,
     queued,
     walk: (person: Person, intent: JourneyIntent) => walkCalls(calls, person, intent, facts, idp),
@@ -98,12 +99,12 @@ function withPassword(): Person {
   return person;
 }
 
-const wrong = { status: 401, code: "sign_in.invalid_credentials", message: "Wrong credentials" };
+const wrong = { status: 403, code: "sign_in.refused", message: "Wrong credentials" };
 
 describe("walkCalls", () => {
   it("signs somebody in with what they hold, with the project secret and for the app's origin", async () => {
     const server = await serve(({ path }) =>
-      path.endsWith("/verify") ? done : asks({ type: "password" }, { type: "passkey" }),
+      path.endsWith("/verify") ? done : asks(password, { type: "passkey" }),
     );
     const person = withPassword();
 
@@ -120,26 +121,34 @@ describe("walkCalls", () => {
       "/api/v1/projects/proj_1/sign_ins",
       "/api/v1/projects/proj_1/sign_ins/att_1/verify",
     ]);
+    // The server offers what a page says it can show, and the walk shows it all.
+    expect(server.requests[0]?.body).toEqual({
+      origin,
+      can: ["password", "passkey", "passkey_register", "redirect", "collect"],
+    });
     expect(server.requests[1]).toMatchObject({
       headers: { authorization: "Bearer sec_1" },
       body: { origin, identifier: person.email, password: passwordOf(person) },
     });
   });
 
-  it("asks once whether the server lets a page say what it can show", async () => {
+  it("types the login name only where the server asks for it", async () => {
     const server = await serve(({ path, body }) =>
-      path.endsWith("/verify")
+      body.password && !body.identifier
         ? done
-        : body.can
-          ? { status: 400, code: "request.invalid", message: "unknown field can" }
-          : asks({ type: "password" }),
+        : path.endsWith("/verify")
+          ? asks({ type: "password" })
+          : asks({ type: "passkey", options: { challenge: "Y2hhbGxlbmdl", rpId: "localhost" } }),
     );
+    const person = withPassword();
+    person.authenticator.create(created);
 
-    await server.walk(withPassword(), { purpose: "login" });
-    await server.walk(withPassword(), { purpose: "login" });
+    const result = await server.walk(person, { purpose: "login" });
 
-    const begun = server.requests.filter(({ path }) => path.endsWith("/sign_ins"));
-    expect(begun.map(({ body }) => "can" in body)).toEqual([true, false, false]);
+    expect(result).toMatchObject({
+      ok: true,
+      trail: ["sign-in → use passkey", "second factor → password"],
+    });
   });
 
   it("asks a new person for what the answer lists, and sends a dotted name as a level", async () => {
@@ -164,16 +173,6 @@ describe("walkCalls", () => {
     expect({ schema, attempt_id }).toEqual({ schema: "human-user", attempt_id: "att_1" });
     expect(attributes).toEqual({ email: person.email, address: { city: expect.any(String) } });
     expect(String(password).length).toBeGreaterThanOrEqual(20);
-  });
-
-  it("asks for what an account needs when the answer lists no fields", async () => {
-    const server = await serve(({ body }) =>
-      body.password ? done : asks({ type: "password", password_length: { min: 12, max: 72 } }),
-    );
-
-    const result = await server.walk(new Person("someone", origin), { purpose: "register" });
-
-    expect([...result.asked.keys()]).toEqual(["email", "password"]);
   });
 
   it("signs somebody up with the passkey they came for, and types no password", async () => {
@@ -222,7 +221,7 @@ describe("walkCalls", () => {
 
     const result = await server.walk(new Person("someone", origin), { purpose: "register" });
 
-    expect(result).toMatchObject({ ok: false, stopped: "refused", closed: "register" });
+    expect(result).toMatchObject({ ok: false, stopped: "refused", closed: true });
   });
 
   it("stops at a captcha it has no answer to, which says nothing about the person", async () => {
@@ -238,13 +237,11 @@ describe("walkCalls", () => {
   });
 
   it("reports what the server refused and where, not a server that broke", async () => {
-    const refused = await serve(({ path }) =>
-      path.endsWith("/verify") ? wrong : asks({ type: "password" }),
-    );
+    const refused = await serve(({ path }) => (path.endsWith("/verify") ? wrong : asks(password)));
     expect(await refused.walk(withPassword(), { purpose: "login" })).toMatchObject({
       ok: false,
       stopped: "refused",
-      refusal: { step: "sign-in", error: "Wrong credentials (sign_in.invalid_credentials)" },
+      refusal: { step: "sign-in", error: "Wrong credentials (sign_in.refused)" },
       stuck: { step: "sign-in", why: "refused", lacks: [] },
     });
 
@@ -280,7 +277,7 @@ describe("walkCalls", () => {
         ? busy
         : path.endsWith("/verify")
           ? asks({ type: "passkey", options: {} })
-          : asks({ type: "password" }),
+          : asks(password),
     );
     const dodger = await later.walk(withPassword(), { purpose: "login", skipSecondFactor: true });
     expect(dodger).toMatchObject({ ok: false, stopped: "broken" });
@@ -303,7 +300,7 @@ describe("walkCalls", () => {
 
     it("is kept out by a server that takes the first one again and asks on", async () => {
       const server = await serve(({ path }) =>
-        path.endsWith("/verify") ? secondFactor : asks({ type: "password" }),
+        path.endsWith("/verify") ? secondFactor : asks(password),
       );
 
       const result = await server.walk(withPassword(), {
@@ -331,7 +328,7 @@ describe("walkCalls", () => {
           ? { status: 400, code, message: "No" }
           : path.endsWith("/verify")
             ? secondFactor
-            : asks({ type: "password" }),
+            : asks(password),
       );
 
       const result = await server.walk(withPassword(), {
@@ -345,7 +342,7 @@ describe("walkCalls", () => {
 
     it("gets in where the server gives a session for the same proof twice", async () => {
       const server = await serve(({ path }, count) =>
-        count === 3 ? done : path.endsWith("/verify") ? secondFactor : asks({ type: "password" }),
+        count === 3 ? done : path.endsWith("/verify") ? secondFactor : asks(password),
       );
 
       const result = await server.walk(withPassword(), {
@@ -360,29 +357,32 @@ describe("walkCalls", () => {
   describe("someone who comes with a provider", () => {
     const claims = { sub: "google-1", email: "someone@example.com" };
     const google: JourneyIntent = { purpose: "register", sso: { slug: "google", claims } };
+    const toGoogle = { type: "redirect", connection: { slug: "google" } };
+    const CALLBACK = "/idp/google/callback";
+    /** What is said on the way to the provider and back; nothing to any other request. */
+    const onTheWay = ({ path, body, headers }: Asked): Said | undefined => {
+      if (path.startsWith("/authorize")) {
+        return { status: 302, location: `${origin}/__nextgen${CALLBACK}?code=c&state=s` };
+      }
+      if (path.startsWith(CALLBACK)) {
+        return { status: 302, location: `${origin}/login` };
+      }
+      return body.redirect
+        ? asks({
+            type: "redirect",
+            url: `http://${headers.host}/authorize`,
+            set_cookie: "bound=1; Path=/; HttpOnly",
+          })
+        : undefined;
+    };
 
     it("goes there and back in one browser, and is asked for what is still missing", async () => {
-      const server = await serve(({ path, body }) => {
-        if (path.startsWith("/authorize")) {
-          return {
-            status: 302,
-            location: `${origin}/__nextgen/idp/google/callback?code=c&state=s`,
-          };
+      const server = await serve((asked) => {
+        const said = onTheWay(asked);
+        if (said || asked.body.attributes) {
+          return said ?? done;
         }
-        if (path.startsWith("/idp/google/callback")) {
-          return { status: 302, location: `${origin}/login` };
-        }
-        if (body.redirect) {
-          return asks({
-            type: "redirect",
-            url: `${server.baseUrl}/authorize`,
-            set_cookie: "bound=1; Path=/; HttpOnly",
-          });
-        }
-        if (body.attributes) {
-          return done;
-        }
-        return path.endsWith("/verify")
+        return asked.path.endsWith("/verify")
           ? {
               ...asks({ type: "collect" }),
               fields: [
@@ -390,7 +390,7 @@ describe("walkCalls", () => {
                 { name: "address.city", type: "text", required: true },
               ],
             }
-          : asks({ type: "password" }, { type: "redirect", connection: { slug: "google" } });
+          : asks({ type: "password" }, toGoogle);
       });
 
       const result = await server.walk(new Person("someone", origin), google);
@@ -401,11 +401,33 @@ describe("walkCalls", () => {
       });
       expect(server.queued).toEqual([["google", claims]]);
       expect([...result.asked.keys()]).toEqual(["address.city"]);
-      const back = server.requests.find(({ path }) => path.startsWith("/idp/google/callback"));
+      const back = server.requests.find(({ path }) => path.startsWith(CALLBACK));
       expect(back).toMatchObject({
-        path: "/idp/google/callback?code=c&state=s",
+        path: `${CALLBACK}?code=c&state=s`,
         headers: { cookie: "bound=1" },
       });
+    });
+
+    it("signs in there once more where the server wants to know that it is still them", async () => {
+      const server = await serve((asked) => {
+        const trips = server.requests.filter(({ path }) => path.startsWith(CALLBACK));
+        return (
+          onTheWay(asked) ??
+          (trips.length === 2 ? done : { ...asks(toGoogle), reason: "proof_again" })
+        );
+      });
+
+      const result = await server.walk(new Person("someone", origin), {
+        ...google,
+        purpose: "login",
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        trail: ["sign-in → sign in with google", "after google → sign in with google again"],
+      });
+      // The provider knows who they are from the first time.
+      expect(server.queued).toEqual([["google", claims]]);
     });
 
     it("is stuck where the answer does not offer it", async () => {
@@ -414,20 +436,6 @@ describe("walkCalls", () => {
       const { stuck } = await server.walk(withPassword(), google);
 
       expect(stuck).toMatchObject({ step: "sign-up", why: "provider" });
-      expect(stuck?.error).toBeUndefined();
-    });
-
-    it("is told so by a server whose calls know no providers", async () => {
-      const server = await serve(({ body }) =>
-        body.can ? { status: 400 } : asks({ type: "password" }),
-      );
-
-      const { stuck } = await server.walk(withPassword(), google);
-
-      expect(stuck).toMatchObject({
-        why: "provider",
-        error: "the sign-in calls of this server do not know identity providers yet",
-      });
     });
   });
 });

@@ -79,7 +79,7 @@ export default class Console extends Telemetered(
 
   /**
    * Says what the command would open, without opening it. A link is minted by
-   * running the real login flow, which burns a one-time handoff token on the
+   * really signing in, which burns a one-time handoff token on the
    * server, a mutation, so a dry run only reports who it would sign in as.
    *
    * @returns The result of the dry run.

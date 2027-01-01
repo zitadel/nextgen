@@ -15,7 +15,7 @@ export function isLoopbackConsole(): boolean {
 /**
  * Exchanges a sign-in link's handoff token for the session
  * cookie, the same `POST /sessions/exchange` the widget calls at the end of a
- * login flow (`POST /platform/sessions/exchange` for the platform).
+ * sign-in (`POST /platform/sessions/exchange` for the platform).
  * Failures fall through to the normal sign-in widget.
  */
 export async function exchangeLinkHandoff(handoffToken: string): Promise<void> {

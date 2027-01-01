@@ -2,33 +2,30 @@ import { describe, expect, it } from "vitest";
 
 import {
   ACCOUNT_NAME_MAX_LENGTH,
-  FLOW_PURPOSES,
   isAccountName,
-  isFlowPurpose,
-  isTeamId,
+  isSignInPurpose,
   SIGN_IN_PARAMS,
+  SIGN_IN_PURPOSES,
   signInOptionsFromQuery,
   signInOptionsProblem,
-  TEAM_ID_MAX_LENGTH,
 } from "./sign-in-options.js";
 
 describe("SIGN_IN_PARAMS", () => {
-  it("names the parameters in snake_case, like next, flow and auth_request", () => {
+  it("names the parameters in snake_case, like next, sign_in and auth_request", () => {
     expect(SIGN_IN_PARAMS).toEqual({
       accountName: "account_name",
-      flowPurpose: "flow_purpose",
-      teamId: "team_id",
+      purpose: "purpose",
     });
   });
 });
 
-describe("isFlowPurpose", () => {
-  it.each(FLOW_PURPOSES.map((purpose) => [purpose]))("accepts %s", (purpose) => {
-    expect(isFlowPurpose(purpose)).toBe(true);
+describe("isSignInPurpose", () => {
+  it.each(SIGN_IN_PURPOSES.map((purpose) => [purpose]))("accepts %s", (purpose) => {
+    expect(isSignInPurpose(purpose)).toBe(true);
   });
 
-  it("refuses a purpose the server does not know", () => {
-    expect(isFlowPurpose("enroll")).toBe(false);
+  it("refuses a purpose there is no screen for", () => {
+    expect(isSignInPurpose("enroll")).toBe(false);
   });
 });
 
@@ -61,21 +58,19 @@ describe("signInOptionsProblem", () => {
     expect(
       signInOptionsProblem({
         accountName: "ada@example.com",
-        flowPurpose: "register",
-        teamId: "t1",
+        purpose: "register",
       }),
     ).toBeUndefined();
   });
 
   it("skips an empty option", () => {
-    expect(signInOptionsProblem({ accountName: "", flowPurpose: "" })).toBeUndefined();
+    expect(signInOptionsProblem({ accountName: "", purpose: "" })).toBeUndefined();
   });
 
   it("names the purpose option without its value", () => {
-    expect(signInOptionsProblem({ flowPurpose: "enroll" })).toEqual({
-      option: "flowPurpose",
-      message:
-        "flowPurpose must be one of login, register, recovery, profiling, reauth, link_account.",
+    expect(signInOptionsProblem({ purpose: "enroll" })).toEqual({
+      option: "purpose",
+      message: "purpose must be one of login, register.",
     });
   });
 
@@ -85,45 +80,17 @@ describe("signInOptionsProblem", () => {
 });
 
 describe("signInOptionsFromQuery", () => {
-  it("reads the three parameters", () => {
+  it("reads both parameters", () => {
     expect(
       signInOptionsFromQuery(
-        new URLSearchParams("account_name=ada%40example.com&flow_purpose=register&team_id=t1"),
+        new URLSearchParams("account_name=ada%40example.com&purpose=register"),
       ),
-    ).toEqual({ accountName: "ada@example.com", flowPurpose: "register", teamId: "t1" });
+    ).toEqual({ accountName: "ada@example.com", purpose: "register" });
   });
 
   it("leaves out a value that is not acceptable", () => {
     expect(
-      signInOptionsFromQuery(new URLSearchParams("flow_purpose=enroll&account_name=a%0Ab")),
+      signInOptionsFromQuery(new URLSearchParams("purpose=enroll&account_name=a%0Ab")),
     ).toEqual({});
-  });
-});
-
-describe("isTeamId", () => {
-  it("accepts the longest id", () => {
-    expect(isTeamId("t".repeat(TEAM_ID_MAX_LENGTH))).toBe(true);
-  });
-
-  it("refuses an id that is one character too long", () => {
-    expect(isTeamId("t".repeat(TEAM_ID_MAX_LENGTH + 1))).toBe(false);
-  });
-
-  it.each([
-    ["control", "team\n1"],
-    ["bidirectional control", "team\u202E1"],
-  ])("refuses a %s character", (_name, value) => {
-    expect(isTeamId(value)).toBe(false);
-  });
-
-  it("is refused by signInOptionsProblem without echoing the value", () => {
-    const problem = signInOptionsProblem({ teamId: "t".repeat(TEAM_ID_MAX_LENGTH + 1) });
-    expect(problem?.option).toBe("teamId");
-    expect(problem?.message).not.toContain("ttt");
-  });
-
-  it("is left out of the options read from a query", () => {
-    const query = new URLSearchParams({ team_id: "t".repeat(TEAM_ID_MAX_LENGTH + 1) });
-    expect(signInOptionsFromQuery(query)).toEqual({});
   });
 });

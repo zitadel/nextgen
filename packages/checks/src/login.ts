@@ -4,10 +4,9 @@
  *
  * Everything the checks know apart from this holds for any login: who has to
  * get in, what their session has to hold, what a change takes away. How
- * somebody walks one login is behind {@link Login}. There are three: `flow/`
- * walks the flow stored in `.zitadel/flows/` over the Flow API, `calls/` walks
- * the sign-in calls an app's server makes, and `app/` walks the pages of an
- * app that draws its own login, in a browser.
+ * somebody walks one login is behind {@link Login}. There are two: `calls/`
+ * walks the sign-in calls an app's server makes, and `app/` walks the pages of
+ * an app that draws its own login, in a browser.
  */
 import { SoftwareAuthenticator } from "./authenticator";
 import type { ConfigFacts } from "./configuration";
@@ -105,7 +104,10 @@ export interface JourneyIntent {
    * They take the other one only where there is nothing else to do.
    */
   by?: Credential;
-  /** Take a skip link on a second-factor step: what someone dodging MFA does. */
+  /**
+   * Try to get in without the second factor, as someone dodging MFA does: by
+   * a page's skip link, or with the first factor given again.
+   */
   skipSecondFactor?: boolean;
   /** Sign in through this connection when a step offers it. */
   sso?: { slug: string; claims: Record<string, unknown> };
@@ -116,10 +118,8 @@ export interface StuckStep {
   step: string;
   /**
    * How the step stopped them. `refused`: the server refused what they did.
-   * `nothing`: the step offered nothing they can do. `ended`: the flow ended
-   * there without a session. `left`: the only way on led out of what they
-   * came for. `provider`: the step asked for a password or a passkey, and
-   * they came for a provider no step before it had offered.
+   * `nothing`: the step offered nothing they can do. `provider`: they came
+   * for a provider, and neither this step nor one before it offers it.
    *
    * On an app's pages also: `unmoved`: the page did not react to what they
    * did. `circles`: it led back to where they had been. `crashed`: the app
@@ -127,17 +127,7 @@ export interface StuckStep {
    * does not know them. `outside`: the app lets them in, and Zitadel has no
    * session for them.
    */
-  why:
-    | "refused"
-    | "nothing"
-    | "ended"
-    | "left"
-    | "provider"
-    | "unmoved"
-    | "circles"
-    | "crashed"
-    | "lost"
-    | "outside";
+  why: "refused" | "nothing" | "provider" | "unmoved" | "circles" | "crashed" | "lost" | "outside";
   /** The fields the step asked for, by name. */
   fields: string[];
   /** What the step offered. */
@@ -154,10 +144,10 @@ export interface JourneyResult {
   trail: string[];
   failure?: string;
   /**
-   * How a walk that is not `ok` stopped. `refused`: the server said no, on a
-   * step or when the flow was started. `stuck`: a step offered nothing this
-   * person can do, or the flow ended without a session. `broken`: anything
-   * else, such as a server error, which says nothing about the person.
+   * How a walk that is not `ok` stopped. `refused`: the login said no.
+   * `stuck`: a step offered nothing this person can do, or led nowhere.
+   * `broken`: anything else, such as a server error, which says nothing about
+   * the person.
    */
   stopped?: "refused" | "stuck" | "broken";
   /**
@@ -176,8 +166,8 @@ export interface JourneyResult {
    * has to stay out did not.
    */
   session?: SessionFactor[];
-  /** The purpose no flow serves, when the server would not start one for it. */
-  closed?: "login" | "register";
+  /** Nobody new can sign up: a setting closes it, or the app has no page for it. */
+  closed?: true;
   userId?: string;
   /** What the session holds, as the handoff exchange reports it. */
   factors: SessionFactor[];

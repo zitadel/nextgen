@@ -34,11 +34,11 @@ const gotIn = (more: Partial<Outcome> = {}): Outcome => ({
   ...more,
 });
 
-/** A walk the server or a step turned away. */
+/** A walk the login turned away. */
 const turnedAway = (stopped: Outcome["stopped"] = "refused"): Outcome => ({
   signedIn: false,
   stopped,
-  problems: ['stuck at step "passkey": error.unmet_authentication_requirements'],
+  problems: ['refused at "sign-in": Wrong credentials (sign_in.refused)'],
   methods: [],
   factorTypes: 0,
   enrolled: [],
@@ -320,7 +320,7 @@ describe("judgePromise", () => {
       for (const subject of [softened, accepted]) {
         const verdict = judge(promise, [subject]);
         expect(verdict.status).toBe("failed");
-        expect(verdict.reason).toContain("profile:password: stuck at step");
+        expect(verdict.reason).toContain('profile:password: refused at "sign-in"');
       }
     });
 
@@ -443,9 +443,9 @@ describe("judgePromise", () => {
       };
       const filled = gotIn({ methods: ["sso"], fromProvider: ["email", "first_name"] });
       expect(judge(promise, [check("signup:google", filled)]).status).toBe("passed");
-      const typed = gotIn({ methods: ["sso"], asked: { first_name: "register-sso" } });
+      const typed = gotIn({ methods: ["sso"], asked: { first_name: "after google" } });
       expect(judge(promise, [check("signup:google", typed)]).reason).toContain(
-        'the person had to type it on step "register-sso"',
+        'the person had to type it on page "after google"',
       );
       const empty = gotIn({ methods: ["sso"] });
       expect(judge(promise, [check("signup:google", empty)]).reason).toContain(
@@ -736,21 +736,20 @@ describe("refusedTitle", () => {
 
 describe("a promise that is not kept says why", () => {
   const places = {
-    flows: new Map([["passkey", ".zitadel/flows/default-login.json"]]),
     connections: new Map([["google", ".zitadel/connections/google.json"]]),
   };
 
   it("says what the check that broke it says, with that check's fix", () => {
     const verdict = judge({ name: "p", who: "password", ends: "signed_in", enrolls: "passkey" }, [
       check("profile:password", turnedAway(), {
-        explanation: 'Step "passkey" asks for a passkey.',
-        suggestedFix: 'Add an action of kind "passkey_register".',
+        explanation: "The sign-in takes only a passkey.",
+        suggestedFix: 'Keep "password" enabled.',
       }),
     ]);
     expect(verdict).toMatchObject({
       status: "failed",
-      explanation: 'Step "passkey" asks for a passkey.',
-      suggestedFix: 'Add an action of kind "passkey_register".',
+      explanation: "The sign-in takes only a passkey.",
+      suggestedFix: 'Keep "password" enabled.',
     });
   });
 
@@ -758,9 +757,7 @@ describe("a promise that is not kept says why", () => {
     const verdict = judge({ name: "p", who: "password", ends: "signed_in" }, [
       check("profile:password", turnedAway()),
     ]);
-    expect(verdict.explanation).toBe(
-      'Stuck at step "passkey": error.unmet_authentication_requirements.',
-    );
+    expect(verdict.explanation).toBe('Refused at "sign-in": Wrong credentials (sign_in.refused).');
     expect(verdict.suggestedFix).toBeUndefined();
   });
 
@@ -776,7 +773,7 @@ describe("a promise that is not kept says why", () => {
   it("names the connection's file for a property the provider did not fill", () => {
     const verdict = judgePromise({
       promise: { name: "p", who: "new", with: "google", from_provider: ["first_name"] },
-      results: [check("signup:google", gotIn({ asked: { first_name: "register-sso" } }))],
+      results: [check("signup:google", gotIn({ asked: { first_name: "after google" } }))],
       revert: false,
       places,
     });

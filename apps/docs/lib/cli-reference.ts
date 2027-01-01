@@ -190,7 +190,7 @@ function flagTable(flags: CliFlag[]) {
 }
 
 // The help's sections are capitalised (`REQUIRED FIELD`), as are the API's
-// tags (`Flow Definitions`); a heading is in sentence case, except for an
+// tags (`Role Assignments`); a heading is in sentence case, except for an
 // abbreviation.
 const abbreviations = new Set(["API", "ID", "JSON", "OIDC", "SAML", "SSO", "URL"]);
 function sectionName(group: string) {

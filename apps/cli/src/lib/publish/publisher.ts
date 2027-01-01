@@ -23,7 +23,6 @@ import { PublishError } from "./errors";
 import { bundleIsDirty, headSha } from "./git";
 import {
   type ConfigurationType,
-  type Lockout,
   type PipelineMode,
   type RunEnvironment,
   runSteps,
@@ -105,7 +104,7 @@ export type PreparedRelease = {
    * Existing users the release would leave unable to sign in, which the
    * command must not deploy without consent.
    */
-  readonly lockouts: readonly Lockout[];
+  readonly lockouts: readonly string[];
 
   /**
    * The kinds of configuration that differ from what is live, when the diff
@@ -319,7 +318,7 @@ export class Publisher {
     };
     // Validate, then diff, which `--json` reports as `diff` on a dry run and a
     // deploy alike, then the lockout check, which only matters when the diff
-    // found schemas or flows changed.
+    // found schemas changed.
     //
     // Both run only against a release compared with what is live. A project's
     // first release has no users to lock out and no live release to compare

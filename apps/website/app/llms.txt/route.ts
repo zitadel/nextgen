@@ -14,7 +14,7 @@ const files = sessions
 
 const body = `# Zitadel (developer preview)
 
-> Your login in one minute. Zitadel is open-source auth for users, services, and AI agents that lives in the app's repo: one terminal session gives an app a local Zitadel and a project, the app's SDK renders the login, registration, and profile pages, and the user model, the login flow, and the styling are files in the repo. This is the preview of the next Zitadel: APIs, CLI flags and packages still change.
+> Your login in one minute. Zitadel is open-source auth for users, services, and AI agents that lives in the app's repo: one terminal session gives an app a local Zitadel and a project, the app's SDK renders the login, registration, and profile pages, and the user model, the sign-in rules, and the styling are files in the repo. This is the preview of the next Zitadel: APIs, CLI flags and packages still change.
 
 Run it locally with the published CLI (Node.js 24 or newer), in a new Next.js app. Every Zitadel command takes \`--non-interactive --json\` and prints one JSON envelope on stdout:
 
@@ -26,13 +26,13 @@ ${[folderCommand, ...commands].join("\n")}
 
 ${files}
 
-To change the user model or the login flow, edit those files and commit \`.zitadel/\` (a release records the commit it was built from, and the commit's subject is its message), then publish the change: \`${dryRunCommand}\` shows what changes, \`${deployCommand}\` makes it live. To match a brand, set the login's \`--zl-*\` design tokens on \`zitadel-login\` in the app's own stylesheet, and restyle its card, fields and buttons with \`::part()\`.
+To change the user model, what sign-up asks for or the sign-in rules, edit those files and commit \`.zitadel/\` (a release records the commit it was built from, and the commit's subject is its message), then publish the change: \`${dryRunCommand}\` shows what changes, \`${deployCommand}\` makes it live. The options of the login component choose its screens, such as \`steps="one"\` for the email and the password at once. To match a brand, set the login's \`--zl-*\` design tokens on \`zitadel-login\` in the app's own stylesheet, and restyle its card, fields and buttons with \`::part()\`.
 
 The CLI adds no code to the app. To add the login, follow the SDK page for the framework, or have an agent do it with the \`zitadel-add-login\` skill: a Zitadel server's MCP endpoint (\`/api/v1/mcp\`) serves it with the SDK skills, and \`${skillsCommand}\` installs the same skills into a skills-compatible agent. \`npm run dev\` then serves the login.
 
 ## Not supported yet
 
-- Account linking: a social sign-in never links to an existing account. A user with a password account who signs in with Google lands on "You already have an account" every time.
+- Account linking: a social sign-in never links to an existing account. A user with a password account who signs in with Google with the same email is asked for the password or passkey every time.
 - Password recovery: the login has no "forgot password" step, because the server sends no email yet (the dev inbox, ADR 050, and recovery, ADR 038, are still proposals).
 
 ## Docs
@@ -42,8 +42,8 @@ The CLI adds no code to the app. To add the login, follow the SDK page for the f
 - [Quickstart](/docs/get-started/quickstart.md): from an empty folder to working local auth
 - [Agent setup](/docs/get-started/agents.md): the skills over MCP, the CLI's JSON contract and the browser proof
 - [SDKs](/docs/sdks.md): add the login to an app, one page per framework
-- [Flows and schemas](/docs/concepts/flows-and-schemas.md): how login flows, user schemas and the generated UI relate
-- [Edit the login flow](/docs/guides/edit-login-flow.md): change what the login asks for and which flow an app runs
+- [User schemas and sign-in](/docs/concepts/user-schemas.md): how the user schema and the policies decide what the login asks for
+- [Change what the login asks for](/docs/guides/change-the-login.md): the fields of sign-up, the ways to sign in and the login's options
 - [Deploy](/docs/guides/deploy.md): edit the local configuration, preview it and deploy it as a release
 - [Add social sign-in](/docs/guides/social-sign-in.md): "Sign in with Google" or any OpenID Connect provider, with \`zitadel connection add\`
 - [Customize the login design](/docs/guides/customize-design.md): the stable tokens and CSS parts, or a starter design with your branding, published as a revision

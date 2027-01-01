@@ -8,7 +8,7 @@ import type {
 import type { ZlSelectChangeDetail } from "./zl-select.js";
 import type { ZlSsoSelectDetail } from "./zl-sso-providers.js";
 
-/** Detail of `zl-submit`: the flow action to run, `null` for a plain submit. */
+/** Detail of `zl-submit`: the action of the step to run, `null` for a plain submit. */
 export type ZlSubmitDetail = { action: string | null };
 
 declare global {

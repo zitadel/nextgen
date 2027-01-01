@@ -213,7 +213,7 @@ func TestPolicyService_ResolvePolicyFollowsTheRelease(t *testing.T) {
 		return service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: &domain.Release{Pointers: pointers}})
 	}
 
-	t.Run("a release that pins a flow serves the policy revision it pins", func(t *testing.T) {
+	t.Run("serves the policy revision the release pins", func(t *testing.T) {
 		f := newPolicyFixture(t)
 		f.statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").
 			Return(&domain.Policy{ID: "pol_1", RevisionID: "polrev_1", Name: domain.PolicyPassword, Config: []byte(`{"min_length":10}`)}, nil)
@@ -226,7 +226,7 @@ func TestPolicyService_ResolvePolicyFollowsTheRelease(t *testing.T) {
 		assert.Equal(t, "polrev_1", resolved.RevisionID)
 	})
 
-	t.Run("a release that pins a flow and no policy means no policy, not the newest", func(t *testing.T) {
+	t.Run("a release that pins no policy means no policy, not the newest", func(t *testing.T) {
 		f := newPolicyFixture(t)
 
 		resolved, err := f.svc.ResolvePolicy(served(t), "proj_1", domain.PolicyPassword)

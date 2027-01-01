@@ -12,7 +12,7 @@ import {
 } from "@zitadel/config/idp";
 
 import type { Questions } from "@/lib/ui";
-import type { Connection, ConnectionSetting, UserSchema, ZitadelConfig } from "@/lib/zitadel";
+import type { Connection, ConnectionSetting, ZitadelConfig } from "@/lib/zitadel";
 
 import {
   type CustomFlagValues,
@@ -63,22 +63,6 @@ export type ProviderRun = {
    * `--non-interactive`.
    */
   readonly interactive: boolean;
-};
-
-/**
- * What a custom connection is checked against while it is described: the
- * configuration the run read, and the schema it adds the provider to.
- */
-export type ProviderTarget = {
-  /**
-   * The whole configuration as the run read it.
-   */
-  readonly config: ZitadelConfig;
-
-  /**
-   * The schema the run adds the provider to.
-   */
-  readonly schema: UserSchema;
 };
 
 /**
@@ -173,19 +157,18 @@ export class ProviderChoice {
   /**
    * The provider, asking a person for the custom settings the flags left out.
    *
-   * @param target - The configuration and schema a custom connection is
-   *   checked against.
+   * @param config - The configuration a custom connection is checked against.
    * @param ask - How a question is asked: the running command's `this.ask`.
    * @returns The provider, checked.
    * @throws {@link ZitadelError} When a setting is refused.
    * @throws {@link ConfigError} When the slug names a connection that cannot
-   *   be reused, or a flow would reject the provider.
+   *   be reused.
    */
-  async resolve(target: ProviderTarget, ask: Questions): Promise<ProviderSelection> {
+  async resolve(config: ZitadelConfig, ask: Questions): Promise<ProviderSelection> {
     if (this.selection !== undefined) {
       return this.selection;
     }
-    const settings = await this.askCustomSettings(target, ask);
+    const settings = await this.askCustomSettings(config, ask);
     const example = customExample(ENABLE_FLAG_NAMES);
 
     return selectionFromFlags(CUSTOM_PROVIDER, settings, ENABLE_FLAG_NAMES, example);
@@ -255,19 +238,17 @@ export class ProviderChoice {
    * @remarks
    * The slug comes first because it decides the most: a connection that
    * already has it answers the rest from its file, and one that connects to
-   * another issuer, or that a login flow would reject, is refused the moment
-   * the slug is typed. A given value goes through the same parser as a typed
+   * another issuer is refused the moment the slug is typed. A given value goes through the same parser as a typed
    * one.
    *
-   * @param target - The configuration and schema the connection is checked
-   *   against.
+   * @param config - The configuration the connection is checked against.
    * @param ask - How a question is asked.
    * @returns Every setting.
    * @throws {@link ConfigError} When the slug names a connection to another
-   *   issuer, or a flow would reject the provider.
+   *   issuer.
    */
   private async askCustomSettings(
-    target: ProviderTarget,
+    config: ZitadelConfig,
     ask: Questions,
   ): Promise<Required<CustomFlagValues>> {
     const given = this.values;
@@ -280,10 +261,7 @@ export class ProviderChoice {
       },
       given: given.slug,
     });
-    const existing = target.config.connections.resolveBySlug(slug, this.checkedIssuer);
-    // A flow `deploy` would reject once it offers the slug is refused now,
-    // before the rest of the connection is asked for.
-    target.config.flows.resolveForSso(target.schema, slug);
+    const existing = config.connections.resolveBySlug(slug, this.checkedIssuer);
     // An existing connection is described by its file, so nothing it already
     // holds is asked again; reuse never applies scopes, so they are not asked.
     const stored = this.readStoredSettings(existing);

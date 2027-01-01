@@ -42,7 +42,7 @@ describe("OAuthSettings.withEnabled", () => {
 
     const edit = settings.withEnabled(true);
 
-    expect(edit).toEqual({ document: settings, changed: false, skipped: [] });
+    expect(edit).toEqual({ document: settings, changed: false });
   });
 
   it("sets the switch, keeping the rest of the body", () => {

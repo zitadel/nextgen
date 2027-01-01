@@ -48,8 +48,7 @@ func TestUserStatements_DeleteCascadesSessionAndToken(t *testing.T) {
 }
 
 // TestSessionStatements_ExchangeUpgradesSessionInPlace covers the #755 lifecycle:
-// a flow persists an anonymous building session, its auth-attempt links to that
-// session, and exchange upgrades the same row (building -> active) instead of
+// an anonymous building session is stored, an auth attempt links to it, and exchange upgrades the same row (building -> active) instead of
 // creating a second session.
 func TestSessionStatements_ExchangeUpgradesSessionInPlace(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
@@ -57,7 +56,7 @@ func TestSessionStatements_ExchangeUpgradesSessionInPlace(t *testing.T) {
 		user := newTestUser(t, projectID, schemaURL, "user-upgrade-"+uniqueSuffix(t), "upgrade@example.com", "Upgrade User")
 		require.NoError(t, d.stmts.CreateUser(t.Context(), user))
 
-		// The anonymous building session persisted when the flow started, with the
+		// The anonymous building session stored when the sign-in started, with the
 		// request's device context recorded on it. No token yet: the shell's id
 		// only links the attempt until exchange mints the first client-held token.
 		session, err := domain.NewSession(projectID, &domain.UserAgent{
@@ -75,7 +74,7 @@ func TestSessionStatements_ExchangeUpgradesSessionInPlace(t *testing.T) {
 			_ = d.stmts.DeleteSessionByID(context.Background(), projectID, sessionID)
 		})
 
-		// The flow's auth-attempt links to that session.
+		// The auth attempt links to that session.
 		plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
 			a.SessionID = &sessionID
 			a.RequiredChecks = []domain.AuthCheckType{domain.AuthCheckTypeUser, domain.AuthCheckTypePassword}

@@ -17,7 +17,7 @@ Three layers. Long-form in [`api/hierarchy.md`](api/hierarchy.md).
 
 | Term | Meaning |
 |---|---|
-| **Project** | A tenant. Owns branding, connections, origins (§4), a custom domain for hosted login (§6), feature flags, teams, users, apps, flows, sessions. One project is reserved as the **platform project** — Zitadel's own project, where the accounts that pay Zitadel live. **LOCKED rename** from today's "instance". |
+| **Project** | A tenant. Owns branding, connections, origins (§4), a custom domain for hosted login (§6), feature flags, teams, users, apps, sessions. One project is reserved as the **platform project** — Zitadel's own project, where the accounts that pay Zitadel live. **LOCKED rename** from today's "instance". |
 | **Team** | A tenant-grouping inside any project. Two canonical shapes: (a) a team inside the **platform project** represents a paying customer / developer account; (b) a team inside a **customer project** represents a B2B end-customer tenant. Same resource, different project context. |
 | **User** | An identity inside any project. A user inside the platform project is what used to be called a "platform_user" (a developer/admin). A user inside a customer project is an end-user. Team participation attaches users to teams; lifecycle ownership is explicit policy. |
 
@@ -119,19 +119,19 @@ How a permission check is framed and resolved. Long-form in [ADR 032](../adrs/03
 
 ## 6. Config terms
 
-From the configuration surface, flow engine, and branding. Long-form in [`platform/configuration-surface.md`](platform/configuration-surface.md), [`flowengine/flow-engine-guide.md`](flowengine/flow-engine-guide.md), and [`branding/README.md`](branding/README.md).
+From the configuration surface and branding. Long-form in [`platform/configuration-surface.md`](platform/configuration-surface.md) and [`branding/README.md`](branding/README.md).
 
 | Term | Meaning |
 |---|---|
 | **issuer** | Customer-owned origin where the auth UI and OIDC endpoints run: a `primary` **origin** (§4) of the project. Serves as token `iss` claim and magic-link hostname context. |
 | **declared issuer** | **Retired.** Origins are project state (`zitadel origin add`), not `zitadel.json` content, because one repository ships to several projects. |
-| **renderer** | Client-side surface turning Flow v1 nodes into HTML. One of `default`, `template`, `ejected`. |
-| **flow** | The UI-orchestration state machine — decides *which step renders when*. Does **not** hold auth primitives (those live in auth_attempts). Detail in [`flowengine/flow-engine.md`](flowengine/flow-engine.md). |
-| **flow definition** | The declarative spec in `.zitadel/` that configures a flow; it ships inside a release. |
-| **audience** | The resolution hierarchy for flow definitions: `app > team > schema > project default`. |
+| **renderer** | Client-side surface turning a sign-in step into HTML. One of `default`, `template`, `ejected`. |
+| **sign-in calls** | `createSignIn`, `verifySignIn` and `createSignUp`: they check what a person proved and answer the **actions** that are left. An app's server or a page in the browser calls them ([ADR 103](../adrs/103-sign-in-calls-for-an-app-drawn-login.md), [ADR 104](../adrs/104-sign-in-calls-from-a-browser.md)). |
+| **action** | One thing a person can do next in a sign-in: `password`, `passkey`, `redirect` to a provider, `consent`. The project's settings decide which there are; the page only draws them. |
+| **flow**, **flow definition** | **Retired** with [ADR 104 §10](../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end): a stored file of login steps and the engine that ran it. |
 | **environment** | A client-side label binding a working directory to one `(server, project)` pair through `.env.<name>.local`. It selects which `.env` files the CLI reads and never reaches the server: there is no environment resource, id or endpoint. CLI noun `env`. **RECOMMENDED** (supersedes ADR 035's runtime slots; [#1427](https://github.com/zitadel/nextgen/pull/1427)). |
 | **drift** | Divergence between the repo's `zitadel.json` and server-side state. Resolves silently in favor of repo. |
-| **branding** | The per-project login-appearance resource: layout, asset URLs, and the Liquid template, published as immutable revisions via the Branding API / `zitadel deploy`. Flow responses resolve the revision the request's release pins. Decisions in [ADR 040](../adrs/040-tenant-login-templates-editable-config.md). Carries widget appearance, widget structure, and project translations — not page chrome. Placement of each kind of change: [`branding/customization-strategy.md`](branding/customization-strategy.md), [ADR 057](../adrs/057-login-customization-categories.md). |
+| **branding** | The per-project login-appearance resource: layout, asset URLs, and the Liquid template, published as immutable revisions via the Branding API / `zitadel deploy`. The answer that opens a sign-in carries the revision the request's release pins. Decisions in [ADR 040](../adrs/040-tenant-login-templates-editable-config.md). Carries widget appearance, widget structure, and project translations — not page chrome. Placement of each kind of change: [`branding/customization-strategy.md`](branding/customization-strategy.md), [ADR 057](../adrs/057-login-customization-categories.md). |
 | **translations** | Project-scoped locale × key copy overlays for login strings ([ADR 045](../adrs/045-copy-overlays-as-branding-revisions.md)). A different setting from branding appearance ([#1038](https://github.com/zitadel/nextgen/issues/1038)). Page-local override is `lang` / `locales` on the element ([ADR 018](../adrs/018-widget-owned-locale-resolution.md)). Placement: [`branding/customization-strategy.md`](branding/customization-strategy.md), [ADR 057](../adrs/057-login-customization-categories.md). |
 | **widget template** | Advanced widget structure: the LiquidJS artifact the login component renders per step (`branding.liquid_template` / `login.liquid`). Strict scope — `<zl-*>` against the step payload, no page chrome. Not setup, not the first visual iteration. Security rules in [`flowengine/template-security.md`](flowengine/template-security.md). Distinct from the `renderer` enum value and from a proposed **page template**. |
 | **template** (branding) | Prefer **widget template** when both Liquid artifacts are in play. Bare "template" still means `login.liquid` in older docs (ADR 040, [`branding/templates.md`](branding/templates.md)). |
@@ -191,7 +191,6 @@ Five distinct uses of "instance" existed in the branch. Each resolves to a diffe
 | Old usage | Example | New term |
 |---|---|---|
 | The tenant / deployment | "a Zitadel instance hosting two projects" | **project** |
-| Flow audience hierarchy default | `app > org > schema > instance default` | **project default** (and `org` becomes `team`) |
 | User-schema uniqueness scope | `x-unique: "instance"` | `x-unique: "project"` |
 | The Zitadel server / cluster (runtime sense) | "this Zitadel instance has not yet rolled out v2.1" | **Zitadel server** |
 | OpenAPI subdomain template | `{instance}.zitadel.cloud` | `{region}.zitadel.cloud` |
@@ -228,7 +227,7 @@ From the spike in [#1427](https://github.com/zitadel/nextgen/pull/1427) and its 
 
 **RECOMMENDED** — amends [ADR 064 §2](../adrs/064-cli-resource-commands.md) (plural) and settles its §3 (`env`).
 
-- `zitadel <noun> <verb> [id] [flags]`, noun **singular**, like `gh pr create`: `user`, `team`, `session`, `role-assignment`, `connection`, `project`, `schema`, `policy`, `flow-definition`, `event`, `release`, `deployment`, `origin`, `preview`, `variable`, `env`; `branding`, a mass noun, has no other form. Four of the five standard verbs take one object; only `list` reads better plural, and `gh pr list` shows nobody minds. Singular also lets a loop verb and its resource share a word (`preview` / `preview rm`, `deploy` / `deployment list`), and `env` needs no exception.
+- `zitadel <noun> <verb> [id] [flags]`, noun **singular**, like `gh pr create`: `user`, `team`, `session`, `role-assignment`, `connection`, `project`, `schema`, `policy`, `event`, `release`, `deployment`, `origin`, `preview`, `variable`, `env`; `branding`, a mass noun, has no other form. Four of the five standard verbs take one object; only `list` reads better plural, and `gh pr list` shows nobody minds. Singular also lets a loop verb and its resource share a word (`preview` / `preview rm`, `deploy` / `deployment list`), and `env` needs no exception.
 - **Two top-level verbs**, because a pipeline runs them: `deploy` and `preview`, the release loop. A rollback is deliberate, not a pipeline step, so it sits under its resource: `deployment rollback`. The shipped top-level commands (`setup`, `claim`, `pull`, `doctor`, `login`, `logout`, `start`, `stop`, `status`, `logs`, `eject`, `reset`, `console`, `upgrade`) stay.
 - **Verbs:** `list`, `get`, `create`, `update`, `delete` on every resource; `add` / `rm` for membership in a list (`origin add`, `env add`, `preview rm`); `set` for key/value (`variable set`); a state verb where `delete` would lie (`session revoke`, `team deactivate`, `release revoke`).
 - The singular is the one documented form. The plural of every noun stays accepted and is never shown: `zitadel users list` runs `zitadel user list`, and help, completion, the reference and every output name the singular. Only a `<noun> <verb>` command answers to its plural; a plural alone runs nothing, so `previews` never deploys a preview.
@@ -239,4 +238,4 @@ From the spike in [#1427](https://github.com/zitadel/nextgen/pull/1427) and its 
 
 - [`api/README.md`](api/README.md) — API design guide index
 - [`platform/README.md`](platform/README.md) — platform lifecycle, claim, configuration
-- [`flowengine/README.md`](flowengine/README.md) — flow engine + session API
+- [`flowengine/README.md`](flowengine/README.md) — session API, bot protection, template security

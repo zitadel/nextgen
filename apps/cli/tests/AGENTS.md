@@ -100,10 +100,9 @@ Three rules make that shape hold:
    subject.
 2. **Observe by running a command.** A spec's subject is how the CLI behaves,
    not how it stores things, so what a command did is checked by running
-   another one: `connection list`, `schema list`, `flow-definition list`,
-   `variable list`, `deployment list`. Never `.zitadel/state.json` and
-   never the mock's own store — a corrupt file matters only insofar as a later
-   command surfaces it, and that surfacing is the assertion.
+   another one: `connection list`, `schema list`, `variable list`,
+   `deployment list`. Never the mock's own store — a corrupt file matters only
+   insofar as a later command surfaces it, and that surfacing is the assertion.
 
    A committed file may be read where its content *is* the behaviour, through
    `app.committed`: chiefly that a credential is a `${{ VARIABLE }}` reference
@@ -114,13 +113,13 @@ Three rules make that shape hold:
    rollback, then reruns is not a spec; it is five specs sharing a temp directory.
    Split it and let each command's spec own its own leg.
 
-Use `it.each` for anything that varies by framework, preset or resource. A spec
+Use `it.each` for anything that varies by framework, use-case or resource. A spec
 suite is a table plus a journey, not a sequence of hand-written near-duplicates.
 
 A spec body contains a fixture call, a command, and matchers — nothing else:
 
-- **No paths.** Edit through `app.editUserSchema`, `app.editLoginFlow`,
-  `app.editPackageJson`, `app.addFlow`; arrange through `app.writeConfig` and
+- **No paths.** Edit through `app.editUserSchema`, `app.editConnection`,
+  `app.editPackageJson`; arrange through `app.writeConfig` and
   `app.writeLocalSecret`. A `.zitadel/...` string in a spec is only ever a
   value the CLI reported back.
 - **No HTTP.** The platform is arranged in its own terms —
@@ -196,7 +195,7 @@ it stays here deliberately rather than by oversight.
 - The act and the assertions stay in the body: a helper may arrange, never act
   or assert.
 - Build configuration with `tests/helpers/config.ts` (`aConfig`, `aStore`,
-  `aUserSchema`, `anOidcConnection`, `aLoginFlow`, `aBranding`,
+  `aUserSchema`, `anOidcConnection`, `aBranding`,
   `aPasswordPolicy`), naming only what the test is about as overrides.
 - Build a publish step's context with `aStepContext` (`helpers/step-context.ts`),
   a doctor check's with `aCheckContext` (`helpers/check-context.ts`), an API

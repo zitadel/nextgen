@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getProjectEvent, listFlowEvents, listRequestEvents } from "@/features/events/api";
+import { getProjectEvent, listChainEvents, listRequestEvents } from "@/features/events/api";
 import {
   EventPanel,
   EventPanelMessage,
@@ -15,9 +15,9 @@ import { describeError } from "@/lib/api-error";
  * link to it opens the list beside it under the filters it carries.
  *
  * Beside the event the drawer lists the events it belongs with, oldest first:
- * - An event of a login flow gets the whole flow, one range of the flow index:
- *   every call of the sign-in, its checks, and the session and token it ended
- *   in. Its request's events are among them.
+ * - An event of a chain gets the whole chain, one range of the correlation
+ *   index: for a sign-in every call of it, its checks, and the session and token
+ *   it ended in. Its request's events are among them.
  * - Any other event gets its request's, one range of the request index: what
  *   an API call changed, or which call a change came from.
  *
@@ -29,8 +29,8 @@ export const Route = createFileRoute("/_authed/events/$eventId")({
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);
     const event = await getProjectEvent(projectId, params.eventId);
-    if (event.flow_id) {
-      return { event, flow: await listFlowEvents(projectId, event.flow_id) };
+    if (event.correlation_id) {
+      return { event, chain: await listChainEvents(projectId, event.correlation_id) };
     }
     const request = event.request_id
       ? await listRequestEvents(projectId, event.request_id)
@@ -43,8 +43,8 @@ export const Route = createFileRoute("/_authed/events/$eventId")({
 });
 
 function EventScreen() {
-  const { event, request, flow } = Route.useLoaderData();
-  return <EventPanel event={event} request={request} flow={flow} />;
+  const { event, request, chain } = Route.useLoaderData();
+  return <EventPanel event={event} request={request} chain={chain} />;
 }
 
 /**

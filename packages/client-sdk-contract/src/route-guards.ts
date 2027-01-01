@@ -87,7 +87,6 @@ const REFUSED_OPTIONS: [string, ZitadelSignedInOptions][] = [
     "an accountName with a bidirectional control character",
     { accountName: "ada\u202E@example.com" },
   ],
-  ["a teamId of 129 characters", { teamId: "t".repeat(129) }],
 ];
 
 /**
@@ -145,7 +144,7 @@ export function describeRouteGuards<Fixtures extends object>(
       expect(await visit("/login?auth_request=abc")).toMatchObject({ path: "/login" });
     });
 
-    test.each(["auth_request=abc", "flow=abc", "flow_purpose=reauth"])(
+    test.each(["auth_request=abc", "sign_in=abc"])(
       "open the sign-in page for a signed-in visitor when the URL carries %s",
       async (query) => {
         await answeredWith(true);
@@ -161,7 +160,7 @@ export function describeRouteGuards<Fixtures extends object>(
         { path: "/login" },
         {
           path: "/profile",
-          signedIn: { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+          signedIn: { accountName: "ada@example.com", purpose: "register" },
         },
       ]);
 
@@ -170,8 +169,7 @@ export function describeRouteGuards<Fixtures extends object>(
       expect(visited.path).toBe("/login");
       expect(Object.fromEntries(new URLSearchParams(visited.query))).toEqual({
         account_name: "ada@example.com",
-        flow_purpose: "register",
-        team_id: "team-1",
+        purpose: "register",
         next: expect.stringMatching(/\/profile$/),
       });
     });

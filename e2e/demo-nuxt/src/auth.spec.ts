@@ -26,7 +26,7 @@ const DEMO_PROJECT_ID = process.env.NUXT_PUBLIC_ZITADEL_PROJECT_ID ?? "proj_demo
 test("signs in via the embedded component and lands on /admin", async ({ page }) => {
   await page.goto("/login");
 
-  // Split sign-in, matching the real default flow: `identifier` collects the
+  // Split sign-in, as against a real server: `identifier` collects the
   // email with "Continue", then `password` collects the credential with
   // "Sign in".
   const email = "alice@acme.com";

@@ -22,7 +22,6 @@
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
-import { serverCanonicalFlow } from "./server-canonical-flow.js";
 import { csrfRefusal, csrfTokenOf, signedInUser } from "./session.js";
 import {
   errorBody,
@@ -40,18 +39,15 @@ import {
 import type {
   AddProjectOrigin201,
   CompleteProjectClaim200,
-  PublishFlowDefinition201,
   CreateProject201,
   CreateProject201OriginsItem,
   PublishSchema201,
   GetProjectClaimWindow200,
   GetProjectClaimStatus200,
-  GetFlowDefinition200,
   GetProject200,
   GetSchema200,
   GetSchema200Schema,
   CreateProjectClaim201,
-  ListFlowDefinitions200,
   ListSchemas200,
 } from "@zitadel/api/generated/model";
 import {
@@ -62,7 +58,6 @@ import {
   PublishConnectionBody,
   PublishConnectionResponse,
   BuildReleaseBody,
-  buildReleaseBodyBundleFlowDefinitionsMax,
   CancelInvitationParams,
   CreateRoleAssignmentBody,
   CreateRoleAssignmentResponse,
@@ -107,8 +102,6 @@ import {
   GetProjectClaimWindowResponse,
   GetDeploymentParams,
   ListDeploymentVariablesParams,
-  GetFlowDefinitionParams,
-  GetFlowDefinitionResponse,
   GetApplicationRevisionParams,
   GetApplicationRevisionResponse,
   GetConnectionParams,
@@ -131,10 +124,8 @@ import {
   ListVariablesResponse,
   CreateProjectClaimParams,
   ListDeploymentsQueryParams,
-  ListFlowDefinitionsQueryParams,
   ListInvitationsQueryParams,
   ListInvitationsResponse,
-  ListFlowDefinitionsResponse,
   ListProjectPreviewsParams,
   ListProjectPreviewsQueryParams,
   ListProjectPreviewsResponse,
@@ -170,13 +161,10 @@ import {
   ListMyPersonalAccessTokensResponse,
   RevokeMyPersonalAccessTokenParams,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
-import { validateFlowDefinition } from "@zitadel/config/validate";
-import { getDefaultHumanUserSchema, getDefaultLoginFlow } from "@zitadel/config/defaults";
+import { getDefaultHumanUserSchema } from "@zitadel/config/defaults";
 import { missingEndpoints } from "@zitadel/config/idp";
 import { schemaFileIssues } from "@zitadel/config/meta-schemas";
 import {
-  createFlowDefinitionRequestSchema,
-  flowConfigSchema,
   authenticationPolicyFileSchema,
   clientAdmitPolicyFileSchema,
   factorEnrollmentPolicyFileSchema,
@@ -185,16 +173,6 @@ import {
 } from "@zitadel/config/schemas";
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
-
-/** The build body with each flow definition as strict as the server holds it. */
-const buildReleaseRequestSchema = BuildReleaseBody.extend({
-  bundle: BuildReleaseBody.shape.bundle.extend({
-    flow_definitions: z
-      .array(flowConfigSchema)
-      .max(buildReleaseBodyBundleFlowDefinitionsMax)
-      .optional(),
-  }),
-});
 
 function shortId(): string {
   return randomUUID().replaceAll("-", "").slice(0, 12);
@@ -240,19 +218,6 @@ type ProjectRecord = {
   origins: CreateProject201OriginsItem[];
   createdAt: string;
   updatedAt: string;
-};
-
-/**
- * Server-side metadata wrapped around the flow body so the mock can answer
- * `flow-definition-response` per the OpenAPI contract.
- */
-type FlowDefinitionRecord = {
-  id: string;
-  projectId: string;
-  createdAt: string;
-  updatedAt: string;
-  seq: number;
-  body: Record<string, unknown>;
 };
 
 /**
@@ -536,7 +501,6 @@ const UNAUTHORIZED = errorBody("auth.unauthorized", "missing or invalid credenti
 type Store = {
   projects: Map<string, ProjectRecord>;
   schemas: Map<string, SchemaRecord>;
-  flowDefinitions: Map<string, FlowDefinitionRecord>;
   idps: Map<string, IdpConnectionRecord>;
   /** Declared application revisions, keyed by revision id. */
   applicationRevisions: Map<string, ApplicationRevisionRecord>;
@@ -572,7 +536,6 @@ function makeStore(): Store {
   return {
     projects: new Map(),
     schemas: new Map(),
-    flowDefinitions: new Map(),
     idps: new Map(),
     applicationRevisions: new Map(),
     releases: new Map(),
@@ -681,27 +644,6 @@ function csrfRefusalFor(request: Request, csrf: string | undefined): Response | 
   return csrfRefusal();
 }
 
-/**
- * Build a `flow-definition-response` envelope around a stored body, as
- * specified by `api/openapi/components/flows/flow-definition-response.yaml`.
- * Every read serves this — list included, which is the point of #939.
- * The Go server unconditionally echoes an `audience` (empty `{}` when the
- * stored flow has none — `internal/api/flow_definition.go`); mirror that so
- * consumers exercise the same wire shape the live server produces.
- */
-function flowResponse(r: FlowDefinitionRecord): GetFlowDefinition200 {
-  return {
-    id: r.id,
-    project_id: r.projectId,
-    flow_definition: {
-      audience: {},
-      ...serverCanonicalFlow(r.body as Record<string, unknown>),
-    } as unknown as GetFlowDefinition200["flow_definition"],
-    created_at: r.createdAt,
-    updated_at: r.updatedAt,
-  } as unknown as GetFlowDefinition200;
-}
-
 function defaultHumanUserSchema(): GetSchema200Schema {
   return getDefaultHumanUserSchema();
 }
@@ -716,15 +658,6 @@ function seedDefaultProjectResources(projectID: string, createdAt: string): void
     createdAt,
     seq: ++store.lastSeq,
     body,
-  });
-  const id = `flowdef_${shortId()}`;
-  store.flowDefinitions.set(id, {
-    id,
-    projectId: projectID,
-    createdAt,
-    updatedAt: createdAt,
-    seq: ++store.lastSeq,
-    body: getDefaultLoginFlow() as unknown as Record<string, unknown>,
   });
 }
 
@@ -1050,7 +983,7 @@ function evaluateUserCreate(
   solved: string,
 ): { allowed: boolean; code?: string } {
   if (config.challenge !== undefined && config.challenge !== solved) {
-    return { allowed: false, code: "flow.proof_invalid" };
+    return { allowed: false, code: "sign_up.proof_invalid" };
   }
   return { allowed: true };
 }
@@ -1193,35 +1126,6 @@ function latestSchemaRevisions(newestFirst: SchemaRecord[]): SchemaRecord[] {
   });
 }
 
-/**
- * Mirrors the server's `purpose` filter: `purposes` maps each served purpose
- * to its entry step, so a flow serves a purpose when the key is present.
- */
-function flowServesPurpose(body: Record<string, unknown>, purpose: string): boolean {
-  const purposes = body.purposes;
-  return typeof purposes === "object" && purposes !== null && Object.hasOwn(purposes, purpose);
-}
-
-/**
- * `revisions=latest` keeps the newest revision of each flow `name`. Takes the
- * list already sorted newest-first, so the first record of a name is the one
- * to keep — matching the server's anti-join on `(project_id, name)`.
- */
-function latestFlowRevisions(newestFirst: FlowDefinitionRecord[]): FlowDefinitionRecord[] {
-  const seen = new Set<string>();
-  return newestFirst.filter((r) => {
-    const name = r.body.name;
-    if (typeof name !== "string") {
-      return true;
-    }
-    if (seen.has(name)) {
-      return false;
-    }
-    seen.add(name);
-    return true;
-  });
-}
-
 function schemaID(id: string): string {
   try {
     return decodeURIComponent(id);
@@ -1240,15 +1144,13 @@ export function resetPlatformStore(): void {
 export type PlatformStoreSnapshot = {
   projects: number;
   schemas: number;
-  flowDefinitions: number;
   idps: number;
   policies: number;
   claimChallenges: number;
   claims: number;
   projectIds: string[];
   schemaIds: string[];
-  flowDefinitionIds: string[];
-  /** Connection slugs, which is what schemas and flows reference. */
+  /** Connection slugs, which is what schemas reference. */
   idpSlugs: string[];
   /** Release ids, newest first, for a caller that drove the HTTP API. */
   releaseIds: string[];
@@ -1275,14 +1177,12 @@ export function snapshotPlatformStore(): PlatformStoreSnapshot {
   return {
     projects: store.projects.size,
     schemas: store.schemas.size,
-    flowDefinitions: store.flowDefinitions.size,
     idps: store.idps.size,
     policies: store.policies.size,
     claimChallenges: store.claimChallenges.size,
     claims: store.claims.size,
     projectIds: [...store.projects.keys()],
     schemaIds: [...store.schemas.keys()],
-    flowDefinitionIds: [...store.flowDefinitions.keys()],
     idpSlugs: [...store.idps.values()].map((record) => record.slug),
     releaseIds: [...store.releases.values()]
       .sort((a, b) => b.seq - a.seq)
@@ -1460,50 +1360,6 @@ export function completeClaimChallenge(
   return { status: 200, body: out.data as CompleteProjectClaim200 };
 }
 
-/**
- * Mirror of the server's definition-time validation
- * (`internal/domain/flow_definition_validator.go`, ported to
- * `@zitadel/config/validate`): same rules, same fail-fast single-detail
- * `flowdef.invalid` envelope. Divergence kept deliberately lenient: the
- * schema-dependent subset runs only when `user_schema` resolves in the mock
- * store — the real server would refuse such a flow, but fixtures here may
- * name external URLs.
- * Returns null when the definition is valid.
- */
-function invalidFlowDefinitionResponse(
-  flowDefinition: Record<string, unknown>,
-  schema: SchemaRecord | undefined,
-): Response | null {
-  const firstError = validateFlowDefinition(
-    flowDefinition,
-    schema?.body as object | undefined,
-  ).find((issue) => issue.severity === "error");
-  if (!firstError) {
-    return null;
-  }
-  // The server wraps a producer's details in the envelope's `details` object
-  // (`internal/api/error_handler.go`), so the reason arrives at
-  // `details.details`, as the spec's object-typed `details` allows.
-  return HttpResponse.json(
-    errorBody("flowdef.invalid", "flow definition: invalid", { details: firstError.message }),
-    { status: 400 },
-  );
-}
-
-/**
- * The newest revision of the schema a flow's `user_schema` names, as the
- * server resolves it: a schema id stands for its `objectType`.
- */
-function resolveUserSchema(projectId: string, ref: unknown): SchemaRecord | undefined {
-  if (typeof ref !== "string") {
-    return undefined;
-  }
-  const objectType = store.schemas.get(ref)?.objectType ?? ref;
-  return [...store.schemas.values()]
-    .filter((record) => record.projectId === projectId && record.objectType === objectType)
-    .sort(compareNewestFirst)[0];
-}
-
 // --- releases and deployments ------------------------------------------
 // Releases and deployments are stored in their own block so the two features
 // do not collide with the rest of the store. The Go handlers are unimplemented
@@ -1526,13 +1382,10 @@ function contentDigest(entries: { kind: string; handle: string; content: unknown
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-/** The handle a schema, flow definition, branding or OAuth settings declare. */
+/** The handle a schema, branding or OAuth settings declare. */
 function bundleResourceHandle(kind: string, resource: Record<string, unknown>): string {
   if (kind === "schema") {
     return typeof resource.objectType === "string" ? resource.objectType : "schema";
-  }
-  if (kind === "flow_definition") {
-    return typeof resource.name === "string" ? resource.name : "flow";
   }
   if (kind === "idp") {
     return typeof resource.slug === "string" ? resource.slug : "idp";
@@ -1548,11 +1401,11 @@ function bundleResourceHandle(kind: string, resource: Record<string, unknown>): 
 
 /**
  * Turn a bundle into pinned revisions, materialising each resource into the
- * store the way the server allocates revisions from a bundle: a schema or flow
- * whose content matches the project's newest revision of the same handle reuses
- * it, anything else allocates a new one. This is what makes a deployed schema or
- * flow observable through `schema list` / `flow-definition list`. Branding has
- * no store here, so it keeps a synthesised revision id.
+ * store the way the server allocates revisions from a bundle: a schema whose
+ * content matches the project's newest revision of the same handle reuses it,
+ * anything else allocates a new one. This is what makes a deployed schema
+ * observable through `schema list`. Branding has no store here, so it keeps a
+ * synthesised revision id.
  */
 function materializeBundle(
   projectId: string,
@@ -1581,29 +1434,6 @@ function materializeBundle(
       });
     }
     pointers.push({ kind: "schema", handle, revision_id: id });
-  }
-  for (const item of asArray(bundle.flow_definitions)) {
-    const resource = isObject(item) ? item : {};
-    const handle = bundleResourceHandle("flow_definition", resource);
-    const existing = [...store.flowDefinitions.values()].find(
-      (record) =>
-        record.projectId === projectId &&
-        record.body.name === handle &&
-        JSON.stringify(record.body) === JSON.stringify(resource),
-    );
-    const id = existing?.id ?? `flowdef_${shortId()}`;
-    if (!existing) {
-      const createdAt = nowIso();
-      store.flowDefinitions.set(id, {
-        id,
-        projectId,
-        createdAt,
-        updatedAt: createdAt,
-        seq: ++store.lastSeq,
-        body: resource,
-      });
-    }
-    pointers.push({ kind: "flow_definition", handle, revision_id: id });
   }
   // A connection is resolved by its slug, as the service does: an unchanged
   // document reuses the revision it already has, a changed one revises the same
@@ -1790,7 +1620,6 @@ function bundleDigestEntries(
   const entries: { kind: string; handle: string; content: unknown }[] = [];
   const groups: [string, string][] = [
     ["schemas", "schema"],
-    ["flow_definitions", "flow_definition"],
     ["connections", "idp"],
     ["applications", "application"],
   ];
@@ -1832,13 +1661,6 @@ function pointerHandle(kind: string, revisionId: string): string {
     const record = store.schemas.get(revisionId);
     if (record?.objectType) {
       return record.objectType;
-    }
-  }
-  if (kind === "flow_definition") {
-    const record = store.flowDefinitions.get(revisionId);
-    const name = record?.body.name;
-    if (typeof name === "string") {
-      return name;
     }
   }
   if (kind === "application") {
@@ -3004,7 +2826,7 @@ export function setupPlatformHandlers() {
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(buildReleaseRequestSchema, raw);
+      const body = parse(BuildReleaseBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -3988,95 +3810,6 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(responseBody);
     }),
 
-    http.post("*/projects/:project_id/flow_definitions", async ({ params, request }) => {
-      const raw = await readJson(request);
-      if (raw === null) {
-        return HttpResponse.json(INVALID_JSON, { status: 400 });
-      }
-      const body = parse(createFlowDefinitionRequestSchema, raw);
-      if (!body.ok) {
-        return body.response;
-      }
-      const flowDefinition = body.data.flow_definition as unknown as Record<string, unknown>;
-      const schema = resolveUserSchema(pathProject(params), flowDefinition.user_schema);
-      const invalid = invalidFlowDefinitionResponse(flowDefinition, schema);
-      if (invalid) {
-        return invalid;
-      }
-
-      const id = `flowdef_${shortId()}`;
-      const now = nowIso();
-      const record: FlowDefinitionRecord = {
-        id,
-        projectId: pathProject(params),
-        createdAt: now,
-        updatedAt: now,
-        seq: ++store.lastSeq,
-        // Stored as the `objectType` it names, like the server.
-        body: schema?.objectType
-          ? { ...flowDefinition, user_schema: schema.objectType }
-          : flowDefinition,
-      };
-      store.flowDefinitions.set(id, record);
-      const responseBody: PublishFlowDefinition201 = flowResponse(record);
-      return HttpResponse.json(responseBody, { status: 201 });
-    }),
-
-    http.get("*/projects/:project_id/flow_definitions", ({ params, request }) => {
-      const query = parse(ListFlowDefinitionsQueryParams, queryRecord(request));
-      if (!query.ok) {
-        return query.response;
-      }
-
-      // Newest by creation first, matching the server's
-      // `created_at DESC, id DESC`.
-      const matching = [...store.flowDefinitions.values()]
-        .filter((record) => record.projectId === pathProject(params))
-        .filter((record) => !query.data.name || record.body.name === query.data.name)
-        .sort(compareNewestFirst);
-      // `name` is the column the server's anti-join correlates on, so
-      // narrowing by name before selecting the latest is equivalent. The
-      // purpose predicate is not: the server applies it to the outer query
-      // only, so a flow whose newest revision lacks the purpose drops out
-      // rather than falling back to an older matching revision — filter
-      // after selecting the latest to match.
-      const current = query.data.revisions === "latest" ? latestFlowRevisions(matching) : matching;
-      const records = current.filter(
-        (r) => !query.data.purpose || flowServesPurpose(r.body, query.data.purpose),
-      );
-      const responseBody: ListFlowDefinitions200 = {
-        flow_definitions: records.map(flowResponse),
-        next_page_token: null,
-      };
-      const out = parseOut(ListFlowDefinitionsResponse, responseBody);
-      if (!out.ok) {
-        return out.response;
-      }
-      return HttpResponse.json(out.data);
-    }),
-
-    http.get("*/projects/:project_id/flow_definitions/:flow_definition_id", ({ params }) => {
-      const path = parse(GetFlowDefinitionParams, params);
-      if (!path.ok) {
-        return path.response;
-      }
-
-      // Flat-by-id: no project_id query — ownership is resolved via RSI+Check
-      // on the real server.
-      const record = store.flowDefinitions.get(path.data.flow_definition_id);
-      if (!record) {
-        return HttpResponse.json(errorBody("flowdef.not_found", "resource not found"), {
-          status: 404,
-        });
-      }
-      const responseBody: GetFlowDefinition200 = flowResponse(record);
-      const out = parseOut(GetFlowDefinitionResponse, responseBody);
-      if (!out.ok) {
-        return out.response;
-      }
-      return HttpResponse.json(out.data);
-    }),
-
     // --- identity provider connections -----------------------------------
     // The CLI's connection syncer publishes `.zitadel/connections/*.json` here. These
     // stand in for the Go service in the CLI specs and the SSO journey, so
@@ -4111,8 +3844,7 @@ export function setupPlatformHandlers() {
       const slug = definition.slug as string;
       const now = nowIso();
       // A slug that already exists is revised under its own id, so everything
-      // referencing the slug — the user schema, every flow step — keeps
-      // pointing at the same connection.
+      // referencing the slug keeps pointing at the same connection.
       const existing = [...store.idps.values()].find(
         (record) => record.projectId === pathProject(params) && record.slug === slug,
       );

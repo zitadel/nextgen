@@ -38,9 +38,8 @@ const NO_BASELINE = {
 const UNCOMMITTED =
   "A file this release is built from has uncommitted changes, so this release records its commit as approximate and the next deploy cannot diff against it. Commit before you deploy to keep the diff exact.";
 
-const NO_EMAIL_LOCKOUT = expect.stringContaining(
-  '1 of 1 existing user of "human-user" has no "email"',
-);
+const PASSKEY_LOCKOUT =
+  '1 of 1 existing user of "human-user" can only sign in with passkey, which this release disables, so they cannot sign in after it. Keep passkey enabled until they have another way in.';
 
 const LOCKOUT_MESSAGE =
   "Cannot deploy a release that leaves existing users unable to sign in without --force in non-interactive mode";
@@ -233,25 +232,6 @@ describe("deploy", () => {
     });
 
     describe("--json", () => {
-      it.each([
-        ["deploy", (app: ScaffoldedApp) => app.deploy()],
-        ["deploy --dry-run", (app: ScaffoldedApp) => app.deployDryRun()],
-      ])(
-        "warns without asking about a route mfa_enforced would refuse on %s",
-        async (_name, run) => {
-          const app = await aSetUpApp(["--preset", "password-passkey"]);
-          await app.requireMfa();
-          await app.addPrimaryOrigin();
-
-          const result = await run(app);
-
-          expect(app.envelopeOf(result)).toMatchObject({
-            status: "ok",
-            warnings: [expect.stringContaining("default-login.json")],
-          });
-        },
-      );
-
       it("deploys the config to every primary origin", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin(PRIMARY_ORIGIN);
@@ -264,11 +244,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern, PRIMARY_ORIGIN],
             diff: NO_BASELINE,
             next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
@@ -300,11 +280,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: first.release_id,
             content_hash: first.content_hash,
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
             next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
@@ -325,11 +305,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
             next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
@@ -504,46 +484,6 @@ describe("deploy", () => {
         });
       });
 
-      it("names the flow the server refused, and why", async () => {
-        const app = await aSetUpApp();
-        await app.addPrimaryOrigin();
-        platform.rejectsAFlow();
-
-        const result = await app.deploy();
-
-        expect(app.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: cliVersion.version,
-          command: "deploy",
-          source: MOCK_SERVER_URL,
-          code: "E_VALIDATION",
-          message: "release: invalid",
-          hint: 'flow default-login: flow definition: invalid: step "register-password": on_success create_user requires "identifier".',
-          details: {
-            status: 400,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
-            body: {
-              code: "rel.invalid",
-              message: "release: invalid",
-              details: {
-                resources: [
-                  {
-                    kind: "flow",
-                    handle: "default-login",
-                    code: "flowdef.invalid",
-                    message: "flow definition: invalid",
-                    details: {
-                      details:
-                        'step "register-password": on_success create_user requires "identifier"',
-                    },
-                  },
-                ],
-              },
-            },
-          },
-        });
-      });
-
       it("names the field the server refused to change on a connection", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
@@ -582,7 +522,7 @@ describe("deploy", () => {
         });
       });
 
-      it("does not warn about the scaffolded login flow", async () => {
+      it("warns about nothing in the scaffolded configuration", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
 
@@ -595,10 +535,10 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 4 resources (dry run)",
+            title: "Would deploy 3 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 4,
+            resources: 3,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
@@ -609,42 +549,11 @@ describe("deploy", () => {
         });
       });
 
-      it("warns when the login path reaches a password step with no identifier before it", async () => {
+      it("warns about users whose only way in the release disables", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        await app.editLoginEntryStep((step) => {
-          step.fields = [];
-        });
-
-        const result = await app.deployDryRun();
-
-        expect(app.envelopeOf(result)).toEqual({
-          status: "ok",
-          cli_version: cliVersion.version,
-          command: "deploy",
-          source: MOCK_SERVER_URL,
-          data: {
-            dry_run: true,
-            title: "Would deploy 4 resources (dry run)",
-            verb: "deploy",
-            topic: "release",
-            resources: 4,
-            targets: "primary",
-            diff: NO_BASELINE,
-            next_commands: [
-              expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
-            ],
-          },
-          warnings: [
-            '.zitadel/flows/default-login.json: step "password" collects x-auth-methods#password on the login path but no upstream step collects an identifier field — the engine cannot resolve which user to challenge',
-          ],
-        });
-      });
-
-      it("warns that users without the identifier cannot sign in", async () => {
-        const app = await aSetUpApp();
-        await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
 
         const result = await app.deployDryRun(["--force"]);
 
@@ -655,56 +564,25 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 4 resources (dry run)",
+            title: "Would deploy 3 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 4,
+            resources: 3,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>' --force")),
             ],
           },
-          warnings: [NO_EMAIL_LOCKOUT],
-        });
-      });
-
-      it("names the command that moves each user to a schema that defines the identifier", async () => {
-        const app = await aSetUpApp(["--preset", "passkey-first"]);
-        await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
-
-        const result = await app.deployDryRun(["--force"]);
-
-        expect(app.envelopeOf(result)).toEqual({
-          status: "ok",
-          cli_version: cliVersion.version,
-          command: "deploy",
-          source: MOCK_SERVER_URL,
-          data: {
-            dry_run: true,
-            title: "Would deploy 4 resources (dry run)",
-            verb: "deploy",
-            topic: "release",
-            resources: 4,
-            targets: "primary",
-            diff: NO_BASELINE,
-            next_commands: [
-              expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>' --force")),
-            ],
-          },
-          warnings: [
-            expect.stringContaining(
-              `user update '<user_id>' --schema '<revision_id>' --set 'attributes.email=<value>' --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
-            ),
-          ],
+          warnings: [PASSKEY_LOCKOUT],
         });
       });
 
       it("does not count deactivated users", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsADeactivatedUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsADeactivatedUserWithOnlyAPasskey();
 
         const result = await app.deployDryRun();
 
@@ -715,10 +593,10 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 4 resources (dry run)",
+            title: "Would deploy 3 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 4,
+            resources: 3,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
@@ -729,10 +607,11 @@ describe("deploy", () => {
         });
       });
 
-      it("does not warn when every user carries the identifier", async () => {
+      it("does not warn when every user has another way in", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithAPasskeyAndAPassword();
 
         const result = await app.deployDryRun();
 
@@ -743,10 +622,10 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 4 resources (dry run)",
+            title: "Would deploy 3 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 4,
+            resources: 3,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
@@ -757,10 +636,11 @@ describe("deploy", () => {
         });
       });
 
-      it("warns that SSO users on a schema no flow serves cannot sign in", async () => {
+      it("warns that the users of a schema the release leaves out cannot sign in", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsASsoUserOnAnotherSchema();
+        await app.servesAnotherKindOfUser();
+        platform.holdsAUserWithOnlyAPasskey();
 
         const result = await app.deployDryRun(["--force"]);
 
@@ -771,42 +651,49 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 4 resources (dry run)",
+            title: "Would deploy 3 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 4,
+            resources: 3,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>' --force")),
             ],
           },
-          warnings: [expect.stringContaining("(1 of them has an SSO link)")],
+          warnings: [
+            '1 of 1 existing user of "human-user" cannot sign in after this release, because it leaves that schema out. Users cannot move between schemas, so keep its file in .zitadel/schemas/.',
+          ],
         });
       });
 
-      it("says it could not finish when the provider links cannot be read", async () => {
+      it("says it could not finish when a user's passkeys cannot be read", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWhoseLinksCannotBeRead();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWhosePasskeysCannotBeRead();
 
         const result = await app.deployDryRun();
 
         expect(app.envelopeOf(result)).toEqual({
-          status: "error",
+          status: "ok",
           cli_version: cliVersion.version,
           command: "deploy",
           source: MOCK_SERVER_URL,
-          code: "E_CONFIRMATION_REQUIRED",
-          message: LOCKOUT_MESSAGE,
-          hint: `Ask a person first: Deploy to ${await app.projectPlace()} even though the users above will not be able to sign in? Pass --force only once they agree.`,
-          next_commands: [expectedPublicCliCommand(app.againAsRun("deploy --dry-run --force"))],
-          details: {
-            question: `Deploy to ${await app.projectPlace()} even though the users above will not be able to sign in?`,
+          data: {
+            dry_run: true,
+            title: "Would deploy 3 resources (dry run)",
+            verb: "deploy",
+            topic: "release",
+            resources: 3,
+            targets: "primary",
+            diff: NO_BASELINE,
+            next_commands: [
+              expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
+            ],
           },
           warnings: [
             "Could not finish checking existing users for sign-in lockouts: a request to the server failed.",
-            expect.stringContaining("is on a schema no flow in this release uses"),
           ],
         });
       });
@@ -814,7 +701,8 @@ describe("deploy", () => {
       it("refuses a deploy that leaves existing users unable to sign in", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
         const place = await app.projectPlace();
 
         const result = await app.deploy();
@@ -833,7 +721,7 @@ describe("deploy", () => {
           details: {
             question: `Deploy to ${place} even though the users above will not be able to sign in?`,
           },
-          warnings: [NO_EMAIL_LOCKOUT],
+          warnings: [PASSKEY_LOCKOUT],
         });
       });
 
@@ -842,7 +730,8 @@ describe("deploy", () => {
         async (_kind, server) => {
           const app = await aSetUpApp();
           await app.addPrimaryOrigin();
-          platform.holdsAUserWithoutAnEmail();
+          await app.hasTurnedOffByHand("passkey");
+          platform.holdsAUserWithOnlyAPasskey();
           const place = await app.projectPlace(server);
 
           const result = await app.runWithoutServer([
@@ -871,7 +760,7 @@ describe("deploy", () => {
             details: {
               question: `Deploy to ${place} even though the users above will not be able to sign in?`,
             },
-            warnings: [NO_EMAIL_LOCKOUT],
+            warnings: [PASSKEY_LOCKOUT],
           });
         },
       );
@@ -879,7 +768,8 @@ describe("deploy", () => {
       it("keeps a message holding an escape sequence spelled out in the command it suggests", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
 
         const result = await app.run([
           "deploy",
@@ -903,14 +793,15 @@ describe("deploy", () => {
           details: {
             question: `Deploy to ${await app.projectPlace()} even though the users above will not be able to sign in?`,
           },
-          warnings: [NO_EMAIL_LOCKOUT],
+          warnings: [PASSKEY_LOCKOUT],
         });
       });
 
       it("deploys nothing when it refuses a lockout", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
         const before = await app.liveDeploymentCount();
 
         await app.deploy();
@@ -921,7 +812,8 @@ describe("deploy", () => {
       it("deploys a release that leaves existing users unable to sign in with --force", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
 
         const result = await app.deploy(["--force"]);
 
@@ -931,23 +823,24 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
             next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
           },
-          warnings: [NO_EMAIL_LOCKOUT],
+          warnings: [PASSKEY_LOCKOUT],
         });
       });
 
       it("refuses a dry run that would leave existing users unable to sign in", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
         const place = await app.projectPlace();
 
         const result = await app.deployDryRun();
@@ -964,14 +857,15 @@ describe("deploy", () => {
           details: {
             question: `Deploy to ${place} even though the users above will not be able to sign in?`,
           },
-          warnings: [NO_EMAIL_LOCKOUT],
+          warnings: [PASSKEY_LOCKOUT],
         });
       });
 
       it("keeps the message a dry run was typed with on the dry run it suggests after a lockout", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
 
         const result = await app.deployDryRun(["-m", "a nickname"]);
 
@@ -991,14 +885,15 @@ describe("deploy", () => {
           details: {
             question: `Deploy to ${await app.projectPlace()} even though the users above will not be able to sign in?`,
           },
-          warnings: [NO_EMAIL_LOCKOUT],
+          warnings: [PASSKEY_LOCKOUT],
         });
       });
 
       it("previews a release that leaves existing users unable to sign in with --force", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
 
         const result = await app.deployDryRun(["--force"]);
 
@@ -1009,23 +904,24 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 4 resources (dry run)",
+            title: "Would deploy 3 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 4,
+            resources: 3,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>' --force")),
             ],
           },
-          warnings: [NO_EMAIL_LOCKOUT],
+          warnings: [PASSKEY_LOCKOUT],
         });
       });
 
       it("still deploys when the users cannot be read", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
+        await app.hasTurnedOffByHand("passkey");
         platform.cannotQueryUsers();
 
         const result = await app.deploy();
@@ -1036,11 +932,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
             next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
@@ -1084,11 +980,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
             next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
@@ -1235,11 +1131,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 5 resources",
+            title: "Deployed 4 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 5,
+            resources: 4,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
             next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
@@ -1267,10 +1163,10 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 5 resources (dry run)",
+            title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 5,
+            resources: 4,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
@@ -1342,7 +1238,7 @@ describe("deploy", () => {
 
         const deployed = await app.deployData();
 
-        expect(deployed.resources).toBe(5);
+        expect(deployed.resources).toBe(4);
       });
 
       it.each([
@@ -1401,11 +1297,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: ["https://staging.acme.com"],
             diff: NO_BASELINE,
             next_commands: [
@@ -1440,11 +1336,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: first.release_id,
             content_hash: first.content_hash,
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
             next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
@@ -1555,10 +1451,10 @@ describe("deploy", () => {
             source: MOCK_SERVER_URL,
             data: {
               dry_run: true,
-              title: "Would deploy 4 resources (dry run)",
+              title: "Would deploy 3 resources (dry run)",
               verb: "deploy",
               topic: "release",
-              resources: 4,
+              resources: 3,
               targets: "primary",
               diff: NO_BASELINE,
               next_commands: [
@@ -1592,10 +1488,10 @@ describe("deploy", () => {
             source: MOCK_SERVER_URL,
             data: {
               dry_run: true,
-              title: "Would deploy 4 resources (dry run)",
+              title: "Would deploy 3 resources (dry run)",
               verb: "deploy",
               topic: "release",
-              resources: 4,
+              resources: 3,
               targets: "primary",
               diff: NO_BASELINE,
               next_commands: [
@@ -1620,10 +1516,10 @@ describe("deploy", () => {
             source: MOCK_SERVER_URL,
             data: {
               dry_run: true,
-              title: "Would deploy 4 resources (dry run)",
+              title: "Would deploy 3 resources (dry run)",
               verb: "deploy",
               topic: "release",
-              resources: 4,
+              resources: 3,
               targets: "primary",
               diff: NO_BASELINE,
               next_commands: [
@@ -1651,10 +1547,10 @@ describe("deploy", () => {
             source: MOCK_SERVER_URL,
             data: {
               dry_run: true,
-              title: "Would deploy 4 resources (dry run)",
+              title: "Would deploy 3 resources (dry run)",
               verb: "deploy",
               topic: "release",
-              resources: 4,
+              resources: 3,
               targets: "primary",
               diff: {
                 against: A_SHA,
@@ -1689,11 +1585,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern],
             diff: {
               against: A_SHA,
@@ -1728,11 +1624,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern],
             diff: {
               against: A_SHA,
@@ -1784,11 +1680,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern],
             diff: {
               against: A_SHA,
@@ -1838,11 +1734,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
             deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
+            resources: 3,
             origins: [SETUP_ORIGIN.pattern],
             diff: {
               against: A_SHA,
@@ -1868,11 +1764,11 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
+            title: "Deployed 3 resources",
             release_id: "rel_1",
             content_hash: hash,
             deployment_id: "dep_hostile",
-            resources: 4,
+            resources: 3,
             origins: [origin],
             diff: NO_BASELINE,
             next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
@@ -1941,10 +1837,10 @@ describe("deploy", () => {
               source: MOCK_SERVER_URL,
               data: {
                 dry_run: true,
-                title: "Would deploy 5 resources (dry run)",
+                title: "Would deploy 4 resources (dry run)",
                 verb: "deploy",
                 topic: "release",
-                resources: 5,
+                resources: 4,
                 targets: "primary",
                 diff: NO_BASELINE,
                 next_commands: [
@@ -1972,10 +1868,10 @@ describe("deploy", () => {
             source: MOCK_SERVER_URL,
             data: {
               dry_run: true,
-              title: "Would deploy 5 resources (dry run)",
+              title: "Would deploy 4 resources (dry run)",
               verb: "deploy",
               topic: "release",
-              resources: 5,
+              resources: 4,
               targets: "primary",
               diff: NO_BASELINE,
               next_commands: [
@@ -1993,9 +1889,6 @@ describe("deploy", () => {
           schema.properties.staffNumber = { type: "string" };
           schema.required = [...(schema.required ?? []), "staffNumber"];
         });
-        await app.editLoginEntryStep((step) => {
-          step.fields = [...(step.fields ?? []), "staffNumber"];
-        });
 
         const result = await app.deployDryRun();
 
@@ -2006,10 +1899,10 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 5 resources (dry run)",
+            title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 5,
+            resources: 4,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
@@ -2039,10 +1932,10 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 5 resources (dry run)",
+            title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 5,
+            resources: 4,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
@@ -2068,10 +1961,10 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             dry_run: true,
-            title: "Would deploy 5 resources (dry run)",
+            title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
             topic: "release",
-            resources: 5,
+            resources: 4,
             targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
@@ -2093,7 +1986,7 @@ describe("deploy", () => {
 
         const result = await app.deployRendered();
 
-        expect(result).toPrint("Deployed 4 resources");
+        expect(result).toPrint("Deployed 3 resources");
       });
 
       it("names the release and every origin it went to, under the closing line", async () => {
@@ -2139,7 +2032,8 @@ describe("deploy", () => {
       it("spells out an escape sequence in the message of the command it suggests", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
 
         const result = await app.run(["deploy", "-m", "a\u001b[2Jb", "--non-interactive"]);
 
@@ -2149,11 +2043,12 @@ describe("deploy", () => {
       it("warns once about the users it would lock out", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.holdsAUserWithoutAnEmail();
+        await app.hasTurnedOffByHand("passkey");
+        platform.holdsAUserWithOnlyAPasskey();
 
         const result = await app.deployRendered();
 
-        expect(result).toSayOnce('has no "email"');
+        expect(result).toSayOnce("can only sign in with passkey");
       });
 
       it("says what a dry run validated", async () => {
@@ -2162,7 +2057,7 @@ describe("deploy", () => {
 
         const result = await app.run(["deploy", "--dry-run", "--non-interactive"]);
 
-        expect(result).toPrint("Would deploy 4 resources (dry run)");
+        expect(result).toPrint("Would deploy 3 resources (dry run)");
       });
 
       it("prints what a dry run compares the release against", async () => {

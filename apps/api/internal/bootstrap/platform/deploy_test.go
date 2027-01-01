@@ -7,7 +7,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/zitadel/nextgen/api/openapi/endpoints/flow_definitions"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -91,24 +90,16 @@ func TestPlatformBundleIsTheServersDefaults(t *testing.T) {
 	require.Len(t, bundle.Schemas, 1, "the platform user schema")
 	assert.False(t, domain.SchemaDocumentHasTopLevelID(bundle.Schemas[0].Document), "a bundled schema carries no $id")
 
-	defaults, err := flow_definitions.DefaultLoginFlowDefinitions(builtinBase, domain.PlatformProjectID)
-	require.NoError(t, err)
-	require.Len(t, bundle.FlowDefinitions, len(defaults), "the default login flows")
-	for i, flow := range bundle.FlowDefinitions {
-		assert.Equal(t, defaults[i].Name, flow.Request.Name)
-	}
-
 	require.Len(t, bundle.Policies, 2, "the recommended password policy and the default sign-up policy")
 	assert.Equal(t, "password", bundle.Policies[0].Name)
 	assert.InDelta(t, 15, bundle.Policies[0].Config["min_length"], 0)
 	assert.Equal(t, "sign_up", bundle.Policies[1].Name)
-	assert.Equal(t, map[string]any{"challenge": domain.SignupGateProvider}, bundle.Policies[1].Config)
+	assert.Equal(t, map[string]any{"challenge": domain.SignupChallengeProofOfWork}, bundle.Policies[1].Config)
 	assert.Nil(t, bundle.OAuth, "oauth.enabled off: the platform issuer stays off")
 
 	bundle, err = platformBundle(builtinBase, OAuth{Enabled: true})
 	require.NoError(t, err)
 	assert.Equal(t, &service.CreateOAuthSettingsInput{ProjectID: domain.PlatformProjectID, Enabled: true}, bundle.OAuth)
-	assert.Len(t, bundle.FlowDefinitions, len(defaults), "the login flows stay with the OAuth settings")
 	assert.Len(t, bundle.Policies, 2, "no host named: no client admission policy, so a document from any host is admitted")
 }
 

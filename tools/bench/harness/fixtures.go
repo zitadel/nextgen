@@ -24,7 +24,7 @@ type Fixture struct {
 }
 
 // FixtureProject is the project to create. The first origin pattern is the
-// Origin header the flow requests carry.
+// origin the sign-ins name.
 type FixtureProject struct {
 	Name         string          `json:"name"`
 	Origins      []FixtureOrigin `json:"origins"`
@@ -64,7 +64,7 @@ func LoadFixture(path string) (Fixture, error) {
 		errs = errors.Join(errs, errors.New("project.name is required"))
 	}
 	if len(fx.Project.Origins) == 0 {
-		errs = errors.Join(errs, errors.New("project.origins needs at least one origin: the flow requests send it"))
+		errs = errors.Join(errs, errors.New("project.origins needs at least one origin: the sign-ins name it"))
 	}
 	for i, o := range fx.Project.Origins {
 		if o.Pattern == "" || o.Kind == "" {
@@ -94,21 +94,10 @@ func originsToAPI(in []FixtureOrigin) []api.ProjectOrigin {
 	return out
 }
 
-// deployProject deploys a release of the project's flows and schema to its
-// primary origins: nothing is served without one.
+// deployProject deploys a release of the project's schema to its primary
+// origins: nothing is served without one.
 func deployProject(ctx context.Context, c *api.Client, projectID, schema string) error {
-	listed, err := c.ListFlowDefinitions(ctx, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(projectID)})
-	if err != nil {
-		return fmt.Errorf("list flow definitions: %w", err)
-	}
-	flows, ok := listed.(*api.FlowDefinitionListResponse)
-	if !ok {
-		return fmt.Errorf("list flow definitions: unexpected response %T", listed)
-	}
 	pointers := []api.CreateReleasePointer{{Kind: api.ReleasePointerKindSchema, RevisionID: schema}}
-	for _, definition := range flows.FlowDefinitions {
-		pointers = append(pointers, api.CreateReleasePointer{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: definition.ID})
-	}
 	created, err := c.CreateRelease(ctx, &api.CreateReleaseRequest{Pointers: pointers}, api.CreateReleaseParams{ProjectID: api.ProjectID(projectID)})
 	if err != nil {
 		return fmt.Errorf("create release: %w", err)
@@ -138,7 +127,7 @@ func deployProject(ctx context.Context, c *api.Client, projectID, schema string)
 func Bootstrap(ctx context.Context, base, lane string, fx Fixture) (Target, error) {
 	creds := NewCredentials("")
 	//egress:allow benchmark harness provisioning the server under test
-	c, err := api.New(base, creds, api.WithClient(originDoer{origin: fx.Project.Origins[0].Pattern, client: &http.Client{Timeout: 30 * time.Second}}))
+	c, err := api.New(base, creds, api.WithClient(&http.Client{Timeout: 30 * time.Second}))
 	if err != nil {
 		return Target{}, err
 	}
@@ -202,19 +191,4 @@ func Bootstrap(ctx context.Context, base, lane string, fx Fixture) (Target, erro
 		return Target{}, fmt.Errorf("proving the user read: %w", err)
 	}
 	return t, nil
-}
-
-// originDoer is the plain transport Bootstrap uses: outside k6 there is no
-// VU state to delegate to, and nothing here is measured.
-type originDoer struct {
-	origin string
-	client *http.Client
-}
-
-func (d originDoer) Do(r *http.Request) (*http.Response, error) {
-	r.Header.Set("Origin", d.origin)
-	if cookie, ok := FlowCookieFromRequest(r); ok {
-		r.AddCookie(cookie)
-	}
-	return d.client.Do(r)
 }

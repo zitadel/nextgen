@@ -46,13 +46,13 @@ import layoutChromeCssSource from "./templates/layout-chrome.css?inline";
 export { createSanitiser } from "./sanitiser/index.js";
 export const defaultTemplate: string = defaultTemplateSource;
 export const layoutChromeCss: string = layoutChromeCssSource;
-export { startFlow, submitStep, getCurrentStep } from "./api-client.js";
 export { solveSignupPow } from "./signup-pow.js";
 export {
   validateBranding,
   type BrandingValidationContext,
   type BrandingValidationResult,
 } from "./branding-validator.js";
+export type { LoginPurpose, LoginStep } from "./step.js";
 export { publishedSides, resolveLogoUrl } from "./branding.js";
 export type {
   Branding,
@@ -62,8 +62,8 @@ export type {
   BrandingTheme,
   BrandingThemeSide,
   BrandingTypography,
-  FlowLayout,
+  LoginLayout,
   PublishedSides,
   ResolvableSide,
 } from "./branding.js";
-export type { FlowError, FlowIdentity, FlowMessage, LiquidContext } from "./template-context.js";
+export type { LoginError, LoginIdentity, LoginMessage, LiquidContext } from "./template-context.js";

@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Places } from "./explain";
 import type { ChosenLogin } from "./logins";
 import type { Credential } from "./login";
-import { signUpAsks, type CredentialMethods, type FlowShape } from "./profiles";
+import type { CredentialMethods } from "./profiles";
 import type { LengthBounds } from "./values";
 import { OWN_WAYS } from "./ways";
 
@@ -86,9 +86,8 @@ export interface ConfigFacts {
   /** What new people sign up with where they do not come through a connection. */
   signsUpWith: Credential;
   /**
-   * Everything of their own new people might sign up with. Nothing says
-   * beforehand what an app's pages offer, so for those it is whatever the
-   * schema enables.
+   * Everything of their own new people might sign up with: whatever the schema
+   * enables. An app's pages may offer less.
    */
   maySignUpWith: Credential[];
   /** The `objectType` of the schema people sign in with. */
@@ -97,13 +96,12 @@ export interface ConfigFacts {
   identifier?: string;
   /** How long the policy lets a new password be, as far as it says. */
   passwordLength: LengthBounds;
-  /** Where its steps, connections and schema are defined, for a fix to name. */
+  /** Where its connections and schema are defined, for a fix to name. */
   places: Places;
   /**
    * The same configuration for the people of each other schema that says how
    * they sign in, also where it turns every way off: a promise can be about
-   * them. A stored flow signs in people of one schema, so for a flow there are
-   * none.
+   * them.
    */
   others: ConfigFacts[];
   /** The `objectType` of every schema there is. */
@@ -134,7 +132,6 @@ export function factsFor(facts: ConfigFacts, theirs: ConfigFacts): ConfigFacts {
 }
 
 interface RawSchema extends Pick<SchemaProperty, "properties" | "required"> {
-  $id?: string;
   objectType?: string;
   "x-identifier"?: string;
   "x-auth-methods"?: Record<string, { enabled?: boolean } | undefined>;
@@ -227,6 +224,14 @@ async function jsonFiles(configDir: string, folder: string): Promise<string[]> {
 }
 
 /**
+ * The login flows a configuration still stores. An earlier version of Zitadel
+ * read them, and a deploy refuses them now.
+ *
+ * @param configDir - The folder that holds `.zitadel/`.
+ */
+export const storedFlows = (configDir: string): Promise<string[]> => jsonFiles(configDir, "flows");
+
+/**
  * A JSON file of a configuration, parsed.
  *
  * @param configDir - The folder that holds `.zitadel/`.
@@ -283,43 +288,20 @@ async function readConnections(configDir: string): Promise<ConnectionInfo[]> {
 
 /**
  * Read the facts the checks derive from `.zitadel/`. Kept in one module so the
- * on-disk layout of schemas, login flows, policies and connections is read in
- * one place.
+ * on-disk layout of schemas, policies and connections is read in one place.
  *
  * @param configDir - The folder that holds `.zitadel/`.
- * @param login - The login that is walked. What the stored flow lets people do
- *   says nothing about any other.
+ * @param login - The login that is walked.
  * @param before - What the configuration before the change says. New people
  *   go on signing up under the schema they did, as long as it is there.
  */
 export async function readConfigFacts(
   configDir: string,
-  { kind, app }: ChosenLogin = { kind: "flow" },
+  { app }: Pick<ChosenLogin, "app"> = {},
   before?: ConfigFacts,
 ): Promise<ConfigFacts> {
-  const flowFiles = await readJsonFiles<FlowShape & { user_schema?: string }>(configDir, "flows");
-  const flows = flowFiles.map(({ content }) => content);
   const schemaFiles = await readJsonFiles<RawSchema>(configDir, "schemas");
-  const chosen = chooseLoginSchema(schemaFiles, flows, before?.userType);
-
-  // A passkey is something a user can come to hold only where a step lets
-  // them create one; the default schema enables passkeys for every project.
-  // Without a stored flow nothing says beforehand, so the schema decides alone.
-  const createsPasskeys =
-    kind !== "flow" ||
-    flows.some((flow) =>
-      (flow.steps ?? []).some((step) =>
-        (step.actions ?? []).some((action) => action.kind === "passkey_register"),
-      ),
-    );
-  const stepFiles = new Map<string, string>();
-  for (const { file, content } of flowFiles) {
-    for (const step of content.steps ?? []) {
-      if (step.name !== undefined && !stepFiles.has(step.name)) {
-        stepFiles.set(step.name, file);
-      }
-    }
-  }
+  const chosen = chooseLoginSchema(schemaFiles, before?.userType);
   const connections = await readConnections(configDir);
   const policy = async <T>(name: string): Promise<T | undefined> => {
     const file = `.zitadel/policies/${name}.json`;
@@ -331,53 +313,40 @@ export async function readConfigFacts(
   const schemas = new Set(
     schemaFiles.flatMap(({ content }) => (content.objectType ? [content.objectType] : [])),
   );
-  const asked = kind === "flow" ? flows.map(signUpAsks) : [];
   /** The configuration for the people of one schema. */
   const under = (schema?: SchemaFile, others: ConfigFacts[] = []): ConfigFacts => {
     const content = schema?.content ?? {};
-    const methods = content["x-auth-methods"];
-    const enabled = methods?.password?.enabled === true;
-    const passkey = methods?.passkey?.enabled === true && createsPasskeys;
-    // The calls sign up whoever brings a passkey and no password.
-    const passkeyAlone = !enabled || kind === "calls" || asked.some(({ alone }) => alone);
-    // Where people choose a password they are taken to do so: what a passkey
-    // alone gets them is what its profile shows.
-    const choosePassword =
-      enabled && (asked.some(({ password }) => password) || !asked.some(({ alone }) => alone));
+    const ways = ownWays(content);
+    const passwords = ways.includes("password");
+    const passkeys = ways.includes("passkey");
     return {
       ...pathsOf(content),
       connections,
       mfa: authentication?.mfa_enforced === true,
-      methods: { password: enabled, passkey, passkeyAlone },
-      signsUpWith: passkey && !choosePassword ? "passkey" : "password",
-      maySignUpWith: [
-        ...(enabled ? (["password"] as const) : []),
-        ...(passkey && (passkeyAlone || kind === "app") ? (["passkey"] as const) : []),
-      ],
-      userType: methods && content.objectType,
-      identifier: methods && content["x-identifier"],
+      // The calls sign up whoever brings a passkey and no password. Whether an
+      // app's pages do, nothing says beforehand.
+      methods: { password: passwords, passkey: passkeys, passkeyAlone: !passwords || !app },
+      // Where people can choose a password they are taken to do so: what a
+      // passkey alone gets them is what its profile shows.
+      signsUpWith: passkeys && !passwords ? "passkey" : "password",
+      maySignUpWith: ways,
+      userType: content["x-auth-methods"] && content.objectType,
+      identifier: content["x-auth-methods"] && content["x-identifier"],
       passwordLength: { min: password?.min_length, max: password?.max_length },
       places: {
-        flows: stepFiles,
         connections: new Map(connections.map(({ slug, file }) => [slug, file])),
         ...(schema ? { schema: schema.file } : {}),
         ...(app ? { app } : {}),
-        ...(kind === "calls" ? { calls: true } : {}),
       },
       others,
       schemas,
     };
   };
   const others = schemaFiles
-    .filter((schema) => kind !== "flow" && schema !== chosen)
+    .filter((schema) => schema !== chosen)
     .map((schema) => under(schema))
     .filter(({ userType }) => userType);
   return under(chosen, others);
-}
-
-/** Whether a configuration stores a flow, which the login Zitadel serves needs. */
-export async function hasFlows(configDir: string): Promise<boolean> {
-  return (await jsonFiles(configDir, "flows")).length > 0;
 }
 
 /**
@@ -414,39 +383,25 @@ interface SchemaFile {
   content: RawSchema;
 }
 
+/** What of their own a schema lets people sign in with. */
+const ownWays = (schema: RawSchema): Credential[] =>
+  OWN_WAYS.filter((way) => schema["x-auth-methods"]?.[way]?.enabled === true);
+
 /**
- * Pick the schema the login flows sign people in with, rather than merging
- * unrelated schemas in `.zitadel/schemas/` together. Where no flow names one,
- * it is the one of `earlier`, the `objectType` from before the change, and
- * else the first that lets people sign in with something of their own.
+ * Pick the schema new people sign up under, rather than merging unrelated
+ * schemas in `.zitadel/schemas/` together: the one of `earlier`, the
+ * `objectType` from before the change, and else the first that lets people
+ * sign in with something of their own.
  */
 function chooseLoginSchema(
   schemas: readonly SchemaFile[],
-  flows: readonly (FlowShape & { user_schema?: string })[],
   earlier: string | undefined,
 ): SchemaFile | undefined {
-  const serving = flows.filter(
-    (flow) => flow.purposes?.login !== undefined || flow.purposes?.register !== undefined,
-  );
-  const handles = new Set(
-    (serving.length > 0 ? serving : flows)
-      .map((flow) => flow.user_schema)
-      .filter((handle): handle is string => typeof handle === "string" && handle !== ""),
-  );
-  const matchesHandle = ({ content }: SchemaFile): boolean =>
-    (content.objectType !== undefined && handles.has(content.objectType)) ||
-    (content.$id !== undefined && handles.has(content.$id));
-
-  const methodsOf = ({ content }: SchemaFile) => content["x-auth-methods"];
-  const names = (entry: SchemaFile): boolean => methodsOf(entry) !== undefined;
   // A schema can name its methods and switch every one off.
-  const enables = (entry: SchemaFile): boolean =>
-    OWN_WAYS.some((way) => methodsOf(entry)?.[way]?.enabled === true);
+  const names = ({ content }: SchemaFile): boolean => content["x-auth-methods"] !== undefined;
   return (
-    schemas.find((entry) => matchesHandle(entry) && names(entry)) ??
-    schemas.find(matchesHandle) ??
     schemas.find((entry) => earlier && entry.content.objectType === earlier && names(entry)) ??
-    schemas.find(enables) ??
+    schemas.find(({ content }) => ownWays(content).length > 0) ??
     schemas.find(names) ??
     schemas[0]
   );

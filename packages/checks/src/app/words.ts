@@ -14,7 +14,7 @@ const SHUT =
 const BY_INVITATION =
   /\binvit\w*[ -](only|required|needed)\b|\b(only|needs?|requires?|must|ask|without|by)\b[^.!?]*\binvit|\bwait(ing)?[ -]?list\b|\bno (sign[ -]?ups?|accounts|registrations?)\b|\bapprov\w+\b[^.!?]*\baccounts?\b|\baccounts?\b[^.!?]*\bapprov/i;
 
-/** The words in the codes a page may show as they are: `error.user_not_found`. */
+/** The words in the codes a page may show as they are: `sign_in.no_account`. */
 const spelledOut = (text: string): string => text.replace(/[._](?=[a-z])/g, " ");
 
 /** Whether some sentence of `text` says that nobody new gets in. */

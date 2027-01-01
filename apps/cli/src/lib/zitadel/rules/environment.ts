@@ -31,11 +31,9 @@ export const ENVIRONMENT_RULES: readonly Rule[] = [
       if (environment === undefined) {
         return [];
       }
-      const asWritten = [...config.schemas.all, ...config.flows.all].map(
-        (document): JudgedDocument => {
-          return { document, body: document.body };
-        },
-      );
+      const asWritten = config.schemas.all.map((document): JudgedDocument => {
+        return { document, body: document.body };
+      });
       // Branding is judged as it is sent, with its template inlined, since a
       // template may reference a variable too.
       const asSent = config.branding.all.map((document): JudgedDocument => {

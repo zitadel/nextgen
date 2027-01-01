@@ -396,14 +396,7 @@ export class Checks {
       if (publication.outcome !== "deployed") {
         throw new Error(`the deploy ended as ${publication.outcome}`);
       }
-      return {
-        warnings: [
-          ...prepared.warnings,
-          ...prepared.lockouts.map((lockout) => {
-            return lockout.message;
-          }),
-        ],
-      };
+      return { warnings: [...prepared.warnings, ...prepared.lockouts] };
     } catch (error) {
       const refused = this.host.refused(error);
       throw new ApplyRefusal(refused.message, refused.fix);

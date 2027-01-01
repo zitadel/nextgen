@@ -2,24 +2,18 @@
  * The per-test clearing every suite depends on.
  *
  * The `mock` fixture is what gives each spec a mock with no overlay left over from the one before.
- * Nothing tested that, so a dropped line would leak branding, providers, a passkey offer, a session
- * or a terminal resume into every later spec, where a test would pass or fail for a reason that is
+ * Nothing tested that, so a dropped line would leak branding, project settings, a session or a
+ * terminal resume into every later spec, where a test would pass or fail for a reason that is
  * not in it.
  *
- * The two tests below are ordered: the first applies all five overlays and the second asserts the
+ * The two tests below are ordered: the first applies all four overlays and the second asserts the
  * slate is clean, which only holds if the fixture cleared them in between.
  */
-import { createFlow, getFlowStep } from "@zitadel/api/generated/endpoints/zitadelNextGen";
+import { createSignIn, verifySignIn } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
 import { describe, expect } from "vitest";
 
-import {
-  applyBranding,
-  applyPasskey,
-  applySession,
-  applySsoProviders,
-  applyTerminalResume,
-} from "./index.js";
+import { applyBranding, applySession, applySignInSettings, applyTerminalResume } from "./index.js";
 import { it } from "./vitest.js";
 
 const PROJECT_ID = "proj_mock";
@@ -27,26 +21,23 @@ const PROJECT_ID = "proj_mock";
 const client = new ZitadelClient({ baseUrl: "http://localhost/api/v1" });
 
 describe("the fixture clears every overlay between tests", () => {
-  it("applies all five overlays", async () => {
+  it("applies all four overlays", async () => {
     applyBranding({ layout: "split", logo_url: "https://logo.example/img.svg" });
-    applySsoProviders([{ id: "google", name: "Google", template: "google" }]);
-    applyPasskey(true);
+    applySignInSettings({ password: false });
     applySession({ project_id: PROJECT_ID, user_id: "user-1" });
     applyTerminalResume();
 
-    const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
-
-    expect((await getFlowStep(client, PROJECT_ID, start.id)).step.name).toBe("done");
+    expect((await verifySignIn(client, PROJECT_ID, "att_any", {})).state).toBe("done");
   });
 
   it("starts the next test with none of them", async () => {
-    const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
-    const step = await getFlowStep(client, PROJECT_ID, start.id);
+    const start = await createSignIn(client, PROJECT_ID, {});
 
-    expect(step.step.name).not.toBe("done");
-    expect(step.branding).toBeUndefined();
-    expect(step.step.sso_providers).toBeUndefined();
-    expect(start.step.actions?.some((action) => action.name === "passkey")).toBe(false);
+    expect(start.branding).toBeUndefined();
+    expect(start.actions.map(({ type }) => type)).toContain("password");
+    await expect(verifySignIn(client, PROJECT_ID, "att_any", {})).rejects.toMatchObject({
+      status: 404,
+    });
     await expect(
       fetch(`http://localhost/api/v1/projects/${PROJECT_ID}/sessions/me`),
     ).resolves.toMatchObject({

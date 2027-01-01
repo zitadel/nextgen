@@ -54,7 +54,7 @@ func TestAuthAttemptService_VerifyProof_PasswordBusyIsNotAFailure(t *testing.T) 
 			expect(stmts, hasher)
 			// No AuthAttemptChallengeFailed: recording one here fails the test.
 
-			svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
+			svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
 			got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 				ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
 				Proof: service.PasswordProof{Password: "secret"},
@@ -91,7 +91,7 @@ func TestAuthAttemptService_VerifyProof_LogsAHashAboveTheLimits(t *testing.T) {
 	var logged bytes.Buffer
 	ctx := zlog.WithLoggingContext(t.Context(), slog.New(slog.NewTextHandler(&logged, nil)))
 
-	svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
+	svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
 	_, err := svc.VerifyProof(ctx, service.VerifyProofInput{
 		ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
 		Proof: service.PasswordProof{Password: "secret"},

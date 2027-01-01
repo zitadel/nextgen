@@ -1,6 +1,8 @@
 # ADR 017: Flow Engine Auth-Attempt Dispatch for Signin vs Signup
 
-> **Status:** Draft
+> **Status:** Superseded by [ADR 104](104-sign-in-calls-from-a-browser.md) §10,
+> which retires the flow engine (originally Draft). An app calls `createSignIn`
+> or `createSignUp`, so nothing has to guess which of the two a step is.
 > **Date:** 2026-06-01
 > **Context:** Flow engine, auth-attempts, signup/signin/recovery flows
 

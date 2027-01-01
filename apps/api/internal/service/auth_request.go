@@ -28,7 +28,7 @@ type AuthRequestService interface {
 	// [domain.ErrAuthCodeNotIssued]. A non-nil scopes narrows the request
 	// to the scopes the person granted on the consent step, in the same write
 	// that stores the code: it must be a subset of the requested ones, or
-	// the code is not issued ([domain.ErrFlowConsentScopesInvalid]). Nil
+	// the code is not issued ([domain.ErrSignInConsentScopesInvalid]). Nil
 	// keeps the requested scopes.
 	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (code string, err error)
 	// RedeemCode consumes a code and returns the tokens it is exchanged for,
@@ -76,7 +76,7 @@ func (s *authRequestService) Create(ctx context.Context, request *domain.AuthReq
 	}
 	request.BindingHash = hash
 	request.ExpiresAt = time.Now().Add(domain.AuthRequestTTL)
-	// The request is a carrier: the flow created for it and the redemption of
+	// The request is a carrier: the sign-in opened for it and the redemption of
 	// its code reach the sign-in's chain through it.
 	if request.CorrelationID, err = audit.EnsureCorrelation(ctx); err != nil {
 		return "", err
@@ -194,7 +194,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 			}
 			return err
 		}
-		// The token endpoint's call names no flow and no session of its own:
+		// The token endpoint's call names no session of its own:
 		// it reaches the sign-in's chain through the request its code
 		// belongs to. Joined before the first emit.
 		audit.JoinCorrelation(ctx, request.CorrelationID)

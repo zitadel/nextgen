@@ -33,7 +33,7 @@ describe("pluralAliasOf", () => {
   it.each([
     ["user:list", "users:list"],
     ["policy:test", "policies:test"],
-    ["flow-definition:get", "flow-definitions:get"],
+    ["role-assignment:get", "role-assignments:get"],
     ["sign-in:password:enable", "sign-ins:password:enable"],
   ])("spells %j as %j", (id, expected) => {
     expect(pluralAliasOf(id)).toBe(expected);

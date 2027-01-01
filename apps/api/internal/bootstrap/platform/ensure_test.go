@@ -12,7 +12,7 @@ import (
 )
 
 // expectCreate declares the one call Ensure is allowed to make. It seeds no
-// configuration: the platform user schema and login flows are the release
+// configuration: the platform user schema and the policies are the release
 // EnsureDeployed builds.
 func expectCreate(projects *servicemocks.MockProjectService) *servicemocks.MockProjectServiceCreateWithIDCall {
 	return projects.EXPECT().CreateWithID(

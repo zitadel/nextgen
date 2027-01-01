@@ -12,8 +12,8 @@ get:
     verified factors, `required_factors` names the methods that can complete
     the attempt.
 
-    An attempt that a login flow opened answers `404`: the flow completes it
-    itself.
+    An attempt that `createSignIn` or `createSignUp` started answers `404`:
+    continue it with `verifySignIn`.
 
     The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in
     the people who use the console, the CLI and other clients of the platform.

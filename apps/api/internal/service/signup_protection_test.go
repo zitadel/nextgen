@@ -13,7 +13,6 @@ import (
 	"github.com/zitadel/nextgen/internal/crypto/pow"
 	"github.com/zitadel/nextgen/internal/crypto/pow/powtest"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -33,12 +32,12 @@ func TestSignupProofExpiresWhileWaitingForLock(t *testing.T) {
 			func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 				return fn(ctx, v2TestTx{stmts: stmts})
 			}).AnyTimes()
-		stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "flow").Return(&domain.SignupLimits{
+		stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "att").Return(&domain.SignupLimits{
 			ProjectID: "project", WindowStart: time.Now().Unix(),
 		}, nil).Times(3)
 		stmts.EXPECT().UpdateSignupLimits(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 		var record *domain.SignupChallengeRecord
-		stmts.EXPECT().GetSignupChallenge(gomock.Any(), "project", "flow").DoAndReturn(
+		stmts.EXPECT().GetSignupChallenge(gomock.Any(), "project", "att").DoAndReturn(
 			func(context.Context, string, string) (*domain.SignupChallengeRecord, error) { return record, nil },
 		).AnyTimes()
 		stmts.EXPECT().InsertSignupLimits(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
@@ -49,20 +48,19 @@ func TestSignupProofExpiresWhileWaitingForLock(t *testing.T) {
 		)
 		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 		svc := service.NewSignupProtectionForTest(pool, keys, builtinChallenge(t), true)
-		state := &flowengine.State{ProjectID: "project", ID: "flow"}
-		challenge, err := svc.Challenge(t.Context(), state)
+		challenge, err := svc.Challenge(t.Context(), "project", "att")
 		require.NoError(t, err)
 		proof := powtest.Solve(t, challenge)
-		stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "flow").DoAndReturn(func(context.Context, string, string) (*domain.SignupLimits, error) {
+		stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "att").DoAndReturn(func(context.Context, string, string) (*domain.SignupLimits, error) {
 			time.Sleep(pow.MaxLifetime)
 			return &domain.SignupLimits{}, nil
 		})
-		stmts.EXPECT().ConsumeSignupChallenge(gomock.Any(), "project", "flow", "challenge", gomock.Any()).DoAndReturn(
+		stmts.EXPECT().ConsumeSignupChallenge(gomock.Any(), "project", "att", "challenge", gomock.Any()).DoAndReturn(
 			func(_ context.Context, _, _, _ string, now int64) (bool, error) {
 				return record.ExpiresAt > now, nil
 			},
 		)
-		require.ErrorIs(t, svc.Consume(t.Context(), state, proof), domain.ErrFlowProofInvalid())
+		require.ErrorIs(t, svc.Consume(t.Context(), "project", "att", proof), domain.ErrSignUpProofInvalid())
 	})
 }
 
@@ -75,23 +73,23 @@ func TestSignupRateLimitedIssuanceDoesNotSweep(t *testing.T) {
 		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 			return fn(ctx, v2TestTx{stmts: stmts})
 		})
-	stmts.EXPECT().GetSignupChallenge(gomock.Any(), "project", "flow").Return(nil, nil)
+	stmts.EXPECT().GetSignupChallenge(gomock.Any(), "project", "att").Return(nil, nil)
 	stmts.EXPECT().InsertSignupLimits(gomock.Any(), gomock.Any()).Return(nil)
-	stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "flow").Return(&domain.SignupLimits{
-		ProjectID: "project", FlowID: "flow", WindowStart: time.Now().Unix(), Issued: 10,
+	stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "att").Return(&domain.SignupLimits{
+		ProjectID: "project", AttemptID: "att", WindowStart: time.Now().Unix(), Issued: 10,
 	}, nil)
 	// No cleanup, key lookup or KDF may follow a refused issuance.
 	svc := service.NewSignupProtection(pool, nil, builtinChallenge(t))
-	_, err := svc.Challenge(t.Context(), &flowengine.State{ProjectID: "project", ID: "flow"})
-	require.ErrorIs(t, err, domain.ErrFlowRateLimited())
+	_, err := svc.Challenge(t.Context(), "project", "att")
+	require.ErrorIs(t, err, domain.ErrSignUpRateLimited())
 }
 
 func TestSignupMalformedProofSpendsNoBudget(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	// Any read, lock or budget write fails the test.
 	svc := service.NewSignupProtection(servicemocks.NewMockPool(ctrl), nil, builtinChallenge(t))
-	err := svc.Consume(t.Context(), &flowengine.State{ProjectID: "project", ID: "flow"}, "not-a-proof")
-	require.ErrorIs(t, err, domain.ErrFlowProofInvalid())
+	err := svc.Consume(t.Context(), "project", "att", "not-a-proof")
+	require.ErrorIs(t, err, domain.ErrSignUpProofInvalid())
 }
 
 func TestSignupSweepNeverFailsIssuance(t *testing.T) {
@@ -108,10 +106,10 @@ func TestSignupSweepNeverFailsIssuance(t *testing.T) {
 				func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 					return fn(ctx, v2TestTx{stmts: stmts})
 				}).Times(2)
-			stmts.EXPECT().GetSignupChallenge(gomock.Any(), "project", "flow").Return(nil, nil).Times(2)
+			stmts.EXPECT().GetSignupChallenge(gomock.Any(), "project", "att").Return(nil, nil).Times(2)
 			stmts.EXPECT().InsertSignupLimits(gomock.Any(), gomock.Any()).Return(nil)
-			stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "flow").Return(&domain.SignupLimits{
-				ProjectID: "project", FlowID: "flow", WindowStart: time.Now().Unix(),
+			stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "att").Return(&domain.SignupLimits{
+				ProjectID: "project", AttemptID: "att", WindowStart: time.Now().Unix(),
 			}, nil).Times(2)
 			stmts.EXPECT().UpdateSignupLimits(gomock.Any(), gomock.Any()).Return(nil)
 			stmts.EXPECT().NewManagedID(string(domain.PrefixChallenge)).Return("challenge", nil)
@@ -121,14 +119,14 @@ func TestSignupSweepNeverFailsIssuance(t *testing.T) {
 				stmts.EXPECT().DeleteExpiredSignupProtection(gomock.Any(), "project", gomock.Any(), 1000).Return(sweepErr)
 			}
 			svc := service.NewSignupProtectionForTest(pool, keys, builtinChallenge(t), sweepErr != nil)
-			challenge, err := svc.Challenge(t.Context(), &flowengine.State{ProjectID: "project", ID: "flow"})
+			challenge, err := svc.Challenge(t.Context(), "project", "att")
 			require.NoError(t, err)
 			require.Equal(t, "challenge", challenge.ChallengeID)
 		})
 	}
 }
 
-// A sweep may delete a flow's hour-old limits row between the insert that
+// A sweep may delete an attempt's hour-old limits row between the insert that
 // found it and the lock that reads it. The charge then starts the row again
 // rather than reading one that is not there.
 func TestSignupChargeSurvivesASweptLimitsRow(t *testing.T) {
@@ -140,17 +138,17 @@ func TestSignupChargeSurvivesASweptLimitsRow(t *testing.T) {
 		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 			return fn(ctx, v2TestTx{stmts: stmts})
 		})
-	stmts.EXPECT().GetSignupChallenge(gomock.Any(), "project", "flow").Return(nil, nil)
+	stmts.EXPECT().GetSignupChallenge(gomock.Any(), "project", "att").Return(nil, nil)
 	gomock.InOrder(
 		stmts.EXPECT().InsertSignupLimits(gomock.Any(), gomock.Any()).Return(nil),
-		stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "flow").Return(nil, nil),
+		stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "att").Return(nil, nil),
 		stmts.EXPECT().InsertSignupLimits(gomock.Any(), gomock.Any()).Return(nil),
-		stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "flow").Return(&domain.SignupLimits{
-			ProjectID: "project", FlowID: "flow", WindowStart: time.Now().Unix(), Issued: 10,
+		stmts.EXPECT().LockSignupLimits(gomock.Any(), "project", "att").Return(&domain.SignupLimits{
+			ProjectID: "project", AttemptID: "att", WindowStart: time.Now().Unix(), Issued: 10,
 		}, nil),
 	)
 	svc := service.NewSignupProtection(pool, nil, builtinChallenge(t))
-	_, err := svc.Challenge(t.Context(), &flowengine.State{ProjectID: "project", ID: "flow"})
+	_, err := svc.Challenge(t.Context(), "project", "att")
 	// The row read on the second try is the one charged: its budget is spent.
-	require.ErrorIs(t, err, domain.ErrFlowRateLimited())
+	require.ErrorIs(t, err, domain.ErrSignUpRateLimited())
 }

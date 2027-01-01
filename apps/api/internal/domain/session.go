@@ -124,12 +124,10 @@ type Session struct {
 	// The factors are stored in the database.
 	Factors []AuthFactor
 
-	// FlowID and CorrelationID are the login flow and the chain of the
-	// attempt whose handoff an exchange consumed. Set only on the session
-	// ExchangeSession returns, so the exchange can join both before it writes
-	// its events; they are not stored. A session is no carrier: the chain
-	// ends with the events that establish it.
-	FlowID        string
+	// CorrelationID is the chain of the attempt whose handoff an exchange
+	// consumed. Set only on the session ExchangeSession returns, so the
+	// exchange can join it before it writes its events; it is not stored. A
+	// session is no carrier: the chain ends with the events that establish it.
 	CorrelationID string
 }
 
@@ -211,9 +209,9 @@ const (
 
 // UserAgent contains information about the user's device and browser.
 type UserAgent struct {
-	ID   string
-	IP   string
-	Info map[string]any
+	ID   string         `json:"id,omitempty"`
+	IP   string         `json:"ip,omitempty"`
+	Info map[string]any `json:"info,omitempty"`
 }
 
 // Clone returns a deep copy safe to mutate independently of the original.

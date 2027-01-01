@@ -3,7 +3,7 @@
  * and query readers, the generated-zod checks that refuse a request or breach a response, and the
  * page cursor of the list operations.
  *
- * It has no Node-only imports, so the flow handlers that the browser bundle includes can use it.
+ * It has no Node-only imports, so the sign-in handlers that the browser bundle includes can use it.
  */
 import { HttpResponse } from "msw";
 import type { z } from "zod";

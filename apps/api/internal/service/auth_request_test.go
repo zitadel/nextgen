@@ -101,9 +101,9 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 	}{
 		{name: "issued", userID: "user_1", sessionID: "sess_1", deploymentID: "dep_1", wantScopes: []string{"user.read", "user.write", "offline_access"}},
 		{name: "issued_for_the_granted_scopes", userID: "user_1", sessionID: "sess_1", granted: []string{"offline_access", "user.read"}, wantScopes: []string{"user.read", "offline_access"}},
-		{name: "granted_scope_not_requested", userID: "user_1", sessionID: "sess_1", granted: []string{"user.read", "user.delete"}, wantErr: domain.ErrFlowConsentScopesInvalid()},
-		{name: "granted_no_api_scope", userID: "user_1", sessionID: "sess_1", granted: []string{"offline_access"}, wantErr: domain.ErrFlowConsentScopesInvalid()},
-		// Another flow answered the request and narrowed its scopes: a second
+		{name: "granted_scope_not_requested", userID: "user_1", sessionID: "sess_1", granted: []string{"user.read", "user.delete"}, wantErr: domain.ErrSignInConsentScopesInvalid()},
+		{name: "granted_no_api_scope", userID: "user_1", sessionID: "sess_1", granted: []string{"offline_access"}, wantErr: domain.ErrSignInConsentScopesInvalid()},
+		// Another sign-in answered the request and narrowed its scopes: a second
 		// code is refused as one, not as a grant outside the narrowed scopes.
 		{name: "already_answered", userID: "user_1", sessionID: "sess_1", codeHash: "hash", granted: []string{"user.write"}, wantErr: domain.ErrAuthCodeNotIssued()},
 		{name: "issued_without_deployment", userID: "user_1", sessionID: "sess_1", wantScopes: []string{"user.read", "user.write", "offline_access"}},
@@ -132,7 +132,7 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 				stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").
 					Return(&domain.AuthRequest{ProjectID: "proj_1", ID: "authreq_1", DeploymentID: tt.deploymentID, Scopes: []string{"user.read", "user.write", "offline_access"}, CodeHash: domaintest.Hashed(t, tt.codeHash)}, tt.getErr)
 			}
-			refused := errors.Is(tt.wantErr, domain.ErrFlowConsentScopesInvalid()) || tt.codeHash != ""
+			refused := errors.Is(tt.wantErr, domain.ErrSignInConsentScopesInvalid()) || tt.codeHash != ""
 			if tt.userID != "" && tt.sessionID != "" && tt.getErr == nil && !refused {
 				stmts.EXPECT().SetAuthRequestCode(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, r *domain.AuthRequest, now time.Time) error {
 					stored, storedNow = r, now

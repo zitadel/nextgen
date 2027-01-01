@@ -1,6 +1,9 @@
 # ADR 026: Flow Action Kind
 
-> **Status:** Accepted
+> **Status:** Superseded by [ADR 104](104-sign-in-calls-from-a-browser.md) §10,
+> which retires the flow engine (originally Accepted). The steps
+> `<zitadel-login>` builds for its templates keep an action's `kind`
+> (`packages/components/src/orchestrator/step.ts`).
 > **Date:** 2026-06-16
 > **Context:** Flow engine action dispatch, `<zitadel-login>` orchestrator, flow definitions
 

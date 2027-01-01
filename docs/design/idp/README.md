@@ -9,11 +9,13 @@ from the CLI and guiding them through the provider setup it requires.
 There is no IdP server contract yet.
 
 > **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
+>
+> **Amended 2026-12-24:** stored login flows are retired ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)). A login offers a provider as soon as its user schema lists the slug, and [ADR 104 §4](../../adrs/104-sign-in-calls-from-a-browser.md#4-the-actions-that-are-missing) says how a sign-in goes there and back. Passages below about flows and their steps are history.
 
 On a high level,
 - Provider connections are separate Project-level resources and may be shared by several user schemas
 - As authentication methods belong to a user schema, the user schema lists which connections its users may sign in with (`x-auth-methods.sso.providers`)
-- A flow step then offers the provider connections referenced by the user schema
+- A login then offers the provider connections its user schema lists
 - The provider connections are configured in the CLI (configuring in Console is out-of-scope)
 
 ## Areas
@@ -76,5 +78,5 @@ that are deferred.
 - [ADR 007](../../adrs/007-gitops-configuration-surface.md)
 - [ADR 035](../../adrs/035-configuration-environments.md)
 - [ADR 020](../../adrs/020-credentials-out-of-user-schema.md)
-- [`../flowengine/`](../flowengine/)
+- [ADR 104](../../adrs/104-sign-in-calls-from-a-browser.md)
 - [`../cli/`](../cli/)

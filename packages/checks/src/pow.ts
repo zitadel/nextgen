@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 
 const derive = promisify(pbkdf2);
 
-/** The built-in sign-up challenge as a step or a sign-up call hands it out. */
+/** The built-in sign-up challenge as a sign-up call hands it out. */
 export interface PowChallenge {
   protocol: string;
   challenge_id: string;

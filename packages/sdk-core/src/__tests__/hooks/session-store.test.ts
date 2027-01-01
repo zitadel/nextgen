@@ -435,7 +435,7 @@ describe("createSessionStore()", () => {
     await store.settled();
     const before = store.getSnapshot();
 
-    events.dispatchEvent(new Event("zitadel-flow-complete"));
+    events.dispatchEvent(new Event("zitadel-login-complete"));
 
     expect(store.getSnapshot()).toBe(before);
     unsubscribe();

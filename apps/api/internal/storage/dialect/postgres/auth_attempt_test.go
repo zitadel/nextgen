@@ -3,7 +3,9 @@
 package postgres
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,4 +36,16 @@ func TestAuthAttemptStatements_DeleteUserAuthAttempts_Plan(t *testing.T) {
 		`  ->  Index Scan using auth_attempts_pkey on auth_attempts`,
 		`        Index Cond: ((project_id = 'proj-plan'::text) AND (id = ANY ((InitPlan 1).col1)))`,
 	}, plan)
+}
+
+// The sweep of old attempts runs every minute over all projects, so it must not
+// walk the table.
+func TestAuthAttemptStatements_DeleteAuthAttemptsCreatedBefore_Plan(t *testing.T) {
+	rec := &queryRecorder{queryExecutor: testPool.pool}
+	_, err := newAuthAttemptStatements(rec).DeleteAuthAttemptsCreatedBefore(t.Context(), time.Unix(0, 0), 100)
+	require.NoError(t, err)
+	plan := strings.Join(explainPlan(t, rec.last(t)), "\n")
+	assert.Contains(t, plan, "Tid Scan on auth_attempts")
+	assert.Contains(t, plan, "idx_auth_attempts_created_at")
+	assert.NotContains(t, plan, "Seq Scan")
 }

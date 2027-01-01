@@ -27,7 +27,7 @@ const DEMO_PROJECT_ID = process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? "proj_demo
 test("signs in via the embedded component and lands on /admin", async ({ page }) => {
   await page.goto("/login");
 
-  // Split sign-in, matching the real default flow: `identifier` collects the
+  // Split sign-in, as against a real server: `identifier` collects the
   // email with "Continue", then `password` collects the credential with
   // "Sign in". This is the same two-click walk the real-instance suites use.
   const email = "alice@acme.com";

@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { anOidcConnection, type ConfigDocuments } from "@tests/helpers/config";
-import { aFlowOffering, aSchemaListing } from "@tests/helpers/schemas";
+import { aSchemaListing } from "@tests/helpers/schemas";
 import {
   ACME,
   CONNECTION_FILE,
   CONNECTION_PATH,
-  FLOW_FILE,
-  FLOW_PATH,
   SCHEMA_FILE,
   SCHEMA_PATH,
   agreeing,
@@ -26,8 +24,8 @@ describe("sso/empty-verified-claims", () => {
         }),
         { schemas: twoSchemas() },
       ),
-      file: FLOW_PATH,
-      message: `verified_claims of "acme" (${CONNECTION_PATH}) names nothing ${SCHEMA_PATH} defines`,
+      file: CONNECTION_PATH,
+      message: `verified_claims names nothing ${SCHEMA_PATH} defines`,
     },
   ] satisfies readonly {
     readonly rule: string;
@@ -56,7 +54,7 @@ describe("sso/empty-verified-claims", () => {
     },
     {
       rule: "sso/empty-verified-claims",
-      why: "the flow's schema does not list the connection, which sso/provider-id reports",
+      why: "no schema lists the connection, which sso/inert-connection reports",
       documents: {
         schemas: { [SCHEMA_FILE]: aSchemaListing(["other"]) },
         connections: {
@@ -65,12 +63,11 @@ describe("sso/empty-verified-claims", () => {
             verified_claims: { phone: true },
           }),
         },
-        flows: { [FLOW_FILE]: aFlowOffering(["acme"]) },
       },
     },
     {
       rule: "sso/empty-verified-claims",
-      why: "the connection verifies a property the flow's schema defines",
+      why: "the connection verifies a property the schema defines",
       documents: agreeing(
         anOidcConnection({ claim_mapping: { email: "email" }, verified_claims: { email: true } }),
       ),

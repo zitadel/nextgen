@@ -46,8 +46,8 @@ failure modes.
 
 The strategy is: **give every change exactly one home.** Where a look must
 travel with the project — to every app that embeds the login — it lives on
-the project-scoped resource (branding, copy, flows, and later widget
-structure).
+the project-scoped resource (branding, copy, user schemas and policies, and
+later widget structure).
 
 ## Two presentation models
 
@@ -82,7 +82,7 @@ flowchart LR
   subgraph custom [Fully custom frontend]
     API[Auth APIs]
   end
-  Branding[Project branding / copy / flows]
+  Branding[Project branding / copy / settings]
   Branding --> EL
 ```
 
@@ -107,7 +107,7 @@ It must not live in the appearance editor.
 | **Translations** | Out of this iteration. Different setting ([#1038](https://github.com/zitadel/nextgen/issues/1038)) | Locale × key overlays for supported keys; then more locales |
 | **Surrounding application** | Customer-owned. Not customized in #936 | CLI must stop applying a template at setup ([#1039](https://github.com/zitadel/nextgen/issues/1039)) |
 | **Structure** (`login.liquid`) | Out of scope | Advanced, opt-in |
-| **Behavior** | Login flows; not edited in branding settings | Unchanged ownership |
+| **Behavior** | User schemas, policies and connections; not edited in branding settings | Unchanged ownership |
 | **Fully custom frontend** | Not included | Supported APIs and responsibility split |
 | **Branding door** | Console appearance settings (#936). Host CSS remains the page-local path | Code-based `branding.json` remains valid; CLI-to-Console handoff is out of #936 |
 
@@ -127,7 +127,7 @@ conflates. Translations and behavior must stay out of the appearance
 | 2 | **Widget appearance** | Convenience look *inside* the widget: radii, colors, density, theme, logo | **Branding settings** — tokens / `branding.json` / element `appearance` | **First iteration (#936)** |
 | 3 | **Widget structure** | What sits *between the atoms*: disclaimer, grouping | **Widget template** (`login.liquid`) | **Later** |
 | 4 | **Translations** | Wording per locale and key | **Translations setting** — locale × key overlays; element `locales` / `lang` | **Separate setting** ([#1038](https://github.com/zitadel/nextgen/issues/1038)), not #936 |
-| 5 | **Behavior** | Which steps, fields, factors exist | Flow definition — not an appearance surface | Already owned by flows |
+| 5 | **Behavior** | Which steps, fields, factors exist | User schemas, policies, connections — not an appearance surface | Already owned by the project's settings |
 
 **Why "widget template" at all.** The Liquid file inside the widget is
 **advanced structure**: `<zl-*>` against the step payload, no page chrome.
@@ -137,9 +137,9 @@ It is not a setup default and not part of #936.
 Zitadel-served page, nothing needs a Liquid document around the widget.
 
 Page-local knobs (host CSS, `lang` / `locales`, the embedder wrapper) never
-enter the API. Project appearance, translations, flows, and later widget structure
-are **platform defined**: the same resources the Branding API and Flow API
-expose, whether the customer authors them as `.zitadel/` files, Console
+enter the API. Project appearance, translations, settings, and later widget structure
+are **platform defined**: the same resources the API
+exposes, whether the customer authors them as `.zitadel/` files, Console
 settings, or HTTP.
 
 ```mermaid
@@ -162,7 +162,7 @@ flowchart TB
     BrandJSON["branding.json / Console"]
     WidTpl[Widget template login.liquid — later]
     Copy[Branding copy overlay]
-    Flow[Flow definition]
+    Settings[User schemas / policies / connections]
   end
 
   C1 --> EmbWrap
@@ -171,12 +171,12 @@ flowchart TB
   C3 --> WidTpl
   C4 --> Locales
   C4 --> Copy
-  C5 --> Flow
+  C5 --> Settings
 
   BrandJSON --> Shared[zitadel-login in the customer's app]
   WidTpl --> Shared
   Copy --> Shared
-  Flow --> Shared
+  Settings --> Shared
 ```
 
 ```mermaid
@@ -189,7 +189,7 @@ flowchart LR
   subgraph api [Platform defined — API]
     AP[Appearance knobs]
     TR[Translations overlay]
-    FL[Flow definition]
+    FL[User schemas / policies / connections]
     WT[Widget template — later]
   end
   AP --> EL
@@ -379,7 +379,7 @@ publish
 [#1038](https://github.com/zitadel/nextgen/issues/1038) owns this setting.
 
 - **Project translations** — locale × key copy overlays. CLI and Console
-  write this setting; the flow response delivers the effective overlay.
+  write this setting; a sign-in's answer delivers the effective overlay.
 - **This page only** — `lang` and `locales` on `<zitadel-login>`
   ([ADR 018](../../adrs/018-widget-owned-locale-resolution.md)). Highest
   precedence; for embedders who need a one-off override.
@@ -390,9 +390,12 @@ smell except for chrome the dictionary has no key for yet.
 ### 5. Behavior
 
 Which identifier the user types, whether passkey is offered, what happens
-after register — that is the **flow definition**
-(`.zitadel/flows/`, Console flow editor). Appearance surfaces must not grow
-"hide the SSO row" or "add a phone field" switches. Those are flow edits.
+after register — the project's **settings** decide what has to happen (user
+schemas, policies, connections), and a few options on `<zitadel-login>` decide
+in which order the screens come
+([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)).
+Appearance surfaces must not grow "hide the SSO row" or "add a phone field"
+switches. Those are edits of the user schema.
 The template renders whatever the step payload contains; it does not decide
 the payload.
 
@@ -407,7 +410,7 @@ not render it and is out of this table.
 | **Widget appearance** | Host CSS / `theme`, and later `appearance`. Optional `branding.json`. Console in #936. | Branding revision when the look must follow the project. |
 | **Widget structure** | Later: opt-in **widget template** from the bundled default, or a later block editor. | `branding.liquid_template` — strict scope, **later**. |
 | **Translations** | `lang` / `locales` on the element. Copy overlays later (ADR 045). | Locale × key overlay resource; element `locales` remains the embedder override. Not the branding-settings screen. |
-| **Behavior** | `.zitadel/flows/*.json` via plan/apply, or the Console flow editor. | Flow definition (release-pinned per [ADR 035](../../adrs/035-configuration-environments.md)). |
+| **Behavior** | Options on the element (`steps`, `first`, `offerPasskey`) for the order of the screens. | User schemas, policies and connections (release-pinned per [ADR 035](../../adrs/035-configuration-environments.md)). |
 
 ```mermaid
 flowchart TB
@@ -418,7 +421,7 @@ flowchart TB
     Props["Element props: variant, theme, lang, locales, purpose"]
     Tokens[zl design tokens]
     Liquid[login.liquid — later]
-    Flow[Flow step JSON]
+    Flow[Step]
   end
   EmbWrap --> Props
   Branding[Branding revision]
@@ -462,7 +465,7 @@ is a prerequisite for the other.
    the no-publish path for "match this page."
 4. **Later:** opt-in widget structure (`login.liquid`) if something must
    sit between atoms.
-5. Behaviour stays on the flow definition.
+5. Behaviour stays in the user schemas, policies and connections.
 
 Setup is only step 1. The former `setup --design`, which ejected Liquid
 and published branding revision 1, was retired by
@@ -480,7 +483,7 @@ customers can still compose `<zl-*>` by hand or eject an atom
 escape, not the fully custom model.
 
 Under [ADR 035](../../adrs/035-configuration-environments.md), branding and
-flows become release-pinned. This strategy does not change that boundary.
+user schemas become release-pinned. This strategy does not change that boundary.
 
 ## What the shipped designs really are
 
@@ -550,8 +553,8 @@ runtime break.
   different setting ([#1038](https://github.com/zitadel/nextgen/issues/1038)).
 - **Page chrome inside the widget template.** That file must stay
   structure-only. Page chrome lives in the app.
-- **Appearance switches that change the flow** ("add phone", "hide SSO").
-  Those are flow-definition edits.
+- **Appearance switches that change the behavior** ("add phone", "hide SSO").
+  Those are edits of the user schema.
 - **Serve a login page from Zitadel.** The customer's app presents every
   login; the server ships none ([ADR 057](../../adrs/057-login-customization-categories.md)
   amendment).

@@ -45,9 +45,9 @@ describe("module server handler", () => {
     vi.stubGlobal("fetch", upstream);
     const handle = await moduleHandler({ url: "" });
 
-    await handle(new Request("http://localhost:3000/__nextgen/flows"));
+    await handle(new Request("http://localhost:3000/__nextgen/sign_ins"));
 
-    expect(upstream).toHaveBeenCalledWith("http://runtime.test/flows", expect.anything());
+    expect(upstream).toHaveBeenCalledWith("http://runtime.test/sign_ins", expect.anything());
   });
 
   it("sends the ZITADEL_PROJECT_SECRET the server runs with on the session exchange", async () => {
@@ -71,10 +71,10 @@ describe("module server handler", () => {
     vi.stubGlobal("fetch", upstream);
     const handle = await moduleHandler({ url: "http://zitadel.test", proxyPath: "/auth" });
 
-    const res = await handle(new Request("http://localhost:3000/auth/flows?step=1"));
+    const res = await handle(new Request("http://localhost:3000/auth/sign_ins?step=1"));
 
     expect(res.status).toBe(200);
-    expect(upstream).toHaveBeenCalledWith("http://zitadel.test/flows?step=1", expect.anything());
+    expect(upstream).toHaveBeenCalledWith("http://zitadel.test/sign_ins?step=1", expect.anything());
   });
 
   it("leaves /__nextgen alone when another prefix is configured", async () => {
@@ -82,7 +82,7 @@ describe("module server handler", () => {
     vi.stubGlobal("fetch", upstream);
     const handle = await moduleHandler({ url: "http://zitadel.test", proxyPath: "/auth" });
 
-    await handle(new Request("http://localhost:3000/__nextgen/flows"));
+    await handle(new Request("http://localhost:3000/__nextgen/sign_ins"));
 
     expect(upstream).not.toHaveBeenCalled();
   });
@@ -92,9 +92,9 @@ describe("module server handler", () => {
     vi.stubGlobal("fetch", upstream);
     const handle = await moduleHandler({ url: "http://zitadel.test" });
 
-    await handle(new Request("http://localhost:3000/__nextgen/flows"));
+    await handle(new Request("http://localhost:3000/__nextgen/sign_ins"));
 
-    expect(upstream).toHaveBeenCalledWith("http://zitadel.test/flows", expect.anything());
+    expect(upstream).toHaveBeenCalledWith("http://zitadel.test/sign_ins", expect.anything());
   });
 
   it("skips the ignoredRoutes the module configured", async () => {
@@ -123,7 +123,7 @@ describe("module server handler", () => {
     );
     const handle = await moduleHandler({ url: "http://zitadel.test", ...UNSET_BY_NITRO });
 
-    const res = await handle(new Request("http://localhost:3000/__nextgen/flows"));
+    const res = await handle(new Request("http://localhost:3000/__nextgen/sign_ins"));
 
     expect(res.status).toBe(200);
   });
@@ -220,25 +220,27 @@ describe("middlewareOptions", () => {
   it("reads the sign-in options of the runtime configuration and drops the empty ones", () => {
     expect(
       middlewareOptions({
-        signInOptions: { accountName: "", flowPurpose: "register", teamId: "team-1" },
+        signInOptions: { accountName: "", purpose: "register" },
       }).signInOptions,
-    ).toEqual({ flowPurpose: "register", teamId: "team-1" });
+    ).toEqual({ purpose: "register" });
   });
 
   it("turns a number that Nitro parsed from an environment override back into its digits", () => {
-    expect(
-      middlewareOptions({ signInOptions: { accountName: 123456, teamId: 7 } }).signInOptions,
-    ).toEqual({ accountName: "123456", teamId: "7" });
+    expect(middlewareOptions({ signInOptions: { accountName: 123456 } }).signInOptions).toEqual({
+      accountName: "123456",
+    });
   });
 
   it("drops a number too large to hold exactly", () => {
-    expect(middlewareOptions({ signInOptions: { teamId: 2 ** 60 } }).signInOptions).toBeUndefined();
+    expect(
+      middlewareOptions({ signInOptions: { accountName: 2 ** 60 } }).signInOptions,
+    ).toBeUndefined();
   });
 
   it.each([
     ["nothing", undefined],
-    ["empty strings", { accountName: "", flowPurpose: "", teamId: "" }],
-    ["a value that is not an object", "team-1"],
+    ["empty strings", { accountName: "", purpose: "" }],
+    ["a value that is not an object", "ada"],
   ])("reads %s as no sign-in options", (_name, value) => {
     expect(middlewareOptions({ signInOptions: value }).signInOptions).toBeUndefined();
   });

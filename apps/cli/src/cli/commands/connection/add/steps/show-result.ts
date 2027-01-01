@@ -102,7 +102,7 @@ export class ShowResult extends WizardStep<"result", Fact<"answer">, Needs> {
             ...this.deps.said(needs.change, needs.written),
             ...(needs.written.length === 0 && needs.change.notices.length === 0
               ? [
-                  `${escapeControlCharacters(needs.target.schema.name)} and its login flow already offer ${escapeControlCharacters(needs.provider.displayName, { keepLayout: false })}`,
+                  `${escapeControlCharacters(needs.target.schema.name)} already offers ${escapeControlCharacters(needs.provider.displayName, { keepLayout: false })}`,
                 ]
               : []),
             ...mappingLines(needs.change),

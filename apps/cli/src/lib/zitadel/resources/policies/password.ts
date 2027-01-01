@@ -194,7 +194,7 @@ export class PasswordPolicy extends Policy {
    * @throws {@link BrokenFilesError} When the policy contract refuses the body.
    */
   withMinLength(minLength: PasswordMinLength | undefined): Edit<PasswordPolicy> {
-    const unchanged: Edit<PasswordPolicy> = { document: this, changed: false, skipped: [] };
+    const unchanged: Edit<PasswordPolicy> = { document: this, changed: false };
     if (minLength === undefined) {
       return unchanged;
     }
@@ -215,7 +215,6 @@ export class PasswordPolicy extends Policy {
         this.editedStatus,
       ),
       changed: true,
-      skipped: [],
     };
   }
 }

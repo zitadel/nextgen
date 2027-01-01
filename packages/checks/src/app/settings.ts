@@ -3,7 +3,7 @@ import { CHECKS_FILE, ConfigurationError, notJson, readText } from "../configura
 /**
  * An app that draws its own login, as `"app"` in `.zitadel/checks.json` names
  * it. With one, the checks walk the app's pages in a browser instead of the
- * stored flow.
+ * sign-in calls.
  *
  * @example
  * {

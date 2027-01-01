@@ -125,8 +125,6 @@ func (t *Token) ValidatePersisted() error {
 		}
 	case TokenTypeUnspecified:
 		return ErrInvalidTokenType
-	case TokenTypeFlow:
-		return ErrInvalidTokenType
 	case TokenTypeJWTProfile:
 		return ErrInvalidTokenType
 	default:
@@ -190,7 +188,7 @@ var storedKeyIDPattern = regexp.MustCompile(
 )
 
 // DecodeStoredKeyJWEHeader decodes the header of a JWE a client presents back
-// to the server (a token, a flow cookie), which was sealed with a stored
+// to the server (a token, a sign-in's cookie), which was sealed with a stored
 // encryption key. Its kid is looked up in the database, so a header naming
 // anything the server would not have written is refused here as an invalid
 // token: a kid with a NUL byte or invalid UTF-8 would otherwise reach the key

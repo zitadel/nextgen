@@ -3,7 +3,7 @@ type: object
 description: |
   The decision the operation would reach for the request. A refusal carries
   the error code and violations an API call of the operation would answer
-  with. A login flow shows the same rules as field errors instead.
+  with.
 required:
   - allowed
 properties:
@@ -16,7 +16,7 @@ properties:
       The error code an API call of the operation would answer with, set
       only when it would refuse and the operation has an error code for the
       refusal, for example `user.password_empty`,
-      `user.password_policy_violation`, for a sign-up `flow.proof_invalid`,
+      `user.password_policy_violation`, for a sign-up `sign_up.proof_invalid`,
       or for a client `clientdoc.not_admitted`.
   violations:
     type: object

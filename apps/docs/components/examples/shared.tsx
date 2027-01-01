@@ -65,7 +65,7 @@ export function useDocsTheme(): "light" | "dark" | undefined {
   return theme;
 }
 
-/** The purposes the mock walks a flow for. */
+/** The screens a login can start with. */
 export type MockedPurpose = Extract<ZitadelLogin["purpose"], "login" | "register">;
 
 export interface MockedLoginProps {
@@ -77,8 +77,8 @@ export interface MockedLoginProps {
 
 /**
  * `<zitadel-login>` over the mock (mock.ts), in the docs' theme. Another
- * purpose starts another flow; another preview state shows the step already
- * loaded in it. One per page: every login on a page walks the same mock flow.
+ * purpose starts another sign-in; another preview state shows the step already
+ * loaded in it. One per page: every login on a page talks to the same mock.
  */
 export function MockedLogin({ purpose = "login", previewState, lang, locales }: MockedLoginProps) {
   const state = useLoaded(loadLogin);
@@ -87,7 +87,7 @@ export function MockedLogin({ purpose = "login", previewState, lang, locales }: 
   return (
     <zitadel-login
       key={purpose}
-      // Any project id starts the mock's flow.
+      // The mock answers for any project id.
       project-id="docs"
       proxy-path={MOCK_API}
       purpose={purpose}

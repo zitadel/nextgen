@@ -11,7 +11,7 @@
 
 - Field paths and constraint names
 - Schema / validation issue summaries without user attribute values
-- Conflict keys safe for the caller (for example purpose names on flow-definition updates)
+- Conflict keys safe for the caller (for example the attributes of a taken account)
 
 ### Forbidden
 
@@ -31,15 +31,14 @@ The API nests producer payloads under `details.details` (legacy shape). Use [`ma
 
 ### Request field validation — `RequestInvalidFieldDetails`
 
-Flow `Fields` value decode failures attach `{field}` only (no parser text, no payload fragments). See [`SubmitFlowStep`](../../../apps/api/internal/api/flow.go) and [`flowFieldDecodeError`](../../../apps/api/internal/api/flow.go).
+A value a provider verified and the person changed attaches `{field}` only (no value). See `settleStranger` in [`app_sign_in_provider.go`](../../../apps/api/internal/service/app_sign_in_provider.go).
 
 ## Inventory (fix / defer)
 
 | Location | Shape | Status |
 |----------|-------|--------|
-| `flow.go` flow field decode | `RequestInvalidFieldDetails` | **Reference** |
+| `app_sign_in_provider.go` changed provider value | `RequestInvalidFieldDetails` | **Reference** |
 | `session.go` `SessionInvalidTTLDetails` | typed `{ttl,max_ttl}` (ISO via `ogenx.ISODuration`) | **Deferred** — dedicated hand-built envelope in `sessionErrorResponse` (skips `domainErrorDetails` / `marshalErrorDetails`, so no test-only `details.parent`); fold into the shared path later |
-| flowdef handlers | string validation messages | **Deferred** — already on wire in integration tests |
 | `authz.go` write-miss handlers | opaque string on wrong codes | **Deferred** — intentional authz opacity |
 | `domain/user.go`, `service/user.go` | typed `UserSchemaUnknownDetails`, `CreatedUserDetails`; a map of the current and requested schema with their `objectType` on a refused move | **Reference** — the unknown schema id, the schemas of a refused move, and the created user id, all client-actionable |
 | `domain/policy.go` `PolicyDenialDetails` | typed `{policy, operation, violations: {rule: setting value}}` | **Reference** — the policy that refused, the operation that evaluated it and the failed rules with their settings, never the input or a derived value. `user.password_policy_violation` carries it |

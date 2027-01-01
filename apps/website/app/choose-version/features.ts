@@ -3,7 +3,7 @@
 // when one of them changes what ships, change its row here.
 
 // The day the rows last changed, shown on the page: change it with them.
-export const UPDATED = "2026-11-10";
+export const UPDATED = "2026-12-24";
 
 // The guide above the tables: when to start with the next version, when
 // with v4. Keep it in step with the rows.
@@ -293,9 +293,9 @@ export const AREAS: Area[] = [
         v4: { status: "available" },
       },
       {
-        name: "Login flow as editable steps",
-        preview: { status: "available" },
-        v4: { status: "unavailable" },
+        name: "Your own login pages on an API",
+        preview: { status: "available", note: "From your server or the browser." },
+        v4: { status: "available", note: "Session API" },
       },
       {
         name: "Branding: colors, fonts, logo",
@@ -349,7 +349,7 @@ export const AREAS: Area[] = [
         v4: { status: "available", note: "Actions" },
       },
       {
-        name: "Custom code in the flow",
+        name: "Custom code in the login",
         preview: { status: "roadmap", note: "Operation policies." },
         v4: { status: "available", note: "Actions" },
       },

@@ -113,14 +113,14 @@ export const getReports = createServerFn().handler(({ context }) => {
 });
 ```
 
-A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. To pre-fill the sign-in page or scope it to one team, pass `accountName` (at most 254 characters and no control or bidirectional control character), `flowPurpose` (one of `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`) or `teamId` (at most 128 characters and no control or bidirectional control character), such as `ensureAuthenticated(context, { accountName: "ada@example.com", flowPurpose: "register" })`. They go to the login page as `account_name`, `flow_purpose` and `team_id`, next to `next`, and an omitted option adds nothing. A bad `flowPurpose`, `accountName` or `teamId` throws `E_ZITADEL_NAVIGATION_REFUSED`, and its message never holds the account name. `<zitadel-login>` pre-fills the field and never submits the account name for the user. The account name shows in the URL, in server logs and in browser history; it carries no secret and the server never trusts it, so pass an address and never a password or token. When the session cannot be judged yet, it answers `503` and never redirects. The `503` reaches the browser when a client calls the server function over HTTP. A server-rendered page can await the server function in `beforeLoad` or a loader. Then TanStack Router answers `500` for the thrown `Response`, and a hard load shows an error page instead of `503`. The visitor is still never redirected and never sees the page. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged. Use `getAuth(context)` where you only need to read the state, such as to show or hide part of the page.
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. To pre-fill the sign-in page or open the sign-up screen, pass `accountName` (at most 254 characters and no control or bidirectional control character) or `purpose` (`login` or `register`), such as `ensureAuthenticated(context, { accountName: "ada@example.com", purpose: "register" })`. They go to the login page as `account_name` and `purpose`, next to `next`, and an omitted option adds nothing. A bad `purpose` or `accountName` throws `E_ZITADEL_NAVIGATION_REFUSED`, and its message never holds the account name. `<zitadel-login>` pre-fills the field and never submits the account name for the user. The account name shows in the URL, in server logs and in browser history; it carries no secret and the server never trusts it, so pass an address and never a password or token. When the session cannot be judged yet, it answers `503` and never redirects. The `503` reaches the browser when a client calls the server function over HTTP. A server-rendered page can await the server function in `beforeLoad` or a loader. Then TanStack Router answers `500` for the thrown `Response`, and a hard load shows an error page instead of `503`. The visitor is still never redirected and never sees the page. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `sign_in` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged. Use `getAuth(context)` where you only need to read the state, such as to show or hide part of the page.
 
 ### 3. Render the login widget
 
 Use the typed React wrappers from the `/components` entry. They are
 `@zitadel/sdk-react`'s components, rendered on the client only: on the server and
 during hydration they render nothing, and right after hydration they mount the
-widget with every prop in place, so it never starts a flow with its defaults.
+widget with every prop in place, so it never starts with its defaults.
 The `/client` entry only configures the SDK; it exports no components.
 
 ```tsx
@@ -145,8 +145,8 @@ export function ProfilePage() {
 }
 ```
 
-The widgets' events surface as optional callbacks: `onFlowStep`, `onFlowInput`,
-`onFlowComplete`, `onFlowRedirect` and `onFlowError` on `ZitadelLogin`, and
+The widgets' events surface as optional callbacks: `onLoginStep`, `onLoginInput`,
+`onLoginComplete`, `onLoginRedirect` and `onLoginError` on `ZitadelLogin`, and
 `onSignout` on `ZitadelLogout` and `ZitadelSession`. Pass
 `locales={businessLocales}` (also exported from `/components`) to show work-email copy
 for a business audience.
@@ -155,9 +155,9 @@ for a business audience.
 typed without installing `@zitadel/sdk-react`:
 
 ```tsx
-import type { ZitadelFlowCompleteDetail } from '@zitadel/sdk-tanstack-start/components';
+import type { ZitadelLoginCompleteDetail } from '@zitadel/sdk-tanstack-start/components';
 
-const onFlowComplete = (detail: ZitadelFlowCompleteDetail) => console.log(detail.redirect_uri);
+const onLoginComplete = (detail: ZitadelLoginCompleteDetail) => console.log(detail.redirect_uri);
 ```
 
 ## Middleware options
@@ -218,7 +218,7 @@ The project and proxy path come from `configureZitadel()`, and the proxy path fa
 
 On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
 
-Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the hook shares the session with `signOut()` and with the stock session and logout components, so it shows their sign-out without another read. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the hook shares the session with `signOut()` and with the stock session and logout components, so it shows their sign-out without another read. The hook does not read again on the `zitadel-login-complete` event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
 
 Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
 
@@ -236,7 +236,7 @@ await signOut({ redirectTo: "/" });
 
 `signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `ZitadelLogin` on that page returns to the path after sign-in, if it has a `postSignInUrl`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
 
-`signIn({ redirectTo, loginPath, accountName, flowPurpose, teamId })` also puts `accountName`, `flowPurpose` and `teamId` on the login URL as the `account_name`, `flow_purpose` and `team_id` query parameters, next to `next`. Omitted options add nothing. An invalid `flowPurpose`, `accountName` or `teamId` is refused with the error code `E_ZITADEL_NAVIGATION_REFUSED`, and nothing is navigated; the message never holds the account name. For example, `signIn({ accountName: "ada@example.com", flowPurpose: "register" })` goes to `/login?account_name=ada%40example.com&flow_purpose=register`.
+`signIn({ redirectTo, loginPath, accountName, purpose })` also puts `accountName` and `purpose` on the login URL as the `account_name` and `purpose` query parameters, next to `next`. Omitted options add nothing. An invalid `purpose` or `accountName` is refused with the error code `E_ZITADEL_NAVIGATION_REFUSED`, and nothing is navigated; the message never holds the account name. For example, `signIn({ accountName: "ada@example.com", purpose: "register" })` goes to `/login?account_name=ada%40example.com&purpose=register`.
 
 `signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `ZitadelLogout` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event, unless the page still showed that user: then the event fires once. Unless `redirectTo` leaves the page, the session hooks and a mounted `ZitadelSession` or `ZitadelLogout` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.
 

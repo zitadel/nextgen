@@ -30,7 +30,6 @@ import {
   type ConfigFacts,
   type ConnectionInfo,
 } from "./configuration";
-import { screenOf } from "./explain";
 import { chooseLogin } from "./logins";
 import { holders, type Profile } from "./profiles";
 import {
@@ -48,7 +47,7 @@ import {
   type DeclaredPromise,
 } from "./promises";
 import { sendsOnlyItsOwnClaims } from "./checks";
-import { MFA_REFUSAL, removals, type Removal } from "./rules";
+import { removals, type Removal } from "./rules";
 import { howOf, wayThrough } from "./ways";
 
 /** A check before it has run: what it is called and what it holds the login to. */
@@ -73,8 +72,6 @@ export interface ListOptions {
   baselineDir?: string;
   /** Also list the checks of the way back. Needs `baselineDir`. */
   revert?: boolean;
-  /** The login the run walks instead of the one the configuration has. */
-  login?: "flow" | "calls";
 }
 
 /**
@@ -97,7 +94,7 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
     : undefined;
   const promisedNow = await readPromises(options.configDir);
   const promises = declaredPromises(promisedBefore, promisedNow);
-  const login = await chooseLogin(options);
+  const login = await chooseLogin(options.configDir);
   const { app } = login;
   const before = options.baselineDir
     ? await fromBaseline(readConfigFacts(options.baselineDir, login))
@@ -125,7 +122,7 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
       notes: [
         ...(way === facts.signsUpWith ? [] : [ANOTHER_WAY]),
         ...(tries.extra.has(way) && tries.probes.length === 0 ? [IF_OFFERED] : []),
-        ...(login.kind === "calls" ? [] : [OTHER_DOORS]),
+        ...(app ? [OTHER_DOORS] : []),
         LEFT_BEHIND,
       ],
     });
@@ -208,9 +205,7 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
       asserts: [
         app
           ? `Someone who takes every skip link, and opens ${app.account} on every page they come to, is not let in on one factor type: they end with two all the same, or they are not let in.`
-          : login.kind === "calls"
-            ? "Someone who goes on without a second factor, by proving the first one again, gets no session."
-            : `Someone who takes every skip link gets no session on one factor type: they end with two all the same, or the server refuses them (${MFA_REFUSAL}).`,
+          : "Someone who goes on without a second factor, by proving the first one again, gets no session.",
       ],
       notes: [
         `Someone new tries it while signing up. Where sign-up does not reach a second factor, someone who holds only a ${
@@ -442,7 +437,7 @@ function missingProperty(facts: ConfigFacts): string[] {
     ? [
         `Warns, and still passes, when the user lacks a property the schema requires (${required.join(
           ", ",
-        )}) and no ${screenOf(facts.places)} asks for it.`,
+        )}) and no page asks for it.`,
       ]
     : [];
 }
@@ -486,9 +481,7 @@ function promised(
   }
   if (promise.from_provider) {
     asserts.push(
-      `The provider fills ${promise.from_provider.join(", ")}, and no ${
-        app ? "page" : "step"
-      } asks the person for it.`,
+      `The provider fills ${promise.from_provider.join(", ")}, and no page asks the person for it.`,
     );
   }
   if (promise.factors) {
@@ -496,7 +489,7 @@ function promised(
       `Every session holds at least ${promise.factors === 1 ? "one factor type" : "two factor types"}.`,
     );
     if (promise.who === "everyone" && promise.factors === 2 && promise.after !== "revert") {
-      asserts.push("The skip-link check (mfa) holds too, so MFA has to be on.");
+      asserts.push("The check of the second factor (mfa) holds too, so MFA has to be on.");
     }
   }
   const subjects = subjectsOf(promise, walks);

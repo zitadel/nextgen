@@ -9,7 +9,7 @@ export interface LoginExampleProps {
   purpose?: MockedPurpose;
   /**
    * Holds the step in one state and submits nothing, as the console's
-   * branding screen does. Unset, the flow runs: any email and password sign
+   * branding screen does. Unset, the login runs: any email and password sign
    * in.
    */
   previewState?: LoginPreviewState;

@@ -15,7 +15,7 @@ hold enough to reconstruct most of that, and no row says it.
 
 ## Today: one password sign-in
 
-A sign-in through the login flow, ended by the app's handoff exchange, writes
+A sign-in through the login, ended by the app's handoff exchange, writes
 ten events. Four are `request.api` rows. The audit view lists the other six,
 each as its type, its record and its actor:
 
@@ -46,8 +46,8 @@ Three more findings shape the proposal:
 
 - **`session.established` means three things.** An anonymous `POST /sessions`,
   the exchange that gives a session its user, and an exchange into a session
-  that already has its user all write it. The anonymous session a flow creates
-  at its start writes nothing.
+  that already has its user all write it. A sign-in that starts
+  creates no session.
 - **Three emitters choose their own actor**: the `auth.token.issued` of a
   user's token, a project claim and a personal team's creation. In the last,
   `team.created` names the user and the `role_assignment.created` written beside it
@@ -100,7 +100,7 @@ goal's six questions without a join.
 `session.established` narrows to that one meaning:
 
 - A session without a user is `session.created`, a step, written wherever one
-  is created, the start of a flow included.
+  is created.
 - An exchange into a session that already has its user is an event of its own
   (**OPEN:** its name), so a second factor later is not read as a sign-in.
 - The session token an exchange replaces gets its `auth.token.revoked`. Today
@@ -113,8 +113,8 @@ What each outcome carries:
 | Whose account | `user_id` ([decision 3](#3-one-column-for-the-user-an-event-concerns)) | `user_id`, once the attempt has resolved one |
 | How | `payload.methods`: the check types this attempt verified | `payload.check_type` (today) and `payload.reason` |
 | From where | `metadata.client` and `fingerprint` of the browser ([decision 5](#5-from-where)) | the same, from the failing request itself |
-| Through what | the calling key, as `token_id` and the actor | none: the browser calls the flow itself |
-| Which sign-in | `flow_id`, `session_id` | `flow_id`, `session_id` |
+| Through what | the calling key, as `token_id` and the actor | none: the browser calls the API itself |
+| Which sign-in | `correlation_id`, `session_id` | `correlation_id`, `session_id` |
 
 `reason` needs a cause the server does not keep today: every rejected proof
 returns the same error. The event takes a second, internal value
@@ -131,9 +131,9 @@ repeats what `session.established` and `auth.check.failed` already record. An
 attempt has no moment at which it fails: a visitor may retry. `expired` needs
 a job that notices.
 
-**OPEN: the flow's purpose** (`login`, `register`, `recovery`, `reauth`) on
-the outcome. The exchange does not know it; the attempt would have to store
-it at handoff, as it stores `flow_id`.
+**OPEN: the purpose** (sign-in, sign-up, recovery, reauthentication) on the
+outcome. The exchange does not know it; the attempt would have to store it at
+handoff, as it stores `correlation_id`.
 
 ### 3. One column for the user an event concerns
 
@@ -216,7 +216,7 @@ fingerprint in the `fingerprint` column when the client sent one.
 
 - **Signed in:** the exchange is the app server's request, so these come from
   the session's browser record. **OPEN:** refresh that record at handoff, the
-  flow's last browser request, or accept the values from when the session
+  sign-in's last browser request, or accept the values from when the session
   opened.
 - **Sign-in failed:** the failing request is the browser's own.
 - **Privacy.** The same three values are stored today, on `request.api`. This
@@ -264,18 +264,18 @@ column in every index's sort key.
 
 **Today (2026-11-12, [D45](../decisions.md)):** names when the page loads, for
 users. A Sign-ins view lists the events a sign-in ends in, one per row, and an
-event's drawer heads its login flow with its outcome, user and duration. Rows
+event's drawer heads its sign-in with its outcome, user and duration. Rows
 still show the server's types; the sentence a row, keys by name and the
 browser context wait on decisions 2, 4 and 5.
 
 ## Not proposed
 
-- **A table of flows or sign-ins.** The outcome events list sign-ins from the
+- **A table of sign-ins.** The outcome events list sign-ins from the
   indexes there are. A table earns its place only for abandonment and funnels.
 - **Names or email addresses in events.**
 - **Searching payloads.**
 - **An index on `token_id`.** Every authenticated request carries one.
-- **Grouping by flow in the browser.** Pages cut flows in half.
+- **Grouping by sign-in in the browser.** Pages cut sign-ins in half.
 
 ## Order of work
 
@@ -286,5 +286,5 @@ browser context wait on decisions 2, 4 and 5.
 4. **The console** (decision 7).
 
 Built so far, and kept by every step: `token_id` is the credential a request
-presented, an SSO callback's events carry their flow, and events name the
+presented, an SSO callback's events carry the chain of their sign-in, and events name the
 user they concern (decision 3).

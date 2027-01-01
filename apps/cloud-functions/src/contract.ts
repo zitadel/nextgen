@@ -19,26 +19,23 @@ import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 export const SIGN_IN_PREFIX = "/cloud/zitadel";
 
 /**
- * Where the server answers the flow operations: the platform's own, which the
- * console's sign-in widget calls, and each project's (root ADR 101; `*` is a
- * project's id). The paths with no project in them (`/flows`, `/flow`) are
- * gone. A write on a project's path is checked too, so no flow write reaches
- * the server through the functions unchecked.
+ * The operations that sign a person in or up: what a bot would script. The
+ * server answers them for the platform, whose sign-in the console's widget
+ * calls, and for each project (root ADR 101). A project's are checked too, so
+ * none reaches the server through the functions unchecked. `*` is one path
+ * segment: a project's or a sign-in's id.
  */
-export const FLOW_COLLECTIONS = ["/platform/flows", "/projects/*/flows"] as const;
+export const SIGN_IN_OPERATIONS: readonly string[] = ["/platform", "/projects/*"].flatMap(
+  (owner) => [`${owner}/sign_ins`, `${owner}/sign_ins/*/verify`, `${owner}/sign_ups`],
+);
 
 /**
- * The widget's two calls that start or advance a sign-in or sign-up, on each
- * of `FLOW_COLLECTIONS`, at the base its API client builds from
- * `SIGN_IN_PREFIX`; `*` is one path segment: a project's or a flow's id.
- * BotID's client marks exactly these, so a write it misses reaches the
- * functions' check unmarked and is refused.
+ * The widget's calls of `SIGN_IN_OPERATIONS`, at the base its API client
+ * builds from `SIGN_IN_PREFIX`. BotID's client marks exactly these, so a call
+ * it misses reaches the functions' check unmarked and is refused.
  */
-export const FLOW_WRITES: readonly { method: "POST"; path: string }[] = FLOW_COLLECTIONS.flatMap(
-  (collection) => [
-    { method: "POST" as const, path: `${apiBaseUrl(SIGN_IN_PREFIX)}${collection}` },
-    { method: "POST" as const, path: `${apiBaseUrl(SIGN_IN_PREFIX)}${collection}/*/submit` },
-  ],
+export const SIGN_IN_CALLS: readonly { method: "POST"; path: string }[] = SIGN_IN_OPERATIONS.map(
+  (operation) => ({ method: "POST", path: `${apiBaseUrl(SIGN_IN_PREFIX)}${operation}` }),
 );
 
 /**

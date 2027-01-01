@@ -1,22 +1,20 @@
 /**
  * What a person who wants to get in picks, given what a login shows them and
- * what they hold. The same for every login: a step the server describes and a
- * page an app drew are both a {@link Screen}.
+ * what they hold. The same for every login: an answer of the sign-in calls and
+ * a page an app drew are both a {@link Screen}.
  */
 import type { Credential, Holds, JourneyIntent } from "./login";
 import { asksForHeldPassword, type AskedField } from "./values";
 
 /** What a login shows someone at one moment: what it asks for and what it offers. */
 export interface Screen {
-  /** What the login calls it: a step's name, or a page's heading. */
+  /** What the walk calls it: `sign-in`, or a page's heading. */
   name: string;
-  /** Whether it is a page an app drew, and not a step of a stored flow. */
+  /** Whether it is a page an app drew, and not an answer of the sign-in calls. */
   page?: true;
   fields: AskedField[];
   /** What there is to click, each with what it does. */
   actions: { name: string; kind: string; primary?: boolean }[];
-  /** A passkey ceremony that is waiting for an answer. */
-  challenge?: { method: string };
 }
 
 /** What a screen can be answered with, or why this person cannot answer it. */
@@ -33,7 +31,7 @@ export type Choice =
 /** Links that leave what the person came for; never a way in. */
 const LEAVES = /^(register|sign_?up|sign_?in|log_?in)$/i;
 
-/** `step "password"`, or `page "Sign in"`. */
+/** `step "sign-in"`, or `page "Sign in"`. */
 const called = (screen: Screen): string => `${screen.page ? "page" : "step"} "${screen.name}"`;
 
 /**
@@ -118,8 +116,7 @@ export function chooseAction(
 export const leavesPassword = (screen: Screen, holds: Holds, intent: JourneyIntent): boolean =>
   intent.by === "passkey" &&
   !holds.password &&
-  (screen.challenge?.method === "passkey_register" ||
-    screen.actions.some((action) => action.kind === "passkey_register"));
+  screen.actions.some((action) => action.kind === "passkey_register");
 
 /**
  * What a screen asks for that the person does not have: a password it checks,
@@ -133,7 +130,7 @@ export function lacking(screen: Screen, holds: Holds, purpose: string): Credenti
   const kinds = screen.actions.map((action) => action.kind);
   const passkeyOnly =
     kinds.includes("passkey") && screen.fields.length === 0 && !kinds.includes("submit");
-  if (!holds.passkey && (passkeyOnly || screen.challenge?.method === "passkey")) {
+  if (!holds.passkey && passkeyOnly) {
     lacks.push("passkey");
   }
   return lacks;

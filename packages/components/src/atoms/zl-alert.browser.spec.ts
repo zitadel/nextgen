@@ -47,7 +47,7 @@ describe("<zl-alert> icon geometry (chromium)", () => {
     "The request is invalid and fails base validation (missing required fields, wrong types, failed regex, etc.). Check the details for more information.";
 
   it("keeps the glyph at 16px however long the message is", async () => {
-    for (const message of ["flow not found", LONG]) {
+    for (const message of ["sign-in not found", LONG]) {
       const box = glyphBox(await mount(`<zl-alert severity="error">${message}</zl-alert>`));
       expect({ w: box.width, h: box.height }).toEqual({ w: 16, h: 16 });
     }
@@ -55,7 +55,7 @@ describe("<zl-alert> icon geometry (chromium)", () => {
 
   it("centres the glyph on the first line of text, wrapped or not", async () => {
     const centreY = (r: DOMRect) => (r.top + r.bottom) / 2;
-    for (const message of ["flow not found", LONG]) {
+    for (const message of ["sign-in not found", LONG]) {
       const alert = await mount(`<zl-alert severity="error">${message}</zl-alert>`);
       const text = alert.shadowRoot?.querySelector(".zr-alert__message") as HTMLElement;
       const lineHeight = parseFloat(getComputedStyle(text).lineHeight);

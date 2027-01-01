@@ -154,3 +154,34 @@ func TestSessionStatements_Exchange_concurrentHandoffsOfOneSession(t *testing.T)
 		}
 	})
 }
+
+// A sign-in announces the session its exchange creates: its id and the device it
+// is on. A session that exists keeps both.
+func TestSessionStatements_Exchange_announcedSession(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, userID, sessionID := exchangeTestSession(t, d.stmts, "exchange-announced")
+		announced := &domain.AttemptSession{ID: "sess_" + uniqueSuffix(t), UserAgent: &domain.UserAgent{IP: "203.0.113.9", Info: map[string]any{"user_agent": "a phone"}}}
+		handOff := func(sessionID *string) string {
+			plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
+				a.SessionID = sessionID
+				a.RequiredChecks = []domain.AuthCheckType{domain.AuthCheckTypeUser, domain.AuthCheckTypePassword}
+				a.Checks = []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}}
+				a.SignIn = &domain.AttemptSignIn{Session: announced}
+			})
+			return plain
+		}
+
+		exchanged, _, err := d.stmts.ExchangeSession(t.Context(), projectID, handOff(nil), nil, time.Hour)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, announced.ID) })
+		assert.Equal(t, announced.ID, exchanged.ID)
+		got, err := d.stmts.GetSessionByID(t.Context(), projectID, announced.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "203.0.113.9", got.UserAgent.IP)
+		assert.Equal(t, "a phone", got.UserAgent.Info["user_agent"])
+
+		exchanged, _, err = d.stmts.ExchangeSession(t.Context(), projectID, handOff(&sessionID), nil, time.Hour)
+		require.NoError(t, err)
+		assert.Equal(t, sessionID, exchanged.ID)
+	})
+}

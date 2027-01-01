@@ -57,7 +57,6 @@ func TestProjectCreate_EventPayloadIncludesOrigins(t *testing.T) {
 	statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
 	statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
 	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any())
-	statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any())
 
 	const baseURL = "https://example.com/api/schemas"
 	schemaValidator, err := domain.NewSchemaValidator(baseURL)
@@ -252,7 +251,7 @@ func TestAuthAttempt_CheckPayloadIncludesAttemptID(t *testing.T) {
 	expectListUserPasskeys(stmts, []*domain.UserPasskey{f.passkey})
 	stmts.EXPECT().UpdateUserPasskey(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
-	svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil, nil)
+	svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 	_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 		ProjectID:   "proj",
 		AttemptID:   "att-1",
@@ -301,7 +300,7 @@ func TestAuthAttempt_HandoffEmptyPayloadKeepsSessionColumn(t *testing.T) {
 	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
 	stmts.EXPECT().HandoffAuthAttempt(gomock.Any(), gomock.Any()).Return(nil)
 
-	svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil, nil)
+	svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 	_, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
 	require.NoError(t, err)
 	require.NotNil(t, gotEvent)
@@ -723,7 +722,6 @@ func TestProjectCreate_SchemaCreatedPayloadCarriesKind(t *testing.T) {
 	statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
 	statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
 	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any())
-	statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any())
 
 	const baseURL = "https://example.com/api/schemas"
 	schemaValidator, err := domain.NewSchemaValidator(baseURL)

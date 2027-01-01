@@ -334,16 +334,6 @@ not yet exposed.
 | `schema.write` | `POST /schemas`, `PATCH /schemas/{schema_id}` | Create + manage. `POST /schemas` exists (OpenAPI `schema.write`); `PATCH` **not yet exposed**. |
 | `schema.delete` | `DELETE /schemas/{schema_id}` | **Not yet exposed** — target shape. |
 
-### Flow definitions
-
-> **Verb model:** manage — `write` = create, and every create publishes a new revision; `delete` has no endpoint. No `flow_definition.manage` permission.
-
-| Permission | Endpoints | Notes |
-|---|---|---|
-| `flow_definition.read` | `GET /flow_definitions`, `GET /flow_definitions/{flow_definition_id}` | Get + list. Validate / simulate read-only probes are **planned**, not yet exposed. |
-| `flow_definition.write` | `POST /flow_definitions` | Publishes a new revision. A revision's status is fixed at creation, so there are no lifecycle verbs. |
-| `flow_definition.delete` | — | `DELETE /flow_definitions/{flow_definition_id}` was removed in [#530](https://github.com/zitadel/nextgen/issues/530); the scope stays until retirement is decided ([#536](https://github.com/zitadel/nextgen/issues/536)). |
-
 ### Sessions
 
 > **Verb model:** runtime — app-plane mutations vs operator admin. **`session.write`**
@@ -351,8 +341,8 @@ not yet exposed.
 > `session.write` on both). **`session.read`** / **`session.delete`** are
 > operator management (list/get/revoke).
 >
-> **Held by:** runtime-plane `session.write` belongs to the first-party app /
-> flow-engine backend (`sk_proj_`), **not** admin bundles, `sk_team_`, or browser
+> **Held by:** runtime-plane `session.write` belongs to the first-party app's
+> backend (`sk_proj_`), **not** admin bundles, `sk_team_`, or browser
 > nonces. `session.read` / `session.delete` are admin grants: each session records
 > the IP and user agent its user signed in from, so no viewer bundle holds them.
 >
@@ -375,8 +365,8 @@ not yet exposed.
 > **Verb model:** runtime — `auth_attempt.write` covers start + all mutations
 > (OpenAPI: `auth_attempt.write`). No `auth_attempt.create`.
 >
-> **Held by:** `auth_attempt.write` belongs to the first-party app / flow-engine
-> backend (`sk_proj_`) or is nonce-gated in the auth flow — **not** admin
+> **Held by:** `auth_attempt.write` belongs to the first-party app's
+> backend (`sk_proj_`) or is nonce-gated in the sign-in — **not** admin
 > bundles or `sk_team_`. `auth_attempt.read` is the operator/debug grant.
 
 | Permission | Endpoints | Notes |
@@ -688,7 +678,7 @@ For such a token `project.read` covers the project reads that name
 `project.write` (see "`project.read` vs preview secrets" above).
 For a secret, `SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
 stores the token's scopes in the request context, but ignores that list. Enforcement happens only where
-a handler calls `requireProjectAccess` — currently schemas, flow definitions, users,
+a handler calls `requireProjectAccess` — currently schemas, users,
 teams, branding, and project management. Session and auth-attempt handlers do **not**
 check `session.*` / `auth_attempt.*` today, so those names are declarations awaiting
 enforcement. Two related consequences:

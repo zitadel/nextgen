@@ -27,16 +27,6 @@ tags:
       Liveness and readiness probes. They answer under `/api/v1` like every
       operation, and at the root, `/livez` and `/readyz`, where orchestrators
       probe them.
-  - name: Flows
-    description: |
-      A flow is one browser journey, such as sign-in, registration or recovery.
-      These operations start a flow, return its current step and accept the
-      step the user submits.
-  - name: Flow Definitions
-    description: |
-      Flow definitions are templates for user journeys such as sign-in,
-      registration and recovery. These operations create, list and read them;
-      each create publishes a new revision under the flow's name.
   - name: Sign In
     description: |
       Sign people in and up from a login you draw yourself, in any language. Your
@@ -93,7 +83,7 @@ tags:
       Connections are the external identity providers a project trusts: the
       sign-ins it offers, and the issuers it accepts for Cross App Access.
       Each is published as a revisioned document and referenced by its slug
-      from user schemas and flow definitions. These operations create
+      from user schemas. These operations create
       or revise a connection, query connections, read one by ID, and read its
       revisions. A slug resolves through the query.
   - name: Applications
@@ -259,12 +249,6 @@ paths:
     $ref: endpoints/users/me/sessions/methods.yaml
   /projects/{project_id}/users/me/teams:
     $ref: endpoints/users/me/teams/methods.yaml
-  /projects/{project_id}/flows:
-    $ref: endpoints/flows/methods.yaml
-  /projects/{project_id}/flows/{flow_id}:
-    $ref: endpoints/flows/session/methods.yaml
-  /projects/{project_id}/flows/{flow_id}/submit:
-    $ref: endpoints/flows/submit/methods.yaml
   /projects/{project_id}/sign_ins:
     $ref: endpoints/sign_ins/methods.yaml
   /projects/{project_id}/sign_ins/{attempt_id}/verify:
@@ -321,10 +305,6 @@ paths:
     $ref: endpoints/schemas/methods.yaml
   /projects/{project_id}/schemas/{schema_id}:
     $ref: endpoints/schemas/by_id/methods.yaml
-  /projects/{project_id}/flow_definitions:
-    $ref: endpoints/flow_definitions/methods.yaml
-  /projects/{project_id}/flow_definitions/{flow_definition_id}:
-    $ref: endpoints/flow_definitions/by_id/methods.yaml
   /projects/{project_id}/teams:
     $ref: endpoints/teams/methods.yaml
   /projects/{project_id}/teams/query:
@@ -468,12 +448,12 @@ paths:
     $ref: endpoints/platform/users/me/sessions/methods.yaml
   /platform/users/me/teams:
     $ref: endpoints/platform/users/me/teams/methods.yaml
-  /platform/flows:
-    $ref: endpoints/platform/flows/methods.yaml
-  /platform/flows/{flow_id}:
-    $ref: endpoints/platform/flows/session/methods.yaml
-  /platform/flows/{flow_id}/submit:
-    $ref: endpoints/platform/flows/submit/methods.yaml
+  /platform/sign_ins:
+    $ref: endpoints/platform/sign_ins/methods.yaml
+  /platform/sign_ins/{attempt_id}/verify:
+    $ref: endpoints/platform/sign_ins/by_id/verify/methods.yaml
+  /platform/sign_ups:
+    $ref: endpoints/platform/sign_ups/methods.yaml
   /platform/auth_attempts:
     $ref: endpoints/platform/auth_attempts/methods.yaml
   /platform/auth_attempts/{attempt_id}:
@@ -510,10 +490,6 @@ paths:
     $ref: endpoints/platform/schemas/methods.yaml
   /platform/schemas/{schema_id}:
     $ref: endpoints/platform/schemas/by_id/methods.yaml
-  /platform/flow_definitions:
-    $ref: endpoints/platform/flow_definitions/methods.yaml
-  /platform/flow_definitions/{flow_definition_id}:
-    $ref: endpoints/platform/flow_definitions/by_id/methods.yaml
   /platform/teams:
     $ref: endpoints/platform/teams/methods.yaml
   /platform/teams/query:
@@ -599,6 +575,10 @@ webhooks:
     $ref: endpoints/events/webhooks/authz-delegation-created.yaml
   authz.delegation.revoked:
     $ref: endpoints/events/webhooks/authz-delegation-revoked.yaml
+  sign_up.challenge.issued:
+    $ref: endpoints/events/webhooks/sign_up-challenge-issued.yaml
+  sign_up.challenge.consumed:
+    $ref: endpoints/events/webhooks/sign_up-challenge-consumed.yaml
   flow.signup_challenge.issued:
     $ref: endpoints/events/webhooks/flow-signup_challenge-issued.yaml
   flow.signup_challenge.consumed:

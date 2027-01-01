@@ -1,9 +1,8 @@
 import { defineRule, type Rule } from "@/lib/zitadel/rules/rule";
-import { quote } from "@/lib/zitadel/rules/sso/shared";
+import { creatingOffers } from "@/lib/zitadel/rules/sso/shared";
 
 /**
- * A flow offers a provider whose claim_mapping fills no property of the schema the flow is pinned
- * to.
+ * A schema offers a provider whose claim_mapping fills none of the schema's properties.
  *
  * @remarks
  * Why it matters: The provider can create users, but no sign-in can fill the user, so every sign-up
@@ -23,12 +22,8 @@ export const EMPTY_CLAIM_MAPPING: Rule = defineRule({
   id: "sso/empty-claim-mapping",
   severity: "error",
   each: (config) => {
-    return config.flows.pinnedOffers.flatMap((offer) => {
-      const connection = offer.connection;
-      if (connection === undefined || !connection.createsUsers) {
-        return [];
-      }
-      return [{ ...offer, connection, listing: config.schemas.listOffering(offer.slug) }];
+    return creatingOffers(config).map((offer) => {
+      return { ...offer, listing: config.schemas.listOffering(offer.slug) };
     });
   },
   when: (fact) => {
@@ -47,21 +42,16 @@ export const EMPTY_CLAIM_MAPPING: Rule = defineRule({
     return !allUnknown && !fillsSomething;
   },
   file: (fact) => {
-    return fact.flow.path;
+    return fact.connection.path;
   },
-  steps: {
-    step: (fact) => {
-      return fact.step.name;
-    },
-    cause: (fact) => {
-      return fact.slug;
-    },
+  slug: (fact) => {
+    return fact.slug;
   },
-  says: (fact, where) => {
+  says: (fact) => {
     const what =
       fact.connection.mappings.length === 0
         ? "is empty"
         : `maps nothing ${fact.schema.path} defines`;
-    return `${where}: claim_mapping of ${quote(fact.slug)} (${fact.connection.path}) ${what}, so no sign-in can fill the user. Map at least one property of ${fact.schema.path} in ${fact.connection.path}.`;
+    return `claim_mapping ${what}, so no sign-in can fill the user. Map at least one property of ${fact.schema.path}.`;
   },
 });

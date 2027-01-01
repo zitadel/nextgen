@@ -9,6 +9,9 @@ const (
 	// SchemaAnnotationDisplay lists the leaf property paths rendering the
 	// user's display name (ADR 058 §2). Schema-root.
 	SchemaAnnotationDisplay = "x-display"
+	// SchemaAnnotationSignUp lists the leaf property paths a sign-up asks for,
+	// in the order its page shows them (ADR 104 §7). Schema-root.
+	SchemaAnnotationSignUp = "x-sign-up"
 	// SchemaAnnotationUnique carries a property's uniqueness scope.
 	SchemaAnnotationUnique = "x-unique"
 	// SchemaAnnotationAuthMethods configures the schema's auth methods.

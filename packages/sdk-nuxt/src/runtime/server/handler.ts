@@ -55,9 +55,9 @@ function finiteNumber(value: unknown): number | undefined {
 /**
  * Narrows a value to a non-empty string, turning a safe integer back into its digits.
  *
- * Nitro parses an environment override, so `NUXT_ZITADEL_SIGN_IN_OPTIONS_TEAM_ID=123456` arrives
- * as the number 123456. A string passes through as {@link nonEmptyString} reads it. A number too
- * large to hold exactly has already lost digits and counts as unset.
+ * Nitro parses an environment override, so `NUXT_ZITADEL_SIGN_IN_OPTIONS_ACCOUNT_NAME=123456`
+ * arrives as the number 123456. A string passes through as {@link nonEmptyString} reads it. A
+ * number too large to hold exactly has already lost digits and counts as unset.
  *
  * @param value - The value to check.
  * @returns The text, or `undefined` when the value holds none.
@@ -83,17 +83,13 @@ function signInOptionsOf(value: unknown): ZitadelMiddlewareOptions["signInOption
   const options =
     typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   const accountName = textOrNumber(options.accountName);
-  const flowPurpose = nonEmptyString(options.flowPurpose);
-  const teamId = textOrNumber(options.teamId);
-  if (accountName === undefined && flowPurpose === undefined && teamId === undefined) {
+  const purpose = nonEmptyString(options.purpose);
+  if (accountName === undefined && purpose === undefined) {
     return undefined;
   }
   return {
     ...(accountName === undefined ? {} : { accountName }),
-    ...(flowPurpose === undefined
-      ? {}
-      : { flowPurpose: flowPurpose as ZitadelLoginPageOptions["flowPurpose"] }),
-    ...(teamId === undefined ? {} : { teamId }),
+    ...(purpose === undefined ? {} : { purpose: purpose as ZitadelLoginPageOptions["purpose"] }),
   };
 }
 

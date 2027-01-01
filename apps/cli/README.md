@@ -46,7 +46,7 @@ commands use Zitadel's cloud.
 project's id, never its secret. `--public-prefix` (`NEXT_PUBLIC_`, `VITE_`, …)
 also writes the project's id and publishable key under the name your framework
 hands to browser code. It writes `zitadel.json`, editable copies of the default
-user schema, login flow and policies under `.zitadel/`, and `.mcp.json`, which
+user schema and policies under `.zitadel/`, and `.mcp.json`, which
 connects a coding agent to the project. Against a local server started with the
 default platform bootstrap, it attaches the new project to the local admin's
 team, so the project is owned from the start. If you opted out with
@@ -60,21 +60,19 @@ server, register a user, log out, log back in, and end on a signed-in page.
 That user is an end user of your app. The management console is a separate
 sign-in: run `zitadel console` for a one-time link as the local admin.
 
-The default project flow supports password registration/login, passkey
-registration/login, and optional passkey setup after password registration.
-Users who skip passkey setup can still sign in with password; users who add a
-passkey can sign in with either credential.
+A new project enables password and passkey, and the login offers both. Disable
+one with `zitadel sign-in passkey disable` (or `password`), then `zitadel deploy`.
+Which one the login shows first, and whether it offers to add a passkey after a
+password sign-in, are options on the login in your app's code: see
+[your framework's SDK](https://preview.zitadel.com/docs/sdks).
 
 Repo config is authoritative: edit `zitadel.json`, `.zitadel/schemas/*.json`,
-`.zitadel/flows/*.json`, or `.zitadel/branding/` (a `branding.json` descriptor
+`.zitadel/policies/*.json`, or `.zitadel/branding/` (a `branding.json` descriptor
 plus a `login.liquid` LiquidJS template), then run `zitadel deploy`
 (`--dry-run` previews it). Login templates are supported: scaffold them with
 the `branding eject` command (`--design centered|minimal`); every edit publishes
-a new immutable branding revision and the login serves the newest one. Flows
-work the same way: every edit publishes a new immutable flow revision, and the
-deployed release pins it. A page that pins `flow-name` gets that flow's pinned
-revision. A page without a pin gets the newest unscoped flow the release pins,
-whatever its name, so revising a flow can make it the default.
+a new immutable branding revision, and the login serves the one the deployed
+release pins.
 
 For agent scripts, pass `--non-interactive --json` and capture stdout and stderr
 separately. The CLI contract is one parseable JSON object on stdout; terminals
@@ -150,8 +148,6 @@ which ships in this package.
 * [`zitadel env list`](#zitadel-env-list)
 * [`zitadel event get ID`](#zitadel-event-get-id)
 * [`zitadel event list`](#zitadel-event-list)
-* [`zitadel flow-definition get FLOW`](#zitadel-flow-definition-get-flow)
-* [`zitadel flow-definition list`](#zitadel-flow-definition-list)
 * [`zitadel help`](#zitadel-help)
 * [`zitadel invitation cancel [INVITATION_ID]`](#zitadel-invitation-cancel-invitation_id)
 * [`zitadel invitation create`](#zitadel-invitation-create)
@@ -670,10 +666,10 @@ DESCRIPTION
   Check that people can still sign up and sign in under your local configuration.
 
   Reads .zitadel/, works out what its login has to let people do, and walks it as each of them: someone new, with a
-  password and through each identity provider, and returning users by what they hold. That is the login Zitadel serves,
-  or the sign-in calls your app's server makes when no login flow is stored, or your app's own pages in a browser when
-  .zitadel/checks.json names an "app". With --baseline it also signs people up under the configuration from before the
-  change, so you see whether they still get in. What .zitadel/checks.json promises is checked as well.
+  password and through each identity provider, and returning users by what they hold. It makes the sign-in calls your
+  app makes, or opens your app's own pages in a browser when .zitadel/checks.json names an "app". With --baseline it
+  also signs people up under the configuration from before the change, so you see whether they still get in. What
+  .zitadel/checks.json promises is checked as well.
 
   The checks run on a local server, in a project they create for themselves. Without --server they start a server for
   the run and stop it again. Nothing is deployed to your own project, and none of your files is changed.
@@ -813,7 +809,7 @@ FLAGS
                               one.
       --scopes=<value>        With oidc: scopes the connection requests, separated by spaces or commas. Must include
                               openid. Default: openid profile email.
-      --slug=<value>          With oidc: name of the connection. Schemas and flows refer to it by this.
+      --slug=<value>          With oidc: name of the connection. Schemas refer to it by this.
       --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
@@ -1674,9 +1670,9 @@ FLAGS
   --filter=<value>...
       Filter as field=operation:value (operation defaults to equals). Fields: category (equals; values
       request|auth|session|admin|entity|signal|policy|authz; repeats widen), event_type (equals; repeats widen), actor_id
-      (equals), user_id (equals), session_id (equals), flow_id (equals), correlation_id (equals), request_id (equals),
-      entity_type (equals), entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class
-      (equals; values 1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).
+      (equals), user_id (equals), session_id (equals), correlation_id (equals), request_id (equals), entity_type (equals),
+      entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class (equals; values
+      1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).
 
   --input=<value>
       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names; positional arguments go
@@ -1713,100 +1709,6 @@ EXAMPLES
   $ zitadel event list --all --json
 
   $ zitadel event list --filter category=equals:<value> --sort occurred_at:desc
-```
-
-## `zitadel flow-definition get FLOW`
-
-Get one flow definition by flow name (newest revision) or revision id.
-
-```
-USAGE
-  $ zitadel flow-definition get FLOW [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [-e <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
-
-ARGUMENTS
-  FLOW  flow name (newest revision) or revision id
-
-FLAGS
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                              id,attributes.email). Defaults to the command's own columns.
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Get one flow definition by flow name (newest revision) or revision id.
-
-EXAMPLES
-  $ zitadel flow-definition get <flow>
-
-  $ zitadel flow-definition get <flow> --json
-```
-
-## `zitadel flow-definition list`
-
-List flow definitions.
-
-```
-USAGE
-  $ zitadel flow-definition list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
-    [--fields <value>] [--filter <value>...] [--plain]
-
-FLAGS
-  -a, --all                   Fetch every page instead of one.
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                              id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: name (equals),
-                              purpose (equals), revisions (equals; values all|latest).
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>         Page size (server default 20, max 100).
-      --page-token=<value>    Continue from a previous page's next_page_token.
-      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  List flow definitions.
-
-EXAMPLES
-  $ zitadel flow-definition list --json
-
-  $ zitadel flow-definition list --all --json
-
-  $ zitadel flow-definition list --filter name=equals:<value>
 ```
 
 ## `zitadel help`
@@ -3485,9 +3387,8 @@ Create a project and link this folder to it.
 ```
 USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
-    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--link-target <value>] [--preset
-    password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
+    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--link-target <value>] [--use-case
+    minimal|consumer|business] [--public-prefix NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
@@ -3510,8 +3411,6 @@ FLAGS
       --name=<value>            The project's name. Defaults to the folder's name.
       --origin=<value>...       (required) The URL the app is served from, admitted as a primary origin; repeat it for
                                 several. The first is the issuer the env files name.
-      --preset=<option>         [default: password-first] Which sign-in method the default login flow starts with.
-                                <options: password-first|passkey-first|password-passkey>
       --public-prefix=<option>  Also write the project's id and publishable key, which a browser may hold, into
                                 .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
                                 NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.
@@ -3538,7 +3437,7 @@ DESCRIPTION
 EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
-  $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
+  $ zitadel project create --name shop --origin http://localhost:5173 --use-case business --server local
 
   Create the project without your credential, even when you are signed in:
 

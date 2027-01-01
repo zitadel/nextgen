@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ConfigFacts } from "../../src/configuration";
-import {
-  comparedWithBefore,
-  deriveProfiles,
-  holders,
-  signUpAsks,
-  waysIn,
-} from "../../src/profiles";
+import { comparedWithBefore, deriveProfiles, holders, waysIn } from "../../src/profiles";
 
 describe("deriveProfiles", () => {
   const keys = (methods: { password: boolean; passkey: boolean; passkeyAlone: boolean }) =>
@@ -17,7 +11,7 @@ describe("deriveProfiles", () => {
     expect(keys({ password: true, passkey: false, passkeyAlone: false })).toEqual(["password"]);
   });
 
-  it("adds people with both where a step lets them create a passkey", () => {
+  it("adds people with both where it allows passkeys as well", () => {
     expect(keys({ password: true, passkey: true, passkeyAlone: false })).toEqual([
       "password",
       "password+passkey",
@@ -73,95 +67,6 @@ describe("holders", () => {
       "partner passkey",
       "partner password",
     ]);
-  });
-});
-
-describe("signUpAsks", () => {
-  const submit = { name: "submit", kind: "submit" };
-  const createPasskey = { name: "passkey_register", kind: "passkey_register" };
-  const password = "x-auth-methods#password";
-
-  it("finds a password where sign-up has people choose one before it offers a passkey", () => {
-    expect(
-      signUpAsks({
-        purposes: { login: "identifier", register: "register" },
-        steps: [
-          {
-            name: "register",
-            fields: ["email"],
-            actions: [submit, { name: "sign_in", kind: "navigate" }],
-            transitions: { submit: { target: "register-password" }, sign_in: { purpose: "login" } },
-          },
-          {
-            name: "register-password",
-            fields: [password],
-            actions: [submit],
-            transitions: { submit: { target: "register-passkey" } },
-          },
-          { name: "register-passkey", fields: [], actions: [createPasskey] },
-        ],
-      }),
-    ).toEqual({ password: true, alone: false });
-  });
-
-  it("finds both where a sign-up step creates a passkey beside the way to a password", () => {
-    expect(
-      signUpAsks({
-        purposes: { register: "register" },
-        steps: [
-          {
-            name: "register",
-            fields: ["email"],
-            actions: [createPasskey, submit],
-            transitions: {
-              passkey_register: { target: "done" },
-              submit: { target: "register-password" },
-            },
-          },
-          { name: "register-password", fields: [password], actions: [submit] },
-        ],
-      }),
-    ).toEqual({ password: true, alone: true });
-  });
-
-  it("follows the steps a person takes, not a provider sign-in or a link out of sign-up", () => {
-    const passkeyStep = { name: "passkey", fields: [], actions: [createPasskey] };
-    expect(
-      signUpAsks({
-        purposes: { register: "register" },
-        steps: [
-          {
-            name: "register",
-            fields: ["email"],
-            actions: [submit, { name: "sign_in", kind: "navigate" }],
-            transitions: {
-              submit: { target: "register-password" },
-              // Reached by signing in with a provider, which is no action of the step.
-              sso_authenticated: { target: "passkey" },
-              sign_in: { purpose: "login", target: "passkey" },
-            },
-          },
-          { name: "register-password", fields: [password], actions: [submit] },
-          passkeyStep,
-        ],
-      }),
-    ).toEqual({ password: true, alone: false });
-  });
-
-  it("finds nothing in a flow without sign-up, and does not loop", () => {
-    expect(signUpAsks({ purposes: { login: "identifier" }, steps: [] })).toEqual({
-      password: false,
-      alone: false,
-    });
-    expect(
-      signUpAsks({
-        purposes: { register: "a" },
-        steps: [
-          { name: "a", actions: [submit], transitions: { submit: { target: "b" } } },
-          { name: "b", actions: [submit], transitions: { submit: { target: "a" } } },
-        ],
-      }),
-    ).toEqual({ password: false, alone: false });
   });
 });
 
@@ -244,7 +149,7 @@ describe("comparedWithBefore", () => {
   it("leaves it unverified when a walk broke on a server error, before or after the change", () => {
     const serverError = {
       status: "failed",
-      reason: "flow call failed: 503 Service Unavailable",
+      reason: "call failed: 503 Service Unavailable",
       outcome: { signedIn: false, stopped: "broken" },
     } as const;
     const brokeBefore = { ok: false, failure: "503", signedIn: false, stopped: "broken" } as const;

@@ -1,28 +1,31 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseAction, lacking, leavesPassword } from "../../src/choose";
-import type { FlowAction, FlowStep } from "../../src/flow/driver";
+import { chooseAction, lacking, leavesPassword, type Screen } from "../../src/choose";
 import { Person, type Holds } from "../../src/login";
 import { asksForHeldPassword, type AskedField } from "../../src/values";
 
+type Action = Screen["actions"][number];
+
 const email: AskedField = { name: "email", type: "email", autocomplete: "username" };
 const currentPassword: AskedField = {
-  name: "x-auth-methods#password",
+  name: "password",
   type: "password",
   autocomplete: "current-password",
 };
 const newPassword: AskedField = { ...currentPassword, autocomplete: "new-password" };
 
-const submit: FlowAction = { name: "submit", kind: "submit", primary: true };
-const passkey: FlowAction = { name: "passkey", kind: "passkey" };
-const createPasskey: FlowAction = { name: "passkey_register", kind: "passkey_register" };
-const skip: FlowAction = { name: "skip", kind: "navigate" };
-const register: FlowAction = { name: "register", kind: "navigate" };
-const emailFallback: FlowAction = { name: "email_fallback", kind: "navigate" };
+const submit: Action = { name: "submit", kind: "submit", primary: true };
+const passkey: Action = { name: "passkey", kind: "passkey" };
+const createPasskey: Action = { name: "passkey_register", kind: "passkey_register" };
+const skip: Action = { name: "skip", kind: "navigate" };
+const register: Action = { name: "register", kind: "navigate" };
+const emailFallback: Action = { name: "email_fallback", kind: "navigate" };
 
-function step(name: string, fields: AskedField[], actions: FlowAction[]): FlowStep {
-  return { name, purpose: "login", fields, actions, gates: {} };
-}
+const step = (name: string, fields: AskedField[], actions: Action[]): Screen => ({
+  name,
+  fields,
+  actions,
+});
 
 const nothing: Holds = { password: false, passkey: false };
 const passwordOnly: Holds = { password: true, passkey: false };
@@ -40,7 +43,7 @@ describe("asksForHeldPassword", () => {
   });
 
   it("goes by the purpose when the server sends no autofill token", () => {
-    const bare: AskedField = { name: "x-auth-methods#password", type: "password" };
+    const bare: AskedField = { name: "password", type: "password" };
     expect(asksForHeldPassword(bare, "login")).toBe(true);
     expect(asksForHeldPassword(bare, "register")).toBe(false);
   });
@@ -92,7 +95,7 @@ describe("chooseAction", () => {
     );
   });
 
-  it("takes a link that stays in the flow when nothing else is open, and never one that leaves it", () => {
+  it("takes a link that stays in the login when nothing else is open, and never one that leaves it", () => {
     const passkeyFirst = step("passkey-first", [], [passkey, emailFallback, register]);
     expect(chooseAction(passkeyFirst, both, signIn)).toEqual({ action: "passkey" });
     expect(chooseAction(passkeyFirst, passwordOnly, signIn)).toEqual({
@@ -108,7 +111,7 @@ describe("chooseAction", () => {
   });
 
   it("has somebody new take the way they mean to sign up", () => {
-    const usePassword: FlowAction = { name: "use_password", kind: "navigate" };
+    const usePassword: Action = { name: "use_password", kind: "navigate" };
     const either = step("register", [email, newPassword], [submit, createPasskey]);
     const passkeyFirst = step("register", [], [createPasskey, usePassword]);
     const byPassword = { ...signUp, by: "password" } as const;

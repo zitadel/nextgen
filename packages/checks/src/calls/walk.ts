@@ -121,20 +121,21 @@ export async function walkCalls(
       }
       screen = shown(name, answer, facts);
 
-      if (sso && !backFromProvider) {
-        const offered = answer.actions.some(({ connection }) => connection?.slug === sso.slug);
-        if (!offered) {
-          trail.push(`${name} ✗`);
-          const why = calls.knowsProviders
-            ? undefined
-            : "the sign-in calls of this server do not know identity providers yet";
-          return fail(`${name} does not offer ${sso.slug}${why ? `: ${why}` : ""}`, "stuck", {
-            stuck: stuckAt("provider", why),
-            ...(why ? { inconclusive: true } : {}),
-          });
+      const offersProvider = answer.actions.some(
+        ({ connection }) => sso && connection?.slug === sso.slug,
+      );
+      if (sso && !backFromProvider && !offersProvider) {
+        trail.push(`${name} ✗`);
+        return fail(`${name} does not offer ${sso.slug}`, "stuck", { stuck: stuckAt("provider") });
+      }
+      if (sso && offersProvider) {
+        // Offered again once they are back, it is to show that it is still
+        // them: nobody adds a passkey on an older sign-in at their provider.
+        trail.push(`${name} → sign in with ${sso.slug}${backFromProvider ? " again" : ""}`);
+        if (!backFromProvider) {
+          idp.enqueue(sso.slug, sso.claims);
         }
-        trail.push(`${name} → sign in with ${sso.slug}`);
-        answer = await throughProvider(calls, answer.attempt_id, sso, idp);
+        answer = await throughProvider(calls, answer.attempt_id, sso.slug);
         backFromProvider = true;
         name = `after ${sso.slug}`;
         continue;
@@ -233,7 +234,7 @@ export async function walkCalls(
     // The server took the call and said no, which is its answer to this person.
     trail.push(`${name} ✗`);
     if (error.code === "sign_up.closed" && intent.purpose === "register") {
-      return fail(`sign-up is closed: ${error.message}`, "refused", { closed: "register" });
+      return fail(`sign-up is closed: ${error.message}`, "refused", { closed: true });
     }
     const stuck = stuckAt("refused", error.message);
     const why = stuck.lacks.length > 0 ? ` (${describeLack(screen, stuck.lacks)})` : "";
@@ -248,17 +249,10 @@ export async function walkCalls(
 /** A page that shows what an answer lists: its inputs, and a button for each action. */
 function shown(name: string, answer: SignInAnswer, facts: UserFacts): Screen {
   const screen: Screen = { name, fields: [...(answer.fields ?? [])], actions: [] };
-  if (name === SIGN_UP && !answer.fields) {
-    // A server that does not say what to ask for leaves it to the app, which
-    // asks for what an account needs.
-    screen.fields = [
-      ...new Set([...(facts.identifier ? [facts.identifier] : []), ...facts.required]),
-    ].map((property) => fieldFor(property, facts.properties.get(property)));
-  }
   for (const action of answer.actions) {
     if (action.type === "password") {
       const { min, max } = action.password_length ?? facts.passwordLength;
-      screen.fields.push(...loginNameField(name, action, facts), {
+      screen.fields.push(...loginNameField(action, facts), {
         name: "password",
         type: "password",
         autocomplete: name === SIGN_UP ? "new-password" : "current-password",
@@ -276,17 +270,16 @@ function shown(name: string, answer: SignInAnswer, facts: UserFacts): Screen {
 }
 
 /**
- * The login name a password belongs to. A server that names no field for it
- * asks for it on the page a sign-in starts on, and knows the person later.
+ * The login name a password belongs to, where the server asks for it: as long
+ * as it does not know who is there. It asks for whichever a person has, and
+ * they type the one their own schema names.
  */
-function loginNameField(name: string, action: SignInAction, facts: UserFacts): AskedField[] {
-  if (name === SIGN_UP || (name !== SIGN_IN && !action.identifier)) {
+function loginNameField({ identifier }: SignInAction, facts: UserFacts): AskedField[] {
+  if (!identifier) {
     return [];
   }
-  const property = facts.identifier ?? action.identifier?.name ?? "identifier";
-  return [
-    { ...fieldFor(property, facts.properties.get(property)), ...action.identifier, name: property },
-  ];
+  const property = facts.identifier ?? identifier.name;
+  return [{ ...fieldFor(property, facts.properties.get(property)), ...identifier, name: property }];
 }
 
 const secret = (typed: Map<AskedField, unknown>): string | undefined =>
@@ -307,17 +300,15 @@ const entered = (typed: Map<AskedField, unknown>): Record<string, unknown> =>
 async function throughProvider(
   calls: SignInCalls,
   attempt: string,
-  sso: NonNullable<JourneyIntent["sso"]>,
-  idp: IdpDouble,
+  connection: string,
 ): Promise<SignInAnswer> {
-  idp.enqueue(sso.slug, sso.claims);
   const leaving = await calls.verify(attempt, {
-    redirect: { connection: sso.slug, return_to: `${calls.target.origin}/login` },
+    redirect: { connection, return_to: `${calls.target.origin}/login` },
   });
   const { url, set_cookie: cookie } = leaving.actions.find((action) => action.url) ?? {};
   if (!url || !cookie) {
-    throw new Error(`choosing ${sso.slug} answered no address to go to`);
+    throw new Error(`choosing ${connection} answered no address to go to`);
   }
-  await visitProvider(calls.target, sso.slug, url, cookie.split(";", 1)[0] ?? "");
+  await visitProvider(calls.target, connection, url, cookie.split(";", 1)[0] ?? "");
   return calls.verify(attempt);
 }

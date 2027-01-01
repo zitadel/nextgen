@@ -3,7 +3,6 @@ import { isVariableReference } from "@zitadel/config/idp";
 
 import {
   BrandingService,
-  FlowService,
   onThePlatform as platformClient,
   type OperationName,
   PolicyService,
@@ -16,7 +15,6 @@ import {
   type ListMyProjectsParams,
   ListEventsCategoryItem,
   ListEventsStatusClassItem,
-  ListFlowDefinitionsRevisions,
   ListSchemasRevisions,
   QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
@@ -32,7 +30,6 @@ import {
   CreateTeamBody,
   CreateUserBody,
   GetBrandingResponse,
-  GetFlowDefinitionResponse,
   GetRoleAssignmentResponse,
   GetApplicationResponse,
   GetConnectionResponse,
@@ -49,7 +46,6 @@ import {
   GetUserResponse,
   ListBrandingResponse,
   ListEventsResponse,
-  ListFlowDefinitionsResponse,
   ListPoliciesResponse,
   ListReleasesResponse,
   ListSchemasResponse,
@@ -441,7 +437,7 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
 
 /**
  * The runtime resources the CLI manages imperatively — one entry per topic.
- * Config resources (schemas, flows, branding, releases) are deliberately
+ * Config resources (schemas, branding, releases) are deliberately
  * absent: they are published from `.zitadel/**` through `deploy`
  * (ADR 007, ADR 035), and an imperative write path would fork that source of
  * truth. Adding a backend resource is adding an entry here.
@@ -489,15 +485,14 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
  * `.zitadel/applications/<slug>.json`, that `deploy` ships (ADR 082 §3), so
  * this entry declares no create.
  *
- * A schema, a flow definition and a policy are addressed by a name as well as
- * by an id (object type, flow name, policy name), so their argument is named for
- * the thing rather than for one of its spellings: the policy name is what a
- * policy's file is named after and what a developer knows it by. Editing a
- * schema mints a new revision rather than changing the old one, and publishing
- * a flow under an existing name mints a new row, so their unfiltered lists are
- * histories of the same objects. Someone typing `schema list` means "what
- * schemas do I have", which is one row each, so `revisions` defaults to the
- * latest (the console made the same choice).
+ * A schema and a policy are addressed by a name as well as by an id (object
+ * type, policy name), so their argument is named for the thing rather than for
+ * one of its spellings: the policy name is what a policy's file is named after
+ * and what a developer knows it by. Editing a schema mints a new revision
+ * rather than changing the old one, so its unfiltered list is a history of the
+ * same objects. Someone typing `schema list` means "what schemas do I have",
+ * which is one row each, so `revisions` defaults to the latest (the console
+ * made the same choice).
  *
  * Operation policies (ADR 066) are carried from `.zitadel/policies/` by
  * `deploy`, so only read here (`policy test` is a hand-written command). A
@@ -801,10 +796,6 @@ const PROJECT_RESOURCES = {
           operations: ["equals"],
         },
         {
-          field: "flow_id",
-          operations: ["equals"],
-        },
-        {
           field: "correlation_id",
           operations: ["equals"],
         },
@@ -976,7 +967,7 @@ const PROJECT_RESOURCES = {
 
   application: resource({
     group: CommandGroups.signIn,
-    groupOrder: 7,
+    groupOrder: 6,
     singular: "application",
     idField: "id",
     columns: ["id", "slug", "definition.name", "declared", "created_at"],
@@ -1095,55 +1086,6 @@ const PROJECT_RESOURCES = {
     }),
   }),
 
-  "flow-definition": resource({
-    group: CommandGroups.signIn,
-    groupOrder: 5,
-    singular: "flow definition",
-    plural: "flow definitions",
-    idField: "id",
-    idArg: "flow",
-    idDescription: "flow name (newest revision) or revision id",
-    columns: ["id", "flow_definition.name", "created_at"],
-    heading: "flow_definition.name",
-    detail: ["id", "flow_definition.name", "created_at", "updated_at"],
-    list: list({
-      item: ListFlowDefinitionsResponse.shape.flow_definitions.element,
-      filters: [
-        {
-          field: "name",
-          operations: ["equals"],
-        },
-        {
-          field: "purpose",
-          operations: ["equals"],
-        },
-        {
-          field: "revisions",
-          operations: ["equals"],
-          values: Object.values(ListFlowDefinitionsRevisions),
-          default: ListFlowDefinitionsRevisions.latest,
-        },
-      ],
-      call: ({ client, projectId }: Platform, params: Query<"listFlowDefinitions">) => {
-        const flowService = new FlowService(client, projectId);
-        return flowService.page(params);
-      },
-      items: (page) => {
-        return page.items;
-      },
-      next: (page) => {
-        return page.next;
-      },
-    }),
-    get: get({
-      response: GetFlowDefinitionResponse,
-      call: ({ client, projectId }, reference) => {
-        const flowService = new FlowService(client, projectId);
-        return flowService.get(reference);
-      },
-    }),
-  }),
-
   branding: resource({
     group: CommandGroups.signIn,
     groupOrder: 4,
@@ -1177,7 +1119,7 @@ const PROJECT_RESOURCES = {
 
   policy: resource({
     group: CommandGroups.signIn,
-    groupOrder: 6,
+    groupOrder: 5,
     singular: "policy",
     idField: "id",
     idArg: "policy",

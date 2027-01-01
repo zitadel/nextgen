@@ -91,7 +91,7 @@ describe("Store.read", () => {
     });
 
     it.for([
-      ["a file of another kind", { [`${CONFIG_DIRECTORIES.flows}/login.json`]: "{}" }],
+      ["a file of another kind", { [`${CONFIG_DIRECTORIES.schemas}/user.json`]: "{}" }],
       [
         "a file in a directory beneath the kind's",
         { [`${CONFIG_DIRECTORIES.connections}/nested/a.json`]: "{}" },

@@ -9,24 +9,22 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/service"
 )
 
 // An application's server says in the call whom it signs in, and the request's
 // event keeps that.
-func TestBeginAppSignIn_NamesTheVisitor(t *testing.T) {
+func TestSignInCaller_NamesTheVisitor(t *testing.T) {
 	t.Parallel()
 
-	ctx := audit.WithActorSlot(WithScopeContext(t.Context(), ScopeContext{
-		ProjectID: "proj_1",
-		Scope:     []string{"auth_attempt.write"},
-	}))
-	h := Handler{signInService: struct{ service.SignInService }{}}
+	ctx := audit.WithActorSlot(WithScopeContext(t.Context(), ScopeContext{ProjectID: "proj_1"}))
 
-	_, _, err := h.beginAppSignIn(ctx, "proj_1", "https://app.example.com", api.NewOptSignInClient(api.SignInClient{
-		IP:        api.NewOptString("203.0.113.9"),
-		UserAgent: api.NewOptString("Mozilla/5.0 (visitor)"),
-	}))
+	_, err := signInCaller(ctx, "proj_1", "", signInFromServer{
+		origin: api.NewOptAppOrigin("https://app.example.com"),
+		client: api.NewOptSignInClient(api.SignInClient{
+			IP:        api.NewOptString("203.0.113.9"),
+			UserAgent: api.NewOptString("Mozilla/5.0 (visitor)"),
+		}),
+	})
 
 	require.NoError(t, err)
 	slot, ok := audit.ActorSlotFromContext(ctx)

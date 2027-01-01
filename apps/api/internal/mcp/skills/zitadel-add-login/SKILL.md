@@ -11,8 +11,8 @@ description: >-
 
 # Add sign-up and sign-in to an app
 
-The sign-in runs inside the app: the SDK's `<zitadel-login>` renders each step
-of the project's login flow and talks to Zitadel through the app's own origin.
+The sign-in runs inside the app: the SDK's `<zitadel-login>` asks for what the
+project's settings require and talks to Zitadel through the app's own origin.
 There is no redirect to another site and no OAuth client to register.
 
 You do this with two tools: the `zitadel` CLI in the user's shell, which
@@ -70,12 +70,12 @@ project.
 
 Ask, in one message:
 
-- **How they sign in.** Email and password, with passkeys offered
-  (`--preset password-first`, the default); a passkey first, with email and
-  password as the alternative (`--preset passkey-first`); or email and
-  password, then a passkey to enroll (`--preset password-passkey`). None of
-  them is password-only: say so, and turn passkeys off afterwards if the user
-  wants none.
+- **How they sign in.** A new project lets people use a password or a passkey,
+  and they register one of the two at sign-up. The login opens with the
+  password and keeps the passkey as the alternative; it can open with the
+  passkey instead, and it can ask people who have only a password to add a
+  passkey. Step 4 sets both on the login component. If the user wants only one
+  of the two ways, step 5 turns the other one off.
 - **What sign-up asks for.** The email only (`--use-case minimal`), first and
   last name too (`--use-case consumer`), or a company as well
   (`--use-case business`). "Keep it minimal" with names is `consumer`, not
@@ -85,7 +85,7 @@ Ask, in one message:
 
 ```bash
 npx @zitadel/cli@latest project create --origin http://localhost:3000 \
-  --preset password-first --use-case minimal --public-prefix NEXT_PUBLIC_ --json
+  --use-case minimal --public-prefix NEXT_PUBLIC_ --json
 ```
 
 Use the app's real origin; repeat `--origin` for another one.
@@ -106,7 +106,10 @@ Read the framework's SDK skill, `zitadel-sdk-<framework>`, which this server
 serves as `skill://zitadel-sdk-<framework>/SKILL.md` (such as
 `skill://zitadel-sdk-next/SKILL.md`), and follow it: install the SDK, add its
 proxy or middleware, the sign-in and sign-up pages, a protected page and
-sign-out.
+sign-out. On the login component, `first="passkey"` opens the login with the
+passkey, and `offerPasskey` (`offer-passkey` on the `<zitadel-login>` element)
+asks people who signed in with a password and have no passkey to add one. Set
+them only as the user answered in step 2.
 
 `.env.local` already holds what the app needs: `ZITADEL_URL`,
 `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET`, `ZITADEL_PUBLISHABLE_KEY`,
@@ -117,6 +120,10 @@ file to copy values, and never give the secret a public prefix. Where a skill
 needs a value in source, as Angular's does, use `data.project_id`.
 
 ## 5. Deploy the login configuration
+
+For a login with passwords only, turn passkeys off in the user schema first,
+with `npx @zitadel/cli@latest sign-in passkey disable --json`. For one with
+passkeys only, use `sign-in password disable`.
 
 Commit `zitadel.json` and `.zitadel/` first (never the env files or
 `.zitadel/secret`, which `.gitignore` keeps out): a release records the commit

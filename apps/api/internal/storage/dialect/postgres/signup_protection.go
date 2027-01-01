@@ -8,6 +8,8 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
+// The attempt of a sign-up is in the column flow_id, which held a login flow
+// before.
 const (
 	getSignupChallengeStmt            = `SELECT project_id, flow_id, id, expires_at, payload, public FROM zitadel_nextgen.signup_challenges WHERE project_id = $1 AND flow_id = $2`
 	createSignupChallengeStmt         = `INSERT INTO zitadel_nextgen.signup_challenges (project_id, flow_id, id, expires_at, payload, public) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (project_id, flow_id) DO UPDATE SET id = excluded.id, expires_at = excluded.expires_at, payload = excluded.payload, public = excluded.public`
@@ -24,9 +26,9 @@ type signupProtectionStatements struct{ statement }
 func newSignupProtectionStatements(client queryExecutor) signupProtectionStatements {
 	return signupProtectionStatements{client: client}
 }
-func (s signupProtectionStatements) GetSignupChallenge(ctx context.Context, projectID, flowID string) (*domain.SignupChallengeRecord, error) {
+func (s signupProtectionStatements) GetSignupChallenge(ctx context.Context, projectID, attemptID string) (*domain.SignupChallengeRecord, error) {
 	var record domain.SignupChallengeRecord
-	err := wrapError(s.client.QueryRow(ctx, getSignupChallengeStmt, projectID, flowID).Scan(&record.ProjectID, &record.FlowID, &record.ID, &record.ExpiresAt, &record.Payload, &record.Public))
+	err := wrapError(s.client.QueryRow(ctx, getSignupChallengeStmt, projectID, attemptID).Scan(&record.ProjectID, &record.AttemptID, &record.ID, &record.ExpiresAt, &record.Payload, &record.Public))
 	if errors.Is(err, new(database.NoRowFoundError)) {
 		return nil, nil
 	}
@@ -35,9 +37,9 @@ func (s signupProtectionStatements) GetSignupChallenge(ctx context.Context, proj
 	}
 	return &record, nil
 }
-func (s signupProtectionStatements) LockSignupLimits(ctx context.Context, projectID, flowID string) (*domain.SignupLimits, error) {
+func (s signupProtectionStatements) LockSignupLimits(ctx context.Context, projectID, attemptID string) (*domain.SignupLimits, error) {
 	var record domain.SignupLimits
-	err := wrapError(s.client.QueryRow(ctx, getSignupLimitsStmt, projectID, flowID).Scan(&record.ProjectID, &record.FlowID, &record.WindowStart, &record.Issued, &record.Verified))
+	err := wrapError(s.client.QueryRow(ctx, getSignupLimitsStmt, projectID, attemptID).Scan(&record.ProjectID, &record.AttemptID, &record.WindowStart, &record.Issued, &record.Verified))
 	if errors.Is(err, new(database.NoRowFoundError)) {
 		return nil, nil
 	}
@@ -47,11 +49,11 @@ func (s signupProtectionStatements) LockSignupLimits(ctx context.Context, projec
 	return &record, nil
 }
 func (s signupProtectionStatements) CreateSignupChallenge(ctx context.Context, r *domain.SignupChallengeRecord) error {
-	_, err := s.client.Exec(ctx, createSignupChallengeStmt, r.ProjectID, r.FlowID, r.ID, r.ExpiresAt, r.Payload, r.Public)
+	_, err := s.client.Exec(ctx, createSignupChallengeStmt, r.ProjectID, r.AttemptID, r.ID, r.ExpiresAt, r.Payload, r.Public)
 	return wrapError(err)
 }
-func (s signupProtectionStatements) ConsumeSignupChallenge(ctx context.Context, projectID, flowID, id string, now int64) (bool, error) {
-	n, err := s.client.Exec(ctx, consumeSignupChallengeStmt, projectID, flowID, id, now)
+func (s signupProtectionStatements) ConsumeSignupChallenge(ctx context.Context, projectID, attemptID, id string, now int64) (bool, error) {
+	n, err := s.client.Exec(ctx, consumeSignupChallengeStmt, projectID, attemptID, id, now)
 	return n.RowsAffected() == 1, wrapError(err)
 }
 
@@ -69,10 +71,10 @@ func (s signupProtectionStatements) DeleteExpiredSignupProtection(ctx context.Co
 	})
 }
 func (s signupProtectionStatements) InsertSignupLimits(ctx context.Context, r *domain.SignupLimits) error {
-	_, err := s.client.Exec(ctx, insertSignupLimitsStmt, r.ProjectID, r.FlowID, r.WindowStart, r.Issued, r.Verified)
+	_, err := s.client.Exec(ctx, insertSignupLimitsStmt, r.ProjectID, r.AttemptID, r.WindowStart, r.Issued, r.Verified)
 	return wrapError(err)
 }
 func (s signupProtectionStatements) UpdateSignupLimits(ctx context.Context, r *domain.SignupLimits) error {
-	_, err := s.client.Exec(ctx, updateSignupLimitsStmt, r.WindowStart, r.Issued, r.Verified, r.ProjectID, r.FlowID)
+	_, err := s.client.Exec(ctx, updateSignupLimitsStmt, r.WindowStart, r.Issued, r.Verified, r.ProjectID, r.AttemptID)
 	return wrapError(err)
 }

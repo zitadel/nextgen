@@ -85,7 +85,8 @@ class Visit {
   private readonly asked = new Map<string, string>();
   private readonly enrolled: Credential[] = [];
   private skippedAt: string | undefined;
-  private throughProvider = false;
+  /** How often they went to their provider. */
+  private trips = 0;
   /** How much the app had printed when they came, and then when they last pressed something. */
   private printed = 0;
   /** The sessions there were before they came. */
@@ -108,7 +109,7 @@ class Visit {
         `sign-up is closed: "app" in ${CHECKS_FILE} names no "sign_up" page`,
         "refused",
       ),
-      closed: this.intent.purpose,
+      closed: true,
     };
   }
 
@@ -151,6 +152,7 @@ class Visit {
           }
         }
         const askedAgain = this.app.idp.askedAgain;
+        const { trips } = this;
         const before = await this.goOn(tab, view);
         if ("why" in before) {
           // Some pages draw what matters a moment after everything else.
@@ -163,7 +165,7 @@ class Visit {
           return await this.end(tab, this.read(view), before);
         }
         view = await tab.rest(before);
-        if (this.app.idp.askedAgain > askedAgain) {
+        if (this.app.idp.askedAgain > askedAgain || (trips === 1 && this.trips === 2)) {
           // Their provider had to vouch for them once more, and sent them back
           // to a page they have been on.
           this.been.clear();
@@ -196,13 +198,16 @@ class Visit {
     }
     tab.forget();
 
-    const sso = this.throughProvider ? undefined : intent.sso;
-    const connection = this.facts.connections.find(({ slug }) => slug === sso?.slug);
+    const connection = this.facts.connections.find(({ slug }) => slug === intent.sso?.slug);
     const provider =
       connection && view.buttons.find((candidate) => isProvider(candidate, connection));
-    if (sso && provider) {
-      this.app.idp.enqueue(sso.slug, sso.claims);
-      this.throughProvider = true;
+    const sso = this.trips === 0 ? intent.sso : undefined;
+    // A page may send them there once more, to show that it is still them:
+    // nobody adds a passkey on an older sign-in at their provider.
+    const again = this.trips === 1 && screen.fields.length === 0 && !offersPasskey(screen);
+    if (intent.sso && provider && (sso || again)) {
+      this.app.idp.enqueue(intent.sso.slug, intent.sso.claims);
+      this.trips += 1;
       await this.press(tab, screen, provider.text, provider.at);
       return view;
     }
@@ -511,7 +516,7 @@ class Visit {
     const { trail, asked, enrolled, skippedAt, intent } = this;
     // Whoever came for their provider and got in another way did not get
     // what the check is about.
-    if (intent.sso && !this.throughProvider) {
+    if (intent.sso && this.trips === 0) {
       return {
         ...this.stopped(
           `got in without ${intent.sso.slug}: no page on the way offered it`,
@@ -585,8 +590,10 @@ function refusalOf(
       dialogs,
       fresh(after.alerts, before.alerts),
       fresh(after.lines, before.lines),
+      // A browser that stops a press leaves the fields as they were. One that
+      // draws them again, empty, finds fault with that and tells nobody.
       after.fields
-        .filter(({ invalid }) => invalid)
+        .filter(({ invalid, value }, at) => invalid && value === before.fields[at]?.value)
         .map((field) => `${field.label || field.name}: ${field.invalid}`),
       after.alerts,
     ].find((lines) => lines.length > 0) ?? [];

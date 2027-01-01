@@ -55,16 +55,12 @@ npx @zitadel/cli@latest project create --server local --origin http://localhost:
 
 - `--origin` is the URL your app's dev server serves, exactly: `localhost`, not `127.0.0.1`, and the port it runs on. The project admits it as a primary origin, a URL your project serves; the origin allowlist and passkeys are bound to it. A passkey registered under one hostname can never be used under another. Keep the dev server on that port, as your SDK's page shows.
 - `--public-prefix` also writes the project ID and the publishable key, which a browser may hold, under the prefix your framework hands to browser code: `NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `VITE_` for a Vite app (React, Vue, Solid, Svelte, Qwik, SvelteKit, SolidStart, TanStack Start) and `PUBLIC_` for Qwik Router, Astro and Remix. Angular needs none. Your SDK's page names it.
-- `--preset` picks which sign-in method users see first:
-  - `password-first` (the default) shows email and password first; passkeys are enabled but not shown at sign-in.
-  - `passkey-first` shows a passkey first, with email and password as the alternative.
-  - `password-passkey` shows email and password first, then offers to use, create or skip a passkey, so users can enroll one before you require MFA.
 
-All three presets enable password and passkey in the schema, but each user still registers a password or a passkey themselves.
+The default schema lets people sign in with a password or a passkey. Each user registers one of them at sign-up.
 
 Run `project create` in the directory `start` ran in, or one inside it. It looks there for the local admin and attaches the project to the admin's team. A team groups users and can own projects, and attaching the project is what claiming one means ([Claim](/docs/concepts/project-team-user#claim)). Without the admin, the project has no team and the console does not list it: run `npx @zitadel/cli@latest claim` in the app's directory.
 
-`project create` writes `zitadel.json`, the default schema, login flow and policies under `.zitadel/`, the project secret in `.zitadel/secret`, and `.env.local` (read by your app) and `.env.development.local` (read by the CLI). It adds the files that hold secrets to `.gitignore` ([Configuration as code](/docs/concepts/repo-config)). It replaces no file: in a directory that already holds a project, or a file it would write, it stops with `E_CONFLICT` and names the file.
+`project create` writes `zitadel.json`, the default schema and policies under `.zitadel/`, the project secret in `.zitadel/secret`, and `.env.local` (read by your app) and `.env.development.local` (read by the CLI). It adds the files that hold secrets to `.gitignore` ([Configuration as code](/docs/concepts/repo-config)). It replaces no file: in a directory that already holds a project, or a file it would write, it stops with `E_CONFLICT` and names the file.
 
 It prints `Created project <project-id>`, and never the project secret.
 
@@ -153,14 +149,14 @@ npx @zitadel/cli@latest user list
 
 ## Customize the login
 
-Edit the schema and login flow in `.zitadel/schemas/` and `.zitadel/flows/`, then preview and publish:
+What sign-up asks for is in the user schema, `.zitadel/schemas/default-human-user.json`. Edit it, then preview and publish:
 
 ```sh
 npx @zitadel/cli@latest deploy --dry-run
 npx @zitadel/cli@latest deploy --message "Ask for the company"
 ```
 
-[Edit the login flow](/docs/guides/edit-login-flow) adds a `company` field to registration.
+[Change what the login asks for](/docs/guides/change-the-login) adds a `company` field to sign-up, and shows the options of the login component, such as opening with a passkey.
 
 ## Explore every command
 

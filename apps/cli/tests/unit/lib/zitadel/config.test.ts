@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW_CONFIG_PATH, DEFAULT_SCHEMA_CONFIG_PATH } from "@zitadel/config/defaults";
+import { DEFAULT_SCHEMA_CONFIG_PATH } from "@zitadel/config/defaults";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -10,7 +10,6 @@ import {
   ConflictError,
   ConnectionExistsError,
   FileExistsError,
-  Flow,
   PasswordPolicy,
   Policy,
   PolicyTest,
@@ -22,13 +21,11 @@ import {
   ZitadelConfig,
 } from "@/lib/zitadel";
 import { MemoryStore } from "@tests/helpers/storage/backend/memory";
-import { withoutKey } from "@/lib/zitadel/utils/json";
 import {
   aBranding,
   aConfig,
   aFile,
   aGoogleConnection,
-  aLoginFlow,
   anOAuthSettings,
   anOidcConnection,
   aPasswordPolicy,
@@ -91,10 +88,9 @@ const GOOGLE = `${CONFIG_DIRECTORIES.connections}/google.json`;
 const ACME = `${CONFIG_DIRECTORIES.connections}/acme.json`;
 
 /**
- * A minimal password-first project, with no provider, replacing nothing.
+ * A minimal project, with no provider, replacing nothing.
  */
 const MINIMAL: ScaffoldOptions = {
-  preset: "password-first",
   useCase: "minimal",
   sso: [],
   force: false,
@@ -128,14 +124,11 @@ const KEPT_SIGNUP_POLICY: ConfigDocuments = {
 };
 
 /**
- * A schema, a flow and a connection, each with the editor's `$schema` pointer.
+ * A schema and a connection, each with the editor's `$schema` pointer.
  */
 const ONE_OF_EACH: ConfigDocuments = {
   schemas: {
     "human-user.json": { $schema: "../meta/user-schema.json", ...aUserSchema() },
-  },
-  flows: {
-    "default-login.json": { $schema: "../meta/flow-definition.json", ...aLoginFlow() },
   },
   connections: { "google.json": { $schema: "../meta/idp.json", ...aGoogleConnection() } },
 };
@@ -342,7 +335,7 @@ describe("ZitadelConfig.loadUnchecked", () => {
     const store = new FailingStore(
       new Map<ConfigKind, number>([
         ["branding", 0],
-        ["flows", 30],
+        ["schemas", 30],
       ]),
     );
 
@@ -350,7 +343,7 @@ describe("ZitadelConfig.loadUnchecked", () => {
       return ZitadelConfig.loadUnchecked(store);
     });
 
-    expect(error).toEqual(new Error("cannot read flows"));
+    expect(error).toEqual(new Error("cannot read schemas"));
   });
 
   it("keeps a broken file on the configuration", async () => {
@@ -363,7 +356,6 @@ describe("ZitadelConfig.loadUnchecked", () => {
 
   it.each([
     ["schemas", "schema"],
-    ["flows", "flow"],
     ["connections", "connection"],
     ["policies", "policy"],
     ["branding", "branding"],
@@ -404,7 +396,7 @@ describe("ZitadelConfig.loadKinds", () => {
   it("does not read a kind it was not asked for, so its failure does not stop the load", async () => {
     const store = new FailingStore(new Map<ConfigKind, number>([["schemas", 0]]));
 
-    const config = await ZitadelConfig.loadKinds(store, ["flows", "connections"]);
+    const config = await ZitadelConfig.loadKinds(store, ["policies", "connections"]);
 
     expect(config.schemas.all).toEqual([]);
   });
@@ -424,17 +416,13 @@ describe("ZitadelConfig.loadKinds", () => {
 
     const config = await ZitadelConfig.loadKinds(store, ["schemas"]);
 
-    expect([
-      config.schemas.all.length,
-      config.flows.all.length,
-      config.branding.all.length,
-    ]).toEqual([1, 0, 0]);
+    expect([config.schemas.all.length, config.connections.all.length]).toEqual([1, 0]);
   });
 
   it("keeps the broken files of the kinds it read only", async () => {
     const store = aStore(SOUND_AND_BROKEN);
 
-    const config = await ZitadelConfig.loadKinds(store, ["flows"]);
+    const config = await ZitadelConfig.loadKinds(store, ["connections"]);
 
     expect(config.broken).toEqual([]);
   });
@@ -461,7 +449,6 @@ describe("ZitadelConfig.findBroken", () => {
 describe("ZitadelConfig.with", () => {
   it.each([
     ["schema", UserSchema.create(aFile("schemas", "user.json", aUserSchema())), "schemas"],
-    ["flow", Flow.create(aFile("flows", "login.json", aLoginFlow())), "flows"],
     ["policy", Policy.create(aFile("policies", "lockout.json", aPasswordPolicy())), "policies"],
     ["branding", Branding.create(aFile("branding", "login.json", aBranding())), "branding"],
   ] as const)("places a %s in its own collection", (_kind, document, collection) => {
@@ -576,33 +563,20 @@ describe("ZitadelConfig.changedDocuments", () => {
 
 describe("ZitadelConfig.scaffold", () => {
   describe("with no provider", () => {
-    it("writes the default schema, the default flow and the two policies", () => {
+    it("writes the default schema and the two policies", () => {
       const scaffold = ZitadelConfig.empty().scaffold(MINIMAL);
 
       expect(scaffold.change.changedPaths).toEqual([
         DEFAULT_SCHEMA_CONFIG_PATH,
-        DEFAULT_FLOW_CONFIG_PATH,
         PasswordPolicy.PATH,
         SignupPolicy.PATH,
       ]);
-    });
-
-    it("names the schema by its objectType on the flow", () => {
-      const { schema, flow } = ZitadelConfig.empty().scaffold(MINIMAL);
-
-      expect(flow.userSchema).toBe(schema.objectType);
     });
 
     it("leaves SSO off the schema", () => {
       const { schema } = ZitadelConfig.empty().scaffold(MINIMAL);
 
       expect(schema.isSsoEnabled).toBe(false);
-    });
-
-    it("offers no provider on the flow", () => {
-      const { flow } = ZitadelConfig.empty().scaffold(MINIMAL);
-
-      expect(flow.offersSso).toBe(false);
     });
   });
 
@@ -613,15 +587,10 @@ describe("ZitadelConfig.scaffold", () => {
       expect(schema.propertyNames).toContain("companyName");
     });
 
-    it("asks for companyName on the register step", () => {
-      const { flow } = ZitadelConfig.empty().scaffold({ ...MINIMAL, useCase: "business" });
+    it("asks for companyName at sign-up", () => {
+      const { schema } = ZitadelConfig.empty().scaffold({ ...MINIMAL, useCase: "business" });
 
-      expect(flow.findStep("register")?.fields).toEqual([
-        "email",
-        "givenName",
-        "familyName",
-        "companyName",
-      ]);
+      expect(schema.body["x-sign-up"]).toEqual(["email", "givenName", "familyName", "companyName"]);
     });
   });
 
@@ -663,12 +632,6 @@ describe("ZitadelConfig.scaffold", () => {
       expect(schema.providers).toEqual(["google", "acme"]);
     });
 
-    it("offers every provider on the identifier step, in the order chosen", () => {
-      const { flow } = ZitadelConfig.empty().scaffold(WITH_PROVIDERS);
-
-      expect(flow.findStep("identifier")?.providers).toEqual(["google", "acme"]);
-    });
-
     it("writes the client secret as a variable reference, never a value", () => {
       const { connections } = ZitadelConfig.empty().scaffold({
         ...MINIMAL,
@@ -684,36 +647,30 @@ describe("ZitadelConfig.scaffold", () => {
   });
 
   describe("when a default file is already there", () => {
-    it.each([
-      DEFAULT_SCHEMA_CONFIG_PATH,
-      DEFAULT_FLOW_CONFIG_PATH,
-      PasswordPolicy.PATH,
-      SignupPolicy.PATH,
-    ])("refuses %s without force", async (path) => {
-      const config = await ZitadelConfig.loadUnchecked(aStoreHolding([{ path, body: {} }]));
+    it.each([DEFAULT_SCHEMA_CONFIG_PATH, PasswordPolicy.PATH, SignupPolicy.PATH])(
+      "refuses %s without force",
+      async (path) => {
+        const config = await ZitadelConfig.loadUnchecked(aStoreHolding([{ path, body: {} }]));
 
-      const error = thrownBy(() => {
-        return config.scaffold(MINIMAL);
-      });
+        const error = thrownBy(() => {
+          return config.scaffold(MINIMAL);
+        });
 
-      expect(error).toBeInstanceOf(FileExistsError);
-      expect(error).toMatchObject({ path });
-    });
+        expect(error).toBeInstanceOf(FileExistsError);
+        expect(error).toMatchObject({ path });
+      },
+    );
 
-    it("replaces the default schema and flow under force", async () => {
+    it("replaces the default schema under force", async () => {
       const store = aStoreHolding([
         { path: DEFAULT_SCHEMA_CONFIG_PATH, body: aUserSchema({ objectType: "old" }) },
-        { path: DEFAULT_FLOW_CONFIG_PATH, body: aLoginFlow({ name: "old" }) },
       ]);
       const config = await ZitadelConfig.loadUnchecked(store);
       const scaffold = config.scaffold({ ...MINIMAL, force: true });
 
       await scaffold.change.save(store, { overwrite: true });
 
-      expect([
-        bodyAt(store, DEFAULT_SCHEMA_CONFIG_PATH),
-        bodyAt(store, DEFAULT_FLOW_CONFIG_PATH),
-      ]).toEqual([scaffold.schema.body, scaffold.flow.body]);
+      expect(bodyAt(store, DEFAULT_SCHEMA_CONFIG_PATH)).toEqual(scaffold.schema.body);
     });
   });
 
@@ -905,13 +862,12 @@ describe("ZitadelConfig.bundle", () => {
 
     expect(bundle).toEqual({
       schemas: [aUserSchema()],
-      flow_definitions: [withoutKey(aLoginFlow(), "$schema")],
       connections: [aGoogleConnection()],
     });
   });
 
   it.each([
-    ["a schema, a flow and a connection", ONE_OF_EACH, 3],
+    ["a schema and a connection", ONE_OF_EACH, 2],
     ["a schema and the branding", SCHEMA_AND_BRANDING, 2],
     ["the OAuth settings", { oauth: { "oauth.json": anOAuthSettings() } }, 1],
     ["a policy file", POLICY_WITH_POINTER, 1],
@@ -1124,36 +1080,18 @@ describe("ZitadelConfig.validate", () => {
 });
 
 describe("ZitadelConfig.withOptions", () => {
-  const customers = `${CONFIG_DIRECTORIES.schemas}/customers.json`;
-  const published = new Map([[customers, ["sch_PUBLISHED"]]]);
-  const deployed: ConfigDocuments = {
-    schemas: { "customers.json": aUserSchema({ $id: "https://a.test/customers.json" }) },
-    flows: { "login.json": aLoginFlow({ name: "login", userSchema: "sch_PUBLISHED" }) },
-  };
+  const deployed = new Set(["acme"]);
 
-  it("lets the rules see the schema a flow names by its published id", () => {
-    const config = aConfig(deployed).withOptions({ published });
+  it("replaces what is known beyond the files", () => {
+    const config = aConfig(SOUND_AND_BROKEN).withOptions({ deployed });
 
-    const schemas = config.flows.all.map((flow) => {
-      return config.flows.findSchemaOf(flow)?.path;
-    });
-
-    expect(schemas).toEqual([customers]);
-  });
-
-  it("leaves that flow with no schema when the options say nothing was published", () => {
-    const config = aConfig(deployed, { published }).withOptions({});
-
-    const schemas = config.flows.all.map((flow) => {
-      return config.flows.findSchemaOf(flow)?.path;
-    });
-
-    expect(schemas).toEqual([undefined]);
+    expect(config.options).toEqual({ deployed });
   });
 
   it("keeps the documents and the broken files", () => {
-    const config = aConfig({ ...deployed, ...SOUND_AND_BROKEN }).withOptions({ published });
+    const config = aConfig(SOUND_AND_BROKEN).withOptions({ deployed });
 
-    expect(config.broken).toMatchObject([{ path: BROKEN_SCHEMA }]);
+    expect(pathsOf(config.schemas.all)).toEqual([`${CONFIG_DIRECTORIES.schemas}/human-user.json`]);
+    expect(pathsOf(config.broken)).toEqual([BROKEN_SCHEMA]);
   });
 });

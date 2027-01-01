@@ -1,8 +1,7 @@
 /**
  * What a walk through an app's own pages came to when it did not let somebody
- * in, in words the app's developer can act on. The counterpart of the table
- * for a stored flow in `../explain.ts`: what is wrong is on a page of the app,
- * so that is where a fix points, and not at a file of a flow.
+ * in, in words the app's developer can act on: what is wrong is on a page of
+ * the app, so that is where a fix points.
  */
 import { CHECKS_FILE } from "../configuration";
 import type { WalkFailure, WalkRow } from "../explain";
@@ -15,7 +14,7 @@ const account = ({ places }: WalkFailure): string => `"${places.app?.account ?? 
 export const PAGE_WALKS: readonly WalkRow[] = [
   {
     shape: "the app has no sign-up page",
-    when: (failure) => failure.closed === "register",
+    when: (failure) => failure.closed === true,
     say: () => ({
       explanation: `"app" in ${CHECKS_FILE} names no "sign_up" page, so a new person has nowhere to create an account.`,
       suggestedFix: `If the app has such a page, name it as "sign_up". If sign-up is meant to be closed, accept this check by name and promise it in ${CHECKS_FILE}, so that it stays closed: { "name": "no-self-registration", "who": "new", "does": "sign_up", "ends": "refused" }.`,

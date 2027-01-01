@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -14,6 +13,11 @@ import (
 
 // maxReleasePointers is the most a release may pin, matching the OpenAPI cap.
 const maxReleasePointers = 50
+
+// maxHistoricalRevisions caps how far Build looks for a content match when
+// reusing an older revision. Revisions accumulate forever; the cap covers
+// normal authoring without unbounded scans.
+const maxHistoricalRevisions = 100
 
 // BuildSchema is one schemas[] entry: either an inline user-schema document or a schema-url.
 type BuildSchema struct {
@@ -42,25 +46,18 @@ type BuildPolicy struct {
 	Config map[string]any
 }
 
-// BuildFlowDefinition is one flow_definitions[] entry with its bundle index.
-type BuildFlowDefinition struct {
-	Index   int
-	Request FlowDefinitionRequest
-}
-
 // BuildReleaseInput is the decoded bundle plus metadata for Build.
 type BuildReleaseInput struct {
-	ProjectID       string
-	Schemas         []BuildSchema
-	FlowDefinitions []BuildFlowDefinition
-	IDPs            []BuildIDP
-	Applications    []BuildApplication
-	Policies        []BuildPolicy
-	Branding        *CreateBrandingInput
-	OAuth           *CreateOAuthSettingsInput
-	Message         *string
-	GitSHA          *string
-	GitDirty        bool
+	ProjectID    string
+	Schemas      []BuildSchema
+	IDPs         []BuildIDP
+	Applications []BuildApplication
+	Policies     []BuildPolicy
+	Branding     *CreateBrandingInput
+	OAuth        *CreateOAuthSettingsInput
+	Message      *string
+	GitSHA       *string
+	GitDirty     bool
 }
 
 type preparedIDP struct {
@@ -104,7 +101,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		failures.add(failure.Kind, failure.Index, failure.Handle, failure.Err)
 	}
 
-	preparedSchemas, schemaByHandle := s.prepareBundleSchemas(input, failures)
+	preparedSchemas := s.prepareBundleSchemas(input, failures)
 	preparedIDPs := s.prepareBundleIDPs(input, failures)
 	preparedApplications, err := s.prepareBundleApplications(input, failures)
 	if err != nil {
@@ -134,10 +131,10 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 	if err != nil {
 		return nil, err
 	}
-	// In-tx checks (flows, schema-URL resolve, IDP immutables, application
+	// In-tx checks (schema-URL resolve, IDP immutables, application
 	// writers) can still add to the bag. When nothing in-tx can run, surface
 	// pure-prepare failures without opening a transaction.
-	needsInTxChecks := len(input.FlowDefinitions) > 0 || hasSchemaURL(input.Schemas) || len(preparedIDPs) > 0 || len(preparedApplications) > 0
+	needsInTxChecks := hasSchemaURL(input.Schemas) || len(preparedIDPs) > 0 || len(preparedApplications) > 0
 	if !needsInTxChecks && len(failures.Resources) > 0 {
 		return nil, failures
 	}
@@ -154,18 +151,11 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		failures.Resources = failures.Resources[:preparedFailures]
 		stmts := tx.Statements()
 
-		// Store what was fetched and resolve schema-URL entries before flows,
-		// so their objectTypes enter schemaByHandle and Pointers() cannot panic
-		// on a nil ObjectType.
 		if err := s.schemas.storeFetched(ctx, stmts, pending); err != nil {
 			return err
 		}
-		if err := s.resolveBundleSchemaURLs(ctx, stmts, input.ProjectID, preparedSchemas, schemaByHandle, failures); err != nil {
-			return err
-		}
-
-		preparedFlows, err := s.prepareBundleFlows(ctx, stmts, input, schemaByHandle, failures)
-		if err != nil {
+		// Resolved first: Pointers() panics on a schema without an objectType.
+		if err := s.resolveBundleSchemaURLs(ctx, stmts, input.ProjectID, preparedSchemas, failures); err != nil {
 			return err
 		}
 		if err := s.checkBundleIDPImmutables(ctx, stmts, input.ProjectID, preparedIDPs, failures); err != nil {
@@ -195,13 +185,6 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 				return err
 			}
 			content.Schemas = append(content.Schemas, schema)
-		}
-		for _, flow := range preparedFlows {
-			definition, err := s.flows.resolveOrCreateFlow(ctx, stmts, input.ProjectID, flow)
-			if err != nil {
-				return err
-			}
-			content.FlowDefinitions = append(content.FlowDefinitions, definition)
 		}
 		for _, idp := range preparedIDPs {
 			connection, err := s.idps.resolveOrCreate(ctx, stmts, input.ProjectID, idp.slug, idp.document)
@@ -296,10 +279,6 @@ func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
 	for i, schema := range input.Schemas {
 		schemas[i] = domain.BundleShapeSchema{Index: schema.Index, Document: schema.Document, URL: schema.URL}
 	}
-	flows := make([]domain.BundleShapeFlow, len(input.FlowDefinitions))
-	for i, flow := range input.FlowDefinitions {
-		flows[i] = domain.BundleShapeFlow{Index: flow.Index, Name: flow.Request.Name}
-	}
 	idps := make([]domain.BundleShapeIDP, len(input.IDPs))
 	for i, idp := range input.IDPs {
 		idps[i] = domain.BundleShapeIDP{Index: idp.Index, Document: idp.Document}
@@ -314,7 +293,6 @@ func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
 	}
 	return domain.BundleShapeInput{
 		Schemas:      schemas,
-		Flows:        flows,
 		IDPs:         idps,
 		Applications: applications,
 		Policies:     policies,
@@ -344,9 +322,8 @@ func shapeFailed(failures *BundleValidationError, kind domain.ReleasePointerKind
 func (s *releaseService) prepareBundleSchemas(
 	input BuildReleaseInput,
 	failures *BundleValidationError,
-) ([]preparedSchema, map[string]*domain.JSONSchema) {
+) []preparedSchema {
 	prepared := make([]preparedSchema, len(input.Schemas))
-	byHandle := make(map[string]*domain.JSONSchema, len(input.Schemas))
 	for i, schema := range input.Schemas {
 		prepared[i].index = schema.Index
 		if schema.URL != "" {
@@ -366,11 +343,8 @@ func (s *releaseService) prepareBundleSchemas(
 			continue
 		}
 		prepared[i].model = model
-		if model.ObjectType != nil {
-			byHandle[*model.ObjectType] = model
-		}
 	}
-	return prepared, byHandle
+	return prepared
 }
 
 // fetchBundleSchemas fetches what the project does not hold yet of the bundle's
@@ -408,14 +382,12 @@ func (s *releaseService) fetchBundleSchemas(
 	return pending, nil
 }
 
-// resolveBundleSchemaURLs looks each schema-URL entry up on stmts and registers
-// its objectType in schemaByHandle for flow prepare.
+// resolveBundleSchemaURLs looks each schema-URL entry up on stmts.
 func (s *releaseService) resolveBundleSchemaURLs(
 	ctx context.Context,
 	stmts AllStatements,
 	projectID string,
 	prepared []preparedSchema,
-	schemaByHandle map[string]*domain.JSONSchema,
 	failures *BundleValidationError,
 ) error {
 	for i := range prepared {
@@ -439,77 +411,8 @@ func (s *releaseService) resolveBundleSchemaURLs(
 			continue
 		}
 		prepared[i].model = schema
-		schemaByHandle[*schema.ObjectType] = schema
 	}
 	return nil
-}
-
-func (s *releaseService) prepareBundleFlows(
-	ctx context.Context,
-	stmts AllStatements,
-	input BuildReleaseInput,
-	bundleSchemas map[string]*domain.JSONSchema,
-	failures *BundleValidationError,
-) ([]*domain.FlowDefinition, error) {
-	bundleFlows := bundleFlowNames(input.FlowDefinitions)
-	prepared := make([]*domain.FlowDefinition, 0, len(input.FlowDefinitions))
-	for _, flow := range input.FlowDefinitions {
-		if shapeFailed(failures, domain.ReleasePointerKindFlowDefinition, flow.Index) {
-			continue
-		}
-		req := flow.Request
-		req.ProjectID = input.ProjectID
-		userSchema, err := resolveBundleOrProjectSchema(ctx, stmts, s.builtinBases, input.ProjectID, req.UserSchema, bundleSchemas)
-		if err != nil {
-			if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
-				failures.add(domain.ReleasePointerKindFlowDefinition, flow.Index, req.Name,
-					domain.ErrReleaseUnresolvedReference().WithMessage(
-						fmt.Sprintf("%s %s: user_schema %s not found",
-							domain.ReleasePointerKindFlowDefinition, req.Name, req.UserSchema)))
-				continue
-			}
-			if isBundleResourceFailure(err) {
-				failures.add(domain.ReleasePointerKindFlowDefinition, flow.Index, req.Name, err)
-				continue
-			}
-			return nil, err
-		}
-		definition, err := s.flows.prepareFlowDefinition(ctx, stmts, req, userSchema, bundleFlows)
-		if err != nil {
-			if isBundleResourceFailure(err) {
-				failures.add(domain.ReleasePointerKindFlowDefinition, flow.Index, req.Name, err)
-				continue
-			}
-			return nil, err
-		}
-		prepared = append(prepared, definition)
-	}
-	return prepared, nil
-}
-
-// bundleFlowNames maps the flow names in the bundle, the flows a switch or
-// pivot may target.
-func bundleFlowNames(flows []BuildFlowDefinition) map[string]bool {
-	out := make(map[string]bool, len(flows))
-	for _, flow := range flows {
-		if name := strings.TrimSpace(flow.Request.Name); name != "" {
-			out[name] = true
-		}
-	}
-	return out
-}
-
-func resolveBundleOrProjectSchema(
-	ctx context.Context,
-	stmts AllStatements,
-	bases domain.BuiltinSchemaBases,
-	projectID, handle string,
-	bundleSchemas map[string]*domain.JSONSchema,
-) (*domain.JSONSchema, error) {
-	if schema, ok := bundleSchemas[handle]; ok {
-		return schema, nil
-	}
-	return newestUserSchema(ctx, stmts, bases, projectID, handle)
 }
 
 func (s *releaseService) prepareBundleIDPs(input BuildReleaseInput, failures *BundleValidationError) []preparedIDP {
@@ -680,58 +583,21 @@ func isBundleResourceFailure(err error) bool {
 	return de.Code != domain.ErrInternal(nil).Code && de.Code != domain.ErrUnavailable().Code
 }
 
-// autoPinReferences adds project revisions for handles named by the bundle
-// but not carried in it. A handle neither holds is left for ValidateRelease.
-// Schema pins run first; IDP needs are collected afterwards so providers
-// named only by an auto-pinned schema are still included.
+// autoPinReferences adds the newest revision of each identity provider that a
+// schema of the bundle names and the bundle does not carry. One the project
+// does not hold either is left for ValidateRelease.
 func (s *releaseService) autoPinReferences(
 	ctx context.Context,
 	stmts AllStatements,
 	projectID string,
 	content *domain.ReleaseContent,
 ) error {
-	type key struct {
-		kind   domain.ReleasePointerKind
-		handle string
-	}
-	included := map[key]bool{}
-	pointers, err := content.Pointers()
-	if err != nil {
-		return err
-	}
-	for _, pointer := range pointers {
-		included[key{pointer.Kind, pointer.Handle}] = true
-	}
-
-	needSchema := map[string]struct{}{}
-	for _, flow := range content.FlowDefinitions {
-		if !included[key{domain.ReleasePointerKindSchema, flow.UserSchema}] {
-			needSchema[flow.UserSchema] = struct{}{}
-		}
-	}
-
-	// Sorted: ValidateRelease reports the first failing schema.
-	for _, handle := range slices.Sorted(maps.Keys(needSchema)) {
-		latest, err := LatestSchemaByObjectType(ctx, stmts, projectID, handle)
-		if err != nil {
-			return err
-		}
-		if latest != nil {
-			content.Schemas = append(content.Schemas, latest)
-			included[key{domain.ReleasePointerKindSchema, handle}] = true
-		}
+	included := map[string]bool{}
+	for _, connection := range content.IDPConnections {
+		included[connection.Slug] = true
 	}
 
 	needIDP := map[string]struct{}{}
-	for _, flow := range content.FlowDefinitions {
-		for _, step := range flow.Steps {
-			for _, slug := range step.SSOProviders {
-				if !included[key{domain.ReleasePointerKindIDP, slug}] {
-					needIDP[slug] = struct{}{}
-				}
-			}
-		}
-	}
 	for _, schema := range content.Schemas {
 		doc, err := schema.Document()
 		if err != nil {
@@ -742,13 +608,14 @@ func (s *releaseService) autoPinReferences(
 			return err
 		}
 		for _, slug := range slugs {
-			if !included[key{domain.ReleasePointerKindIDP, slug}] {
+			if !included[slug] {
 				needIDP[slug] = struct{}{}
 			}
 		}
 	}
 
-	for slug := range needIDP {
+	// Sorted: ValidateRelease reports the first failing connection.
+	for _, slug := range slices.Sorted(maps.Keys(needIDP)) {
 		connection, err := stmts.GetIDPConnection(ctx, idpConnectionBy(projectID, domain.IDPConnectionFieldSlug, slug))
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -757,7 +624,7 @@ func (s *releaseService) autoPinReferences(
 			return domain.ErrInternal(err).WithMessage("failed to look up identity provider connection")
 		}
 		content.IDPConnections = append(content.IDPConnections, connection)
-		included[key{domain.ReleasePointerKindIDP, slug}] = true
+		included[slug] = true
 	}
 	return nil
 }

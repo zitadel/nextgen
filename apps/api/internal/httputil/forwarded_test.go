@@ -77,31 +77,29 @@ func TestWithForwardedNoStore(t *testing.T) {
 	}
 }
 
-// TestRequestOrigin pins which forwarded hosts the server believes on its
-// own: none sent, one that repeats Host, or a configured origin. Any other
-// is a claim, and DirectOrigin is what the request itself says. Not
-// parallel: the known origins are the process's.
+// TestRequestOrigin pins which forwarded hosts read as a configured origin,
+// and that DirectOrigin is what the request itself says. Not parallel: the
+// known origins are the process's.
 func TestRequestOrigin(t *testing.T) {
 	httputil.SetKnownOrigins([]string{"https://cloud.example.com/"})
 	t.Cleanup(func() { httputil.SetKnownOrigins(nil) })
 
 	for _, tt := range []struct {
-		name        string
-		host        string
-		fwd         string
-		proto       string // "" sends https
-		wantOrigin  string
-		wantVouched bool
-		wantDirect  string
+		name       string
+		host       string
+		fwd        string
+		proto      string // "" sends https
+		wantOrigin string
+		wantDirect string
 	}{
-		{name: "no forwarded host", host: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://cloud.example.com"},
-		{name: "forwarded host repeats host", host: "Cloud.example.com", fwd: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://Cloud.example.com"},
-		{name: "configured origin behind an internal host", host: "api-eu1.run.app", fwd: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://api-eu1.run.app"},
-		{name: "configured host with its default port", host: "api-eu1.run.app", fwd: "Cloud.example.com:443", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://api-eu1.run.app"},
-		{name: "configured host forwarded without its scheme", host: "api-eu1.run.app", fwd: "cloud.example.com", proto: "http", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "http://api-eu1.run.app"},
-		{name: "configured host on another port is a claim", host: "api-eu1.run.app", fwd: "cloud.example.com:8443", wantOrigin: "https://cloud.example.com:8443", wantDirect: "https://api-eu1.run.app"},
-		{name: "any other forwarded host is a claim", host: "api-eu1.run.app", fwd: "app.example.com", wantOrigin: "https://app.example.com", wantDirect: "https://api-eu1.run.app"},
-		{name: "a loopback claim is a claim", host: "api-eu1.run.app", fwd: "localhost:3000", wantOrigin: "https://localhost:3000", wantDirect: "https://api-eu1.run.app"},
+		{name: "no forwarded host", host: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantDirect: "https://cloud.example.com"},
+		{name: "forwarded host repeats host", host: "Cloud.example.com", fwd: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantDirect: "https://Cloud.example.com"},
+		{name: "configured origin behind an internal host", host: "api-eu1.run.app", fwd: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantDirect: "https://api-eu1.run.app"},
+		{name: "configured host with its default port", host: "api-eu1.run.app", fwd: "Cloud.example.com:443", wantOrigin: "https://cloud.example.com", wantDirect: "https://api-eu1.run.app"},
+		{name: "configured host forwarded without its scheme", host: "api-eu1.run.app", fwd: "cloud.example.com", proto: "http", wantOrigin: "https://cloud.example.com", wantDirect: "http://api-eu1.run.app"},
+		{name: "configured host on another port", host: "api-eu1.run.app", fwd: "cloud.example.com:8443", wantOrigin: "https://cloud.example.com:8443", wantDirect: "https://api-eu1.run.app"},
+		{name: "any other forwarded host", host: "api-eu1.run.app", fwd: "app.example.com", wantOrigin: "https://app.example.com", wantDirect: "https://api-eu1.run.app"},
+		{name: "a loopback host", host: "api-eu1.run.app", fwd: "localhost:3000", wantOrigin: "https://localhost:3000", wantDirect: "https://api-eu1.run.app"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -114,9 +112,7 @@ func TestRequestOrigin(t *testing.T) {
 			if tt.fwd != "" {
 				r.Header.Set("X-Forwarded-Host", tt.fwd)
 			}
-			origin, vouched := httputil.RequestOrigin(r)
-			assert.Equal(t, tt.wantOrigin, origin)
-			assert.Equal(t, tt.wantVouched, vouched)
+			assert.Equal(t, tt.wantOrigin, httputil.RequestOrigin(r))
 			assert.Equal(t, tt.wantDirect, httputil.DirectOrigin(r))
 		})
 	}

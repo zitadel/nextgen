@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
+  all,
   base,
   removeGoogle,
   scenarioDirs,
-  scenarios,
   unchanged,
   type Scenario,
 } from "../../examples/checks/scenarios";
@@ -29,7 +29,7 @@ interface ReportedCheck {
 interface Reported {
   verdict: "passed" | "failed" | "unverified";
   checks: ReportedCheck[];
-  login: "flow" | "calls" | "app";
+  login: "calls" | "app";
   baseline: { commit: string } | { folder: string } | null;
   throwaway_server: boolean;
 }
@@ -75,6 +75,7 @@ describe.skipIf(!serverBinary)("zitadel check (the CLI command, real instance)",
     expect(result.exitCode, result.stdout || result.stderr).toBe(0);
     const reported = (JSON.parse(result.stdout) as { data: Reported }).data;
     expect(reported.verdict).toBe("passed");
+    expect(reported.login).toBe("calls");
     expect(reported.checks.length).toBeGreaterThan(0);
     expect(reported.checks.map((one) => one.status)).toEqual(reported.checks.map(() => "passed"));
     expect(reported.baseline).toEqual({ commit: "HEAD" });
@@ -82,7 +83,7 @@ describe.skipIf(!serverBinary)("zitadel check (the CLI command, real instance)",
   });
 
   it("fails a change that locks people out, saying what happened to each of them", async () => {
-    const dir = await aRepositoryOf("2b");
+    const dir = await aRepositoryOf("4");
 
     const result = await check(dir, "--baseline", "git:HEAD", "--json");
 
@@ -91,8 +92,8 @@ describe.skipIf(!serverBinary)("zitadel check (the CLI command, real instance)",
     expect(envelope.code).toBe("E_VALIDATION");
     expect(envelope.details.verdict).toBe("failed");
     const failed = envelope.details.checks.filter((one) => one.status === "failed");
-    expect(failed).toHaveLength(scenarioOf("2b").fails.length);
-    for (const part of scenarioOf("2b").fails) {
+    expect(failed).toHaveLength(scenarioOf("4").fails.length);
+    for (const part of scenarioOf("4").fails) {
       expect(failed.some((one) => one.title.includes(part))).toBe(true);
     }
     for (const one of failed) {
@@ -102,31 +103,17 @@ describe.skipIf(!serverBinary)("zitadel check (the CLI command, real instance)",
   });
 
   it("shows a person the failure, its fix and the flag that goes ahead anyway", async () => {
-    const dir = await aRepositoryOf("2b");
+    const dir = await aRepositoryOf("4");
 
     const result = await check(dir, "--baseline", "git:HEAD");
 
     expect(result.exitCode, result.stdout || result.stderr).toBe(3);
-    for (const part of scenarioOf("2b").fails) {
+    for (const part of scenarioOf("4").fails) {
       expect(result.stderr).toContain(`✗ ${part}`);
     }
     expect(result.stderr).toContain("Suggested fix: ");
     expect(result.stderr).toContain("pass --accept ");
     expect(result.stderr).toContain("Your project was not touched.");
-  });
-
-  it("makes the sign-in calls for a project that stores no flow", async () => {
-    const { configDir, remove } = await scenarioDirs(unchanged, async (dir) => {
-      await removeGoogle(dir);
-      await rm(join(dir, ".zitadel", "flows"), { recursive: true });
-    });
-
-    const result = await check(configDir, "--json").finally(remove);
-
-    expect(result.exitCode, result.stdout || result.stderr).toBe(0);
-    const { login, verdict, checks } = (JSON.parse(result.stdout) as { data: Reported }).data;
-    expect({ login, verdict }).toEqual({ login: "calls", verdict: "passed" });
-    expect(checks.map((one) => one.id)).toContain("profile:passkey");
   });
 
   it("starts a server that takes no certificate from the shell", async () => {
@@ -155,7 +142,7 @@ describe.skipIf(!serverBinary)("zitadel check (the CLI command, real instance)",
 });
 
 function scenarioOf(id: string): Scenario {
-  const scenario = scenarios.find((one) => one.id === id);
+  const scenario = all.find((one) => one.id === id);
   if (!scenario) {
     throw new Error(`no scenario ${id}`);
   }

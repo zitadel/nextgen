@@ -3,7 +3,7 @@ import { expect, SESSION_COOKIE_NAME, test } from "@zitadel/testing/playwright";
 
 /**
  * The session-mint promise: tests start past login. The fixture seeds a user,
- * drives the real flow headlessly, and injects the session cookie — if any of
+ * signs them in without a browser, and injects the session cookie — if any of
  * that were fake, the middleware would bounce /admin straight to /login.
  */
 test("an authenticatedPage starts on a protected route without visiting login", async ({

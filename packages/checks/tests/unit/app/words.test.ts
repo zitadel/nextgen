@@ -16,7 +16,6 @@ describe("saysClosed", () => {
     "Join the waiting list",
     "Welcome!\nNo sign-ups at the moment",
     "sign_up.closed",
-    "error.sso_creation_disabled",
   ])("knows a page that lets nobody new in: %s", (text) => {
     expect(saysClosed(text)).toBe(true);
   });
@@ -56,9 +55,7 @@ describe("turnsAway", () => {
     "You need a second way to prove it is you.",
     "Set up a passkey to go on.",
     "Two-factor authentication is required.",
-    "error.user_not_found",
-    "error.invalid_credentials",
-    "error.unmet_authentication_requirements",
+    "att.unmet_authentication_requirements",
     "sign_in.no_account",
     "sign_in.method_not_allowed",
     "sign_in.refused",

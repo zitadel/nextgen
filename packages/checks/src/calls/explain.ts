@@ -1,8 +1,7 @@
 /**
  * What a walk over the sign-in calls came to when it did not let somebody in.
- * The counterpart of the table for a stored flow in `../explain.ts`: there is
- * no step to change, since the settings alone decide what the calls let
- * people do. So a fix names a setting.
+ * The settings alone decide what the calls let people do, so a fix names a
+ * setting.
  */
 import { CHECKS_FILE } from "../configuration";
 import type { WalkFailure, WalkRow } from "../explain";
@@ -20,7 +19,7 @@ const refusedWith = ({ stuck }: WalkFailure, code: string): boolean =>
 export const CALL_WALKS: readonly WalkRow[] = [
   {
     shape: "sign-up is closed",
-    when: (failure) => failure.closed === "register",
+    when: (failure) => failure.closed === true,
     say: () => ({
       explanation: `${SIGN_UP_POLICY} sets "open" to false, so a new person cannot create an account.`,
       suggestedFix: `If sign-up is meant to be closed, accept this check by name and promise it in ${CHECKS_FILE}, so that it stays closed: { "name": "no-self-registration", "who": "new", "does": "sign_up", "ends": "refused" }. If it is not, set "open" to true.`,
@@ -40,14 +39,6 @@ export const CALL_WALKS: readonly WalkRow[] = [
     say: (failure) => ({
       explanation: `This configuration has no ${slug(failure)} connection, so the sign-in does not offer it. Someone whose account came from ${slug(failure)} has nothing else to give.`,
       suggestedFix: `Keep ${connection(failure)} until these people have another way in.`,
-    }),
-  },
-  {
-    shape: "the server knows no providers",
-    when: (failure) => failure.stuck?.why === "provider" && failure.stuck.error !== undefined,
-    say: (failure) => ({
-      explanation: `Nobody can sign in with ${slug(failure)} through the sign-in calls: ${failure.stuck?.error}.`,
-      suggestedFix: "Update Zitadel to a version whose sign-in calls offer identity providers.",
     }),
   },
   {

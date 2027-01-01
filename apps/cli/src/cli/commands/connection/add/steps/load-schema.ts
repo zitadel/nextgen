@@ -7,8 +7,7 @@ import { WizardStep } from "@/lib/wizard";
 type Deps = Pick<EnableServices, "loadSchemaTarget">;
 
 /**
- * Reads the schema the provider is added to, and refuses one no flow offers a
- * sign-in button on.
+ * Reads the schema the provider is added to.
  */
 export class LoadSchema extends WizardStep<"target", Fact<"target">, Fact<"flags">> {
   /**
@@ -30,22 +29,15 @@ export class LoadSchema extends WizardStep<"target", Fact<"target">, Fact<"flags
   }
 
   /**
-   * Load the schema and its flows.
-   *
-   * @remarks
-   * Refused before anything is asked: a provider no flow offers is no sign-in
-   * button however well everything else goes.
+   * Load the schema, before anything is asked.
    *
    * @param needs - What the run starts from.
    * @returns What the run read.
-   * @throws {@link ZitadelError} When the schema cannot be chosen, or no flow
-   *   can offer the provider.
+   * @throws {@link ZitadelError} When the schema cannot be chosen.
    */
   async run(needs: Fact<"flags">): Promise<Fact<"target">> {
-    const target = await this.deps.loadSchemaTarget(needs.flags);
-    target.config.flows.resolveForSso(target.schema);
     return {
-      target,
+      target: await this.deps.loadSchemaTarget(needs.flags),
     };
   }
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/domain/domaintest"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics/metricstest"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -99,27 +98,6 @@ func TestAuthResult(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, authResult(tt.err))
-		})
-	}
-}
-
-func TestFlowResult(t *testing.T) {
-	t.Parallel()
-	for _, tt := range []struct {
-		name string
-		res  flowengine.StepResult
-		err  error
-		want metrics.FlowResult
-	}{
-		{"error", flowengine.StepResult{}, errors.New("x"), metrics.FlowFailed},
-		{"error with a step", flowengine.StepResult{Step: &flowengine.Step{Complete: new(domain.FlowStepCompleteRedirect)}}, errors.New("x"), metrics.FlowFailed},
-		{"no step", flowengine.StepResult{}, nil, metrics.FlowStep},
-		{"step", flowengine.StepResult{Step: &flowengine.Step{Name: "password"}}, nil, metrics.FlowStep},
-		{"complete", flowengine.StepResult{Step: &flowengine.Step{Complete: new(domain.FlowStepCompleteRedirect)}}, nil, metrics.FlowComplete},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, flowResult(tt.res, tt.err))
 		})
 	}
 }

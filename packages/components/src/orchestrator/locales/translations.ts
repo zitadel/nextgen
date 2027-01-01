@@ -11,14 +11,14 @@ import { en, type Locale } from "./en.js";
 export type AppLocales = Readonly<Record<string, Partial<Locale>>>;
 
 /**
- * The variant of a step's description or notice that the step asks for when
+ * The variant of a step's description that the step asks for when
  * the identifier it collects is not an email address, such as a schema whose
  * `x-identifier` is `employee_number`: the plain sentence may name the email.
  */
 export const CUSTOM_IDENTIFIER_SUFFIX = ".custom_identifier";
 
 /**
- * The variant of a step's description that the step asks for when the flow
+ * The variant of a step's description that the step asks for when the sign-in
  * answers an OAuth client's authorization request: it says which application
  * the visitor signs in to, through `{client}`. A step shows it only where the
  * dictionary has it, so the dictionary decides which steps name the client.
@@ -27,10 +27,10 @@ export const REQUESTING_CLIENT_SUFFIX = ".client";
 
 /**
  * The variants of a text key: `.sso` for a `<step>.description` when the step
- * offers sign-in providers, which the server asks for,
+ * offers sign-in providers and `.providers` when it offers nothing else,
  * {@link CUSTOM_IDENTIFIER_SUFFIX} and {@link REQUESTING_CLIENT_SUFFIX}.
  */
-const VARIANT_SUFFIXES = [".sso", CUSTOM_IDENTIFIER_SUFFIX, REQUESTING_CLIENT_SUFFIX];
+const VARIANT_SUFFIXES = [".sso", ".providers", CUSTOM_IDENTIFIER_SUFFIX, REQUESTING_CLIENT_SUFFIX];
 
 /**
  * A built-in dictionary with an integrator's `locales` entries on top.

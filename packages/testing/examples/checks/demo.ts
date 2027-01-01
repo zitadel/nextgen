@@ -5,11 +5,10 @@
  * away on purpose, changes that lock out returning users, and changes in a
  * project that promises things about its login.
  *
- *   ZITADEL_SERVER_BINARY=… pnpm exec tsx examples/checks/demo.ts [--calls | --app] [id …]
+ *   ZITADEL_SERVER_BINARY=… pnpm exec tsx examples/checks/demo.ts [--app] [id …]
  *
- * With `--calls` the same people go through the sign-in calls an app's server
- * makes, and with `--app` through the pages of `app.mjs`, an app that draws its
- * own login, in a browser.
+ * With `--app` the same people go through the pages of `app.mjs`, an app that
+ * draws its own login, in a browser.
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,7 +18,6 @@ import { formatReport } from "../../src/checks/index";
 import { all, runScenario } from "./scenarios";
 
 const only = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
-const calls = process.argv.includes("--calls");
 const app = process.argv.includes("--app") && {
   command: `node ${JSON.stringify(join(import.meta.dirname, "app.mjs"))}`,
   sign_in: "/sign-in",
@@ -37,7 +35,6 @@ const summary: string[] = [];
 try {
   for (const scenario of all.filter(({ id }) => only.length === 0 || only.includes(id))) {
     const report = await runScenario(scenario, server.baseUrl, {
-      login: calls ? "calls" : undefined,
       prepare: app ? nameApp : undefined,
     });
     process.stdout.write(`\n━━ ${scenario.id}. ${scenario.change}\n\n${formatReport(report)}\n`);

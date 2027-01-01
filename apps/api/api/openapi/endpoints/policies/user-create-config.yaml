@@ -6,7 +6,7 @@ description: |
   user. Every setting is optional; a setting left out switches its rule off,
   and `{}` switches every rule off. Zitadel's own sign-up protection, a proof
   of work on every sign-up with a password or a passkey and limits per
-  sign-up flow, applies either way: a policy chooses among challenges and
+  sign-up, applies either way: a policy chooses among challenges and
   never switches it off. Sign-ups through a sign-in provider are not
   challenged: each needs an account at the provider.
 properties:

@@ -11,11 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -377,53 +375,23 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 	})
 
 	t.Run("registration", func(t *testing.T) {
-		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-		defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			FlowDefinition: passwordRegisterFlowDefinition(schemaURL),
-		}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, defResp)
-
 		deployPrimary(t, project.ID)
-		createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-			Purpose: api.CreateFlowRequestPurposeRegister,
-		}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
-		flowHeaders := createResp.(*api.FlowResponseHeaders)
+		app := &loginApp{client: client, project: project, origin: primaryOriginForTests}
+		page := app.askSignUp(t)
 
-		// The step that sets the password shows the policy's bounds, with the
+		// The page that sets the password shows the policy's bounds, with the
 		// cap as the maximum the policy leaves unset.
-		var shown api.FieldValidation
-		for _, f := range flowHeaders.Response.Step.Fields {
-			if f.Name == "x-auth-methods#password" {
-				shown = f.Validation.Or(api.FieldValidation{})
-			}
-		}
-		assert.Equal(t, api.NewOptInt(12), shown.MinLength)
-		assert.Equal(t, api.NewOptInt(domain.MaxPasswordLength), shown.MaxLength)
+		assert.Equal(t, api.SignInActionPasswordLength{Min: 12, Max: domain.MaxPasswordLength}, passwordLength(t, page))
 
-		// Ten characters are refused on the step that collects them.
-		submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flowHeaders.SetCookie)), &api.FlowSubmitRequest{
-			Action: "submit",
-			Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
-				"email":                   jx.Raw(`"policy-register@example.com"`),
-				"x-auth-methods#password": jx.Raw(`"short-pass"`),
-			}),
-		}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowHeaders.Response.ID})
-		require.NoError(t, err)
-		require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
-		badStep := badRequestStep(t, submitResp)
-		errVal, errSet := badStep.Step.Error.Get()
-		require.True(t, errSet)
-		assert.Equal(t, "error.x-auth-methods#password_min_length", errVal)
+		// Ten characters are refused when the page sends them.
+		app.refused(t, app.signUp(t, "policy-register@example.com", "short-pass", solveCaptcha(t, page)), domain.ErrUserPasswordPolicyViolation(nil).Code)
+		assert.Empty(t, app.users(t, "policy-register@example.com"))
 	})
 }
 
-// TestPasswordPolicyFollowsTheRelease runs register flows the way a browser on
-// the project's origin does, so each resolves the release deployed there, and
-// reads the minimum the password step shows, which comes from the same
-// resolver the gate uses.
+// TestPasswordPolicyFollowsTheRelease opens a sign-up the way a browser on the
+// project's origin does, so each resolves the release deployed there, and reads
+// the minimum the page shows, which comes from the same resolver the gate uses.
 func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 	t.Parallel()
 
@@ -441,23 +409,11 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 		t.Helper()
 		deployPolicies(t, client, project.ID, policies...)
 	}
-	// shownMinimum opens a register flow at the origin and returns the minimum
-	// its password step shows, 0 without a policy.
+	// shownMinimum is the minimum the sign-up page at the origin shows.
 	shownMinimum := func(t *testing.T) int {
 		t.Helper()
-		body, err := json.Marshal(map[string]string{"project_id": project.ID, "purpose": "register"})
-		require.NoError(t, err)
-		resp, raw := postFlow(t, "/projects/"+project.ID+"/flows", body, origin, nil)
-		require.Equal(t, http.StatusCreated, resp.StatusCode, string(raw))
-		var opened api.FlowResponse
-		require.NoError(t, opened.UnmarshalJSON(raw), string(raw))
-		for _, field := range opened.Step.Fields {
-			if field.Name == "x-auth-methods#password" {
-				return field.Validation.Or(api.FieldValidation{}).MinLength.Or(0)
-			}
-		}
-		require.Fail(t, "no password field", string(raw))
-		return 0
+		resp, raw := visitorAt(project.ID, origin).post(t, "/projects/"+project.ID+"/sign_ups", map[string]any{})
+		return passwordLength(t, answered(t, resp, raw)).Min
 	}
 	minimum := func(n int) api.PublishPolicyRequest {
 		return passwordPolicyRequest(api.PasswordSetConfig{MinLength: api.NewOptInt(n)})
@@ -470,8 +426,8 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 	// newest revision but not what the deployed release serves.
 	_, err = client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
 		Bundle: api.ConfigurationBundle{
-			FlowDefinitions: []api.FlowDefinition{passwordRegisterFlowDefinition("human-user")},
-			Policies:        []api.PublishPolicyRequest{minimum(16)},
+			Schemas:  []api.ConfigurationBundleSchemasItem{defaultSchemaItem(t)},
+			Policies: []api.PublishPolicyRequest{minimum(16)},
 		},
 	}, api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
@@ -597,7 +553,7 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	require.IsType(t, &api.SetUserPasswordForbidden{}, unlisted, helpers.MustMarshal(t, unlisted))
 }
 
-// deployPolicies builds a release of the register flow and policies and deploys
+// deployPolicies builds a release of the default user schema and policies and deploys
 // it to the primary origins.
 func deployPolicies(t *testing.T, client *helpers.ApiClient, projectID string, policies ...api.PublishPolicyRequest) {
 	t.Helper()
@@ -614,13 +570,34 @@ func deployPolicies(t *testing.T, client *helpers.ApiClient, projectID string, p
 	}
 }
 
-// buildPolicies builds a release of the register flow and policies.
+// passwordLength is what the page asks of a password.
+func passwordLength(t *testing.T, page *api.SignInResponse) api.SignInActionPasswordLength {
+	t.Helper()
+	for _, action := range page.Actions {
+		if action.Type == api.SignInActionTypePassword {
+			return action.PasswordLength.Value
+		}
+	}
+	require.Fail(t, "the page asks for no password", helpers.MustMarshal(t, page))
+	return api.SignInActionPasswordLength{}
+}
+
+// defaultSchemaItem is a bundle's entry for the default user schema, which a
+// seeded project holds already.
+func defaultSchemaItem(t *testing.T) api.ConfigurationBundleSchemasItem {
+	t.Helper()
+	at, err := url.Parse(defaultSchemaURL())
+	require.NoError(t, err)
+	return api.NewSchemaURLConfigurationBundleSchemasItem(api.SchemaURL{Kind: "schema-url", URL: *at})
+}
+
+// buildPolicies builds a release of the default user schema and policies.
 func buildPolicies(t *testing.T, client *helpers.ApiClient, projectID string, policies ...api.PublishPolicyRequest) api.ReleaseID {
 	t.Helper()
 	built, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
 		Bundle: api.ConfigurationBundle{
-			FlowDefinitions: []api.FlowDefinition{passwordRegisterFlowDefinition("human-user")},
-			Policies:        policies,
+			Schemas:  []api.ConfigurationBundleSchemasItem{defaultSchemaItem(t)},
+			Policies: policies,
 		},
 	}, api.BuildReleaseParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)

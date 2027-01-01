@@ -43,7 +43,7 @@ type consoleRuntime struct {
 	ConsoleProjectID string `json:"console_project_id,omitempty"`
 	// PublishableKey is the default project's browser-safe, origin-scoped
 	// public-plane bearer (root ADR 036: today's preview secret, promoted).
-	// The console's login widget sends it on flow calls and the
+	// The console's login widget sends it on sign-in calls and the
 	// body-delivered handoff exchange. Publishing it here is by design —
 	// it carries `project.read` only and no management operation accepts
 	// it (`internal/api/authz.go`).

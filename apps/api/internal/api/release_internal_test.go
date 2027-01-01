@@ -89,7 +89,7 @@ func TestBuildReleaseRequestShape(t *testing.T) {
 		"branding only": `{"bundle":{"branding":{}}}`,
 		// Every kind is optional, and a kind's array may be empty. An empty
 		// bundle as a whole is the server's to refuse, not the decoder's.
-		"empty kinds": `{"bundle":{"schemas":[],"flow_definitions":[]}}`,
+		"empty kinds": `{"bundle":{"schemas":[],"policies":[]}}`,
 		"schema url":  `{"bundle":{"schemas":[{"kind":"schema-url","url":"https://acme.example/human.json"}]}}`,
 		"oauth only":  `{"bundle":{"oauth":{"enabled":true}}}`,
 	}
@@ -104,7 +104,7 @@ func TestBuildReleaseRequestShape(t *testing.T) {
 	refused := map[string]string{
 		"no bundle":          `{"message":"no content"}`,
 		"pointers":           `{"pointers":[{"kind":"schema","revision_id":"sch_1"}],"bundle":{"branding":{}}}`,
-		"unknown bundle key": `{"bundle":{"flowDefinitions":[{}]}}`,
+		"unknown bundle key": `{"bundle":{"flow_definitions":[{}]}}`,
 		// A project has one branding: an array of them is refused at
 		// decoding, before it can be materialised element by element.
 		"branding as an array": `{"bundle":{"branding":[{},{}]}}`,

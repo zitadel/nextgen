@@ -20,7 +20,6 @@ vi.mock("@/auth/session", async (importOriginal) => {
 const IDPS_QUERY = `*/api/v1/projects/:projectId/connections/query`;
 const IDP_BY_ID = `*/api/v1/projects/:projectId/connections/:id`;
 const SCHEMAS = `*/api/v1/projects/:projectId/schemas`;
-const FLOWS = `*/api/v1/projects/:projectId/flow_definitions`;
 
 const CREATED_AT = "2026-07-12T16:59:04Z";
 const UPDATED_AT = "2026-08-01T09:00:00Z";
@@ -69,19 +68,6 @@ const EMPLOYEES = schema("sch_employees", "Employees", {
   password: { enabled: true },
 });
 
-const LOGIN_FLOW = {
-  id: "flow_login",
-  project_id: "proj_test",
-  created_at: CREATED_AT,
-  updated_at: CREATED_AT,
-  flow_definition: {
-    name: "default-login",
-    user_schema: "sch_customers",
-    purposes: { login: "identifier" },
-    steps: [{ name: "identifier", sso_providers: ["google"] }],
-  },
-};
-
 /**
  * The reads both screens make. `idps` is what the query answers, or `403` for
  * a caller without `connection.read`. Returns the bodies the query was sent, so a
@@ -90,11 +76,9 @@ const LOGIN_FLOW = {
 function serve({
   idps = [GOOGLE, GITHUB] as unknown[] | 403,
   schemas = [CUSTOMERS, EMPLOYEES],
-  flows = [LOGIN_FLOW],
 }: {
   idps?: unknown[] | 403;
   schemas?: unknown[];
-  flows?: unknown[];
 } = {}) {
   const bodies: Array<Record<string, unknown>> = [];
   server.use(
@@ -110,7 +94,6 @@ function serve({
       return HttpResponse.json({ connections: idps });
     }),
     http.get(SCHEMAS, () => HttpResponse.json({ schemas })),
-    http.get(FLOWS, () => HttpResponse.json({ flow_definitions: flows })),
     http.get(IDP_BY_ID, ({ params }) => {
       const found = (idps === 403 ? [] : idps).find(
         (idp) => (idp as { id: string }).id === params.id,
@@ -305,10 +288,6 @@ describe("identity provider detail", () => {
       "href",
       expect.stringContaining("/schemas/sch_customers"),
     );
-    expect(usedBy.getByRole("link", { name: "Default login" })).toHaveAttribute(
-      "href",
-      expect.stringContaining("/flow-definitions/flow_login"),
-    );
     // The document viewer and its CLI hint, and nothing that writes.
     expect(screen.getByRole("tab", { name: "JSON" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /delete|edit|save/i })).not.toBeInTheDocument();
@@ -325,6 +304,6 @@ describe("identity provider detail", () => {
     serve();
     await renderAt("/authentication/connections/idp_github");
     expect(await screen.findByRole("heading", { name: "GitHub" })).toBeInTheDocument();
-    expect(screen.getAllByText("Not used")).toHaveLength(2);
+    expect(screen.getByText("Not used")).toBeInTheDocument();
   });
 });

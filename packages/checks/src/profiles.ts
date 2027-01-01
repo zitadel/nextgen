@@ -6,7 +6,7 @@ import type { CheckStatus } from "./rules";
 export interface CredentialMethods {
   /** The user schema enables passwords. */
   password: boolean;
-  /** The user schema enables passkeys, and some step lets a person create one. */
+  /** The user schema enables passkeys. */
   passkey: boolean;
   /** A passkey can be all someone has: sign-up lets them finish without a password. */
   passkeyAlone: boolean;
@@ -49,7 +49,7 @@ export const PROFILE_PHRASES: Readonly<Record<string, string>> = Object.fromEntr
  *
  * - only a password, wherever the schema allows passwords: it is what an
  *   import and every sign-up before passkeys left people with;
- * - a password and a passkey, wherever a step also lets people create one;
+ * - a password and a passkey, wherever it allows passkeys as well;
  * - only a passkey, where sign-up lets someone finish without a password.
  *
  * A project that knows better says so: a profile a promise in
@@ -101,62 +101,6 @@ export function holders(facts: ConfigFacts, named: readonly string[] = []): Hold
       })),
     ),
   ];
-}
-
-/** A flow definition, as far as telling who can sign up with what needs it. */
-export interface FlowShape {
-  purposes?: Record<string, string | undefined>;
-  steps?: {
-    name?: string;
-    fields?: unknown[];
-    actions?: { name?: string; kind?: string }[];
-    transitions?: Record<string, { target?: string; purpose?: string } | undefined> | null;
-  }[];
-}
-
-/**
- * What a flow's sign-up asks people to come by. `password`: some way through
- * it asks for one. `alone`: another lets a person finish holding a passkey and
- * no password, since a step that creates a passkey can be reached from the
- * start without passing one that asks for a password. Only what the person
- * does counts, so a provider sign-in on the way is not followed: whoever takes
- * it holds a provider account as well.
- */
-export function signUpAsks(flow: FlowShape): { password: boolean; alone: boolean } {
-  const asks = { password: false, alone: false };
-  const steps = new Map((flow.steps ?? []).map((step) => [step.name, step]));
-  const queue = [flow.purposes?.register];
-  const seen = new Set<string>();
-  while (queue.length > 0) {
-    const name = queue.shift();
-    const step = name === undefined || seen.has(name) ? undefined : steps.get(name);
-    if (name === undefined || !step) {
-      continue;
-    }
-    seen.add(name);
-    if ((step.fields ?? []).some(isPasswordField)) {
-      asks.password = true;
-      continue;
-    }
-    const actions = step.actions ?? [];
-    if (actions.some((action) => action.kind === "passkey_register")) {
-      asks.alone = true;
-    }
-    for (const action of actions) {
-      const transition = action.name ? step.transitions?.[action.name] : undefined;
-      // A link to another purpose leaves sign-up.
-      if (transition?.target && !transition.purpose) {
-        queue.push(transition.target);
-      }
-    }
-  }
-  return asks;
-}
-
-function isPasswordField(field: unknown): boolean {
-  const name =
-    typeof field === "string" ? field : ((field as { name?: unknown } | null)?.name ?? "");
-  return typeof name === "string" && /(^|[#/.])password$/i.test(name);
 }
 
 /** The session methods a profile's holder can get in with. */

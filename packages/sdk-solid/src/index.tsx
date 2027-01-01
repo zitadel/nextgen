@@ -24,11 +24,11 @@ import {
 import { flagAttr } from "@zitadel/sdk-core/types";
 
 import type {
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowStepDetail,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
   ZitadelWidgetAttributes,
@@ -56,8 +56,7 @@ declare module "solid-js" {
      */
     interface IntrinsicElements {
       /**
-       * The sign-in flow widget. Its attributes and properties mirror the props of
-       * {@link ZitadelLogin}.
+       * The sign-in widget. Its attributes and properties mirror the props of {@link ZitadelLogin}.
        */
       [widgetTags.login]: Omit<HTMLAttributes<HTMLElement>, "ref"> & {
         /**
@@ -93,48 +92,33 @@ declare module "solid-js" {
          */
         "publishable-key"?: string;
         /**
-         * The purpose of the flow. The older name of `flow-purpose`: both set the same thing, and
-         * `flow-purpose` wins when both are set. A purpose that is set, `login` included, wins over
-         * the page's `flow_purpose` query parameter.
+         * The attribute that opens the sign-in screen (`login`) or the sign-up screen (`register`).
          */
         purpose?: string;
         /**
-         * The attribute that selects a flow definition by name.
+         * The attribute that asks for the login name and the password on one screen or on two.
          */
-        "flow-name"?: string;
+        steps?: "one" | "two";
         /**
-         * The screen to open, such as `"register"` for the sign-up screen.
-         *
-         * It sets the same thing as `purpose`, and wins over it when both are set. When unset, and
-         * `purpose` is unset or `login`, the `flow_purpose` query parameter of the page is used,
-         * which `signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a
-         * value of that parameter that is not a known purpose is ignored. A value set here is sent
-         * as it is, without a check, and the server refuses a purpose that it does not know.
-         *
-         * @defaultValue unset, so `purpose` applies
-         * @example "register"
+         * The attribute that names the way to sign in that is offered first.
          */
-        "flow-purpose"?: string;
+        first?: "password" | "passkey";
         /**
-         * The account name to pre-fill in the sign-in field, such as an email address.
-         *
-         * It must have at most 254 characters and no control or bidirectional control character. The widget never submits it for
-         * the user and never looks it up, and the login hint of an authorization request takes its place.
-         * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
-         * and in logs, and carries no secret. A value that is not acceptable is ignored with a warning.
-         *
-         * @example "ada@example.com"
+         * Whether to offer a passkey after a sign-in with a password, as a boolean attribute.
+         */
+        "attr:offer-passkey"?: string;
+        /**
+         * The function that gets the token of the project's own captcha, assigned as a DOM property.
+         */
+        "prop:solveCaptcha"?: () => Promise<string>;
+        /**
+         * The attribute that pre-fills the sign-in field.
          */
         "account-name"?: string;
         /**
-         * The team to scope the sign-in to.
-         *
-         * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
-         * parameter of the page is used. A value that is not acceptable is ignored with a warning.
-         *
-         * @example "team-1"
+         * The attribute that names the user schema of a new account.
          */
-        "team-id"?: string;
+        "user-schema"?: string;
         /**
          * The attribute that names where to go after a successful sign-in.
          */
@@ -160,25 +144,25 @@ declare module "solid-js" {
          */
         "attr:suppress-password-toggle"?: string;
         /**
-         * Called when the flow shows a new step.
+         * Called when the login shows a new step.
          */
-        "on:zitadel-flow-step"?: (event: CustomEvent<ZitadelFlowStepDetail>) => void;
+        "on:zitadel-login-step"?: (event: CustomEvent<ZitadelLoginStepDetail>) => void;
         /**
          * Called when the visitor submits input in a step.
          */
-        "on:zitadel-flow-input"?: (event: CustomEvent<ZitadelFlowInputDetail>) => void;
+        "on:zitadel-login-input"?: (event: CustomEvent<ZitadelLoginInputDetail>) => void;
         /**
-         * Called when the flow completes.
+         * Called when the sign-in completes.
          */
-        "on:zitadel-flow-complete"?: (event: CustomEvent<ZitadelFlowCompleteDetail>) => void;
+        "on:zitadel-login-complete"?: (event: CustomEvent<ZitadelLoginCompleteDetail>) => void;
         /**
-         * Called when the flow is about to redirect, for example to an identity provider.
+         * Called when the login is about to redirect, for example to an identity provider.
          */
-        "on:zitadel-flow-redirect"?: (event: CustomEvent<ZitadelFlowRedirectDetail>) => void;
+        "on:zitadel-login-redirect"?: (event: CustomEvent<ZitadelLoginRedirectDetail>) => void;
         /**
-         * Called when the flow fails.
+         * Called when the sign-in fails.
          */
-        "on:zitadel-flow-error"?: (event: CustomEvent<ZitadelFlowErrorDetail>) => void;
+        "on:zitadel-login-error"?: (event: CustomEvent<ZitadelLoginErrorDetail>) => void;
       };
       /**
        * The sign-out widget. Its attributes and properties mirror the props of
@@ -326,10 +310,10 @@ function projectAttributes(props: {
  * The props of {@link ZitadelLogin}: the widget props from `@zitadel/sdk-core`, the standard HTML
  * attributes and a `ref`.
  *
- * The standard HTML attributes let an app style and label the
- * sign-in flow without a wrapper element. Nothing else reaches the element: a prop outside the widget
- * props and those attributes is a type error, so nothing the type accepts is dropped. The widget
- * props themselves are documented once, in `@zitadel/sdk-core`.
+ * The standard HTML attributes let an app style and label the login without a wrapper element.
+ * Nothing else reaches the element: a prop outside the widget props and those attributes is a type
+ * error, so nothing the type accepts is dropped. The widget props themselves are documented once,
+ * in `@zitadel/sdk-core`.
  *
  * @example
  * ```tsx
@@ -432,14 +416,14 @@ export type ZitadelSessionProps = CoreSessionProps &
 export { configureZitadel, getApi, getZitadelConfig };
 export type { ZitadelConfig, ZitadelProject };
 export type {
-  ZitadelFlowPurpose,
-  ZitadelFlowStep,
-  ZitadelFlowBehavior,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowStepDetail,
+  ZitadelSignInPurpose,
+  ZitadelLoginStep,
+  ZitadelLoginBehavior,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
 } from "./types.js";
@@ -489,13 +473,13 @@ export type {
 } from "@zitadel/sdk-core/session";
 
 /**
- * Renders the `<zitadel-login>` sign-in flow widget.
+ * Renders the `<zitadel-login>` sign-in widget.
  *
- * Use it on the page that signs visitors in. It starts a flow for the given purpose, or resumes
- * one, and renders every screen of it, so the app builds none of them. The component binds the
- * {@link ZitadelProject} handle as a DOM property, writes the project coordinates as attributes
- * (so they are in server markup), and forwards the `zitadel-*` events of the widget to the
- * optional callbacks.
+ * Use it on the page that signs visitors in. It starts a sign-in or a sign-up, or resumes one, and
+ * renders every screen of it, so the app builds none of them. The component binds the
+ * {@link ZitadelProject} handle as a DOM property, writes the project coordinates as attributes (so
+ * they are in server markup), and forwards the `zitadel-*` events of the widget to the optional
+ * callbacks.
  *
  * The component builds its element with Solid's `Dynamic` and the tag name, on purpose. A DOM
  * template that Solid's compiler creates at import time needs a DOM, so the published dist could
@@ -503,21 +487,22 @@ export type {
  * `Dynamic` the dist loads anywhere and server rendering writes a plain custom element tag with
  * its attributes. Do not replace `Dynamic` with a literal `<zitadel-login>` tag in this package.
  *
- * On the server only the tag and its attributes are written; the widget upgrades and starts its
- * flow in the browser after hydration. The attributes `project-id`, `proxy-path`, `url`,
- * `publishable-key`, `variant`, `theme`, `lang`, `suppress-header`, `suppress-password-toggle`
- * and `force-post-sign-in-url` are written into server markup. An unset or empty `resumeFlowId`
- * and `postSignInUrl` write no attribute, a `false` flag writes none, and an empty `proxyPath` is
+ * On the server only the tag and its attributes are written; the widget upgrades and starts the
+ * sign-in in the browser after hydration. The attributes `project-id`, `proxy-path`, `url`,
+ * `publishable-key`, `purpose`, `steps`, `first`, `offer-passkey`, `account-name`, `user-schema`,
+ * `variant`, `theme`, `lang`, `suppress-header`, `suppress-password-toggle` and
+ * `force-post-sign-in-url` are written into server markup. An unset or empty `resumeAttemptId` and
+ * `postSignInUrl` write no attribute, a `false` flag writes none, and an empty `proxyPath` is
  * written as `/`.
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * `zitadel-login-complete` and `zitadel-login-redirect` carry `waitUntil`; the other
  * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
- * The standard HTML attributes are passed to the element with Solid's
- * `attr:` prefix, because Solid would otherwise assign them to a custom element as properties.
- * The `purpose` defaults to `login`.
+ * The standard HTML attributes are passed to the element with Solid's `attr:` prefix, because Solid
+ * would otherwise assign them to a custom element as properties. Without a `purpose` the page's
+ * `purpose` query parameter decides, and then the sign-in screen opens.
  *
  * @param props - The widget props, the standard HTML attributes and an optional `ref`.
  * @returns The JSX element of the widget.
@@ -529,7 +514,7 @@ export type {
  * const project = configureZitadel({ projectId: "my-project" });
  *
  * export function LoginPage() {
- *   return <ZitadelLogin project={project} onFlowComplete={() => console.log("signed in")} />;
+ *   return <ZitadelLogin project={project} onLoginComplete={() => console.log("signed in")} />;
  * }
  * ```
  */
@@ -544,25 +529,27 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       ref={props.ref}
       prop:project={props.project}
       prop:locales={props.locales}
+      prop:solveCaptcha={props.solveCaptcha}
       lang={props.lang}
       {...projectAttributes(props)}
       purpose={props.purpose}
-      flow-name={props.flowName}
-      flow-purpose={props.flowPurpose}
+      steps={props.steps}
+      first={props.first}
+      attr:offer-passkey={flagAttr(props.offerPasskey)}
       account-name={props.accountName}
-      team-id={props.teamId}
+      user-schema={props.userSchema}
       post-sign-in-url={props.postSignInUrl || undefined}
       attr:force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
-      resume-flow-id={props.resumeFlowId || undefined}
+      resume-attempt-id={props.resumeAttemptId || undefined}
       variant={props.variant}
       theme={props.theme}
       attr:suppress-header={flagAttr(props.suppressHeader)}
       attr:suppress-password-toggle={flagAttr(props.suppressPasswordToggle)}
-      on:zitadel-flow-step={(event) => withDetail(event, props.onFlowStep)}
-      on:zitadel-flow-input={(event) => withDetail(event, props.onFlowInput)}
-      on:zitadel-flow-complete={(event) => withDetail(event, props.onFlowComplete)}
-      on:zitadel-flow-redirect={(event) => withDetail(event, props.onFlowRedirect)}
-      on:zitadel-flow-error={(event) => withDetail(event, props.onFlowError)}
+      on:zitadel-login-step={(event) => withDetail(event, props.onLoginStep)}
+      on:zitadel-login-input={(event) => withDetail(event, props.onLoginInput)}
+      on:zitadel-login-complete={(event) => withDetail(event, props.onLoginComplete)}
+      on:zitadel-login-redirect={(event) => withDetail(event, props.onLoginRedirect)}
+      on:zitadel-login-error={(event) => withDetail(event, props.onLoginError)}
     />
   );
 }

@@ -507,7 +507,6 @@ func TestAccessTokenExpandsWithinItsScopes(t *testing.T) {
 		{name: "the principals of a grant list", method: http.MethodPost, path: at + "/role_assignments/query", body: `{"expand":["principal"]}`, own: "role_assignment.read", read: "user.read", shows: `"attributes"`},
 		{name: "the principal of a role assignment", method: http.MethodGet, path: at + "/role_assignments/" + listed.RoleAssignments[0].ID + "?expand=principal", own: "role_assignment.read", read: "user.read", shows: `"attributes"`},
 		{name: "whether a schema is in use", method: http.MethodGet, path: at + "/schemas?expand=in_use", own: "schema.read", read: "user.read"},
-		{name: "the user schema of a flow definition", method: http.MethodGet, path: at + "/flow_definitions?expand=user_schema", own: "flow_definition.read", read: "schema.read"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			status, body := bearerCall(t, token(tt.own), tt.method, tt.path, tt.body)

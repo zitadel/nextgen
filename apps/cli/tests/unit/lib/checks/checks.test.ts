@@ -51,12 +51,12 @@ type Engine = NonNullable<CheckHost["engine"]>;
 const SERVER = "http://127.0.0.1:8099";
 
 /** The file every configuration here holds, from the folder being checked. */
-const FLOW = ".zitadel/flows/default-login.json";
+const POLICY = ".zitadel/policies/authentication.json";
 
 /** A file the engine refuses, from the folder being checked. */
 const PROMISES = ".zitadel/checks.json";
 
-/** What the flow file holds in the commit, and in the working tree after a change. */
+/** What that file holds in the commit, and in the working tree after a change. */
 const COMMITTED = '{"committed":true}\n';
 const CHANGED = '{"committed":false}\n';
 
@@ -72,7 +72,7 @@ const REPORT: CheckReport = {
   counts: { passed: 0, failed: 0, unverified: 0, accepted: 0 },
   results: [],
   accepted: [],
-  login: "flow",
+  login: "calls",
   durationMs: 1,
 };
 
@@ -143,7 +143,7 @@ function anEngineFailingWith(failure: unknown): Engine {
  * @returns The folder.
  */
 async function aConfigurationIn(dir: string): Promise<string> {
-  await write(dir, { [FLOW]: CHANGED });
+  await write(dir, { [POLICY]: CHANGED });
   return dir;
 }
 
@@ -154,8 +154,8 @@ async function aConfigurationIn(dir: string): Promise<string> {
  * @returns The repository's folder.
  */
 async function aChangedRepository(): Promise<string> {
-  const dir = await scratch.committed({ [FLOW]: COMMITTED });
-  await write(dir, { [FLOW]: CHANGED });
+  const dir = await scratch.committed({ [POLICY]: COMMITTED });
+  await write(dir, { [POLICY]: CHANGED });
   return dir;
 }
 
@@ -313,7 +313,7 @@ describe("Checks.run", () => {
 
     it("reads the folder's name from the folder being checked", async ({ dir }) => {
       const { engine, asked } = anEngine();
-      await write(dir, { [`before/${FLOW}`]: COMMITTED });
+      await write(dir, { [`before/${POLICY}`]: COMMITTED });
 
       await checksOf(await aConfigurationIn(dir), engine).run({
         ...ON_THE_SERVER,
@@ -348,7 +348,7 @@ describe("Checks.run", () => {
     it("compares with the configuration as the commit has it", async () => {
       const read: string[] = [];
       const engine: Engine = async ({ baselineDir = "" }) => {
-        read.push(await readFile(join(baselineDir, FLOW), "utf8"));
+        read.push(await readFile(join(baselineDir, POLICY), "utf8"));
         return REPORT;
       };
 
@@ -368,7 +368,7 @@ describe("Checks.run", () => {
         baseline: { commit: "HEAD" },
       });
 
-      expect(await readFile(join(dir, FLOW), "utf8")).toBe(CHANGED);
+      expect(await readFile(join(dir, POLICY), "utf8")).toBe(CHANGED);
     });
 
     it("removes what it wrote of the commit once the checks ran", async () => {
@@ -795,7 +795,7 @@ describe("Checks.list", () => {
     });
 
     it("lists against the configuration as the commit has it", async () => {
-      const dir = await scratch.committed({ [FLOW]: "{}\n" });
+      const dir = await scratch.committed({ [POLICY]: "{}\n" });
       await aPasswordLoginIn(dir);
 
       const ids = await listed(dir, { baseline: { commit: "HEAD" }, revert: false });
@@ -969,7 +969,7 @@ describe("Checks.run, deploying for the checks", () => {
     });
     expect(refused).toEqual([expect.any(ZitadelLibError)]);
     expect(refused).toMatchObject([
-      { message: expect.stringContaining("Configuration validation failed (5 issues)") },
+      { message: expect.stringContaining("Configuration validation failed (1 issue)") },
     ]);
   });
 

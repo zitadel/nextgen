@@ -4,15 +4,13 @@
  * `zitadel connection add google` write: a password
  * sign-in with Google. Each scenario edits a copy of it.
  */
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runChecks, type CheckOptions, type CheckReport } from "../../src/checks/index";
 
-const here = import.meta.dirname;
-
-export const base = join(here, "base");
+export const base = join(import.meta.dirname, "base");
 
 // biome-ignore lint/suspicious/noExplicitAny: scenarios edit loosely typed config JSON.
 export type Json = Record<string, any>;
@@ -40,12 +38,6 @@ export interface Scenario {
   passes?: string[];
   /** Run on the change alone, without a configuration before it. */
   alone?: boolean;
-  /**
-   * What comes out differently when the same people go through the sign-in
-   * calls: those take nothing from a flow, so a mistake only a flow can hold
-   * locks nobody out there, and a rule only a flow holds is not kept.
-   */
-  overCalls?: Partial<Pick<Scenario, "fails" | "unverified" | "accepted" | "warns" | "passes">>;
 }
 
 /**
@@ -62,10 +54,10 @@ export function expectedVerdict(
 }
 
 /** A good and a broken version of three everyday edits. */
-export const scenarios: Scenario[] = [
+const everyday: Scenario[] = [
   {
     id: "1a",
-    change: "Add a required first name, ask for it at sign-up, take it from Google's given_name",
+    change: "Add a required first name, and take it from Google's given_name",
     edit: (dir) => addFirstName(dir, "given_name"),
     fails: [],
   },
@@ -77,34 +69,35 @@ export const scenarios: Scenario[] = [
   },
   {
     id: "2a",
-    change: "Require MFA: password, then a passkey (the password-passkey preset's flow)",
-    edit: (dir) => requireMfa(dir, { enrollment: true }),
+    change: "Require MFA: a password or Google, then a passkey",
+    edit: (dir) => requireMfa(dir),
     fails: [],
   },
   {
     id: "2b",
-    change: "The same, but the passkey step after the password only signs in with a passkey",
-    edit: (dir) => requireMfa(dir, { enrollment: false }),
-    fails: [
-      "A new person can sign up with google",
-      "Someone who signed up with a password before the change",
-      "Someone who signed up with google before the change",
-      "Someone who holds only a password can still sign in",
-    ],
-    overCalls: { fails: [] },
+    change: "The same, without saying how people get their second factor",
+    edit: async (dir) => {
+      await requireMfa(dir);
+      await rm(join(dir, ".zitadel", "policies", "factor_enrollment.json"));
+    },
+    fails: ["Apply the change"],
   },
   {
     id: "3a",
-    change: "Add a terms checkbox at sign-up, beside the sign-up challenge, on both sign-up steps",
-    edit: (dir) => addTerms(dir, ["register", "register-sso"]),
+    change: "Add a terms checkbox everyone has to tick, beside the sign-up challenge",
+    edit: (dir) => addTerms(dir),
     fails: [],
   },
   {
     id: "3b",
-    change: "The same, but only the password sign-up step asks for it",
-    edit: (dir) => addTerms(dir, ["register"]),
-    fails: ["A new person can sign up with google"],
-    overCalls: { fails: [] },
+    change:
+      "The same, but as a list of the documents they accept, which no sign-up page can ask for",
+    edit: (dir) =>
+      edit(dir, "schemas/default-human-user.json", (schema) => {
+        schema.properties.accepted = { type: "array", minItems: 1, items: { type: "string" } };
+        schema.required.push("accepted");
+      }),
+    fails: ["A new person can sign up with a password", "A new person can sign up with google"],
   },
 ];
 
@@ -115,18 +108,15 @@ export const scenarios: Scenario[] = [
 const traps: Scenario[] = [
   {
     id: "4",
-    change: "Take the Google button off every step, leaving the connection in place",
+    change: "Take Google out of the user schema, leaving the connection in place",
     edit: (dir) =>
-      edit(dir, "flows/default-login.json", (flow) => {
-        for (const step of flow.steps as Json[]) {
-          delete step.sso_providers;
-        }
+      edit(dir, "schemas/default-human-user.json", (schema) => {
+        delete schema["x-auth-methods"].sso;
       }),
     fails: [
       "A new person can sign up with google",
       "Someone who signed up with google before the change",
     ],
-    overCalls: { fails: [] },
   },
   {
     id: "5",
@@ -153,14 +143,14 @@ const traps: Scenario[] = [
   {
     id: "7",
     change: "Turn MFA off again",
-    before: (dir) => requireMfa(dir, { enrollment: true }),
+    before: (dir) => requireMfa(dir),
     edit: (dir) => mfaOff(dir),
     fails: ["The change turns MFA off"],
   },
   {
     id: "7a",
     change: "Turn MFA off again, on purpose (--accept mfa-off)",
-    before: (dir) => requireMfa(dir, { enrollment: true }),
+    before: (dir) => requireMfa(dir),
     edit: (dir) => mfaOff(dir),
     accept: ["mfa-off"],
     fails: [],
@@ -168,24 +158,22 @@ const traps: Scenario[] = [
   },
   {
     id: "8",
-    change: "Fix a Google sign-up that was already broken before the change",
-    before: (dir) => addTerms(dir, ["register"]),
-    edit: (dir) => addTerms(dir, ["register", "register-sso"]),
+    change: "Let Google create accounts, which it did not before the change",
+    before: (dir) => createsNobody(dir),
+    edit: async () => {},
     fails: [],
     // Nobody could sign up with Google under the baseline, so nothing shows
     // whether the people who have a Google sign-in still get in: not a pass.
     unverified: ["Someone who signed up with google before the change"],
-    overCalls: { unverified: [] },
   },
   {
     id: "8a",
-    change: "The same fix, going ahead without that check (--accept existing:google)",
-    before: (dir) => addTerms(dir, ["register"]),
-    edit: (dir) => addTerms(dir, ["register", "register-sso"]),
+    change: "The same, going ahead without that check (--accept existing:google)",
+    before: (dir) => createsNobody(dir),
+    edit: async () => {},
     accept: ["existing:google"],
     fails: [],
     accepted: ["existing:google"],
-    overCalls: { fails: ["--accept existing:google is not needed"], accepted: [] },
   },
 ];
 
@@ -258,22 +246,18 @@ const intent: Scenario[] = [
   },
   {
     id: "12",
-    change: "Take Google off the sign-in steps, with a stale --accept connection-off:google",
+    change:
+      "Turn sign-in with providers off in the user schema, with a stale --accept connection-off:google",
     edit: (dir) =>
-      edit(dir, "flows/default-login.json", (flow) => {
-        for (const step of flow.steps as Json[]) {
-          if (step.name === "identifier" || step.name === "password") {
-            delete step.sso_providers;
-          }
-        }
+      edit(dir, "schemas/default-human-user.json", (schema) => {
+        schema["x-auth-methods"].sso = { enabled: false };
       }),
     accept: ["connection-off:google"],
     fails: [
-      "…and sign in again with google",
+      "A new person can sign up with google",
       "Someone who signed up with google before the change",
       "--accept connection-off:google is not needed",
     ],
-    overCalls: { fails: ["--accept connection-off:google is not needed"] },
   },
   {
     id: "13",
@@ -310,84 +294,38 @@ const intent: Scenario[] = [
 const returning: Scenario[] = [
   {
     id: "15",
-    change: "Stop creating passkeys at sign-in, in a project that already requires MFA",
-    before: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
-    },
+    change: "Drop passwords on purpose (--accept signup:password), in a project that requires MFA",
+    before: (dir) => passwordThenPasskey(dir),
     edit: async (dir) => {
-      await requireMfa(dir, { enrollment: false });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
+      await turnOff(dir, "password");
     },
+    accept: ["signup:password"],
     // Everyone who signs up before the change gets a passkey there, so they
     // all still get in. Whoever has had only a password since before MFA
-    // does not, and can no longer get a passkey.
+    // does not.
     fails: ["Someone who holds only a password can still sign in"],
-    overCalls: { fails: [] },
+    accepted: ["signup:password"],
+    passes: ["Someone who signed up with a password before the change"],
   },
   {
     id: "15a",
-    change: "The same, on purpose (--accept profile:password)",
-    before: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
-    },
+    change: "The same, meaning that lockout as well (--accept profile:password)",
+    before: (dir) => passwordThenPasskey(dir),
     edit: async (dir) => {
-      await requireMfa(dir, { enrollment: false });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
+      await turnOff(dir, "password");
     },
-    accept: ["profile:password"],
+    accept: ["signup:password", "profile:password"],
     fails: [],
-    accepted: ["profile:password"],
-    overCalls: { fails: ["--accept profile:password is not needed"], accepted: [] },
+    accepted: ["signup:password", "profile:password"],
   },
   {
     id: "16",
-    change:
-      "Take the passkey button off the first sign-in step, where people can sign up with only a passkey",
-    before: (dir) => passkeySignUp(dir),
-    edit: async (dir) => {
-      await passkeySignUp(dir);
-      await edit(dir, "flows/default-login.json", (flow) => {
-        const step = (flow.steps as Json[]).find((candidate) => candidate.name === "identifier");
-        if (step) {
-          step.actions = step.actions.filter((action: Json) => action.kind !== "passkey");
-          delete step.transitions.passkey;
-        }
-      });
-    },
+    change: "Turn passkeys off, where people could sign up with nothing else",
+    edit: (dir) => turnOff(dir, "passkey"),
     fails: ["Someone who holds only a passkey can still sign in"],
-    overCalls: { fails: [] },
-  },
-  {
-    id: "17",
-    change: "A login that asks for a passkey nobody can create at sign-in, checked on its own",
-    edit: async (dir) => {
-      await requireMfa(dir, { enrollment: false });
-      await removeGoogle(dir);
-    },
-    alone: true,
-    fails: ["Someone who holds only a password can sign in"],
-    overCalls: { fails: [] },
-  },
-  {
-    id: "18",
-    change: "Raise the password minimum, where people with only a password were locked out already",
-    before: async (dir) => {
-      await requireMfa(dir, { enrollment: false });
-      await removeGoogle(dir);
-    },
-    edit: async (dir) => {
-      await requireMfa(dir, { enrollment: false });
-      await removeGoogle(dir);
-      await edit(dir, "policies/password.json", (policy) => {
-        policy.config.min_length = 24;
-      });
-    },
-    // Not this change's doing, so it passes and says so.
-    fails: [],
-    warns: ["profile:password"],
-    overCalls: { warns: [] },
+    passes: ["Someone who holds a password and a passkey can still sign in"],
   },
 ];
 
@@ -440,44 +378,37 @@ const promised: Scenario[] = [
   {
     id: "19",
     change:
-      "Stop creating passkeys at sign-in, in a project that promises people with only a password can get one",
+      "Turn MFA off on purpose, in a project that promises people with only a password get a passkey",
     before: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
       await promise(dir, [CAN_ENROLL]);
     },
     edit: async (dir) => {
-      await requireMfa(dir, { enrollment: false });
       await removeGoogle(dir);
       await promise(dir, [CAN_ENROLL]);
     },
-    fails: [
-      "Someone who holds only a password can still sign in",
-      "Promised (password-holders-can-enroll)",
-    ],
-    overCalls: { fails: [] },
+    accept: ["mfa-off"],
+    // They still get in, and nothing asks them for a passkey any more.
+    fails: ["Promised (password-holders-can-enroll)"],
+    accepted: ["mfa-off"],
+    passes: ["Someone who holds only a password can still sign in"],
   },
   {
     id: "19a",
-    change: "Raise the password minimum, where that promise was broken already",
+    change: "Add a terms checkbox, where that promise was broken already",
     before: async (dir) => {
-      await requireMfa(dir, { enrollment: false });
-      await removeGoogle(dir);
+      await passkeysOnly(dir);
       await promise(dir, [CAN_ENROLL]);
     },
     edit: async (dir) => {
-      await requireMfa(dir, { enrollment: false });
-      await removeGoogle(dir);
+      await passkeysOnly(dir);
+      await addTerms(dir);
       await promise(dir, [CAN_ENROLL]);
-      await edit(dir, "policies/password.json", (policy) => {
-        policy.config.min_length = 24;
-      });
     },
     // The lockout is not this change's doing, so the derived check passes
     // with a warning. A promise holds or it does not, whoever broke it.
     fails: ["Promised (password-holders-can-enroll)"],
     warns: ["profile:password"],
-    overCalls: { fails: [], warns: [] },
   },
   {
     id: "20",
@@ -491,7 +422,7 @@ const promised: Scenario[] = [
   },
   {
     id: "20a",
-    change: "Drop the first-name mapping in that project; the sign-up step still asks for it",
+    change: "Drop the first-name mapping in that project; people are asked for it instead",
     before: async (dir) => {
       await addFirstName(dir, "given_name");
       await promise(dir, [FIRST_NAME_FROM_GOOGLE]);
@@ -511,8 +442,7 @@ const promised: Scenario[] = [
     id: "21",
     change: "Turn MFA off on purpose, in a project that promises two factor types",
     before: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
       await promise(dir, [TWO_FACTORS]);
     },
     edit: async (dir) => {
@@ -538,12 +468,6 @@ const promised: Scenario[] = [
     fails: [],
     accepted: ["signup:password"],
     passes: ["Promised (no-self-registration)"],
-    // Leaving sign-up out of the flow closes it for the flow alone.
-    overCalls: {
-      fails: ["Promised (no-self-registration)", "--accept signup:password is not needed"],
-      accepted: [],
-      passes: [],
-    },
   },
   {
     id: "22a",
@@ -566,7 +490,6 @@ const promised: Scenario[] = [
       "A new person cannot sign up with a password, as promised (no-self-registration)",
       "Promised (no-self-registration)",
     ],
-    overCalls: { fails: ["Promised (no-self-registration)"], passes: [] },
   },
   {
     id: "22b",
@@ -583,59 +506,35 @@ const promised: Scenario[] = [
     fails: ["Promised (no-self-registration)"],
   },
   {
-    id: "22c",
-    change: "Close self-registration with the sign_up policy, which every login is held to",
-    before: (dir) => removeGoogle(dir),
-    edit: async (dir) => {
-      await removeGoogle(dir);
-      await edit(dir, "policies/sign_up.json", (policy) => {
-        policy.config.open = false;
-      });
-      await promise(dir, [NO_SELF_REGISTRATION]);
-    },
-    accept: ["signup:password"],
-    fails: [],
-    accepted: ["signup:password"],
-    passes: ["Promised (no-self-registration)"],
-  },
-  {
     id: "23",
     change: "Raise the password minimum where sign-up is closed and MFA is on",
     before: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
       await closeSignUp(dir);
       await promise(dir, [NO_SELF_REGISTRATION, TWO_FACTORS]);
     },
     edit: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
       await closeSignUp(dir);
       await promise(dir, [NO_SELF_REGISTRATION, TWO_FACTORS]);
       await edit(dir, "policies/password.json", (policy) => {
         policy.config.min_length = 24;
       });
     },
-    // Nobody can sign up to try the skip link, so someone who holds only a
-    // password tries it at sign-in: the floor is still checked.
+    // Nobody can sign up to try to get around the second factor, so someone who
+    // holds only a password tries at sign-in: the floor is still checked.
     fails: [],
     passes: ["Nobody gets in on one factor when MFA is on", "Promised (two-factors)"],
-    overCalls: {
-      fails: ["Promised (no-self-registration)"],
-      passes: ["Nobody gets in on one factor when MFA is on", "Promised (two-factors)"],
-    },
   },
   {
     id: "24",
     change: "Drop a promise that still holds, and change nothing else",
     before: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
       await promise(dir, [CAN_ENROLL]);
     },
     edit: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
       await promise(dir, []);
     },
     // A promise that goes is a change of its own, whether or not it holds.
@@ -645,13 +544,11 @@ const promised: Scenario[] = [
     id: "24a",
     change: "Drop that promise on purpose (--accept promise:password-holders-can-enroll)",
     before: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
       await promise(dir, [CAN_ENROLL]);
     },
     edit: async (dir) => {
-      await requireMfa(dir, { enrollment: true });
-      await removeGoogle(dir);
+      await passwordThenPasskey(dir);
       await promise(dir, []);
     },
     accept: ["promise:password-holders-can-enroll"],
@@ -666,34 +563,12 @@ const promised: Scenario[] = [
  */
 const overlooked: Scenario[] = [
   {
-    id: "25",
-    change: "Take sign-up out of a flow whose sign-in still sends unknown people there",
-    before: (dir) => removeGoogle(dir),
-    edit: async (dir) => {
-      await removeGoogle(dir);
-      await edit(dir, "flows/default-login.json", (flow) => {
-        delete flow.purposes.register;
-        const step = stepOf(flow, "identifier");
-        delete step.transitions.register;
-        step.actions = step.actions.filter((action: Json) => action.name !== "register");
-      });
-      await promise(dir, [NO_SELF_REGISTRATION]);
-    },
-    accept: ["signup:password"],
-    fails: ["Promised (no-self-registration)"],
-    accepted: ["signup:password"],
-    overCalls: {
-      fails: ["Promised (no-self-registration)", "--accept signup:password is not needed"],
-      accepted: [],
-    },
-  },
-  {
     id: "26",
     change: "Promise that sign-up is closed where it is open, and people have user names",
     alone: true,
     edit: async (dir) => {
       await removeGoogle(dir);
-      await signInWithUsername(dir);
+      await edit(dir, "schemas/default-human-user.json", named);
       await promise(dir, [NO_SELF_REGISTRATION]);
     },
     fails: ["Promised (no-self-registration)"],
@@ -705,9 +580,7 @@ const overlooked: Scenario[] = [
     before: (dir) => callGoogle(dir, "password"),
     edit: async (dir) => {
       await callGoogle(dir, "password");
-      await edit(dir, "policies/sign_up.json", (policy) => {
-        policy.config.open = false;
-      });
+      await closeSignUp(dir);
     },
     accept: ["signup:password"],
     fails: ["A new person can sign up with the password connection"],
@@ -719,17 +592,13 @@ const overlooked: Scenario[] = [
     before: (dir) => addPartners(dir),
     edit: async () => {},
     revert: true,
-    // The flow signs in people of one schema, so partners had no way in before.
-    fails: [],
-    overCalls: {
-      fails: [
-        "The change removes the partner-user schema",
-        'Someone of "partner-user" who holds only a password can still sign in',
-        'Someone of "partner-user" who holds a password and a passkey can still sign in',
-        'Someone of "partner-user" who holds only a passkey can still sign in',
-      ],
-      passes: ['Someone of "partner-user" who holds only a password still gets in after a revert'],
-    },
+    fails: [
+      "The change removes the partner-user schema",
+      'Someone of "partner-user" who holds only a password can still sign in',
+      'Someone of "partner-user" who holds a password and a passkey can still sign in',
+      'Someone of "partner-user" who holds only a passkey can still sign in',
+    ],
+    passes: ['Someone of "partner-user" who holds only a password still gets in after a revert'],
   },
   {
     id: "28a",
@@ -737,18 +606,13 @@ const overlooked: Scenario[] = [
     before: (dir) => addPartners(dir),
     edit: async (dir) => {
       await addPartners(dir);
-      await edit(dir, "schemas/partner-user.json", (schema) => {
-        schema["x-auth-methods"].password.enabled = false;
-      });
+      await turnOff(dir, "password", "partner-user");
     },
-    fails: [],
-    overCalls: {
-      // Whoever also holds a passkey types their password first, and is told it is wrong.
-      fails: [
-        'Someone of "partner-user" who holds only a password can still sign in',
-        'Someone of "partner-user" who holds a password and a passkey can still sign in',
-      ],
-    },
+    // Whoever also holds a passkey types their password first, and is told it is wrong.
+    fails: [
+      'Someone of "partner-user" who holds only a password can still sign in',
+      'Someone of "partner-user" who holds a password and a passkey can still sign in',
+    ],
   },
   {
     id: "29",
@@ -760,13 +624,10 @@ const overlooked: Scenario[] = [
       "Someone who signed up with a password before the change",
       "Someone who holds only a password can still sign in",
     ],
-    passes: ["A new person can sign up with a passkey"],
-    overCalls: {
-      passes: [
-        "A new person can sign up with a passkey",
-        "Someone who holds only a passkey can still sign in",
-      ],
-    },
+    passes: [
+      "A new person can sign up with a passkey",
+      "Someone who holds only a passkey can still sign in",
+    ],
   },
   {
     id: "29a",
@@ -832,20 +693,15 @@ const overlooked: Scenario[] = [
     edit: async (dir) => {
       await removeGoogle(dir);
       await addPartners(dir);
-      await edit(dir, "schemas/partner-user.json", (schema) => {
-        schema["x-auth-methods"].password.enabled = false;
-      });
+      await turnOff(dir, "password", "partner-user");
       await promise(dir, [PASSWORD_HOLDERS_GET_IN]);
     },
-    // The flow signs in people of one schema, and a promise is about all of them.
-    fails: [],
-    overCalls: {
-      fails: [
-        'Someone of "partner-user" who holds only a password can sign in',
-        "Promised (password-holders-get-in)",
-      ],
-      passes: ["Someone who holds only a password can sign in"],
-    },
+    // A promise is about the people of every schema.
+    fails: [
+      'Someone of "partner-user" who holds only a password can sign in',
+      "Promised (password-holders-get-in)",
+    ],
+    passes: ["Someone who holds only a password can sign in"],
   },
   {
     id: "34",
@@ -855,20 +711,15 @@ const overlooked: Scenario[] = [
     edit: async (dir) => {
       await removeGoogle(dir);
       await addPartners(dir);
-      await edit(dir, "schemas/partner-user.json", (schema) => {
-        schema["x-auth-methods"].password.enabled = false;
-        schema["x-auth-methods"].passkey.enabled = false;
-      });
+      await turnOff(dir, "password", "partner-user");
+      await turnOff(dir, "passkey", "partner-user");
       await promise(dir, [PASSWORD_HOLDERS_GET_IN]);
     },
-    fails: [],
-    overCalls: {
-      fails: [
-        'Someone of "partner-user" who holds only a password can sign in',
-        "Promised (password-holders-get-in)",
-      ],
-      passes: ["Someone who holds only a password can sign in"],
-    },
+    fails: [
+      'Someone of "partner-user" who holds only a password can sign in',
+      "Promised (password-holders-get-in)",
+    ],
+    passes: ["Someone who holds only a password can sign in"],
   },
   {
     id: "35",
@@ -876,7 +727,7 @@ const overlooked: Scenario[] = [
     alone: true,
     edit: async (dir) => {
       await removeGoogle(dir);
-      await addDates(dir, ["register"]);
+      await addDates(dir);
     },
     fails: [],
     passes: [
@@ -898,7 +749,6 @@ const overlooked: Scenario[] = [
     change: "Promise that everyone new chooses a password, where a passkey alone signs up as well",
     alone: true,
     edit: async (dir) => {
-      await passkeySignUp(dir);
       await removeGoogle(dir);
       await promise(dir, [EVERYONE_NEW_HAS_A_PASSWORD]);
     },
@@ -917,18 +767,13 @@ const overlooked: Scenario[] = [
       await removeGoogle(dir);
       await promise(dir, [PASSWORD_HOLDERS_GET_IN]);
       await addPartners(dir);
-      await edit(dir, "schemas/partner-user.json", (schema) => {
-        schema["x-auth-methods"].password.enabled = false;
-      });
+      await turnOff(dir, "password", "partner-user");
     },
-    fails: [],
-    overCalls: {
-      fails: [
-        'Someone of "partner-user" who holds only a password can sign in',
-        "Promised (password-holders-get-in)",
-      ],
-      passes: ["Someone who holds only a password can still sign in"],
-    },
+    fails: [
+      'Someone of "partner-user" who holds only a password can sign in',
+      "Promised (password-holders-get-in)",
+    ],
+    passes: ["Someone who holds only a password can still sign in"],
   },
   {
     id: "39",
@@ -955,13 +800,12 @@ const overlooked: Scenario[] = [
         schema.properties.age = { type: "integer", minimum: 18, maximum: 35 };
         schema.required.push("age");
       });
-      await askOn(dir, "age", ["register"]);
     },
-    // A step of a stored flow asks for a number as text, and the server
-    // takes no text for one. An app that calls sign-up itself sends a number.
-    fails: ["A new person can sign up with a password"],
-    passes: ["Someone who holds only a password can sign in"],
-    overCalls: { fails: [], passes: ["A new person can sign up with a password"] },
+    fails: [],
+    passes: [
+      "A new person can sign up with a password",
+      "Someone who holds only a password can sign in",
+    ],
   },
   {
     id: "41",
@@ -988,11 +832,30 @@ const overlooked: Scenario[] = [
         schema.required = [...(schema.required ?? []), "languages"];
       });
     },
+    // Nobody of that schema signs up: their accounts are made for them.
     fails: [],
-    overCalls: {
-      fails: [],
-      passes: ['Someone of "partner-user" who holds only a password can sign in'],
-    },
+    passes: ['Someone of "partner-user" who holds only a password can sign in'],
+  },
+  {
+    id: "42",
+    change: "Delete the login flow that an earlier version of Zitadel read",
+    before: storeFlow,
+    edit: async () => {},
+    revert: true,
+    fails: [],
+    warns: ["apply:before"],
+    passes: [
+      "Someone who signed up with a password before the change",
+      "Someone who signed up with google before the change",
+    ],
+  },
+  {
+    id: "42a",
+    change: "Keep that login flow, which a deploy refuses",
+    before: storeFlow,
+    edit: storeFlow,
+    fails: ["Apply the change"],
+    warns: ["apply:before"],
   },
 ];
 
@@ -1006,7 +869,7 @@ export const unchanged: Scenario = {
 
 /** Every change, in the order the demo shows them. */
 export const all: Scenario[] = [
-  ...scenarios,
+  ...everyday,
   ...traps,
   ...intent,
   ...returning,
@@ -1061,13 +924,26 @@ export async function scenarioDirs(
 
 export async function removeGoogle(dir: string): Promise<void> {
   await rm(join(dir, ".zitadel", "connections", "google.json"));
-  await edit(dir, "flows/default-login.json", (flow) => {
-    for (const step of flow.steps as Json[]) {
-      delete step.sso_providers;
-    }
-  });
   await edit(dir, "schemas/default-human-user.json", (schema) => {
     delete schema["x-auth-methods"].sso;
+  });
+}
+
+/** Google signs in who has an account, and creates none. */
+export async function createsNobody(dir: string): Promise<void> {
+  await edit(dir, "connections/google.json", (connection) => {
+    connection.provisioning.creation = "disabled";
+  });
+}
+
+/** Turn off one way to sign in for the people of a user schema. */
+export async function turnOff(
+  dir: string,
+  method: "password" | "passkey",
+  schema = "default-human-user",
+): Promise<void> {
+  await edit(dir, `schemas/${schema}.json`, (content) => {
+    content["x-auth-methods"][method].enabled = false;
   });
 }
 
@@ -1075,13 +951,6 @@ export async function removeGoogle(dir: string): Promise<void> {
 async function callGoogle(dir: string, slug: string): Promise<void> {
   await edit(dir, "connections/google.json", (connection) => {
     connection.slug = slug;
-  });
-  await edit(dir, "flows/default-login.json", (flow) => {
-    for (const step of flow.steps as Json[]) {
-      if (step.sso_providers) {
-        step.sso_providers = [slug];
-      }
-    }
   });
   await edit(dir, "schemas/default-human-user.json", (schema) => {
     schema["x-auth-methods"].sso.providers = [slug];
@@ -1117,16 +986,7 @@ function named(schema: Json): void {
   schema["x-identifier"] = "username";
 }
 
-async function signInWithUsername(dir: string): Promise<void> {
-  await edit(dir, "schemas/default-human-user.json", named);
-  await edit(dir, "flows/default-login.json", (flow) => {
-    for (const step of flow.steps as Json[]) {
-      step.fields = step.fields?.map((field: string) => (field === "email" ? "username" : field));
-    }
-  });
-}
-
-async function addEntra(dir: string): Promise<void> {
+export async function addEntra(dir: string): Promise<void> {
   const google = JSON.parse(
     await readFile(join(dir, ".zitadel", "connections", "google.json"), "utf8"),
   ) as Json;
@@ -1147,16 +1007,15 @@ async function addEntra(dir: string): Promise<void> {
     join(dir, ".zitadel", "connections", "entra.json"),
     JSON.stringify(entra, null, 2),
   );
-  await edit(dir, "flows/default-login.json", (flow) => {
-    for (const step of flow.steps as Json[]) {
-      if (Array.isArray(step.sso_providers)) {
-        step.sso_providers.push("entra");
-      }
-    }
-  });
   await edit(dir, "schemas/default-human-user.json", (schema) => {
     schema["x-auth-methods"].sso.providers.push("entra");
   });
+}
+
+/** Store a login flow, as an earlier version of Zitadel read it. */
+async function storeFlow(dir: string): Promise<void> {
+  await mkdir(join(dir, ".zitadel", "flows"));
+  await writeFile(join(dir, ".zitadel", "flows", "login.json"), '{ "name": "login" }\n');
 }
 
 /** Write what the project promises about its login. */
@@ -1164,29 +1023,10 @@ async function promise(dir: string, promises: Json[]): Promise<void> {
   await writeFile(join(dir, ".zitadel", "checks.json"), JSON.stringify({ promises }, null, 2));
 }
 
-const stepOf = (flow: Json, name: string): Json =>
-  (flow.steps as Json[]).find((step) => step.name === name) as Json;
-
-/** Close self-registration: no sign-up purpose, no link to it, no step that creates a user. */
-async function closeSignUp(dir: string): Promise<void> {
-  await edit(dir, "flows/default-login.json", (flow) => {
-    delete flow.purposes.register;
-    const gone = new Set([
-      "register",
-      "register-password",
-      "register-passkey",
-      "register-sso",
-      "sso-conflict",
-    ]);
-    flow.steps = (flow.steps as Json[]).filter((step) => !gone.has(step.name));
-    for (const step of flow.steps as Json[]) {
-      for (const [name, transition] of Object.entries((step.transitions ?? {}) as Json)) {
-        if (transition.purpose === "register" || gone.has(transition.target)) {
-          delete step.transitions[name];
-          step.actions = (step.actions ?? []).filter((action: Json) => action.name !== name);
-        }
-      }
-    }
+/** Close self-registration. */
+export async function closeSignUp(dir: string): Promise<void> {
+  await edit(dir, "policies/sign_up.json", (policy) => {
+    policy.config.open = false;
   });
 }
 
@@ -1200,26 +1040,13 @@ async function addFirstName(dir: string, claim: string): Promise<void> {
     };
     schema.required.push("first_name");
   });
-  await askOn(dir, "first_name", ["register", "register-sso"]);
   await edit(dir, "connections/google.json", (connection) => {
     connection.claim_mapping.first_name = claim;
   });
 }
 
-/** Require MFA with the password-then-passkey flow; `enrollment` keeps creating a passkey at sign-in. */
-export async function requireMfa(dir: string, options: { enrollment: boolean }): Promise<void> {
-  const flow = JSON.parse(
-    await readFile(join(here, "fragments", "password-passkey-login.json"), "utf8"),
-  ) as Json;
-  if (!options.enrollment) {
-    const step = flow.steps.find((candidate: Json) => candidate.name === "passkey");
-    step.actions = step.actions.filter((action: Json) => action.kind !== "passkey_register");
-    delete step.transitions.passkey_register;
-  }
-  await writeFile(
-    join(dir, ".zitadel", "flows", "default-login.json"),
-    JSON.stringify(flow, null, 2),
-  );
+/** Require MFA; whoever has no second factor yet gets one at their next sign-in. */
+export async function requireMfa(dir: string): Promise<void> {
   await writeFile(
     join(dir, ".zitadel", "policies", "authentication.json"),
     JSON.stringify({ policy: "authentication", config: { mfa_enforced: true } }, null, 2),
@@ -1230,65 +1057,16 @@ export async function requireMfa(dir: string, options: { enrollment: boolean }):
   );
 }
 
-/** The password-then-passkey flow without requiring MFA: a passkey is offered and can be skipped. */
+/** MFA without Google: people sign in with a password and then a passkey, or with a passkey. */
 async function passwordThenPasskey(dir: string): Promise<void> {
-  await cp(
-    join(here, "fragments", "password-passkey-login.json"),
-    join(dir, ".zitadel", "flows", "default-login.json"),
-  );
-}
-
-/**
- * The same flow, with sign-up also offering a passkey in place of a password,
- * as the passkey-first preset does: people can come to hold only a passkey.
- */
-export async function passkeySignUp(dir: string): Promise<void> {
-  await passwordThenPasskey(dir);
-  await edit(dir, "flows/default-login.json", (flow) => {
-    const step = (flow.steps as Json[]).find((candidate) => candidate.name === "register");
-    if (step) {
-      step.actions.push({
-        name: "passkey_register",
-        kind: "passkey_register",
-        primary: false,
-        text_key: "register.action.passkey",
-      });
-      step.transitions.passkey_register = { target: "done" };
-    }
-  });
+  await removeGoogle(dir);
+  await requireMfa(dir);
 }
 
 /** No passwords and no Google: people sign up with a passkey and sign in with it. */
 async function passkeysOnly(dir: string): Promise<void> {
   await removeGoogle(dir);
-  await edit(dir, "schemas/default-human-user.json", (schema) => {
-    schema["x-auth-methods"].password.enabled = false;
-  });
-  await edit(dir, "flows/default-login.json", (flow) => {
-    const action = (name: string, kind: string, text: string) => ({
-      name,
-      kind,
-      primary: kind !== "navigate",
-      text_key: text,
-    });
-    flow.steps = [
-      {
-        ...stepOf(flow, "identifier"),
-        fields: [],
-        actions: [
-          action("passkey", "passkey", "identifier.action.passkey"),
-          action("register", "navigate", "identifier.action.register"),
-        ],
-        transitions: { passkey: { target: "done" }, register: { purpose: "register" } },
-      },
-      {
-        ...stepOf(flow, "register"),
-        actions: [action("passkey_register", "passkey_register", "register.action.passkey")],
-        transitions: { passkey_register: { target: "done" } },
-      },
-      stepOf(flow, "done"),
-    ];
-  });
+  await turnOff(dir, "password");
 }
 
 /** The same address, held by an object the schema requires. */
@@ -1300,13 +1078,6 @@ async function emailInAccount(dir: string): Promise<void> {
     schema.required = ["account"];
     schema["x-identifier"] = "account.email";
   });
-  await edit(dir, "flows/default-login.json", (flow) => {
-    for (const step of flow.steps as Json[]) {
-      step.fields = step.fields?.map((field: string) =>
-        field === "email" ? "account.email" : field,
-      );
-    }
-  });
 }
 
 async function mfaOff(dir: string): Promise<void> {
@@ -1316,17 +1087,15 @@ async function mfaOff(dir: string): Promise<void> {
   );
 }
 
-async function addDates(dir: string, steps: string[]): Promise<void> {
+async function addDates(dir: string): Promise<void> {
   await edit(dir, "schemas/default-human-user.json", (schema) => {
     schema.properties.birthdate = { type: "string", format: "date" };
     schema.properties.call_at = { type: "string", format: "date-time" };
     schema.required.push("birthdate", "call_at");
   });
-  await askOn(dir, "birthdate", steps);
-  await askOn(dir, "call_at", steps);
 }
 
-async function addTerms(dir: string, steps: string[]): Promise<void> {
+async function addTerms(dir: string): Promise<void> {
   await edit(dir, "schemas/default-human-user.json", (schema) => {
     schema.properties.terms_accepted = {
       type: "boolean",
@@ -1334,17 +1103,6 @@ async function addTerms(dir: string, steps: string[]): Promise<void> {
       description: "Accepted the terms.",
     };
     schema.required.push("terms_accepted");
-  });
-  await askOn(dir, "terms_accepted", steps);
-}
-
-async function askOn(dir: string, field: string, steps: string[]): Promise<void> {
-  await edit(dir, "flows/default-login.json", (flow) => {
-    for (const step of flow.steps as Json[]) {
-      if (steps.includes(step.name)) {
-        step.fields.push(field);
-      }
-    }
   });
 }
 

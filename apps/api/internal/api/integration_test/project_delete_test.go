@@ -4,7 +4,6 @@ package integration_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -178,14 +177,9 @@ func TestDeleteProjectClosesEveryWayIn(t *testing.T) {
 	resp, tokens := keeper.refresh(t, refreshTokenOf(t, tokens))
 	require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
 
-	path := "/api/v1/projects/" + f.project.ID
-	resp, opened := browser(t, http.MethodPost, path+"/flows", []byte(`{"purpose":"login"}`))
-	require.Equal(t, http.StatusCreated, resp.StatusCode, string(opened))
-	var flow flowAnswer
-	require.NoError(t, json.Unmarshal(opened, &flow))
-	cookie := flowCookieFrom(t, resp)
-	resp, shown := browser(t, http.MethodGet, path+"/flows/"+flow.ID, nil, cookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, string(shown))
+	person := f.loginOf().visitor()
+	attempt := person.start(t, map[string]any{}).AttemptID.Value
+	person.verify(t, attempt, map[string]any{})
 
 	projectID := api.ProjectID(f.project.ID)
 	operator := operatorSessionClient(t)
@@ -201,12 +195,9 @@ func TestDeleteProjectClosesEveryWayIn(t *testing.T) {
 		got, err := operator.GetProject(t.Context(), api.GetProjectParams{ProjectID: projectID})
 		require.NoError(t, err)
 		assert.IsType(t, &api.GetProjectNotFound{}, got, helpers.MustMarshal(t, got))
-		resp, body := browser(t, http.MethodPost, path+"/flows", []byte(`{"purpose":"login"}`))
-		assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
-		resp, body = browser(t, http.MethodGet, path+"/flows/"+flow.ID, nil, cookie)
-		assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
-		resp, body = browser(t, http.MethodPost, path+"/flows/"+flow.ID+"/submit", []byte(`{"action":"submit","fields":{"email":"nobody@example.test"}}`), cookie)
-		assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
+		person.refused(t, helpers.ProjectPath(f.project.ID, "/sign_ins"), map[string]any{}, http.StatusNotFound, "proj.not_found")
+		person.refused(t, helpers.ProjectPath(f.project.ID, "/sign_ups"), map[string]any{}, http.StatusNotFound, "proj.not_found")
+		person.refused(t, person.verifyPath(attempt), map[string]any{"identifier": f.email, "password": f.password}, http.StatusNotFound, "proj.not_found")
 		tokenResp, answer := keeper.refresh(t, refreshTokenOf(t, tokens))
 		assert.Equal(t, http.StatusUnauthorized, tokenResp.StatusCode, answer)
 	}

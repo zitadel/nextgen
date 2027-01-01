@@ -1,6 +1,6 @@
 import type { ElementRef } from "@angular/core";
 import type { ZitadelLogin as ZitadelLoginElement } from "@zitadel/components";
-import type { ZitadelFlowPurpose, ZitadelLoginHandlers } from "@zitadel/sdk-core/types";
+import type { ZitadelSignInPurpose, ZitadelLoginHandlers } from "@zitadel/sdk-core/types";
 import { withDetail } from "@zitadel/sdk-core/types";
 
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
@@ -12,7 +12,7 @@ import { proxyPathAttr } from "@zitadel/sdk-core/types";
 import "@zitadel/components";
 
 /**
- * Renders the Zitadel sign-in, registration and other flows inside an Angular template.
+ * Renders the Zitadel sign-in and sign-up inside an Angular template.
  *
  * The component wraps the `<zitadel-login>` widget so that you bind inputs and outputs the Angular
  * way instead of driving a custom element by hand. It has the selector `zitadel-auth-login`, not
@@ -20,24 +20,24 @@ import "@zitadel/components";
  * Use it on the page that signs a user in. To show who is signed in or to sign out, use {@link
  * ZitadelSession} or {@link ZitadelLogout}.
  *
- * The {@link ZitadelLogin.project | project} handle is bound as a DOM property. The
- * discrete project id and same-origin proxy path are bound as properties too, and again as the
- * `project-id` and `proxy-path` attributes, so a server-rendered page carries them before
- * hydration. The handle wins over the discrete inputs, as it does inside the widget. Callbacks,
+ * The {@link ZitadelLogin.project | project} handle is bound as a DOM property. The discrete
+ * project id and same-origin proxy path are bound as properties too, and again as the `project-id`
+ * and `proxy-path` attributes, so a server-rendered page carries them before hydration. The handle
+ * wins over the discrete inputs, as it does inside the widget. Callbacks, `solveCaptcha` and
  * `locales` are properties and are not part of server markup. The boolean options are boolean
  * attributes, present when `true` and absent otherwise, so server markup carries them. The
- * `variant`, `theme` and `lang` inputs and the publishable key of the handle are attributes too. The
- * widget fires `zitadel-*` events, and the component hands each detail to the callback inputs
- * {@link ZitadelLogin.onFlowStep}, {@link ZitadelLogin.onFlowInput}, {@link
- * ZitadelLogin.onFlowComplete}, {@link ZitadelLogin.onFlowRedirect} and {@link
- * ZitadelLogin.onFlowError}, so a template binds `[onFlowComplete]="onComplete"` and not an
- * output.
+ * `purpose`, `steps`, `first`, `variant`, `theme` and `lang` inputs and the publishable key of the
+ * handle are attributes too. The widget fires `zitadel-*` events, and the component hands each
+ * detail to the callback inputs {@link ZitadelLogin.onLoginStep},
+ * {@link ZitadelLogin.onLoginInput}, {@link ZitadelLogin.onLoginComplete},
+ * {@link ZitadelLogin.onLoginRedirect} and {@link ZitadelLogin.onLoginError}, so a template binds
+ * `[onLoginComplete]="onComplete"` and not an output.
  *
  * The callbacks are inputs, not outputs, because an output drops whatever its subscribers return.
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * `zitadel-login-complete` and `zitadel-login-redirect` carry `waitUntil`; the other
  * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * The standard HTML attributes (`class`, `style`, `id`, `data-*` and `aria-*`) belong to the
@@ -46,7 +46,7 @@ import "@zitadel/components";
  *
  * The widget is defined only in a browser. On the server the tag renders as an unknown element
  * until the browser upgrades it, so mount the component on the client after hydration. A widget
- * that starts before its configuration arrives shows an error instead of the flow.
+ * that starts before its configuration arrives shows an error instead of the login.
  *
  * Every input, the callbacks included, is a signal input declared with `input()`, so the component
  * needs Angular 19 or later. Templates bind them as they bind any input. The inputs are exactly
@@ -60,7 +60,7 @@ import "@zitadel/components";
  * <zitadel-auth-login
  *   [project]="project"
  *   postSignInUrl="/"
- *   [onFlowComplete]="onComplete"
+ *   [onLoginComplete]="onComplete"
  * />
  * ```
  *
@@ -71,11 +71,11 @@ import "@zitadel/components";
   standalone: true,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   host: {
-    "(zitadel-flow-step)": "forwardFlowStep($event)",
-    "(zitadel-flow-input)": "forwardFlowInput($event)",
-    "(zitadel-flow-complete)": "forwardFlowComplete($event)",
-    "(zitadel-flow-redirect)": "forwardFlowRedirect($event)",
-    "(zitadel-flow-error)": "forwardFlowError($event)",
+    "(zitadel-login-step)": "forwardLoginStep($event)",
+    "(zitadel-login-input)": "forwardLoginInput($event)",
+    "(zitadel-login-complete)": "forwardLoginComplete($event)",
+    "(zitadel-login-redirect)": "forwardLoginRedirect($event)",
+    "(zitadel-login-error)": "forwardLoginError($event)",
   },
   template: `<zitadel-login
     #el
@@ -89,13 +89,15 @@ import "@zitadel/components";
     [locales]="locales()"
     [attr.lang]="lang() ?? null"
     [attr.purpose]="purpose()"
-    [attr.flow-name]="flowName()"
-    [attr.flow-purpose]="flowPurpose()"
+    [attr.steps]="steps() ?? null"
+    [attr.first]="first() ?? null"
+    [attr.offer-passkey]="offerPasskey() ? '' : null"
+    [solveCaptcha]="solveCaptcha()"
     [attr.account-name]="accountName()"
-    [attr.team-id]="teamId()"
+    [attr.user-schema]="userSchema()"
     [attr.post-sign-in-url]="postSignInUrl() || null"
     [attr.force-post-sign-in-url]="forcePostSignInUrl() ? '' : null"
-    [attr.resume-flow-id]="resumeFlowId() || null"
+    [attr.resume-attempt-id]="resumeAttemptId() || null"
     [attr.variant]="variant() ?? null"
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"
@@ -149,48 +151,78 @@ export class ZitadelLogin {
    */
   readonly proxyPath = input<string>();
   /**
-   * The purpose of the flow. The older name of {@link ZitadelLogin.flowPurpose}: both set the same
-   * thing, and {@link ZitadelLogin.flowPurpose} wins when both are set. A purpose that is set,
-   * `login` included, wins over the page's `flow_purpose` query parameter.
+   * The screen to open: `"login"` to sign in, `"register"` to create an account.
    *
-   * Use `"login"` on a sign-in page and the registration purpose on a sign-up page. It is ignored
-   * when {@link ZitadelLogin.resumeFlowId} resolves to an existing flow. It is written as
-   * the `purpose` attribute.
+   * When unset, the `purpose` query parameter of the page is used, which `signIn()`, the server
+   * `ensureAuthenticated()` and the `signedIn()` guards set. A purpose that is set, `login`
+   * included, wins over the parameter. The sign-up screen opens only where the project's sign-up
+   * policy lets people create an account. It is written as the `purpose` attribute.
    *
-   * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
+   * @defaultValue unset, which opens the sign-in screen unless the page's `purpose` says otherwise
    *
    * @example
    * ```html
    * <zitadel-auth-login purpose="register" />
    * ```
    */
-  readonly purpose = input<ZitadelFlowPurpose | undefined>(undefined);
+  readonly purpose = input<ZitadelSignInPurpose | undefined>(undefined);
   /**
-   * The screen to open, such as `"register"` for the sign-up screen.
+   * How many screens a login name and a password take.
    *
-   * It sets the same thing as {@link ZitadelLogin.purpose}, and wins over it when both are set.
-   * When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter of the page
-   * is used, which `signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set;
-   * a value of that parameter that is not a known purpose is ignored. A value set here is sent as
-   * it is, without a check, and the server refuses a purpose that it does not know.
+   * `"two"` asks for the login name first and for the password on the next screen, `"one"` for both
+   * at once. It changes the look only: what a person has to prove is the project's setting. It is
+   * written as the `steps` attribute.
    *
-   * @defaultValue unset, so {@link ZitadelLogin.purpose} applies
-   * @example "register"
-   */
-  readonly flowPurpose = input<ZitadelFlowPurpose | undefined>();
-  /**
-   * The name of the flow definition to run.
-   *
-   * Unset runs the project's default flow for {@link ZitadelLogin.purpose}. Set it to run
-   * a named flow that you configured for a product line or a tenant. It is written as the
-   * `flow-name` attribute.
+   * @defaultValue "two"
    *
    * @example
    * ```html
-   * <zitadel-auth-login flowName="partner-login" />
+   * <zitadel-auth-login steps="one" />
    * ```
    */
-  readonly flowName = input<string>();
+  readonly steps = input<"one" | "two">();
+  /**
+   * The way to sign in that is offered first where the project allows both.
+   *
+   * `"passkey"` opens with the passkey button and keeps the password behind a link. It changes the
+   * look only: which ways there are is set in the project's user schema. It is written as the
+   * `first` attribute.
+   *
+   * @defaultValue "password"
+   *
+   * @example
+   * ```html
+   * <zitadel-auth-login first="passkey" />
+   * ```
+   */
+  readonly first = input<"password" | "passkey">();
+  /**
+   * Whether people who signed in with a password and have no passkey yet are asked to add one.
+   *
+   * They can skip it, and are asked again the next time. It is written as the `offer-passkey`
+   * attribute, present when `true` and absent otherwise.
+   *
+   * @defaultValue false
+   *
+   * @example
+   * ```html
+   * <zitadel-auth-login [offerPasskey]="true" />
+   * ```
+   */
+  readonly offerPasskey = input<boolean>();
+  /**
+   * The function that gets the token of the captcha for a sign-up, where the project uses a captcha
+   * of its own, such as Cloudflare Turnstile.
+   *
+   * Show its widget in your page and resolve with the token it gives. Leave it unset with Zitadel's
+   * own captcha, which needs no widget. It is a property, so it is not part of server markup.
+   *
+   * @example
+   * ```html
+   * <zitadel-auth-login [solveCaptcha]="turnstileToken" />
+   * ```
+   */
+  readonly solveCaptcha = input<() => Promise<string>>();
   /**
    * The account name to pre-fill in the sign-in field, such as an email address.
    *
@@ -203,14 +235,14 @@ export class ZitadelLogin {
    */
   readonly accountName = input<string>();
   /**
-   * The team to scope the sign-in to.
+   * The user schema that a new account gets, by its `objectType`.
    *
-   * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
-   * parameter of the page is used. A value that is not acceptable is ignored with a warning.
+   * Leave it unset in a project with one user schema. A project with several has to name one before
+   * anybody can sign up here. It is written as the `user-schema` attribute.
    *
-   * @example "team-1"
+   * @example "customer"
    */
-  readonly teamId = input<string>();
+  readonly userSchema = input<string>();
   /**
    * The URL the widget navigates to after a completed sign-in.
    *
@@ -221,7 +253,7 @@ export class ZitadelLogin {
    * `//host` value, or one with a backslash or control character is refused and the widget falls
    * back to this URL, so the parameter cannot turn the login page into an open redirect. A sign-in
    * through an identity provider keeps `next`. Unset leaves navigation to your {@link
-   * ZitadelLogin.onFlowComplete} callback. It is written as the `post-sign-in-url` attribute.
+   * ZitadelLogin.onLoginComplete} callback. It is written as the `post-sign-in-url` attribute.
    *
    * @example
    * ```html
@@ -246,19 +278,19 @@ export class ZitadelLogin {
    */
   readonly forcePostSignInUrl = input<boolean>();
   /**
-   * The id of an existing flow to resume instead of starting a new one.
+   * The id of a sign-in to resume instead of starting a new one.
    *
-   * Use it to continue a flow from an email link or a stored id. Unset, `null` or `""` falls back
-   * to the `flow` query parameter of the page, and an id that no longer resolves starts a new flow.
-   * It is written as the `resume-flow-id` attribute, so a server-rendered page resumes the same
-   * flow on hydration.
+   * Unset, `null` or `""` falls back to the `sign_in` query parameter of the page, which an identity
+   * provider's callback sends the browser back with. A sign-in that is over starts a new one
+   * instead. It is written as the `resume-attempt-id` attribute, so a server-rendered page resumes
+   * the same sign-in.
    *
    * @example
    * ```html
-   * <zitadel-auth-login [resumeFlowId]="flowId" />
+   * <zitadel-auth-login [resumeAttemptId]="attemptId" />
    * ```
    */
-  readonly resumeFlowId = input<string | null>();
+  readonly resumeAttemptId = input<string | null>();
   /**
    * Copy overrides merged over the built-in dictionaries, keyed by primary language subtag.
    *
@@ -348,22 +380,22 @@ export class ZitadelLogin {
    */
   readonly suppressPasswordToggle = input<boolean>();
   /**
-   * The callback the component runs with the `zitadel-flow-step` detail each time the widget shows
+   * The callback the component runs with the `zitadel-login-step` detail each time the widget shows
    * a step, the first one included.
    *
-   * Use it to track progress through a flow, for analytics or a step indicator. It is an input and
-   * not an output, so bind the function itself and not a call: `[onFlowStep]="onStep"`. The widget
-   * does not wait for what the callback returns, because the detail of this event carries no
+   * Use it to track progress through a sign-in, for analytics or a step indicator. It is an input
+   * and not an output, so bind the function itself and not a call: `[onLoginStep]="onStep"`. The
+   * widget does not wait for what the callback returns, because the detail of this event carries no
    * `waitUntil`.
    *
    * @example
    * ```html
-   * <zitadel-auth-login [onFlowStep]="onStep" />
+   * <zitadel-auth-login [onLoginStep]="onStep" />
    * ```
    */
-  readonly onFlowStep = input<ZitadelLoginHandlers["onFlowStep"]>();
+  readonly onLoginStep = input<ZitadelLoginHandlers["onLoginStep"]>();
   /**
-   * The callback the component runs with the `zitadel-flow-input` detail when the visitor edits a
+   * The callback the component runs with the `zitadel-login-input` detail when the visitor edits a
    * field.
    *
    * The detail carries the field name and its new value exactly as typed. It runs for every field
@@ -373,13 +405,13 @@ export class ZitadelLogin {
    *
    * @example
    * ```html
-   * <zitadel-auth-login [onFlowInput]="onInput" />
+   * <zitadel-auth-login [onLoginInput]="onInput" />
    * ```
    */
-  readonly onFlowInput = input<ZitadelLoginHandlers["onFlowInput"]>();
+  readonly onLoginInput = input<ZitadelLoginHandlers["onLoginInput"]>();
   /**
-   * The callback the component runs with the `zitadel-flow-complete` detail when the flow reaches
-   * a terminal step.
+   * The callback the component runs with the `zitadel-login-complete` detail when the sign-in
+   * succeeds.
    *
    * Use it to start your own session or to navigate. The component registers whatever the callback
    * returns on the detail's `waitUntil`, so an `async` callback finishes, for at most two seconds,
@@ -388,13 +420,13 @@ export class ZitadelLogin {
    *
    * @example
    * ```html
-   * <zitadel-auth-login [onFlowComplete]="onComplete" />
+   * <zitadel-auth-login [onLoginComplete]="onComplete" />
    * ```
    */
-  readonly onFlowComplete = input<ZitadelLoginHandlers["onFlowComplete"]>();
+  readonly onLoginComplete = input<ZitadelLoginHandlers["onLoginComplete"]>();
 
   /**
-   * The callback the component runs with the `zitadel-flow-redirect` detail when the widget hands
+   * The callback the component runs with the `zitadel-login-redirect` detail when the widget hands
    * the browser to an identity provider.
    *
    * Nobody is signed in yet at this point. The component registers whatever the callback returns on
@@ -403,23 +435,22 @@ export class ZitadelLogin {
    *
    * @example
    * ```html
-   * <zitadel-auth-login [onFlowRedirect]="onRedirect" />
+   * <zitadel-auth-login [onLoginRedirect]="onRedirect" />
    * ```
    */
-  readonly onFlowRedirect = input<ZitadelLoginHandlers["onFlowRedirect"]>();
+  readonly onLoginRedirect = input<ZitadelLoginHandlers["onLoginRedirect"]>();
   /**
-   * The callback the component runs with the `zitadel-flow-error` detail when the flow reports an
-   * error.
+   * The callback the component runs with the `zitadel-login-error` detail when the sign-in fails.
    *
    * Use it to log failures or to show your own message next to the widget. The widget does not wait
    * for what the callback returns, because the detail of this event carries no `waitUntil`.
    *
    * @example
    * ```html
-   * <zitadel-auth-login [onFlowError]="onError" />
+   * <zitadel-auth-login [onLoginError]="onError" />
    * ```
    */
-  readonly onFlowError = input<ZitadelLoginHandlers["onFlowError"]>();
+  readonly onLoginError = input<ZitadelLoginHandlers["onLoginError"]>();
 
   /**
    * The value of the `proxy-path` attribute: the handle's path, else the discrete input.
@@ -446,59 +477,59 @@ export class ZitadelLogin {
   }
 
   /**
-   * Hands a `zitadel-flow-step` DOM event's detail to {@link ZitadelLogin.onFlowStep}.
+   * Hands a `zitadel-login-step` DOM event's detail to {@link ZitadelLogin.onLoginStep}.
    *
    * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  forwardFlowStep(event: Event): void {
-    withDetail(event, this.onFlowStep());
+  forwardLoginStep(event: Event): void {
+    withDetail(event, this.onLoginStep());
   }
 
   /**
-   * Hands a `zitadel-flow-input` DOM event's detail to {@link ZitadelLogin.onFlowInput}.
+   * Hands a `zitadel-login-input` DOM event's detail to {@link ZitadelLogin.onLoginInput}.
    *
    * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  forwardFlowInput(event: Event): void {
-    withDetail(event, this.onFlowInput());
+  forwardLoginInput(event: Event): void {
+    withDetail(event, this.onLoginInput());
   }
 
   /**
-   * Hands a `zitadel-flow-complete` DOM event's detail to {@link ZitadelLogin.onFlowComplete},
+   * Hands a `zitadel-login-complete` DOM event's detail to {@link ZitadelLogin.onLoginComplete},
    * and registers what the callback returns on the detail's `waitUntil`.
    *
    * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  forwardFlowComplete(event: Event): void {
-    withDetail(event, this.onFlowComplete());
+  forwardLoginComplete(event: Event): void {
+    withDetail(event, this.onLoginComplete());
   }
 
   /**
-   * Hands a `zitadel-flow-redirect` DOM event's detail to {@link ZitadelLogin.onFlowRedirect},
+   * Hands a `zitadel-login-redirect` DOM event's detail to {@link ZitadelLogin.onLoginRedirect},
    * and registers what the callback returns on the detail's `waitUntil`.
    *
    * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  forwardFlowRedirect(event: Event): void {
-    withDetail(event, this.onFlowRedirect());
+  forwardLoginRedirect(event: Event): void {
+    withDetail(event, this.onLoginRedirect());
   }
 
   /**
-   * Hands a `zitadel-flow-error` DOM event's detail to {@link ZitadelLogin.onFlowError}.
+   * Hands a `zitadel-login-error` DOM event's detail to {@link ZitadelLogin.onLoginError}.
    *
    * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
-  forwardFlowError(event: Event): void {
-    withDetail(event, this.onFlowError());
+  forwardLoginError(event: Event): void {
+    withDetail(event, this.onLoginError());
   }
 }

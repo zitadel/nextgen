@@ -1,7 +1,7 @@
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 
 import { applyAppEnvTemplate, nextAppEnv } from "./app-env";
-import { bootstrapProject, type BootstrapProjectOptions } from "./bootstrap";
+import { bootstrapProject, FALLBACK_APP_ORIGIN, type BootstrapProjectOptions } from "./bootstrap";
 import { bootLocalServer, type BootServerOptions } from "./lifecycle";
 import { identity, seedUser, seedUsers } from "./seed";
 import { mintSession } from "./session";
@@ -32,12 +32,9 @@ export function connectZitadel(handle: InstanceHandle): ConnectedZitadel {
     seedUsers: (count, template) => seedUsers(api, context, count, template),
     identity,
     seedSession: async (input = {}) => {
-      const { user: existing, flowDefinitionName, origin, ...userInput } = input;
+      const { user: existing, origin, ...userInput } = input;
       const user = existing ?? (await seedUser(api, context, userInput));
-      return mintSession(api, handle, context, user, {
-        flowDefinitionName,
-        origin: origin ?? handle.appOrigin,
-      });
+      return mintSession(api, context, user, origin ?? handle.appOrigin);
     },
   };
   return connected;
@@ -45,7 +42,7 @@ export function connectZitadel(handle: InstanceHandle): ConnectedZitadel {
 
 /**
  * Boot an ephemeral local instance (binary runtime + SQLite by default, no
- * Docker) and bootstrap a project + default schema + login flow on it. The
+ * Docker) and bootstrap a project + default schema on it. The
  * result can seed loginable password users immediately.
  */
 export async function startLocalZitadel(
@@ -58,7 +55,6 @@ export async function startLocalZitadel(
       baseUrl: server.baseUrl,
       projectName: options.projectName,
       appOrigins: options.appOrigins,
-      preset: options.preset,
       useCase: options.useCase,
     });
   } catch (error) {
@@ -80,7 +76,7 @@ export async function startLocalZitadel(
     projectSecret: bootstrapped.projectSecret,
     schemaId: bootstrapped.schemaId,
     previewSecret: bootstrapped.previewSecret,
-    appOrigin: options.appOrigins?.[0],
+    appOrigin: options.appOrigins?.[0] ?? FALLBACK_APP_ORIGIN,
   };
   return {
     ...connectZitadel(handle),

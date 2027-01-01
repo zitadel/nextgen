@@ -41,9 +41,8 @@ get:
               summary: A release pinning every resource of a project
               description: |
                 `handle` names the resource and `revision_id` the revision of
-                it, which is why `schema` and `flow_definition` each appear twice:
-                `human-user` and `machine-user` are different resources, as are
-                `default-login` and `b2b-login`.
+                it, which is why `schema` appears twice: `human-user` and `machine-user`
+                are different resources.
               value:
                 id: rel_01KX3RG8A7F0N9WD3P2E4YM5C1
                 project_id: proj_01KWH1P4MYS7F0N9WD3P2E4YM5
@@ -63,12 +62,6 @@ get:
                   - kind: schema
                     handle: machine-user
                     revision_id: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
-                  - kind: flow_definition
-                    handle: default-login
-                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
-                  - kind: flow_definition
-                    handle: b2b-login
-                    revision_id: flowdef_01KWHG3B72K7M7F0N9WD3P2E4
                   - kind: branding
                     handle: default
                     revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
@@ -98,12 +91,6 @@ get:
                   - kind: schema
                     handle: machine-user
                     revision_id: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
-                  - kind: flow_definition
-                    handle: default-login
-                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
-                  - kind: flow_definition
-                    handle: b2b-login
-                    revision_id: flowdef_01KWHG3B72K7M7F0N9WD3P2E4
                   - kind: branding
                     handle: default
                     revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6

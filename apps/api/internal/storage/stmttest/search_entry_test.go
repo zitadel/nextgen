@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -32,9 +31,9 @@ func searchEntryIDs(t *testing.T, stmts service.AllStatements, kind domain.Resou
 	return found
 }
 
-// The statements that write a team, a flow definition, a user schema, a
-// connection and an application keep their search entry current, and a search
-// reads one range of them: the texts starting with the prefix, in text order.
+// The statements that write a team, a user schema, a connection and an
+// application keep their search entry current, and a search reads one range of
+// them: the texts starting with the prefix, in text order.
 func TestSearchEntryStatements(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		t.Run("a team is found by its name and its later words, and renamed", func(t *testing.T) {
@@ -78,22 +77,7 @@ func TestSearchEntryStatements(t *testing.T) {
 			assert.True(t, full, "two rows of three read")
 			assert.Equal(t, []string{"ops one", "ops three"}, []string{matches[0].MatchedText, matches[1].MatchedText})
 
-			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "ops"))
-		})
-
-		t.Run("a flow definition answers with its newest revision", func(t *testing.T) {
-			projectID := ensureProject(t, d.stmts)
-			first := createFlowDefinitionRevision(t, d.stmts, projectID, "flowdef_"+uniqueSuffix(t), "Partner Sign In")
-			second := createFlowDefinitionRevision(t, d.stmts, projectID, "flowdef_"+uniqueSuffix(t), "Partner Sign In")
-
-			assert.Equal(t, []string{second.ID + " sign in"}, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "sign"))
-
-			// Deleting the newest revision points search at the one left, and
-			// deleting that one leaves nothing to find.
-			require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), projectID, second.ID))
-			assert.Equal(t, []string{first.ID + " sign in"}, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "sign"))
-			require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), projectID, first.ID))
-			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "sign"))
+			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindIDPConnection, projectID, "ops"))
 		})
 
 		t.Run("a user schema is found by its title and object type at its newest revision", func(t *testing.T) {
@@ -120,8 +104,12 @@ func TestSearchEntryStatements(t *testing.T) {
 			assert.Equal(t, []string{second.URL + " partner crew", second.URL + " partner-user"},
 				searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "partner"))
 
+			// Deleting the newest revision points search at the one left, and
+			// deleting that one leaves nothing to find.
 			require.NoError(t, d.stmts.DeleteJSONSchemaByID(t.Context(), projectID, second.URL))
 			assert.Equal(t, []string{first.URL + " staff"}, searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "staff"))
+			require.NoError(t, d.stmts.DeleteJSONSchemaByID(t.Context(), projectID, first.URL))
+			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "staff"))
 		})
 
 		t.Run("a connection is found by its slug and its newest display name", func(t *testing.T) {
@@ -232,19 +220,25 @@ func TestSearchEntryStatements_NarrowGrantReadsNoFurther(t *testing.T) {
 	})
 }
 
-// Two revisions of one flow name written at once both commit, and the entry
+// Two revisions of one object type written at once both commit, and the entry
 // names the one that committed last: the texts they share are upserted, not
 // inserted twice.
 func TestSearchEntryStatements_ConcurrentRevisionsOfOneKey(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
-		name := "Concurrent Sign In"
-		first := sampleFlowDefinition(projectID, "flowdef_"+uniqueSuffix(t), name)
-		second := sampleFlowDefinition(projectID, "flowdef_"+uniqueSuffix(t), name)
-		t.Cleanup(func() {
-			_ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, first.ID)
-			_ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, second.ID)
-		})
+		objectType := "concurrent-user"
+		revision := func() *domain.JSONSchema {
+			schema := &domain.JSONSchema{
+				ProjectID:  projectID,
+				URL:        "sch_" + uniqueSuffix(t),
+				ObjectType: &objectType,
+				Kind:       domain.JSONSchemaKindUserSchema,
+				Schema:     []byte(`{"title":"Concurrent Crew"}`),
+			}
+			t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, schema.URL) })
+			return schema
+		}
+		first, second := revision(), revision()
 
 		var once sync.Once
 		written := make(chan struct{})
@@ -254,7 +248,7 @@ func TestSearchEntryStatements_ConcurrentRevisionsOfOneKey(t *testing.T) {
 		firstErr := make(chan error, 1)
 		go func() {
 			firstErr <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-				if err := tx.Statements().CreateFlowDefinition(ctx, first); err != nil {
+				if err := tx.Statements().CreateJSONSchema(ctx, first); err != nil {
 					return err
 				}
 				// Once per attempt: spanner replays aborted attempts.
@@ -272,13 +266,13 @@ func TestSearchEntryStatements_ConcurrentRevisionsOfOneKey(t *testing.T) {
 		// The second create runs while the first holds its rows, and waits on
 		// them where the dialect locks (on SQLite, on the first's transaction).
 		secondErr := make(chan error, 1)
-		go func() { secondErr <- d.stmts.CreateFlowDefinition(context.Background(), second) }()
+		go func() { secondErr <- d.stmts.CreateJSONSchema(context.Background(), second) }()
 		time.Sleep(200 * time.Millisecond)
 		release()
 		require.NoError(t, <-firstErr)
 		require.NoError(t, <-secondErr)
 
-		assert.Equal(t, []string{second.ID + " " + strings.ToLower(name)},
-			searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "concurrent"))
+		assert.Equal(t, []string{second.URL + " concurrent crew", second.URL + " concurrent-user"},
+			searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "concurrent"))
 	})
 }

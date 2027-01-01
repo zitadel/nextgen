@@ -111,15 +111,18 @@ describe("release create", () => {
     });
 
     describe("--json", () => {
-      it("warns about a route mfa_enforced would refuse", async () => {
+      it("warns about a connection whose subject is a claim the user can change", async () => {
         const app = await aSetUpApp();
-        await app.requireMfa();
+        await app.hasEnabledSso("google", GOOGLE);
+        await app.editConnection("google", (connection) => {
+          connection.subject_claim = "email";
+        });
 
         const result = await createRelease(app);
 
         expect(app.envelopeOf(result)).toMatchObject({
           status: "ok",
-          warnings: [expect.stringContaining("default-login.json")],
+          warnings: [expect.stringContaining('subject_claim is "email"')],
         });
       });
 
@@ -138,7 +141,7 @@ describe("release create", () => {
             title: `Created ${data.release_id}`,
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            resources: 4,
+            resources: 3,
             next_commands: [
               expectedPublicCliCommand(
                 app.againAsRun(`deployment create --release ${data.release_id}`),
@@ -194,7 +197,7 @@ describe("release create", () => {
             title: `Created ${data.release_id}`,
             release_id: expect.stringMatching(/^rel_/),
             content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            resources: 5,
+            resources: 4,
             next_commands: [
               expectedPublicCliCommand(
                 app.againAsRun(`deployment create --release ${data.release_id}`),
@@ -253,7 +256,7 @@ describe("release create", () => {
             title: `Created ${first.release_id}`,
             release_id: first.release_id,
             content_hash: first.content_hash,
-            resources: 4,
+            resources: 3,
             next_commands: [
               expectedPublicCliCommand(
                 app.againAsRun(`deployment create --release ${first.release_id}`),
@@ -279,7 +282,7 @@ describe("release create", () => {
             title: "Created rel_1",
             release_id: "rel_1",
             content_hash: hash,
-            resources: 4,
+            resources: 3,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deployment create --release rel_1")),
             ],
@@ -319,7 +322,7 @@ describe("release create", () => {
               title: "Would create release (dry run)",
               verb: "create",
               topic: "release",
-              resources: 4,
+              resources: 3,
               next_commands: [expectedPublicCliCommand(app.againAsRun("release create"))],
             },
             warnings: [],
@@ -349,7 +352,7 @@ describe("release create", () => {
               title: "Would create release (dry run)",
               verb: "create",
               topic: "release",
-              resources: 4,
+              resources: 3,
               next_commands: [
                 expectedPublicCliCommand(
                   app.againAsRun("release create --message 'add a company'"),
@@ -424,7 +427,7 @@ describe("release create", () => {
 
         const result = await app.run(["release", "create", "--dry-run", "--non-interactive"]);
 
-        expect(result).toPrint("Validated 4 resources");
+        expect(result).toPrint("Validated 3 resources");
       });
 
       it("suggests the real command after a dry run once", async () => {

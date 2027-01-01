@@ -30,7 +30,7 @@ Step-up re-authentication creates a **new auth_attempt against the same `session
 
 `POST /sessions` creates an anonymous session shell — no user, no factors, `state: building`. This exists for two use cases:
 
-1. **Pre-allocating a `session_id`** before the user is known. Useful when embedding a login flow and you want to correlate device/telemetry data with the eventual authenticated session from the start.
+1. **Pre-allocating a `session_id`** before the user is known. Useful when embedding a login and you want to correlate device/telemetry data with the eventual authenticated session from the start.
 2. **Tracking anonymous state** (e.g. bot detection signals, device fingerprint) that should survive until the user authenticates.
 
 ```http
@@ -70,7 +70,7 @@ POST /auth_attempts
 }
 ```
 
-The flow engine does this internally. Direct-API clients do it explicitly.
+`createSignIn` and `createSignUp` do not use an anonymous session: they link only the visitor's own running one. Direct-API clients do it explicitly.
 
 ## Changes from the Current v2 Session API
 
@@ -82,7 +82,7 @@ The current v2 API (`CreateSession` / `SetSession` / `GetSession` / `DeleteSessi
 | **How the client interacts** | Client pushes "checks" — telling the server _what_ to verify. Anti-pattern: the client owns verification logic. | Client drives `auth_attempts`; session is a read model. |
 | **Session lifecycle** | Implicit — exists or doesn't. | Explicit: `building → active → expired` (revocation deletes the session). |
 | **Assurance** | Not modeled. External logic decides "done." | `assurance_levels[]` lists all levels the current factors satisfy. Whether any is enough depends on the request context. |
-| **Client guidance** | None. | Flow/policy layer decides what to ask for; the session itself does not prescribe next steps. |
+| **Client guidance** | None. | The sign-in calls decide what to ask for; the session itself does not prescribe next steps. |
 | **Step-up / re-auth** | Not modeled. Requires new session. | New auth_attempt against the same session — adds factors and expands `assurance_levels[]`. |
 | **Protocol** | gRPC + REST gateway | REST/JSON native |
 | **Factor types** | user, password, web_auth_n, idp_intent, totp, otp_sms, otp_email, recovery_code | Same set. Submitted as proofs through `auth_attempts`, not as checks on the session. |
@@ -461,7 +461,7 @@ those levels is "enough" is determined by the **request context**:
 |---|---|---|
 | OIDC auth request | RP via `acr_values` or `claims` parameter | OIDC adapter checks whether the requested value is in `assurance_levels[]` and maps it to the token `acr` claim. |
 | Resource server (step-up) | RS via `WWW-Authenticate` header (RFC 9470) | Client re-authorizes with `acr_values` |
-| Flow engine | Policy engine per step | `policy_check` step checks whether the required level is in `assurance_levels[]`. |
+| Sign-in calls | The project's policies and the app's request | An answer lists what is still missing (`actions`, `reason`) until the factors are enough ([ADR 097](../../adrs/097-authentication-requirements.md)). |
 | Admin console action | Policy per action sensitivity | "Delete team" requires AAL3 in `assurance_levels[]`; "view settings" requires AAL1. |
 
 The session itself never says "I am sufficient." It says "these assurance

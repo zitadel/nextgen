@@ -102,7 +102,7 @@ func (s opServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oidc.Auth
 		return nil, noMetadata()
 	}
 	// Every stored request names its deployment (ADR 081 §10); a source that
-	// leaves them out would store requests no flow can serve.
+	// leaves them out would store requests no login can serve.
 	if settings.DeploymentID == "" || settings.ReleaseID == "" {
 		return nil, metadataError(domain.ErrInternal(errors.New("the OAuth settings name no deployment or release")))
 	}
@@ -556,7 +556,7 @@ const bindingCookiePrefix = "_zauth_"
 
 // BindingNonce is the nonce of the cookie that binds the authorization
 // request with handle to the browser that sent r, or "" when the browser
-// holds none. The flow that answers the request compares its hash with the
+// holds none. The sign-in that answers the request compares its hash with the
 // one the request stores (ADR 081 §8.3). A plain-http loopback origin sets
 // the cookie without the `__Host-` prefix, and only there is that name read.
 func BindingNonce(r *http.Request, handle string) string {

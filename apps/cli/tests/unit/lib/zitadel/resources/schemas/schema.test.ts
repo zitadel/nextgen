@@ -147,7 +147,7 @@ describe("UserSchema.refusesKey", () => {
   it.each([
     [true, "contract/schema", "properties.firstName minimumLength is not an allowed key"],
     [false, "contract/schema", "objectType Expected string"],
-    [false, "contract/flow", "steps.0 foo is not an allowed key"],
+    [false, "contract/policy", "config foo is not an allowed key"],
   ])("is %s for a %s finding saying %j", (expected, rule, message) => {
     expect(UserSchema.refusesKey({ rule, message })).toBe(expected);
   });
@@ -383,7 +383,7 @@ describe("UserSchema.withProvider", () => {
 
     const second = first.withProvider(slug("google"));
 
-    expect(second).toEqual({ document: first, changed: false, skipped: [] });
+    expect(second).toEqual({ document: first, changed: false });
   });
 
   it("keeps a provider that is already enabled when adding another", () => {
@@ -464,7 +464,7 @@ describe("UserSchema.withoutProvider", () => {
 
     const edit = schema.withoutProvider("google");
 
-    expect(edit).toEqual({ document: schema, changed: false, skipped: [] });
+    expect(edit).toEqual({ document: schema, changed: false });
   });
 });
 
@@ -482,7 +482,7 @@ describe("UserSchema.withMethod", () => {
 
     const edit = schema.withMethod("password");
 
-    expect(edit).toEqual({ document: schema, changed: false, skipped: [] });
+    expect(edit).toEqual({ document: schema, changed: false });
   });
 
   it("refuses password on a schema with no identifier", () => {
@@ -517,7 +517,7 @@ describe("UserSchema.withoutMethod", () => {
 
     const edit = schema.withoutMethod("passkey");
 
-    expect(edit).toEqual({ document: schema, changed: false, skipped: [] });
+    expect(edit).toEqual({ document: schema, changed: false });
   });
 });
 

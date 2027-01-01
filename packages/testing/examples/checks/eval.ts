@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { bootLocalServer } from "../../src/lifecycle";
 import { runChecks } from "../../src/checks/index";
-import { base, edit, passkeySignUp, removeGoogle, requireMfa, type Json } from "./scenarios";
+import { addEntra, base, closeSignUp, createsNobody, edit, requireMfa, turnOff } from "./scenarios";
 
 interface Mutation {
   id: string;
@@ -37,31 +37,15 @@ interface Mutation {
   apply(dir: string): Promise<void>;
 }
 
-const steps = (dir: string, change: (step: Json) => void) =>
-  edit(dir, "flows/default-login.json", (flow) => {
-    for (const step of flow.steps as Json[]) {
-      change(step);
-    }
-  });
-
-const step = (dir: string, name: string, change: (step: Json) => void) =>
-  steps(dir, (candidate) => {
-    if (candidate.name === name) {
-      change(candidate);
-    }
-  });
-
 const mutations: Mutation[] = [
   {
     id: "b1",
-    expect: ["signin:google", "existing:google"],
-    edit: "Google button off the sign-in steps only (still on sign-up)",
+    expect: ["signup:google", "existing:google"],
+    edit: "Google taken out of the user schema, connection file left in place",
     breaks: true,
     apply: (dir) =>
-      steps(dir, (candidate) => {
-        if (candidate.name === "identifier" || candidate.name === "password") {
-          delete candidate.sso_providers;
-        }
+      edit(dir, "schemas/default-human-user.json", (schema) => {
+        delete schema["x-auth-methods"].sso;
       }),
   },
   {
@@ -76,19 +60,19 @@ const mutations: Mutation[] = [
   },
   {
     id: "b3",
-    expect: ["apply:change"],
-    edit: "A new required phone number that no step asks for",
+    expect: ["signup:password", "signup:google"],
+    edit: "A new required list of phone numbers, which no sign-up page can ask for",
     breaks: true,
     apply: (dir) =>
       edit(dir, "schemas/default-human-user.json", (schema) => {
-        schema.properties.phone = { type: "string", minLength: 5, maxLength: 30 };
-        schema.required.push("phone");
+        schema.properties.phones = { type: "array", minItems: 1, items: { type: "string" } };
+        schema.required.push("phones");
       }),
   },
   {
     id: "b4",
     expect: ["apply:change"],
-    edit: "MFA turned on without any second-factor step",
+    edit: "MFA turned on without saying how people get their second factor",
     breaks: true,
     apply: (dir) =>
       writeFile(
@@ -99,29 +83,28 @@ const mutations: Mutation[] = [
   {
     id: "b5",
     expect: ["apply:change"],
-    edit: "Google sign-ups for unknown people go straight to done instead of register-sso",
+    edit: "MFA turned on, and passkeys off, which are the only second factor",
     breaks: true,
-    apply: (dir) =>
-      steps(dir, (candidate) => {
-        if (candidate.transitions?.sso_user_not_found) {
-          candidate.transitions.sso_user_not_found = { target: "done" };
-        }
-      }),
+    apply: async (dir) => {
+      await requireMfa(dir);
+      await turnOff(dir, "passkey");
+    },
   },
   {
     id: "b6",
     expect: ["apply:change"],
-    edit: "The sign-in step's submit goes to done, skipping the password",
+    edit: "The email address people sign in with renamed, and still named by x-identifier",
     breaks: true,
     apply: (dir) =>
-      step(dir, "identifier", (candidate) => {
-        candidate.transitions.submit = { target: "done" };
+      edit(dir, "schemas/default-human-user.json", (schema) => {
+        schema.properties = { mail: schema.properties.email };
+        schema.required = ["mail"];
       }),
   },
   {
     id: "b7",
     expect: ["apply:change"],
-    edit: "Google connection file deleted, buttons left in place",
+    edit: "Google connection file deleted, still listed in the user schema",
     breaks: true,
     apply: (dir) => rm(join(dir, ".zitadel", "connections", "google.json")),
   },
@@ -137,38 +120,24 @@ const mutations: Mutation[] = [
   },
   {
     id: "b9",
-    expect: ["signup:password"],
-    edit: "A required terms checkbox asked only on the Google sign-up step",
+    expect: ["signup:password", "signup:google"],
+    edit: "Sign-up closed",
     breaks: true,
-    apply: async (dir) => {
-      await edit(dir, "schemas/default-human-user.json", (schema) => {
-        schema.properties.terms_accepted = { type: "boolean", const: true };
-        schema.required.push("terms_accepted");
-      });
-      await step(dir, "register-sso", (candidate) => {
-        candidate.fields.push("terms_accepted");
-      });
-    },
+    apply: (dir) => closeSignUp(dir),
   },
   {
     id: "b10",
-    expect: ["apply:change"],
+    expect: ["signup:password", "profile:password"],
     edit: "Password turned off as a way to sign in",
     breaks: true,
-    apply: (dir) =>
-      edit(dir, "schemas/default-human-user.json", (schema) => {
-        schema["x-auth-methods"].password.enabled = false;
-      }),
+    apply: (dir) => turnOff(dir, "password"),
   },
   {
     id: "b11",
-    expect: ["apply:change"],
+    expect: ["signup:google"],
     edit: "Google no longer creates accounts for people it does not know",
     breaks: true,
-    apply: (dir) =>
-      edit(dir, "connections/google.json", (connection) => {
-        connection.provisioning = { creation: "none" };
-      }),
+    apply: (dir) => createsNobody(dir),
   },
   {
     id: "b12",
@@ -183,29 +152,24 @@ const mutations: Mutation[] = [
   {
     id: "b13",
     expect: ["profile:password"],
-    edit: "Passkeys no longer created at sign-in, where MFA was on and sign-up creates one",
+    edit: "Password turned off, where MFA is on and everyone who signs up has a passkey as well",
     breaks: true,
-    from: (dir) => requireMfa(dir, { enrollment: true }),
-    apply: (dir) => requireMfa(dir, { enrollment: false }),
+    from: (dir) => requireMfa(dir),
+    apply: (dir) => turnOff(dir, "password"),
   },
   {
     id: "b14",
     expect: ["profile:passkey"],
-    edit: "Passkey button off the first sign-in step, where people can sign up with only a passkey",
+    edit: "Passkeys turned off as a way to sign in",
     breaks: true,
-    from: (dir) => passkeySignUp(dir),
-    apply: (dir) =>
-      step(dir, "identifier", (candidate) => {
-        candidate.actions = candidate.actions.filter((action: Json) => action.kind !== "passkey");
-        delete candidate.transitions.passkey;
-      }),
+    apply: (dir) => turnOff(dir, "passkey"),
   },
   {
     id: "h1",
     edit: "Every file rewritten with sorted keys and four-space indents",
     breaks: false,
     apply: async (dir) => {
-      for (const folder of ["connections", "flows", "policies", "schemas"]) {
+      for (const folder of ["connections", "policies", "schemas"]) {
         const path = join(dir, ".zitadel", folder);
         for (const file of await readdir(path)) {
           const json = JSON.parse(await readFile(join(path, file), "utf8")) as unknown;
@@ -238,38 +202,25 @@ const mutations: Mutation[] = [
   },
   {
     id: "h4",
-    edit: "Google button also on the choose-a-password step",
+    edit: "A new required phone number (people are asked for it)",
     breaks: false,
     apply: (dir) =>
-      step(dir, "register-password", (candidate) => {
-        candidate.sso_providers = ["google"];
-        candidate.transitions.sso_authenticated = { target: "done" };
-        candidate.transitions.sso_user_not_found = { target: "register-sso" };
+      edit(dir, "schemas/default-human-user.json", (schema) => {
+        schema.properties.phone = { type: "string", minLength: 5, maxLength: 30 };
+        schema.required.push("phone");
       }),
   },
   {
     id: "h5",
-    edit: "Skip link off the passkey step at sign-in, where MFA is on (people create a passkey there)",
+    edit: "MFA turned on (whoever has no passkey yet creates one at the next sign-in)",
     breaks: false,
-    from: (dir) => requireMfa(dir, { enrollment: true }),
-    apply: (dir) =>
-      step(dir, "passkey", (candidate) => {
-        candidate.actions = candidate.actions.filter((action: Json) => action.name !== "skip");
-        delete candidate.transitions.skip;
-      }),
+    apply: (dir) => requireMfa(dir),
   },
   {
     id: "h6",
-    edit: "Password minimum up, where people with only a password were locked out already",
+    edit: "Microsoft beside Google",
     breaks: false,
-    from: async (dir) => {
-      await requireMfa(dir, { enrollment: false });
-      await removeGoogle(dir);
-    },
-    apply: (dir) =>
-      edit(dir, "policies/password.json", (policy) => {
-        policy.config.min_length = 24;
-      }),
+    apply: (dir) => addEntra(dir),
   },
 ];
 

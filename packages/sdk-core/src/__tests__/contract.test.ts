@@ -494,7 +494,7 @@ describe("edge project declarations", () => {
  * its cached test results in place.
  */
 /**
- * The spec of each widget SDK that carries the early-event case: a flow that finished before the
+ * The spec of each widget SDK that carries the early-event case: a login that finished before the
  * framework attached its callbacks. Read by the guard below and declared as a test input.
  */
 const EARLY_EVENT_SPECS = [
@@ -515,16 +515,16 @@ const LAZY_CALLBACK_SDKS = ["sdk-qwik"] as const;
 /**
  * The early-event guard.
  *
- * A widget that resumes a finished flow emits its terminal event as soon as it upgrades. Every SDK
+ * A widget that resumes a finished sign-in emits its terminal event as soon as it upgrades. Every SDK
  * in `EARLY_EVENT_SPECS` binds its callbacks in the hydration pass that upgrades the element, so
  * each carries the case that proves it. `LAZY_CALLBACK_SDKS` is the one exception, and a new SDK
  * that implements the widgets itself must be added to one of the two lists.
  */
-describe("a flow that finishes before the callbacks attach", () => {
+describe("a login that finishes before the callbacks attach", () => {
   const packagesDir = `${PACKAGES_ROOT}/`;
   const read = (path: string): string => readFileSync(`${packagesDir}${path}`, "utf8");
 
-  const TITLE = "runs onFlowComplete for a flow that finished before the callbacks attached";
+  const TITLE = "runs onLoginComplete for a login that finished before the callbacks attached";
 
   it.each(EARLY_EVENT_SPECS)("%s covers it", (path) => {
     const spec = read(path);
@@ -775,16 +775,16 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelLoginProps",
     "ZitadelLogoutProps",
     "ZitadelSessionProps",
-    "ZitadelFlowStepDetail",
-    "ZitadelFlowInputDetail",
-    "ZitadelFlowCompleteDetail",
-    "ZitadelFlowRedirectDetail",
-    "ZitadelFlowErrorDetail",
+    "ZitadelLoginStepDetail",
+    "ZitadelLoginInputDetail",
+    "ZitadelLoginCompleteDetail",
+    "ZitadelLoginRedirectDetail",
+    "ZitadelLoginErrorDetail",
     "ZitadelSignoutDetail",
     "ZitadelSessionErrorDetail",
-    "ZitadelFlowPurpose",
-    "ZitadelFlowStep",
-    "ZitadelFlowBehavior",
+    "ZitadelSignInPurpose",
+    "ZitadelLoginStep",
+    "ZitadelLoginBehavior",
   ];
   const SETUP = [
     "configureZitadel",

@@ -78,6 +78,31 @@ func EmptyStringArg(s string) any {
 	return s
 }
 
+// MarshalSignIn binds what the sign-in calls keep about an attempt, SQL NULL
+// for an attempt another surface started.
+func MarshalSignIn(signIn *domain.AttemptSignIn) (any, error) {
+	if signIn == nil {
+		return nil, nil
+	}
+	encoded, err := json.Marshal(signIn)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal sign_in: %w", err)
+	}
+	return string(encoded), nil
+}
+
+// UnmarshalSignIn reads the sign_in column, nil for SQL NULL.
+func UnmarshalSignIn(stored []byte) (*domain.AttemptSignIn, error) {
+	if stored == nil {
+		return nil, nil
+	}
+	signIn := new(domain.AttemptSignIn)
+	if err := json.Unmarshal(stored, signIn); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal sign_in: %w", err)
+	}
+	return signIn, nil
+}
+
 // MarshalPayloadJSON marshals a challenge or factor payload, returning nil when empty.
 func MarshalPayloadJSON(payload any) (json.RawMessage, error) {
 	if payload == nil {

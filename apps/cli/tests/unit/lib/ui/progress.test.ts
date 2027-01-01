@@ -92,13 +92,13 @@ describe("Progress", () => {
     it("lists what the work reported under its result, verbs aligned", async ({ terminal }) => {
       await new Progress(chain(true)).run("Writing", async (report) => {
         report.done("Wrote", ".env.local");
-        report.skipped("Left", "flows/default-login.json");
+        report.skipped("Left", "policies/sign_up.json");
         report.warning("Check", "no claim_mapping");
       });
 
       expect(drawn(terminal).slice(1)).toEqual([
         "│   Wrote  .env.local",
-        "│ – Left   flows/default-login.json",
+        "│ – Left   policies/sign_up.json",
         "│ ! Check  no claim_mapping",
       ]);
     });
@@ -106,8 +106,7 @@ describe("Progress", () => {
     // Reported rows are a column layout this builds itself, so a long subject
     // keeps its row whole rather than folding the verb out of its column.
     it("leaves a reported row whole, however long its subject", async ({ terminal }) => {
-      const subject =
-        ".zitadel/schemas/default-human-user.json and .zitadel/flows/default-login.json";
+      const subject = ".zitadel/schemas/default-human-user.json and .zitadel/policies/sign_up.json";
 
       await new Progress(chain(true)).run("Writing", async (report) => {
         report.done("Wrote", subject);

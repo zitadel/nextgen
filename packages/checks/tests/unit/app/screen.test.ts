@@ -244,7 +244,7 @@ describe("readScreen", () => {
     });
   });
 
-  it("reads a page into the same choices a step gives", () => {
+  it("reads a page into choices a person can make", () => {
     const passkeyOnly = { password: false, passkey: true };
     const screen = readScreen(
       page(
@@ -272,8 +272,8 @@ describe("nameOf", () => {
   });
 
   it("leaves out what is another one each time", () => {
-    expect(named(`Welcome back, ${me}`, "/flows/01hzx8k2v9qmtw/next")).toBe(
-      "Welcome back, … (/flows/…/next)",
+    expect(named(`Welcome back, ${me}`, "/sign-in/01hzx8k2v9qmtw/next")).toBe(
+      "Welcome back, … (/sign-in/…/next)",
     );
   });
 });

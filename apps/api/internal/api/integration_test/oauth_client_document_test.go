@@ -16,6 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	api "go.zitadel.com/zitadel/v5/api"
+
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 )
 
@@ -80,39 +82,44 @@ func (c documentClient) token(t *testing.T, form url.Values, proofs ...string) (
 	return resp, body
 }
 
-// consent runs the sign-in the authorization endpoint started, up to the
-// consent step, and returns the step with the cookie that continues it.
-func (c documentClient) consent(t *testing.T) (flowAnswer, *http.Cookie) {
+// signIn runs a sign-in the authorization endpoint started, with change applied
+// to the request, up to the question whether the client may, or to the way
+// back when nothing is asked.
+func (c *documentClient) signIn(t *testing.T, change map[string]string) requestPage {
 	t.Helper()
-	resp, raw := c.authorize(t, nil)
+	c.verifier = helpers.RandString(48)
+	resp, raw := c.authorize(t, change)
 	require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
 	location, err := resp.Location()
 	require.NoError(t, err)
 	handle := location.Query().Get("auth_request")
 	require.NotEmpty(t, handle, location.String())
 	require.Len(t, resp.Cookies(), 1)
-
-	flow, cookie := c.step(t, "/flows", map[string]any{"purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
-	submit := "/flows/" + flow.ID + "/submit"
-	flow, cookie = c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"email": c.f.email}}, cookie)
-	flow, cookie = c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"x-auth-methods#password": c.f.password}}, cookie)
-	require.Equal(t, "consent", flow.Step.Name)
-	require.NotNil(t, flow.Step.Consent)
-	return flow, cookie
+	return c.f.open(t, handle, resp.Cookies()[0]).signIn(t, c.f)
 }
 
-func (c documentClient) step(t *testing.T, path string, body map[string]any, cookie *http.Cookie) (flowAnswer, *http.Cookie) {
+// consent runs a sign-in up to the question whether the client may.
+func (c *documentClient) consent(t *testing.T) requestPage {
 	t.Helper()
-	raw, err := json.Marshal(body)
-	require.NoError(t, err)
-	resp, answered := browser(t, http.MethodPost, "/api/v1/projects/"+c.f.project.ID+path, raw, cookie)
-	require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, string(answered))
-	var answer flowAnswer
-	require.NoError(t, json.Unmarshal(answered, &answer))
-	if answer.Step.Complete != "" {
-		return answer, nil
-	}
-	return answer, flowCookieFrom(t, resp)
+	asked := c.signIn(t, nil)
+	asked.asksConsent(t)
+	return asked
+}
+
+// allowed is the code the person let the client have, with scopes ticked, in
+// the form that buys its token. The browser has its session.
+func (c *documentClient) allowed(t *testing.T, asked requestPage, scopes []string) url.Values {
+	t.Helper()
+	done := asked.allow(t, scopes)
+	c.f.exchange(t, done)
+	return c.codeForm(t, done)
+}
+
+func (c *documentClient) codeForm(t *testing.T, done requestPage) url.Values {
+	t.Helper()
+	code := done.backTo(t, c.redirectURI).Get("code")
+	require.NotEmpty(t, code)
+	return url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {c.redirectURI}, "code_verifier": {c.verifier}}
 }
 
 // TestOAuthClientWithADocument is the sign-in of a client that presents the
@@ -164,29 +171,22 @@ func TestOAuthClientWithADocument(t *testing.T) {
 	t.Run("the person allows it", func(t *testing.T) {
 		t.Parallel()
 		client := codeClient(t)
-		asked, cookie := client.consent(t)
-		assert.Equal(t, client.clientID, asked.Step.Consent.Client.ClientID)
-		assert.Equal(t, "Example Code", asked.Step.Consent.Client.Name)
-		assert.Equal(t, host.Host(), asked.Step.Consent.Client.DocumentHost, "who vouches for the name")
-		assert.Equal(t, "127.0.0.1:51004", asked.Step.Consent.Client.RedirectHost, "where the answer goes")
-		assert.True(t, asked.Step.Consent.Client.Loopback, "any program on the device could be the one asking")
-		require.Len(t, asked.Step.Consent.Scopes, 1)
-		assert.Equal(t, "offline_access", asked.Step.Consent.Scopes[0].Name)
-
-		done, _ := client.step(t, "/flows/"+asked.ID+"/submit", map[string]any{"action": "accept"}, cookie)
-		require.Equal(t, "redirect", done.Step.Complete)
-		answer, err := url.Parse(done.RedirectURI)
-		require.NoError(t, err)
-		assert.Equal(t, client.redirectURI, answer.Scheme+"://"+answer.Host+answer.Path, "the port the client listens on")
-		assert.Equal(t, "state-of-the-client", answer.Query().Get("state"))
-		assert.Equal(t, issuer, answer.Query().Get("iss"))
-		code := answer.Query().Get("code")
-		require.NotEmpty(t, code)
-		f.exchange(t, signedIn{flowAnswer: done})
+		asked := client.consent(t)
+		assert.Equal(t, api.SignInRequester{
+			ClientID: client.clientID,
+			Name:     "Example Code",
+			// Who vouches for the name, and where the answer goes.
+			DocumentHost: api.NewOptString(host.Host()),
+			RedirectHost: "127.0.0.1:51004",
+			// Any program on the device could be the one asking.
+			Loopback: api.NewOptBool(true),
+		}, asked.RequestedBy.Value)
+		require.Len(t, asked.Actions[0].Scopes, 1)
+		assert.Equal(t, "offline_access", asked.Actions[0].Scopes[0].Name)
 
 		// PKCE is what the client proves itself with: a code without its
 		// verifier buys nothing, and is spent.
-		resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
+		resp, tokens := client.token(t, client.allowed(t, asked, nil))
 		require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
 		access, ok := tokens["access_token"].(string)
 		require.True(t, ok, tokens)
@@ -227,48 +227,34 @@ func TestOAuthClientWithADocument(t *testing.T) {
 	t.Run("the person grants less than the client asked for", func(t *testing.T) {
 		t.Parallel()
 		client := codeClient(t)
-		asked, cookie := client.consent(t)
-		require.Len(t, asked.Step.Consent.Scopes, 1)
-		assert.Equal(t, "offline", asked.Step.Consent.Scopes[0].Access)
-		assert.True(t, asked.Step.Consent.Scopes[0].Selected, "staying connected starts ticked")
+		asked := client.consent(t)
+		require.Len(t, asked.Actions[0].Scopes, 1)
+		assert.Equal(t, api.SignInScopeAccessOffline, asked.Actions[0].Scopes[0].Access)
+		assert.True(t, asked.Actions[0].Scopes[0].Selected, "staying connected starts ticked")
 
-		done, _ := client.step(t, "/flows/"+asked.ID+"/submit", map[string]any{
-			"action": "accept",
-			"fields": map[string]any{"scopes": []string{}},
-		}, cookie)
-		require.Equal(t, "redirect", done.Step.Complete)
-		answer, err := url.Parse(done.RedirectURI)
-		require.NoError(t, err)
-		f.exchange(t, signedIn{flowAnswer: done})
-
-		resp, tokens := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}})
+		resp, tokens := client.token(t, client.allowed(t, asked, []string{}))
 		require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
 		assert.NotEmpty(t, tokens["access_token"])
 		assert.NotContains(t, tokens, "refresh_token", "the person did not grant offline_access")
 		assert.NotContains(t, fmt.Sprint(tokens["scope"]), "offline_access")
 	})
 
-	t.Run("an allow that grants what nobody asked for is refused, and the step stays", func(t *testing.T) {
+	t.Run("an allow that grants what nobody asked for is refused, and the page still asks", func(t *testing.T) {
 		t.Parallel()
 		client := codeClient(t)
-		asked, cookie := client.consent(t)
-		raw, err := json.Marshal(map[string]any{"action": "accept", "fields": map[string]any{"scopes": []string{"offline_access", "user.delete"}}})
-		require.NoError(t, err)
-		resp, body := browser(t, http.MethodPost, "/api/v1/projects/"+client.f.project.ID+"/flows/"+asked.ID+"/submit", raw, cookie)
+		asked := client.consent(t)
+		resp, body := asked.post(t, asked.verifyPath(asked.attempt), map[string]any{"consent": allowing([]string{"offline_access", "user.delete"})})
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(body))
-		assert.Equal(t, "flow.consent_scopes_invalid", errorCode(body))
+		assert.Equal(t, "sign_in.consent_scopes_invalid", errorCode(body))
+		asked.next(t, map[string]any{}).asksConsent(t)
 	})
 
 	t.Run("a code without its verifier buys nothing", func(t *testing.T) {
 		t.Parallel()
 		client := codeClient(t)
-		asked, cookie := client.consent(t)
-		done, _ := client.step(t, "/flows/"+asked.ID+"/submit", map[string]any{"action": "accept"}, cookie)
-		answer, err := url.Parse(done.RedirectURI)
-		require.NoError(t, err)
-		f.exchange(t, signedIn{flowAnswer: done})
-
-		resp, body := client.token(t, url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}})
+		form := client.allowed(t, client.consent(t), nil)
+		form.Del("code_verifier")
+		resp, body := client.token(t, form)
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
 		assert.Equal(t, "invalid_grant", body["error"])
 	})

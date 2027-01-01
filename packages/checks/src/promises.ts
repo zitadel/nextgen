@@ -69,7 +69,7 @@ export interface Outcome {
 }
 
 /**
- * Something a project says must stay true of its login, whatever the flows
+ * Something a project says must stay true of its login, whatever the settings
  * look like: who, doing what, and how it must end. `.zitadel/checks.json`
  * holds them, and each is a check of its own (`promise:<name>`).
  *
@@ -516,7 +516,7 @@ export interface PromiseSubject {
 export type PromiseVerdict = Verdict & Partial<Explanation>;
 
 /** Nowhere to point a fix at: what judging a promise without its configuration has. */
-const NOWHERE: Places = { flows: new Map(), connections: new Map() };
+const NOWHERE: Places = { connections: new Map() };
 
 /** One way a subject breaks a promise: in the engine's words, and explained. */
 interface Broken {
@@ -721,7 +721,7 @@ function readSubject(
       const step = outcome.asked[property];
       broken.push({
         text: step
-          ? `"${property}" did not come from the provider: the person had to type it on step "${step}"`
+          ? `"${property}" did not come from the provider: the person had to type it on page "${step}"`
           : `"${property}" did not come from the provider: no claim landed in it`,
         explained: explainPromiseBreak(
           {

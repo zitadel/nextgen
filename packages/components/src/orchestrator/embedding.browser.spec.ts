@@ -1,7 +1,6 @@
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
-import type { CreateFlow201 } from "@zitadel/api/generated/model";
-import { applyBranding, type MockBranding } from "@zitadel/api-mock";
+import { applyBranding, applySignInSettings, type MockBranding } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -32,54 +31,6 @@ import type { ZitadelLogin } from "./zitadel-login.js";
  * Width-responsive chrome is container-based: a narrow host on a wide
  * viewport collapses the split layout exactly like a phone would.
  */
-
-const identifierStep: CreateFlow201 = {
-  id: "flow_1",
-  session_id: "sess_1",
-  session_token: "tok_1",
-  step: {
-    name: "identifier",
-    texts: { title_key: "identifier.title" },
-    fields: [{ name: "email", type: "email", text_key: "identifier.field.email", required: true }],
-    actions: [{ name: "submit", kind: "submit", text_key: "submit.continue", primary: true }],
-    gates: {},
-  },
-};
-
-const selectOnlyStep: CreateFlow201 = {
-  ...identifierStep,
-  step: {
-    ...identifierStep.step,
-    name: "profile",
-    fields: [
-      {
-        name: "department",
-        type: "select",
-        text_key: "profile.field.department",
-        required: true,
-        validation: { enum: ["Engineering", "Support"] },
-      },
-    ],
-  },
-};
-
-const fieldlessStep: CreateFlow201 = {
-  ...identifierStep,
-  step: {
-    ...identifierStep.step,
-    name: "passkey-first",
-    texts: { title_key: "passkey-first.title" },
-    fields: [],
-    actions: [
-      {
-        name: "passkey",
-        kind: "passkey",
-        text_key: "passkey-first.action.passkey",
-        primary: true,
-      },
-    ],
-  },
-};
 
 /**
  * The account row a template ejected before `<zl-account>` still carries, as
@@ -214,31 +165,6 @@ const TRANSPARENT = "rgba(0, 0, 0, 0)";
  */
 const DEFAULT_VIEWPORT = { width: window.innerWidth, height: window.innerHeight };
 
-/**
- * Replaces `fetch` for one test and answers each flow request with the next
- * of the given responses, repeating the last one. Use it when the step shape
- * is one the api-mock server cannot produce. `restore` puts the original
- * `fetch` back.
- */
-function installFlowFetchStub(responses: readonly CreateFlow201[]): { restore: () => void } {
-  let cursor = 0;
-  const fetchStub = vi.fn(async (): Promise<Response> => {
-    const next = responses[Math.min(cursor, responses.length - 1)];
-    cursor += 1;
-    return new Response(JSON.stringify(next), {
-      status: 201,
-      headers: { "content-type": "application/json" },
-    });
-  });
-  const original = globalThis.fetch;
-  globalThis.fetch = fetchStub as unknown as typeof fetch;
-  return {
-    restore: () => {
-      globalThis.fetch = original;
-    },
-  };
-}
-
 function centerX(element: Element): number {
   const rect = element.getBoundingClientRect();
   return (rect.left + rect.right) / 2;
@@ -265,7 +191,6 @@ async function loadedImage(element: ZitadelLogin, selector: string): Promise<HTM
 
 describe("<zitadel-login> widget-first embedding (chromium)", () => {
   let host: HTMLDivElement;
-  let stub: ReturnType<typeof installFlowFetchStub> | undefined;
   let project: ZitadelProject;
   let resetViewport = false;
 
@@ -283,7 +208,6 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
 
   afterEach(async () => {
     host.remove();
-    stub?.restore();
     // The font link is document-level state the orchestrator manages on
     // update; isolate tests from each other.
     document.getElementById("zl-font-link")?.remove();
@@ -298,39 +222,6 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     configure?: (el: ZitadelLogin) => void,
   ): Promise<ZitadelLogin> {
     applyBranding(branding);
-    const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.purpose = "login";
-    element.project = project;
-    configure?.(element);
-    host.appendChild(element);
-    await vi.waitFor(
-      () => {
-        expect(
-          element.shadowRoot?.querySelector("zl-field, zl-select, zl-checkbox, zl-button"),
-        ).toBeTruthy();
-      },
-      { timeout: 5000 },
-    );
-    await vi.waitFor(
-      () => {
-        expect(element.getAttribute("aria-busy")).toBe("false");
-      },
-      { timeout: 5000 },
-    );
-    // Let hydrate (values + focus pass) settle before asserting.
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    return element;
-  }
-
-  /**
-   * Mounts `<zitadel-login>` on a flow response served by `installFlowFetchStub`,
-   * for the tests whose step shape the api-mock server cannot produce.
-   */
-  async function mountStep(
-    response: CreateFlow201,
-    configure?: (el: ZitadelLogin) => void,
-  ): Promise<ZitadelLogin> {
-    stub = installFlowFetchStub([response]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
     element.project = project;
@@ -391,25 +282,16 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     expect(getComputedStyle(surface).padding).toBe("0px");
   });
 
-  it("keeps an ejected template's account row inside the card for a long address", async () => {
+  it("keeps an ejected template's account row inside the card for a long address", async ({
+    mock,
+  }) => {
     const address = `${"a".repeat(64)}@${"b".repeat(40)}.example`;
-    const element = await mountStep({
-      ...identifierStep,
-      step: {
-        ...identifierStep.step,
-        name: "password",
-        fields: [
-          {
-            name: "password",
-            type: "password",
-            text_key: "password.field.password",
-            required: true,
-            autocomplete: "current-password",
-          },
-        ],
-        identifier: { value: address, autocomplete: "username" },
-      },
-      branding: { liquid_template: ejectedAccountRowTemplate },
+    // Somebody comes back from a provider with an address that has an account,
+    // so the first screen names it and asks for its password.
+    mock.registerCredential(address, "cred_1");
+    const attemptId = mock.returnFromProvider({ provider: "google", email: address });
+    const element = await mount({ liquid_template: ejectedAccountRowTemplate }, (el) => {
+      el.resumeAttemptId = attemptId;
     });
     const value = await vi.waitFor(
       () => {
@@ -474,7 +356,19 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
   });
 
   it("variant=page focuses a select when it is the first field", async () => {
-    const element = await mountStep(selectOnlyStep, (el) => {
+    applySignInSettings({
+      fields: [
+        {
+          name: "department",
+          type: "select",
+          required: true,
+          validation: { enum: ["Engineering", "Support"] },
+        },
+        { name: "email", type: "email", required: true, autocomplete: "username" },
+      ],
+    });
+    const element = await mount(undefined, (el) => {
+      el.purpose = "register";
       el.variant = "page";
     });
     const select = element.shadowRoot?.querySelector("zl-select");
@@ -489,7 +383,8 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
   });
 
   it("variant=page leaves a fieldless initial step unfocused", async () => {
-    const element = await mountStep(fieldlessStep, (el) => {
+    const element = await mount(undefined, (el) => {
+      el.first = "passkey";
       el.variant = "page";
     });
     expect(element.shadowRoot?.querySelector("zl-button")).toBeTruthy();

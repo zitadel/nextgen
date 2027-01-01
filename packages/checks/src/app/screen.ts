@@ -11,7 +11,7 @@ export interface PageInput {
   from: PageField;
 }
 
-/** A page of an app, read as a step of a login. */
+/** A page of an app, read as what a login shows somebody. */
 export interface PageScreen extends Screen {
   page: true;
   inputs: PageInput[];
@@ -51,7 +51,7 @@ const SYNONYMS: Record<string, string[]> = {
 const plain = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /**
- * Read a page the way a flow's step describes itself: the fields it wants
+ * Read a page the way the server describes a sign-in: the fields it wants
  * filled, by the property each one is for, and what each button does. An app
  * says neither, so both come from what people go by: labels, names, autofill
  * tokens and the words on the buttons.

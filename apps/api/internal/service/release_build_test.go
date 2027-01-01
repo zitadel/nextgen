@@ -24,7 +24,7 @@ import (
 func newMockedReleaseServiceWithBranding(t *testing.T) (service.ReleaseService, *servicemocks.MockAllStatements) {
 	t.Helper()
 	pool, statements := mockedBuildPool(t)
-	return service.NewReleaseService(pool, nil, nil, service.NewBrandingService(pool), nil, nil, nil, nil, testBuiltinBases), statements
+	return service.NewReleaseService(pool, nil, service.NewBrandingService(pool), nil, nil, nil, nil, testBuiltinBases), statements
 }
 
 // newMockedReleaseServiceWithSchemas builds with the schema writer. Its
@@ -33,7 +33,7 @@ func newMockedReleaseServiceWithSchemas(t *testing.T) (service.ReleaseService, *
 	t.Helper()
 	pool, statements := mockedBuildPool(t)
 	schemas := service.NewSchemaService(pool, nil, nil, testBuiltinBases)
-	return service.NewReleaseService(pool, schemas, nil, nil, nil, nil, nil, nil, testBuiltinBases), statements
+	return service.NewReleaseService(pool, schemas, nil, nil, nil, nil, nil, testBuiltinBases), statements
 }
 
 // mockedBuildPool runs every transaction inline on statements and accepts
@@ -101,24 +101,6 @@ func TestBuildRelease_SchemaIDRefused(t *testing.T) {
 	require.Len(t, bundleErr.Resources, 1)
 	assert.Equal(t, domain.ReleasePointerKindSchema, bundleErr.Resources[0].Kind)
 	assert.Contains(t, bundleErr.Resources[0].Err.Details.(string), "$id")
-}
-
-func TestBuildRelease_DuplicateFlowName(t *testing.T) {
-	t.Parallel()
-	svc, _ := newMockedReleaseService(t)
-	_, err := svc.Build(t.Context(), service.BuildReleaseInput{
-		ProjectID: "proj_1",
-		FlowDefinitions: []service.BuildFlowDefinition{
-			{Index: 0, Request: service.FlowDefinitionRequest{Name: "login"}},
-			{Index: 1, Request: service.FlowDefinitionRequest{Name: "login"}},
-		},
-	})
-	require.Error(t, err)
-	var bundleErr *service.BundleValidationError
-	require.ErrorAs(t, err, &bundleErr)
-	require.Len(t, bundleErr.Resources, 2)
-	assert.Equal(t, domain.ReleasePointerKindFlowDefinition, bundleErr.Resources[0].Kind)
-	assert.Contains(t, bundleErr.Resources[0].Err.Details.(string), "appears twice")
 }
 
 func TestBuildRelease_InvalidBrandingAggregates(t *testing.T) {
@@ -328,8 +310,8 @@ func TestBuildRelease_LimitsWhatTheBundleFetches(t *testing.T) {
 	pool, statements := mockedBuildPool(t)
 	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", gomock.Any()).Return(nil, new(database.NoRowFoundError)).AnyTimes()
 	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).Return(nil).Times(allowed)
-	resolver := domain.NewJSONSchemaResolver(nil, 0, 0, origin.Client(), nil)
-	svc := service.NewReleaseService(pool, service.NewSchemaService(pool, resolver, nil, testBuiltinBases), nil, nil, nil, nil, nil, nil, testBuiltinBases)
+	resolver := domain.NewJSONSchemaResolver(0, 0, origin.Client(), nil)
+	svc := service.NewReleaseService(pool, service.NewSchemaService(pool, resolver, nil, testBuiltinBases), nil, nil, nil, nil, nil, testBuiltinBases)
 
 	input := service.BuildReleaseInput{ProjectID: "proj_1"}
 	for i := range entries {
@@ -347,7 +329,7 @@ func TestBuildRelease_LimitsWhatTheBundleFetches(t *testing.T) {
 func TestBuildRelease_PolicyForAMissingProjectIsProjectNotFound(t *testing.T) {
 	t.Parallel()
 	pool, statements := mockedBuildPool(t)
-	svc := service.NewReleaseService(pool, nil, nil, nil, nil, nil, service.NewPolicyService(pool, mustPolicyEngine(t)), nil, testBuiltinBases)
+	svc := service.NewReleaseService(pool, nil, nil, nil, nil, service.NewPolicyService(pool, mustPolicyEngine(t)), nil, testBuiltinBases)
 
 	statements.EXPECT().GetPolicy(gomock.Any(), gomock.Any()).Return(nil, new(database.NoRowFoundError))
 	statements.EXPECT().CreatePolicy(gomock.Any(), gomock.Any()).Return(new(database.ForeignKeyError))
@@ -382,7 +364,7 @@ func TestBuildRelease_ReplayedTransactionReportsARefusalOnce(t *testing.T) {
 	validator, err := domain.NewSchemaValidator("https://example.com/api/schemas")
 	require.NoError(t, err)
 	db := service.NewPool(pool)
-	svc := service.NewReleaseService(db, nil, nil, nil, nil, service.NewApplicationService(db, validator, nil, nil, nil), nil, nil, testBuiltinBases)
+	svc := service.NewReleaseService(db, nil, nil, nil, service.NewApplicationService(db, validator, nil, nil, nil), nil, nil, testBuiltinBases)
 	_, err = svc.Build(t.Context(), service.BuildReleaseInput{
 		ProjectID: "proj_1",
 		Applications: []service.BuildApplication{{Index: 0, Document: []byte(`{"slug":"shop","name":"Shop","clients":[` +
@@ -402,7 +384,7 @@ func TestBuildRelease_SecretNamingAnImpossibleVariable(t *testing.T) {
 	pool, _ := mockedBuildPool(t)
 	validator, err := domain.NewSchemaValidator("https://example.com/api/schemas")
 	require.NoError(t, err)
-	svc := service.NewReleaseService(pool, nil, nil, nil, nil, service.NewApplicationService(pool, validator, nil, nil, nil), nil, nil, testBuiltinBases)
+	svc := service.NewReleaseService(pool, nil, nil, nil, service.NewApplicationService(pool, validator, nil, nil, nil), nil, nil, testBuiltinBases)
 	name := strings.Repeat("A", domain.MaxVariableNameLength+1)
 	_, err = svc.Build(t.Context(), service.BuildReleaseInput{
 		ProjectID: "proj_1",

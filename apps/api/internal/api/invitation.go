@@ -219,7 +219,7 @@ func (h *Handler) LookupInvitation(ctx context.Context, req *api.InvitationToken
 	}
 	// The session is of the platform project; rebind so request.api lands next
 	// to the invitation's Path B events in the target project.
-	audit.BindPublicRequest(ctx, found.ProjectID, "", "")
+	audit.BindPublicRequest(ctx, found.ProjectID, "")
 	if found.Type != domain.InvitationTypeProjectMember || found.ProjectMember == nil {
 		return nil, domain.ErrInternal(fmt.Errorf("invitation %q has an unknown type %q", found.ID, found.Type))
 	}
@@ -270,7 +270,7 @@ func (h *Handler) AcceptInvitation(ctx context.Context, req *api.InvitationToken
 	}
 	// The session is of the platform project; rebind so request.api lands next
 	// to invitation.accepted and role_assignment.created in the target project.
-	audit.BindPublicRequest(ctx, accepted.ProjectID, "", "")
+	audit.BindPublicRequest(ctx, accepted.ProjectID, "")
 	return invitationResponse(accepted, time.Now())
 }
 
@@ -285,7 +285,7 @@ func (h *Handler) RejectInvitation(ctx context.Context, req *api.InvitationToken
 	}
 	// The session is of the platform project; rebind so request.api lands next
 	// to invitation.rejected in the target project.
-	audit.BindPublicRequest(ctx, rejected.ProjectID, "", "")
+	audit.BindPublicRequest(ctx, rejected.ProjectID, "")
 	return invitationResponse(rejected, time.Now())
 }
 

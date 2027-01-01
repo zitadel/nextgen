@@ -55,11 +55,6 @@ const SCHEMA = "default-human-user";
 const SCHEMA_FILE = ".zitadel/schemas/default-human-user.json";
 
 /**
- * The login flow that offers the provider.
- */
-const FLOW_FILE = ".zitadel/flows/default-login.json";
-
-/**
  * A provider name no connection holds, with an escape sequence in it.
  */
 const HOSTILE_PROVIDER = "go\u001b[31mgle";
@@ -80,14 +75,6 @@ const LEFT_WITH_NONE_WARNING =
  */
 const WOULD_LEAVE_NONE_WARNING =
   "default-human-user would be left with no way to sign in. Its users can only be managed through the API.";
-
-/**
- * What the command says of the steps a removed provider leaves behind.
- */
-const STEPS_STAY_NOTICE = {
-  severity: "info",
-  message: `The steps register-sso and sso-conflict stay in ${FLOW_FILE} for the next provider you add.`,
-};
 
 /**
  * What the command says of the connection and variables Google leaves behind.
@@ -183,9 +170,9 @@ describe("connection remove", () => {
             file: SCHEMA_FILE,
             method: "sso",
             provider: GOOGLE,
-            changed: [SCHEMA_FILE, FLOW_FILE],
+            changed: [SCHEMA_FILE],
             usable: ["passkey", "password"],
-            notices: [GOOGLE_STAYS_NOTICE, STEPS_STAY_NOTICE],
+            notices: [GOOGLE_STAYS_NOTICE],
             title: "Removed google from default-human-user",
             next_args: [
               ["deploy", "--dry-run", "--server", MOCK_SERVER_URL, "--cwd", app.path],
@@ -231,9 +218,9 @@ describe("connection remove", () => {
             file: SCHEMA_FILE,
             method: "sso",
             provider: ACME.slug,
-            changed: [SCHEMA_FILE, FLOW_FILE],
+            changed: [SCHEMA_FILE],
             usable: ["passkey", "password"],
-            notices: [ACME_STAYS_NOTICE, STEPS_STAY_NOTICE],
+            notices: [ACME_STAYS_NOTICE],
             title: "Removed acme-sso from default-human-user",
             next_args: [
               ["deploy", "--dry-run", "--server", MOCK_SERVER_URL, "--cwd", app.path],
@@ -611,9 +598,9 @@ describe("connection remove", () => {
               file: SCHEMA_FILE,
               method: "sso",
               provider: GOOGLE,
-              changed: [SCHEMA_FILE, FLOW_FILE],
+              changed: [SCHEMA_FILE],
               usable: ["passkey", "password"],
-              notices: [GOOGLE_STAYS_NOTICE, STEPS_STAY_NOTICE],
+              notices: [GOOGLE_STAYS_NOTICE],
               title: "Would remove google from default-human-user (dry run)",
               dry_run: true,
               verb: "remove",
@@ -741,14 +728,6 @@ describe("connection remove", () => {
           expect(await app.authMethodsOnceDeployed()).toHaveProperty("sso", { enabled: false });
         });
 
-        it("stops offering the provider on any step", async () => {
-          const app = await anAppServingGoogle();
-
-          await app.disableSso(GOOGLE);
-
-          expect(await app.stepsOfferingSsoOnceDeployed()).toEqual([]);
-        });
-
         it("keeps the connection, so enabling it again needs no credentials", async () => {
           const app = await anAppServingGoogle();
 
@@ -762,7 +741,7 @@ describe("connection remove", () => {
 
           await app.disableSso(ACME.slug);
 
-          expect(await app.stepsOfferingSsoOnceDeployed()).toEqual([]);
+          expect(await app.authMethodsOnceDeployed()).toHaveProperty("sso", { enabled: false });
         });
 
         it("leaves nothing left to deploy", async () => {

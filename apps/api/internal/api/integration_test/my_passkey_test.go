@@ -299,7 +299,7 @@ func TestMyPasskeys(t *testing.T) {
 			ID:         userID,
 			Attributes: domain.CreateAttributes{*email},
 		}))
-		publishMFAEnforced(t, enforced)
+		publishMFAPolicies(t, enforced)
 		deployPrimary(t, enforced.ID)
 		var ids []string
 		var credentials [][]byte
@@ -816,7 +816,7 @@ func TestDeleteUserPasskey(t *testing.T) {
 		t.Parallel()
 		project := newProject(t)
 		f := arrange(t, project)
-		publishMFAEnforced(t, project)
+		publishMFAPolicies(t, project)
 		deployPrimary(t, project.ID)
 		client := operatorOf(t, project)
 

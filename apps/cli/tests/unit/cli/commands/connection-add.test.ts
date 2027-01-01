@@ -5,22 +5,11 @@ import { join } from "node:path";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, vi } from "vitest";
 
-import type { JsonObject } from "@/lib/zitadel";
-import {
-  aPasswordFlow,
-  commandJson,
-  commandText,
-  LOGIN_FLOW_FILE,
-  SCHEMA_FILE,
-  schemaIdOf,
-} from "@tests/helpers/sign-in-methods";
+import { commandJson, commandText, SCHEMA_FILE, schemaIdOf } from "@tests/helpers/sign-in-methods";
 import { aGoogleConnection, type DocumentsByName } from "@tests/helpers/config";
 import { it } from "@tests/fixtures";
-import { withStep } from "@tests/helpers/flows";
 import {
   defaultSchema,
-  loginFlow,
-  makeProject,
   readJson,
   setUpProject,
   withStdin,
@@ -108,18 +97,12 @@ const PREVIEW_CALLBACK_URI = `${PREVIEW_PATTERN}/__nextgen/idp/google/callback`;
 const PROJECT_ID = "proj_01TEST";
 
 /**
- * What the run says of a region it left alone because someone edited it.
- */
-const HAND_EDITED = "has been edited by hand";
-
-/**
  * The files a first run changes, in the order it reports them.
  */
-const CHANGED = [SCHEMA_FILE, LOGIN_FLOW_FILE, CONNECTION_FILE];
+const CHANGED = [SCHEMA_FILE, CONNECTION_FILE];
 
 /**
- * A Project as `zitadel project create` leaves it, each schema carrying the `$id` its
- * login flow names it by.
+ * A Project as `zitadel project create` leaves it, each schema carrying an `$id`.
  *
  * @param dir - The directory to write the Project into.
  * @param schemas - The schemas, by file name without `.json`.
@@ -147,45 +130,6 @@ async function aProjectWithGoogle(dir: string): Promise<string> {
     return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
   });
   return cwd;
-}
-
-/**
- * A password step someone wrote by hand, with copy of their own.
- */
-const EDITED_PASSWORD_STEP = {
-  name: "password",
-  fields: ["x-auth-methods#password"],
-  actions: [{ name: "submit", kind: "submit", primary: true, text_key: "my.own.copy" }],
-  transitions: { submit: { target: "done" } },
-};
-
-/**
- * A Project whose login flow has {@link EDITED_PASSWORD_STEP} in place of its
- * password step.
- *
- * @param dir - The directory to write the Project into.
- * @returns The Project's directory.
- */
-async function aProjectWithAnEditedPasswordStep(dir: string): Promise<string> {
-  const cwd = await aProject(dir);
-  await writeJson(
-    cwd,
-    LOGIN_FLOW_FILE,
-    withStep(loginFlow("default-human-user"), "password", () => {
-      return EDITED_PASSWORD_STEP;
-    }),
-  );
-  return cwd;
-}
-
-/**
- * A step that collects the staff number in place of the email.
- *
- * @param step - The step.
- * @returns The step, collecting `staffNumber` alone.
- */
-function collectingStaffNumber(step: JsonObject): JsonObject {
-  return { ...step, fields: ["staffNumber"] };
 }
 
 /**
@@ -488,106 +432,6 @@ describe("connection add", () => {
     });
   });
 
-  describe("when the password step was edited by hand", () => {
-    it.for(["Add google to its sso_providers", "user_already_exists to sso-conflict"])(
-      "says %s",
-      async (line, { dir }) => {
-        const cwd = await aProjectWithAnEditedPasswordStep(dir);
-
-        const result = await withStdin(SECRET, () => {
-          return runCliForTest(commandText(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-        });
-
-        expect(asOneLine(result.stdout + result.stderr)).toContain(line);
-      },
-    );
-
-    it("leaves the step alone, and says so once, by step name", async ({ dir }) => {
-      const cwd = await aProjectWithAnEditedPasswordStep(dir);
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        data: {
-          notices: [
-            {
-              message: expect.stringMatching(
-                /^\.zitadel\/flows\/default-human-user-login\.json steps\.password has been edited by hand, so it was left alone\./,
-              ),
-            },
-          ],
-        },
-      });
-    });
-
-    it("names the step on a dry run too", async ({ dir }) => {
-      const cwd = await aProjectWithAnEditedPasswordStep(dir);
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandText(cwd, ...GOOGLE, "--client-id", CLIENT_ID, "--dry-run"));
-      });
-
-      expect(result.stderr).toContain(
-        `${LOGIN_FLOW_FILE} steps.password has been edited by hand, so it would be left alone.`,
-      );
-    });
-  });
-
-  describe("when a method was enabled after the conflict step was written", () => {
-    it("reports no step as edited by hand", async ({ dir }) => {
-      const cwd = await aProject(dir, {
-        "default-human-user": {
-          ...defaultSchema,
-          "x-auth-methods": { password: { enabled: true }, passkey: { enabled: false } },
-        },
-      });
-      await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-      await writeJson(cwd, SCHEMA_FILE, {
-        ...defaultSchema,
-        $id: schemaIdOf("default-human-user"),
-      });
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE));
-      });
-
-      expect(result.stdout).not.toContain(HAND_EDITED);
-    });
-
-    it("offers the newly enabled method on the conflict step", async ({ dir }) => {
-      const cwd = await aProject(dir, {
-        "default-human-user": {
-          ...defaultSchema,
-          "x-auth-methods": { password: { enabled: true }, passkey: { enabled: false } },
-        },
-      });
-      await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-      await writeJson(cwd, SCHEMA_FILE, {
-        ...defaultSchema,
-        $id: schemaIdOf("default-human-user"),
-      });
-
-      await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE));
-      });
-
-      expect(await readJson(cwd, LOGIN_FLOW_FILE)).toMatchObject({
-        steps: expect.arrayContaining([
-          expect.objectContaining({
-            name: "sso-conflict",
-            actions: expect.arrayContaining([expect.objectContaining({ name: "passkey" })]),
-          }),
-        ]),
-      });
-    });
-  });
-
   describe("with a custom provider", () => {
     it.for(["Acme SSO sign-in is configured locally", "then reload the app and test it"])(
       "says %s",
@@ -608,12 +452,6 @@ describe("connection add", () => {
       const cwd = await aProject(dir, {
         "default-human-user": { ...defaultSchema, properties: { staffNumber: { type: "string" } } },
       });
-      const flow = withStep(
-        withStep(loginFlow("default-human-user"), "identifier", collectingStaffNumber),
-        "register",
-        collectingStaffNumber,
-      );
-      await writeJson(cwd, LOGIN_FLOW_FILE, flow);
 
       const result = await withStdin(SECRET, () => {
         return runCliForTest(commandJson(cwd, ...ACME, "--client-id", ACME_CLIENT_ID));
@@ -780,28 +618,6 @@ describe("connection add", () => {
 
         expect(await readJson(cwd, `.zitadel/schemas/${name}.json`)).toMatchObject({
           "x-auth-methods": { sso: { providers: ["google"] } },
-        });
-      },
-    );
-
-    it.for(["customers", "employees"])(
-      "offers the provider on the %s login flow's entry step",
-      async (name, { dir }) => {
-        const cwd = await aProject(dir, { customers: defaultSchema, employees: defaultSchema });
-        await withStdin(SECRET, () => {
-          return runCliForTest(
-            commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID, "--schema", "customers"),
-          );
-        });
-
-        await withStdin(SECRET, () => {
-          return runCliForTest(commandJson(cwd, ...GOOGLE, "--schema", "employees"));
-        });
-
-        expect(await readJson(cwd, `.zitadel/flows/${name}-login.json`)).toMatchObject({
-          steps: expect.arrayContaining([
-            expect.objectContaining({ name: "identifier", sso_providers: ["google"] }),
-          ]),
         });
       },
     );
@@ -1070,7 +886,6 @@ describe("connection add", () => {
       "Create it at   https://console.cloud.google.com/apis/credentials",
       `Would write ${CONNECTION_FILE}`,
       `Would write ${SCHEMA_FILE}`,
-      `Would write ${LOGIN_FLOW_FILE}`,
       "Would store GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the project",
     ])("says %s", async (line, { dir }) => {
       const cwd = await aProject(dir);
@@ -1336,56 +1151,6 @@ describe("connection add", () => {
     });
   });
 
-  describe("when no login flow runs against the schema", () => {
-    it("refuses, naming where flows live", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await rm(join(cwd, LOGIN_FLOW_FILE));
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        code: "E_NOT_FOUND",
-        hint: expect.stringContaining(".zitadel/flows/"),
-      });
-    });
-
-    it("refuses a dry run for the same reason", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await rm(join(cwd, LOGIN_FLOW_FILE));
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID, "--dry-run"));
-      });
-
-      expect(parseJson(result.stdout)).toMatchObject({ code: "E_NOT_FOUND" });
-    });
-
-    it("leaves the schema as it was", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await rm(join(cwd, LOGIN_FLOW_FILE));
-      const before = await readFile(join(cwd, SCHEMA_FILE), "utf8");
-
-      await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(await readFile(join(cwd, SCHEMA_FILE), "utf8")).toBe(before);
-    });
-
-    it("writes no connection", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await rm(join(cwd, LOGIN_FLOW_FILE));
-
-      await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(existsSync(join(cwd, CONNECTION_FILE))).toBe(false);
-    });
-  });
-
   describe("when the schemas directory cannot be listed", () => {
     it("refuses, without reporting it as holding no schemas", async ({ dir }) => {
       const cwd = await aProject(dir);
@@ -1400,125 +1165,6 @@ describe("connection add", () => {
         status: "error",
         code: expect.not.stringMatching(/^E_NOT_FOUND$/),
       });
-    });
-  });
-
-  describe("when the flow names the schema by its objectType", () => {
-    it("offers the provider on that flow", async ({ dir }) => {
-      const cwd = await makeProject(dir, {
-        schemas: {
-          "default-human-user": {
-            ...defaultSchema,
-            $id: "https://a.example/default-human-user.json",
-            objectType: "human-user",
-          },
-        },
-        flows: {
-          "default-human-user-login": {
-            ...loginFlow("default-human-user"),
-            user_schema: "human-user",
-          },
-        },
-        linked: true,
-      });
-
-      await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(await readJson(cwd, LOGIN_FLOW_FILE)).toMatchObject({
-        steps: expect.arrayContaining([
-          expect.objectContaining({ name: "identifier", sso_providers: ["google"] }),
-        ]),
-      });
-    });
-  });
-
-  describe("when the only flow names a different schema with the same file name", () => {
-    it("refuses rather than wire the provider into the wrong sign-in", async ({ dir }) => {
-      const cwd = await makeProject(dir, {
-        schemas: {
-          "default-human-user": {
-            ...defaultSchema,
-            $id: "https://a.example/default-human-user.json",
-          },
-        },
-        flows: {
-          "default-human-user-login": {
-            ...loginFlow("default-human-user"),
-            user_schema: "https://b.example/default-human-user.json",
-          },
-        },
-        linked: true,
-      });
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(parseJson(result.stdout)).toMatchObject({ code: "E_NOT_FOUND" });
-    });
-  });
-
-  describe("when the flow cannot be checked against the changed schema", () => {
-    it("refuses, saying so", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await writeJson(cwd, LOGIN_FLOW_FILE, {
-        ...loginFlow("default-human-user"),
-        purposes: { login: "missing" },
-      });
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        message: expect.stringContaining("cannot be checked against the changed schema"),
-      });
-    });
-
-    it("suggests a dry run of deploy, which reports those flow errors", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await writeJson(cwd, LOGIN_FLOW_FILE, {
-        ...loginFlow("default-human-user"),
-        purposes: { login: "missing" },
-      });
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        next_commands: expect.arrayContaining([expect.stringContaining("deploy --dry-run")]),
-      });
-    });
-
-    it("writes no connection", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await writeJson(cwd, LOGIN_FLOW_FILE, {
-        ...loginFlow("default-human-user"),
-        purposes: { login: "missing" },
-      });
-
-      await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(existsSync(join(cwd, CONNECTION_FILE))).toBe(false);
-    });
-
-    it("refuses a dry run too", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await writeJson(cwd, LOGIN_FLOW_FILE, {
-        ...loginFlow("default-human-user"),
-        purposes: { login: "missing" },
-      });
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID, "--dry-run"));
-      });
-
-      expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
     });
   });
 
@@ -1559,73 +1205,6 @@ describe("connection add", () => {
       });
 
       expect(publish).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("when the flow's steps are not a list", () => {
-    it("refuses, naming the flow file", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await writeJson(cwd, LOGIN_FLOW_FILE, {
-        ...loginFlow("default-human-user"),
-        steps: "broken",
-      });
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        code: "E_VALIDATION",
-        details: { problems: [expect.objectContaining({ path: LOGIN_FLOW_FILE })] },
-      });
-    });
-
-    it("leaves the flow's steps as they were rather than overwriting them", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await writeJson(cwd, LOGIN_FLOW_FILE, {
-        ...loginFlow("default-human-user"),
-        steps: "broken",
-      });
-
-      await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(await readJson(cwd, LOGIN_FLOW_FILE)).toMatchObject({ steps: "broken" });
-    });
-
-    it("writes no connection", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await writeJson(cwd, LOGIN_FLOW_FILE, {
-        ...loginFlow("default-human-user"),
-        steps: "broken",
-      });
-
-      await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));
-      });
-
-      expect(existsSync(join(cwd, CONNECTION_FILE))).toBe(false);
-    });
-  });
-
-  describe("when no flow offers a way to sign in", () => {
-    it("warns that nobody can sign in", async ({ dir }) => {
-      const cwd = await aProject(dir);
-      await writeJson(cwd, LOGIN_FLOW_FILE, {
-        ...aPasswordFlow("default-human-user"),
-        purposes: { register: "identifier" },
-      });
-
-      const result = await withStdin(SECRET, () => {
-        return runCliForTest(commandJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID, "--dry-run"));
-      });
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        warnings: expect.arrayContaining([
-          "No login flow for default-human-user offers a method it enables, so nobody can sign in until one does.",
-        ]),
-      });
     });
   });
 

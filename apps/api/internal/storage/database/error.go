@@ -104,10 +104,6 @@ func ErrCoerceSliceElement(index int, parent error) Error {
 	return NewError("db.coerce_slice_element", "A cursor slice element could not be coerced.", index, parent)
 }
 
-func ErrCoerceEnumMapKey(key string, parent error) Error {
-	return NewError("db.coerce_enum_map_key", "A cursor map key could not be coerced.", key, parent)
-}
-
 func ErrDialectAlreadyRegistered(name string) Error {
 	return NewError("db.dialect_already_registered", "The database dialect is already registered.", name, nil)
 }
@@ -135,8 +131,4 @@ func ErrDecodeDialect(name string, parent error) Error {
 
 func ErrInvalidDialectConfig(details any) Error {
 	return NewError("db.invalid_dialect_config", "The database dialect configuration is invalid.", details, nil)
-}
-
-func ErrInvalidEnumKey(key string) Error {
-	return NewError("db.invalid_enum_key", "The enum key could not be parsed.", key, nil)
 }

@@ -7,8 +7,8 @@ import { recordPolicyViolations } from "../support/policy";
  * console service's fallback to its index.html and the build's base (every
  * asset loads from /console/); the guard sends it to the sign-in screen; the
  * login widget asking for an email proves the server behind it, because the
- * widget takes its project from /console/runtime.json and starts its flow
- * with POST /flows on the same origin.
+ * widget takes its project from /console/runtime.json and starts its sign-in
+ * with POST /platform/sign_ins on the same origin.
  */
 test("a deep link lands on the sign-in screen, whose widget asks for an email", async ({
   page,

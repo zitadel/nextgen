@@ -357,7 +357,6 @@ func TestSearchTeamScopedPartialView(t *testing.T) {
 			api.SearchResultTypeUser,
 			api.SearchResultTypeTeam,
 			api.SearchResultTypeSchema,
-			api.SearchResultTypeFlowDefinition,
 			api.SearchResultTypeConnection,
 		},
 	}, api.SearchParams{})
@@ -372,7 +371,7 @@ func TestSearchTeamScopedPartialView(t *testing.T) {
 }
 
 // Configuration is found by the names a person knows it by: a schema's title
-// or object type, a flow's name, a connection's slug or display name. Their
+// or object type, a connection's slug or display name. Their
 // lists filter on none of those, so this also proves the search matches the
 // page it reads.
 func TestSearchConfiguration(t *testing.T) {
@@ -397,19 +396,12 @@ func TestSearchConfiguration(t *testing.T) {
 		}
 	}`)
 
-	flowSchema := harness.CreateUserSchema(t, f.project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
-	flowResp, err := f.client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(newFlowDefinitionFixture("partner-sign-in", flowSchema)), api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, flowResp, helpers.MustMarshal(t, flowResp))
-	flowID := flowResp.(*api.FlowDefinitionResponse).ID
-
 	connection := helpers.OIDCConnection("partner-sso")
 	connection.DisplayName = "Partner Portal"
 	idpID := f.create(t, connection).ID
 
 	config := []api.SearchResultType{
 		api.SearchResultTypeSchema,
-		api.SearchResultTypeFlowDefinition,
 		api.SearchResultTypeConnection,
 	}
 	search := func(t *testing.T, req *api.SearchRequest) *api.SearchResponse {
@@ -417,12 +409,12 @@ func TestSearchConfiguration(t *testing.T) {
 		return searchResults(t, f.client, req, api.SearchParams{ProjectID: api.NewOptProjectID(f.projectID())})
 	}
 
-	t.Run("finds a schema, a flow and a connection by what they are called", func(t *testing.T) {
+	t.Run("finds a schema and a connection by what they are called", func(t *testing.T) {
 		t.Parallel()
 		got := search(t, &api.SearchRequest{Query: "PARTNER", Types: config})
 
-		// Three prefixes, so the order is the order of the types.
-		require.Equal(t, []string{schemaID, flowID, idpID}, searchResultIDs(got.Results))
+		// Two prefixes, so the order is the order of the types.
+		require.Equal(t, []string{schemaID, idpID}, searchResultIDs(got.Results))
 		assert.Empty(t, got.IncompleteTypes)
 		assert.Equal(t, api.SearchResult{
 			Type:      api.SearchResultTypeSchema,
@@ -432,19 +424,12 @@ func TestSearchConfiguration(t *testing.T) {
 			Subtitle:  api.NewOptString("partner-user"),
 		}, got.Results[0])
 		assert.Equal(t, api.SearchResult{
-			Type:      api.SearchResultTypeFlowDefinition,
-			ID:        flowID,
-			ProjectID: f.projectID(),
-			Title:     "partner-sign-in",
-			Subtitle:  api.NewOptString("login"),
-		}, got.Results[1])
-		assert.Equal(t, api.SearchResult{
 			Type:      api.SearchResultTypeConnection,
 			ID:        idpID,
 			ProjectID: f.projectID(),
 			Title:     "Partner Portal",
 			Subtitle:  api.NewOptString("partner-sso"),
-		}, got.Results[2])
+		}, got.Results[1])
 	})
 
 	t.Run("matches inside a document, not only a column", func(t *testing.T) {
@@ -460,7 +445,7 @@ func TestSearchConfiguration(t *testing.T) {
 
 	t.Run("an id finds its resource", func(t *testing.T) {
 		t.Parallel()
-		for _, id := range []string{schemaID, flowID, idpID} {
+		for _, id := range []string{schemaID, idpID} {
 			got := search(t, &api.SearchRequest{Query: id, Types: config})
 			assert.Equal(t, []string{id}, searchResultIDs(got.Results), id)
 		}

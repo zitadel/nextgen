@@ -77,7 +77,6 @@ async function main(): Promise<void> {
     dir: config.dir,
     keep: config.keep,
     projectName: config.projectName,
-    preset: config.preset,
     useCase: config.useCase,
     timeoutMs: config.timeoutMs,
   });

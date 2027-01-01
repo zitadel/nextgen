@@ -25,25 +25,9 @@ export type PropertyPath = Tagged<string, "PropertyPath">;
 export type ClaimName = Tagged<string, "ClaimName">;
 
 /**
- * A step of a login flow.
- */
-export type StepName = Tagged<string, "StepName">;
-
-/**
- * A user schema's `objectType`: the handle a release pins it by, and the name
- * a flow's `user_schema` may use.
+ * A user schema's `objectType`: the handle a release pins it by.
  */
 export type ObjectType = Tagged<string, "ObjectType">;
-
-/**
- * A login flow's `name`: the handle a release pins it by.
- */
-export type FlowName = Tagged<string, "FlowName">;
-
-/**
- * A flow's `user_schema` as written: an object type, a schema id or a `$id` URL.
- */
-export type SchemaReference = Tagged<string, "SchemaReference">;
 
 /**
  * An environment variable a configuration file reads through an `*_env` key.
@@ -88,17 +72,6 @@ export function claimName(value: string): ClaimName {
 }
 
 /**
- * Brand a step name read from a file.
- *
- * @param value - The step name as written.
- * @returns The same text, typed as a step name.
- */
-export function stepName(value: string): StepName {
-  // A brand exists only for the type checker, so a cast is the only way to make one.
-  return value as StepName;
-}
-
-/**
  * Brand a schema's object type read from a file or a server.
  *
  * @param value - The object type as written.
@@ -107,28 +80,6 @@ export function stepName(value: string): StepName {
 export function objectType(value: string): ObjectType {
   // A brand exists only for the type checker, so a cast is the only way to make one.
   return value as ObjectType;
-}
-
-/**
- * Brand a flow's name read from a file or a server.
- *
- * @param value - The name as written.
- * @returns The same text, typed as a flow name.
- */
-export function flowName(value: string): FlowName {
-  // A brand exists only for the type checker, so a cast is the only way to make one.
-  return value as FlowName;
-}
-
-/**
- * Brand a flow's `user_schema` read from a file.
- *
- * @param value - The reference as written.
- * @returns The same text, typed as a schema reference.
- */
-export function schemaReference(value: string): SchemaReference {
-  // A brand exists only for the type checker, so a cast is the only way to make one.
-  return value as SchemaReference;
 }
 
 /**

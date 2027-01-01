@@ -4,7 +4,7 @@
   so templates read `project()`. Do not add `ngOnChanges`; read the signals in the template.
 - **The widget events are callback inputs, never `output()`.** An output drops what a subscriber
   returns, so it cannot forward an `async` handler's promise to the detail's `waitUntil`. Each is
-  named as every other SDK names it (`onFlowComplete`, `onSignout`) and goes through
+  named as every other SDK names it (`onLoginComplete`, `onSignout`) and goes through
   `withDetail` in `src/lib/events.ts`.
 - **The Props types equal the inputs.** `ZitadelLoginProps`, `ZitadelLogoutProps` and
   `ZitadelSessionProps` in `src/lib/types.ts` are the shared config plus handler types of

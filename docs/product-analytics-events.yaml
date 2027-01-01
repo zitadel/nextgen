@@ -452,8 +452,8 @@ properties:
     description: Whether `check` also checked the way back to the baseline.
   walked_login:
     type: string
-    values: [flow, calls, app]
-    description: Which login `check` walked, the stored flow, the sign-in calls or an app's own pages; never the app or a page.
+    values: [calls, app]
+    description: Which login `check` walked, the sign-in calls or an app's own pages; never the app or a page.
   is_throwaway_server:
     type: boolean
     description: Whether `check` ran on a server it started for the run; never an address.
@@ -659,13 +659,12 @@ components:
       signup_completed:
         status: emitted
         trigger: >-
-          The sign-in widget finished a flow whose last step before the end
-          created the user (the platform flow's `on_success: create_user`), on
-          `/signup`, `/login` or the CLI's `/claim`; `page` names which, so a
-          claim is a sign-up that started in the CLI. Only the cloud build
-          sends it, from the browser like the page views, with the source the
-          page's address carries (root ADR 084 §3). Its 8 properties are Web
-          Analytics Plus's limit.
+          The sign-in widget signed a person in whose last step created the
+          user, on `/signup`, `/login` or the CLI's `/claim`; `page` names
+          which, so a claim is a sign-up that started in the CLI. Only the
+          cloud build sends it, from the browser like the page views, with the
+          source the page's address carries (root ADR 084 §3). Its 8 properties
+          are Web Analytics Plus's limit.
         destinations: [vercel]
         properties: [page, utm_source, utm_medium, utm_campaign, referrer_host]
       invitation_created:

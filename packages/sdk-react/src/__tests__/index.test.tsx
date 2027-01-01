@@ -211,16 +211,16 @@ describe("ZitadelLogin", () => {
     expect(el!.lang).toBe("de");
   });
 
-  it("forwards resumeFlowId to the widget", () => {
-    const { container } = render(<ZitadelLogin project={project} resumeFlowId="flow_123" />);
+  it("forwards resumeAttemptId to the widget", () => {
+    const { container } = render(<ZitadelLogin project={project} resumeAttemptId="att_123" />);
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.resumeFlowId).toBe("flow_123");
+    expect(el!.resumeAttemptId).toBe("att_123");
   });
 
-  it("reads a null resumeFlowId as no handle", () => {
-    const { container } = render(<ZitadelLogin project={project} resumeFlowId={null} />);
+  it("reads a null resumeAttemptId as no handle", () => {
+    const { container } = render(<ZitadelLogin project={project} resumeAttemptId={null} />);
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.resumeFlowId).toBe("");
+    expect(el!.resumeAttemptId).toBe("");
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
@@ -245,13 +245,10 @@ describe("ZitadelLogin", () => {
     expect(ref.current?.tagName.toLowerCase()).toBe(widgetTags.login);
   });
 
-  it("forwards the preview props to the widget", () => {
-    const { container } = render(
-      <ZitadelLogin project={project} previewState="success" previewSuccessStep="done" />,
-    );
+  it("forwards previewState to the widget", () => {
+    const { container } = render(<ZitadelLogin project={project} previewState="success" />);
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
     expect(el!.previewState).toBe("success");
-    expect(el!.previewSuccessStep).toBe("done");
   });
 });
 
@@ -366,14 +363,14 @@ describe("ZitadelSession", () => {
 });
 
 describe("hydrating a server-rendered login", () => {
-  it("shows the step the server serves for a resumed flow id", async () => {
-    const globalProject = { projectId: "t22-0", proxyPath: "https://flow.test.invalid" };
+  it("shows the step the server serves for a sign-in it resumes", async () => {
+    const globalProject = { projectId: "t22-0", proxyPath: "https://auth.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
-    const login = <ZitadelLogin project={globalProject} resumeFlowId="flow_123" />;
+    const login = <ZitadelLogin project={globalProject} resumeAttemptId="att_123" />;
     host.innerHTML = renderToString(login);
     const rendered = host.querySelector(widgetTags.login);
-    expect(rendered?.getAttribute("resume-flow-id")).toBe("flow_123");
+    expect(rendered?.getAttribute("resume-attempt-id")).toBe("att_123");
 
     await act(async () => {
       hydrateRoot(host, login);
@@ -384,15 +381,15 @@ describe("hydrating a server-rendered login", () => {
     host.remove();
   });
 
-  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
+  it("runs onLoginComplete for a login that finished before the callbacks attached", async () => {
     applyTerminalResume();
-    const globalProject = { projectId: "t23-0", proxyPath: "https://flow.test.invalid" };
+    const globalProject = { projectId: "t23-0", proxyPath: "https://auth.test.invalid" };
     const completed: unknown[] = [];
     const login = (
       <ZitadelLogin
         project={globalProject}
-        resumeFlowId="flow_123"
-        onFlowComplete={(detail) => {
+        resumeAttemptId="att_123"
+        onLoginComplete={(detail) => {
           completed.push(detail);
         }}
       />
@@ -411,7 +408,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step once hydrated", async () => {
-    const globalProject = { projectId: "t24-0", proxyPath: "https://flow.test.invalid" };
+    const globalProject = { projectId: "t24-0", proxyPath: "https://auth.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = renderToString(<ZitadelLogin project={globalProject} purpose="register" />);
@@ -425,7 +422,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step on a client-only render", async () => {
-    const globalProject = { projectId: "t25-0", proxyPath: "https://flow.test.invalid" };
+    const globalProject = { projectId: "t25-0", proxyPath: "https://auth.test.invalid" };
     const { container } = render(<ZitadelLogin project={globalProject} purpose="register" />);
 
     await waitFor(() => expect(titleOf(container)).toBe("Create your account"));
@@ -436,7 +433,7 @@ describe("a login with a keyed project handle", () => {
   it("shows the sign-in step for a project that carries a publishable key", async () => {
     const keyedProject = {
       projectId: "t26-0",
-      proxyPath: "https://flow.test.invalid",
+      proxyPath: "https://auth.test.invalid",
       publishableKey: "pk_test_123",
     };
     const { container } = render(<ZitadelLogin project={keyedProject} />);
@@ -472,6 +469,9 @@ describe("unset props keep the element's defaults", () => {
     ["suppressHeader", false],
     ["lang", ""],
     ["suppressPasswordToggle", false],
+    ["steps", "two"],
+    ["first", "password"],
+    ["offerPasskey", false],
   ] as const)("ZitadelLogin keeps the default %s", (prop, expected) => {
     const { container } = render(<ZitadelLogin project={project} />);
 
@@ -510,6 +510,9 @@ describe("props that become unset restore the element's defaults", () => {
     ["suppressHeader", true, false],
     ["lang", "de", ""],
     ["suppressPasswordToggle", true, false],
+    ["steps", "one", "two"],
+    ["first", "passkey", "password"],
+    ["offerPasskey", true, false],
   ] as const)("ZitadelLogin restores the default %s", (prop, given, expected) => {
     const { container, rerender } = render(
       <ZitadelLogin project={project} {...{ [prop]: given }} />,

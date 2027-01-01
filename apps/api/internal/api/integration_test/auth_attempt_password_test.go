@@ -4,7 +4,6 @@ package integration_test
 
 import (
 	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -22,8 +21,7 @@ import (
 // The auth-attempt REST surface is how a client that renders no login step
 // signs a user in. Its identifier proof carries only the login name: the server
 // resolves it against the designated identifier of each user schema in the
-// project (ADR 058 §5), so these tests pin that resolution end to end — the
-// flow tests cannot, because the flow names the property from its own step.
+// project (ADR 058 §5), so these tests pin that resolution end to end.
 
 // A password alone completes the attempt unless the release the attempt was
 // created under sets mfa_enforced: then the attempt stays in progress and the
@@ -32,7 +30,7 @@ import (
 // (#3753, rows 1 to 3).
 func TestAuthAttemptPasswordLogin(t *testing.T) {
 	deployMFAEnforced := func(t *testing.T, project *domain.Project) {
-		publishMFAEnforced(t, project)
+		publishMFAPolicies(t, project)
 		deployPrimary(t, project.ID)
 	}
 	for name, tc := range map[string]struct {
@@ -50,9 +48,9 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 		stepUpRefused bool
 	}{
 		"without an authentication policy": {},
-		"with mfa_enforced":                {publish: []func(*testing.T, *domain.Project){publishMFAEnforced}, refused: true},
+		"with mfa_enforced":                {publish: []func(*testing.T, *domain.Project){publishMFAPolicies}, refused: true},
 		"with mfa_enforced for a user with a passkey": {
-			publish: []func(*testing.T, *domain.Project){publishMFAEnforced}, refused: true,
+			publish: []func(*testing.T, *domain.Project){publishMFAPolicies}, refused: true,
 			passkey: true, required: []api.FactorMethod{api.FactorMethodPasskey},
 		},
 		// The attempt keeps the release it was created under.
@@ -160,7 +158,7 @@ func TestAuthAttemptIdentifierOnly_CannotHandoff(t *testing.T) {
 	// attempt that has a verified credential.
 	for name, publish := range map[string][]func(*testing.T, *domain.Project){
 		"without an authentication policy": nil,
-		"with mfa_enforced":                {publishMFAEnforced},
+		"with mfa_enforced":                {publishMFAPolicies},
 	} {
 		t.Run(name, func(t *testing.T) {
 			project, team := attemptProject(t, publish...)
@@ -336,10 +334,15 @@ func requireProofRejected(t *testing.T, client *helpers.ApiClient, attemptID api
 		ChallengeID: challengeID,
 	})
 	require.NoError(t, err)
+	requireRejection(t, verifyResp)
+}
+
+func requireRejection(t *testing.T, res api.VerifyAuthAttemptChallengeRes) {
+	t.Helper()
 	// Named 409 (att.proof_rejected) on this operation makes ogen decode that
 	// conflict as its 409 type.
-	rejected, ok := verifyResp.(*api.VerifyAuthAttemptChallengeConflict)
-	require.True(t, ok, "expected a rejection, got %s", helpers.MustMarshal(t, verifyResp))
+	rejected, ok := res.(*api.VerifyAuthAttemptChallengeConflict)
+	require.True(t, ok, "expected a rejection, got %s", helpers.MustMarshal(t, res))
 	require.Equal(t, api.ErrorCode("att.proof_rejected"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
 }
 
@@ -382,20 +385,17 @@ func completedMethods(attempt *api.AuthAttemptResponse) []api.FactorMethod {
 	return methods
 }
 
-// publishMFAEnforced publishes what a release with mfa_enforced needs: the
-// authentication and factor_enrollment policies, and a login flow that offers
-// a passkey, which the release check asks for under mfa_enforced.
-func publishMFAEnforced(t *testing.T, project *domain.Project) {
-	publishPasswordPasskeyFlow(t, project)
-	publishMFAPolicies(t, project)
-}
-
 // publishMFAPolicies requires a second factor of everyone who signs in.
 func publishMFAPolicies(t *testing.T, project *domain.Project) {
 	t.Helper()
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
+	publishMFAPoliciesWith(t, client, project)
+}
+
+func publishMFAPoliciesWith(t *testing.T, client *helpers.ApiClient, project *domain.Project) {
+	t.Helper()
 	for _, policy := range []api.PublishPolicyRequest{
 		api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
 			Policy: api.AuthenticationPolicyNameAuthentication,
@@ -412,29 +412,6 @@ func publishMFAPolicies(t *testing.T, project *domain.Project) {
 		require.NoError(t, err)
 		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
 	}
-}
-
-// publishPasswordPasskeyFlow publishes the login flow of the password-passkey
-// preset.
-func publishPasswordPasskeyFlow(t *testing.T, project *domain.Project) {
-	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-	require.NoError(t, err)
-	harness.SetProjectSecretOnApiClient(t, client, project)
-	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: passwordPasskeyFlow(t)}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
-}
-
-// passwordPasskeyFlow reads the login flow of the password-passkey preset, on
-// the default user schema.
-func passwordPasskeyFlow(t *testing.T) api.FlowDefinition {
-	t.Helper()
-	raw, err := os.ReadFile("../../../../../packages/config/defaults/presets/password-passkey/login.json")
-	require.NoError(t, err)
-	var flow api.FlowDefinition
-	require.NoError(t, flow.UnmarshalJSON(raw))
-	flow.UserSchema = defaultSchemaURL()
-	return flow
 }
 
 // policyDenials lists the project's policy.evaluate.denied events.

@@ -91,7 +91,7 @@ describe("getApi", () => {
     const api = getApi(project);
 
     expect(api).toBeDefined();
-    expect(typeof api.createFlow).toBe("function");
+    expect(typeof api.createSignIn).toBe("function");
     expect(typeof api.revokeMySession).toBe("function");
     expect(typeof api.getMySession).toBe("function");
   });

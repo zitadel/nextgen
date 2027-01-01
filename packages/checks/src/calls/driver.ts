@@ -47,7 +47,7 @@ export interface SignUp {
   captcha?: string;
 }
 
-/** Everything the walk has an answer to, so that a server leaves nothing out. */
+/** Everything the walk has an answer to, so that the server leaves nothing out. */
 const CAN = ["password", "passkey", "passkey_register", "redirect", "collect"];
 
 /**
@@ -56,31 +56,20 @@ const CAN = ["password", "passkey", "passkey_register", "redirect", "collect"];
  * with the project secret, for the app's origin.
  */
 export class SignInCalls {
-  /**
-   * Whether the server lets a page say what it can show, `can`. One that does
-   * not refuses the field, and knows no identity providers either.
-   */
-  private takesCan = true;
-
   readonly target: CheckTarget;
 
   constructor(target: CheckTarget) {
     this.target = target;
   }
 
-  /** Whether the server's sign-in calls can send people to an identity provider. */
-  get knowsProviders(): boolean {
-    return this.takesCan;
-  }
-
   /** Begins a sign-in: what can this person do? */
   signIn(): Promise<SignInAnswer> {
-    return this.begin("/sign_ins", {});
+    return this.call("/sign_ins", { can: CAN });
   }
 
   /** Begins a sign-up: what does the page have to show? */
   signUp(schema?: string): Promise<SignInAnswer> {
-    return this.begin("/sign_ups", schema ? { schema } : {});
+    return this.call("/sign_ups", { schema, can: CAN });
   }
 
   /** Creates the account from what the person entered. */
@@ -91,22 +80,6 @@ export class SignInCalls {
   /** Takes a sign-in further; without a step it says where the sign-in stands. */
   verify(attempt: string, step: SignInStep = {}): Promise<SignInAnswer> {
     return this.call(`/sign_ins/${encodeURIComponent(attempt)}/verify`, step);
-  }
-
-  private async begin(path: string, body: object): Promise<SignInAnswer> {
-    if (this.takesCan) {
-      try {
-        return await this.call(path, { ...body, can: CAN });
-      } catch (error) {
-        if (!(error instanceof SignInCallError) || error.status !== 400) {
-          throw error;
-        }
-      }
-      const answer = await this.call(path, body);
-      this.takesCan = false;
-      return answer;
-    }
-    return this.call(path, body);
   }
 
   private async call(path: string, body: object): Promise<SignInAnswer> {

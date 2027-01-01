@@ -1,0 +1,144 @@
+---
+title: Change what the login asks for
+description: Ask for more at sign-up, close sign-up, and choose how the sign-in screens look, with your settings files and the login component's options.
+---
+
+Two places decide what your login does:
+
+- **Your settings files** in `.zitadel/` say what a person has to do: which data a new user gives, which ways to sign in there are, and who may sign up. They hold for every login of the project, also for [pages you draw yourself](/docs/reference/api/sign-in).
+- **The options of the login component** (`<zitadel-login>`) say how that looks: one screen or two, and what comes first. An option never switches a rule off.
+
+| To change | Edit |
+| --- | --- |
+| What sign-up asks for, and in which order | The user schema: `required` and `x-sign-up`, [below](#collect-a-new-field-at-sign-up) |
+| Whether a password or a passkey signs people in | The user schema: [Turn password and passkey sign-in on and off](/docs/guides/sign-in-methods) |
+| Buttons such as "Continue with Google" | [Add social sign-in](/docs/guides/social-sign-in) |
+| Who may sign up | The sign-up policy, [below](#close-sign-up) |
+| Whether everyone needs a second factor | [The authentication policy](/docs/concepts/policies) |
+| The order and number of screens | The login component's options, [below](#choose-the-screens) |
+| Colours, text and language | [Customize the login design](/docs/guides/customize-design), [Customize the login text](/docs/guides/customize-copy) |
+
+You need an app linked to a project with `project create`, and the local runtime or a project to deploy to.
+
+## Collect a new field at sign-up
+
+A user schema says which properties a user has. Sign-up asks for the ones the schema requires, and for the ones its `x-sign-up` list names.
+
+To ask for a company name, add `company` to the schema's `properties`, then name it in `x-sign-up`:
+
+```json title=".zitadel/schemas/default-human-user.json"
+"properties": {
+  "email": { "type": "string", "format": "email", "x-unique": "project" },
+  "company": { "type": "string", "description": "The user's company." }
+},
+"x-sign-up": ["email", "company"]
+```
+
+People can leave the field empty. To make it required, add it to `required` instead. Sign-up then asks for it with or without `x-sign-up`:
+
+```json title=".zitadel/schemas/default-human-user.json"
+"required": ["email", "company"]
+```
+
+A name in `x-sign-up` that the schema does not define stops the dry run:
+
+```text
+Error: Configuration validation failed (1 issue):
+  - .zitadel/schemas/default-human-user.json: x-sign-up names "compnay", which the schema does not define under "properties". Did you mean "company"? Fix the name, define the property, or remove it from the list. (E_VALIDATION)
+```
+
+The field's label is its name made readable ("Company") until you give it one; see [Label a field you add](/docs/guides/customize-copy#label-a-field-you-add).
+
+A property's keywords pick the input the login shows: a `boolean` is a checkbox, an `enum` a dropdown, a `format` such as `email` or `date` its own input. The table under "How a property shows in the login" in `.zitadel/schemas/README.md` lists every one, and the types the login can't collect yet.
+
+Users who signed up before the change keep the schema revision they have. [Migrate a user schema](/docs/guides/migrate-user-schema) moves them.
+
+## Change the order of fields
+
+Sign-up asks in the order of the `x-sign-up` list. To ask for the company first, swap the two:
+
+```json title=".zitadel/schemas/default-human-user.json"
+"x-sign-up": ["company", "email"]
+```
+
+A required property that the list leaves out comes last.
+
+## Close sign-up
+
+Set `open` to `false` in the sign-up policy when only people you add may sign in:
+
+```json title=".zitadel/policies/sign_up.json"
+{
+  "$schema": "../meta/policy.json",
+  "policy": "sign_up",
+  "config": { "open": false }
+}
+```
+
+The login then no longer links to sign-up, and Zitadel refuses every sign-up, also one through a provider such as Google. Add users with `zitadel user create` or [the API](/docs/reference/api/users).
+
+## Choose the screens
+
+Set these options on the login component. Each SDK's `ZitadelLogin` takes them, here in React:
+
+```tsx
+<ZitadelLogin first="passkey" steps="one" offerPasskey />
+```
+
+| Option | On the plain element | What it does |
+| --- | --- | --- |
+| `steps` | `steps` | `"two"`, the default, asks for the login name first and for the password on the next screen. `"one"` asks for both at once. |
+| `first` | `first` | `"passkey"` opens with the passkey button and keeps the password behind a link. The default is `"password"`. |
+| `offerPasskey` | `offer-passkey` | Asks people who signed in with a password and have no passkey yet to add one. They can skip it. |
+
+`first` and `offerPasskey` need a schema that enables passkeys, as the default one does. Without passkeys they have no effect.
+
+## Open the login at sign-up
+
+A page that should open with the sign-up screen sets `purpose`:
+
+```tsx
+<ZitadelLogin purpose="register" />
+```
+
+A link can do the same with the `purpose=register` query parameter. The sign-in and sign-up screens link to each other either way.
+
+To fill in the login name, set `accountName`, or `account-name` on the plain element. A link uses the `account_name` query parameter. The login never submits the name and never looks it up. An option wins over the query parameter of the same meaning.
+
+## Sign up different kinds of users
+
+A project can have several user schemas, such as `customer` and `employee`. The login has to know which one a new user gets. Name it on each login by the `objectType` its file sets:
+
+```tsx
+<ZitadelLogin purpose="register" userSchema="customer" />
+```
+
+On the plain element the attribute is `user-schema`. Signing in needs no schema name.
+
+## Add a step of your own
+
+Zitadel runs the steps that prove who a person is. Anything else you want to ask, such as a plan or a survey, is a page in your app. Send people there after the sign-in with `postSignInUrl`:
+
+```tsx
+<ZitadelLogin postSignInUrl="/welcome" />
+```
+
+Your page has the session by then, so it knows the user. Store the answer in your app, and send people who gave it on their way.
+
+To replace the login's own screens, draw them yourself: your pages [call the sign-in API](/docs/reference/api/sign-in), and the project's settings keep holding.
+
+## Preview and deploy
+
+An option applies as soon as your app ships it. A change to a file in `.zitadel/` needs a deploy. Preview it first. The dry run checks the files and shows the diff against the live release:
+
+```sh
+npx @zitadel/cli@latest deploy --dry-run
+```
+
+Fix what it reports, then deploy:
+
+```sh
+npx @zitadel/cli@latest deploy --message "Ask for the company"
+```
+
+Then open your app's sign-in page, sign up with a new email, and check that the login asks for what you changed. [Deploy](/docs/guides/deploy) covers releases, messages and rollback.

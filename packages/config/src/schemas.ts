@@ -2,7 +2,6 @@ import {
   BuildReleaseBody,
   PublishApplicationBody,
   PublishBrandingBody,
-  PublishFlowDefinitionBody,
   PublishConnectionBody,
   PublishSchemaBody,
   EvaluatePolicyBody,
@@ -73,19 +72,6 @@ export const schemaConfigSchema = z.discriminatedUnion("kind", [
   userSchemaBody.extend({ "x-auth-methods": strictAuthMethods }),
   schemaUrlBody,
 ]);
-
-/**
- * A `.zitadel/flows/*.json` body, strict about its top-level keys as the
- * server is: the generated Zod drops an unknown key, so one the server refuses
- * would pass `deploy --dry-run` and fail the deploy.
- */
-export const flowConfigSchema = z.strictObject({
-  $schema: z.string().optional(),
-  ...PublishFlowDefinitionBody.shape.flow_definition.shape,
-});
-export const createFlowDefinitionRequestSchema = PublishFlowDefinitionBody.extend({
-  flow_definition: flowConfigSchema,
-});
 
 /**
  * One `.zitadel/connections/<slug>.json` body: the connection document `POST /idps`
@@ -445,7 +431,7 @@ function withAllowedColours(palette: typeof BRANDING_PALETTE): typeof BRANDING_P
  * at the field it is about: a URL's byte limit, the
  * colour functions the server allows, and the pair of a stylesheet and its
  * font stack, which the server rejects as a pair (validateBrandingFontURL), or
- * apply fails after schemas and flows have already been written.
+ * apply fails after schemas have already been written.
  */
 export const brandingConfigSchema = z.strictObject({
   // Strict, unlike the generated wire schema: a typo like `hero_urll`

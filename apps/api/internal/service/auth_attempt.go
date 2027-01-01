@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,13 +17,12 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/storage/database"
-	"github.com/zitadel/nextgen/internal/storage/events"
 )
 
 // ---- Service interface -------------------------------------------------------
 
 // AuthAttemptService is the primary port for auth attempt operations.
-// REST handler, OIDC server, SAML server and the flow engine all depend on this interface.
+// The REST handler and the sign-in depend on this interface.
 type AuthAttemptService interface {
 	// Create and store a new auth attempt.
 	//
@@ -92,7 +90,7 @@ type AuthAttemptService interface {
 	ConsumeSSOState(ctx context.Context, projectID, state, bindingNonce string) (*domain.SSOCallbackCheck, error)
 
 	// SetSSOCallbackResult stores the callback's outcome on the consumed
-	// record, where the next flow render picks it up. It succeeds once per
+	// record, where the next call of the sign-in settles it. It succeeds once per
 	// issued state; a second write, or a write after a re-issue, returns
 	// ErrSSOStateInvalid.
 	//
@@ -167,7 +165,7 @@ type CreateAuthAttemptInput struct {
 	// shell in this request (zero factors), so Create skips loading it.
 	NewSession bool
 	// RequiredChecks overrides the project's default policy.
-	// Used by the OIDC adapter (acr_values) and flow engine.
+	// Used by the OIDC adapter (acr_values).
 	// If nil the project's DefaultRequiredChecks are used.
 	RequiredChecks []domain.AuthCheckType
 	// Internal marks a server-orchestrated ceremony (see
@@ -177,9 +175,8 @@ type CreateAuthAttemptInput struct {
 	// RuntimeResolutionFromContext when the caller leaves them empty.
 	DeploymentID string
 	ReleaseID    string
-	// FlowID is the login flow creating the attempt. Never settable through
-	// the REST surface.
-	FlowID string
+	// SignIn marks an attempt of the sign-in calls; see [domain.AttemptSignIn].
+	SignIn *domain.AttemptSignIn
 }
 
 // BeginPasskeyEnrollmentInput starts a management-plane enrollment ceremony
@@ -254,6 +251,9 @@ type HandoffInput struct {
 	ProjectID      string
 	AttemptID      string
 	IdempotencyKey *string
+	// Session is what the exchange creates. Only for an attempt with a SignIn
+	// that continues no session.
+	Session *domain.AttemptSession
 }
 
 // ---- Challenge types (discriminated union) --------------------------------------
@@ -279,13 +279,13 @@ func (PasswordChallenge) ChallengeCheckType() domain.AuthCheckType {
 }
 
 // PasskeyChallenge carries the raw WebAuthn assertion response bytes.
-// UserSchemaURL is the user schema revision of the flow that asks; empty
-// outside a flow.
 type PasskeyChallenge struct {
 	UserVerification string
-	UserSchemaURL    string
 	RPID             string
 	RPOrigins        []url.URL
+	// NoPasswords says that nobody the attempt could be of has a password. It
+	// stands in for the user schema while the person isn't known.
+	NoPasswords bool
 }
 
 func (PasskeyChallenge) ChallengeCheckType() domain.AuthCheckType { return domain.AuthCheckTypePasskey }
@@ -296,12 +296,7 @@ func (PasskeyChallenge) ChallengeCheckType() domain.AuthCheckType { return domai
 // provisional: a user handle is minted and the user row is created when the
 // attestation is verified.
 //
-// UserSchemaURL is the user schema revision of the flow that asks; empty
-// outside a flow.
-//
-// SSOReauthFollows: the caller sends the user to the provider again on a
-// refusal for an external sign-in that is not recent, so that refusal writes
-// no event.
+// UserSchemaURL is the user schema revision a provisional ceremony's user gets.
 type PasskeyRegistrationChallenge struct {
 	UserID        string
 	Username      string
@@ -311,8 +306,7 @@ type PasskeyRegistrationChallenge struct {
 	RPOrigins     []url.URL
 	// WaitingUser is kept on a provisional challenge for the caller that
 	// verifies it; see [domain.AuthChallengePasskeyRegistration].
-	WaitingUser      string
-	SSOReauthFollows bool
+	WaitingUser string
 }
 
 func (PasskeyRegistrationChallenge) ChallengeCheckType() domain.AuthCheckType {
@@ -326,25 +320,13 @@ type Proof interface {
 	proofCheckType() domain.AuthCheckType
 }
 
-// UserProof identifies the user by login name.
-//
-// AttributeName names the property the login name is a value of. The flow path
-// sets it from the step it rendered, and sets UserSchemaURL to the schema the
-// flow is bound to: the login name then matches only users of that schema's
-// revisions (ADR 058 §5). Left empty, the direct-API path, which renders
-// nothing, resolves the login name against the designated identifier of every
-// user schema in the project instead, and must match exactly one user. A
-// direct-API caller never chooses the property. See resolveIdentifier.
-//
-// Register marks the lookup of a sign-up, which asks whether the login name is
-// free: matching no user is the answer a sign-up expects, so it counts against
-// the challenge's failures but writes no auth.check.failed. A sign-in with an
-// unknown login name still writes one.
+// UserProof identifies the user by login name, the value of the designated
+// identifier of any user schema in the project. It must match exactly one user;
+// the caller never chooses the property. Users of any status match: whether a
+// sign-in may reach an inactive user is decided with status enforcement, not
+// here.
 type UserProof struct {
-	AttributeName string
-	LoginName     string
-	UserSchemaURL string
-	Register      bool
+	LoginName string
 }
 
 func (UserProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypeUser }
@@ -405,16 +387,11 @@ type SessionResolver interface {
 	Get(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 }
 
-type UserLookup interface {
-	GetByAttributes(ctx context.Context, projectID string, schemaURLs []string, attrs []domain.Attribute) (*domain.User, error)
-}
-
 // ---- Implementation ----------------------------------------------------------
 
 type authAttemptService struct {
 	stmts    StatementPool
 	sessions SessionResolver
-	users    UserLookup
 	userRefs UserRefResolver
 	hashers  ProjectHasherResolver
 	// defaultVerifier verifies when a project's hasher cannot be resolved.
@@ -433,7 +410,6 @@ func (v verifyOnly) VerifyAndRehash(ctx context.Context, encoded, target string)
 func NewAuthAttemptService(
 	stmts StatementPool,
 	sessions SessionResolver,
-	users UserLookup,
 	userRefs UserRefResolver,
 	hashers ProjectHasherResolver,
 	defaultVerifier crypto.HashVerifier,
@@ -442,7 +418,6 @@ func NewAuthAttemptService(
 	return &authAttemptService{
 		stmts:           stmts,
 		sessions:        sessions,
-		users:           users,
 		userRefs:        userRefs,
 		hashers:         hashers,
 		defaultVerifier: defaultVerifier,
@@ -488,7 +463,7 @@ func (s *authAttemptService) Create(ctx context.Context, input CreateAuthAttempt
 	attempt.Internal = input.Internal
 	attempt.DeploymentID = input.DeploymentID
 	attempt.ReleaseID = input.ReleaseID
-	attempt.FlowID = input.FlowID
+	attempt.SignIn = input.SignIn
 	// The attempt is a carrier: the provider's callback and the handoff
 	// exchange reach their chain through it.
 	if attempt.CorrelationID, err = audit.EnsureCorrelation(ctx); err != nil {
@@ -581,8 +556,8 @@ func (s *authAttemptService) ListCompletingMethods(ctx context.Context, attempt 
 	if !attempt.RequirementsUnmet || attempt.IsExpired() || userID == "" {
 		return nil, nil
 	}
-	// The release CheckRequirements evaluated under; it is read again so the
-	// flows, which list no methods, do not pay for this read.
+	// The release CheckRequirements evaluated under; it is read again so a
+	// sign-in that lists no methods does not pay for this read.
 	release, err := s.stmts.Statements().GetReleaseByID(ctx, attempt.ProjectID, attempt.ReleaseID)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to get the release of the auth attempt")
@@ -638,13 +613,10 @@ func (s *authAttemptService) ListCompletingMethods(ctx context.Context, attempt 
 
 type requestAttemptCacheKey struct{}
 
-// requestAttemptCache holds one auth attempt loaded during a single
-// FlowService.Submit call so Usable -> IssueChallenge -> VerifyProof -> Handoff
-// reuse the same attempt instead of re-reading it from the database on each
-// call. Only FlowService.Submit attaches it to ctx; every direct write or error
-// invalidates it. The cached attempt mirrors the stored row: a caller that only
-// reports on it evaluates a copy, so no request-local decision leaks into the
-// calls after it.
+// requestAttemptCache holds the auth attempt of one call of the sign-in, which
+// takes several steps on it, so each step after the first reuses it instead of
+// reading it from the database again. Only [SignInService] attaches it to ctx.
+// Every direct write to the attempt, and every error, invalidates it.
 type requestAttemptCache struct {
 	projectID string
 	attemptID string
@@ -753,16 +725,11 @@ func (s *authAttemptService) SetSSOCallbackResult(ctx context.Context, projectID
 		if err := tx.Statements().SetSSOCallbackResult(ctx, projectID, check.StateHash, result); err != nil {
 			return err
 		}
-		// The session and the login flow the event carries live on the attempt.
+		// The session the event carries lives on the attempt.
 		attempt, err := loadAuthAttempt(ctx, tx.Statements(), projectID, check.AuthAttemptID)
 		if err != nil {
 			return err
 		}
-		// The provider's redirect reaches the callback without the flow's
-		// cookie, so the request joins the flow and its chain only through
-		// the attempt. Bound before the emit, so the event and the
-		// callback's request event carry them alike.
-		audit.BindFlow(ctx, attempt.FlowID)
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       eventType,
 			Category:   domain.EventCategoryAuth,
@@ -801,8 +768,7 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 	challenge, factor, txExtra, err := s.verify(ctx, attempt, input.Proof, input.ChallengeID)
 	if err != nil {
 		invalidateRequestAttemptCache(ctx)
-		userProof, ok := input.Proof.(UserProof)
-		s.recordProofFailure(ctx, attempt, challenge, !ok || !userProof.Register)
+		s.recordProofFailure(ctx, attempt, challenge)
 		return nil, err
 	}
 
@@ -866,6 +832,9 @@ func (s *authAttemptService) Handoff(ctx context.Context, input HandoffInput) (_
 		invalidateRequestAttemptCache(ctx)
 		return nil, err
 	}
+	if input.Session != nil && attempt.SignIn != nil {
+		attempt.SignIn.Session = input.Session
+	}
 
 	err = s.stmts.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		if err := tx.Statements().HandoffAuthAttempt(ctx, attempt); err != nil {
@@ -905,6 +874,40 @@ func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *d
 	}
 	return checkID, emitDirectAuthFactor(ctx, stmts, attempt, factor, checkID)
 }
+
+// recordAttemptFactorsAction upserts verified factors on the auth attempt as
+// part of a user-mutation transaction, emitting the same auth.check.succeeded
+// events a challenge/proof cycle would.
+type recordAttemptFactorsAction struct {
+	projectID string
+	attemptID string
+	// userID is the user the factors belong to.
+	userID  string
+	factors []domain.AuthFactor
+}
+
+func (a *recordAttemptFactorsAction) Prepare(context.Context) error { return nil }
+
+func (a *recordAttemptFactorsAction) Apply(ctx context.Context, stmts AllStatements) error {
+	attempt, err := stmts.GetAuthAttemptByID(ctx, a.projectID, a.attemptID)
+	if err != nil {
+		return fmt.Errorf("record attempt factors: %w", err)
+	}
+	for _, factor := range a.factors {
+		_, err := recordDirectAuthFactor(ctx, stmts, attempt, factor, a.userID)
+		// A concurrent request verified a factor for another user on the
+		// attempt: the sign-up cannot take it over.
+		if errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}) {
+			return domain.ErrAuthAttemptInvalidState().WithParent(err)
+		}
+		if err != nil {
+			return fmt.Errorf("record attempt factors: %w", err)
+		}
+	}
+	return nil
+}
+
+var _ UserAction = (*recordAttemptFactorsAction)(nil)
 
 // bindUser is the write that records the user a verified proof names, for the
 // transaction that records the proof's success.
@@ -1006,7 +1009,7 @@ func passkeyRegistrationLabels(username, displayName string) (string, string) {
 }
 
 // passkeyRegistrationUsername is the username a registration ceremony shows:
-// the caller's, or else the designated identifier of the existing user a flow enrolls.
+// the caller's, or else the designated identifier of the user who enrolls.
 func (s *authAttemptService) passkeyRegistrationUsername(ctx context.Context, attempt *domain.AuthAttempt, userID string, provisional bool, username string) (string, error) {
 	if provisional || attempt.Internal || strings.TrimSpace(username) != "" {
 		return username, nil
@@ -1019,25 +1022,14 @@ func (s *authAttemptService) passkeyRegistrationUsername(ctx context.Context, at
 	return refs[userID].Identifier, nil
 }
 
-func parseOrigins(raw []string) ([]url.URL, error) {
-	origins := make([]url.URL, 0, len(raw))
-	for _, o := range raw {
-		u, err := url.Parse(o)
-		if err != nil {
-			return nil, fmt.Errorf("parse origin %q: %w", o, err)
-		}
-		origins = append(origins, *u)
-	}
-	return origins, nil
-}
-
 // passkeyUserVerification is the user verification a passkey ceremony, a
 // sign-in or a registration, asks for: the requested one, unless the release
 // the attempt was created under sets mfa_enforced in its authentication policy.
-// Then the user schema decides, in the revision that release pins. The flow
-// names its schema (schemaURL), and otherwise the attempt's user does. The
+// Then the user schema decides, in the revision that release pins. A sign-up
+// names its schema (schemaURL), and otherwise the attempt's user does. While
+// neither is known, noPasswords says what every schema has in common. The
 // release is read even when revoked.
-func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attempt *domain.AuthAttempt, userID, requested, schemaURL string) (string, error) {
+func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attempt *domain.AuthAttempt, userID, requested, schemaURL string, noPasswords bool) (string, error) {
 	if attempt.ReleaseID == "" {
 		return requested, nil
 	}
@@ -1095,6 +1087,8 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 			return "", domain.ErrInternal(domain.ErrJSONSchemaNotFound()).WithMessage("failed to get the user schema")
 		}
 		document = pinned
+	} else if noPasswords {
+		return string(protocol.VerificationRequired), nil
 	}
 	return domain.PasskeyUserVerificationUnderMFA(requested, document)
 }
@@ -1133,7 +1127,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
 			}
 		}
-		verification, err := s.passkeyUserVerification(ctx, attempt, attempt.ResolvedUserID(), typ.UserVerification, typ.UserSchemaURL)
+		verification, err := s.passkeyUserVerification(ctx, attempt, attempt.ResolvedUserID(), typ.UserVerification, "", typ.NoPasswords)
 		if err != nil {
 			return nil, err
 		}
@@ -1159,7 +1153,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge(typ.UserID, len(passkeys) > 0)
 		if err != nil {
 			if ok {
-				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, typ.SSOReauthFollows)
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err)
 			}
 			return nil, err
 		}
@@ -1181,7 +1175,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to mint user id")
 			}
 		}
-		verification, err := s.passkeyUserVerification(ctx, attempt, userID, "", typ.UserSchemaURL)
+		verification, err := s.passkeyUserVerification(ctx, attempt, userID, "", typ.UserSchemaURL, false)
 		if err != nil {
 			return nil, err
 		}
@@ -1206,43 +1200,6 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 	}
 }
 
-// resolveIdentifier finds the user a login name identifies.
-//
-// With an attribute name, the flow path, it looks the value up in that
-// property among the users of every revision of the flow's bound schema (ADR
-// 058 §5). Users keep the revision they were created under while the flow runs
-// on the newest one, and a same-named property on another schema can neither
-// match nor collide. The bound schema comes from the stored flow, so one the
-// project does not hold is an internal error, not a rejected proof. So is a
-// users read that fails for any reason other than finding no user or several.
-//
-// Without one, the direct-API path, the value resolves against the designated
-// identifiers of every schema in the project. Any status, as the flow path:
-// whether a login may reach an inactive user is decided with status
-// enforcement, not here.
-func (s *authAttemptService) resolveIdentifier(ctx context.Context, projectID string, p UserProof) (*domain.User, error) {
-	if p.AttributeName != "" {
-		schemaURLs, err := userSchemaRevisionURLs(ctx, s.stmts.Statements(), projectID, p.UserSchemaURL)
-		if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
-			return nil, domain.ErrInternal(err).WithMessage("user schema revision not found")
-		}
-		if err != nil {
-			return nil, err
-		}
-		user, err := s.users.GetByAttributes(ctx, projectID, schemaURLs, []domain.Attribute{{
-			Key:   domain.AttributeKey(p.AttributeName),
-			Value: p.LoginName,
-		}})
-		_, noRow := errors.AsType[*database.NoRowFoundError](err)
-		_, manyRows := errors.AsType[*database.MultipleRowsFoundError](err)
-		if err != nil && !noRow && !manyRows {
-			return nil, domain.ErrInternal(err).WithMessage("failed to look up the user")
-		}
-		return user, err
-	}
-	return resolveDesignatedUser(ctx, s.stmts.Statements(), projectID, p.LoginName, false, "auth_attempt")
-}
-
 // verify dispatches proof verification to the appropriate secondary port.
 // Returns the checker to persist (always, even on failure), an optional
 // closure with extra writes that must commit atomically with the check
@@ -1254,14 +1211,14 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		user, err := s.resolveIdentifier(ctx, attempt.ProjectID, p)
-		if errors.Is(err, domain.ErrInternal(nil)) {
-			// A fault on the server's side says nothing about the login name:
-			// no failed check, and the flow must not route it as user not found.
-			return nil, nil, nil, err
+		user, err := resolveDesignatedUser(ctx, s.stmts.Statements(), attempt.ProjectID, p.LoginName, false, "auth_attempt")
+		if errors.Is(err, errIdentifierUnresolved) {
+			return userChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
 		}
 		if err != nil {
-			return userChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
+			// A fault on the server's side says nothing about the login name:
+			// no failed check, and it must not read as an unknown user.
+			return nil, nil, nil, domain.ErrInternal(err).WithMessage("failed to look up the user")
 		}
 		return userChallenge, attempt.SetUserFactor(user), nil, nil
 
@@ -1445,7 +1402,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		registrationChallenge, err := attempt.PreparePasskeyRegistrationVerification(challengeID, userHasPasskey)
 		if err != nil {
 			if ok {
-				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, false)
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err)
 			}
 			return nil, nil, nil, err
 		}
@@ -1474,8 +1431,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		}
 		// Captured before the in-memory pin below: writing the user check
 		// without a proof is only legitimate when no user factor exists yet
-		// (provisional sign-up, or enrollment for a user pinned in flow state
-		// only). Re-enrolling on an authenticated attempt must not rewrite
+		// (a provisional sign-up). Re-enrolling on an authenticated attempt must not rewrite
 		// the proof-backed user check or emit a synthetic check event.
 		_, hadUserFactor := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
 		factor := attempt.SetPasskeyRegistrationFactor(newPasskey)
@@ -1520,18 +1476,14 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 }
 
 // recordProofFailure records a failed proof for rate limiting — best effort,
-// never shadowing the original error — and, when emit is set, its
-// auth.check.failed. Skipped when verify could not identify a challenge row.
-func (s *authAttemptService) recordProofFailure(ctx context.Context, attempt *domain.AuthAttempt, challenge domain.AuthChallenge, emit bool) {
+// never shadowing the original error — and its auth.check.failed. Skipped when verify could not identify a challenge row.
+func (s *authAttemptService) recordProofFailure(ctx context.Context, attempt *domain.AuthAttempt, challenge domain.AuthChallenge) {
 	if challenge == nil {
 		return
 	}
 	_ = s.stmts.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		if err := tx.Statements().AuthAttemptChallengeFailed(ctx, attempt.ProjectID, attempt.ID, challenge); err != nil {
 			return err
-		}
-		if !emit {
-			return nil
 		}
 		return emitAuthCheck(ctx, tx.Statements(), attempt, challenge, nil)
 	})
@@ -1541,46 +1493,17 @@ func (s *authAttemptService) recordProofFailure(ctx context.Context, attempt *do
 // when err refuses a passkey enrollment for the user, best effort and outside
 // any transaction: the refusal writes nothing else, and a failed emit never
 // shadows err. Any other error writes nothing.
-//
-// A flow's attempt records each reason once: a visitor who resubmits
-// passkey_register would otherwise write an event, and send a webhook, on
-// every click. The events of one flow are a range of their own index.
-//
-// With ssoReauthFollows the caller sends the user to the provider again when
-// the external sign-in is not recent. That refusal is a step of an enrollment
-// that can still succeed, so it writes no event.
-func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context, attempt *domain.AuthAttempt, userID string, err error, ssoReauthFollows bool) {
+func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context, attempt *domain.AuthAttempt, userID string, err error) {
 	refusal, ok := errors.AsType[domain.Error](err)
 	if !ok || !errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
 		return
 	}
 	details, _ := refusal.Details.(map[string]any)
 	reason, _ := details["reason"].(string)
-	if reason == "" || ssoReauthFollows && reason == domain.PasskeyEnrollmentRefusedExternalSignInNotRecent {
+	if reason == "" {
 		return
 	}
 	stmts := s.stmts.Statements()
-	if attempt.FlowID != "" {
-		audit.BindFlow(ctx, attempt.FlowID)
-		recorded, err := stmts.ListEvents(ctx, &database.ListOptions[domain.EventField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.EventFieldProjectID), attempt.ProjectID),
-				database.Equal(database.Col(domain.EventFieldFlowID), attempt.FlowID),
-				database.Equal(database.Col(domain.EventFieldEventType), domain.EventTypeAuthFactorPasskeyEnrollmentRefused),
-			),
-			Pagination: database.Page[domain.EventField]{Limit: 10, OrderBy: events.CreatedAtDesc()},
-		})
-		if err != nil {
-			getLoggingContext(ctx, "auth_attempt").WarnContext(ctx, "failed to read earlier auth.factor.passkey.enrollment_refused", slog.Any("error", err))
-			return
-		}
-		for _, event := range recorded.Items {
-			var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
-			if json.Unmarshal(event.Payload, &payload) == nil && payload.AuthAttemptID == attempt.ID && payload.Reason == reason {
-				return
-			}
-		}
-	}
 	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthFactorPasskeyEnrollmentRefused,
 		Category:   domain.EventCategoryAuth,
@@ -1685,7 +1608,7 @@ func (s *authAttemptService) FinishPasskeyEnrollment(ctx context.Context, input 
 	proof := PasskeyRegistrationProof{AttestationResponse: input.Attestation, Name: input.Name}
 	challenge, factor, txExtra, err := s.verify(ctx, attempt, proof, check.GetID())
 	if err != nil {
-		s.recordProofFailure(ctx, attempt, challenge, true)
+		s.recordProofFailure(ctx, attempt, challenge)
 		return nil, err
 	}
 	err = s.stmts.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {

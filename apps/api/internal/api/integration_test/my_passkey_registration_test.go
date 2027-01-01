@@ -374,7 +374,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			released, _ := uvProject(t)
-			signUpSchema := uvDeploy(t, released.ID, tt.atSignUp, false, nil)
+			signUpSchema := uvDeploy(t, released.ID, tt.atSignUp, false)
 			userID := "user_addpk" + helpers.RandString(10)
 			email, err := domain.NewCreateAttribute("email", userID+"@example.com", domain.AttributeUniquenessUnspecified)
 			require.NoError(t, err)
@@ -389,7 +389,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 				UserID:      userID,
 				EncodedHash: domaintest.Hashed(t, "not-a-real-hash"),
 			}))
-			nowSchema := uvDeploy(t, released.ID, tt.now, false, nil)
+			nowSchema := uvDeploy(t, released.ID, tt.now, false)
 			_, _, releases, err := stmts.GetPrimaryRuntime(t.Context(), released.ID)
 			require.NoError(t, err)
 			pin, ok := releases.Pins(domain.ReleasePointerKindSchema)[uvObjectType]

@@ -94,13 +94,13 @@ func TestNullableValue(t *testing.T) {
 
 func TestCoerceNumberValue(t *testing.T) {
 	t.Parallel()
-	got, err := database.CoerceNumberValue[domain.FlowDefinitionPurpose](float64(domain.FlowDefinitionPurposeRegister))
+	got, err := database.CoerceNumberValue[domain.AuthCheckType](float64(domain.AuthCheckTypePasskey))
 	require.NoError(t, err)
-	assert.Equal(t, domain.FlowDefinitionPurposeRegister, got)
+	assert.Equal(t, domain.AuthCheckTypePasskey, got)
 
-	got, err = database.CoerceNumberValue[domain.FlowDefinitionPurpose](domain.FlowDefinitionPurposeLogin)
+	got, err = database.CoerceNumberValue[domain.AuthCheckType](domain.AuthCheckTypePassword)
 	require.NoError(t, err)
-	assert.Equal(t, domain.FlowDefinitionPurposeLogin, got)
+	assert.Equal(t, domain.AuthCheckTypePassword, got)
 }
 
 func TestCoerceSliceString(t *testing.T) {
@@ -117,39 +117,21 @@ func TestCoerceSliceString(t *testing.T) {
 
 func TestCoerceSliceAsAnyJSON(t *testing.T) {
 	t.Parallel()
-	raw := []any{map[string]any{"name": "login"}}
-	coerce := database.CoerceSliceAsAny(database.CoerceJSONValue[domain.FlowDefinitionStep])
+	raw := []any{map[string]any{"pattern": "https://app.example.com"}}
+	coerce := database.CoerceSliceAsAny(database.CoerceJSONValue[domain.Origin])
 
 	got, err := coerce(raw)
 	require.NoError(t, err)
-	require.IsType(t, []domain.FlowDefinitionStep{}, got)
-	steps := got.([]domain.FlowDefinitionStep)
-	require.Len(t, steps, 1)
-	assert.Equal(t, "login", steps[0].Name)
+	assert.Equal(t, []domain.Origin{{Pattern: "https://app.example.com"}}, got)
 }
 
 func TestCoerceJSONValueStruct(t *testing.T) {
 	t.Parallel()
 	raw := map[string]any{
-		"AppIDs": []any{"app1"},
+		"pattern": "https://app.example.com",
+		"kind":    "preview",
 	}
-	got, err := database.CoerceJSONValue[domain.FlowDefinitionAudience](raw)
+	got, err := database.CoerceJSONValue[domain.Origin](raw)
 	require.NoError(t, err)
-	assert.Equal(t, domain.FlowDefinitionAudience{AppIDs: []string{"app1"}}, got)
-}
-
-func TestCoerceEnumKeyMap(t *testing.T) {
-	t.Parallel()
-	parseKey := func(s string) (domain.FlowDefinitionPurpose, error) {
-		return domain.FlowDefinitionPurposeString(s)
-	}
-
-	got, err := database.CoerceEnumKeyMap[domain.FlowDefinitionPurpose, string](
-		map[string]any{"login": "login-step"},
-		parseKey,
-	)
-	require.NoError(t, err)
-	assert.Equal(t, map[domain.FlowDefinitionPurpose]string{
-		domain.FlowDefinitionPurposeLogin: "login-step",
-	}, got)
+	assert.Equal(t, domain.Origin{Pattern: "https://app.example.com", Kind: domain.OriginKindPreview}, got)
 }

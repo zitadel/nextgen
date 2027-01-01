@@ -71,6 +71,9 @@ type ExchangeOutcome struct {
 // RunExchange performs handoff-token exchange: validate attempt, resolve or
 // create the target session, promote verified checks, rotate the session token,
 // and delete the attempt. Dialects supply SQL via [ExchangeStore].
+//
+// A session that the exchange creates is the one the attempt's sign-in
+// announced ([domain.AttemptSignIn]).
 func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffToken string, ttl time.Duration) (*ExchangeOutcome, error) {
 	attempt, attemptChecks, err := store.GetAuthAttemptForExchange(ctx, projectID, HashHandoffToken(handoffToken))
 	if err != nil {
@@ -116,6 +119,9 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 		}
 	} else {
 		target = &domain.Session{ProjectID: projectID, TimeToLive: ttl}
+		if signIn := attempt.SignIn; signIn != nil && signIn.Session != nil {
+			target.ID, target.UserAgent = signIn.Session.ID, signIn.Session.UserAgent
+		}
 		if err := store.InsertSession(ctx, target); err != nil {
 			return nil, exchangeConflict(err)
 		}
@@ -132,7 +138,7 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 	}
 	oldTokenID := target.TokenID
 	// A token the client could already hold is one on a session the attempt
-	// named that already linked a token. A login-flow building shell and a
+	// named that already linked a token. An anonymous session and a
 	// brand-new InsertSession both leave token_id empty until FinalizeExchange
 	// below — neither is a rotation a client observed.
 	hadClientToken := attempt.SessionID != nil && HasRealSessionToken(oldTokenID)
@@ -158,7 +164,6 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 		TokenID:       finalized.TokenID,
 		UserID:        finalized.UserID,
 		UserAgent:     target.UserAgent,
-		FlowID:        attempt.FlowID,
 		CorrelationID: attempt.CorrelationID,
 	}
 	winners := make([]StoredCheck, 0, len(last))

@@ -4,7 +4,7 @@ description: |
 
   A session is the durable record of a user who has signed in. It accumulates verified
   authentication factors and exposes `assurance_levels[]`, the set of assurance profiles
-  its current factors satisfy. Sessions are read-only for the client: factors flow
+  its current factors satisfy. Sessions are read-only for the client: factors come
   in through authentication attempts.
 required:
   - session_id

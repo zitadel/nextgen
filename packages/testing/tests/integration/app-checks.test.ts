@@ -109,16 +109,16 @@ describe.skipIf(!serverBinary)("checks of an app's own login (real)", { concurre
     {
       mistake: "silent",
       does: "says nothing about a refusal",
-      id: "2b",
+      id: "2a",
       fails: "profile:password",
       says: "did not react to what the person did",
     },
     {
       mistake: "crashes",
       does: "has no page for a refusal",
-      id: "2b",
+      id: "2a",
       fails: "profile:password",
-      says: 'printed "unhandled: error.unmet_authentication_requirements"',
+      says: 'printed "unhandled: sign_in.action_not_supported"',
     },
   ])("catches an app that $does", async ({ mistake, id, fails, says }) => {
     const { configDir } = await prepare(id, appWith(mistake));
@@ -184,7 +184,7 @@ describe.skipIf(!serverBinary)("checks of an app's own login (real)", { concurre
       says: "for a reason that does not say they may not",
     })),
     {
-      id: "16",
+      id: "same",
       app: appWith("halfway"),
       how: "it takes no passwords and still takes passkeys",
       status: "failed",

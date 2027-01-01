@@ -2,12 +2,7 @@ import { basename, join } from "node:path";
 import { parseEnv } from "node:util";
 
 import { Flags } from "@oclif/core";
-import {
-  DEFAULT_SETUP_PRESET,
-  DEFAULT_SETUP_USE_CASE,
-  SETUP_PRESETS,
-  SETUP_USE_CASES,
-} from "@zitadel/config/defaults";
+import { DEFAULT_SETUP_USE_CASE, SETUP_USE_CASES } from "@zitadel/config/defaults";
 import { PROJECT_FILE_SCHEMA_REF } from "@zitadel/config/meta-schemas";
 import { z } from "zod";
 
@@ -215,7 +210,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
 
   static override examples = [
     "<%= config.bin %> project create --origin http://localhost:3000",
-    "<%= config.bin %> project create --name shop --origin http://localhost:5173 --preset passkey-first --server local",
+    "<%= config.bin %> project create --name shop --origin http://localhost:5173 --use-case business --server local",
     {
       description: "Create the project without your credential, even when you are signed in:",
       command: "<%= config.bin %> project create --origin http://localhost:3000 --anonymous",
@@ -235,11 +230,6 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         description:
           "The URL of the login page that a link opens when the server creates the link outside a browser request: one of the --origin URLs followed by a path, like https://app.acme.com/login.",
       }),
-      preset: Flags.option({
-        description: "Which sign-in method the default login flow starts with.",
-        options: SETUP_PRESETS,
-        default: DEFAULT_SETUP_PRESET,
-      })(),
       "use-case": Flags.option({
         description: "Which fields the default user schema asks for: who signs in to the app.",
         options: SETUP_USE_CASES,
@@ -607,7 +597,6 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       $schema: PROJECT_FILE_SCHEMA_REF,
       project: created.id,
       ...(URL.canParse(server) ? { server: new URL(server).origin } : {}),
-      preset: flags.preset,
       useCase: flags.useCase,
     });
     const signupPolicy = await Project.takesSignupPolicy(
@@ -816,7 +805,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     signupPolicy = true,
   ) {
     return project
-      .planStarterConfig({ preset: flags.preset, useCase: flags.useCase }, signupPolicy)
+      .planStarterConfig({ useCase: flags.useCase }, signupPolicy)
       .catch((error: unknown) => {
         if (error instanceof FileExistsError) {
           throw refusalError(STARTER_FILE_REFUSAL, { file: error.path });

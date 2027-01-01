@@ -1,7 +1,14 @@
 # Configuration Surface
 
 > **Status:** Draft
-> **See also:** [README](README.md) · [Overview](overview.md) · [Project Secret](secret.md) · [Claim Flow](claim-flow.md) · [Config API](api/config-api.yaml) · [Flow Engine](../flowengine/flow-engine.md)
+> **See also:** [README](README.md) · [Overview](overview.md) · [Project Secret](secret.md) · [Claim Flow](claim-flow.md) · [Config API](api/config-api.yaml)
+>
+> **Amended 2026-12-24:** the flow engine and its stored flow definitions are
+> retired ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)).
+> A login now asks the [sign-in calls](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md)
+> what to show next, and the project's settings (user schemas, policies,
+> connections, branding) decide it. Read "flow engine" below as those calls, and
+> leave "flow definitions" out of the list of configuration.
 
 The configuration surface is the set of artifacts a developer checks into source control to describe what their Zitadel project does: flow definitions, identity providers, user schemas, branding, environment-specific issuer origins. The server is **not** the source of truth for any of this; the repo is. `npx zitadel push` uploads the server-behavior subset on demand; the dev-server hook runs it automatically when the config hash changes.
 
@@ -430,5 +437,4 @@ Subdomain naming rules (phishing-kit string blocks, Levenshtein brand matching, 
 - [Project Secret](secret.md) — what authenticates config uploads; preview-secret lifecycle
 - [Claim Flow](claim-flow.md) — what changes when a project is claimed
 - [Config API](api/config-api.yaml) — HTTP surface for config upload + drift
-- [Flow Engine](../flowengine/flow-engine.md) — consumer of flow definitions uploaded here
-- [User Schema Integration](../flowengine/user-schema.md) — consumer of schemas uploaded here
+- [Schema engine](../schema-engine/versioning.md) — how the schemas uploaded here are versioned

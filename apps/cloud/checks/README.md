@@ -2,8 +2,8 @@
 
 The hosted cloud signs people in to the console through the platform
 project, whose configuration the server deploys when the cloud launcher
-seeds it: the platform user schema, the default login flow, the password and
-sign-up policies, and the platform issuer's OAuth settings
+seeds it: the platform user schema, the password and sign-up policies, and the
+platform issuer's OAuth settings
 ([`bootstrap/platform`](../../api/internal/bootstrap/platform/deploy.go)).
 [`.zitadel/`](.zitadel/) holds that configuration as a project's folder, so
 [`zitadel check`](../../docs/content/docs/guides/check-login-changes.mdx)

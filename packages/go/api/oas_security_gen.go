@@ -95,6 +95,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreatePlatformSessionOperation: []string{
 		"session.write",
 	},
+	CreatePlatformSignInOperation: []string{
+		"auth_attempt.write",
+	},
+	CreatePlatformSignUpOperation: []string{
+		"auth_attempt.write",
+	},
 	CreatePlatformTeamOperation: []string{
 		"team.write",
 	},
@@ -218,9 +224,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetEventOperation: []string{
 		"events.read",
 	},
-	GetFlowDefinitionOperation: []string{
-		"flow_definition.read",
-	},
 	GetInvitationOperation: []string{
 		"role_assignment.read",
 	},
@@ -274,9 +277,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetPlatformEventOperation: []string{
 		"events.read",
-	},
-	GetPlatformFlowDefinitionOperation: []string{
-		"flow_definition.read",
 	},
 	GetPlatformOAuthSettingsOperation: []string{
 		"oauth_settings.read",
@@ -363,9 +363,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListEventsOperation: []string{
 		"events.read",
 	},
-	ListFlowDefinitionsOperation: []string{
-		"flow_definition.read",
-	},
 	ListInvitationsOperation: []string{
 		"role_assignment.read",
 	},
@@ -423,9 +420,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListPlatformEventsOperation: []string{
 		"events.read",
-	},
-	ListPlatformFlowDefinitionsOperation: []string{
-		"flow_definition.read",
 	},
 	ListPlatformPoliciesOperation: []string{
 		"policy.read",
@@ -498,9 +492,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	PublishConnectionOperation: []string{
 		"connection.write",
 	},
-	PublishFlowDefinitionOperation: []string{
-		"flow_definition.write",
-	},
 	PublishPlatformApplicationOperation: []string{
 		"application.write",
 	},
@@ -509,9 +500,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	PublishPlatformConnectionOperation: []string{
 		"connection.write",
-	},
-	PublishPlatformFlowDefinitionOperation: []string{
-		"flow_definition.write",
 	},
 	PublishPlatformPolicyOperation: []string{
 		"policy.write",
@@ -669,6 +657,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	VerifyPlatformAuthAttemptChallengeOperation: []string{
 		"auth_attempt.write",
 	},
+	VerifyPlatformSignInOperation: []string{
+		"auth_attempt.write",
+	},
 	VerifySignInOperation: []string{
 		"auth_attempt.write",
 	},
@@ -742,7 +733,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetConnectionRevisionOperation:                 []string{},
 	GetDeploymentOperation:                         []string{},
 	GetEventOperation:                              []string{},
-	GetFlowDefinitionOperation:                     []string{},
 	GetInvitationOperation:                         []string{},
 	GetMyPasswordStateOperation:                    []string{},
 	GetMyPlatformPasswordStateOperation:            []string{},
@@ -763,7 +753,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPlatformConnectionRevisionOperation:         []string{},
 	GetPlatformDeploymentOperation:                 []string{},
 	GetPlatformEventOperation:                      []string{},
-	GetPlatformFlowDefinitionOperation:             []string{},
 	GetPlatformOAuthSettingsOperation:              []string{},
 	GetPlatformPolicyOperation:                     []string{},
 	GetPlatformPolicyRevisionOperation:             []string{},
@@ -787,7 +776,6 @@ var operationRolesSessionCookie = map[string][]string{
 	ListBrandingOperation:                          []string{},
 	ListDeploymentsOperation:                       []string{},
 	ListEventsOperation:                            []string{},
-	ListFlowDefinitionsOperation:                   []string{},
 	ListInvitationsOperation:                       []string{},
 	ListMyConsentsOperation:                        []string{},
 	ListMyIdentityLinksOperation:                   []string{},
@@ -805,7 +793,6 @@ var operationRolesSessionCookie = map[string][]string{
 	ListPlatformBrandingOperation:                  []string{},
 	ListPlatformDeploymentsOperation:               []string{},
 	ListPlatformEventsOperation:                    []string{},
-	ListPlatformFlowDefinitionsOperation:           []string{},
 	ListPlatformPoliciesOperation:                  []string{},
 	ListPlatformPolicyRevisionsOperation:           []string{},
 	ListPlatformReleasesOperation:                  []string{},

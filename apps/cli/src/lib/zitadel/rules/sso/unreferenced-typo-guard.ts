@@ -11,11 +11,9 @@ import { quote, standing } from "@/lib/zitadel/rules/sso/shared";
  * errors have nothing to judge it against, so a typo would be read by nothing. It is only a
  * warning because the schema that lists the connection may not exist yet.
  *
- * Reported once: Judged against every schema in the project. A connection a flow offers is not
- * judged, because sso/provider-id already refuses that step and listing the connection makes the
- * orphaned errors apply. A project with no schema, or with an external one whose properties are
- * not known, is not judged, since nothing can then be called unknown. The message names the
- * property it most likely meant.
+ * Reported once: Judged against every schema in the project. A project with no schema, or with an
+ * external one whose properties are not known, is not judged, since nothing can then be called
+ * unknown. The message names the property it most likely meant.
  *
  * Fix: Fix the name, or remove it.
  *
@@ -39,10 +37,7 @@ export const UNREFERENCED_TYPO_GUARD: Rule = defineRule({
       return schema.propertyNames;
     });
     return standing(config).flatMap((entry) => {
-      const offered = config.flows.offers.some((offer) => {
-        return offer.slug === entry.slug;
-      });
-      if (entry.listing.length > 0 || offered) {
+      if (entry.listing.length > 0) {
         return [];
       }
       const keys = [

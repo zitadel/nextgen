@@ -20,7 +20,7 @@ import { connectionLimits } from "./meta.js";
 declare const brand: unique symbol;
 type Brand<Base, Name extends string> = Base & { readonly [brand]: Name };
 
-/** What schemas and flows call a connection by, e.g. `acme-sso`. */
+/** What schemas call a connection by, e.g. `acme-sso`. */
 export type ConnectionSlug = Brand<string, "ConnectionSlug">;
 /** Shown to the user on the connection's sign-in button. */
 export type DisplayName = Brand<string, "DisplayName">;

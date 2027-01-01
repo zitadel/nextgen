@@ -26,23 +26,27 @@ func TestErrorCodesDecode(t *testing.T) {
 		}
 	}
 	decoders := map[string]func(code string) error{
-		OpCreateFlow: decodeAny(
-			new(api.CreateFlowBadRequest).Decode,
-			new(api.CreateFlowConflict).Decode,
-			new(api.CreateFlowForbidden).Decode,
-			new(api.CreateFlowInternalServerError).Decode,
-			new(api.CreateFlowNotFound).Decode,
+		OpCreateSignIn: decodeAny(
+			new(api.CreateSignInBadRequest).Decode,
+			new(api.CreateSignInConflict).Decode,
+			new(api.CreateSignInForbidden).Decode,
+			new(api.CreateSignInInternalServerError).Decode,
+			new(api.CreateSignInNotFound).Decode,
+			new(api.CreateSignInTooManyRequests).Decode,
 			new(api.NotImplementedResponse).Decode,
 			new(api.ServiceUnavailableResponse).Decode,
+			new(api.UnauthorizedResponse).Decode,
 		),
-		OpSubmitIdent: decodeAny(
+		OpVerifyPassword: decodeAny(
 			new(api.NotImplementedResponse).Decode,
 			new(api.ServiceUnavailableResponse).Decode,
-			new(api.SubmitFlowStepConflict).Decode,
-			new(api.SubmitFlowStepForbidden).Decode,
-			new(api.SubmitFlowStepInternalServerError).Decode,
-			new(api.SubmitFlowStepNotFound).Decode,
-			new(api.SubmitFlowStepUnauthorized).Decode,
+			new(api.UnauthorizedResponse).Decode,
+			new(api.VerifySignInBadRequest).Decode,
+			new(api.VerifySignInConflict).Decode,
+			new(api.VerifySignInForbidden).Decode,
+			new(api.VerifySignInInternalServerError).Decode,
+			new(api.VerifySignInNotFound).Decode,
+			new(api.VerifySignInTooManyRequests).Decode,
 		),
 		OpGetUser: decodeAny(
 			new(api.BadRequestResponse).Decode,
@@ -54,7 +58,6 @@ func TestErrorCodesDecode(t *testing.T) {
 			new(api.UnauthorizedResponse).Decode,
 		),
 	}
-	decoders[OpSubmitPassword] = decoders[OpSubmitIdent]
 	for _, op := range Operations {
 		codes := ErrorCodes(op)
 		for _, hc := range harnessCodes {
@@ -88,8 +91,8 @@ func TestSubmetricsCoverTheVocabulary(t *testing.T) {
 		"nextgen_errors{op:get_user}",
 		"nextgen_errors{op:get_user,status_class:4xx}",
 		"nextgen_errors{op:get_user,code:user.not_found}",
-		"nextgen_errors{op:create_flow,code:transport}",
-		"nextgen_errors{op:submit_password,code:flow.step_error}",
+		"nextgen_errors{op:create_sign_in,code:transport}",
+		"nextgen_errors{op:verify_password,code:sign_in.refused}",
 	} {
 		if !slices.Contains(subs, want) {
 			t.Errorf("submetrics lack %s", want)

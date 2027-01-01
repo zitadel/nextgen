@@ -3,6 +3,7 @@
  * list of the checks (`listChecks`) both take them from here, so the list
  * never names a check the run calls something else.
  */
+import type { Places } from "./explain";
 import type { Holder } from "./profiles";
 import { describePromise, type DeclaredPromise } from "./promises";
 import { connectionOf, howOf } from "./ways";
@@ -73,12 +74,12 @@ export const profileName = (holder: Holder, baseline: boolean): CheckName => ({
   title: `${someone(holder)} can ${baseline ? "still " : ""}sign in`,
 });
 
-/** The sign-in calls offer no skip link, so what is tried there is the first factor alone. */
-export const floorName = ({ calls }: { calls?: true }): CheckName => ({
+/** The sign-in calls offer no skip link, as a page may, so there the first factor alone is tried. */
+export const floorName = ({ app }: Pick<Places, "app">): CheckName => ({
   id: "mfa",
   group: "security",
   title: `Nobody gets in on one factor when MFA is on (tries ${
-    calls ? "the first one again" : "the skip link"
+    app ? "the skip link" : "the first one again"
   })`,
 });
 

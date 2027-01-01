@@ -5,7 +5,6 @@ import {
   acceptedBy,
   judgeClaim,
   judgeSkipAttempt,
-  MFA_REFUSAL,
   removals,
   runVerdict,
   type Removable,
@@ -56,44 +55,20 @@ describe("judgeSkipAttempt", () => {
     expect(verdict).toEqual({ status: "failed", reason: "signed in with only password" });
   });
 
-  it("passes when the server refused the person after the skip for not meeting the policy", () => {
+  it("does not take a sign-in that broke after the skip for MFA holding", () => {
     const verdict = judgeSkipAttempt({
       ok: false,
       factors: [],
       skippedAt: "passkey",
-      refusal: { step: "passkey", error: MFA_REFUSAL },
-    });
-    expect(verdict.status).toBe("passed");
-    expect(verdict.note).toContain("error.unmet_authentication_requirements");
-  });
-
-  it("does not take another refusal after the skip for MFA holding", () => {
-    // The step after the skip rejected a field: the sign-in stopped, and
-    // nothing shows the server would have refused a session on one factor.
-    const verdict = judgeSkipAttempt({
-      ok: false,
-      factors: [],
-      skippedAt: "passkey",
-      refusal: { step: "profile", error: "error.field_format" },
-      failure: 'stuck at step "profile": error.field_format',
+      failure: "the server answered 500",
     });
     expect(verdict.status).toBe("unverified");
     expect(verdict.reason).toContain("not the MFA refusal");
-    expect(verdict.reason).toContain("error.field_format");
+    expect(verdict.reason).toContain("the server answered 500");
   });
 
   it("passes when no step offers a way around and two factor types were shown", () => {
     const verdict = judgeSkipAttempt({ ok: true, factors: [identifier, password, passkey] });
-    expect(verdict.status).toBe("passed");
-    expect(verdict.note).toContain("no step offers a way around");
-  });
-
-  it("passes when no step offers a way around and the server refuses a session on one factor", () => {
-    const verdict = judgeSkipAttempt({
-      ok: false,
-      factors: [],
-      refusal: { step: "password", error: MFA_REFUSAL },
-    });
     expect(verdict.status).toBe("passed");
     expect(verdict.note).toContain("no step offers a way around");
   });
@@ -142,14 +117,16 @@ describe("judgeSkipAttempt", () => {
     });
     expect(broken.status).toBe("unverified");
     expect(broken.reason).toContain("fetch failed");
-    // Refused, but before any skip link was taken: the bypass was never tried.
+    // Turned away, but before they came to a second factor: nobody tried to get around it.
     const early = judgeSkipAttempt({
       ok: false,
       factors: [],
-      refusal: { step: "register", error: "error.invalid_field" },
-      failure: 'stuck at step "register": error.invalid_field',
+      skipped: "gave the first factor again",
+      turnedAway: true,
+      failure: "sign-up is closed",
     });
     expect(early.status).toBe("unverified");
+    expect(early.reason).toContain("before anyone came to a second factor (sign-up is closed)");
   });
 });
 

@@ -48,7 +48,7 @@ function summary(id: string, overrides: Record<string, unknown> = {}) {
 }
 
 const SCHEMA = { title: "Customer", objectType: "human-user", type: "object" };
-const FLOW = { name: "default-login", user_schema: "human-user", steps: [] };
+const APPLICATION = { slug: "shop", name: "Partner shop", clients: [] };
 const BRANDING = { theme: { primary: "#ff0000" } };
 
 /**
@@ -67,7 +67,7 @@ beforeEach(() =>
 function release(overrides: Record<string, unknown> = {}) {
   return summary("rel_1", {
     pointers: [
-      { kind: "flow_definition", handle: "default-login", revision_id: "flow_1" },
+      { kind: "application", handle: "shop", revision_id: "apprev_1" },
       { kind: "schema", handle: "human-user", revision_id: "sch_1" },
       { kind: "branding", handle: "default", revision_id: "br_1" },
     ],
@@ -104,14 +104,8 @@ function servePointers() {
     http.get(`${API}/projects/:projectId/schemas/sch_1`, () =>
       HttpResponse.json({ id: "sch_1", schema: SCHEMA, metadata: { created_at: CREATED_AT } }),
     ),
-    http.get(`${API}/projects/:projectId/flow_definitions/flow_1`, () =>
-      HttpResponse.json({
-        id: "flow_1",
-        project_id: "proj_test",
-        flow_definition: FLOW,
-        created_at: CREATED_AT,
-        updated_at: CREATED_AT,
-      }),
+    http.get(`${API}/projects/:projectId/applications/revisions/apprev_1`, () =>
+      HttpResponse.json({ id: "app_1", revision_id: "apprev_1", definition: APPLICATION }),
     ),
     http.get(`${API}/projects/:projectId/branding/br_1`, () =>
       HttpResponse.json({ id: "br_1", created_at: CREATED_AT, branding: BRANDING }),
@@ -143,11 +137,11 @@ describe("release detail", () => {
     const cards = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(cards).toEqual(["Release content", "Deployments of this release", "Metadata"]);
     const groups = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(groups).toEqual(["User schemas", "Login flows", "Branding"]);
+    expect(groups).toEqual(["User schemas", "Branding", "Applications"]);
     expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(3);
     expect(screen.getByRole("button", { name: /^Customer sch_1$/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Default login flow_1$/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Default br_1$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Partner shop apprev_1$/ })).toBeInTheDocument();
 
     // The metadata card: the message, the abbreviated commit, the author.
     expect(screen.getByText("Add phone_number to human-user")).toBeInTheDocument();
@@ -160,15 +154,15 @@ describe("release detail", () => {
     servePointers();
     await renderAt("/releases/rel_1");
 
-    const trigger = await screen.findByRole("button", { name: /^Default login flow_1$/ });
+    const trigger = await screen.findByRole("button", { name: /^Partner shop apprev_1$/ });
     // Collapsed: the document is not in the tree.
     expect(document.querySelector("pre")).toBeNull();
 
     await userEvent.click(trigger);
 
-    const region = await screen.findByRole("region", { name: /^Default login flow_1$/ });
+    const region = await screen.findByRole("region", { name: /^Partner shop apprev_1$/ });
     // The viewer tokenises the document into spans, so read the block's text.
-    expect(region.querySelector("pre")?.textContent).toContain('"name": "default-login"');
+    expect(region.querySelector("pre")?.textContent).toContain('"name": "Partner shop"');
     expect(within(region).getByRole("tab", { name: "YAML" })).toBeInTheDocument();
     expect(within(region).getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
   });

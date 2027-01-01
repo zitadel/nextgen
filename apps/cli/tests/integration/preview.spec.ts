@@ -38,6 +38,14 @@ async function anAppWithoutAPreviewCredential() {
   return app;
 }
 
+/**
+ * Credentials for the Google connection a spec enables.
+ */
+const GOOGLE = {
+  clientId: "1234-abc.apps.googleusercontent.com",
+  secret: "the-client-secret",
+};
+
 describe("preview", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
@@ -122,15 +130,23 @@ describe("preview", () => {
     });
 
     describe("--json", () => {
-      it("warns about a route mfa_enforced would refuse", async () => {
+      it("warns about a connection whose subject is a claim the user can change", async () => {
         const app = await anAppAdmittingPreviews();
-        await app.requireMfa();
+        await app.hasEnabledSso("google", GOOGLE);
+        await app.setVariable("GOOGLE_CLIENT_ID", GOOGLE.clientId, { preview: true });
+        await app.setVariable("GOOGLE_CLIENT_SECRET", GOOGLE.secret, {
+          secret: true,
+          preview: true,
+        });
+        await app.editConnection("google", (connection) => {
+          connection.subject_claim = "email";
+        });
 
         const result = await app.run(["preview", "--origin", PREVIEW_URL, "--json"]);
 
         expect(app.envelopeOf(result)).toMatchObject({
           status: "ok",
-          warnings: [expect.stringContaining("default-login.json")],
+          warnings: [expect.stringContaining('subject_claim is "email"')],
         });
       });
 

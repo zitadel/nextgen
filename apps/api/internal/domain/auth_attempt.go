@@ -117,16 +117,47 @@ type AuthAttempt struct {
 	// evaluate relies on the handoff, which always does.
 	RequirementsUnmet bool
 
-	// FlowID is the login flow that created the attempt, so the handoff
-	// exchange can stamp it on the events it writes; empty outside a flow.
-	FlowID string
-
 	// CorrelationID is the chain of requests the attempt belongs to: the one
 	// of the request that created it. A request that acts on the attempt
 	// joins it, the provider's callback and the handoff exchange included
 	// (ADR 048, amendment of 2026-11-26). Empty for an attempt stored before
 	// chains.
 	CorrelationID string
+
+	// SignIn is what the sign-in calls keep between two calls; nil for an
+	// attempt another surface started, which those calls do not continue. The
+	// attempt API continues none that has it.
+	SignIn *AttemptSignIn
+}
+
+// AttemptSignIn is written when the attempt is created. Only ShownClient changes
+// after that, and Session is added at the handoff.
+type AttemptSignIn struct {
+	// Can are the actions the login page has screens for.
+	Can []SignInActionType `json:"can,omitempty"`
+	// Schema names the user schema a new account gets, as a release pins it;
+	// empty when the page named none and the project has several.
+	Schema string `json:"schema,omitempty"`
+	// AuthRequestID is the authorization request of another application that the
+	// sign-in answers, empty for a sign-in to the page's own.
+	AuthRequestID string `json:"auth_request_id,omitempty"`
+	// ShownClient is the client the person was last asked to agree to, by its
+	// digest, so an answer never counts for a client that changed since.
+	ShownClient string `json:"shown_client,omitempty"`
+	// MaxAge is how long before this sign-in the person of the session it
+	// continues may last have proven who they are, nil for no limit.
+	MaxAge *time.Duration `json:"max_age,omitempty"`
+	// Session is the one the exchange creates, for a sign-in that continues none.
+	// The caller of the exchange knows neither.
+	Session *AttemptSession `json:"session,omitempty"`
+}
+
+// AttemptSession is what is known about a session before it exists.
+type AttemptSession struct {
+	// ID is set when something was bound to the session already, such as the code
+	// another application gets; otherwise the storage mints it.
+	ID        string     `json:"id,omitempty"`
+	UserAgent *UserAgent `json:"user_agent,omitempty"`
 }
 
 const AuthAttemptTTL = 15 * time.Minute
@@ -215,7 +246,7 @@ func (a *AuthAttempt) ExpiresAt() time.Time {
 // Identifier resolution alone (the user factor) proves only who the caller
 // claims to be, never that they are that user, so it never completes an
 // attempt. This holds even when RequiredChecks is empty, which it is on every
-// attempt the REST and flow paths create today: the project
+// attempt the REST paths create today: the project
 // default-required-checks policy is not wired yet (see the [NewAuthAttempt]
 // callers), and an empty list must not let the identifier alone complete an
 // attempt and mint a session through handoff/exchange.

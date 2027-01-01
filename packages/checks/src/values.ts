@@ -25,7 +25,7 @@ export interface AskedField {
     min_items?: number;
   };
   /**
-   * What a number has to be. No step says it, and whoever fills in their age
+   * What a number has to be. No login says it, and whoever fills in their age
    * knows it all the same: {@link knowing} adds it.
    */
   numbers?: NumberLimits;
@@ -177,7 +177,7 @@ function insideOf({ properties = {}, required = [], items, minItems }: SchemaPro
   return names.map((name) => fieldFor(name, properties[name]));
 }
 
-/** A field as a step describes it, with what only the user schema says about a number. */
+/** A field as the server describes it, with what only the user schema says about a number. */
 export function knowing(field: AskedField, definition: SchemaProperty | undefined): AskedField {
   const { type, numbers } = fieldFor(field.name, definition);
   return numbers ? { ...field, type, numbers } : field;
@@ -227,7 +227,7 @@ export interface PersonaOptions {
 }
 
 /**
- * A made-up person the checks sign up and sign in as. Every value a step asks
+ * A made-up person the checks sign up and sign in as. Every value a login asks
  * for comes from here, so a check that signs up and then signs in uses the
  * same password, and a property the IdP double sends is the one the check
  * later expects on the user.
@@ -272,8 +272,7 @@ export class Persona {
     if (field.read_only && field.value !== undefined) {
       return field.value;
     }
-    const key = fieldKey(field.name);
-    if (key === "password") {
+    if (isCredentialField(field)) {
       // Fixed the first time a step asks, from the length that step demands,
       // so sign-in later sends the same one.
       const { min_length: min, max_length: max } = field.validation ?? {};
@@ -305,18 +304,8 @@ export function makePassword({ min = 0, max }: LengthBounds, shortest: boolean):
   return `Oc9!${randomBytes(length).toString("base64url")}`.slice(0, length);
 }
 
-/**
- * Steps name credential fields with schema pointers
- * (`x-auth-methods#password`); the trailing segment is what a person thinks in.
- */
-function fieldKey(name: string): string {
-  return (name.split(/[#/.]/).at(-1) ?? name).toLowerCase();
-}
-
-/** Whether a field asks for a secret only the person holds, such as a password. */
-export function isCredentialField(field: AskedField): boolean {
-  return field.type === "password" || fieldKey(field.name) === "password";
-}
+/** Whether a field asks for a secret only the person holds. */
+export const isCredentialField = (field: AskedField): boolean => field.type === "password";
 
 /**
  * Whether a field asks for the password the person already has, as a sign-in

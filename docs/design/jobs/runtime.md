@@ -130,6 +130,10 @@ The same run then deletes authorization requests and refresh grants a day after
 they expired, in the same batches and without an event. Delegations stay: they
 record who gave which app access.
 
+The same run then deletes auth attempts created more than an hour ago, finished
+or not, with their checks and in the same batches. They expire after 15 minutes
+and leave no event.
+
 **Local check:** short TTL exchange (or insert already-expired row) → wait →
 `RunDueOnce` → session gone + event present.
 
@@ -143,7 +147,7 @@ project's data would stay.
 - A marked project does not exist for the rest of the server. Every statement
   that reads `projects` leaves it out, its tokens are refused, and the roles on
   it are deleted with the mark. A way in that asks for none of these has to
-  ask for the project itself, as the flow, SSO callback and OAuth token
+  ask for the project itself, as the sign-in, SSO callback and OAuth token
   endpoints do.
 - The tables that can hold many rows are emptied first, in batches of 1,000,
   in the order of `PurgedInBatches`

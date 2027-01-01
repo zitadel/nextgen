@@ -58,12 +58,6 @@ describe("sso/unreferenced-typo-guard", () => {
     },
     {
       rule: "sso/unreferenced-typo-guard",
-      documents: agreeing(anOidcConnection({ claim_mapping: { emial: "email" } }), {
-        schemas: { [SCHEMA_FILE]: aSchemaListing(["other"]) },
-      }),
-    },
-    {
-      rule: "sso/unreferenced-typo-guard",
       documents: agreeing(anOidcConnection({ claim_mapping: { emial: "email" } })),
     },
     {

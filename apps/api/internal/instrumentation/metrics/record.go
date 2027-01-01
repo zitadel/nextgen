@@ -40,7 +40,6 @@ type instruments struct {
 	passwordDuration   metric.Float64Histogram
 	authOutcomes       metric.Int64Counter
 	keyChainDuration   metric.Float64Histogram
-	flowTransitions    metric.Int64Counter
 	auditDuration      metric.Float64Histogram
 	auditEvents        metric.Int64Counter
 	mcpCalls           metric.Int64Counter
@@ -112,7 +111,6 @@ func newInstruments(m metric.Meter) (*instruments, error) {
 		passwordDuration:    duration(PasswordVerificationDuration),
 		authOutcomes:        counter(AuthAttemptOutcomes, "{proof}"),
 		keyChainDuration:    duration(KeyChainResolutionDuration),
-		flowTransitions:     counter(FlowStepTransitions, "{transition}"),
 		auditDuration:       duration(AuditInsertDuration),
 		auditEvents:         counter(AuditEventsWritten, "{event}"),
 		mcpCalls:            counter(MCPToolCalls, "{call}"),
@@ -251,15 +249,6 @@ func RecordAuthOutcome(ctx context.Context, check AuthCheck, result AuthResult) 
 // was not cached, by what wraps it.
 func RecordKeyChainResolution(ctx context.Context, kind KeyKind, d time.Duration) {
 	global.keyChainDuration.Record(ctx, d.Seconds(), keyKinds.of(kind))
-}
-
-// RecordFlowTransition counts one flow engine operation and where it left
-// the flow.
-func RecordFlowTransition(ctx context.Context, op FlowOperation, result FlowResult) {
-	global.flowTransitions.Add(ctx, 1, metric.WithAttributes(
-		OperationKey.String(string(op)),
-		ResultKey.String(string(result)),
-	))
 }
 
 // RecordAuditInsert records the duration of one audit insert, by the route

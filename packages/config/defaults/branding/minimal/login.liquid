@@ -4,7 +4,7 @@
 
     {% comment %}
       Messages lead the form. A notice says why the visitor is on this
-      screen (the flow moved from sign-in to sign-up by itself, say), unlike
+      screen (the login moved from sign-up to sign-in by itself, say), unlike
       the errors above the actions.
     {% endcomment %}
     {% for message in messages %}
@@ -15,14 +15,14 @@
     {% assign password_field = fields | where: "type", "password" | first %}
     {% comment %}
       The account the step signs in to, when the visitor named it earlier
-      (`identifier`, which the engine sends on a password step). The template
+      (`identifier`, on a password step). The template
       decides what `<zl-account>` shows on each step:
       - action: the step's `back`, which returns to the step that collected the
         identifier. A step with its own way out to sign-in (the SSO conflict
         step's `sign_in`) keeps only that one, so its chip is static.
       - avatar: generated from what was typed. Left off where the password
-        field asks for a new password (the engine marks it `new-password`
-        under the register purpose), since no account exists yet.
+        field asks for a new password (`new-password`, at a
+        sign-up), since no account exists yet.
     {% endcomment %}
     {% if identifier and identifier.value != blank %}
       {% assign change_account = actions | where: "kind", "back" | first %}
@@ -89,7 +89,7 @@
       {% when 'checkbox' %}
         <zl-checkbox
           name="{{ f.name }}"
-          data-testid="zitadel-field-{{ f.name | testid }}"
+          data-testid="zitadel-field-{{ f.name }}"
           label="{{ f.text_key | t }}"
           value="true"
           {% if f.value %}checked{% endif %}
@@ -99,7 +99,7 @@
       {% when 'select' %}
         <zl-select
           name="{{ f.name }}"
-          data-testid="zitadel-field-{{ f.name | testid }}"
+          data-testid="zitadel-field-{{ f.name }}"
           label="{{ f.text_key | t }}"
           value="{{ f.value }}"
           options='{{ f.validation.enum | selectOptions | json }}'
@@ -110,7 +110,7 @@
       {% else %}
         <zl-field
           name="{{ f.name }}"
-          data-testid="zitadel-field-{{ f.name | testid }}"
+          data-testid="zitadel-field-{{ f.name }}"
           label="{{ f.text_key | t }}"
           type="{{ f.type }}"
           value="{{ f.value }}"
@@ -176,7 +176,7 @@
       Identity providers the step offers, below the primary action: the
       password path stays the default and this is the alternative, which is
       also the order the divider reads in. The atom renders nothing when the
-      step carries no providers, so this costs a shipped flow nothing.
+      step carries no providers, so this costs other steps nothing.
     {% endcomment %}
     {% if sso_providers and sso_providers.size > 0 %}
       <zl-sso-providers

@@ -1,9 +1,9 @@
 /**
- * The project's configuration under `.zitadel/`: its user schemas, login flows,
+ * The project's configuration under `.zitadel/`: its user schemas,
  * identity-provider connections, operation policies, branding and declared
  * applications, read, edited, checked, bundled and written through one
- * {@link ZitadelConfig}, whose
- * collections hold each kind of document and every edit and question about it.
+ * {@link ZitadelConfig}, whose collections hold each kind of document and every
+ * edit and question about it.
  *
  * @remarks
  * The configuration is kept in a {@link ConfigStore}: {@link DiskStore} for a
@@ -33,7 +33,6 @@ export {
 export {
   AmbiguousSchemaError,
   BrokenFilesError,
-  BrokenFlowsError,
   ConfigError,
   ConflictError,
   ConnectionExistsError,
@@ -46,17 +45,12 @@ export {
   SchemaNotFoundError,
   UnusableSettingError,
 } from "@/lib/zitadel/errors";
-export { Flow, Flows, type IncomingTransition } from "@/lib/zitadel/resources/flows";
-export { PASSWORD_FIELD } from "@/lib/zitadel/resources/flows/types";
 export {
   claimName,
   environmentVariable,
-  flowName,
   objectType,
   propertyName,
   propertyPath,
-  schemaReference,
-  stepName,
 } from "@/lib/zitadel/names";
 export { ensureOauthEnabled, OAuthSettings } from "@/lib/zitadel/resources/oauth";
 export {
@@ -79,18 +73,14 @@ export {
 export {
   Schemas,
   UserSchema,
-  type EnabledMethods,
   type ForceOptions,
   type SchemaEdit,
   type ToggleableMethod,
 } from "@/lib/zitadel/resources/schemas";
 export { DiskStore } from "@/lib/zitadel/storage";
 export type {
-  FlowIssue,
-  FlowMethodUse,
   Issue,
   RuleId,
-  Severity,
   ValidationContext,
 } from "@/lib/zitadel/rules/types";
 export type { ConfigStore } from "@/lib/zitadel/storage/types";

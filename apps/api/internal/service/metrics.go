@@ -7,7 +7,6 @@ import (
 
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -105,17 +104,4 @@ func proofRejectedResult(cause error) metrics.AuthResult {
 		return metrics.AuthError
 	}
 	return metrics.AuthRejected
-}
-
-// flowResult classifies where a flow engine operation left the flow: at a
-// step the client renders next, at a terminal step, or in an error.
-func flowResult(res flowengine.StepResult, err error) metrics.FlowResult {
-	switch {
-	case err != nil:
-		return metrics.FlowFailed
-	case res.Step != nil && res.Step.Complete != nil:
-		return metrics.FlowComplete
-	default:
-		return metrics.FlowStep
-	}
 }

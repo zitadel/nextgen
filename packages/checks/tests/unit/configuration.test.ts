@@ -9,7 +9,6 @@ import {
   externalReferencedFiles,
   factsFor,
   fromBaseline,
-  hasFlows,
   readConfigFacts,
   readJson,
 } from "../../src/configuration";
@@ -21,7 +20,7 @@ describe("readJson", () => {
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "checks-configuration-"));
-    await mkdir(join(dir, ".zitadel", "flows"), { recursive: true });
+    await mkdir(join(dir, ".zitadel", "schemas"), { recursive: true });
   });
 
   afterEach(async () => {
@@ -29,21 +28,21 @@ describe("readJson", () => {
   });
 
   it("answers what the file holds", async () => {
-    await writeFile(join(dir, ".zitadel", "flows", "login.json"), '{"steps":[]}');
+    await writeFile(join(dir, ".zitadel", "schemas", "user.json"), '{"required":[]}');
 
-    await expect(readJson(dir, ".zitadel/flows/login.json")).resolves.toEqual({ steps: [] });
+    await expect(readJson(dir, ".zitadel/schemas/user.json")).resolves.toEqual({ required: [] });
   });
 
   it("refuses a file that is not JSON, naming it from the folder that holds .zitadel", async () => {
-    await writeFile(join(dir, ".zitadel", "flows", "login.json"), '{"steps":[}');
+    await writeFile(join(dir, ".zitadel", "schemas", "user.json"), '{"required":[}');
 
-    const refusal = await readJson(dir, ".zitadel/flows/login.json").catch((error: unknown) => {
+    const refusal = await readJson(dir, ".zitadel/schemas/user.json").catch((error: unknown) => {
       return error;
     });
 
     expect(refusal).toBeInstanceOf(ConfigurationError);
     expect(refusal).toMatchObject({
-      file: ".zitadel/flows/login.json",
+      file: ".zitadel/schemas/user.json",
       problem: expect.stringMatching(/^not valid JSON \(.+\)$/),
       side: "change",
     });
@@ -56,16 +55,15 @@ describe("readConfigFacts", () => {
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "checks-facts-"));
     await mkdir(join(dir, ".zitadel", "schemas"), { recursive: true });
-    await mkdir(join(dir, ".zitadel", "flows"), { recursive: true });
   });
 
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it("reads required properties only from the schema the login flow names", async () => {
+  it("reads what a user has only from the schema new people sign up under", async () => {
     await writeFile(
-      join(dir, ".zitadel", "schemas", "01-enterprise.json"),
+      join(dir, ".zitadel", "schemas", "02-enterprise.json"),
       JSON.stringify({
         objectType: "enterprise-user",
         "x-identifier": "email",
@@ -78,7 +76,7 @@ describe("readConfigFacts", () => {
       }),
     );
     await writeFile(
-      join(dir, ".zitadel", "schemas", "02-consumer.json"),
+      join(dir, ".zitadel", "schemas", "01-consumer.json"),
       JSON.stringify({
         objectType: "consumer-user",
         "x-identifier": "email",
@@ -89,22 +87,13 @@ describe("readConfigFacts", () => {
         },
       }),
     );
-    await writeFile(
-      join(dir, ".zitadel", "flows", "default-login.json"),
-      JSON.stringify({
-        name: "default-login",
-        user_schema: "consumer-user",
-        purposes: { login: "identifier", register: "register" },
-        steps: [],
-      }),
-    );
 
     const facts = await readConfigFacts(dir);
 
     expect(facts.userType).toBe("consumer-user");
     expect([...facts.required]).toEqual(["email"]);
     expect([...facts.properties.keys()]).toEqual(["email"]);
-    expect(facts.places.schema).toBe(".zitadel/schemas/02-consumer.json");
+    expect(facts.places.schema).toBe(".zitadel/schemas/01-consumer.json");
   });
 
   it("names a property inside an object by its path, and what a user has to have among them", async () => {
@@ -137,7 +126,7 @@ describe("readConfigFacts", () => {
       }),
     );
 
-    const { identifier, properties, required } = await readConfigFacts(dir, { kind: "calls" });
+    const { identifier, properties, required } = await readConfigFacts(dir);
 
     expect(identifier).toBe("account.email");
     expect(properties.get("account.email")).toEqual({ type: "string", format: "email" });
@@ -152,63 +141,32 @@ describe("readConfigFacts", () => {
     expect([...required].sort()).toEqual(["account.contact.phone", "account.email", "address"]);
   });
 
+  /** Writes a user schema that turns these ways to sign in on or off. */
+  const enable = (password: boolean, passkey: boolean) =>
+    writeFile(
+      join(dir, ".zitadel", "schemas", "user.json"),
+      JSON.stringify({
+        objectType: "human-user",
+        "x-auth-methods": { password: { enabled: password }, passkey: { enabled: passkey } },
+      }),
+    );
+
   it("has new people sign up with a password, or with a passkey where there are none", async () => {
-    const schema = (password: boolean, passkey: boolean) =>
-      writeFile(
-        join(dir, ".zitadel", "schemas", "user.json"),
-        JSON.stringify({
-          objectType: "human-user",
-          "x-auth-methods": { password: { enabled: password }, passkey: { enabled: passkey } },
-        }),
-      );
-    const flow = (...fields: string[]) =>
-      writeFile(
-        join(dir, ".zitadel", "flows", "login.json"),
-        JSON.stringify({
-          purposes: { register: "register" },
-          steps: [
-            { name: "register", fields, actions: [{ name: "go", kind: "passkey_register" }] },
-          ],
-        }),
-      );
-    const signsUpWith = async (kind: "calls" | "flow") =>
-      (await readConfigFacts(dir, { kind })).signsUpWith;
+    const ways = async (password: boolean, passkey: boolean) => {
+      await enable(password, passkey);
+      const { signsUpWith, maySignUpWith } = await readConfigFacts(dir);
+      return { signsUpWith, maySignUpWith };
+    };
 
-    await schema(true, true);
-    expect(await signsUpWith("calls")).toBe("password");
-    await schema(false, true);
-    expect(await signsUpWith("calls")).toBe("passkey");
-    await schema(false, false);
-    expect(await signsUpWith("calls")).toBe("password");
-
-    // A stored flow may give people less than the schema lets them have.
-    await schema(true, true);
-    await flow("email");
-    expect(await signsUpWith("flow")).toBe("passkey");
-    await flow("email", "x-auth-methods#password");
-    expect(await signsUpWith("flow")).toBe("password");
-  });
-
-  it("knows every way new people might sign up, and an app's pages by the schema alone", async () => {
-    const schema = (password: boolean) =>
-      writeFile(
-        join(dir, ".zitadel", "schemas", "user.json"),
-        JSON.stringify({
-          objectType: "human-user",
-          "x-auth-methods": { password: { enabled: password }, passkey: { enabled: true } },
-        }),
-      );
-    const app = { command: "x", sign_in: "/in", sign_up: "/up", account: "/me" };
-    const ways = async (login: Parameters<typeof readConfigFacts>[1]) =>
-      (await readConfigFacts(dir, login)).maySignUpWith;
-
-    await schema(true);
-    expect(await ways({ kind: "calls" })).toEqual(["password", "passkey"]);
-    expect(await ways({ kind: "app", app })).toEqual(["password", "passkey"]);
-    // No flow, and so no step that creates one.
-    expect(await ways({ kind: "flow" })).toEqual(["password"]);
-    await schema(false);
-    expect(await ways({ kind: "app", app })).toEqual(["passkey"]);
+    expect(await ways(true, true)).toEqual({
+      signsUpWith: "password",
+      maySignUpWith: ["password", "passkey"],
+    });
+    expect(await ways(false, true)).toEqual({
+      signsUpWith: "passkey",
+      maySignUpWith: ["passkey"],
+    });
+    expect(await ways(false, false)).toEqual({ signsUpWith: "password", maySignUpWith: [] });
   });
 
   it("has new people sign up under the first schema that lets them sign in", async () => {
@@ -221,14 +179,14 @@ describe("readConfigFacts", () => {
     await put("b-people", true);
     await put("c-partners", true);
 
-    const facts = await readConfigFacts(dir, { kind: "calls" });
+    const facts = await readConfigFacts(dir);
 
     expect(facts.userType).toBe("b-people");
     // The people of a schema that lets nobody in are still there to promise something about.
     expect(facts.others.map(({ userType }) => userType)).toEqual(["a-retired", "c-partners"]);
     // The change that turns it off has to say so: its people stay who signs up.
     await put("b-people", false);
-    expect((await readConfigFacts(dir, { kind: "calls" }, facts)).userType).toBe("b-people");
+    expect((await readConfigFacts(dir, {}, facts)).userType).toBe("b-people");
   });
 
   it("reads how long a new password may be", async () => {
@@ -262,44 +220,28 @@ describe("readConfigFacts", () => {
   });
 
   it("does not take a folder it cannot read for one that is not there", async () => {
-    await rm(join(dir, ".zitadel", "flows"), { recursive: true });
-    await expect(hasFlows(dir)).resolves.toBe(false);
+    await rm(join(dir, ".zitadel", "schemas"), { recursive: true });
+    await expect(readConfigFacts(dir)).resolves.toMatchObject({ userType: undefined });
 
-    await writeFile(join(dir, ".zitadel", "flows"), "");
-    await expect(hasFlows(dir)).rejects.toMatchObject({ file: ".zitadel/flows" });
+    await writeFile(join(dir, ".zitadel", "schemas"), "");
+    await expect(readConfigFacts(dir)).rejects.toMatchObject({ file: ".zitadel/schemas" });
   });
 
-  it("goes by the schema alone for an app that draws its own login", async () => {
+  it("takes an app to sign people up without a password only where there are none", async () => {
     const app = { command: "npm start", sign_in: "/sign-in", account: "/account" };
-    const schema = (password: boolean) =>
-      writeFile(
-        join(dir, ".zitadel", "schemas", "user.json"),
-        JSON.stringify({
-          objectType: "human-user",
-          "x-identifier": "email",
-          "x-auth-methods": { password: { enabled: password }, passkey: { enabled: true } },
-          properties: { email: { type: "string", format: "email" } },
-        }),
-      );
 
-    await schema(true);
-    // Without a flow nobody could create a passkey in the login Zitadel serves.
-    expect((await readConfigFacts(dir)).methods).toMatchObject({ password: true, passkey: false });
-    const facts = await readConfigFacts(dir, { kind: "app", app });
+    await enable(true, true);
+    expect((await readConfigFacts(dir)).methods.passkeyAlone).toBe(true);
+    const facts = await readConfigFacts(dir, { app });
     expect(facts.methods).toEqual({ password: true, passkey: true, passkeyAlone: false });
     expect(facts.places.app).toBe(app);
 
-    await schema(false);
-    expect((await readConfigFacts(dir, { kind: "app", app })).methods).toEqual({
-      password: false,
-      passkey: true,
-      passkeyAlone: true,
-    });
+    await enable(false, true);
+    expect((await readConfigFacts(dir, { app })).methods.passkeyAlone).toBe(true);
   });
 });
 
 describe("readConfigFacts of several user schemas", () => {
-  const calls = { kind: "calls" } as const;
   const methods = { password: { enabled: true } };
   let dir: string;
 
@@ -327,41 +269,39 @@ describe("readConfigFacts of several user schemas", () => {
   it("knows the people of each schema that lets them sign in", async () => {
     await schemas(customer, partner, { objectType: "machine" });
 
-    const facts = await readConfigFacts(dir, calls);
+    const facts = await readConfigFacts(dir);
 
     expect(facts.userType).toBe("customer");
     expect(facts.others.map(({ userType, identifier }) => [userType, identifier])).toEqual([
       ["partner", "name"],
     ]);
     expect([...facts.schemas]).toEqual(["customer", "partner", "machine"]);
-    // One stored flow signs in the people of one schema.
-    expect((await readConfigFacts(dir)).others).toEqual([]);
   });
 
   it("signs new people up under the schema from before the change, while it is there", async () => {
     await schemas(partner);
-    const before = await readConfigFacts(dir, calls);
+    const before = await readConfigFacts(dir);
 
     await schemas(customer, partner);
-    expect((await readConfigFacts(dir, calls)).userType).toBe("customer");
-    expect((await readConfigFacts(dir, calls, before)).userType).toBe("partner");
+    expect((await readConfigFacts(dir)).userType).toBe("customer");
+    expect((await readConfigFacts(dir, {}, before)).userType).toBe("partner");
 
     await schemas(customer);
-    expect((await readConfigFacts(dir, calls, before)).userType).toBe("customer");
+    expect((await readConfigFacts(dir, {}, before)).userType).toBe("customer");
   });
 
   it("says what a change means for the people of one schema, also one it removes", async () => {
     await schemas(customer, partner);
-    const before = await readConfigFacts(dir, calls);
+    const before = await readConfigFacts(dir);
     const [theirs = before] = before.others;
 
     await schemas(customer, { ...partner, "x-identifier": "email" });
-    const kept = await readConfigFacts(dir, calls, before);
+    const kept = await readConfigFacts(dir, {}, before);
     expect(factsFor(kept, theirs)).toBe(kept.others[0]);
     expect(factsFor(kept, before)).toBe(kept);
 
     await schemas(customer);
-    const gone = await readConfigFacts(dir, calls, before);
+    const gone = await readConfigFacts(dir, {}, before);
     expect(factsFor(gone, theirs)).toMatchObject({ userType: "partner", identifier: "name" });
   });
 });

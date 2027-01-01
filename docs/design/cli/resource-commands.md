@@ -48,24 +48,22 @@ Configuration resources, read-only — they are authored as files and shipped
 through a release, so the CLI reads them to show what the server currently
 holds and never writes them here:
 
-| Resource          | Verbs     | Backing endpoints                                                     |
-| ----------------- | --------- | --------------------------------------------------------------------- |
-| `schema`          | list, get | `GET /schemas`, `GET /schemas/{schema_id}`                            |
-| `release`         | list, get | `GET /releases`, `GET /releases/{id}`                                 |
-| `flow-definition` | list, get | `GET /flow_definitions`, `GET /flow_definitions/{flow_definition_id}` |
-| `branding`        | list, get | `GET /branding`, `GET /branding/{branding_id}`                        |
+| Resource   | Verbs     | Backing endpoints                              |
+| ---------- | --------- | ---------------------------------------------- |
+| `schema`   | list, get | `GET /schemas`, `GET /schemas/{schema_id}`     |
+| `release`  | list, get | `GET /releases`, `GET /releases/{id}`          |
+| `branding` | list, get | `GET /branding`, `GET /branding/{branding_id}` |
 
-Two of these behave differently underneath, and the registry says so rather
-than the caller having to learn it. `schema list` and `flow-definition list` send
-`revisions=latest`, so they show the current schemas and flows rather than
-every revision ever written; `--filter revisions=all` gives the history.
+`schema` behaves differently underneath, and the registry says so rather than
+the caller having to learn it. `schema list` sends `revisions=latest`, so it
+shows the current schemas rather than every revision ever written;
+`--filter revisions=all` gives the history.
 
-`schema` and `flow-definition` are also addressable by the value that groups
-their revisions, so `schema get human-user` returns the current revision of
-that object type and `flow-definition get default-login` the newest revision
-of that flow. A prefixed id or a URI is still fetched directly. There is no
-endpoint for either lookup yet, so each entry resolves the reference with one
-filtered list of its own; see ADR 064 §12.
+A schema is also addressable by the value that groups its revisions, so
+`schema get human-user` returns the current revision of that object type. A
+prefixed id or a URI is still fetched directly. There is no endpoint for that
+lookup yet, so the entry resolves the reference with one filtered list of its
+own; see ADR 064 §12.
 
 ## Anatomy
 

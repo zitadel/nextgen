@@ -28,13 +28,12 @@ resource "zitadel_project_origin" "previews" {
 resource "zitadel_variable" "preview_secret" {
   name             = "PREVIEW_SECRET"
   kind             = "preview"
-  value_wo         = %[3]q
-  value_wo_version = %[4]q
+  value_wo         = %[2]q
+  value_wo_version = %[3]q
 }
 
 resource "zitadel_release" "this" {
-  schemas          = [file(%[1]q)]
-  flow_definitions = [file(%[2]q)]
+  schemas = [file(%[1]q)]
 }
 
 resource "zitadel_deployment" "preview" {
@@ -43,7 +42,7 @@ resource "zitadel_deployment" "preview" {
   ttl          = "P1D"
   depends_on   = [zitadel_project_origin.previews, zitadel_variable.preview_secret]
 }
-`, filepath.Join(testdata, "human-user.json"), filepath.Join(testdata, "default-login.json"), secret, version)
+`, filepath.Join(testdata, "human-user.json"), secret, version)
 	}
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },

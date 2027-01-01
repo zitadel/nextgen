@@ -83,10 +83,10 @@ describe("Loggable", () => {
     warnings.take();
     const command = await aSayingCommand();
 
-    const given = command.warn("the flow was edited by hand");
+    const given = command.warn("the file was edited by hand");
 
-    expect(given).toBe("the flow was edited by hand");
-    expect(warnings.take()).toEqual(["the flow was edited by hand"]);
+    expect(given).toBe("the file was edited by hand");
+    expect(warnings.take()).toEqual(["the file was edited by hand"]);
   });
 
   it("reports the message of an error it is given as a warning", async () => {

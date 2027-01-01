@@ -23,8 +23,8 @@ type ProjectCreator interface {
 }
 
 // Ensure idempotently creates the platform project when enabled, with its
-// encryption and signing keys. Its user schema and login flows are the release
-// EnsureDeployed builds and deploys.
+// encryption and signing keys. Its user schema is in the release EnsureDeployed
+// builds and deploys.
 //
 // The row carries the well-known domain.PlatformProjectID; the server owns
 // that id, so there is nothing for a caller to pass. Disabled (the default) is
@@ -55,11 +55,11 @@ func Ensure(ctx context.Context, projects ProjectCreator, pool service.Statement
 // what a registration needs, rather than assuming the row implies it.
 //
 // The row is not proof of seeding. The first version of this bootstrap (#736)
-// inserted a bare project with no keys, no user schema and no login flows, so
-// every deployment that enabled the flag before seeding existed still has one.
-// Treating the collision as success would leave those permanently unusable, and
-// silently: the project resolves as the default, and every registration and
-// exchange against it fails somewhere further in.
+// inserted a bare project with no keys and no user schema, so every deployment
+// that enabled the flag before seeding existed still has one. Treating the
+// collision as success would leave those permanently unusable, and silently:
+// the project resolves as the default, and every registration and exchange
+// against it fails somewhere further in.
 //
 // The probe is an active token key: it is what the session exchange reaches
 // for first, and the bare row this targets has none. That is a detector for

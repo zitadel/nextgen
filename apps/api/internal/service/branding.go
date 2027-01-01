@@ -25,8 +25,8 @@ type CreateBrandingInput struct {
 }
 
 // BrandingService publishes and resolves immutable branding revisions
-// (ADR 040). Revisions are create-only. Flow responses resolve through
-// [ResolveFlowBranding].
+// (ADR 040). Revisions are create-only. The answers of a sign-in
+// resolve through [PinnedBranding].
 type BrandingService struct {
 	v2Pool    *DB
 	revisions cache.Cache[BrandingRevisionKey, *domain.Branding]
@@ -169,7 +169,7 @@ func latestBranding(ctx context.Context, stmts AllStatements, projectID string) 
 // Get returns a single revision by id. It answers from the revision cache
 // when the revision is there but never adds to it: management reads can name
 // any of a project's revisions, and filling the cache from them would let one
-// project crowd out the revisions other projects' flows pin.
+// project crowd out the revisions other projects' releases pin.
 func (s *BrandingService) Get(ctx context.Context, projectID, id string) (_ *domain.Branding, err error) {
 	ctx, end := startSpan(ctx, "BrandingService.Get")
 	defer end(&err)
@@ -177,7 +177,7 @@ func (s *BrandingService) Get(ctx context.Context, projectID, id string) (_ *dom
 }
 
 // GetPinned is Get for the revision a release pins, and keeps it in the
-// revision cache for the flow responses that follow.
+// revision cache for the answers of a sign-in that follow.
 func (s *BrandingService) GetPinned(ctx context.Context, projectID, id string) (_ *domain.Branding, err error) {
 	ctx, end := startSpan(ctx, "BrandingService.GetPinned")
 	defer end(&err)
@@ -203,15 +203,15 @@ func (s *BrandingService) get(ctx context.Context, projectID, id string, fill bo
 	return entity, nil
 }
 
-// flowBrandingReader is the branding lookup a flow response needs.
-type flowBrandingReader interface {
+// brandingReader is the branding lookup the answer of a sign-in needs.
+type brandingReader interface {
 	GetPinned(ctx context.Context, projectID, id string) (*domain.Branding, error)
 }
 
-// ResolveFlowBranding returns the revision the request's release pins, or nil
+// PinnedBranding returns the revision the request's release pins, or nil
 // when it pins none. The caller serves the built-in default for a nil revision
 // or a failed read.
-func ResolveFlowBranding(ctx context.Context, reader flowBrandingReader, projectID string) (*domain.Branding, error) {
+func PinnedBranding(ctx context.Context, reader brandingReader, projectID string) (*domain.Branding, error) {
 	pins, err := runtimePins(ctx, domain.ReleasePointerKindBranding)
 	if err != nil {
 		return nil, err

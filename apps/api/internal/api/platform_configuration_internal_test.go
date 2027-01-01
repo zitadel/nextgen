@@ -27,17 +27,16 @@ import (
 // deployment serves, an origin admits, and the applications whose clients sign
 // in to it. Keyed by the variable each is declared as.
 var platformConfigurationAccess = map[string]resourceAccess{
-	"applicationAccess":    applicationAccess,
-	"brandingAccess":       brandingAccess,
-	"deploymentAccess":     deploymentAccess,
-	"flowDefinitionAccess": flowDefinitionAccess,
-	"idpAccess":            idpAccess,
-	"oauthSettingsAccess":  oauthSettingsAccess,
-	"originAccess":         originAccess,
-	"policyAccess":         policyAccess,
-	"releaseAccess":        releaseAccess,
-	"schemaAccess":         schemaAccess,
-	"variableAccess":       variableAccess,
+	"applicationAccess":   applicationAccess,
+	"brandingAccess":      brandingAccess,
+	"deploymentAccess":    deploymentAccess,
+	"idpAccess":           idpAccess,
+	"oauthSettingsAccess": oauthSettingsAccess,
+	"originAccess":        originAccess,
+	"policyAccess":        policyAccess,
+	"releaseAccess":       releaseAccess,
+	"schemaAccess":        schemaAccess,
+	"variableAccess":      variableAccess,
 }
 
 // The resources that say who may use the platform, what they hold, and its
@@ -76,7 +75,6 @@ var platformAdminOnlyOperations = []string{
 	"PublishApplication", "RotateApplicationClientSecret",
 	"PublishBranding",
 	"CreateDeployment", "RollbackDeployment", "RemoveProjectPreview",
-	"PublishFlowDefinition",
 	"PublishConnection",
 	"PublishPolicy",
 	"AddProjectOrigin",
@@ -317,7 +315,7 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 			assert.False(t, askedOperator)
 		})
 	}
-	assert.ElementsMatch(t, []string{"applicationAccess", "brandingAccess", "flowDefinitionAccess", "idpAccess", "policyAccess", "releaseAccess", "schemaAccess", "variableAccess"},
+	assert.ElementsMatch(t, []string{"applicationAccess", "brandingAccess", "idpAccess", "policyAccess", "releaseAccess", "schemaAccess", "variableAccess"},
 		slices.Collect(func(yield func(string) bool) {
 			for name, res := range platformConfigurationAccess {
 				if res.signsIn && !yield(name) {

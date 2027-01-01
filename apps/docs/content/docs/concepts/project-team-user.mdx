@@ -7,7 +7,7 @@ A project, a team and a user are the three resources every other page assumes. A
 
 ## Project
 
-A project is the top-level container and the data boundary. Every user, session, credential, team, audit event, and variable is stored in exactly one project, as is its configuration: schemas, flows, branding, identity providers, and [releases](/docs/concepts/releases-and-deployments). Data that must stay separate, such as a staging user base, belongs in a second project. Only access crosses projects: a user or team can hold a role on another project, and one team can own several projects.
+A project is the top-level container and the data boundary. Every user, session, credential, team, audit event, and variable is stored in exactly one project, as is its configuration: schemas, policies, branding, identity providers, and [releases](/docs/concepts/releases-and-deployments). Data that must stay separate, such as a staging user base, belongs in a second project. Only access crosses projects: a user or team can hold a role on another project, and one team can own several projects.
 
 ## Team
 
@@ -25,4 +25,4 @@ A local project skips the browser leg by default. `zitadel start` creates a loca
 
 ## Console
 
-The console is the management UI: the people who run a project use it to manage its users, teams, schemas, and login flows, as far as their project role allows ([Access and memberships](/docs/concepts/access-and-memberships)). Your app's users never need it. They sign up and sign in in your app, through [`<zitadel-login>`](/docs/sdks/components) and the project's login flow. The console signs in with the same component, so its sign-in page can look like your app's; an account without a role can sign in there, but finds nothing to manage.
+The console is the management UI: the people who run a project use it to manage its users, teams, schemas and policies, as far as their project role allows ([Access and memberships](/docs/concepts/access-and-memberships)). Your app's users never need it. They sign up and sign in in your app, through [`<zitadel-login>`](/docs/sdks/components) and the project's own settings. The console signs in with the same component, so its sign-in page can look like your app's; an account without a role can sign in there, but finds nothing to manage.

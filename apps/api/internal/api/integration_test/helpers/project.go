@@ -96,9 +96,9 @@ func cleanupProject(t testing.TB, stmts service.AllStatements, projectID string)
 
 // EnsurePlatformProject lazily creates the deployment's platform project
 // (ADR 046 §2) whose id is pinned on the handler and claim service. The
-// fixed-id proj_platform bootstrap only writes the project row — no keyset,
-// schemas, or flow definitions — so real logins against it are impossible; a
-// normal fully provisioned project stands in.
+// fixed-id proj_platform bootstrap only writes the project row — no keyset
+// and no schemas — so real logins against it are impossible; a normal fully
+// provisioned project stands in.
 //
 // It creates through the unwrapped service: this project is cached on the
 // harness and pinned on the handler for the whole run, so deleting it when the
@@ -126,8 +126,8 @@ func (h *Harness) EnsurePlatformProject(t testing.TB) *domain.Project {
 // server that seeds does (bootstrap/platform.Ensure): the reserved project
 // with its keys and nothing else. What the platform signs in with then comes
 // from the release the test deploys, as in a deployment; the project
-// EnsurePlatformProject creates starts with the built-in user schema and
-// login flow instead. Call it before anything asks for the platform project.
+// EnsurePlatformProject creates starts with the built-in user schema instead.
+// Call it before anything asks for the platform project.
 // The project goes when t ends, so the harness has to be t's own.
 func (h *Harness) BootstrapPlatformProject(t testing.TB) *domain.Project {
 	t.Helper()

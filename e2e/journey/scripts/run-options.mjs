@@ -76,7 +76,7 @@ export function parseLocalJourneyArgs(args) {
     keep: false,
     matrix: "full",
     only: "",
-    preset: "",
+    first: "",
     remote: false,
     runtime: "binary",
     packed: false,
@@ -84,7 +84,7 @@ export function parseLocalJourneyArgs(args) {
     workDir: "",
   };
   let explicitFramework = false;
-  let explicitPreset = false;
+  let explicitFirst = false;
   let explicitMatrix = false;
 
   for (let index = 0; index < args.length; index += 1) {
@@ -138,9 +138,9 @@ export function parseLocalJourneyArgs(args) {
         parsed.runtime = "docker";
         break;
       }
-      case "--preset": {
-        parsed.preset = readValue(args, ++index, arg);
-        explicitPreset = true;
+      case "--first": {
+        parsed.first = parseFirst(readValue(args, ++index, arg));
+        explicitFirst = true;
         break;
       }
       case "--runtime": {
@@ -187,12 +187,12 @@ export function parseLocalJourneyArgs(args) {
     throw new Error("--only runs one journey; drop --matrix");
   }
   if (parsed.ci) {
-    // --ci runs a fixed set of variants (fresh-app matrix, passkey preset,
-    // remote https) in one process, so the flags that pick a single
+    // --ci runs a fixed set of variants (fresh-app matrix, passkey-first
+    // login, remote https) in one process, so the flags that pick a single
     // variant's shape have no meaning alongside it.
     const conflicting = [
       explicitFramework && "--framework",
-      explicitPreset && "--preset",
+      explicitFirst && "--first",
       parsed.remote && "--remote",
     ].filter(Boolean);
     if (conflicting.length > 0) {
@@ -208,6 +208,13 @@ export function parseLocalJourneyArgs(args) {
     throw new Error("--matrix only applies with --ci; drop it or add --ci");
   }
   return parsed;
+}
+
+function parseFirst(value) {
+  if (value === "password" || value === "passkey") {
+    return value;
+  }
+  throw new Error(`--first must be "password" or "passkey", got ${JSON.stringify(value)}`);
 }
 
 function parseMatrix(value) {

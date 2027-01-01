@@ -112,7 +112,7 @@ export function rereadsHeldAnswer(
  *
  * @example
  * ```ts
- * const options: ZitadelSignedInOptions = { loginPath: "/sign-in", flowPurpose: "register" };
+ * const options: ZitadelSignedInOptions = { loginPath: "/sign-in", purpose: "register" };
  * ```
  */
 export interface ZitadelSignedInOptions extends ZitadelLoginPageOptions {

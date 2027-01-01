@@ -13,14 +13,10 @@ interface Shape {
   required?: string[];
   /** Connections, by slug, each with what it maps and the template it comes from. */
   connections?: Record<string, { template?: string; mapping?: Record<string, string> }>;
-  /** What people can sign in with; a password and a passkey when left out. */
+  /** What people can sign in with; a password when left out. */
   methods?: ("password" | "passkey")[];
-  /** Leaves out the flow, so that the sign-in calls are walked. */
-  calls?: true;
   /** Whether the authentication policy turns MFA on. */
   mfa?: boolean;
-  /** A step that lets people create a passkey. */
-  passkeys?: boolean;
   /** What `checks.json` promises. */
   promises?: unknown[];
   /** The app `checks.json` names, which draws the login itself. */
@@ -44,26 +40,9 @@ async function configuration(shape: Shape = {}): Promise<string> {
     required: shape.required ?? ["email"],
     "x-identifier": "email",
     "x-auth-methods": Object.fromEntries(
-      (shape.methods ?? ["password", "passkey"]).map((method) => [method, { enabled: true }]),
+      (shape.methods ?? ["password"]).map((method) => [method, { enabled: true }]),
     ),
   });
-  const flow = {
-    user_schema: "human-user",
-    purposes: { login: "identifier", register: "register" },
-    steps: [
-      { name: "identifier", actions: [{ name: "next", kind: "submit" }] },
-      {
-        name: "register",
-        fields: [{ name: "password" }],
-        actions: shape.passkeys
-          ? [{ name: "passkey", kind: "passkey_register" }]
-          : [{ name: "next", kind: "submit" }],
-      },
-    ],
-  };
-  if (!shape.calls) {
-    await put("flows/login.json", flow);
-  }
   for (const [slug, connection] of Object.entries(shape.connections ?? {})) {
     await put(`connections/${slug}.json`, {
       slug,
@@ -118,7 +97,7 @@ describe("listChecks", () => {
   });
 
   it("has new people sign up with a passkey where there are no passwords", async () => {
-    const change = await configuration({ calls: true, methods: ["passkey"] });
+    const change = await configuration({ methods: ["passkey"] });
 
     const checks = await listChecks({ configDir: change, baselineDir: change, revert: true });
 
@@ -142,10 +121,9 @@ describe("listChecks", () => {
   });
 
   it("still tries a password that a change takes away, or that a promise names", async () => {
-    const before = await configuration({ calls: true });
-    const change = await configuration({ calls: true, methods: ["passkey"] });
+    const before = await configuration();
+    const change = await configuration({ methods: ["passkey"] });
     const promising = await configuration({
-      calls: true,
       methods: ["passkey"],
       promises: [{ name: "no-passwords", who: "new", with: "password", ends: "refused" }],
     });
@@ -182,7 +160,7 @@ describe("listChecks", () => {
     const returning = named(checks, "profile:password");
     expect(returning.asserts.join(" ")).not.toContain("first_name");
     expect(returning.notes).toContain(
-      "Warns, and still passes, when the user lacks a property the schema requires (email, first_name) and no step asks for it.",
+      "Warns, and still passes, when the user lacks a property the schema requires (email, first_name) and no page asks for it.",
     );
   });
 
@@ -220,7 +198,7 @@ describe("listChecks", () => {
     expect(named(checks, "signin:google").asserts.join(" ")).not.toContain("claim");
   });
 
-  it("holds every session to two factor types when MFA is on, and lists the skip-link check", async () => {
+  it("holds every session to two factor types when MFA is on, and tries to get around it", async () => {
     const checks = await listChecks({ configDir: await configuration({ mfa: true }) });
 
     expect(ids(checks)).toContain("mfa");
@@ -229,10 +207,13 @@ describe("listChecks", () => {
         "The session holds two factor types, because the authentication policy sets mfa_enforced.",
       );
     }
-    expect(named(checks, "mfa").asserts[0]).toContain("error.unmet_authentication_requirements");
+    expect(named(checks, "mfa")).toMatchObject({
+      title: "Nobody gets in on one factor when MFA is on (tries the first one again)",
+      asserts: [expect.stringContaining("by proving the first one again")],
+    });
   });
 
-  it("leaves the skip-link check out when MFA is off", async () => {
+  it("asks nobody for a second factor when MFA is off", async () => {
     const checks = await listChecks({ configDir: await configuration() });
 
     expect(ids(checks)).not.toContain("mfa");
@@ -240,10 +221,12 @@ describe("listChecks", () => {
   });
 
   it("lists the returning users a configuration gives rise to", async () => {
-    const checks = await listChecks({ configDir: await configuration({ passkeys: true }) });
+    const checks = await listChecks({
+      configDir: await configuration({ methods: ["password", "passkey"] }),
+    });
 
     expect(ids(checks)).toEqual(
-      expect.arrayContaining(["profile:password", "profile:password+passkey"]),
+      expect.arrayContaining(["profile:password", "profile:password+passkey", "profile:passkey"]),
     );
     expect(named(checks, "profile:password+passkey").asserts[0]).toBe(
       "They get a session, proven with their password or their passkey.",
@@ -279,7 +262,7 @@ describe("listChecks", () => {
   });
 
   it("takes the returning users from the configuration before the change", async () => {
-    const before = await configuration({ passkeys: true });
+    const before = await configuration({ methods: ["password", "passkey"] });
     const change = await configuration();
 
     const checks = await listChecks({ configDir: change, baselineDir: before });
@@ -331,9 +314,6 @@ describe("listChecks", () => {
   it("lists the people of every user schema, and a schema the change removes", async () => {
     const before = await configuration();
     const change = await configuration();
-    for (const dir of [before, change]) {
-      await rm(join(dir, ".zitadel", "flows"), { recursive: true });
-    }
     await writeFile(
       join(before, ".zitadel", "schemas", "z-partner.json"),
       JSON.stringify({
@@ -404,13 +384,13 @@ describe("listChecks", () => {
         "Promised (google-fills-name): a new person who signs up with google gets in, with first_name filled in by the provider",
       asserts: [
         "Each of them gets in, and the check they are read from holds.",
-        "The provider fills first_name, and no step asks the person for it.",
+        "The provider fills first_name, and no page asks the person for it.",
       ],
       notes: ["Read from what these checks' walks came to: signup:google."],
     });
     expect(named(checks, "promise:two-factors").asserts).toEqual([
       "Every session holds at least two factor types.",
-      "The skip-link check (mfa) holds too, so MFA has to be on.",
+      "The check of the second factor (mfa) holds too, so MFA has to be on.",
     ]);
   });
 
@@ -486,8 +466,9 @@ describe("listChecks", () => {
 
   it("tries every way there might be where a promise says that nobody new signs up", async () => {
     const closed = { name: "closed", who: "new", does: "sign_up", ends: "refused" };
-    const before = await configuration({ calls: true });
-    const change = await configuration({ calls: true, promises: [closed] });
+    const methods: Shape["methods"] = ["password", "passkey"];
+    const before = await configuration({ methods });
+    const change = await configuration({ methods, promises: [closed] });
 
     const checks = await listChecks({ configDir: change, baselineDir: before });
 
@@ -504,7 +485,7 @@ describe("listChecks", () => {
     const promises = [{ name: "all-in", who: "new", enrolls: "password" }];
 
     const checks = await listChecks({
-      configDir: await configuration({ calls: true, promises }),
+      configDir: await configuration({ methods: ["password", "passkey"], promises }),
     });
 
     expect(named(checks, "signup:passkey").notes.join(" ")).toContain(
@@ -524,8 +505,8 @@ describe("listChecks", () => {
       "x-auth-methods": { passkey: { enabled: true } },
     };
     const listed = async (promises: unknown[], revert = false) => {
-      const before = await configuration({ calls: true, promises });
-      const change = await configuration({ calls: true, promises });
+      const before = await configuration({ promises });
+      const change = await configuration({ promises });
       await writeFile(
         join(change, ".zitadel", "schemas", "z-partner.json"),
         JSON.stringify(partner),
@@ -562,6 +543,7 @@ describe("listChecks", () => {
 
   it("holds an app's own login to what the app shows, and says so of its pages", async () => {
     const dir = await configuration({
+      methods: ["password", "passkey"],
       mfa: true,
       connections: { google: {} },
       promises: [
@@ -578,21 +560,6 @@ describe("listChecks", () => {
     );
     expect(named(checks, "mfa").asserts[0]).toContain("opens /me on every page they come to");
     expect(JSON.stringify(checks)).not.toMatch(/\bstep\b/);
-  });
-
-  it("lists what the sign-in calls are checked for when no flow is stored", async () => {
-    const dir = await configuration({ mfa: true });
-    await rm(join(dir, ".zitadel", "flows"), { recursive: true });
-
-    const checks = await listChecks({ configDir: dir });
-
-    expect(checks).toEqual(await listChecks({ configDir: dir, login: "calls" }));
-    expect(ids(checks)).toEqual(expect.arrayContaining(["profile:passkey", "mfa"]));
-    expect(named(checks, "mfa")).toMatchObject({
-      title: "Nobody gets in on one factor when MFA is on (tries the first one again)",
-      asserts: [expect.stringContaining("by proving the first one again")],
-    });
-    expect(JSON.stringify(checks)).not.toMatch(/\bstep\b|skip link/);
   });
 
   it("names the configuration a file that cannot be read belongs to", async () => {
