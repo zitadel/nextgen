@@ -208,6 +208,20 @@ async fn a_body_over_the_limit_is_refused_with_413_before_the_handler() {
 }
 
 #[tokio::test]
+async fn an_anonymous_oversized_body_is_refused_with_401_and_never_read() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let service = service(by_role(), &hits);
+
+    let answer = TestClient::post("http://127.0.0.1/private")
+        .body(ReqBody::from(vec![b'x'; 2 * 1024 * 1024]))
+        .send(&service)
+        .await;
+
+    assert_eq!(answer.status_code, Some(StatusCode::UNAUTHORIZED));
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
 async fn the_handler_reads_the_body_that_the_guard_read() {
     let hits = Arc::new(AtomicUsize::new(0));
     let service = service(Reads(1024), &hits);

@@ -237,3 +237,7 @@ pub(crate) fn web_auth(clock: &crate::testkit::ZitadelFixedClock) -> crate::auth
         .build()
         .expect("an application")
 }
+
+#[cfg(test)]
+#[path = "mod_test.rs"]
+mod tests;

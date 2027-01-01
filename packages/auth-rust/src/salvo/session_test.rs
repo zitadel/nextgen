@@ -24,7 +24,12 @@ fn now() -> ZitadelFixedClock {
 
 /// The cookies that the application writes for a session of `ada`, as a request sends them.
 async fn signed_in(auth: &ZitadelAuth) -> String {
-    let session = ZitadelFakeUser::new("ada").session();
+    signed_in_as(auth, "ada").await
+}
+
+/// The cookies that the application writes for a session of `user`, as a request sends them.
+async fn signed_in_as(auth: &ZitadelAuth, user: &str) -> String {
+    let session = ZitadelFakeUser::new(user).session();
     let cookies = auth
         .sessions()
         .expect("sessions")
@@ -73,4 +78,47 @@ async fn a_route_without_a_session_reads_none_and_writes_no_cookie() {
     assert_eq!(answer.status_code, Some(StatusCode::OK));
     assert_eq!(answer.take_string().await.unwrap_or_default(), "anonymous");
     assert!(!answer.headers().contains_key(SET_COOKIE));
+}
+
+#[tokio::test]
+async fn a_route_reads_the_session_of_the_user_that_signed_in() {
+    let auth = web_auth(&now());
+    let cookie = signed_in_as(&auth, "grace").await;
+    let service = Service::new(
+        Router::with_path("orders")
+            .hoop(ZitadelSalvoSession::new(&auth).expect("session"))
+            .goal(who),
+    );
+
+    let mut answer = TestClient::get("http://127.0.0.1/orders")
+        .add_header(COOKIE, cookie, true)
+        .send(&service)
+        .await;
+
+    assert_eq!(answer.status_code, Some(StatusCode::OK));
+    assert_eq!(answer.take_string().await.unwrap_or_default(), "grace");
+}
+
+#[tokio::test]
+async fn a_route_reads_no_session_from_a_tampered_cookie() {
+    let auth = web_auth(&now());
+    let cookie = signed_in(&auth)
+        .await
+        .split("; ")
+        .map(|pair| format!("{pair}x"))
+        .collect::<Vec<_>>()
+        .join("; ");
+    let service = Service::new(
+        Router::with_path("orders")
+            .hoop(ZitadelSalvoSession::new(&auth).expect("session"))
+            .goal(who),
+    );
+
+    let mut answer = TestClient::get("http://127.0.0.1/orders")
+        .add_header(COOKIE, cookie, true)
+        .send(&service)
+        .await;
+
+    assert_eq!(answer.status_code, Some(StatusCode::OK));
+    assert_eq!(answer.take_string().await.unwrap_or_default(), "anonymous");
 }

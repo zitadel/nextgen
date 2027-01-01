@@ -558,3 +558,63 @@ func TestAGuardWithoutALimitReadsNoBody(t *testing.T) {
 		t.Fatal(code, body, reached.Load())
 	}
 }
+
+func serve(t *testing.T, router *fiber.App) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = router.Listener(listener) }()
+	t.Cleanup(func() { _ = router.Shutdown() })
+	return "http://" + listener.Addr().String()
+}
+
+func TestStreamedOversizedBodyIsRefusedWith413BeforeTheHandler(t *testing.T) {
+	t.Parallel()
+	ada := fiberauthtest.NewFakeUser("ada")
+	a := newAuth(t)
+	reject, err := a.Guards().Reject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := fiber.New(fiber.Config{StreamRequestBody: true})
+	reached := new(atomic.Int32)
+	router.Use(ada.Middleware())
+	router.Post("/upload", fiberauth.Require(bodyLimited{reject, 16}), func(c fiber.Ctx) error {
+		reached.Add(1)
+		return c.SendString(strconv.Itoa(len(c.Body())))
+	})
+	res, err := http.Post(serve(t, router)+"/upload", "text/plain", strings.NewReader(strings.Repeat("a", 17)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusRequestEntityTooLarge || reached.Load() != 0 {
+		t.Fatal("the streamed body over the guard limit reached the handler", res.StatusCode, reached.Load())
+	}
+}
+
+func TestStreamedBodyWithinTheLimitReachesTheHandlerWhole(t *testing.T) {
+	t.Parallel()
+	ada := fiberauthtest.NewFakeUser("ada")
+	a := newAuth(t)
+	reject, err := a.Guards().Reject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := fiber.New(fiber.Config{StreamRequestBody: true})
+	router.Use(ada.Middleware())
+	router.Post("/upload", fiberauth.Require(bodyLimited{reject, 16}), func(c fiber.Ctx) error {
+		return c.SendString(strconv.Itoa(len(c.Body())))
+	})
+	res, err := http.Post(serve(t, router)+"/upload", "text/plain", strings.NewReader(strings.Repeat("a", 12)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusOK || string(b) != "12" {
+		t.Fatal("the handler read", res.StatusCode, string(b))
+	}
+}
