@@ -69,6 +69,7 @@ import {
   runtimeSummary,
   type StopBinaryRuntimeResult,
   TcpPorts,
+  systemPort,
   withStartLock,
   writeRuntimeMetadata,
 } from "./local";
@@ -418,7 +419,8 @@ export type StartRequest = Readonly<{
    * such as the server `zitadel check` runs on: no variable of the folder's
    * env files, none of the shell but those that say where the system keeps
    * things, and no configuration file but one written for it. Its database is
-   * the SQLite file in its own data directory, and it listens on loopback only.
+   * the SQLite file in its own data directory, and it listens on loopback only,
+   * on a free port the system picks at the start, which no plan can name.
    * It is always a process (`binary`), whatever else the request names.
    */
   sealed?: boolean;
@@ -1174,7 +1176,8 @@ export class LocalRuntime extends ZitadelRuntime {
    * Port rules, each there for a reason. The directory keeps the port it had,
    * because the URLs `project create` wrote into the app's configuration name it. With no
    * record it takes the first free port from 8080, so a second directory never
-   * competes for the first one's. A port passed as `options.port` is taken as
+   * competes for the first one's; a sealed server takes any free port instead,
+   * so it competes for nobody's. A port passed as `options.port` is taken as
    * asked or refused, never moved, because a server where the caller did not
    * look for it is worse than an error. Whether a port is free is decided by
    * claiming it, not by listing sockets: see `TcpPorts`.
@@ -1242,6 +1245,9 @@ export class LocalRuntime extends ZitadelRuntime {
           }),
           {
             port: options.port,
+            // A throwaway server from 8080 up would sit on the port of whatever is
+            // started next to it: the developer's own server or app, or a test's.
+            firstPort: config.sealed === true ? await systemPort() : undefined,
             previousPort: other?.port,
             reusable: (record) => {
               return version === undefined || record.server_version === version;

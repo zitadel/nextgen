@@ -182,10 +182,10 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
 
   /**
    * A field's help text, or, when it has none, a hint from the rules its
-   * validation declares: the minimum length of a password the user chooses.
-   * The server sets it from the project's password policy only where a
-   * password is chosen, so a sign-in step never shows it. Without the hint the
-   * rule surfaces only as an error after the first submit (#251).
+   * validation declares: the minimum and maximum length of a password the user
+   * chooses. The server sets them from the project's password policy only where
+   * a password is chosen, so a sign-in step never shows them. Without the hint
+   * the rules surface only as an error after the first submit (#251, #993).
    *
    * It filters the help text rather than the field so an ejected template that
    * uses it degrades on an older runtime: without `strictFilters` an unknown
@@ -195,10 +195,19 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     const text = stringify(help);
     if (text !== "") return text;
     const { type, validation } = (field ?? {}) as Partial<CreateFlow201StepFieldsItem>;
-    const minLength = validation?.min_length;
-    if (type !== "password" || minLength === undefined || minLength <= 0) return "";
-    const template = pluralTemplate(locale, "hint.field_min_length", minLength, language);
-    return template === undefined ? "" : interpolate(template, [String(minLength)]);
+    if (type !== "password") return "";
+    const bounds: [string, number | undefined][] = [
+      ["hint.field_min_length", validation?.min_length],
+      ["hint.field_max_length", validation?.max_length],
+    ];
+    return bounds
+      .flatMap(([key, bound]) => {
+        if (bound === undefined || bound <= 0) return [];
+        const template = pluralTemplate(locale, key, bound, language);
+        // An app hides a hint by setting its text to "", so that adds no part.
+        return template ? [interpolate(template, [String(bound)])] : [];
+      })
+      .join(" ");
   });
 
   /**
