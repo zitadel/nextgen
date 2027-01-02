@@ -65,9 +65,15 @@ where
                     let (parts, body) = answer.into_parts();
                     let mut reply = warp::reply::stream(stream(body)).into_response();
                     *reply.status_mut() = parts.status;
+                    // A header with several values is listed once with its name, and then once
+                    // more for each later value with no name, so the last name is kept.
+                    let mut last = None;
                     for (name, value) in parts.headers {
-                        if let Some(name) = name {
-                            reply.headers_mut().append(name, value);
+                        if name.is_some() {
+                            last = name;
+                        }
+                        if let Some(name) = &last {
+                            reply.headers_mut().append(name.clone(), value);
                         }
                     }
                     Ok(reply)
@@ -110,3 +116,7 @@ where
 fn status(code: http::StatusCode) -> Response {
     code.into_response()
 }
+
+#[cfg(test)]
+#[path = "forward_test.rs"]
+mod tests;
