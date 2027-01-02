@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,7 @@ class ServerRefusalSpec {
     @Test
     void doesNotLogTheUserIn() {
         var faults = new Faults();
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().http(faults)));
+        App a = protect(app("zitadel", v4().http(faults)));
         String path = App.pathOf(a.callback("/orders"));
         faults.refuse = true;
         assertTrue(a.step("GET", path, null).status() >= 400);
@@ -28,7 +27,7 @@ class ServerRefusalSpec {
     @Test
     void aRefusedCodeIsSentOnce() {
         var faults = new Faults();
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().http(faults)));
+        App a = protect(app("zitadel", v4().http(faults)));
         String path = App.pathOf(a.callback("/orders"));
         faults.refuse = true;
         var cookies = java.util.Map.copyOf(a.jar);

@@ -2,6 +2,7 @@ package com.zitadel.auth.spec;
 
 import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.ZitadelAuthOptions;
+import com.zitadel.auth.dialect.ZitadelV4Dialect;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.config.ZitadelLifetime;
 import com.zitadel.auth.credential.ZitadelAccessToken;
@@ -39,7 +40,12 @@ final class Fixture {
 
     /** An application that logs in at one issuer of the mock server. */
     static App app(String issuer) {
-        return app(issuer, ZitadelAuthOptions.builder());
+        return app(issuer, v4());
+    }
+
+    /** The options of an application at a ZITADEL v4 issuer; a test may set another dialect after it. */
+    static ZitadelAuthOptions.Builder v4() {
+        return ZitadelAuthOptions.builder().dialect(new ZitadelV4Dialect());
     }
 
     static App app(String issuer, ZitadelAuthOptions.Builder options) {

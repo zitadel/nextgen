@@ -4,7 +4,7 @@ An API that accepts access tokens of ZITADEL: `/orders` needs the scope `orders:
 
 ## ZITADEL
 
-Create an application of the type API with a client secret. ZITADEL v4 access tokens are opaque by default, so the API asks ZITADEL about each token and needs that secret. Set `ZITADEL_PROJECT_ID` to the ID of the project, because ZITADEL v4 puts it into `aud`.
+Create an application of the type API with a client secret. ZITADEL v4 access tokens are opaque by default, so the API asks ZITADEL about each token and needs that secret. Set `ZITADEL_PROJECT_ID` to the ID of the project, because ZITADEL v4 puts it into `aud`. The example reads v4 with `ZitadelV4Dialect`; the library reads Nextgen by default.
 
 ## Run
 

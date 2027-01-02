@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -21,7 +20,7 @@ import java.util.List;
 class McpClientSpec {
     @Test
     void logsInAndReachesAProtectedServer() {
-        App a = app("zitadel", ZitadelAuthOptions.builder().allowedPrivateHosts(List.of("localhost")));
+        App a = app("zitadel", v4().allowedPrivateHosts(List.of("localhost")));
         var address = ZitadelResourceUrl.of(McpServerSpec.serve(a));
         var client = new ZitadelMcpClient(a.auth, new ZitadelMcpClient.Options().appClientServers(a.url));
         var refused = assertThrows(ZitadelAuthException.class,
@@ -52,7 +51,7 @@ class McpClientSpec {
         server.start();
         try {
             resource[0] = "http://localhost:" + server.getAddress().getPort() + "/mcp";
-            App a = app("zitadel", ZitadelAuthOptions.builder().allowedPrivateHosts(List.of("localhost")));
+            App a = app("zitadel", v4().allowedPrivateHosts(List.of("localhost")));
             var client = new ZitadelMcpClient(a.auth, new ZitadelMcpClient.Options()
                     .allowedIssuers(List.of(ZitadelIssuer.of(a.auth.config().issuer().value()))));
             var error = assertThrows(ZitadelAuthException.class,

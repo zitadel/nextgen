@@ -108,7 +108,7 @@ class AuthTest {
         }
 
         ZitadelHttpResponse get(String url) {
-            return send(ZitadelHttpRequest.get(url));
+            return send(ZitadelHttpRequest.get(url).withHeader("accept", "text/html"));
         }
 
         ZitadelHttpResponse follow(String url) {
@@ -393,7 +393,7 @@ class AuthTest {
         static ZitadelHttpRequest request(String method, String path, String cookie) {
             return ZitadelHttpRequest.of(method, APP + path)
                     .withHeader("cookie", "__Host-zitadel_session_abc=" + cookie)
-                    .withHeader("sec-fetch-site", "same-origin");
+                    .withHeader("sec-fetch-site", "same-origin").withHeader("accept", "text/html");
         }
 
         ZitadelHttpResponse send(String method, String path, String cookie) {

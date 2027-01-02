@@ -16,6 +16,7 @@ import com.zitadel.auth.permission.ZitadelSubject;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.session.ZitadelSessions;
 import java.net.URI;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -104,8 +105,16 @@ public final class ZitadelGuards {
         return new ZitadelPermissionGuard(first, parts.permissions(), subject, object, team);
     }
 
-    static boolean pageLoad(ZitadelHttpRequest request) {
-        return request.method().equals("GET") || request.method().equals("HEAD");
+    /** A page load of a browser: a GET or HEAD without an Authorization header that accepts text/html. */
+    static boolean browserPage(ZitadelHttpRequest request) {
+        if (!request.method().equals("GET") && !request.method().equals("HEAD")) {
+            return false;
+        }
+        if (!request.headerValues("authorization").isEmpty()) {
+            return false;
+        }
+        return request.headerValues("accept").stream().flatMap(value -> Arrays.stream(value.split(",")))
+                .map(part -> part.split(";", 2)[0].trim()).anyMatch(type -> type.equalsIgnoreCase("text/html"));
     }
 
     static String target(ZitadelHttpRequest request) {

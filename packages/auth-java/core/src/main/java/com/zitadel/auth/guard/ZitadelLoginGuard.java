@@ -2,13 +2,16 @@ package com.zitadel.auth.guard;
 
 import com.zitadel.auth.config.ZitadelSignInOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
+import com.zitadel.auth.failure.ZitadelChallenge;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.internal.Urls;
 import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.proof.ZitadelBinding;
 import com.zitadel.auth.session.ZitadelUserSession;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 
 /** Lets signed-in users through and sends others to the login. */
@@ -58,8 +61,8 @@ public final class ZitadelLoginGuard implements ZitadelGuard {
         if (parts.loginPath() != null) {
             return page(request);
         }
-        if (parts.login() == null || !ZitadelGuards.pageLoad(request)) {
-            return ZitadelRefuse.of(401, ZitadelErrorCode.LOGIN_REQUIRED);
+        if (parts.login() == null || !ZitadelGuards.browserPage(request)) {
+            return loginRequired();
         }
         try {
             return parts.login().start(request, ZitadelGuards.target(request), null);
@@ -69,8 +72,8 @@ public final class ZitadelLoginGuard implements ZitadelGuard {
     }
 
     private ZitadelGuardResult page(ZitadelHttpRequest request) {
-        if (!ZitadelGuards.pageLoad(request)) {
-            return ZitadelRefuse.of(401, ZitadelErrorCode.LOGIN_REQUIRED);
+        if (!ZitadelGuards.browserPage(request)) {
+            return loginRequired();
         }
         ZitadelSignInOptions signIn = parts.signIn() == null ? ZitadelSignInOptions.none() : parts.signIn();
         try {
@@ -83,6 +86,12 @@ public final class ZitadelLoginGuard implements ZitadelGuard {
             return ZitadelGuards.loop("loginPath");
         }
         return new ZitadelRedirect(location, List.of());
+    }
+
+    /** Only a browser page load is sent to the login page; any other caller gets 401 with a challenge. */
+    private static ZitadelRefuse loginRequired() {
+        return ZitadelRefuse.of(401, ZitadelErrorCode.LOGIN_REQUIRED,
+                ZitadelBinding.challenges(ZitadelChallenge.builder().build(), "", List.of()), Map.of(), false, null);
     }
 
     /** The address of the login page, relative to the site. */

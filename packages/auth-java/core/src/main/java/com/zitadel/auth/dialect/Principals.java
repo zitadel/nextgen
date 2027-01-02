@@ -19,7 +19,7 @@ final class Principals {
     }
 
     static ZitadelPrincipal of(ZitadelClaims claims, ZitadelAccessToken token, String team,
-            Map<String, List<ZitadelTeamId>> roles, boolean audienceShowsLogin) {
+            Map<String, List<ZitadelTeamId>> roles, boolean audienceShowsLogin, boolean delegated) {
         String id = claims.text("sub");
         if (id == null) {
             throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
@@ -29,7 +29,7 @@ final class Principals {
         boolean machine = clientId != null && (clientId.equals(id)
                 || (clientId.equals(claims.get("username")) && claims.text("sid") == null));
         boolean person = !machine && (authTime instanceof Number || claims.text("acr") != null
-                || !claims.texts("amr").isEmpty() || claims.text("sid") != null
+                || !claims.texts("amr").isEmpty() || claims.text("sid") != null || delegated
                 || (audienceShowsLogin && clientId != null && claims.texts("aud").contains(clientId)));
         List<String> scopes = claims.get("scope") instanceof String s
                 ? Arrays.stream(s.split(" ")).filter(p -> !p.isEmpty()).toList() : claims.texts("scope");

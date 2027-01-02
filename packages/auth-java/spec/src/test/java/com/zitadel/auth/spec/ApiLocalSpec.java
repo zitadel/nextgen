@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -42,7 +41,7 @@ class ApiLocalSpec {
     @Test
     void refusesAnExpiredToken() {
         var clock = new MovableClock();
-        var auth = app("zitadel", ZitadelAuthOptions.builder().clock(clock)).auth;
+        var auth = app("zitadel", v4().clock(clock)).auth;
         var token = serviceToken(auth);
         clock.advance(86_400);
         var error = assertThrows(ZitadelAuthException.class,

@@ -64,7 +64,10 @@ public record ZitadelFakeUser(String id, String team, List<String> roles, List<S
         return List.copyOf(out);
     }
 
-    /** The claims of a token of this user. A role belongs to the team of the user. */
+    /**
+     * The claims of a token of this user, in the form of Nextgen and of ZITADEL v4. A role belongs to the team of the
+     * user.
+     */
     public Map<String, Object> claims() {
         Map<String, Object> claims = new LinkedHashMap<>();
         claims.put("sub", id);
@@ -81,10 +84,12 @@ public record ZitadelFakeUser(String id, String team, List<String> roles, List<S
             claims.put("scope", String.join(" ", scopes));
         }
         claims.put("urn:zitadel:iam:user:resourceowner:id", team);
+        claims.put("team_id", team);
         Map<String, Object> granted = new LinkedHashMap<>();
         roles.forEach(role -> granted.put(role, Map.of(team, "example.com")));
         if (!granted.isEmpty()) {
             claims.put("urn:zitadel:iam:org:project:roles", granted);
+            claims.put("roles", List.copyOf(roles));
         }
         return claims;
     }

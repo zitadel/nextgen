@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -47,7 +46,7 @@ class StepUpSpec {
     @Test
     void sendsALoginThatIsTooOldToTheLoginPage() {
         var clock = new MovableClock();
-        App a = app("zitadel", ZitadelAuthOptions.builder().clock(clock));
+        App a = app("zitadel", v4().clock(clock));
         a.on("/safe", a.auth.guards().stepUp(new ZitadelAssurance(false, 60L, null)), whoami(a.auth));
         a.on("/", a.auth.guards().login(), whoami(a.auth));
         a.get("/");

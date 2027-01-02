@@ -5,7 +5,6 @@ import com.zitadel.auth.port.ZitadelAddOutcome;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -46,7 +45,7 @@ class DependencyInjectionSpec {
             }
         };
         var seen = new AtomicInteger();
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().cache(cache).loginHooks(java.util.List.of(session -> {
+        App a = protect(app("zitadel", v4().cache(cache).loginHooks(java.util.List.of(session -> {
             seen.incrementAndGet();
             return session;
         }))));
@@ -58,7 +57,7 @@ class DependencyInjectionSpec {
 
     @Test
     void endsALoginThatTheHookRefuses() {
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().loginHooks(java.util.List.of(session -> {
+        App a = protect(app("zitadel", v4().loginHooks(java.util.List.of(session -> {
             throw new ZitadelAuthException(ZitadelErrorCode.LOGIN_REFUSED);
         }))));
         String path = App.pathOf(a.callback("/orders"));

@@ -4,6 +4,7 @@ import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
+import com.zitadel.auth.dialect.ZitadelV4Dialect;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.permission.ZitadelAnswer;
@@ -41,7 +42,8 @@ final class McpFixture {
         auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
                 .redirectUrl("https://app.example.com/auth/callback").secrets(ZitadelFakeUser.TEST_SECRET)
                 .lifetime(3600, 86_400).build(),
-                ZitadelAuthOptions.builder().http(issuer).clock(clock).decider(decider).build());
+                ZitadelAuthOptions.builder().http(issuer).clock(clock).decider(decider)
+                        .dialect(new ZitadelV4Dialect()).build());
     }
 
     /** Says no to every question about one value of one kind, and yes to the rest. */

@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -21,7 +20,7 @@ class SignedCredentialSpec {
         var faults = new Faults();
         faults.refuse = true;
         faults.code = "invalid_client";
-        var source = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth.tokens()
+        var source = app("zitadel", v4().http(faults)).auth.tokens()
                 .service(null, API, null, new ZitadelSignedCredential(signer()));
         var error = assertThrows(ZitadelAuthException.class, source::token);
         assertTrue(error.code() == ZitadelErrorCode.SERVER_REFUSED || error.code() == ZitadelErrorCode.RENEWAL_REFUSED,

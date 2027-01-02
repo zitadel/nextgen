@@ -245,7 +245,8 @@ class ZitadelSessionMiddlewareTest {
         }
 
         ZitadelHttpResponse visit(String path, String cookie, boolean guarded) {
-            var request = ZitadelHttpRequest.get(APP + path).withHeader("cookie", cookie + "=tok");
+            var request = ZitadelHttpRequest.get(APP + path).withHeader("cookie", cookie + "=tok")
+                    .withHeader("accept", "text/html");
             var opened = auth.middleware().open(request);
             if (opened.response() != null) {
                 return opened.response();

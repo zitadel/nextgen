@@ -3,13 +3,12 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
 class BackChannelLogoutSpec {
     private static App receiving() {
-        return app("zitadel", ZitadelAuthOptions.builder().sessionSource(stored()));
+        return app("zitadel", v4().sessionSource(stored()));
     }
 
     /** Asks the mock server for a logout message about the user. */

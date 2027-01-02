@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -39,7 +38,7 @@ class ApiIntrospectSpec {
     @Test
     void answers503WhenTheServerCannotBeAsked() {
         var faults = new Faults();
-        var auth = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth;
+        var auth = app("zitadel", v4().http(faults)).auth;
         var verifier = new ZitadelRemoteVerifier(auth.tokenClient(), 0, auth.dialect());
         var token = serviceToken(auth);
         faults.down = true;

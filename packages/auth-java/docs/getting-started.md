@@ -34,7 +34,7 @@ Filter sessions = new ZitadelServletFilter(auth);                // map to /*
 Filter signedIn = new ZitadelGuardFilter(auth.guards().login()); // map to the protected paths
 ```
 
-On Zitadel v4, access tokens carry the project ID as audience. Set `audiences` of an API to the project ID.
+On Zitadel v4 (with `ZitadelV4Dialect`), access tokens carry the project ID as audience. Set `audiences` of an API to the project ID.
 
 Next, read [login](login.md), [sessions](sessions.md), [logout](logout.md), [guards](guards.md), [API protection](api-protection.md) and [MCP](mcp.md).
 

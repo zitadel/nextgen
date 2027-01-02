@@ -126,8 +126,13 @@ final class App {
             if (body != null) {
                 request.header("content-type", "application/x-www-form-urlencoded");
             }
+            boolean accepts = false;
             for (int i = 0; i < headers.length; i += 2) {
                 request.header(headers[i], headers[i + 1]);
+                accepts |= headers[i].equalsIgnoreCase("accept");
+            }
+            if (!accepts && (method.equals("GET") || method.equals("HEAD"))) {
+                request.header("accept", "text/html");
             }
             HttpResponse<String> got = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
             return new Answer(got.statusCode(), new LinkedHashMap<>(got.headers().map()), got.body(), to);

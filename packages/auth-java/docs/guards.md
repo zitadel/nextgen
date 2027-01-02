@@ -4,6 +4,8 @@ A `ZitadelGuard` decides about one request: proceed, redirect or refuse. `Zitade
 
 A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
 
+Only a browser page load is sent to the login. A page load is a `GET` or `HEAD` that accepts `text/html` and has no `Authorization` header. Any other request without a session gets 401 with a `WWW-Authenticate` challenge, at the login, role, scope, permission, step-up and actor guards alike.
+
 | Guard | Lets through |
 | --- | --- |
 | `guards().login()` | a signed-in user; others go to the login |
@@ -34,7 +36,7 @@ ZitadelGuard pay = auth.guards().stepUp(new ZitadelAssurance(true, 300L, null));
 ZitadelGuard payApi = auth.guards().stepUp(ZitadelAssurance.withMfa(), auth.guards().reject());
 ```
 
-A page is sent to a new login. An API answers 401 with `insufficient_user_authentication` (RFC 9470).
+A browser page load is sent to a new login. Any other request answers 401 with `insufficient_user_authentication` (RFC 9470) and a `WWW-Authenticate` challenge.
 
 ## Signed-out pages
 

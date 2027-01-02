@@ -5,7 +5,7 @@ import com.zitadel.auth.dialect.ZitadelDialect;
 import com.zitadel.auth.dialect.ZitadelExpectation;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.dialect.ZitadelTokenVerifier;
-import com.zitadel.auth.dialect.ZitadelV4Dialect;
+import com.zitadel.auth.dialect.ZitadelV5Dialect;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.grant.ZitadelTokenClient;
@@ -30,7 +30,7 @@ public final class ZitadelRemoteVerifier implements ZitadelTokenVerifier {
     public ZitadelRemoteVerifier(ZitadelTokenClient client, long cacheForSeconds, ZitadelDialect dialect) {
         this.client = client;
         this.cacheForSeconds = cacheForSeconds;
-        this.dialect = dialect == null ? new ZitadelV4Dialect() : dialect;
+        this.dialect = dialect == null ? new ZitadelV5Dialect() : dialect;
         this.services = client.services();
     }
 

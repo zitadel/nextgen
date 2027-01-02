@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -19,7 +18,7 @@ class RevokeSpec {
     @Test
     void tellsTheServerToDropTheToken() {
         var faults = new Faults();
-        var auth = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth;
+        var auth = app("zitadel", v4().http(faults)).auth;
         var token = serviceToken(auth);
         int before = faults.calls.get();
         auth.tokens().revoke(token);
@@ -29,7 +28,7 @@ class RevokeSpec {
     @Test
     void aTokenThatCannotBeRevokedIsReported() {
         var faults = new Faults();
-        var auth = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth;
+        var auth = app("zitadel", v4().http(faults)).auth;
         var token = serviceToken(auth);
         faults.down = true;
         var error = assertThrows(ZitadelAuthException.class, () -> auth.tokens().revoke(token));
@@ -51,7 +50,7 @@ class RevokeSpec {
     @Test
     void revokesTheRefreshTokenOfTheSession() {
         var faults = new Faults();
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().http(faults)));
+        App a = protect(app("zitadel", v4().http(faults)));
         a.get("/orders");
         logOut(a);
         assertTrue(faults.revocations.get() > 0);
@@ -60,7 +59,7 @@ class RevokeSpec {
     @Test
     void revokesTheTokensAtTheLogoutRoute() {
         var faults = new Faults();
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().http(faults)));
+        App a = protect(app("zitadel", v4().http(faults)));
         a.get("/orders");
         a.step("POST", "/auth/logout", "");
         assertTrue(faults.revocations.get() > 0);
@@ -69,7 +68,7 @@ class RevokeSpec {
     @Test
     void endsTheSessionAlthoughTheTokenCouldNotBeRevoked() {
         var faults = new Faults();
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().http(faults)));
+        App a = protect(app("zitadel", v4().http(faults)));
         a.get("/orders");
         faults.revokeStatus = 503;
         logOut(a);
@@ -79,7 +78,7 @@ class RevokeSpec {
     @Test
     void failsWhenTheServerRefusesToRevoke() {
         var faults = new Faults();
-        var auth = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth;
+        var auth = app("zitadel", v4().http(faults)).auth;
         var token = serviceToken(auth);
         faults.revokeStatus = 400;
         var error = assertThrows(ZitadelAuthException.class, () -> auth.tokens().revoke(token));

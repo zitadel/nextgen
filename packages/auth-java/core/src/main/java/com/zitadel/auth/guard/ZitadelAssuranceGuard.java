@@ -35,8 +35,7 @@ public final class ZitadelAssuranceGuard extends ZitadelChained {
                 parts.clock().now(), parts.leewaySeconds(), parts.mfaAcrValues())) {
             return result;
         }
-        if (parts.login() != null && ZitadelGuards.pageLoad(request) && proceed.session() != null
-                && request.header("authorization") == null) {
+        if (parts.login() != null && ZitadelGuards.browserPage(request) && proceed.session() != null) {
             try {
                 return parts.login().start(request, ZitadelGuards.target(request), assurance);
             } catch (ZitadelAuthException e) {

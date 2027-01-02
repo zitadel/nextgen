@@ -5,7 +5,7 @@ import com.zitadel.auth.credential.ZitadelCredential;
 import com.zitadel.auth.credential.ZitadelPublicCredential;
 import com.zitadel.auth.credential.ZitadelSecretCredential;
 import com.zitadel.auth.dialect.ZitadelDialect;
-import com.zitadel.auth.dialect.ZitadelV4Dialect;
+import com.zitadel.auth.dialect.ZitadelV5Dialect;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.identifier.ZitadelClientId;
 import com.zitadel.auth.port.ZitadelServices;
@@ -47,6 +47,6 @@ public record ZitadelParts(ZitadelServices services, ZitadelDialect dialect, Zit
                     : new ZitadelPublicCredential(name);
         }
         return new ZitadelParts(services.build(),
-                options.dialect() != null ? options.dialect() : new ZitadelV4Dialect(), credential);
+                options.dialect() != null ? options.dialect() : new ZitadelV5Dialect(), credential);
     }
 }

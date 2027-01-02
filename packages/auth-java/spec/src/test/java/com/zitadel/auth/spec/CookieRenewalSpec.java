@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import java.util.Map;
@@ -23,7 +22,7 @@ class CookieRenewalSpec {
     @Test
     void theUserStaysLoggedInAfterTheAccessTokenExpired() {
         var clock = new MovableClock();
-        App a = protect(app("short", ZitadelAuthOptions.builder().clock(clock)));
+        App a = protect(app("short", v4().clock(clock)));
         a.get("/orders");
         clock.advance(25);
         var found = a.get("/orders");

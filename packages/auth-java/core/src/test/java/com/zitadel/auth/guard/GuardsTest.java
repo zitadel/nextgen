@@ -103,7 +103,7 @@ class GuardsTest {
     }
 
     private ZitadelHttpRequest get() {
-        return ZitadelHttpRequest.get(URL);
+        return ZitadelHttpRequest.get(URL).withHeader("accept", "text/html");
     }
 
     private ZitadelHttpRequest signedIn(ZitadelFakeUser user) {
@@ -174,6 +174,49 @@ class GuardsTest {
             var redirect = (ZitadelRedirect) login.decide(get());
             assertTrue(redirect.location().contains("/authorize?"));
             assertTrue(redirect.cookies().get(0).contains("zitadel-attempt"));
+        }
+
+        @Test
+        void refusesANonBrowserCallerWithoutASessionWithAChallenge() {
+            var refused = (ZitadelRefuse) login.decide(get().withHeader("accept", "application/json"));
+            assertEquals(401, refused.status());
+            assertEquals("Bearer", challenge(refused));
+        }
+
+        @Test
+        void refusesAPageLoadThatCarriesAnAuthorizationHeader() {
+            var refused = (ZitadelRefuse) login.decide(get().withHeader("authorization", "Bearer " + apiToken()));
+            assertEquals(401, refused.status());
+            assertEquals("Bearer", challenge(refused));
+        }
+
+        @Test
+        void refusesAWriteWithoutASessionWithAChallenge() {
+            var refused = (ZitadelRefuse) login.decide(ZitadelHttpRequest.of("POST", URL)
+                    .withHeader("accept", "text/html"));
+            assertEquals(401, refused.status());
+            assertEquals("Bearer", challenge(refused));
+        }
+
+        @Test
+        void sendsAHeadPageLoadThatAcceptsHtmlAmongOthersToTheLogin() {
+            var head = ZitadelHttpRequest.of("HEAD", URL).withHeader("accept", "application/json, text/html;q=0.9");
+            assertEquals(302, status(login, head));
+        }
+
+        @Test
+        void answersARoleOfANonBrowserCallerWithAChallenge() {
+            var refused = (ZitadelRefuse) auth.guards().role(ADMIN)
+                    .decide(get().withHeader("accept", "application/json"));
+            assertEquals(401, refused.status());
+            assertEquals("Bearer", challenge(refused));
+        }
+
+        @Test
+        void answersAWeakSessionOfANonBrowserCallerWithAChallenge() {
+            var weak = auth.guards().stepUp(mfa).decide(signedIn().withHeader("accept", "application/json"));
+            assertEquals(401, status(weak));
+            assertTrue(challenge(weak).contains("insufficient_user_authentication"));
         }
 
         @Test
@@ -481,7 +524,7 @@ class GuardsTest {
 
     private static ZitadelHttpRequest page(String target) {
         return ZitadelHttpRequest.get("https://app.example.com" + target)
-                .withHeader("cookie", "__Host-zitadel_session_abc=tok");
+                .withHeader("cookie", "__Host-zitadel_session_abc=tok").withHeader("accept", "text/html");
     }
 
     @Nested
@@ -586,13 +629,13 @@ class GuardsTest {
         @Test
         void refusesAResourceGuardThatFindsAnotherCallerThanTheSession() {
             var all = new ZitadelAllGuards(app.guards().login(), resource);
-            assertEquals(302, status(all, mixed(admin(), Map.of())));
+            assertEquals(401, status(all, mixed(admin(), Map.of())));
         }
 
         @Test
         void doesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() {
             var all = new ZitadelAllGuards(resource, auth().guards().role(ADMIN));
-            assertEquals(302, status(all, mixed(admin(), Map.of())));
+            assertEquals(401, status(all, mixed(admin(), Map.of())));
         }
 
         @Test
@@ -600,7 +643,7 @@ class GuardsTest {
             var context = new ZitadelGuardContext();
             var request = mixed(admin(), Map.of());
             assertEquals(200, status(context.approve(resource, resource.decide(request, context))));
-            assertEquals(302, status(context.approve(app.guards().role(ADMIN), app.guards().role(ADMIN).decide(request, context))));
+            assertEquals(401, status(context.approve(app.guards().role(ADMIN), app.guards().role(ADMIN).decide(request, context))));
         }
     }
 
@@ -614,7 +657,7 @@ class GuardsTest {
 
         @Test
         void refusesABadTokenNextToAGoodCookie() {
-            assertEquals(302, status(app.guards().login(), badTokenBesideACookie()));
+            assertEquals(401, status(app.guards().login(), badTokenBesideACookie()));
         }
 
         @Test
@@ -627,7 +670,7 @@ class GuardsTest {
         @Test
         void doesNotUseTheCookieOfALoginGuardNextToAToken() {
             assertEquals(200, status(app.guards().login(), signedIn()));
-            assertEquals(302, status(app.guards().login(), bearer(apiToken()).withHeader("cookie", cookie(user()))));
+            assertEquals(401, status(app.guards().login(), bearer(apiToken()).withHeader("cookie", cookie(user()))));
         }
 
         @Test
@@ -683,7 +726,7 @@ class GuardsTest {
         @Test
         void runsTheLoginOfAnotherInstanceAfterACallerOfThisOne() {
             var all = new ZitadelAllGuards(first.guards().reject(tokens()), second.guards().actor(List.of()));
-            assertEquals(302, status(all, bearer(apiToken())));
+            assertEquals(401, status(all, bearer(apiToken())));
         }
     }
 

@@ -21,7 +21,7 @@ var servlet = new ZitadelMcpServlet(auth, transport,
 
 Map the servlet to `/mcp` and `/.well-known/oauth-protected-resource/mcp`, with async support. `ZitadelMcpServlet.principal(exchange.transportContext())` is the caller of a tool.
 
-A token must name the server in its `aud` claim. By default the endpoint accepts the resource address there. On ZITADEL v4, set `audiences` to the project ID. The list replaces the resource address. Every token for a shared audience works at each server that accepts it.
+A token must name the server in its `aud` claim. By default the endpoint accepts the resource address there. On ZITADEL v4 (with `ZitadelV4Dialect`), set `audiences` to the project ID. The list replaces the resource address. Every token for a shared audience works at each server that accepts it.
 
 ## Require scopes per tool
 

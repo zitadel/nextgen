@@ -1,8 +1,10 @@
 package com.zitadel.auth.example;
 
 import com.zitadel.auth.ZitadelAuth;
+import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.dialect.ZitadelPrincipalKind;
+import com.zitadel.auth.dialect.ZitadelV4Dialect;
 import com.zitadel.auth.identifier.ZitadelAudience;
 import com.zitadel.auth.identifier.ZitadelResourceUrl;
 import com.zitadel.auth.identifier.ZitadelRole;
@@ -68,7 +70,8 @@ public final class Api {
     }
 
     public static void main(String[] args) throws Exception {
-        ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()));
+        ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()),
+                ZitadelAuthOptions.builder().dialect(new ZitadelV4Dialect()).build());
         // ZITADEL v4 puts the project ID into `aud`, not the address of the API.
         String project = System.getenv("ZITADEL_PROJECT_ID");
         ZitadelResourceUrl address = ZitadelResourceUrl.of(System.getenv("ZITADEL_RESOURCE_URL"));

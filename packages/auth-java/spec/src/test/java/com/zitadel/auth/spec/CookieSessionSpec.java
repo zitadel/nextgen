@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -20,7 +19,7 @@ class CookieSessionSpec {
 
     @Test
     void keepsTheTokensOfAStoredSessionOnTheServer() {
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().sessionSource(stored())));
+        App a = protect(app("zitadel", v4().sessionSource(stored())));
         a.get("/orders");
         assertEquals("ada", a.get("/orders").body());
         assertEquals(1, a.jar.size(), a.jar.keySet().toString());
@@ -30,7 +29,7 @@ class CookieSessionSpec {
     @Test
     void endsAfterTheIdleLimit() {
         var clock = new MovableClock();
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().clock(clock)));
+        App a = protect(app("zitadel", v4().clock(clock)));
         a.get("/orders");
         clock.advance(901);
         assertEquals(302, a.send("GET", "/orders", a.jar, null).status());
@@ -39,7 +38,7 @@ class CookieSessionSpec {
     @Test
     void endsAfterItsMaximumLifeAlthoughItWasUsed() {
         var clock = new MovableClock();
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().clock(clock)));
+        App a = protect(app("zitadel", v4().clock(clock)));
         a.get("/orders");
         for (int i = 0; i < 4; i++) {
             clock.advance(800);

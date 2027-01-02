@@ -125,7 +125,7 @@ ZitadelProtectedResource orders = auth.resource(ZitadelResourceUrl.of("https://o
 Filter guard = new ZitadelGuardFilter(orders.guard());
 ```
 
-On ZITADEL v4, set `audiences` to the project ID, and give the API a client secret. The list replaces the resource address. More: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
+On ZITADEL v4 (with `ZitadelV4Dialect`), set `audiences` to the project ID, and give the API a client secret. The list replaces the resource address. More: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
 
 ## Protect an MCP server
 
@@ -187,7 +187,7 @@ A hosted session is for the login that runs in the Zitadel web components on you
 | `tokenVerifier` | Replaces the token checks. |
 | `decider` | Answers questions that the token cannot answer. |
 | `defaultGuard` | Guard of a route that names none. |
-| `dialect` | ZITADEL version. Default v4. |
+| `dialect` | ZITADEL version. Default is Nextgen (`ZitadelV5Dialect`); pass `ZitadelV4Dialect` for ZITADEL v4. |
 | `mfaAcrValues` | `acr` values that count as a second factor. |
 | `serverMetadata`, `signingKeys` | Fixed server metadata and public keys. |
 | `allowedPrivateHosts` | Private hosts that the MCP client can call, for development. |

@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -41,7 +40,7 @@ class IssuerSpec {
         var sends = new ZitadelServerMetadata(m.issuer(), m.authorizationEndpoint(), m.tokenEndpoint(), m.keysUrl(),
                 m.introspectionEndpoint(), m.revocationEndpoint(), m.endSessionEndpoint(), m.userinfoEndpoint(), true,
                 m.clientIdMetadataDocumentSupported(), m.dpopSigningAlgValuesSupported());
-        App a = protect(app("zitadel", ZitadelAuthOptions.builder().serverMetadata(sends)));
+        App a = protect(app("zitadel", v4().serverMetadata(sends)));
         String path = App.pathOf(a.callback("/orders")).replaceAll("&iss=[^&]*", "").replaceAll("\\?iss=[^&]*&", "?");
         assertEquals(400, a.step("GET", path, null).status());
     }

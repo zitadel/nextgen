@@ -9,7 +9,7 @@ description: Add ZITADEL login, sessions, logout, route guards, API protection a
 
 - Use Java 21. The library is not published: build it with `mvn -B install` in `packages/auth-java`.
 - Public names start with `Zitadel`. Never print tokens or secrets. Keep configuration in `.env`, and never commit it.
-- On ZITADEL v4, set `audiences` to the project ID, and give the API a client secret, because access tokens are opaque. The list replaces the resource address.
+- On ZITADEL v4 (with `ZitadelV4Dialect`), set `audiences` to the project ID, and give the API a client secret, because access tokens are opaque. The list replaces the resource address.
 - `ZitadelMemoryStore` and the default cache and locker serve one process only. Give several processes a shared store.
 
 ## Getting started

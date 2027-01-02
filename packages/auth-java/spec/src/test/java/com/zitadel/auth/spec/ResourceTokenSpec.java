@@ -31,7 +31,7 @@ class ResourceTokenSpec {
 
     /** Logs in with a request for the billing API, then asks twice for a token of the resource. */
     private static String billed(String issuer, ZitadelResourceUrl resource, Faults faults) {
-        App a = start(issuer, ZitadelAuthOptions.builder().http(faults));
+        App a = start(issuer, v4().http(faults));
         a.on("/token", a.auth.guards().login(), (request, context) -> {
             try {
                 var session = context.open(a.auth.sessions(), request).session();
@@ -71,7 +71,7 @@ class ResourceTokenSpec {
     void aResourceWithoutAGrantStartsALoginForIt() {
         var faults = new Faults();
         faults.code = "invalid_target";
-        App a = app("plain", ZitadelAuthOptions.builder().http(faults).dialect(new ZitadelV5Dialect()));
+        App a = app("plain", v4().http(faults).dialect(new ZitadelV5Dialect()));
         var login = new AtomicReference<URI>();
         a.on("/token", a.auth.guards().login(), (request, context) -> {
             var session = context.open(a.auth.sessions(), request).session();

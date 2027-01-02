@@ -43,9 +43,9 @@ class DialectTest {
             "e\",\"roles\":[\"admin\",\"reader\"]},\"kind\":\"user\",\"team\":\"acme\",\"roles\":{\"admin\":[\"ac" +
             "me\"],\"reader\":[\"acme\"]}},{\"name\":\"v5 service\",\"dialect\":\"v5\",\"claims\":{\"sub\":\"svc" +
             "\",\"client_id\":\"svc\",\"team_id\":\"acme\",\"roles\":[\"writer\"]},\"kind\":\"service\",\"team\":" +
-            "\"acme\",\"roles\":{\"writer\":[\"acme\"]}},{\"name\":\"v5 service with its client in the audience\"" +
+            "\"acme\",\"roles\":{\"writer\":[\"acme\"]}},{\"name\":\"v5 token for its own client\"" +
             ",\"dialect\":\"v5\",\"claims\":{\"sub\":\"svc-id\",\"client_id\":\"job\",\"aud\":[\"job\"]},\"kind\"" +
-            ":\"service\",\"team\":\"\",\"roles\":{}}]";
+            ":\"user\",\"team\":\"\",\"roles\":{}}]";
 
     private static ZitadelPrincipal v4(String claims) {
         return new ZitadelV4Dialect().principal(new ZitadelClaims(Json.object(claims)),
@@ -126,6 +126,23 @@ class DialectTest {
                     .stream().map(ZitadelScope::value).toList());
             var p = v5("{\"sub\":\"u\",\"sid\":\"s\",\"team_id\":\"t\",\"roles\":[\"r\"]}");
             assertTrue(p.holds(ZitadelRole.of("r"), ZitadelTeamId.of("t")));
+        }
+
+        @Test
+        void dropsAnEmptyRoleName() {
+            var p = v5("{\"sub\":\"u\",\"sid\":\"s\",\"team_id\":\"t\",\"roles\":[\"\",\"r\"]}");
+            assertEquals(List.of(ZitadelRole.of("r")), p.roles());
+        }
+
+        @Test
+        void readsAPersonWithADelegationOrWithItsClientInTheAudience() {
+            Map.of("{\"sub\":\"1\",\"client_id\":\"app\",\"aud\":[\"api\"],\"delegation_id\":\"d\"}", "user",
+                    "{\"sub\":\"1\",\"client_id\":\"app\",\"aud\":[\"api\"],\"delegation_id\":\"\"}", "service",
+                    "{\"sub\":\"1\",\"client_id\":\"app\",\"aud\":[\"api\"]}", "service",
+                    "{\"sub\":\"1\",\"client_id\":\"app\",\"aud\":[\"app\"]}", "user",
+                    "{\"sub\":\"app\",\"client_id\":\"app\",\"aud\":[\"app\"]}", "service",
+                    "{\"sub\":\"app\",\"client_id\":\"app\",\"aud\":[\"api\"],\"delegation_id\":\"d\"}", "service")
+                    .forEach((claims, kind) -> assertEquals(kind, v5(claims).kind().wire(), claims));
         }
     }
 

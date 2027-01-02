@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -19,7 +18,7 @@ class DiscoverySpec {
     @Test
     void readsTheDocumentOnce() {
         var faults = new Faults();
-        var auth = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth;
+        var auth = app("zitadel", v4().http(faults)).auth;
         int before = faults.calls.get();
         auth.metadata();
         auth.metadata();
@@ -29,7 +28,7 @@ class DiscoverySpec {
     @Test
     void readsTheDocumentAgainAfterAnOutage() {
         var faults = new Faults();
-        var auth = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth;
+        var auth = app("zitadel", v4().http(faults)).auth;
         faults.down = true;
         var error = assertThrows(ZitadelAuthException.class, auth::metadata);
         assertEquals(ZitadelErrorCode.SERVER_UNAVAILABLE, error.code());

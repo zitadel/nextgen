@@ -3,7 +3,6 @@ package com.zitadel.auth.spec;
 import static com.zitadel.auth.spec.Fixture.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import org.junit.jupiter.api.Test;
@@ -23,7 +22,7 @@ class AssertionTokenSpec {
     void passesOnTheRefusalOfTheServer() {
         var faults = new Faults();
         faults.refuse = true;
-        var source = app("zitadel", ZitadelAuthOptions.builder().http(faults)).auth.tokens()
+        var source = app("zitadel", v4().http(faults)).auth.tokens()
                 .assertion("robot", signer(), List.of(ZitadelScope.of("openid")), API, null);
         var error = assertThrows(ZitadelAuthException.class, source::token);
         assertEquals(ZitadelErrorCode.SERVER_REFUSED, error.code());

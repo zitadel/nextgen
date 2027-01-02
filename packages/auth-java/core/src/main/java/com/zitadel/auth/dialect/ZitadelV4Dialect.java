@@ -12,7 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** ZITADEL v4. It is the default. */
+/** ZITADEL v4, the dialect of the previous ZITADEL version. Pass it in the options to read v4. */
 public final class ZitadelV4Dialect implements ZitadelDialect {
     @Override
     public List<ZitadelScope> scopes(ZitadelTeamId team, ZitadelIdpId idpHint, List<ZitadelProjectId> projects) {
@@ -37,6 +37,7 @@ public final class ZitadelV4Dialect implements ZitadelDialect {
                         .toList());
             }
         });
-        return Principals.of(claims, token, claims.text("urn:zitadel:iam:user:resourceowner:id"), roles, true);
+        return Principals.of(claims, token, claims.text("urn:zitadel:iam:user:resourceowner:id"), roles, true,
+                false);
     }
 }
