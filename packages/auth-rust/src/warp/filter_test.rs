@@ -510,3 +510,176 @@ async fn recover_passes_on_a_rejection_that_is_not_a_refusal() {
 
     assert!(rejected.is_err());
 }
+
+fn public_y() -> BoxedFilter<(Response,)> {
+    warp::path("y")
+        .map(|| Response::new("PUBLIC Y".into()))
+        .boxed()
+}
+
+/// A guarded prefix `/p` with two nested routes `/p/a` and `/p/b`, then a public route.
+fn nested(guard: impl ZitadelGuard + 'static) -> BoxedFilter<(Response,)> {
+    let a = warp::path("a")
+        .and(warp::path::end())
+        .and(warp::get())
+        .map(|| "A".to_owned());
+    let b = warp::path("b")
+        .and(warp::path::end())
+        .and(warp::get())
+        .map(|| "B".to_owned());
+    warp::path("p")
+        .and(ZitadelWarpRequire::new(guard).extract())
+        .and(a.or(b).unify())
+        .map(|caller: ZitadelWarpPrincipal, _: Bytes, body: String| caller.reply(body))
+        .recover(ZitadelWarpRefusal::recover)
+        .unify()
+        .or(public_y())
+        .unify()
+        .boxed()
+}
+
+#[tokio::test]
+async fn a_nested_route_under_a_guarded_prefix_answers_a_caller() {
+    let answer = warp::test::request()
+        .path("/p/a")
+        .reply(&nested(found("ada")))
+        .await;
+
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(answer.body(), "A");
+}
+
+#[tokio::test]
+async fn a_refusal_covers_every_nested_path_under_the_prefix() {
+    let app = nested(refused());
+
+    for path in ["/p/a", "/p/zzz"] {
+        let answer = warp::test::request().path(path).reply(&app).await;
+
+        assert_eq!(answer.status(), StatusCode::UNAUTHORIZED, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn an_unmatched_nested_path_falls_through_and_the_public_route_still_answers() {
+    let app = nested(found("ada"));
+
+    let unmatched = warp::test::request().path("/p/zzz").reply(&app).await;
+    let public = warp::test::request().path("/y").reply(&app).await;
+
+    assert_eq!(unmatched.status(), StatusCode::NOT_FOUND);
+    assert_eq!(public.body(), "PUBLIC Y");
+}
+
+/// A credential that is good for one decision. The first decision admits the caller when
+/// `admitted` is set, and every later decision is a refusal, as a replay of the credential.
+struct SingleUse {
+    used: Arc<std::sync::atomic::AtomicBool>,
+    admitted: bool,
+    refused: ZitadelRejectGuard,
+}
+
+impl SingleUse {
+    fn new(used: &Arc<std::sync::atomic::AtomicBool>, admitted: bool) -> Self {
+        Self {
+            used: Arc::clone(used),
+            admitted,
+            refused: ZitadelRejectGuard::new(Arc::new(ZitadelV5Dialect)),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl ZitadelGuard for SingleUse {
+    async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        if self.used.swap(true, std::sync::atomic::Ordering::SeqCst) || !self.admitted {
+            return self.refused.decide(request).await;
+        }
+        ZitadelGuardResult::Proceed(ZitadelProceed {
+            principal: Some(principal("ada")),
+            ..ZitadelProceed::default()
+        })
+    }
+}
+
+fn single_use_branch(
+    guard: SingleUse,
+    body: &'static str,
+    recover: bool,
+) -> BoxedFilter<(Response,)> {
+    let route = warp::get()
+        .and(warp::path("x"))
+        .and(ZitadelWarpRequire::new(guard).extract())
+        .map(move |caller: ZitadelWarpPrincipal, _: Bytes| caller.reply(body));
+    if recover {
+        route.recover(ZitadelWarpRefusal::recover).unify().boxed()
+    } else {
+        route.boxed()
+    }
+}
+
+#[tokio::test]
+async fn a_refused_single_use_credential_ends_its_branch_as_a_reply() {
+    let used = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let app = single_use_branch(SingleUse::new(&used, false), "ADMIN", true)
+        .or(single_use_branch(
+            SingleUse::new(&used, true),
+            "VIEWER",
+            true,
+        ))
+        .unify()
+        .boxed();
+
+    let answer = warp::test::request().path("/x").reply(&app).await;
+
+    assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+    assert!(!String::from_utf8_lossy(answer.body()).contains("VIEWER"));
+}
+
+#[tokio::test]
+async fn a_replayed_single_use_credential_never_admits_the_next_branch() {
+    let used = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let app = single_use_branch(SingleUse::new(&used, false), "ADMIN", false)
+        .or(single_use_branch(
+            SingleUse::new(&used, true),
+            "VIEWER",
+            true,
+        ))
+        .unify()
+        .boxed();
+
+    let answer = warp::test::request().path("/x").reply(&app).await;
+
+    assert_ne!(answer.status(), StatusCode::OK);
+    assert!(!String::from_utf8_lossy(answer.body()).contains("VIEWER"));
+}
+
+fn catch_all() -> BoxedFilter<(Response,)> {
+    warp::any()
+        .map(|| Response::new("CATCH ALL".into()))
+        .boxed()
+}
+
+#[tokio::test]
+async fn a_refusal_never_reaches_a_catch_all_route() {
+    let app = extracted_get(refused()).or(catch_all()).unify().boxed();
+
+    let answer = warp::test::request().path("/private").reply(&app).await;
+
+    assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+    assert!(!String::from_utf8_lossy(answer.body()).contains("CATCH ALL"));
+}
+
+#[tokio::test]
+async fn a_wrong_method_reaches_the_catch_all_route() {
+    let app = extracted_get(refused()).or(catch_all()).unify().boxed();
+
+    let answer = warp::test::request()
+        .method("POST")
+        .path("/private")
+        .reply(&app)
+        .await;
+
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(answer.body(), "CATCH ALL");
+}
