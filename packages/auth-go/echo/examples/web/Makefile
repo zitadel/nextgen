@@ -1,6 +1,6 @@
 .PHONY: serve
 
-COMPOSE := docker compose -p zitadel-example-echo -f ../../../examples/web/compose.yaml
+COMPOSE := docker compose -p zitadel-example-echo -f compose.yaml
 
 # Starts the mock login server and the app, and stops both at the end. The
 # values are test values for the mock only.
