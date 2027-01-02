@@ -36,7 +36,7 @@ async fn start() -> Result<ZitadelAuth, Box<dyn std::error::Error>> {
 }
 ```
 
-`ZITADEL_ISSUER` and `ZITADEL_CLIENT_ID` are required. `ZITADEL_REDIRECT_URL` turns on web login and then needs `ZITADEL_SECRET` (32 bytes or more), `ZITADEL_SESSION_IDLE` and `ZITADEL_SESSION_MAX` (seconds). `ZITADEL_CLIENT_SECRET` makes the application confidential. ZITADEL v4 is the default. Use `.dialect(ZitadelV5Dialect)` for the next version.
+`ZITADEL_ISSUER` and `ZITADEL_CLIENT_ID` are required. `ZITADEL_REDIRECT_URL` turns on web login and then needs `ZITADEL_SECRET` (32 bytes or more), `ZITADEL_SESSION_IDLE` and `ZITADEL_SESSION_MAX` (seconds). `ZITADEL_CLIENT_SECRET` makes the application confidential. The library reads Nextgen by default. For ZITADEL v4, use `.dialect(ZitadelV4Dialect)`.
 
 ## Login
 

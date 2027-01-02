@@ -3,7 +3,7 @@ use super::parts::ZitadelParts;
 use crate::authorize::ZitadelAuthorizeStep;
 use crate::config::ZitadelAuthConfig;
 use crate::credential::ZitadelCredential;
-use crate::dialect::{ZitadelDialect, ZitadelTokenVerifier};
+use crate::dialect::{ZitadelDialect, ZitadelTokenVerifier, ZitadelV5Dialect};
 use crate::failure::Result;
 use crate::guard::ZitadelGuard;
 use crate::identifier::ZitadelProjectId;
@@ -52,7 +52,7 @@ pub struct ZitadelAuthBuilder {
     pub(crate) verifier: Option<Arc<dyn ZitadelTokenVerifier>>,
     pub(crate) decider: Option<Arc<dyn ZitadelDecider>>,
     pub(crate) default_guard: Option<Arc<dyn ZitadelGuard>>,
-    pub(crate) dialect: Option<Arc<dyn ZitadelDialect>>,
+    pub(crate) dialect: Arc<dyn ZitadelDialect>,
     pub(crate) mfa_values: Vec<String>,
     pub(crate) private_hosts: Vec<String>,
     pub(crate) metadata: Option<ZitadelServerMetadata>,
@@ -95,7 +95,7 @@ impl ZitadelAuthBuilder {
             verifier: None,
             decider: None,
             default_guard: None,
-            dialect: None,
+            dialect: Arc::new(ZitadelV5Dialect),
             mfa_values: vec!["mfa".to_owned()],
             private_hosts: Vec::new(),
             metadata: None,
@@ -249,10 +249,10 @@ impl ZitadelAuthBuilder {
         self
     }
 
-    /// Reads the claims of another ZITADEL version. Without it the hosted login reads the next
-    /// version, and any other application reads v4.
+    /// Reads the claims of another ZITADEL version. Without it the library reads Nextgen; pass
+    /// [`ZitadelV4Dialect`](crate::ZitadelV4Dialect) for ZITADEL v4.
     pub fn dialect(mut self, dialect: impl ZitadelDialect + 'static) -> Self {
-        self.dialect = Some(Arc::new(dialect));
+        self.dialect = Arc::new(dialect);
         self
     }
 

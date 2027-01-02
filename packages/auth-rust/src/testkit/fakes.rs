@@ -272,9 +272,34 @@ impl ZitadelFakeUser {
             .flatten()
             .filter_map(|v| v.as_str().map(str::to_owned))
             .collect();
-        session.claims =
-            serde_json::from_value(Value::Object(self.claims.clone())).expect("claims");
+        session.claims = serde_json::from_value(Value::Object(self.every_claim())).expect("claims");
         session
+    }
+
+    /// The claims of the user, in the form of ZITADEL v4 and of Nextgen. Nextgen names only the
+    /// roles of the team of the user.
+    pub(crate) fn every_claim(&self) -> serde_json::Map<String, Value> {
+        let mut claims = self.claims.clone();
+        let team = claims
+            .get("urn:zitadel:iam:user:resourceowner:id")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        if let Some(team) = &team {
+            claims.entry("team_id").or_insert_with(|| json!(team));
+        }
+        let held = claims
+            .get("urn:zitadel:iam:org:project:roles")
+            .and_then(Value::as_object);
+        if let Some(held) = held {
+            let names: Vec<&String> = held
+                .iter()
+                .filter(|(_, teams)| team.as_ref().is_none_or(|t| teams.get(t).is_some()))
+                .map(|(name, _)| name)
+                .collect();
+            let names = json!(names);
+            claims.entry("roles").or_insert(names);
+        }
+        claims
     }
 
     /// Adds a claim to every token of the user.
@@ -307,7 +332,7 @@ impl ZitadelFakeUser {
         self.claim("scope", json!(all))
     }
 
-    /// Gives the user a role in a team, in the form of ZITADEL v4.
+    /// Gives the user a role in a team.
     #[must_use]
     pub fn role(mut self, role: &str, team: &str) -> Self {
         self.claims

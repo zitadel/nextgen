@@ -117,7 +117,8 @@ pub async fn app_with(
     ]
     .map(|(k, v)| (k.into(), v.into()));
     let config = ZitadelAuthConfig::from_env(variables).unwrap();
-    let auth = change(ZitadelAuth::builder(config)).build().unwrap();
+    let builder = ZitadelAuth::builder(config).dialect(zitadel_auth::ZitadelV4Dialect);
+    let auth = change(builder).build().unwrap();
     let jar = Arc::new(reqwest::cookie::Jar::default());
     let client = |redirects| {
         let accept = reqwest::header::HeaderValue::from_static("text/html");

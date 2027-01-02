@@ -121,7 +121,7 @@ impl ZitadelFakeIssuer {
 
     fn claims(&self, user: &ZitadelFakeUser, audience: &str, life: u64) -> Value {
         let now = crate::port::unix_seconds(self.clock.now());
-        let mut claims = Value::Object(user.claims.clone());
+        let mut claims = Value::Object(user.every_claim());
         claims["iss"] = json!(Self::ISSUER);
         claims["aud"] = json!(audience);
         claims["iat"] = json!(now);

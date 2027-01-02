@@ -17,8 +17,8 @@
             "sub": "ada",
             "scope": "todos:read reports:read",
             "aud": ["https://orders.example.com", "todo-server", "web-example"],
-            "urn:zitadel:iam:user:resourceowner:id": "acme",
-            "urn:zitadel:iam:org:project:roles": { "admin": { "acme": "acme.example.com" } }
+            "team_id": "acme",
+            "roles": ["admin"]
           }
         }
       ]

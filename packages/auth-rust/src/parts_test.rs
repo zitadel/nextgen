@@ -68,7 +68,13 @@ mod parts_have_defaults_and_a_decorator_sees_them {
     #[tokio::test]
     async fn a_dialect() {
         let (auth, _) = decorated();
-        assert_ne!(auth.parts().dialect.scopes(None, None, &[]).len(), 0);
+        assert_ne!(
+            auth.parts()
+                .dialect
+                .scopes(Some(&"t1".parse().unwrap()), None, &[])
+                .len(),
+            0
+        );
     }
 
     #[tokio::test]
@@ -99,7 +105,13 @@ mod parts_have_defaults_and_a_decorator_sees_them {
                 .is_ok()
         );
         assert!(parts.credential.is_public());
-        assert_ne!(parts.dialect.scopes(None, None, &[]).len(), 0);
+        assert_ne!(
+            parts
+                .dialect
+                .scopes(Some(&"t1".parse().unwrap()), None, &[])
+                .len(),
+            0
+        );
     }
 
     #[tokio::test]

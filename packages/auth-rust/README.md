@@ -369,7 +369,7 @@ The builder `ZitadelAuth::builder(config)` has these options.
 | `token_verifier` | Turns an access token into a caller | local, then remote |
 | `decider` | Answers questions about actions | roles and scopes |
 | `default_guard` | Guard of a route that names none | login, or 401 without web login |
-| `dialect` | Claims of another ZITADEL version | `ZitadelV5Dialect` with the hosted login, else `ZitadelV4Dialect` |
+| `dialect` | Claims of another ZITADEL version | `ZitadelV5Dialect` (Nextgen). Pass `ZitadelV4Dialect` for v4 |
 | `mfa_acr_values` | `acr` values that count as MFA | `mfa` |
 | `allowed_private_hosts` | Hosts that can resolve to a private address, for development | none |
 | `server_metadata` | Addresses of the server, instead of discovery | discovery |

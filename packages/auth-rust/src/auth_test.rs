@@ -457,7 +457,13 @@ mod decorator_runs_after_all_options {
     #[tokio::test]
     async fn it_sees_the_dialect() {
         let parts = seen();
-        assert_ne!(parts.dialect.scopes(None, None, &[]).len(), 0);
+        assert_ne!(
+            parts
+                .dialect
+                .scopes(Some(&"t1".parse().unwrap()), None, &[])
+                .len(),
+            0
+        );
     }
 }
 
@@ -533,6 +539,23 @@ fn the_hosted_mode_reads_the_next_version() {
     assert_eq!(team(hosted_app(&zitadel)).unwrap().as_str(), "acme");
     let chosen = hosted_builder(&zitadel).dialect(crate::dialect::ZitadelV4Dialect);
     assert_eq!(team(chosen.build().unwrap()), None);
+}
+
+#[test]
+fn the_default_reads_nextgen() {
+    let claims = serde_json::from_value(serde_json::json!({"sub": "ada", "team_id": "acme"}));
+    let claims = claims.unwrap();
+    let variables = [
+        ("ZITADEL_ISSUER", "https://zitadel.test"),
+        ("ZITADEL_CLIENT_ID", "app"),
+    ]
+    .map(|(k, v)| (k.into(), v.into()));
+    let config = ZitadelAuthConfig::from_env(variables).unwrap();
+    let auth = ZitadelAuth::builder(config).build().unwrap();
+
+    let team = auth.dialect().principal(&claims).unwrap().team;
+
+    assert_eq!(team.unwrap().as_str(), "acme");
 }
 
 #[tokio::test]

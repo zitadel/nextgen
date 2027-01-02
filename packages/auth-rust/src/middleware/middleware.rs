@@ -1,4 +1,4 @@
-use crate::dialect::{ZitadelDialect, ZitadelPrincipal, ZitadelV4Dialect};
+use crate::dialect::{ZitadelDialect, ZitadelPrincipal, ZitadelV5Dialect};
 use crate::failure::{Result, ZitadelAuthError};
 use crate::guard::{
     Approved, ZitadelProceed, ZitadelRefuse, another_than_earlier, keep_session_caller, owner_of,
@@ -29,11 +29,11 @@ pub struct ZitadelSessionMiddleware {
 }
 
 impl ZitadelSessionMiddleware {
-    /// Uses these sessions. The caller is read as ZITADEL v4 writes it.
+    /// Uses these sessions. The caller is read as Nextgen writes it.
     pub fn new(sessions: ZitadelSessions) -> Self {
         Self {
             sessions,
-            dialect: Arc::new(ZitadelV4Dialect),
+            dialect: Arc::new(ZitadelV5Dialect),
         }
     }
 

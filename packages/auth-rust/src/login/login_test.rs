@@ -61,6 +61,7 @@ fn app_with(scopes: &[&str], change: impl FnOnce(ZitadelAuthBuilder) -> ZitadelA
         .issuer
         .sign_in(ZitadelFakeUser::new("ada").team("acme"));
     let builder = ZitadelAuth::builder(config(scopes))
+        .dialect(crate::dialect::ZitadelV4Dialect)
         .http_client(server.clone())
         .clock(clock);
     let auth = change(builder).build().unwrap();
@@ -566,6 +567,7 @@ mod without_a_client_id {
             ZitadelClientId::new(""),
         );
         ZitadelAuth::builder(config)
+            .dialect(crate::dialect::ZitadelV4Dialect)
             .http_client(server)
             .clock(clock)
             .build()

@@ -62,7 +62,10 @@ pub async fn server() -> Server {
 impl Server {
     /// The application with web login.
     pub fn auth(&self) -> ZitadelAuth {
-        ZitadelAuth::builder(self.config()).build().unwrap()
+        ZitadelAuth::builder(self.config())
+            .dialect(zitadel_auth::ZitadelV4Dialect)
+            .build()
+            .unwrap()
     }
 
     fn config(&self) -> ZitadelAuthConfig {

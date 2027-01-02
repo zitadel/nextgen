@@ -8,9 +8,7 @@ use crate::config::{ZitadelAuthConfig, ZitadelSignInOptions, ZitadelWebLogin};
 use crate::credential::{
     ZitadelCredential, ZitadelPublicCredential, ZitadelSealer, ZitadelSecretCredential,
 };
-use crate::dialect::{
-    ZitadelDialect, ZitadelPrincipal, ZitadelTokenVerifier, ZitadelV4Dialect, ZitadelV5Dialect,
-};
+use crate::dialect::{ZitadelDialect, ZitadelPrincipal, ZitadelTokenVerifier};
 use crate::failure::Invalid as _;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::grant::{
@@ -206,21 +204,12 @@ impl ZitadelAuthBuilder {
             }
             None => (self.session_source, None, None),
         };
-        let hosted_login = session_source.as_ref().and_then(|s| s.hosted()).is_some()
-            && (config.is_hosted() || config.web_login.is_some());
-        let dialect = self.dialect.unwrap_or_else(|| {
-            if hosted_login {
-                Arc::new(ZitadelV5Dialect)
-            } else {
-                Arc::new(ZitadelV4Dialect)
-            }
-        });
         let mut parts = ZitadelParts {
             issuer: issuer.clone(),
             services,
             credential,
             session_source,
-            dialect,
+            dialect: self.dialect,
             decider: self.decider,
             token_verifier: self.verifier,
             login_hooks: self.hooks,
