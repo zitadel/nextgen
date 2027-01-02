@@ -9,6 +9,7 @@ use warp::reply::Response;
 
 use super::*;
 use crate::dialect::{ZitadelDialect as _, ZitadelV5Dialect};
+use crate::guard::Approved;
 use crate::guard::{
     ZitadelAllGuards, ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult,
     ZitadelPermissionGuard, ZitadelProceed, ZitadelRejectGuard, from_fn,
@@ -682,4 +683,50 @@ async fn a_wrong_method_reaches_the_catch_all_route() {
 
     assert_eq!(answer.status(), StatusCode::OK);
     assert_eq!(answer.body(), "CATCH ALL");
+}
+
+/// Runs the route with the approval that a session layer of `sub` leaves in the request, as a
+/// tower layer around the route does before the guard of the route runs.
+async fn behind_session(sub: &'static str, app: BoxedFilter<(Response,)>) -> StatusCode {
+    let mut request = http::Request::builder()
+        .method(http::Method::GET)
+        .uri("/private")
+        .body(http_body_util::Empty::<Bytes>::new())
+        .expect("a request");
+    request
+        .extensions_mut()
+        .insert(Approved(principal(sub), None));
+    let mut service = warp::service(app);
+    tower_service::Service::call(&mut service, request)
+        .await
+        .expect("an answer")
+        .status()
+}
+
+#[tokio::test]
+async fn a_caller_of_another_user_than_the_session_is_forbidden_by_protect() {
+    let status = behind_session("ada", private(found("grace"))).await;
+
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_caller_of_another_user_than_the_session_is_forbidden_by_extract() {
+    let status = behind_session("ada", extracted_get(found("grace"))).await;
+
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_caller_of_the_same_user_as_the_session_reaches_the_handler() {
+    let status = behind_session("ada", private(found("ada"))).await;
+
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_caller_of_the_same_user_as_the_session_reaches_the_extracted_handler() {
+    let status = behind_session("ada", extracted_get(found("ada"))).await;
+
+    assert_eq!(status, StatusCode::OK);
 }

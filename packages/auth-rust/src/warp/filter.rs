@@ -14,7 +14,7 @@ use warp::{Filter, Rejection, Reply};
 
 use crate::dialect::ZitadelPrincipal;
 use crate::failure::ZitadelAuthError;
-use crate::guard::{Decided, ZitadelGuard, ZitadelRefuse, buffered, decide};
+use crate::guard::{Approved, Decided, SessionUser, ZitadelGuard, ZitadelRefuse, buffered, decide};
 
 /// The body that a route reads when its guard does not ask for one.
 const DEFAULT_BODY_LIMIT: usize = 1024 * 1024;
@@ -62,6 +62,7 @@ impl ZitadelWarpRequire {
             .and(warp::header::headers_cloned())
             .and(warp::addr::remote())
             .and(body(limit))
+            .and(earlier())
             .and_then(
                 move |value: T,
                       method: Method,
@@ -69,11 +70,12 @@ impl ZitadelWarpRequire {
                       query: String,
                       headers: HeaderMap,
                       remote: Option<SocketAddr>,
-                      body: Result<Bytes, BodyError>| {
+                      body: Result<Bytes, BodyError>,
+                      earlier: Earlier| {
                     let guard = Arc::clone(&guard);
                     let handler = Arc::clone(&handler);
                     async move {
-                        let parts = parts(method, &path, &query, headers, remote);
+                        let parts = parts(method, &path, &query, headers, remote, earlier);
                         let reads = guard.body_limit() > 0;
                         let answer = match caller(guard.as_ref(), parts, body, reads).await {
                             Ok((principal, body)) => {
@@ -110,16 +112,18 @@ impl ZitadelWarpRequire {
             .and(warp::header::headers_cloned())
             .and(warp::addr::remote())
             .and(body(limit))
+            .and(earlier())
             .and_then(
                 move |method: Method,
                       path: FullPath,
                       query: String,
                       headers: HeaderMap,
                       remote: Option<SocketAddr>,
-                      body: Result<Bytes, BodyError>| {
+                      body: Result<Bytes, BodyError>,
+                      earlier: Earlier| {
                     let guard = Arc::clone(&guard);
                     async move {
-                        let parts = parts(method, &path, &query, headers, remote);
+                        let parts = parts(method, &path, &query, headers, remote, earlier);
                         let reads = guard.body_limit() > 0;
                         caller(guard.as_ref(), parts, body, reads)
                             .await
@@ -235,12 +239,27 @@ where
     Ok(bytes.freeze())
 }
 
+/// What an earlier layer of the request approved. The guard of the route must agree with it, as
+/// a guard agrees with an earlier guard of a chain, so a refusal is a 403 for another caller.
+#[derive(Clone, Default)]
+struct Earlier {
+    approved: Option<Approved>,
+    user: Option<SessionUser>,
+}
+
+fn earlier() -> impl Filter<Extract = (Earlier,), Error = Infallible> + Clone {
+    warp::ext::optional::<Approved>()
+        .and(warp::ext::optional::<SessionUser>())
+        .map(|approved, user| Earlier { approved, user })
+}
+
 fn parts(
     method: Method,
     path: &FullPath,
     query: &str,
     headers: HeaderMap,
     remote: Option<SocketAddr>,
+    earlier: Earlier,
 ) -> Option<http::request::Parts> {
     let query = if query.is_empty() {
         String::new()
@@ -256,6 +275,12 @@ fn parts(
     *request.headers_mut() = headers;
     if let Some(remote) = remote {
         request.extensions_mut().insert(remote);
+    }
+    if let Some(approved) = earlier.approved {
+        request.extensions_mut().insert(approved);
+    }
+    if let Some(user) = earlier.user {
+        request.extensions_mut().insert(user);
     }
     Some(request.into_parts().0)
 }
