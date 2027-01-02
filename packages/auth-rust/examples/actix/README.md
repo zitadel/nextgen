@@ -12,7 +12,7 @@ You need Docker, `make` and Rust. The ports 8080 and 3000 on `localhost` must be
 make serve
 ```
 
-Open <http://localhost:3000> and follow the link to your account. The mock login server shows a form. Type a user name, for example `alice`, and leave the second field empty. Press Ctrl+C to stop the application and the login server.
+Open <http://localhost:3000> and follow the link to your account. The mock login server shows a form. Type any name and leave the claims field empty. The mock signs you in as `ada`, who has the role `admin` and the scope `reports:read`, so `/admin` and `/reports` answer too. Press Ctrl+C to stop the application and the login server.
 
 ## Run it against your own ZITADEL
 
