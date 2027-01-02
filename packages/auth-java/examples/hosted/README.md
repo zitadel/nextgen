@@ -11,3 +11,14 @@ make serve
 ```
 
 Open <http://localhost:3000>.
+
+## Use ZITADEL v4
+
+The examples follow the library's default dialect, which is the Nextgen one. To use ZITADEL v4.2.0 (tested), pass the V4 dialect to the library in the program, in the class of this example:
+
+```java
+ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()),
+        ZitadelAuthOptions.builder().dialect(new ZitadelV4Dialect()).build());
+```
+
+The classes are `com.zitadel.auth.ZitadelAuthOptions` and `com.zitadel.auth.dialect.ZitadelV4Dialect`. For more, see [the examples page](../README.md).

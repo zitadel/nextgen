@@ -38,3 +38,18 @@ The answer is 401.
 | `delete_todo` | A token with the scope `todos:delete` |
 
 A client sees all four tools before the login, because the endpoint has `visibleToEveryone`. Each call is still checked.
+
+## Use ZITADEL v4
+
+This example uses the default dialect of the library. To use ZITADEL v4.2.0, which is the version this was tested with, pass the V4 dialect as the fourth argument of the `ZitadelAuth` constructor in `public/index.php`:
+
+```php
+$auth = new ZitadelAuth(
+    ZitadelAuthConfig::fromEnv($env),
+    ZitadelHttpClient::from($client, $factory),
+    new ZitadelPdoCache($database),
+    new ZitadelAuthOptions(dialect: new ZitadelV4Dialect()),
+);
+```
+
+Add `use Zitadel\Auth\Dialect\ZitadelV4Dialect;` and `use Zitadel\Auth\ZitadelAuthOptions;` to the file. ZITADEL v4 puts the ID of the project into `aud`, so also pass `audiences: [new ZitadelAudience('<project ID>')]` to the `new ZitadelMcpEndpoint(...)` call, with the ID of your project.

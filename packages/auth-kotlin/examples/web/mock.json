@@ -8,17 +8,59 @@
       "tokenExpiry": 3600,
       "requestMappings": [
         {
+          "requestParam": "client_id",
+          "match": "no-scope",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "sub": "ada",
+            "amr": [
+              "pwd"
+            ],
+            "aud": [
+              "web-example"
+            ],
+            "client_id": "web-example",
+            "team_id": "org-1",
+            "roles": [
+              "admin"
+            ]
+          }
+        },
+        {
+          "requestParam": "client_id",
+          "match": "no-role",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "sub": "ada",
+            "amr": [
+              "pwd"
+            ],
+            "aud": [
+              "web-example"
+            ],
+            "client_id": "web-example",
+            "scope": "todos:read",
+            "team_id": "org-1"
+          }
+        },
+        {
           "requestParam": "grant_type",
           "match": "*",
           "typeHeader": "at+jwt",
           "claims": {
             "sub": "ada",
-            "amr": ["pwd"],
-            "aud": ["web-example"],
+            "amr": [
+              "pwd"
+            ],
+            "aud": [
+              "web-example"
+            ],
             "client_id": "web-example",
+            "scope": "todos:read",
             "team_id": "org-1",
-            "roles": ["admin"],
-            "scope": "reports:read"
+            "roles": [
+              "admin"
+            ]
           }
         }
       ]

@@ -60,7 +60,6 @@ public final class Hosted {
         tomcat.getConnector().setProperty("address", "127.0.0.1");
         Context context = tomcat.addContext("", null);
         filter(context, "zitadel", new ZitadelServletFilter(auth), "/*");
-        // The filter answers the routes of the library; Tomcat runs filters only where a servlet is.
         Tomcat.addServlet(context, "missing", new HttpServlet() {
         });
         context.addServletMappingDecoded("/", "missing");

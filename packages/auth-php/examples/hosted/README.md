@@ -11,3 +11,7 @@ make serve
 ```
 
 Open <http://localhost:3000>.
+
+## Use ZITADEL v4
+
+This example uses the default dialect of the library. The hosted login does not work with ZITADEL v4 (see [the web components](../../docs/web-components.md)), so there is no v4 opt-in for this example.

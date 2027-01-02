@@ -6,6 +6,7 @@
   <name>ZITADEL Auth example: web application</name>
   <dependencies>
     <dependency><groupId>com.zitadel</groupId><artifactId>auth</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.zitadel</groupId><artifactId>auth-mcp</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>jakarta.servlet</groupId><artifactId>jakarta.servlet-api</artifactId><version>${servlet.version}</version></dependency>
     <dependency><groupId>org.apache.tomcat.embed</groupId><artifactId>tomcat-embed-core</artifactId><version>${tomcat.version}</version></dependency>
   </dependencies>

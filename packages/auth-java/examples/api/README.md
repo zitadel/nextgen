@@ -1,44 +1,41 @@
-# API example
+# api
 
-An API that accepts access tokens of ZITADEL: `/orders` needs the scope `orders:read`, and `/admin/orders` also needs the role `admin`.
+An API that accepts access tokens with the role `admin`. Send a token in the Authorization header to http://localhost:3001/orders.
 
-## ZITADEL
-
-Create an application of the type API with a client secret. ZITADEL v4 access tokens are opaque by default, so the API asks ZITADEL about each token and needs that secret. Set `ZITADEL_PROJECT_ID` to the ID of the project, because ZITADEL v4 puts it into `aud`. The example reads v4 with `ZitadelV4Dialect`; the library reads Nextgen by default.
-
-## Run
-
-Copy `.env.example` to `.env` and fill it in. `ZITADEL_RESOURCE_URL` is `http://localhost:3000`. Then run:
+Copy `.env.example` to `.env` and set the values. Then start the program:
 
 ```sh
 make serve
 ```
 
+Set `API_AUDIENCE` when the audience of your tokens is not the address of this program, for example to the ID of your Zitadel project. When it is not set, the default audience of the resource applies.
+
 ## How it is secured
 
-`Api.java` builds its resources with `auth.resource()`, and `ZitadelGuardFilter` puts one in front of each route.
-
-- The resource checks the access token: signature or introspection, expiry and audience (`ZITADEL_PROJECT_ID`).
-- It requires the scope `orders:read`, and accepts users and services.
-- `/admin/orders` also requires the role `admin`.
-- `/.well-known/oauth-protected-resource` tells a client where to log in (RFC 9728).
+- The guard checks the signature, issuer, audience and expiry of each access token with the keys of the server.
+- The resource requires the role `admin`, and a token without it gets 403.
+- The program publishes its protected resource metadata at `/.well-known/oauth-protected-resource`, and a refusal points to it.
 
 ## Try it
 
-The discovery document returns 200:
+[The page of the examples](../README.md) describes the mock login server and how to get a token from it. The mock's tokens carry the audience `web-example`, so set `API_AUDIENCE=web-example` in `.env` to call this API with them. Put the token into `TOKEN`.
 
 ```sh
-curl -i "http://localhost:3000/.well-known/oauth-protected-resource"
+curl -i http://localhost:3001/orders                                      # 401
+curl -i -H "Authorization: Bearer not-a-token" http://localhost:3001/orders   # 401, invalid_token
+curl -i http://localhost:3001/.well-known/oauth-protected-resource        # 200
+curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3001/orders    # 200
 ```
 
-A call without a token returns 401:
+A valid token without the role `admin` gets 403.
 
-```sh
-curl -i "http://localhost:3000/orders"
+## Use ZITADEL v4
+
+The examples follow the library's default dialect, which is the Nextgen one. To use ZITADEL v4.2.0 (tested), pass the V4 dialect to the library in the program, in `Api.java`:
+
+```java
+ZitadelAuth auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()),
+        ZitadelAuthOptions.builder().dialect(new ZitadelV4Dialect()).build());
 ```
 
-A call with a token returns 200. A token without the scope returns 403. Set `TOKEN` to an access token of your project first:
-
-```sh
-curl -i -H "Authorization: Bearer $TOKEN" "http://localhost:3000/orders"
-```
+The classes are `com.zitadel.auth.ZitadelAuthOptions` and `com.zitadel.auth.dialect.ZitadelV4Dialect`. Also set `API_AUDIENCE` to the ID of the project, and use a ZITADEL instance that has the role `admin` on that project.

@@ -1,5 +1,7 @@
 .PHONY: serve
 
-# The mock login server and the application on port 3000.
+APP_ORIGIN ?= http://localhost:3000
+MOCK_PORT ?= 8080
+
 serve:
-	@./run.sh
+	@APP_ORIGIN=$(APP_ORIGIN) MOCK_PORT=$(MOCK_PORT) ./run.sh

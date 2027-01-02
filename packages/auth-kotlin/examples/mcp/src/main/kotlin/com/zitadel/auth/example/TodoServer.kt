@@ -26,15 +26,12 @@ import kotlinx.serialization.json.jsonPrimitive
 
 private const val PORT = 3002
 
-/** The address of the server. The token of the client must name it as its audience. */
 private const val RESOURCE = "http://localhost:3002/mcp"
 
-/** The scopes that the tools require: one to list, one to add and one to delete. */
 private val SCOPE_READ = ZitadelScope.of("todos:read")
 private val SCOPE_WRITE = ZitadelScope.of("todos:write")
 private val SCOPE_DELETE = ZitadelScope.of("todos:delete")
 
-/** The to-do lists of the example. The tools read and change them, one call at a time. */
 private object Todos {
     private val lists: MutableMap<String, MutableMap<String, String>> =
         linkedMapOf<String, MutableMap<String, String>>(
@@ -61,11 +58,9 @@ private object Todos {
     @Synchronized fun delete(list: String, id: String): Boolean = lists[list]?.remove(id) != null
 }
 
-/** A text answer of a tool, which is an error when [error] is true. */
 private fun text(text: String, error: Boolean = false): CallToolResult =
     CallToolResult(content = listOf(TextContent(text = text)), isError = error)
 
-/** The input schema of a tool whose arguments are all strings. */
 private fun schema(arguments: List<String>): ToolSchema =
     ToolSchema(
         properties =
@@ -77,14 +72,9 @@ private fun schema(arguments: List<String>): ToolSchema =
         required = arguments,
     )
 
-/** The value of a string argument of a call, or an empty text when the call has none. */
 private fun argument(request: CallToolRequest, name: String): String =
     request.arguments?.get(name)?.jsonPrimitive?.content.orEmpty()
 
-/**
- * Adds a tool to the server. The tool answers a caller that lacks the scope with an error, because
- * the adapter of the library guards the whole endpoint and does not filter the tools.
- */
 private fun Server.tool(
     caller: ZitadelPrincipal,
     name: String,
@@ -102,7 +92,6 @@ private fun Server.tool(
     }
 }
 
-/** The server of one session. It is built from the caller that created the session. */
 private fun todoServer(caller: ZitadelPrincipal): Server {
     val server =
         Server(
@@ -147,7 +136,6 @@ private fun todoServer(caller: ZitadelPrincipal): Server {
     return server
 }
 
-/** The to-do server of the example. Its metadata lists the scopes that the tools require. */
 fun main() {
     val auth = ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()))
     val resource = ZitadelResourceUrl.of(RESOURCE)

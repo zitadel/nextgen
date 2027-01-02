@@ -21,7 +21,6 @@ import org.apache.catalina.startup.Tomcat;
 
 /** The to-do server of the example, the same as in every language. */
 public final class TodoServer {
-    // The address is the same for the example server of every language.
     private static final String RESOURCE = "http://localhost:3002/mcp";
 
     private static final Map<String, Map<String, String>> LISTS = new LinkedHashMap<>(Map.of());

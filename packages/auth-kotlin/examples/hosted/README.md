@@ -11,3 +11,13 @@ make serve
 ```
 
 Open <http://localhost:3000>.
+
+## Use ZITADEL v4
+
+The examples use the library's default dialect, which is ZITADEL v5 (Nextgen). To use ZITADEL v4.2.0 (tested), pass the V4 dialect in the program when you build the instance:
+
+```kotlin
+val auth = ZitadelAuth(ZitadelAuthConfig.fromEnv(System.getenv()), ZitadelAuthOptions.builder().dialect(ZitadelV4Dialect()).build())
+```
+
+The classes are `com.zitadel.auth.auth.ZitadelAuthOptions` and `com.zitadel.auth.dialect.ZitadelV4Dialect`.

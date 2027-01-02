@@ -32,7 +32,6 @@ $handler = static fn(\Closure $handle): RequestHandlerInterface => new readonly 
     }
 };
 
-// The login page loads the web component, which talks to Zitadel through the proxy of the library.
 $login = $handler(static fn(): ResponseInterface => $factory->createResponse(200)
     ->withHeader('Content-Type', 'text/html; charset=utf-8')
     ->withBody($factory->createStream(sprintf(
