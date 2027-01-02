@@ -1,0 +1,16 @@
+{
+  "interactiveLogin": true,
+  "rotateRefreshToken": true,
+  "authorizationResponseIssuer": true,
+  "tokenCallbacks": [
+    {
+      "issuerId": "zitadel",
+      "tokenExpiry": 3600,
+      "requestMappings": [
+        { "requestParam": "client_id", "match": "no-scope", "typeHeader": "at+jwt", "claims": { "amr": ["pwd"] } },
+        { "requestParam": "grant_type", "match": "client_credentials", "typeHeader": "at+jwt", "claims": { "sub": "ada", "amr": ["pwd"], "scope": "todos:read", "aud": ["web-example", "http://localhost:3000/api"] } },
+        { "requestParam": "grant_type", "match": "*", "typeHeader": "at+jwt", "claims": { "amr": ["pwd"], "scope": "todos:read", "aud": ["web-example", "http://localhost:3000/api"] } }
+      ]
+    }
+  ]
+}
