@@ -12,9 +12,37 @@
           "match": "no-scope",
           "typeHeader": "at+jwt",
           "claims": {
+            "sub": "ada",
             "amr": [
               "pwd"
-            ]
+            ],
+            "aud": [
+              "web-example"
+            ],
+            "client_id": "web-example",
+            "urn:zitadel:iam:user:resourceowner:id": "org-1",
+            "urn:zitadel:iam:org:project:roles": {
+              "admin": {
+                "org-1": "org-1"
+              }
+            }
+          }
+        },
+        {
+          "requestParam": "client_id",
+          "match": "no-role",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "sub": "ada",
+            "amr": [
+              "pwd"
+            ],
+            "aud": [
+              "web-example"
+            ],
+            "client_id": "web-example",
+            "scope": "todos:read",
+            "urn:zitadel:iam:user:resourceowner:id": "org-1"
           }
         },
         {
@@ -22,18 +50,21 @@
           "match": "*",
           "typeHeader": "at+jwt",
           "claims": {
+            "sub": "ada",
             "amr": [
               "pwd"
             ],
+            "aud": [
+              "web-example"
+            ],
+            "client_id": "web-example",
             "scope": "todos:read",
             "urn:zitadel:iam:user:resourceowner:id": "org-1",
             "urn:zitadel:iam:org:project:roles": {
               "admin": {
                 "org-1": "org-1"
               }
-            },
-            "aud": "web-example",
-            "client_id": "web-example"
+            }
           }
         }
       ]

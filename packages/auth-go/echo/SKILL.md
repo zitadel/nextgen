@@ -66,7 +66,7 @@ The address given to `RequireScope` is the audience of the token, so the token m
 echoauth.RequireWithConfig(admin, echoauth.Config{ErrorHandler: refused})
 ```
 
-A guard with a body limit answers a larger body with 413. No built-in guard sets a limit, so a wrapper that embeds the guard and adds `BodyLimit() int64` supplies one, as `../examples/web/main.go` does.
+A guard with a body limit answers a larger body with 413. No built-in guard sets a limit, so a wrapper that embeds the guard and adds `BodyLimit() int64` supplies one.
 
 ## Sessions
 
@@ -82,4 +82,4 @@ The example stores sessions with `session.NewStored` over `session.NewMemoryStor
 
 ## Example and docs
 
-`examples/web` is a runnable application with sign-in, a signed-in page, logout, an admin page, a bearer API, an upload route with a body limit and its own refusal answers. In that folder, run `make serve`, which starts the mock login server in `compose.yaml` and the app. The README has the rest, in the order install, setup, protect a route, roles and scopes, read the user, handle refusals, sessions, testing and gotchas: [README.md](README.md).
+`examples/web` is a runnable application with sign-in, a signed-in page, logout, two bearer APIs (a scope rule and a role rule), the API metadata, an MCP server and its own refusal answers. In that folder, run `make serve`, which starts the mock login server in `compose.yaml` and the app. The README has the rest, in the order install, setup, protect a route, roles and scopes, read the user, handle refusals, sessions, testing and gotchas: [README.md](README.md).

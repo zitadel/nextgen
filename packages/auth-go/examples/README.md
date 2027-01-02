@@ -51,7 +51,7 @@ GOWORK=off go run ./web    # or ./api
 
 ## Log in
 
-Open <http://localhost:3000> in a browser. The mock server logs you in as `ada` without a form, and the page says `Hello ada`. The page <http://localhost:3000/token> shows your access token. Put it into a variable:
+Open <http://localhost:3000> in a browser. The mock server shows a form: type `ada` and press Sign-in, and the page says `Hello ada`. The web program has no page that shows a token. Get a token with the client credentials grant of the mock, as [the web example](../examples/web/README.md) does, and put it into a variable:
 
 ```sh
 TOKEN=paste-the-token-here

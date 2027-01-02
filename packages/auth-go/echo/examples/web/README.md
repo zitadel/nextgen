@@ -1,47 +1,71 @@
-# web
+# echo
 
-An Echo application with a sign-in, a signed-in page, a logout, an admin page that needs the role `admin`, an API that takes bearer tokens with the scope `todos:read`, an upload route with a body limit of 1 KiB, and an answer of its own for each refusal.
+An Echo application that logs users in with Zitadel through `echoauth` and guards its routes with the library. It shows sign-in, sign-out, a signed-in page, an API that takes a bearer token with a scope rule, an API with a role rule, the RFC 9728 metadata of the API, an MCP server mounted with the library's `policy.Serve`, and an answer of the application for each refusal. The four framework examples (`examples/web`, `gin/examples/web`, `echo/examples/web`, `fiber/examples/web`) have the same routes, the same test users and the same answers.
 
-The Echo connector does not support MCP. The MCP example is in [../../../examples/mcp](../../../examples/mcp).
+## Routes
 
-You need Go 1.27, Docker and `make`. The ports 3000 and 8080 must be free.
+| Path | Guard | Answer for a refused request |
+| --- | --- | --- |
+| `/` | signed in | Without a session the browser is sent to the mock login (302). |
+| `/auth/login`, `/auth/callback`, `POST /auth/logout`, `/auth/backchannel-logout` | served by `a.Routes()` | Not guarded by the application. |
+| `GET /api/todos` | bearer token with the scope `todos:read` | JSON `{"status": 401 or 403, "message": "..."}`. A missing or bad token gets 401 with `WWW-Authenticate` and `resource_metadata`. A token without the scope gets 403 with `error="insufficient_scope"`. |
+| `GET /api/admin` | bearer token with the role `admin` | The same JSON. A token without the role gets 403. |
+| `GET /.well-known/oauth-protected-resource/api` | public | The RFC 9728 metadata of the API, with `scopes_supported`. |
+| `/mcp` | bearer token | Without a token, a `tools/call` gets 401. The tool `list_todos` needs the scope `todos:read`; without it the endpoint answers 403 `insufficient_scope` as plain text, because the MCP endpoint writes its own refusals. |
+
+The API audience is the client ID, `web-example`, in all four examples. The error handler is `refused` in `main.go`.
 
 ## Run it with the mock
+
+Docker must run, and `make serve` in this folder starts the mock login server in `compose.yaml` and then the application. Press Ctrl+C to stop both. The values in the `Makefile` and `mock.json` are test values for the mock only.
 
 ```sh
 make serve
 ```
 
-It starts the mock login server in `compose.yaml` and the app. Open http://localhost:3000. Type a name such as `ada` on the mock's login page and leave the second field empty. The page says `Hello ada`. Select "Log out" to end the session. Press Ctrl+C to stop the app and the mock.
-
-The mock is in `mock.json`, which this folder owns. Its tokens carry the audience `http://localhost:3000/api`, so the API route accepts them. The mock gives its users no role, so `/admin` answers 403 for every signed-in user.
-
-## Call the API
-
-While `make serve` runs, get a token from the mock in another terminal and call the API:
+The application listens on `APP_ORIGIN`, which defaults to `http://localhost:3000`, and the mock on `MOCK_PORT`, which defaults to 8080. When those ports are taken, set both:
 
 ```sh
-TOKEN=$(curl -s -X POST http://localhost:8080/zitadel/token \
-  -d "grant_type=client_credentials&client_id=web-example&client_secret=demo-secret" \
-  | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
-curl -i http://localhost:3000/api/todos
-curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/todos
-curl -i -X POST -H "Authorization: Bearer $TOKEN" --data-binary @<(head -c 2048 /dev/zero) http://localhost:3000/api/upload
+make serve APP_ORIGIN=http://localhost:13000 MOCK_PORT=18080
 ```
 
-The first call gets 401 with a challenge, the second gets 200 with the todos, and the third gets 413 with the app's own JSON, because the body is larger than 1 KiB.
+Open the application at the origin and sign in. The mock shows a form, and any name such as `ada` signs the user in.
 
-## Use your own Zitadel
+## What was run
 
-Copy `.env.example` to `.env` and set the values. Its redirect URI is `http://localhost:3000/auth/callback`, and its post-logout URI is `http://localhost:3000/auth/logout/callback`. Then start the app without the mock:
+On 2 January 2027 this was run with `make serve APP_ORIGIN=http://localhost:13000 MOCK_PORT=18080`, because another project's mock already held ports 3000 and 8080. The mock is the same image as in `compose.yaml`, with `mock.json` of this folder.
+
+Sign-in and sign-out were run with curl and a cookie jar. `GET /auth/login` redirected to the mock, the form was posted with `username=ada`, the callback answered 303 to `/`, `GET /` answered 200 with `Hello ada.`, `POST /auth/logout` answered 303 to the end-session endpoint of the mock, and the next `GET /` answered 302.
+
+The refusal cases were run against the mock tokens, which the mock gives for these client IDs. `web-example` gives a token with the scope and the role. `no-scope` gives a token with the role and no scope. `no-role` gives a token with the scope and no role.
 
 ```sh
-set -a; . ./.env; set +a
-GOWORK=off go run .
+APP=http://localhost:13000; MOCK=http://localhost:18080/zitadel
+token() { curl -s -X POST "$MOCK/token" -d "grant_type=client_credentials&client_id=$1&client_secret=demo-secret" | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])'; }
+GOOD=$(token web-example); NOSCOPE=$(token no-scope); NOROLE=$(token no-role)
+curl -s -o /dev/null -w '%{http_code}\n' "$APP/"
+curl -s -o /dev/null -w '%{http_code}\n' "$APP/api/todos"
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer not.a.token" "$APP/api/todos"
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $NOROLE" "$APP/api/admin"
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $NOSCOPE" "$APP/api/todos"
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $GOOD" "$APP/api/admin"
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $GOOD" "$APP/api/todos"
+curl -s -o /dev/null -w '%{http_code}\n' "$APP/.well-known/oauth-protected-resource/api"
 ```
 
-The app expects an access token whose audience is `http://localhost:3000/api`. A real Zitadel puts the ID of your project or the client ID into `aud`, so change `apiAddress` in `main.go` to the audience your tokens carry. Give the role `admin` to a user in the project to open `/admin`.
+The MCP cases were run with the streamable HTTP protocol of version 2025-06-18. A `tools/call` without a token answered 401. An `initialize` without a token answered 200, because the endpoint allows an anonymous handshake by default. With the token of `web-example`, the session was initialised with `initialize` and `notifications/initialized`, and then `tools/call` for `whoami` and for `list_todos` each answered 200. With the token of `no-scope`, `tools/call` for `list_todos` answered 403 with `insufficient_scope`. A bad token answered 401 on `tools/call`.
 
-## What to read
+| Case | Expected | Observed |
+| --- | --- | --- |
+| Signed out, `GET /` | redirect to login | 302 |
+| Signed out, `GET /api/todos` | 401 | 401 |
+| Bad token, `GET /api/todos` | 401 | 401 |
+| Wrong role, `GET /api/admin` | 403 | 403 |
+| Missing scope, `GET /api/todos` | 403 `insufficient_scope` | 403 `insufficient_scope` |
+| Right role and scope, `GET /api/admin` | 200 | 200 |
+| Right role and scope, `GET /api/todos` | 200 | 200 |
+| MCP without a token, `tools/call` | 401 | 401 |
 
-`main.go` holds the whole application. `run` builds the auth object, registers the library, and lists the routes with their guards. `refused` is the app's own answer to each refusal. The README of the module, [../../README.md](../../README.md), explains each part.
+## Files
+
+`main.go` holds the whole application. `run` builds the auth object, creates the resources of the API and the MCP endpoint, and registers the routes with echoauth.Register, echoauth.Require, echoauth.RequireWithConfig and echoauth.ResourceDocument. `refused` answers the refusals of the API, and `mock.json` holds the token rules of the mock.

@@ -1,23 +1,25 @@
-// Command web is a Fiber application. It logs users in with Zitadel, shows a
-// signed-in page and logs them out. Its API takes bearer tokens with a scope,
-// and its admin page needs a role. A body limit applies to one route. The app
-// answers every refusal itself, and the handler of a route never runs for a
-// refused request. The MCP example is in packages/auth-go/examples/mcp, because
-// this connector does not support MCP.
+// Command web is a Fiber application. It logs users in with Zitadel, serves a
+// signed-in page, two bearer APIs (one with a scope rule and one with a role
+// rule), the metadata of the API, and an MCP server, and it answers each
+// refusal in the style of the application.
 package main
 
 import (
 	"bytes"
+	"cmp"
+	"context"
 	"errors"
 	"html/template"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/adaptor"
 	"github.com/gofiber/fiber/v3/middleware/recover"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/config"
@@ -25,60 +27,43 @@ import (
 	fiberauth "go.zitadel.com/auth/fiber"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/session"
 )
 
-const (
-	apiAddress = identifier.ZitadelResourceURL("http://localhost:3000")
-	apiScope   = identifier.ZitadelScope("todos:read")
-	adminRole  = identifier.ZitadelRole("admin")
-	noteLimit  = 1024
-)
+type nothing struct{}
 
-var (
-	page = template.Must(template.New("page").Parse(`<!doctype html>
-<title>Fiber example</title>
-<p>Hello {{.}}</p>
-<p><a href="/admin">Admin</a></p>
-<form method="post" action="/auth/logout"><button>Log out</button></form>
+var page = template.Must(template.New("page").Parse(`<!doctype html>
+<meta charset="utf-8">
+<title>Signed in</title>
+<h1>Signed in</h1>
+<p>Hello {{.}}.</p>
+<form method="post" action="/auth/logout"><button type="submit">Sign out</button></form>
 `))
-	adminPage = template.Must(template.New("admin").Parse(`<!doctype html>
-<title>Admin</title>
-<p>Hello admin {{.}}</p>
-`))
-	refusedPage = template.Must(template.New("refused").Parse(`<!doctype html>
-<title>Refused</title>
-<p>This page refused the request with status {{.}}. Sign in with an account that has access.</p>
-`))
-)
-
-type limited struct {
-	guard.ZitadelGuard
-	limit int64
-}
-
-func (l limited) BodyLimit() int64 { return l.limit }
 
 func refused(c fiber.Ctx, err error) error {
 	refusal, ok := errors.AsType[*guard.Refusal](err)
 	if !ok {
 		return err
 	}
-	if strings.HasPrefix(c.Path(), "/api/") {
-		return c.JSON(fiber.Map{"error": http.StatusText(refusal.Status)})
-	}
-	var body bytes.Buffer
-	if err := refusedPage.Execute(&body, refusal.Status); err != nil {
-		return err
-	}
-	c.Type("html", "utf-8")
-	return c.Send(body.Bytes())
+	return c.Status(refusal.Status).JSON(fiber.Map{"status": refusal.Status, "message": refusalMessage(refusal)})
 }
 
-func render(c fiber.Ctx, t *template.Template, data any) error {
+func refusalMessage(refusal *guard.Refusal) string {
+	switch refusal.Status {
+	case http.StatusUnauthorized:
+		return "Send a valid bearer token to use this route."
+	case http.StatusForbidden:
+		return "Your token does not have the scope or role that this route needs."
+	default:
+		return "The server could not check your access. Try again later."
+	}
+}
+
+func home(c fiber.Ctx, s string) error {
 	var body bytes.Buffer
-	if err := t.Execute(&body, data); err != nil {
+	if err := page.Execute(&body, s); err != nil {
 		return err
 	}
 	c.Type("html", "utf-8")
@@ -102,11 +87,24 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	api, err := a.Resource(apiAddress, resource.WithScopes(apiScope), resource.WithAudiences(identifier.ZitadelAudience(cfg.ClientID)))
+	origin := cmp.Or(os.Getenv("APP_ORIGIN"), "http://localhost:3000")
+	base, err := url.Parse(origin)
 	if err != nil {
 		return err
 	}
-	admin, err := a.Guards().Role(adminRole)
+	audience := identifier.ZitadelAudience(cfg.ClientID)
+	apiURL := identifier.ZitadelResourceURL(origin + "/api")
+	todos, err := a.Resource(apiURL, resource.WithAudiences(audience), resource.WithScopes("todos:read"))
+	if err != nil {
+		return err
+	}
+	admin, err := a.Resource(apiURL, resource.WithAudiences(audience), resource.WithRoles("admin"))
+	if err != nil {
+		return err
+	}
+	server := newMCPServer()
+	endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
+		policy.WithResourceURL(identifier.ZitadelResourceURL(origin+"/mcp")), policy.WithAudiences(audience))
 	if err != nil {
 		return err
 	}
@@ -117,19 +115,45 @@ func run() error {
 	fiberauth.Register(app, a)
 	app.Get("/", fiberauth.Require(a.Guards().Login()), func(c fiber.Ctx) error {
 		s, _ := fiberauth.CurrentSession(c)
-		return render(c, page, s.UserID)
+		return home(c, string(s.UserID))
 	})
-	app.Get("/admin", fiberauth.RequireWithConfig(admin, answer), func(c fiber.Ctx) error {
-		return render(c, adminPage, fiberauth.CurrentPrincipal(c).ID())
+	app.Get("/api/todos", fiberauth.RequireWithConfig(todos.Guard(), answer), func(c fiber.Ctx) error {
+		return c.JSON(fiber.Map{
+			"caller": fiberauth.CurrentPrincipal(c).ID(),
+			"todos":  []string{"Write the report", "Review the pull request"},
+		})
 	})
-	app.Get("/api/orders", fiberauth.RequireWithConfig(api.Guard(), answer), func(c fiber.Ctx) error {
-		return c.JSON(fiber.Map{"caller": string(fiberauth.CurrentPrincipal(c).ID()), "orders": []string{"order-1"}})
+	app.Get("/api/admin", fiberauth.RequireWithConfig(admin.Guard(), answer), func(c fiber.Ctx) error {
+		return c.JSON(fiber.Map{"caller": fiberauth.CurrentPrincipal(c).ID(), "role": "admin"})
 	})
-	app.Post("/api/notes", fiberauth.RequireWithConfig(limited{ZitadelGuard: api.Guard(), limit: noteLimit}, answer), func(c fiber.Ctx) error {
-		return c.JSON(fiber.Map{"bytes": len(c.Body())})
-	})
-	log.Print("Open http://localhost:3000")
-	return app.Listen("localhost:3000")
+	app.Get("/.well-known/oauth-protected-resource/api", fiberauth.ResourceDocument(a, apiURL, "todos:read"))
+	app.All("/mcp", adaptor.HTTPHandler(endpoint))
+	app.All("/.well-known/oauth-protected-resource/mcp", adaptor.HTTPHandler(endpoint))
+	app.All("/.well-known/oauth-authorization-server", adaptor.HTTPHandler(endpoint))
+	log.Printf("Open %s", origin)
+	return app.Listen(base.Host)
+}
+
+func newMCPServer() *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{Name: "todo-demo", Version: "1"}, nil)
+	mcp.AddTool(server, &mcp.Tool{Name: "whoami", Description: "Says who you are."}, whoami)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "list_todos", Description: "Lists the to-dos.", Meta: policy.Scopes("todos:read"),
+	}, listTodosTool)
+	return server
+}
+
+func whoami(_ context.Context, req *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, any, error) {
+	caller, _ := policy.CallerFrom(req)
+	return text(string(caller.ID())), nil, nil
+}
+
+func listTodosTool(context.Context, *mcp.CallToolRequest, nothing) (*mcp.CallToolResult, any, error) {
+	return text("Write the report\nReview the pull request"), nil, nil
+}
+
+func text(s string) *mcp.CallToolResult {
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }
 
 func main() { log.Fatal(run()) }

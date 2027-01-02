@@ -88,4 +88,4 @@ The status, `WWW-Authenticate` and `Set-Cookie` of the refusal are on the respon
 
 ## Example and MCP
 
-`examples/web` is a complete application with sign-in, a protected page, an admin page, an API with a scope, an upload with a body limit and logout. Run `make serve` in that folder. This module does not serve MCP. For MCP, see `packages/auth-go/examples/mcp`.
+`examples/web` is a complete application with sign-in, a signed-in page, logout, two bearer APIs (a scope rule and a role rule), the API metadata and an MCP server. Run `make serve` in that folder. This module does not serve MCP itself; the example mounts the library's `policy.Serve` on its router.

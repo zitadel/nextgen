@@ -102,7 +102,7 @@ e.GET("/admin", adminPage, echoauth.RequireWithConfig(admin, echoauth.Config{Err
 
 Here `admin` is `a.Guards().Role("admin")`. With no `ErrorHandler`, `echoauth.DefaultErrorHandler` runs. It returns an `echo.HTTPError` for a refusal without a body, so the app's HTTP error handler sends the status, and it writes the body of a problem response with its content type. Any error that is not a refusal is returned unchanged.
 
-A guard can also limit the size of the body. The adapter answers a larger body with 413 before the handler runs, and it gives the handler the same bytes otherwise. No built-in guard sets a limit yet, so the app wraps one. The example in [examples/web](examples/web) does this with a type that embeds the guard and adds `BodyLimit() int64`.
+A guard can also limit the size of the body. The adapter answers a larger body with 413 before the handler runs, and it gives the handler the same bytes otherwise. No built-in guard sets a limit yet, so the app wraps one in a type that embeds the guard and adds `BodyLimit() int64`.
 
 ## Sessions
 
@@ -140,4 +140,4 @@ The example's mock login server gives its users no roles, so `/admin` answers 40
 
 ## Example
 
-[examples/web](examples/web/README.md) is a runnable application. It has a sign-in, a signed-in page, logout, an admin page that needs a role, an API that takes bearer tokens with a scope rule, an upload route with a body limit, and its own answer for each refusal. In that folder, run `make serve`, or put the values in `.env` and run `GOWORK=off go run .`.
+[examples/web](examples/web/README.md) is a runnable application. It has a sign-in, a signed-in page, logout, an API with a scope rule, an API with a role rule, the RFC 9728 metadata of the API, an MCP server mounted with the library's `policy.Serve`, and its own answer for each refusal. In that folder, run `make serve`, or put the values in `.env` and run `GOWORK=off go run .`.

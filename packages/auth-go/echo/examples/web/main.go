@@ -1,22 +1,24 @@
-// Command web is an Echo application. It logs users in with Zitadel, shows a
-// signed-in page, an admin page, an API that takes bearer tokens, an upload
-// route with a body limit, and logs users out. The app answers each refusal
-// itself and keeps the challenge and the cookies of the refusal.
+// Command web is an Echo application. It logs users in with Zitadel, serves a
+// signed-in page, two bearer APIs (one with a scope rule and one with a role
+// rule), the metadata of the API, and an MCP server, and it answers each
+// refusal in the style of the application.
 package main
 
 import (
 	"bytes"
+	"cmp"
+	"context"
 	"errors"
 	"html/template"
-	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/config"
@@ -24,35 +26,39 @@ import (
 	echoauth "go.zitadel.com/auth/echo"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/policy"
 	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/session"
 )
 
-const (
-	apiAddress                          = "http://localhost:3000/api"
-	todosRead   identifier.ZitadelScope = "todos:read"
-	uploadLimit int64                   = 1 << 10
-)
+type nothing struct{}
 
 var page = template.Must(template.New("page").Parse(`<!doctype html>
-<title>Echo example</title>
-<p>Hello {{.}}</p>
-<p><a href="/admin">Admin page</a>, for the role admin</p>
-<form method="post" action="/auth/logout"><button>Log out</button></form>
+<meta charset="utf-8">
+<title>Signed in</title>
+<h1>Signed in</h1>
+<p>Hello {{.}}.</p>
+<form method="post" action="/auth/logout"><button type="submit">Sign out</button></form>
 `))
 
-var refusedPage = template.Must(template.New("refused").Parse(`<!doctype html>
-<title>Not allowed</title>
-<p>{{.Status}} {{.Text}}</p>
-<p>The app refused this request. <a href="/">Back to your page</a></p>
-`))
-
-type bodyLimited struct {
-	guard.ZitadelGuard
-	limit int64
+func refused(c *echo.Context, err error) error {
+	refusal, ok := errors.AsType[*guard.Refusal](err)
+	if !ok {
+		return err
+	}
+	return c.JSON(refusal.Status, map[string]any{"status": refusal.Status, "message": refusalMessage(refusal)})
 }
 
-func (g bodyLimited) BodyLimit() int64 { return g.limit }
+func refusalMessage(refusal *guard.Refusal) string {
+	switch refusal.Status {
+	case http.StatusUnauthorized:
+		return "Send a valid bearer token to use this route."
+	case http.StatusForbidden:
+		return "Your token does not have the scope or role that this route needs."
+	default:
+		return "The server could not check your access. Try again later."
+	}
+}
 
 func home(c *echo.Context) error {
 	s, _ := echoauth.CurrentSession(c)
@@ -63,39 +69,15 @@ func home(c *echo.Context) error {
 	return c.HTMLBlob(http.StatusOK, body.Bytes())
 }
 
-func adminPage(c *echo.Context) error {
-	return c.String(http.StatusOK, "Admin of "+string(echoauth.CurrentPrincipal(c).ID()))
-}
-
-func todos(c *echo.Context) error {
+func listTodos(c *echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{
-		"user":  string(echoauth.CurrentPrincipal(c).ID()),
-		"todos": []string{"read the docs", "ship the example"},
+		"caller": echoauth.CurrentPrincipal(c).ID(),
+		"todos":  []string{"Write the report", "Review the pull request"},
 	})
 }
 
-func upload(c *echo.Context) error {
-	body, err := io.ReadAll(c.Request().Body)
-	if err != nil {
-		return err
-	}
-	return c.JSON(http.StatusOK, map[string]int{"bytes": len(body)})
-}
-
-func refused(c *echo.Context, err error) error {
-	refusal, ok := errors.AsType[*guard.Refusal](err)
-	if !ok {
-		return err
-	}
-	text := http.StatusText(refusal.Status)
-	if strings.HasPrefix(c.Request().URL.Path, "/api/") {
-		return c.JSON(refusal.Status, map[string]any{"error": "refused", "status": refusal.Status, "message": text})
-	}
-	var body bytes.Buffer
-	if err := refusedPage.Execute(&body, map[string]any{"Status": refusal.Status, "Text": text}); err != nil {
-		return err
-	}
-	return c.HTMLBlob(refusal.Status, body.Bytes())
+func adminOnly(c *echo.Context) error {
+	return c.JSON(http.StatusOK, map[string]any{"caller": echoauth.CurrentPrincipal(c).ID(), "role": "admin"})
 }
 
 func run() error {
@@ -115,27 +97,66 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	admin, err := a.Guards().Role("admin")
+	origin := cmp.Or(os.Getenv("APP_ORIGIN"), "http://localhost:3000")
+	base, err := url.Parse(origin)
 	if err != nil {
 		return err
 	}
-	api, err := a.Resource(apiAddress, resource.WithScopes(todosRead))
+	audience := identifier.ZitadelAudience(cfg.ClientID)
+	apiURL := identifier.ZitadelResourceURL(origin + "/api")
+	todos, err := a.Resource(apiURL, resource.WithAudiences(audience), resource.WithScopes("todos:read"))
 	if err != nil {
 		return err
 	}
+	admin, err := a.Resource(apiURL, resource.WithAudiences(audience), resource.WithRoles("admin"))
+	if err != nil {
+		return err
+	}
+	server := newMCPServer()
+	endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
+		policy.WithResourceURL(identifier.ZitadelResourceURL(origin+"/mcp")), policy.WithAudiences(audience))
+	if err != nil {
+		return err
+	}
+	answer := echoauth.Config{ErrorHandler: refused}
 
 	e := echo.New()
 	e.Use(middleware.Recover())
 	e.IPExtractor = echo.ExtractIPDirect()
 	echoauth.Register(e, a)
 	e.GET("/", home, echoauth.Require(a.Guards().Login()))
-	e.GET("/admin", adminPage, echoauth.RequireWithConfig(admin, echoauth.Config{ErrorHandler: refused}))
-	e.GET("/api/todos", todos, echoauth.RequireScope(a, apiAddress, todosRead))
-	e.POST("/api/upload", upload, echoauth.RequireWithConfig(bodyLimited{ZitadelGuard: api.Guard(), limit: uploadLimit}, echoauth.Config{ErrorHandler: refused}))
+	e.GET("/api/todos", listTodos, echoauth.RequireWithConfig(todos.Guard(), answer))
+	e.GET("/api/admin", adminOnly, echoauth.RequireWithConfig(admin.Guard(), answer))
+	e.GET("/.well-known/oauth-protected-resource/api", echoauth.ResourceDocument(a, apiURL, "todos:read"))
+	e.Any("/mcp", echo.WrapHandler(endpoint))
+	e.Any("/.well-known/oauth-protected-resource/mcp", echo.WrapHandler(endpoint))
+	e.Any("/.well-known/oauth-authorization-server", echo.WrapHandler(endpoint))
 
-	server := &http.Server{Addr: "localhost:3000", Handler: e, ReadHeaderTimeout: 10 * time.Second}
-	log.Print("Open http://localhost:3000")
-	return server.ListenAndServe()
+	web := &http.Server{Addr: base.Host, Handler: e, ReadHeaderTimeout: 10 * time.Second}
+	log.Printf("Open %s", origin)
+	return web.ListenAndServe()
+}
+
+func newMCPServer() *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{Name: "todo-demo", Version: "1"}, nil)
+	mcp.AddTool(server, &mcp.Tool{Name: "whoami", Description: "Says who you are."}, whoami)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "list_todos", Description: "Lists the to-dos.", Meta: policy.Scopes("todos:read"),
+	}, listTodosTool)
+	return server
+}
+
+func whoami(_ context.Context, req *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, any, error) {
+	caller, _ := policy.CallerFrom(req)
+	return text(string(caller.ID())), nil, nil
+}
+
+func listTodosTool(context.Context, *mcp.CallToolRequest, nothing) (*mcp.CallToolResult, any, error) {
+	return text("Write the report\nReview the pull request"), nil, nil
+}
+
+func text(s string) *mcp.CallToolResult {
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }
 
 func main() { log.Fatal(run()) }
