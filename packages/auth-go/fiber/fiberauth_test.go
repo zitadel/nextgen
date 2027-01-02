@@ -618,3 +618,88 @@ func TestStreamedBodyWithinTheLimitReachesTheHandlerWhole(t *testing.T) {
 		t.Fatal("the handler read", res.StatusCode, string(b))
 	}
 }
+
+var orders = identifier.ZitadelResourceURL("https://orders.example.com")
+
+func roleAndScopeApp(t *testing.T, before ...fiber.Handler) (*fiber.App, *testkit.ZitadelFakeIssuer, *atomic.Int32) {
+	t.Helper()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(issuer.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reached := new(atomic.Int32)
+	router := fiber.New()
+	for _, h := range before {
+		router.Use(h)
+	}
+	fiberauth.Register(router, a)
+	show := func(c fiber.Ctx) error {
+		reached.Add(1)
+		return c.SendString(string(fiberauth.CurrentPrincipal(c).ID()))
+	}
+	router.Get("/orders", fiberauth.RequireScope(a, orders, "orders:read"), show)
+	router.Get("/admin", fiberauth.RequireRole(a, "admin"), show)
+	return router, issuer, reached
+}
+
+func TestScopeRouteRefusesAnonymousCallers(t *testing.T) {
+	t.Parallel()
+	router, _, reached := roleAndScopeApp(t)
+	status, header, _ := send(t, router, http.MethodGet, "/orders", "", nil)
+	if status != http.StatusUnauthorized || header.Get("WWW-Authenticate") == "" || reached.Load() != 0 {
+		t.Fatal(status, header, reached.Load())
+	}
+}
+
+func TestScopeRouteRefusesABadToken(t *testing.T) {
+	t.Parallel()
+	router, _, reached := roleAndScopeApp(t)
+	status, _, _ := send(t, router, http.MethodGet, "/orders", "", map[string]string{"Authorization": "Bearer not-a-token"})
+	if status != http.StatusUnauthorized || reached.Load() != 0 {
+		t.Fatal(status, reached.Load())
+	}
+}
+
+func TestScopeRouteRefusesAMissingScope(t *testing.T) {
+	t.Parallel()
+	router, issuer, reached := roleAndScopeApp(t)
+	token := issuer.Token(testkit.NewFakeUser("ada"), orders)
+	status, header, _ := send(t, router, http.MethodGet, "/orders", "", map[string]string{"Authorization": "Bearer " + token})
+	if status != http.StatusForbidden || !strings.Contains(header.Get("WWW-Authenticate"), "insufficient_scope") || reached.Load() != 0 {
+		t.Fatal(status, header, reached.Load())
+	}
+}
+
+func TestScopeRouteAcceptsTheScope(t *testing.T) {
+	t.Parallel()
+	router, issuer, reached := roleAndScopeApp(t)
+	token := issuer.Token(testkit.NewFakeUser("ada", testkit.WithScope("orders:read")), orders)
+	if status, _, _ := send(t, router, http.MethodGet, "/orders", "", map[string]string{"Authorization": "Bearer " + token}); status != http.StatusOK || reached.Load() != 1 {
+		t.Fatal(status, reached.Load())
+	}
+}
+
+func TestRoleRouteRefusesTheWrongRole(t *testing.T) {
+	t.Parallel()
+	router, _, reached := roleAndScopeApp(t, fiberauthtest.NewFakeUser("ada").Middleware())
+	if status, _, _ := send(t, router, http.MethodGet, "/admin", "", browser); status != http.StatusForbidden || reached.Load() != 0 {
+		t.Fatal(status, reached.Load())
+	}
+}
+
+func TestRoleRouteRefusesNoCredentials(t *testing.T) {
+	t.Parallel()
+	router, _, reached := roleAndScopeApp(t)
+	if status, _, _ := send(t, router, http.MethodGet, "/admin", "", nil); status == http.StatusOK || reached.Load() != 0 {
+		t.Fatal(status, reached.Load())
+	}
+}
+
+func TestRoleRouteAcceptsTheRightRole(t *testing.T) {
+	t.Parallel()
+	router, _, reached := roleAndScopeApp(t, fiberauthtest.NewFakeUser("boss", testkit.WithTeam("acme"), testkit.WithRole("admin")).Middleware())
+	if status, _, _ := send(t, router, http.MethodGet, "/admin", "", nil); status != http.StatusOK || reached.Load() != 1 {
+		t.Fatal(status, reached.Load())
+	}
+}

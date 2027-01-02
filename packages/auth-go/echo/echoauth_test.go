@@ -564,3 +564,83 @@ func TestTheGuardSeesTheTLSOfTheListener(t *testing.T) {
 		}
 	}
 }
+
+var orders = identifier.ZitadelResourceURL("https://orders.example.com")
+
+func roleAndScopeApp(t *testing.T, before ...echo.MiddlewareFunc) (*echo.Echo, *testkit.ZitadelFakeIssuer, *atomic.Int32) {
+	t.Helper()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(issuer.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reached := new(atomic.Int32)
+	e := echo.New()
+	e.Use(before...)
+	echoauth.Register(e, a)
+	e.GET("/orders", showFor(reached), echoauth.RequireScope(a, orders, "orders:read"))
+	e.GET("/admin", showFor(reached), echoauth.RequireRole(a, "admin"))
+	return e, issuer, reached
+}
+
+func TestScopeRouteRefusesAnonymousCallers(t *testing.T) {
+	t.Parallel()
+	e, _, reached := roleAndScopeApp(t)
+	w := serve(e, http.MethodGet, "/orders", "", nil)
+	if w.Code != http.StatusUnauthorized || w.Header().Get("WWW-Authenticate") == "" || reached.Load() != 0 {
+		t.Fatal(w.Code, w.Header(), reached.Load())
+	}
+}
+
+func TestScopeRouteRefusesABadToken(t *testing.T) {
+	t.Parallel()
+	e, _, reached := roleAndScopeApp(t)
+	w := serve(e, http.MethodGet, "/orders", "", map[string]string{"Authorization": "Bearer not-a-token"})
+	if w.Code != http.StatusUnauthorized || reached.Load() != 0 {
+		t.Fatal(w.Code, reached.Load())
+	}
+}
+
+func TestScopeRouteRefusesAMissingScope(t *testing.T) {
+	t.Parallel()
+	e, issuer, reached := roleAndScopeApp(t)
+	token := issuer.Token(testkit.NewFakeUser("ada"), orders)
+	w := serve(e, http.MethodGet, "/orders", "", map[string]string{"Authorization": "Bearer " + token})
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Header().Get("WWW-Authenticate"), "insufficient_scope") || reached.Load() != 0 {
+		t.Fatal(w.Code, w.Header(), reached.Load())
+	}
+}
+
+func TestScopeRouteAcceptsTheScope(t *testing.T) {
+	t.Parallel()
+	e, issuer, reached := roleAndScopeApp(t)
+	token := issuer.Token(testkit.NewFakeUser("ada", testkit.WithScope("orders:read")), orders)
+	w := serve(e, http.MethodGet, "/orders", "", map[string]string{"Authorization": "Bearer " + token})
+	if w.Code != http.StatusOK || reached.Load() != 1 {
+		t.Fatal(w.Code, reached.Load())
+	}
+}
+
+func TestRoleRouteRefusesTheWrongRole(t *testing.T) {
+	t.Parallel()
+	e, _, reached := roleAndScopeApp(t, echoauthtest.NewFakeUser("ada").Middleware())
+	if w := serve(e, http.MethodGet, "/admin", "", browserHeader); w.Code != http.StatusForbidden || reached.Load() != 0 {
+		t.Fatal(w.Code, reached.Load())
+	}
+}
+
+func TestRoleRouteRefusesNoCredentials(t *testing.T) {
+	t.Parallel()
+	e, _, reached := roleAndScopeApp(t)
+	if w := serve(e, http.MethodGet, "/admin", "", nil); w.Code == http.StatusOK || reached.Load() != 0 {
+		t.Fatal(w.Code, reached.Load())
+	}
+}
+
+func TestRoleRouteAcceptsTheRightRole(t *testing.T) {
+	t.Parallel()
+	e, _, reached := roleAndScopeApp(t, echoauthtest.NewFakeUser("boss", testkit.WithTeam("acme"), testkit.WithRole("admin")).Middleware())
+	if w := serve(e, http.MethodGet, "/admin", "", nil); w.Code != http.StatusOK || reached.Load() != 1 {
+		t.Fatal(w.Code, reached.Load())
+	}
+}

@@ -14,6 +14,8 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/session"
 )
 
@@ -40,6 +42,28 @@ type Config struct {
 	// return without a body still sends the refusal's status. A nil
 	// ErrorHandler is DefaultErrorHandler.
 	ErrorHandler fiber.ErrorHandler
+}
+
+// RequireRole lets through the callers that have the role in the active team of
+// the caller, as Guards().Role does. It panics without a session source, which is
+// a mistake of the setup.
+func RequireRole(a *auth.ZitadelAuth, role identifier.ZitadelRole, opts ...guard.ZitadelGuardOption) fiber.Handler {
+	g, err := a.Guards().Role(role, opts...)
+	if err != nil {
+		panic(err)
+	}
+	return Require(g)
+}
+
+// RequireScope lets through the tokens that have every scope for the API at
+// address. A refused token gets insufficient_scope in its challenge. It panics
+// for an address that is not a valid API, which is a mistake of the setup.
+func RequireScope(a *auth.ZitadelAuth, address identifier.ZitadelResourceURL, scopes ...identifier.ZitadelScope) fiber.Handler {
+	api, err := a.Resource(address, resource.WithScopes(scopes...))
+	if err != nil {
+		panic(err)
+	}
+	return Require(api.Guard())
 }
 
 // DefaultErrorHandler sends a refusal with its status and, for a problem
