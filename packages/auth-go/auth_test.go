@@ -362,6 +362,26 @@ func TestDecoratorRunsAfterAllOptions(t *testing.T) {
 	}
 }
 
+func TestTheHostedModeReadsTheNextVersion(t *testing.T) {
+	t.Parallel()
+	_, hosted := hostedApp(t)
+	if _, ok := hosted.Dialect().(dialect.ZitadelV5Dialect); !ok {
+		t.Fatalf("%T", hosted.Dialect())
+	}
+	env := map[string]string{"ZITADEL_URL": "https://issuer.test", "ZITADEL_PROJECT_ID": "abc", "ZITADEL_PROJECT_SECRET": "s"}
+	cfg, err := config.FromEnv(func(name string) (string, bool) { v, ok := env[name]; return v, ok })
+	if err != nil {
+		t.Fatal(err)
+	}
+	chosen, err := auth.New(cfg, auth.WithDialect(dialect.NewV4()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := chosen.Dialect().(dialect.ZitadelV4Dialect); !ok {
+		t.Fatalf("%T", chosen.Dialect())
+	}
+}
+
 // hostedApp starts an application of the hosted mode from the environment, with
 // a server that signs ada in.
 func hostedApp(t *testing.T) (*httptest.Server, *auth.ZitadelAuth) {

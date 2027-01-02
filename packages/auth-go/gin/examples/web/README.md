@@ -36,7 +36,7 @@ Open the application at the origin and sign in. The mock shows a form, and any n
 
 On 2 January 2027 this was run with `make serve APP_ORIGIN=http://localhost:13001 MOCK_PORT=18081`, because another project's mock already held ports 3000 and 8080, and the ports were free on this machine. The mock is the same image as in `compose.yaml`, with `mock.json` of this folder.
 
-Sign-in and sign-out were run with curl and a cookie jar. `GET /auth/login` redirected to the mock, the form was posted with `username=ada`, the callback answered 303 to `/`, `GET /` answered 200 with `Hello ada.`, `POST /auth/logout` answered 303 to the end-session endpoint of the mock, and the next `GET /` answered 302.
+Sign-in and sign-out were run with curl and a cookie jar. `GET /auth/login` redirected to the mock, the form was posted with `username=ada`, the callback answered 303 to `/`, `GET /` answered 200 with `Hello ada.`, `POST /auth/logout` answered 303 to the end-session endpoint of the mock, and the next `GET /` with `Accept: text/html` answered 302.
 
 The `/reports` cases were run after a sign-in with the cookie jar as `ada`. Its page answered 200 with `Reports for ada.`, and the signed-out and bearer cases are the ones in the table.
 
@@ -46,7 +46,7 @@ The refusal cases were run against the mock tokens, which the mock gives for the
 APP=http://localhost:13000; MOCK=http://localhost:18080/zitadel
 token() { curl -s -X POST "$MOCK/token" -d "grant_type=client_credentials&client_id=$1&client_secret=demo-secret" | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])'; }
 GOOD=$(token web-example); NOSCOPE=$(token no-scope); NOROLE=$(token no-role)
-curl -s -o /dev/null -w '%{http_code}\n' "$APP/"
+curl -s -o /dev/null -w '%{http_code}\n' -H "Accept: text/html" "$APP/"
 curl -s -o /dev/null -w '%{http_code}\n' "$APP/api/todos"
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer not.a.token" "$APP/api/todos"
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $NOROLE" "$APP/api/admin"
@@ -63,7 +63,7 @@ The MCP cases were run with the streamable HTTP protocol of version 2025-06-18. 
 
 | Case | Expected | Observed |
 | --- | --- | --- |
-| Signed out, `GET /` | redirect to login | 302 |
+| Signed out browser page, `GET /` | redirect to login | 302 |
 | Signed out, `GET /api/todos` | 401 | 401 |
 | Bad token, `GET /api/todos` | 401 | 401 |
 | Wrong role, `GET /api/admin` | 403 | 403 |
