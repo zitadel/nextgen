@@ -12,6 +12,11 @@ allow = [
   "Unicode-3.0",
   "Zlib",
 ]
+# Only the test features of poem and salvo, which the dev-dependencies turn on, pull these in.
+exceptions = [
+  { allow = ["MPL-2.0"], crate = "sse-codec" },
+  { allow = ["BSD-2-Clause"], crate = "zstd-sys" },
+]
 
 [bans]
 multiple-versions = "allow"
