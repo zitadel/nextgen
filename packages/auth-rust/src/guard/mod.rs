@@ -11,6 +11,8 @@ pub(crate) use guard::Approved;
     feature = "salvo"
 ))]
 pub(crate) use guard::Decided;
+#[cfg(feature = "axum")]
+pub(crate) use guard::GuardRan;
 #[cfg(any(feature = "poem", feature = "salvo"))]
 pub(crate) use guard::SessionUser;
 #[cfg(any(

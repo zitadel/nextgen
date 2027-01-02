@@ -321,6 +321,11 @@ pub(crate) struct Approved(pub(crate) ZitadelPrincipal, pub(crate) Option<usize>
 #[derive(Clone)]
 pub(crate) struct SessionUser(pub(crate) ZitadelUserId);
 
+/// A guard let the request proceed. An extractor that finds no caller then answers `None`, and
+/// not an error, because the guard ran.
+#[derive(Clone, Copy)]
+pub(crate) struct GuardRan;
+
 /// The refusal of a decision for another caller than the request already has.
 pub(crate) fn another_than_earlier(
     extensions: &http::Extensions,
@@ -500,6 +505,7 @@ where
                     if let Some(session) = proceed.session {
                         extensions.insert(session);
                     }
+                    extensions.insert(GuardRan);
                     let request = http::Request::from_parts(seen.parts, body);
                     let mut response = inner.call(request).await.map_err(Into::into)?;
                     crate::proof::dpop::append(response.headers_mut(), proceed.headers);

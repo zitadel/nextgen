@@ -63,13 +63,12 @@ A guard is a `tower` layer, so `route_layer` puts it in front of the routes that
 use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth::session::ZitadelUserSession;
-use axum::Extension;
+use zitadel_auth::axum::ZitadelAxumUserSession;
 
-async fn home(session: Option<Extension<ZitadelUserSession>>) -> String {
+async fn home(session: Option<ZitadelAxumUserSession>) -> String {
     session.map_or_else(
         || "Welcome\n".to_owned(),
-        |Extension(session)| format!("Welcome back {}\n", session.user_id),
+        |session| format!("Welcome back {}\n", session.user_id),
     )
 }
 
