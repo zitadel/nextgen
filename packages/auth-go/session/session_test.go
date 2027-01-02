@@ -326,6 +326,20 @@ func TestKeepsTheSessionWhenTheServerIsDown(t *testing.T) {
 	}
 }
 
+func TestATemporaryRenewalFailureSavesNothing(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	c := cookieSource(t, w)
+	w.answer = func(rw http.ResponseWriter) { rw.WriteHeader(503) }
+	sessions := session.NewSessions(c, renewer(t, w), w.clock, nil)
+	cookies, _ := c.Save(t.Context(), login(w))
+	w.now = w.now.Add(10*time.Minute - time.Second)
+	_, found, set, err := sessions.Fresh(request(cookies))
+	if err != nil || !found || len(set) != 0 {
+		t.Fatal(found, set, err)
+	}
+}
+
 func TestRenewsAStoredSessionOnceForParallelRequestsAndSavesIt(t *testing.T) {
 	t.Parallel()
 	w := newWorld()

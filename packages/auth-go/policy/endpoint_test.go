@@ -2134,6 +2134,67 @@ func TestAClaimedSessionClosesItsAnonymousStream(t *testing.T) {
 	}
 }
 
+func TestAnOpenStreamEndsWhenItsTokenExpires(t *testing.T) {
+	t.Parallel()
+	w := guarded(t, false)
+	now := float64(time.Now().Unix())
+	short := w.issuer.Sign("at+jwt", jose.ZitadelClaims{
+		"iss": w.issuer.URL, "aud": []any{w.api}, "sub": "ada", "client_id": "app", "jti": "1",
+		"auth_time": now, "iat": now, "exp": now + 2,
+	})
+	res, out := w.send(t, short, initialize)
+	id := res.Header.Get("Mcp-Session-Id")
+	if id == "" {
+		t.Fatal(res.StatusCode, out)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, w.api, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Accept", "text/event-stream")
+	r.Header.Set("Mcp-Session-Id", id)
+	r.Header.Set("Authorization", "Bearer "+short)
+	answer, err := testClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = answer.Body.Close() }()
+	if answer.StatusCode != http.StatusOK {
+		t.Fatal(answer.Status)
+	}
+	if _, err := io.Copy(io.Discard, answer.Body); err != nil {
+		t.Fatal("the stream stayed open past the token", err)
+	}
+}
+
+func TestAnOwnerEvictsOnlyItsOwnSessions(t *testing.T) {
+	t.Parallel()
+	w := guarded(t, false)
+	ada, boss := w.token("ada"), w.token("boss")
+	open := func(token string) string {
+		t.Helper()
+		res, out := w.send(t, token, initialize)
+		id := res.Header.Get("Mcp-Session-Id")
+		if id == "" {
+			t.Fatal(res.StatusCode, out)
+		}
+		return id
+	}
+	bossSession := open(boss)
+	first := open(ada)
+	for range 100 {
+		open(ada)
+	}
+	if res, out := w.do(t, http.MethodPost, ada, rpc("tools/list", `{}`), map[string]string{"Mcp-Session-Id": first}); res.StatusCode != http.StatusNotFound {
+		t.Error(res.Status, out)
+	}
+	if res, out := w.do(t, http.MethodPost, boss, rpc("tools/list", `{}`), map[string]string{"Mcp-Session-Id": bossSession}); res.StatusCode != http.StatusOK {
+		t.Error(res.Status, out)
+	}
+}
+
 // dpopEndpoint serves one tool that needs DPoP, one plain tool and one public tool.
 type dpopEndpoint struct {
 	url, api      string

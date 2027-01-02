@@ -794,3 +794,25 @@ func TestRoleRouteAcceptsTheRightRole(t *testing.T) {
 		t.Fatal(status, reached.Load())
 	}
 }
+
+func TestASignedOutVisitorReachesTheHandler(t *testing.T) {
+	t.Parallel()
+	a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedOut, err := a.Guards().SignedOut("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := fiber.New()
+	fiberauth.Register(router, a)
+	reached := 0
+	router.Get("/landing", func(c fiber.Ctx) error {
+		reached++
+		return c.SendString("open")
+	}, fiberauth.Require(signedOut))
+	if status, _, _ := send(t, router, http.MethodGet, "/landing", "", nil); status != http.StatusOK || reached != 1 {
+		t.Fatal(status, reached)
+	}
+}

@@ -17,7 +17,7 @@ pub(super) type BoxedPayloadStream =
 pub(super) type LocalFuture<T> = Pin<Box<dyn Future<Output = T>>>;
 
 /// The request in the form of the `http` crate, without the body. Actix uses an older version.
-pub(super) fn parts(request: &HttpRequest) -> http::request::Parts {
+pub(super) fn parts(request: &HttpRequest) -> Option<http::request::Parts> {
     // `connection_info` trusts the forwarded headers of any caller, so it is not used.
     let config = request.app_config();
     let scheme = if config.secure() { "https" } else { "http" };
@@ -40,12 +40,7 @@ pub(super) fn parts(request: &HttpRequest) -> http::request::Parts {
     for (name, value) in request.headers() {
         builder = builder.header(name.as_str(), value.as_bytes());
     }
-    // An address that cannot be read gives an empty request, which every guard refuses.
-    let mut parts = builder
-        .body(())
-        .unwrap_or_else(|_| http::Request::new(()))
-        .into_parts()
-        .0;
+    let mut parts = builder.body(()).ok()?.into_parts().0;
     let extensions = request.extensions();
     if let Some(principal) = extensions.get::<ZitadelPrincipal>() {
         parts.extensions.insert(principal.clone());
@@ -59,7 +54,7 @@ pub(super) fn parts(request: &HttpRequest) -> http::request::Parts {
     if let Some(peer) = request.peer_addr() {
         parts.extensions.insert(peer);
     }
-    parts
+    Some(parts)
 }
 
 /// The caller that an earlier guard of the request approved.

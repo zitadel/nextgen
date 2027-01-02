@@ -11,8 +11,7 @@ use salvo::{Depot, FlowCtrl, Handler, Request, Response, async_trait};
 
 use super::ZitadelSalvoPrincipal;
 use crate::adapter;
-use crate::failure::ZitadelAuthError;
-use crate::guard::{Decided, ZitadelGuard, ZitadelRefuse, buffered, decide_with};
+use crate::guard::{Decided, ZitadelGuard, buffered, decide_with};
 
 /// A hoop that protects the routes under it with a guard. A refusal keeps its status and headers,
 /// has no body, and stops the chain, so the handler never runs and the catchers of the application
@@ -79,20 +78,12 @@ impl Handler for ZitadelSalvoRequire {
             Decided::Refuse(answer) => {
                 refuse_answer(res, ctrl, buffered(answer).await, &HeaderMap::new());
             }
-            Decided::Proceed {
-                principal: Some(principal),
-                headers,
-            } => {
-                depot.insert_typed(ZitadelSalvoPrincipal::from(principal));
+            Decided::Proceed { principal, headers } => {
+                if let Some(principal) = principal {
+                    depot.insert_typed(ZitadelSalvoPrincipal::from(principal));
+                }
                 ctrl.call_next(req, depot, res).await;
                 adapter::merge(res.headers_mut(), &headers);
-            }
-            Decided::Proceed {
-                principal: None,
-                headers,
-            } => {
-                let refusal = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
-                refuse_answer(res, ctrl, buffered(refusal.into_response()).await, &headers);
             }
         }
     }

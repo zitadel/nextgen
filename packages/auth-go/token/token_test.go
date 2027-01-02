@@ -504,6 +504,29 @@ func TestServiceSourcesAreKeptForEachScopeAndResource(t *testing.T) {
 	}
 }
 
+func TestServiceSourcesDropTheOldestPastTheBound(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	source := func(scope string) token.ZitadelTokenSource {
+		s, err := a.tokens.Service(nil, token.WithScopes(identifier.ZitadelScope(scope)), token.WithResource("https://api.example.com"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	oldest := source("s0")
+	for i := 1; i < 1000; i++ {
+		source(fmt.Sprintf("s%d", i))
+	}
+	if source("s0") != oldest {
+		t.Fatal("a source within the bound was dropped")
+	}
+	source("s1000")
+	if source("s0") == oldest {
+		t.Fatal("the oldest source was kept past the bound")
+	}
+}
+
 func TestServiceTokensOfAnotherIssuerAreNotShared(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)

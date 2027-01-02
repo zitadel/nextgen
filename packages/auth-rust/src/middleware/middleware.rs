@@ -92,12 +92,15 @@ where
             let (mut parts, body) = request.into_parts();
             let proxied = parts.uri.path().starts_with(PROXY_PATH);
             let skipped = proxied || sessions.is_route(parts.uri.path());
-            let opened = if skipped {
+            let safe = matches!(parts.method, Method::GET | Method::HEAD | Method::OPTIONS);
+            let origin = sessions.hosted().map(|hosted| hosted.origin(&parts));
+            let crossed = !skipped && !safe && cross_site(&parts, origin.as_ref());
+            let opened = if skipped || crossed {
                 Ok((None, Vec::new()))
             } else {
                 sessions.fresh(&parts).await
             };
-            if !skipped {
+            if !skipped && !crossed {
                 sessions.checked(&mut parts.extensions, opened.as_ref().err().cloned());
             }
             let own = owner_of(dialect.as_ref());

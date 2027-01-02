@@ -306,6 +306,9 @@ impl ZitadelTokenVerifier for DefaultVerifier {
                 if token.reveal().split('.').count() != 3
                     && want.issuer == *self.local.discovery.issuer() =>
             {
+                if want.token_type.is_some() {
+                    return Err(ZitadelAuthError::token_invalid("opaque token"));
+                }
                 remote.verify(token, want).await
             }
             _ => self.local.verify(token, want).await,

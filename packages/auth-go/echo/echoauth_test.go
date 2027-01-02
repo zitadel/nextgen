@@ -673,3 +673,25 @@ func TestRoleRouteAcceptsTheRightRole(t *testing.T) {
 		t.Fatal(w.Code, reached.Load())
 	}
 }
+
+func TestASignedOutVisitorReachesTheHandler(t *testing.T) {
+	t.Parallel()
+	a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedOut, err := a.Guards().SignedOut("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := echo.New()
+	echoauth.Register(e, a)
+	reached := 0
+	e.GET("/landing", func(c *echo.Context) error {
+		reached++
+		return c.String(http.StatusOK, "open")
+	}, echoauth.Require(signedOut))
+	if w := serve(e, http.MethodGet, "/landing", "", nil); w.Code != http.StatusOK || reached != 1 {
+		t.Fatal(w.Code, reached)
+	}
+}

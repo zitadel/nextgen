@@ -66,11 +66,16 @@ where
         let auth = self.auth.clone();
         let service = Rc::clone(&self.service);
         Box::pin(async move {
+            let Some(read) = parts(request.request()) else {
+                return Ok(request
+                    .into_response(actix_web::HttpResponse::BadRequest().finish())
+                    .map_into_right_body());
+            };
             let found = match auth.sessions() {
                 // The routes of the library need no session.
                 Ok(sessions) if sessions.is_route(request.path()) => Ok((None, Vec::new())),
                 Ok(sessions) => {
-                    let found = sessions.fresh(&parts(request.request())).await;
+                    let found = sessions.fresh(&read).await;
                     let outcome = Checked(found.as_ref().err().cloned(), sessions.clone());
                     request.extensions_mut().insert(outcome);
                     found

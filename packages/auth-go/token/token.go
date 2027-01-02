@@ -78,13 +78,50 @@ type ZitadelTokensParts struct {
 type ZitadelTokens struct {
 	parts ZitadelTokensParts
 	// services holds the sources of the application, one for each key.
-	services sync.Map
+	services boundedMap[ZitadelTokenSource]
 	// mu guards revoked and oldest, the digests of the last revoked tokens.
 	mu      sync.Mutex
 	revoked map[[sha256.Size]byte]struct{}
 	oldest  [][sha256.Size]byte
 	// keys holds the cache keys of the sources.
-	keys sync.Map
+	keys boundedMap[struct{}]
+}
+
+// maxEntries bounds the sources and the cache keys that a ZitadelTokens keeps.
+const maxEntries = 1000
+
+// boundedMap keeps at most maxEntries values. A new key past the bound drops the
+// oldest one.
+type boundedMap[V any] struct {
+	mu     sync.Mutex
+	values map[string]V
+	order  []string
+}
+
+// loadOrStore returns the value of the key, or stores the given one and returns it.
+func (m *boundedMap[V]) loadOrStore(key string, value V) V {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if found, ok := m.values[key]; ok {
+		return found
+	}
+	if m.values == nil {
+		m.values = map[string]V{}
+	}
+	if len(m.order) >= maxEntries {
+		delete(m.values, m.order[0])
+		m.order = m.order[1:]
+	}
+	m.values[key] = value
+	m.order = append(m.order, key)
+	return value
+}
+
+// keyList returns the keys, the oldest first.
+func (m *boundedMap[V]) keyList() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.order)
 }
 
 // NewTokens needs the parts.
@@ -209,7 +246,7 @@ func (s *ZitadelServiceTokenSource) fetch(ctx context.Context) (credential.Zitad
 		key = "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])
 	}
 	if shared {
-		s.tokens.keys.Store(key, struct{}{})
+		s.tokens.keys.loadOrStore(key, struct{}{})
 		if value, ok, err := parts.Services.Cache.Get(ctx, key); err == nil && ok {
 			var c cached
 			if raw, err := parts.Sealer.Open(purpose, string(value)); err == nil && json.Unmarshal(raw, &c) == nil {
@@ -269,8 +306,7 @@ func (t *ZitadelTokens) Service(c credential.ZitadelCredential, opts ...ZitadelS
 		out.key = ""
 		return out, nil
 	}
-	kept, _ := t.services.LoadOrStore(out.key, out)
-	return kept.(ZitadelTokenSource), nil
+	return t.services.loadOrStore(out.key, out), nil
 }
 
 // Assertion gets tokens with the key of a service account (RFC 7523).
@@ -347,10 +383,9 @@ func (t *ZitadelTokens) Revoke(ctx context.Context, token interface{ Reveal() st
 	defer func() {
 		revoked := token.Reveal()
 		t.remember(revoked)
-		t.keys.Range(func(key, _ any) bool {
-			t.forget(context.WithoutCancel(ctx), key.(string), revoked)
-			return true
-		})
+		for _, key := range t.keys.keyList() {
+			t.forget(context.WithoutCancel(ctx), key, revoked)
+		}
 	}()
 	return grant.NewRevocation(t.parts.Tokens).Revoke(ctx, token)
 }

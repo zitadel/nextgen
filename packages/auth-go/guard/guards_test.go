@@ -737,6 +737,25 @@ func (a adding) Decide(*http.Request) guard.ZitadelGuardResult {
 	return guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithHeaders(http.Header{a.name: {a.value}})
 }
 
+func TestALoginDoesNotReuseAServiceCaller(t *testing.T) {
+	t.Parallel()
+	const api = "https://orders.example.com"
+	expect := guard.WithExpectation(dialect.ZitadelExpectation{Issuer: "https://id.example.com", Audiences: []identifier.ZitadelAudience{api}})
+	services, err := guard.NewReject(claimed{claims: jose.ZitadelClaims{"sub": "svc"}}, expect, guard.WithCallers(dialect.ServiceKind()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := guard.All(services, guard.NewLogin(parts()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/orders", nil)
+	r.Header.Set("Authorization", "Bearer at")
+	if w := serve(all, r); w.Code == 299 {
+		t.Error("a service caller passed the login", w.Code)
+	}
+}
+
 func TestAllKeepsTheHeadersOfEveryGuard(t *testing.T) {
 	t.Parallel()
 	all, err := guard.All(adding{"Dpop-Nonce", "n"}, adding{"X-Other", "o"})

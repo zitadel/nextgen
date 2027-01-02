@@ -467,6 +467,11 @@ func (g *ZitadelMCPEndpoint) endpoint(w http.ResponseWriter, r *http.Request) {
 		// It adds the headers of the proof, such as a new DPoP-Nonce.
 		result.Write(w, r)
 		r = r.WithContext(result.Context(r.Context()))
+		if expires, ok := principal.Claims().Time("exp"); ok && r.Method == http.MethodGet {
+			ctx, cancel := context.WithDeadline(r.Context(), expires)
+			defer cancel()
+			r = r.WithContext(ctx)
+		}
 	}
 	id := r.Header.Get(sessionHeader)
 	if g.stateless() {
@@ -628,6 +633,8 @@ func (w *sessionWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 const (
 	sessionHeader = "Mcp-Session-Id"
 	maxSessions   = 10000
+	// maxSessionsPerOwner bounds the sessions of one owner, as the memory stores do.
+	maxSessionsPerOwner = 100
 	// maxAnonymous bounds the sessions that were opened without a token.
 	maxAnonymous   = 1000
 	sessionTimeout = 30 * time.Minute
@@ -783,6 +790,30 @@ func (g *ZitadelMCPEndpoint) makeRoom(anonymous bool) []dropped {
 	}
 }
 
+// makeRoomFor forgets the oldest sessions of one owner until that owner has
+// room for one more, so that one owner cannot evict the sessions of others. It
+// needs the lock.
+func (g *ZitadelMCPEndpoint) makeRoomFor(name string) []dropped {
+	var out []dropped
+	for {
+		count, oldest := 0, ""
+		for id, s := range g.sessions {
+			if s.owner != name {
+				continue
+			}
+			count++
+			if oldest == "" || s.seen.Before(g.sessions[oldest].seen) {
+				oldest = id
+			}
+		}
+		if count < maxSessionsPerOwner {
+			return out
+		}
+		out = append(out, dropped{oldest, g.sessions[oldest]})
+		delete(g.sessions, oldest)
+	}
+}
+
 // end closes a dropped session in the SDK too, which would else keep it until
 // it is idle.
 func (g *ZitadelMCPEndpoint) end(d dropped) {
@@ -823,6 +854,8 @@ func (g *ZitadelMCPEndpoint) remember(r *http.Request, status int, opened string
 	// A dropped session gets 404 and the client opens a new one.
 	if p.IsZero() {
 		out = g.makeRoom(true)
+	} else {
+		out = g.makeRoomFor(owner(p))
 	}
 	out = append(out, g.makeRoom(false)...)
 	g.sessions[opened] = &endpointSession{server: server, owner: owner(p), seen: time.Now()}

@@ -19,7 +19,10 @@ async fn routes(
         .to_bytes_limited(ROUTE_LIMIT)
         .await
         .map_err(actix_web::error::ErrorPayloadTooLarge)??;
-    let request = http::Request::from_parts(parts(&request), Full::new(body));
+    let Some(parts) = parts(&request) else {
+        return Ok(actix_web::HttpResponse::BadRequest().finish());
+    };
+    let request = http::Request::from_parts(parts, Full::new(body));
     let mut handler = auth.routes().map_err(ZitadelActixError::from)?;
     let answer = match tower_service::Service::call(&mut handler, request).await {
         Ok(answer) => answer,

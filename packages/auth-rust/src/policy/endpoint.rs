@@ -44,6 +44,8 @@ const RESOURCE_PREFIX: &str = "/.well-known/oauth-protected-resource";
 const SERVER_PATH: &str = "/.well-known/oauth-authorization-server";
 const SESSION: &str = "mcp-session-id";
 const MAX_SESSIONS: usize = 10_000;
+/// The most sessions that one owner keeps, as the memory session stores do.
+const MAX_SESSIONS_PER_OWNER: usize = 100;
 /// The most sessions whose lists are kept, for a server that answers no list without its session.
 const MAX_SESSION_LISTS: usize = 100;
 /// The most sessions that were opened without a token.
@@ -472,6 +474,28 @@ impl Stream {
     }
 }
 
+/// The body of a `GET` that ends when the token of its caller expires.
+struct Expiring {
+    body: ZitadelBody,
+    until: Pin<Box<tokio::time::Sleep>>,
+}
+
+impl http_body::Body for Expiring {
+    type Data = Bytes;
+    type Error = BoxError;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<std::result::Result<http_body::Frame<Bytes>, BoxError>>> {
+        let this = self.get_mut();
+        if this.until.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(None);
+        }
+        Pin::new(&mut this.body).poll_frame(cx)
+    }
+}
+
 struct Closable(Arc<Stream>);
 
 impl http_body::Body for Closable {
@@ -623,12 +647,35 @@ impl Sessions {
         }
     }
 
+    /// Forgets the oldest sessions of one owner until that owner has room for one more, so that
+    /// one owner cannot evict the sessions of others.
+    fn make_room_for(&mut self, owner: &str) -> Vec<Dropped> {
+        let mut dropped = Vec::new();
+        loop {
+            let counted = || {
+                self.open
+                    .iter()
+                    .filter(|(_, s)| s.owner.as_deref() == Some(owner))
+            };
+            if counted().count() < MAX_SESSIONS_PER_OWNER {
+                return dropped;
+            }
+            let Some(oldest) = counted()
+                .min_by_key(|(_, s)| s.used)
+                .map(|(id, _)| id.clone())
+            else {
+                return dropped;
+            };
+            dropped.extend(self.open.remove_entry(&oldest));
+        }
+    }
+
     /// Keeps a new session. The result names those that had to go.
     fn insert(&mut self, id: &str, mut session: Session, now: u64) -> Vec<Dropped> {
-        let mut dropped = Vec::new();
-        if session.owner.is_none() {
-            dropped = self.make_room(true, now);
-        }
+        let mut dropped = match session.owner.clone() {
+            None => self.make_room(true, now),
+            Some(owner) => self.make_room_for(&owner),
+        };
         dropped.extend(self.make_room(false, now));
         session.used = self.next_use();
         self.open.insert(id.to_owned(), session);
@@ -2415,6 +2462,7 @@ where
             let ends = (request.method() == Method::DELETE)
                 .then(|| request.headers().get(SESSION).cloned())
                 .flatten();
+            let get = request.method() == Method::GET;
             let had_session = request.headers().contains_key(SESSION);
             // Every server that `rmcp` asks for during this request is the checked one.
             let mut response = CHECKED
@@ -2440,6 +2488,10 @@ where
             }
             // `rmcp` routes an answer by the `id`, and replays it on a `GET`, so every answer
             // is read, whatever the request asked for.
+            let expires = principal
+                .as_ref()
+                .filter(|_| get)
+                .and_then(|p| p.claims.number("exp"));
             let mut response = filter::filter(response, endpoint.clone(), principal, call, server);
             if let Some(id) = anonymous_stream
                 && response.status().is_success()
@@ -2452,6 +2504,16 @@ where
                         ZitadelErrorCode::PermissionMissing,
                     ),
                 };
+            }
+            if let Some(expires) = expires
+                && response.status().is_success()
+            {
+                let now = endpoint.inner.auth.services().unix_now();
+                let (parts, body) = response.into_parts();
+                let left = std::time::Duration::from_secs(expires.saturating_sub(now));
+                let until = Box::pin(tokio::time::sleep(left));
+                response =
+                    http::Response::from_parts(parts, ZitadelBody::new(Expiring { body, until }));
             }
             dpop::append(response.headers_mut(), headers);
             ZitadelMcpEndpoint::expose(origin, &mut response);

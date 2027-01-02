@@ -363,7 +363,7 @@ func (s *ZitadelSessions) Fresh(r *http.Request) (session ZitadelUserSession, fo
 		case errors.Is(renewErr, failure.CodeRenewalRefused):
 			return s.refused(ctx, session)
 		default:
-			session.unavailable = renewErr
+			session.unavailable, save = renewErr, false
 		}
 	}
 	if save {

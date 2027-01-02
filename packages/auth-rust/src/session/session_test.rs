@@ -260,6 +260,7 @@ mod refused_renewal_keeps_the_cookie {
     async fn keeps_the_session_when_the_server_is_down() {
         let opened = opened(900, 503).await.unwrap();
         assert_eq!(code(&opened), Some("server_unavailable"));
+        assert_eq!(opened.cookies.len(), 0);
     }
 }
 

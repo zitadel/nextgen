@@ -2504,16 +2504,41 @@ mod a_session_belongs_to_one_caller {
     }
 
     #[tokio::test]
-    async fn a_claim_stays_within_the_limit() {
+    async fn an_owner_drops_only_its_own_oldest_session() {
         let world = serve(&json!({}));
-        let claims = serde_json::from_value(json!({"sub": "ada"})).unwrap();
-        let ada = crate::dialect::ZitadelV4Dialect.principal(&claims).unwrap();
+        let principal = |name: &str| {
+            let claims = serde_json::from_value(json!({"sub": name})).unwrap();
+            crate::dialect::ZitadelV4Dialect.principal(&claims).unwrap()
+        };
+        let (ada, bob) = (principal("ada"), principal("bob"));
         let server: Backend = Arc::new(world.todos.hosted());
-        for i in 0..MAX_SESSIONS {
+        world.endpoint.remember("bobs", Some(&bob), server.clone());
+        for i in 0..MAX_SESSIONS_PER_OWNER {
             world
                 .endpoint
-                .remember(&format!("owned{i}"), Some(&ada), server.clone());
+                .remember(&format!("ada{i}"), Some(&ada), server.clone());
         }
+        let dropped = world.endpoint.remember("ada-new", Some(&ada), server);
+        assert_eq!(dropped, ["ada0"]);
+        assert!(world.endpoint.server_of("bobs").is_some());
+        assert!(world.endpoint.server_of("ada1").is_some());
+    }
+
+    #[tokio::test]
+    async fn a_claim_stays_within_the_limit() {
+        let world = serve(&json!({}));
+        let principal = |name: &str| {
+            let claims = serde_json::from_value(json!({"sub": name})).unwrap();
+            crate::dialect::ZitadelV4Dialect.principal(&claims).unwrap()
+        };
+        let server: Backend = Arc::new(world.todos.hosted());
+        for i in 0..MAX_SESSIONS {
+            let owner = principal(&format!("owner{}", i / MAX_SESSIONS_PER_OWNER));
+            world
+                .endpoint
+                .remember(&format!("owned{i}"), Some(&owner), server.clone());
+        }
+        let ada = principal("ada");
         world.endpoint.remember("claimed", None, server);
         assert!(world.endpoint.session_allowed("claimed", Some(&ada)));
         assert_eq!(world.endpoint.sessions().open.len(), MAX_SESSIONS);
@@ -2959,6 +2984,19 @@ mod a_claimed_session_closes_its_anonymous_stream {
         let id = world.open(Some(&ada)).await;
         let body = ZitadelBody::empty();
         assert!(world.endpoint.anonymous_stream(&id, body).is_none());
+    }
+
+    #[tokio::test]
+    async fn an_open_stream_ends_when_the_token_of_its_owner_expires() {
+        let world = guarded(true);
+        let short = world
+            .issuer
+            .access_token(&ZitadelFakeUser::new("ada"), API, 1)
+            .await;
+        let id = world.open(Some(&short)).await;
+        let owned = listen(&world, &id, Some(&short)).await;
+        assert_eq!(owned.status(), 200);
+        assert!(ends(owned).await);
     }
 
     #[tokio::test]

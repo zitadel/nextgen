@@ -21,6 +21,7 @@ import (
 	"go.zitadel.com/auth/internal/deciders"
 	"go.zitadel.com/auth/internal/fail"
 	"go.zitadel.com/auth/internal/observe"
+	"go.zitadel.com/auth/internal/origin"
 	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/login"
@@ -156,28 +157,10 @@ func sessionResult(p ZitadelGuardParts, r *http.Request) (result ZitadelGuardRes
 // of a request, and without that the origin must have the host of the
 // application, which in the hosted mode can come from a trusted proxy.
 func crossSite(sessions *session.ZitadelSessions, r *http.Request) (ZitadelGuardResult, bool) {
-	switch r.Method {
-	case http.MethodGet, http.MethodHead, http.MethodOptions:
-		return ZitadelGuardResult{}, false
+	if origin.CrossSite(sessions, r) {
+		return Refuse(http.StatusForbidden, failure.CodePermissionMissing), true
 	}
-	host := r.Host
-	if public, hosted := bridge.SessionsHost(sessions, r); hosted {
-		host = public
-	}
-	own := false
-	switch site, origin := r.Header.Get("Sec-Fetch-Site"), r.Header.Get("Origin"); {
-	case site != "":
-		own = site == "same-origin" || site == "none"
-	case origin == "":
-		own = true
-	default:
-		u, err := url.Parse(origin)
-		own = err == nil && strings.EqualFold(u.Host, host)
-	}
-	if own {
-		return ZitadelGuardResult{}, false
-	}
-	return Refuse(http.StatusForbidden, failure.CodePermissionMissing), true
+	return ZitadelGuardResult{}, false
 }
 
 func codeOf(err error) failure.ZitadelErrorCode {
@@ -544,7 +527,7 @@ func find(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
 		return Proceed(p, s)
 	// A login guard only reads the session, which an earlier one did.
 	case *ZitadelLoginGuard:
-		if mine {
+		if mine && c.principal.Kind() == dialect.UserKind() {
 			return Proceed(c.principal, c.session)
 		}
 	// Without proofs a token can be checked again. A guard with proofs checks

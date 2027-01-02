@@ -8,8 +8,7 @@ use poem::http::{HeaderMap, StatusCode};
 use poem::{Body, Endpoint, IntoResponse, Middleware, Request, Response, Result};
 
 use crate::adapter;
-use crate::failure::ZitadelAuthError;
-use crate::guard::{Decided, ZitadelGuard, ZitadelRefuse, buffered, decide_with};
+use crate::guard::{Decided, ZitadelGuard, buffered, decide_with};
 
 /// Protects a Poem route with a guard. Use it with `.with(...)` on an endpoint, and a request
 /// that the guard refuses never reaches the endpoint. A refusal is a [`ZitadelPoemRefusal`] error,
@@ -84,10 +83,7 @@ impl<E: Endpoint> Endpoint for ZitadelPoemEndpoint<E> {
             Decided::Refuse(answer) => {
                 Err(ZitadelPoemRefusal::from_answer(buffered(answer).await).into())
             }
-            Decided::Proceed {
-                principal: Some(_),
-                headers,
-            } => match self.inner.call(request).await {
+            Decided::Proceed { headers, .. } => match self.inner.call(request).await {
                 Ok(output) => {
                     let mut response = output.into_response();
                     adapter::merge(response.headers_mut(), &headers);
@@ -102,15 +98,6 @@ impl<E: Endpoint> Endpoint for ZitadelPoemEndpoint<E> {
                     }
                 },
             },
-            Decided::Proceed {
-                principal: None,
-                headers,
-            } => {
-                let refusal = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
-                let answer =
-                    ZitadelPoemRefusal::from_answer(buffered(refusal.into_response()).await);
-                Err(answer.with_headers(&headers).into())
-            }
         }
     }
 }

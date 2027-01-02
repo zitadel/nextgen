@@ -89,6 +89,26 @@ async fn refuses_stacked_guards_that_find_different_callers() {
     assert_eq!(answer.status().as_u16(), 403);
 }
 
+#[actix_web::test]
+async fn refuses_an_unreadable_address_with_400() {
+    let app = test::init_service(
+        App::new().service(
+            web::resource("/both")
+                .wrap(ZitadelActixRequire::new(Finds("ada")))
+                .to(handler),
+        ),
+    )
+    .await;
+
+    let request = test::TestRequest::get()
+        .uri("/both")
+        .insert_header(("host", "bad host"))
+        .to_request();
+    let answer = test::call_service(&app, request).await;
+
+    assert_eq!(answer.status().as_u16(), 400);
+}
+
 fn ada() -> ZitadelPrincipal {
     let claims = serde_json::json!({"sub": "ada", "sid": "s"});
     let claims = claims.as_object().cloned().unwrap_or_default();

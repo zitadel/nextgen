@@ -523,7 +523,9 @@ mod roles_without_a_name_or_a_team {
     #[test]
     fn a_role_of_a_token_without_a_team_never_passes() {
         let p = ZitadelV5Dialect
-            .principal(&claims(json!({"sub": "u", "auth_time": 1, "roles": ["admin"]})))
+            .principal(&claims(
+                json!({"sub": "u", "auth_time": 1, "roles": ["admin"]}),
+            ))
             .unwrap();
         assert!(!p.has_role(&role("admin"), None));
         assert!(!p.has_role(&role("admin"), Some(&team("t"))));
@@ -532,7 +534,9 @@ mod roles_without_a_name_or_a_team {
     #[test]
     fn an_empty_role_name_never_passes() {
         let p = ZitadelV5Dialect
-            .principal(&claims(json!({"sub": "u", "auth_time": 1, "team_id": "t", "roles": ["", "admin"]})))
+            .principal(&claims(
+                json!({"sub": "u", "auth_time": 1, "team_id": "t", "roles": ["", "admin"]}),
+            ))
             .unwrap();
         assert!(!p.has_role(&ZitadelRole::new(""), None));
         assert!(!p.has_role(&ZitadelRole::new(""), Some(&team("t"))));

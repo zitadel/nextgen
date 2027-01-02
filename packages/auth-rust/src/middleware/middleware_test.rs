@@ -473,6 +473,22 @@ mod session_middleware {
     }
 
     #[tokio::test]
+    async fn a_cross_site_write_gets_no_caller() {
+        use http_body_util::BodyExt as _;
+        let mut app = App::new(false);
+        app.log_in().await;
+        let mut service = app.auth.session_middleware().unwrap().layer(Holding);
+        let mut request = app.request(Method::POST, "https://app.test/", String::new());
+        request.headers_mut().insert(
+            "sec-fetch-site",
+            http::HeaderValue::from_static("cross-site"),
+        );
+        let response = service.call(request).await.unwrap();
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(body, "");
+    }
+
+    #[tokio::test]
     async fn no_caller_without_a_session() {
         reaches_the_handler(false, "").await;
     }

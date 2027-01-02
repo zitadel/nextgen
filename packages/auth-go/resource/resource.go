@@ -219,11 +219,13 @@ func (p *ZitadelProtectedResource) Expectation() dialect.ZitadelExpectation {
 
 // Verify checks one token against this API.
 func (p *ZitadelProtectedResource) Verify(ctx context.Context, token credential.ZitadelAccessToken) (dialect.ZitadelPrincipal, error) {
+	want := p.Expectation()
 	verifier := p.parts.Local
-	if p.options.introspect || (strings.Count(token.Reveal(), ".") != 2 && p.parts.Remote != nil) {
+	opaque := strings.Count(token.Reveal(), ".") != 2
+	if p.options.introspect || (opaque && p.parts.Remote != nil && want.TokenType == "") {
 		verifier = p.parts.Remote(p.options.cacheFor)
 	}
-	return verifier.Verify(ctx, token, p.Expectation())
+	return verifier.Verify(ctx, token, want)
 }
 
 // Guard protects the routes of the API.

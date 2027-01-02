@@ -450,3 +450,26 @@ func TestSkipperSkipsTheGuardOnly(t *testing.T) {
 		t.Fatal("unskipped guard", w.Code, reached)
 	}
 }
+
+func TestASignedOutVisitorReachesTheHandler(t *testing.T) {
+	t.Parallel()
+	gin.SetMode(gin.TestMode)
+	a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedOut, err := a.Guards().SignedOut("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := gin.New()
+	ginauth.Register(router, a)
+	reached := 0
+	router.GET("/landing", ginauth.Require(signedOut), func(c *gin.Context) {
+		reached++
+		c.String(http.StatusOK, "open")
+	})
+	if w := send(router, http.MethodGet, "/landing", "", nil); w.Code != http.StatusOK || reached != 1 {
+		t.Fatal(w.Code, reached)
+	}
+}

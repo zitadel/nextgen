@@ -542,7 +542,10 @@ impl ZitadelSessions {
                     return self.after_refusal(parts, session).await;
                 }
                 // The session stays. An expired token tells why it was not renewed.
-                Err(error) if error.is_temporary() => session.unavailable = Some(error),
+                Err(error) if error.is_temporary() => {
+                    session.unavailable = Some(error);
+                    changed = false;
+                }
                 Err(error) => return Err(error),
             }
         }

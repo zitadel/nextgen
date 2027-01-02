@@ -70,7 +70,12 @@ where
         let service = Rc::clone(&self.service);
         Box::pin(async move {
             let owner = guard.owner();
-            let mut seen = ZitadelGuardRequest::new(parts(request.request()));
+            let Some(parts) = parts(request.request()) else {
+                return Ok(request
+                    .into_response(actix_web::HttpResponse::BadRequest().finish())
+                    .map_into_right_body());
+            };
+            let mut seen = ZitadelGuardRequest::new(parts);
             // A caller that a guard of another instance let on is no input of this guard.
             if request
                 .request()
@@ -137,16 +142,8 @@ where
                     if let Some(session) = proceed.session {
                         request.extensions_mut().insert(session);
                     }
-                    let mut answer = service.call(request).await?;
-                    append(
-                        answer.headers_mut(),
-                        proceed
-                            .headers
-                            .iter()
-                            .map(|(n, v)| (n.as_str(), v.as_bytes())),
-                    );
-                    set_own_cookies(&mut answer, secure(proceed.cookies));
-                    Ok(answer.map_into_left_body())
+                    let answer = service.call(request).await?;
+                    Ok(answered(answer, &proceed.headers, secure(proceed.cookies)))
                 }
                 ZitadelGuardResult::Redirect(mut redirect) => {
                     redirect.cookies = secure(redirect.cookies);
@@ -168,3 +165,17 @@ where
 #[cfg(test)]
 #[path = "require_test.rs"]
 mod tests;
+
+/// Answers with the answer of the handler, and sends the headers and cookies of the guard.
+fn answered<B>(
+    mut answer: ServiceResponse<B>,
+    headers: &http::HeaderMap,
+    cookies: Vec<http::HeaderValue>,
+) -> ServiceResponse<EitherBody<B>> {
+    append(
+        answer.headers_mut(),
+        headers.iter().map(|(n, v)| (n.as_str(), v.as_bytes())),
+    );
+    set_own_cookies(&mut answer, cookies);
+    answer.map_into_left_body()
+}

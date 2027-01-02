@@ -164,6 +164,22 @@ async fn an_anonymous_request_is_refused_with_401() {
 }
 
 #[tokio::test]
+async fn a_signed_out_visitor_reaches_the_handler() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let signed_out = from_fn(|_: ZitadelGuardRequest| async {
+        ZitadelGuardResult::Proceed(ZitadelProceed::default())
+    });
+    let service = service(signed_out, &hits);
+
+    let answer = TestClient::get("http://127.0.0.1/private")
+        .send(&service)
+        .await;
+
+    assert_eq!(answer.status_code, Some(StatusCode::OK));
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
 async fn a_caller_without_the_role_is_refused_with_403() {
     let hits = Arc::new(AtomicUsize::new(0));
     let service = service(by_role(), &hits);
@@ -368,21 +384,6 @@ async fn a_guard_without_a_body_limit_streams_the_body_to_the_handler_untouched(
 
     assert_eq!(answer.status_code, Some(StatusCode::OK));
     assert_eq!(answer.take_string().await.unwrap_or_default(), "2097152");
-}
-
-#[tokio::test]
-async fn a_guard_that_proceeds_without_a_principal_refuses_before_the_handler() {
-    let hits = Arc::new(AtomicUsize::new(0));
-    let guard = from_fn(|_: ZitadelGuardRequest| async {
-        ZitadelGuardResult::Proceed(ZitadelProceed::default())
-    });
-
-    let answer = TestClient::get("http://127.0.0.1/private")
-        .send(&service(guard, &hits))
-        .await;
-
-    assert_eq!(answer.status_code, Some(StatusCode::UNAUTHORIZED));
-    assert_eq!(hits.load(Ordering::SeqCst), 0);
 }
 
 #[tokio::test]
