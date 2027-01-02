@@ -6,7 +6,7 @@ use salvo::test::{ResponseExt, TestClient};
 use salvo::{Request, Router, Service, handler};
 
 use super::*;
-use crate::dialect::{ZitadelDialect as _, ZitadelPrincipal, ZitadelV4Dialect};
+use crate::dialect::{ZitadelPrincipal, ZitadelV4Dialect};
 use crate::guard::{
     ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, from_fn,
 };
