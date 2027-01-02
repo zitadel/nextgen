@@ -62,7 +62,7 @@ fn app(auth: &ZitadelAuth) -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Put the method and the path before the guard, so a request for another route never runs it. Put `recover` on the branch that holds the guard, not on the whole `or`.
+Put the method and the path before the guard, so a request for another route never runs it. Put `recover` on the branch that holds the guard, not on the whole `or`. Do not stack two `extract` filters on one route: the second reads a body that the first already took and refuses with `400`. Combine the guards with `ZitadelAllGuards` instead.
 
 ## Roles and scopes
 

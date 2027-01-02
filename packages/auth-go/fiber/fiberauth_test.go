@@ -547,13 +547,7 @@ func TestTheAppBodyLimitStillApplies(t *testing.T) {
 		reached.Add(1)
 		return c.SendString("in")
 	})
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	go func() { _ = router.Listener(listener) }()
-	t.Cleanup(func() { _ = router.Shutdown() })
-	res, err := http.Post("http://"+listener.Addr().String()+"/upload", "text/plain", strings.NewReader(strings.Repeat("a", 12)))
+	res, err := http.Post(serve(t, router)+"/upload", "text/plain", strings.NewReader(strings.Repeat("a", 12)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -621,8 +615,15 @@ func serve(t *testing.T, router *fiber.App) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { _ = router.Listener(listener) }()
-	t.Cleanup(func() { _ = router.Shutdown() })
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = router.Listener(listener)
+	}()
+	t.Cleanup(func() {
+		_ = router.Shutdown()
+		<-done
+	})
 	return "http://" + listener.Addr().String()
 }
 

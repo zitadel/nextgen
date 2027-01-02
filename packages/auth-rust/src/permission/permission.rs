@@ -269,6 +269,12 @@ fn check(question: &ZitadelQuestion) -> Result<()> {
     if matches!(&question.subject, ZitadelSubject::Action(a) if a.as_str().is_empty()) {
         return Err(ZitadelAuthError::config_invalid("action"));
     }
+    if matches!(&question.subject, ZitadelSubject::Role(r) if r.as_str().is_empty()) {
+        return Err(ZitadelAuthError::config_invalid("role"));
+    }
+    if matches!(&question.subject, ZitadelSubject::Scope(s) if s.as_str().is_empty()) {
+        return Err(ZitadelAuthError::config_invalid("scope"));
+    }
     if question
         .object
         .as_ref()

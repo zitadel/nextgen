@@ -516,3 +516,42 @@ mod custom_claims {
         assert!(result.is_err());
     }
 }
+
+mod roles_without_a_name_or_a_team {
+    use super::*;
+
+    #[test]
+    fn a_role_of_a_token_without_a_team_never_passes() {
+        let p = ZitadelV5Dialect
+            .principal(&claims(json!({"sub": "u", "auth_time": 1, "roles": ["admin"]})))
+            .unwrap();
+        assert!(!p.has_role(&role("admin"), None));
+        assert!(!p.has_role(&role("admin"), Some(&team("t"))));
+    }
+
+    #[test]
+    fn an_empty_role_name_never_passes() {
+        let p = ZitadelV5Dialect
+            .principal(&claims(json!({"sub": "u", "auth_time": 1, "team_id": "t", "roles": ["", "admin"]})))
+            .unwrap();
+        assert!(!p.has_role(&ZitadelRole::new(""), None));
+        assert!(!p.has_role(&ZitadelRole::new(""), Some(&team("t"))));
+        assert!(p.has_role(&role("admin"), None));
+    }
+
+    #[test]
+    fn an_empty_team_name_is_no_team() {
+        let p = v4(json!({
+            "sub": "u", "auth_time": 1,
+            "urn:zitadel:iam:org:project:roles": {"admin": {"": "x"}},
+        }));
+        assert!(!p.has_role(&role("admin"), None));
+    }
+
+    #[test]
+    fn an_empty_scope_is_never_in_the_token() {
+        let p = v4(json!({"sub": "u", "auth_time": 1, "scope": ["a", ""]}));
+        assert!(!p.has_scope(&ZitadelScope::new("")));
+        assert!(p.has_scope(&"a".parse().unwrap()));
+    }
+}

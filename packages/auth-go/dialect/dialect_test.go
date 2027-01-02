@@ -13,6 +13,7 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/ids"
+	"go.zitadel.com/auth/internal/requestctx"
 	"go.zitadel.com/auth/jose"
 )
 
@@ -467,5 +468,60 @@ func TestRoleVectors(t *testing.T) {
 				t.Error(c.Name, p.Roles(c.Team))
 			}
 		})
+	}
+}
+
+func TestHasRoleNeverPassesAnEmptyRoleOrARoleOfNoTeam(t *testing.T) {
+	t.Parallel()
+	v5, err := dialect.NewV5().Principal(claims(t, `{"sub":"u","auth_time":1,"roles":["admin",""]}`), credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v5.HasRole("admin", "") || v5.HasRole("admin", "t1") || v5.HasRole("", "") || v5.HasRole("", "t1") {
+		t.Error(v5.Roles(""))
+	}
+	v4, err := dialect.NewV4().Principal(claims(t, `{"sub":"u","auth_time":1,"urn:zitadel:iam:org:project:roles":{"admin":{"":"x"},"":{"t1":"x"}}}`), credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v4.HasRole("admin", "") || v4.HasRole("", "") || v4.HasRole("", "t1") {
+		t.Error(v4.Roles(""))
+	}
+}
+
+func TestHasRoleStillPassesARoleOfATeam(t *testing.T) {
+	t.Parallel()
+	p, err := dialect.NewV5().Principal(claims(t, `{"sub":"u","auth_time":1,"team_id":"t1","roles":["admin"]}`), credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.HasRole("admin", "") || !p.HasRole("admin", "t1") || p.HasRole("admin", "t2") {
+		t.Error(p.Roles(""))
+	}
+}
+
+func TestSameCallerNeedsTheSameTeamsForEachRole(t *testing.T) {
+	t.Parallel()
+	one, err := dialect.NewV4().Principal(claims(t, `{"sub":"u","auth_time":1,"urn:zitadel:iam:org:project:roles":{"admin":{"t1":"x"}}}`), credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := dialect.NewV4().Principal(claims(t, `{"sub":"u","auth_time":1,"urn:zitadel:iam:org:project:roles":{"admin":{"t2":"x"}}}`), credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !requestctx.SameCaller(one, one) || requestctx.SameCaller(one, other) {
+		t.Error(one.Roles(""), other.Roles(""))
+	}
+}
+
+func TestHasScopeNeverPassesAnEmptyScope(t *testing.T) {
+	t.Parallel()
+	p, err := dialect.NewV4().Principal(claims(t, `{"sub":"u","auth_time":1,"scope":["a",""]}`), credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.HasScope("") || !p.HasScope("a") || len(p.Scopes()) != 1 {
+		t.Error(p.Scopes())
 	}
 }

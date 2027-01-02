@@ -159,3 +159,26 @@ func TestRefusesARoleThatBelongsToNoTeam(t *testing.T) {
 		t.Error(got, err)
 	}
 }
+
+type claimsDecider struct{}
+
+func (claimsDecider) Decide(_ context.Context, questions []permission.ZitadelQuestion) ([]permission.ZitadelAnswer, error) {
+	out := make([]permission.ZitadelAnswer, len(questions))
+	for i := range out {
+		out[i].Allowed = true
+	}
+	return out, nil
+}
+
+func (claimsDecider) Answers() []string { return []string{"role", "scope"} }
+
+func TestRefusesAnEmptyNameEvenWhenTheApplicationSaysYes(t *testing.T) {
+	t.Parallel()
+	p := principal(t)
+	for _, subject := range []permission.ZitadelSubject{permission.Role(""), permission.Scope(""), permission.Action("")} {
+		got, err := permission.Decide(t.Context(), claimsDecider{}, []permission.ZitadelQuestion{{Principal: p, Subject: subject}})
+		if !errors.Is(err, failure.CodeConfigInvalid) || got[0].Allowed {
+			t.Error(subject, got, err)
+		}
+	}
+}

@@ -116,6 +116,9 @@ func Decide(ctx context.Context, own ZitadelDecider, questions []ZitadelQuestion
 	var at []int
 	for i, q := range questions {
 		var builtIn ZitadelDecider
+		if !named(q.Subject) {
+			return make([]ZitadelAnswer, len(questions)), fail.ConfigInvalid("subject")
+		}
 		if _, action := q.Subject.(ZitadelAction); !action && q.Object != nil {
 			return make([]ZitadelAnswer, len(questions)), fail.ConfigInvalid("decider")
 		}
@@ -158,6 +161,20 @@ func Decide(ctx context.Context, own ZitadelDecider, questions []ZitadelQuestion
 		answers[at[i]] = answer
 	}
 	return answers, nil
+}
+
+// named reports whether a subject has a name. An empty role, scope or action
+// never reaches a decider, so that it can never pass.
+func named(subject ZitadelSubject) bool {
+	switch s := subject.(type) {
+	case Role:
+		return s != ""
+	case Scope:
+		return s != ""
+	case ZitadelAction:
+		return s != ""
+	}
+	return false
 }
 
 // kind is the name of a kind of subject, as a decider lists it.

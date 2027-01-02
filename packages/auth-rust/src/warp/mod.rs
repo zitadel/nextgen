@@ -1,5 +1,6 @@
-//! The Warp adapter: a route that a guard protects. Every outcome of the guard is a reply, so a
-//! refusal never falls through to another route.
+//! The Warp adapter: a route that a guard protects. `protect` answers every outcome of the guard as
+//! a reply, so a refusal never falls through to another route. `extract` rejects a refusal, so its
+//! branch must end with `recover`.
 
 mod filter;
 mod forward;

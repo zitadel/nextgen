@@ -99,7 +99,10 @@ impl ZitadelWarpRequire {
     /// request for another route never runs the guard, and put
     /// [`ZitadelWarpRefusal::recover`] on the branch, so a refusal is a reply before an `or`
     /// sees it. The route must end in a [`Response`], for example with
-    /// [`ZitadelWarpPrincipal::reply`].
+    /// [`ZitadelWarpPrincipal::reply`]. Without `recover`, a refusal falls through to the next
+    /// route of an `or`. Do not stack two `extract` filters on one route: the second reads a body
+    /// that the first already took and refuses with `400`, so combine the guards with
+    /// `ZitadelAllGuards` instead.
     pub fn extract(&self) -> BoxedFilter<(ZitadelWarpPrincipal, Bytes)> {
         let guard = Arc::clone(&self.guard);
         let limit = match guard.body_limit() {

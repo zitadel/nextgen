@@ -81,16 +81,24 @@ impl ZitadelPrincipal {
             .collect()
     }
 
-    /// True when the caller has the role, in the team when one is named.
+    /// True when the caller has the role, in the team when one is named. Without a team, the
+    /// role must belong to some team: a role that no team holds never passes. An empty role
+    /// name never passes.
     pub fn has_role(&self, role: &ZitadelRole, team: Option<&ZitadelTeamId>) -> bool {
+        if role.as_str().is_empty() {
+            return false;
+        }
         self.roles
             .get(role.as_str())
-            .is_some_and(|teams| team.is_none_or(|t| teams.contains(t.as_str())))
+            .is_some_and(|teams| match team {
+                Some(t) => teams.contains(t.as_str()),
+                None => teams.iter().any(|t| !t.is_empty()),
+            })
     }
 
-    /// True when the token has the scope.
+    /// True when the token has the scope. An empty scope is never in the token.
     pub fn has_scope(&self, scope: &ZitadelScope) -> bool {
-        self.scopes.contains(scope)
+        !scope.as_str().is_empty() && self.scopes.contains(scope)
     }
 
     /// One custom claim of the verified token, read as `T`. A claim that the token does not have
@@ -218,11 +226,11 @@ impl ZitadelDialect for ZitadelV4Dialect {
             .get("urn:zitadel:iam:org:project:roles")
             .and_then(|v| v.as_object())
         {
-            for (role, teams) in object {
+            for (role, teams) in object.iter().filter(|(role, _)| !role.is_empty()) {
                 let teams = teams
                     .as_object()
                     .map_or_else(std::collections::BTreeSet::new, |t| {
-                        t.keys().cloned().collect()
+                        t.keys().filter(|team| !team.is_empty()).cloned().collect()
                     });
                 roles.insert(role.clone(), teams);
             }
@@ -270,6 +278,7 @@ impl ZitadelDialect for ZitadelV5Dialect {
         let roles = claims
             .strings("roles")
             .into_iter()
+            .filter(|role| !role.is_empty())
             .map(|role| (role.to_owned(), teams.clone()))
             .collect();
         let mut principal = ZitadelPrincipal::from_claims(claims, team, roles)?;

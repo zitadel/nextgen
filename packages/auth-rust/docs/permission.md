@@ -8,4 +8,4 @@ The default deciders read the roles and scopes of the caller. Give the builder a
 let guard = auth.guards().permission(ZitadelSubject::Role("admin".parse()?))?;
 ```
 
-A role belongs to a team. A request without a team checks the team of the caller.
+A role belongs to a team. A request without a team checks the team of the caller. A role that belongs to no team never passes, and an empty role or scope name is refused, even when the application decider would say yes.

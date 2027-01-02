@@ -68,18 +68,29 @@ func (p ZitadelPrincipal) Roles(team identifier.ZitadelTeamID) []identifier.Zita
 }
 
 // HasRole reports whether the principal has the role. An empty team means any
-// team.
+// team the role belongs to. A role without a name, or a role that belongs to no
+// team, never passes an empty team.
 func (p ZitadelPrincipal) HasRole(role identifier.ZitadelRole, team identifier.ZitadelTeamID) bool {
+	if role == "" {
+		return false
+	}
 	teams, ok := p.roles[role]
-	return ok && (team == "" || slices.Contains(teams, team))
+	if !ok {
+		return false
+	}
+	if team == "" {
+		return slices.ContainsFunc(teams, func(t identifier.ZitadelTeamID) bool { return t != "" })
+	}
+	return slices.Contains(teams, team)
 }
 
 // Scopes returns the scopes of the token.
 func (p ZitadelPrincipal) Scopes() []identifier.ZitadelScope { return slices.Clone(p.scopes) }
 
-// HasScope reports whether the token has the scope.
+// HasScope reports whether the token has the scope. An empty scope is never in
+// the token.
 func (p ZitadelPrincipal) HasScope(s identifier.ZitadelScope) bool {
-	return slices.Contains(p.scopes, s)
+	return s != "" && slices.Contains(p.scopes, s)
 }
 
 // ClientID is the application that got the token.
@@ -216,9 +227,13 @@ func (ZitadelV4Dialect) Principal(claims jose.ZitadelClaims, token credential.Zi
 			orgs, _ := teams.(map[string]any)
 			list := []identifier.ZitadelTeamID{}
 			for org := range orgs {
-				list = append(list, identifier.ZitadelTeamID(org))
+				if org != "" {
+					list = append(list, identifier.ZitadelTeamID(org))
+				}
 			}
-			p.roles[identifier.ZitadelRole(role)] = list
+			if role != "" {
+				p.roles[identifier.ZitadelRole(role)] = list
+			}
 		}
 	}
 	return p, nil
@@ -256,7 +271,14 @@ func (ZitadelV5Dialect) Principal(claims jose.ZitadelClaims, token credential.Zi
 	}
 	p.team = identifier.ZitadelTeamID(claims.String("team_id"))
 	for _, role := range claims.Strings("roles") {
-		p.roles[identifier.ZitadelRole(role)] = []identifier.ZitadelTeamID{p.team}
+		if role == "" {
+			continue
+		}
+		var teams []identifier.ZitadelTeamID
+		if p.team != "" {
+			teams = []identifier.ZitadelTeamID{p.team}
+		}
+		p.roles[identifier.ZitadelRole(role)] = teams
 	}
 	return p, nil
 }
@@ -294,6 +316,7 @@ func common(claims jose.ZitadelClaims, token credential.ZitadelAccessToken) (Zit
 	if len(scopes) == 1 {
 		scopes = strings.Fields(scopes[0])
 	}
+	scopes = slices.DeleteFunc(slices.Clone(scopes), func(s string) bool { return s == "" })
 	p.scopes = ids.From[identifier.ZitadelScope](scopes)
 	if at, ok := claims.Time("auth_time"); ok {
 		p.authTime = at
@@ -333,12 +356,26 @@ func sameCaller(one, other ZitadelPrincipal) bool {
 	return one.Kind() == other.Kind() && one.ID() == other.ID() && one.Team() == other.Team() &&
 		one.ClientID() == other.ClientID() && one.ACR() == other.ACR() && one.Actor() == other.Actor() &&
 		one.AuthTime().Equal(other.AuthTime()) && slices.Equal(one.AMR(), other.AMR()) &&
-		slices.Equal(one.Scopes(), other.Scopes()) && slices.Equal(sortedRoles(one), sortedRoles(other)) &&
+		slices.Equal(one.Scopes(), other.Scopes()) && sameRoles(one, other) &&
 		reflect.DeepEqual(one.Claims(), other.Claims())
 }
 
-func sortedRoles(p ZitadelPrincipal) []identifier.ZitadelRole {
-	roles := p.Roles(p.Team())
-	slices.Sort(roles)
-	return roles
+// sameRoles reports whether both callers hold the same roles, each in the same teams.
+func sameRoles(one, other ZitadelPrincipal) bool {
+	if len(one.roles) != len(other.roles) {
+		return false
+	}
+	for role, teams := range one.roles {
+		others, ok := other.roles[role]
+		if !ok || !slices.Equal(sortedTeams(teams), sortedTeams(others)) {
+			return false
+		}
+	}
+	return true
+}
+
+func sortedTeams(teams []identifier.ZitadelTeamID) []identifier.ZitadelTeamID {
+	out := slices.Clone(teams)
+	slices.Sort(out)
+	return out
 }

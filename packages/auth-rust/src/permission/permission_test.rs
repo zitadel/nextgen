@@ -230,3 +230,42 @@ mod role_needs_a_team {
         assert!(!answers[0].allowed);
     }
 }
+
+mod empty_names {
+    use super::*;
+
+    struct AllowClaims;
+
+    #[async_trait]
+    impl ZitadelDecider for AllowClaims {
+        async fn decide(&self, questions: &[ZitadelQuestion]) -> Result<Vec<ZitadelAnswer>> {
+            Ok(vec![ZitadelAnswer::new(true, "own"); questions.len()])
+        }
+
+        fn answers_roles(&self) -> bool {
+            true
+        }
+
+        fn answers_scopes(&self) -> bool {
+            true
+        }
+    }
+
+    fn claiming() -> Deciders {
+        Deciders {
+            actions: Some(Arc::new(AllowClaims) as Arc<dyn ZitadelDecider>),
+        }
+    }
+
+    #[tokio::test]
+    async fn an_empty_role_is_refused_even_when_the_application_says_yes() {
+        let question = ZitadelQuestion::new(ada(), ZitadelRole::new(""));
+        assert!(claiming().ask(question).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn an_empty_scope_is_refused_even_when_the_application_says_yes() {
+        let question = ZitadelQuestion::new(ada(), ZitadelScope::new(""));
+        assert!(claiming().ask(question).await.is_err());
+    }
+}
