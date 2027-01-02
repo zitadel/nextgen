@@ -292,6 +292,15 @@ impl ZitadelGuard for ZitadelLoginGuard {
     }
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
+        let page = Self::navigation(&request.parts);
+        self.decide_for(request, page).await
+    }
+}
+
+impl ZitadelLoginGuard {
+    /// The decision of the login guard. `page` says whether a request without a session may go to
+    /// the login page; otherwise it is refused with 401.
+    async fn decide_for(&self, request: ZitadelGuardRequest, page: bool) -> ZitadelGuardResult {
         match session_of(&self.sessions, &request.parts).await {
             Ok((Some(session), cookies)) if expired(&session).is_some() => {
                 match expired(&session) {
@@ -299,7 +308,7 @@ impl ZitadelGuard for ZitadelLoginGuard {
                         ZitadelAuthError::LoginRequired { .. } | ZitadelAuthError::RenewalRefused,
                     )
                     | None
-                        if Self::navigation(&request.parts) =>
+                        if page =>
                     {
                         clearing(self.send_to_login(&request.parts, None).await, cookies)
                     }
@@ -319,7 +328,7 @@ impl ZitadelGuard for ZitadelLoginGuard {
                 ),
                 Err(error) => ZitadelGuardResult::refuse(error),
             },
-            Ok((None, cleared)) if Self::navigation(&request.parts) => {
+            Ok((None, cleared)) if page => {
                 clearing(self.send_to_login(&request.parts, None).await, cleared)
             }
             Ok((None, cleared)) => clearing(
@@ -433,12 +442,40 @@ fn own_write(
     refused(error.into(), proceed.cookies)
 }
 
+/// A page load of a browser: a `GET` or `HEAD` that accepts `text/html` and carries no
+/// `Authorization` header. Only such a request is sent to the login page. Any other request
+/// without a caller is refused with 401.
+fn browser_page(parts: &http::request::Parts) -> bool {
+    ZitadelLoginGuard::navigation(parts)
+        && !parts.headers.contains_key(http::header::AUTHORIZATION)
+        && accepts_html(&parts.headers)
+}
+
+/// True when one of the `Accept` headers names `text/html`, with or without parameters.
+fn accepts_html(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(http::header::ACCEPT)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .any(|range| {
+            range
+                .split(';')
+                .next()
+                .unwrap_or_default()
+                .trim()
+                .eq_ignore_ascii_case("text/html")
+        })
+}
+
 /// The caller that an earlier guard of [`ZitadelAllGuards`] found, or else the decision of the
-/// guard inside. Without a guard inside, the caller comes from the request.
+/// guard inside. Without a guard inside, the caller comes from the request. `page` says whether
+/// the login guard inside may send the request to the login page.
 async fn current(
     inner: Option<&ZitadelLoginGuard>,
     request: &ZitadelGuardRequest,
     dialect: &dyn ZitadelDialect,
+    page: bool,
 ) -> ZitadelGuardResult {
     let extensions = &request.parts.extensions;
     let own = Some(owner_of(dialect));
@@ -453,7 +490,7 @@ async fn current(
         });
     }
     if let Some(inner) = inner {
-        return inner.decide(request.copy()).await;
+        return inner.decide_for(request.copy(), page).await;
     }
     let session = extensions.get::<ZitadelUserSession>();
     let principal = match (extensions.get::<ZitadelPrincipal>(), session) {
@@ -480,7 +517,9 @@ async fn current(
     }
 }
 
-/// Asks a question about the caller. It runs after a guard that finds the caller.
+/// Asks a question about the caller. It runs after a guard that finds the caller. A page load of a
+/// browser without a caller goes to the login page. Any other request without a caller gets 401 with
+/// a `WWW-Authenticate` header, and a caller without the permission gets 403.
 pub struct ZitadelPermissionGuard {
     inner: Option<ZitadelLoginGuard>,
     subject: ZitadelSubject,
@@ -600,7 +639,14 @@ impl ZitadelGuard for ZitadelPermissionGuard {
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
         let dialect = self.dialect.as_ref();
-        let proceed = match current(self.inner.as_ref(), &request, dialect).await {
+        let proceed = match current(
+            self.inner.as_ref(),
+            &request,
+            dialect,
+            browser_page(&request.parts),
+        )
+        .await
+        {
             ZitadelGuardResult::Proceed(proceed) => proceed,
             other => return other,
         };
@@ -652,7 +698,8 @@ impl ZitadelGuard for ZitadelAssuranceGuard {
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
         let dialect = self.dialect.as_ref();
-        let proceed = match current(self.inner.as_ref(), &request, dialect).await {
+        let page = ZitadelLoginGuard::navigation(&request.parts);
+        let proceed = match current(self.inner.as_ref(), &request, dialect, page).await {
             ZitadelGuardResult::Proceed(proceed) => proceed,
             other => return other,
         };
@@ -745,7 +792,8 @@ impl ZitadelGuard for ZitadelActorGuard {
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
         let dialect = self.dialect.as_ref();
-        let proceed = match current(self.inner.as_ref(), &request, dialect).await {
+        let page = ZitadelLoginGuard::navigation(&request.parts);
+        let proceed = match current(self.inner.as_ref(), &request, dialect, page).await {
             ZitadelGuardResult::Proceed(proceed) => proceed,
             other => return other,
         };

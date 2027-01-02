@@ -88,7 +88,7 @@ pub struct App {
     pub auth: ZitadelAuth,
     pub url: String,
     pub server: Arc<Server>,
-    /// Follows redirects and keeps cookies.
+    /// Follows redirects, keeps cookies and sends `Accept: text/html` as a browser does.
     pub browser: reqwest::Client,
     /// Has the same cookies and stops at a redirect.
     pub still: reqwest::Client,
@@ -130,7 +130,16 @@ pub async fn app_with(
         auth,
         url,
         server,
-        browser: client(reqwest::redirect::Policy::default()),
+        browser: reqwest::Client::builder()
+            .cookie_provider(Arc::clone(&jar))
+            .default_headers(
+                [(reqwest::header::ACCEPT, "text/html")]
+                    .into_iter()
+                    .map(|(name, value)| (name, reqwest::header::HeaderValue::from_static(value)))
+                    .collect(),
+            )
+            .build()
+            .unwrap(),
         still: client(reqwest::redirect::Policy::none()),
         listener: Some(listener),
     }

@@ -1333,7 +1333,7 @@ mod a_chain_checks_the_caller_it_returns {
         let other = App::new(false);
         let roles = json!({"urn:zitadel:iam:org:project:roles": {"admin": {"acme": "acme"}},
             "urn:zitadel:iam:user:resourceowner:id": "acme"});
-        chain([api(&app, roles), admin(&other)], ada(), 302).await;
+        chain([api(&app, roles), admin(&other)], ada(), 401).await;
     }
 
     #[tokio::test]
@@ -1713,5 +1713,161 @@ mod node_parity {
             .callers([ZitadelPrincipalKind::User]);
         assert!(guard.is_ok());
         assert!(role("admin").team("acme".parse().unwrap()).is_ok());
+    }
+}
+
+/// A request that a role or a scope guard judges, with the headers that it asks with.
+struct Asking {
+    method: Method,
+    accept: Option<&'static str>,
+    authorization: Option<&'static str>,
+    signed_in: bool,
+}
+
+fn request_for(app: &App, ask: &Asking) -> ZitadelGuardRequest {
+    let mut request = browser(app, ask.method.clone());
+    if !ask.signed_in {
+        request.parts.headers.remove(http::header::COOKIE);
+    }
+    if let Some(accept) = ask.accept {
+        let accept = HeaderValue::from_static(accept);
+        request.parts.headers.insert(http::header::ACCEPT, accept);
+    }
+    if let Some(authorization) = ask.authorization {
+        let authorization = HeaderValue::from_static(authorization);
+        request
+            .parts
+            .headers
+            .insert(http::header::AUTHORIZATION, authorization);
+    }
+    request
+}
+
+/// Asks the role guard and the scope guard of the application, which both lead with the login.
+async fn role_and_scope(app: &App, ask: &Asking, want: u16, challenged: bool) {
+    let guards = app.auth.guards();
+    let both = [
+        guards.role("admin").unwrap().into_shared(),
+        guards.scope("orders:read").unwrap().into_shared(),
+    ];
+    for guard in both {
+        let result = guard.decide(request_for(app, ask)).await;
+        assert_eq!(status(&result), want, "{result:?}");
+        if challenged {
+            let ZitadelGuardResult::Refuse(refuse) = &result else {
+                panic!("{result:?}");
+            };
+            assert!(refuse.headers.contains_key(http::header::WWW_AUTHENTICATE));
+        }
+    }
+}
+
+mod page_load_rule {
+    use super::*;
+
+    fn get(accept: Option<&'static str>) -> Asking {
+        Asking {
+            method: Method::GET,
+            accept,
+            authorization: None,
+            signed_in: false,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_load_that_accepts_html_goes_to_the_login() {
+        let app = App::new(false);
+        role_and_scope(&app, &get(Some("text/html")), 302, false).await;
+    }
+
+    #[tokio::test]
+    async fn a_head_request_that_accepts_html_goes_to_the_login() {
+        let app = App::new(false);
+        let ask = Asking {
+            method: Method::HEAD,
+            ..get(Some("text/html"))
+        };
+        role_and_scope(&app, &ask, 302, false).await;
+    }
+
+    #[tokio::test]
+    async fn html_among_other_types_and_with_parameters_goes_to_the_login() {
+        let app = App::new(false);
+        role_and_scope(
+            &app,
+            &get(Some("application/json, TEXT/HTML;q=0.9")),
+            302,
+            false,
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_page_load_that_accepts_any_type_is_answered_with_401() {
+        let app = App::new(false);
+        role_and_scope(&app, &get(Some("*/*")), 401, true).await;
+    }
+
+    #[tokio::test]
+    async fn a_page_load_without_accept_is_answered_with_401() {
+        let app = App::new(false);
+        role_and_scope(&app, &get(None), 401, true).await;
+    }
+
+    #[tokio::test]
+    async fn a_page_load_that_accepts_only_json_is_answered_with_401() {
+        let app = App::new(false);
+        role_and_scope(&app, &get(Some("application/json")), 401, true).await;
+    }
+
+    #[tokio::test]
+    async fn a_post_that_accepts_html_is_answered_with_401() {
+        let app = App::new(false);
+        let ask = Asking {
+            method: Method::POST,
+            ..get(Some("text/html"))
+        };
+        role_and_scope(&app, &ask, 401, true).await;
+    }
+
+    #[tokio::test]
+    async fn a_page_load_with_a_token_is_answered_with_401_even_with_a_session() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        let ask = Asking {
+            authorization: Some("Bearer at"),
+            signed_in: true,
+            ..get(Some("text/html"))
+        };
+        role_and_scope(&app, &ask, 401, true).await;
+    }
+
+    #[tokio::test]
+    async fn a_page_load_of_an_ended_session_goes_to_the_login() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        app.clock.advance(Duration::from_hours(24 * 30));
+        let ask = Asking {
+            signed_in: true,
+            ..get(Some("text/html"))
+        };
+        role_and_scope(&app, &ask, 302, false).await;
+    }
+
+    #[tokio::test]
+    async fn an_ended_session_answered_for_an_api_is_401() {
+        let mut app = App::new(false);
+        app.log_in().await;
+        app.clock.advance(Duration::from_hours(24 * 30));
+        let ask = Asking {
+            signed_in: true,
+            ..get(Some("application/json"))
+        };
+        role_and_scope(&app, &ask, 401, true).await;
+    }
+
+    #[tokio::test]
+    async fn the_login_guard_still_sends_a_page_load_to_the_login() {
+        without_session(Method::GET, 302).await;
     }
 }

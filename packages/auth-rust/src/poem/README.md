@@ -38,7 +38,7 @@ A request that the guard refuses never reaches the endpoint. Each endpoint gets 
 
 ## Roles and scopes
 
-`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are middlewares like the login guard. A caller without the role or the scope gets `403`, and an anonymous caller gets `401` or a redirect to the login.
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are middlewares like the login guard. A caller without the role or the scope gets `403`, and an anonymous caller gets `401` with a `WWW-Authenticate` header, or a redirect to the login for a browser page load.
 
 ## Read the user
 

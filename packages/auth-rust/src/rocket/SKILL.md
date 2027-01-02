@@ -47,7 +47,7 @@ fn build(auth: &ZitadelAuth) -> Result<Rocket<Build>, Box<dyn std::error::Error>
 
 ## Roles, scopes and refusals
 
-`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` answer `403` to a caller without them. An anonymous caller gets `401` or a redirect to the login. Register catchers for `401` and `403` to write your own pages. The fairing keeps the headers of the guard, such as the challenge of a bearer token.
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` answer `403` to a caller without them. An anonymous caller gets `401` with a `WWW-Authenticate` header, or a redirect to the login for a browser page load. Register catchers for `401` and `403` to write your own pages. The fairing keeps the headers of the guard, such as the challenge of a bearer token.
 
 ## Limits
 

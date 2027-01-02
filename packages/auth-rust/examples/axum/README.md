@@ -41,6 +41,8 @@ PORT=3100 ZITADEL_ISSUER=http://localhost:8080/zitadel ZITADEL_CLIENT_ID=todo-se
 # Terminal 2: send the requests while the app runs.
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/api/orders
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/admin
+curl -s -o /dev/null -w "%{http_code}\n" -H "Accept: text/html" http://localhost:3100/admin
 ```
 
-The first request prints `200` and the second `401`.
+The first request prints `200` and the second `401`. The third request, `/admin` with curl's own `Accept: */*`, prints `401`. The fourth asks for a page the way a browser does, with `Accept: text/html`, and prints `302`, the redirect to the login.

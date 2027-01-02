@@ -66,7 +66,7 @@ Put the method and the path before the guard, so a request for another route nev
 
 ## Roles and scopes
 
-`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are guards of their own. A caller without the role or the scope gets `403`, and an anonymous caller gets `401` or a redirect to the login. To check two rules on one route, combine the guards with `ZitadelAllGuards`, because a route takes exactly one guard.
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are guards of their own. A caller without the role or the scope gets `403`, and an anonymous caller gets `401` with a `WWW-Authenticate` header, or a redirect to the login for a browser page load. To check two rules on one route, combine the guards with `ZitadelAllGuards`, because a route takes exactly one guard.
 
 ## Read the user
 

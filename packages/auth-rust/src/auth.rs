@@ -706,7 +706,8 @@ impl ZitadelGuards<'_> {
         ZitadelSignedOutGuard::new(self.auth.sessions()?.clone(), redirect_to)
     }
 
-    /// A role, a scope or an action.
+    /// A role, a scope or an action. Only a browser page load goes to the login page; other requests
+    /// without a caller get 401.
     pub fn permission(&self, subject: impl Into<ZitadelSubject>) -> Result<ZitadelPermissionGuard> {
         self.auth.permission_guard(subject)
     }

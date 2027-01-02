@@ -45,7 +45,7 @@ fn app(auth: &ZitadelAuth) -> Result<Route, Box<dyn std::error::Error>> {
 
 ## Roles, scopes and refusals
 
-`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` answer `403` to a caller without them. An anonymous caller gets `401` or a redirect to the login. A refusal is a `ZitadelPoemRefusal` error, so `catch_error` of the application sees it.
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` answer `403` to a caller without them. An anonymous caller gets `401` with a `WWW-Authenticate` header, or a redirect to the login for a browser page load. A refusal is a `ZitadelPoemRefusal` error, so `catch_error` of the application sees it.
 
 ## Sessions
 

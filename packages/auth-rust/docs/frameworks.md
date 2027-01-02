@@ -22,7 +22,7 @@ A guard is a `tower` layer: `route_layer(auth.guards().login()?.into_layer())`. 
 
 ### Roles and scopes
 
-`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are permission guards, and each one is a layer like the login guard. A caller without the role or the scope is answered `403`, and a caller with no token or session `401` or a redirect to the login.
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are permission guards, and each one is a layer like the login guard. A caller without the role or the scope is answered `403`, and a caller with no token or session `401` with a `WWW-Authenticate` header, or a redirect to the login for a browser page load.
 
 ### Read the user
 
@@ -62,7 +62,7 @@ A guard wraps a resource: `web::resource("/account").wrap(ZitadelActixRequire::n
 
 ### Roles and scopes
 
-`auth.guards().role("admin")` and `auth.guards().scope("reports:read")` are permission guards, and each one wraps a resource like the login guard. A caller without the role or the scope is answered `403`, and an anonymous caller is answered `401` or a redirect to the login.
+`auth.guards().role("admin")` and `auth.guards().scope("reports:read")` are permission guards, and each one wraps a resource like the login guard. A caller without the role or the scope is answered `403`, and an anonymous caller is answered `401` with a `WWW-Authenticate` header, or a redirect to the login for a browser page load.
 
 ### Read the user
 
@@ -161,7 +161,7 @@ Build one `ZitadelAuth` when the program starts, from the environment. Attach th
 
 ### Roles and scopes
 
-`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are guards like the login guard, and each one protects a group of routes. A caller without the role or the scope is answered `403`, and an anonymous caller `401` or a redirect to the login.
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are guards like the login guard, and each one protects a group of routes. A caller without the role or the scope is answered `403`, and an anonymous caller `401` with a `WWW-Authenticate` header, or a redirect to the login for a browser page load.
 
 ### Read the user
 
@@ -201,7 +201,7 @@ Build one `ZitadelAuth` when the program starts, from the environment. Mount the
 
 ### Roles and scopes
 
-`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are permission guards, and each one is a middleware like the login guard. A caller without the role or the scope is answered `403`, and an anonymous caller `401` or a redirect to the login.
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are permission guards, and each one is a middleware like the login guard. A caller without the role or the scope is answered `403`, and an anonymous caller `401` with a `WWW-Authenticate` header, or a redirect to the login for a browser page load.
 
 ### Read the user
 
@@ -241,7 +241,7 @@ Build one `ZitadelAuth` when the program starts, from the environment. Mount the
 
 ### Roles and scopes
 
-`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are permission guards, and each one is a hoop like the login guard. A caller without the role or the scope is answered `403`, and an anonymous caller `401` or a redirect to the login.
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are permission guards, and each one is a hoop like the login guard. A caller without the role or the scope is answered `403`, and an anonymous caller `401` with a `WWW-Authenticate` header, or a redirect to the login for a browser page load.
 
 ### Read the user
 

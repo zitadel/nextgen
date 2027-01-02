@@ -19,6 +19,8 @@ In an axum handler, take `ZitadelAxumPrincipal` or `ZitadelAxumUserSession` from
 
 The login guard sends a `GET` or `HEAD` request without a session to the login page, with status 302. Other methods get 401.
 
+The role, scope and permission guards send only a browser page load to the login page: a `GET` or `HEAD` request that accepts `text/html` and has no `Authorization` header. Every other request without a caller gets `401` with a `WWW-Authenticate` header, including a request with `Accept: */*`, a request without `Accept`, a request with a token and a `POST`. The login guard itself is unchanged.
+
 The permission and step-up guards of `auth.guards()` find the session themselves. You do not add the login guard before them. The step-up guard sends a page load to a stronger login, and answers other requests with a challenge.
 
 A guard refuses an option that it does not use, with `config_invalid`. `login_with(..)` needs the hosted login. `team(..)` on a scope needs `object(..)` first, because no team changes a scope of the caller. `callers` with services needs `tokens`, and `proofs` needs `tokens` and a checker.
