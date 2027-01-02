@@ -1,9 +1,9 @@
 //! An Actix Web application with a PKCE login, a protected page and logout.
 
 use actix_web::{App, HttpResponse, HttpServer, web};
+use zitadel_auth::actix::{ZitadelActixRequire, ZitadelActixRoutes, ZitadelActixUserSession};
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
-use zitadel_auth_actix::{ZitadelCurrentSession, ZitadelRequire};
 
 fn html(body: String) -> HttpResponse {
     HttpResponse::Ok().content_type("text/html").body(body)
@@ -14,7 +14,7 @@ async fn home() -> HttpResponse {
 }
 
 // The user ID comes from the login server, so it is not escaped here. Escape any other text.
-async fn account(session: ZitadelCurrentSession) -> HttpResponse {
+async fn account(session: ZitadelActixUserSession) -> HttpResponse {
     html(format!(
         r#"<p>Hello {}</p><form method="post" action="/auth/logout"><button>Log out</button></form>"#,
         session.user_id
@@ -27,10 +27,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let guard = auth.guards().login()?;
     HttpServer::new(move || {
         App::new()
-            .configure(zitadel_auth_actix::configure(auth.clone()))
+            .configure(ZitadelActixRoutes::new(auth.clone()).configure())
             .service(
                 web::resource("/account")
-                    .wrap(ZitadelRequire::new(guard.clone()))
+                    .wrap(ZitadelActixRequire::new(guard.clone()))
                     .route(web::get().to(account)),
             )
             .route("/", web::get().to(home))

@@ -14,7 +14,7 @@ use crate::guard::{Decided, ZitadelGuard, ZitadelRefuse, buffered, decide_with};
 
 /// A hoop that protects the routes under it with a guard. A refusal is written as the answer and
 /// stops the chain, so the handler never runs. A caller that the guard approves is put into the
-/// depot, where [`ZitadelSalvoDepotExt::zitadel_principal`] reads it.
+/// depot, where [`crate::salvo::ZitadelSalvoDepotExt::zitadel_principal`] reads it.
 #[derive(Clone)]
 pub struct ZitadelSalvoRequire {
     guard: Arc<dyn ZitadelGuard>,

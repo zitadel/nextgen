@@ -8,7 +8,7 @@ use zitadel_auth::port::ZitadelBody;
 use zitadel_auth::session::ZitadelUserSession;
 
 use crate::fixture::{API, app};
-use zitadel_auth_axum::ZitadelCurrentSession;
+use zitadel_auth::ZitadelAxumUserSession;
 
 const BILLING: &str = "https://billing.example.com";
 
@@ -35,7 +35,7 @@ async fn run(asked: &'static str, wanted: &'static str) -> String {
     let mut app = app("zitadel").await;
     let guard = app.auth.guards().login().unwrap().into_layer();
     let auth = app.auth.clone();
-    let route = get(move |session: ZitadelCurrentSession| {
+    let route = get(move |session: ZitadelAxumUserSession| {
         token(auth.clone(), session.into_inner(), wanted)
     });
     let auth = app.auth.clone();

@@ -17,12 +17,12 @@ description: Use when adding ZITADEL login, logout, token checks, permissions or
 
 ## Getting started
 
-Add the crate. The features `mcp` and `testkit` are optional. Guards, the session middleware and the login routes are `tower` services, so any `tower` server uses them. For axum, add `zitadel-auth-axum` for the extractors. For Actix Web, add `zitadel-auth-actix`. Each of these two crates has its own `SKILL.md` and `README.md`.
+Add the crate. The features `mcp` and `testkit` are optional. Guards, the session middleware and the login routes are `tower` services, so any `tower` server uses them. For axum, enable the `axum` feature of `zitadel-auth` for the extractors. For Actix Web, enable the `actix` feature of `zitadel-auth`. Each of these two crates has its own `SKILL.md` and `README.md`.
 
 ```toml
 [dependencies]
 zitadel-auth = { version = "0.1", features = ["mcp"] }
-zitadel-auth-axum = "0.1"
+zitadel-auth = { version = "0.1", features = ["axum"] }
 ```
 
 ```rust,no_run
@@ -48,9 +48,9 @@ use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth_axum::ZitadelCurrentSession;
+use zitadel_auth::ZitadelAxumUserSession;
 
-async fn account(session: ZitadelCurrentSession) -> String {
+async fn account(session: ZitadelAxumUserSession) -> String {
     format!("Hello {}", session.user_id)
 }
 
@@ -114,9 +114,9 @@ use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth_axum::ZitadelCurrentPrincipal;
+use zitadel_auth::ZitadelAxumPrincipal;
 
-async fn orders(caller: ZitadelCurrentPrincipal) -> String {
+async fn orders(caller: ZitadelAxumPrincipal) -> String {
     format!("Orders of {}", caller.id)
 }
 

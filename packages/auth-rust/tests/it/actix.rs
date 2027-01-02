@@ -5,6 +5,7 @@ mod flows;
 use actix_web::http::StatusCode;
 use actix_web::{App, HttpResponse, test, web};
 use http::HeaderValue;
+use zitadel_auth::actix::{ZitadelActixRequire, ZitadelActixRoutes};
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::credential::ZitadelSecret;
@@ -12,7 +13,6 @@ use zitadel_auth::failure::ZitadelAuthError;
 use zitadel_auth::guard::{ZitadelGuardResult, ZitadelProceed, ZitadelRefuse, from_fn};
 use zitadel_auth::login::ZitadelRedirect;
 use zitadel_auth::testkit::{ZitadelFakeIssuer, ZitadelFixedClock, ZitadelScriptedTransport};
-use zitadel_auth_actix::{ZitadelRequire, configure};
 
 fn auth() -> ZitadelAuth {
     let variables = [
@@ -34,7 +34,8 @@ fn auth() -> ZitadelAuth {
 
 #[actix_web::test]
 async fn the_login_route_sends_the_browser_to_the_login_server() {
-    let app = test::init_service(App::new().configure(configure(auth()))).await;
+    let app =
+        test::init_service(App::new().configure(ZitadelActixRoutes::new(auth()).configure())).await;
     let request = test::TestRequest::get().uri("/auth/login").to_request();
     let response = test::call_service(&app, request).await;
     assert!(response.status().is_redirection());
@@ -53,7 +54,7 @@ async fn the_login_route_sends_the_browser_to_the_login_server() {
 #[actix_web::test]
 async fn a_guarded_page_refuses_a_request_without_a_session() {
     let auth = auth();
-    let guard = ZitadelRequire::new(auth.guards().login().unwrap());
+    let guard = ZitadelActixRequire::new(auth.guards().login().unwrap());
     let app = test::init_service(
         App::new().service(web::resource("/private").wrap(guard).to(HttpResponse::Ok)),
     )
@@ -66,7 +67,7 @@ async fn a_guarded_page_refuses_a_request_without_a_session() {
 #[actix_web::test]
 async fn a_guarded_page_sends_a_page_load_to_the_login_server() {
     let auth = auth();
-    let guard = ZitadelRequire::new(auth.guards().login().unwrap());
+    let guard = ZitadelActixRequire::new(auth.guards().login().unwrap());
     let app = test::init_service(
         App::new().service(web::resource("/private").wrap(guard).to(HttpResponse::Ok)),
     )
@@ -79,20 +80,20 @@ async fn a_guarded_page_sends_a_page_load_to_the_login_server() {
 #[actix_web::test]
 async fn a_guard_cookie_is_secure_except_on_the_own_machine() {
     let proceeds = || {
-        ZitadelRequire::new(from_fn(|_| async {
+        ZitadelActixRequire::new(from_fn(|_| async {
             let mut proceed = ZitadelProceed::default();
             proceed.cookies.push(HeaderValue::from_static("a=1"));
             ZitadelGuardResult::Proceed(proceed)
         }))
     };
     let redirects = || {
-        ZitadelRequire::new(from_fn(|_| async {
+        ZitadelActixRequire::new(from_fn(|_| async {
             let cookies = vec![HeaderValue::from_static("a=1")];
             ZitadelGuardResult::Redirect(ZitadelRedirect::new("/in", cookies).unwrap())
         }))
     };
     let refuses = || {
-        ZitadelRequire::new(from_fn(|_| async {
+        ZitadelActixRequire::new(from_fn(|_| async {
             let mut refuse = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
             refuse
                 .headers
@@ -144,7 +145,8 @@ async fn a_request_without_a_host_header_is_read_by_its_address() {
         .http_client(ZitadelScriptedTransport::default())
         .build()
         .unwrap();
-    let app = test::init_service(App::new().configure(configure(auth))).await;
+    let app =
+        test::init_service(App::new().configure(ZitadelActixRoutes::new(auth).configure())).await;
     let request = test::TestRequest::post()
         .uri("http://app.test/auth/logout")
         .insert_header(("origin", "http://app.test"))

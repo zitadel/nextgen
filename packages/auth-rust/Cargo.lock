@@ -5251,10 +5251,12 @@ dependencies = [
 name = "zitadel-auth"
 version = "0.1.0"
 dependencies = [
+ "actix-web",
  "aes-gcm",
  "aes-kw",
  "async-trait",
  "axum",
+ "axum-core",
  "bytes",
  "ed25519-dalek",
  "futures-core",
@@ -5289,32 +5291,6 @@ dependencies = [
  "url",
  "warp",
  "zeroize",
- "zitadel-auth-axum",
-]
-
-[[package]]
-name = "zitadel-auth-actix"
-version = "0.1.0"
-dependencies = [
- "actix-web",
- "bytes",
- "futures-util",
- "http 1.6.0",
- "http-body-util",
- "serde_json",
- "tower-service",
- "zitadel-auth",
-]
-
-[[package]]
-name = "zitadel-auth-axum"
-version = "0.1.0"
-dependencies = [
- "axum",
- "axum-core",
- "http 1.6.0",
- "tokio",
- "zitadel-auth",
 ]
 
 [[package]]
@@ -5323,7 +5299,6 @@ version = "0.0.0"
 dependencies = [
  "actix-web",
  "zitadel-auth",
- "zitadel-auth-actix",
 ]
 
 [[package]]
@@ -5346,7 +5321,6 @@ dependencies = [
  "axum",
  "tokio",
  "zitadel-auth",
- "zitadel-auth-axum",
 ]
 
 [[package]]

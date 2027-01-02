@@ -1,7 +1,13 @@
 #![doc = include_str!("../README.md")]
 
+#[cfg(feature = "actix")]
+#[cfg_attr(docsrs, doc(cfg(feature = "actix")))]
+pub mod actix;
 pub mod auth;
 pub mod authorize;
+#[cfg(feature = "axum")]
+#[cfg_attr(docsrs, doc(cfg(feature = "axum")))]
+pub mod axum;
 #[cfg(feature = "mcp-rmcp-3")]
 #[cfg_attr(docsrs, doc(cfg(feature = "mcp")))]
 pub mod client;
@@ -53,6 +59,15 @@ pub mod token;
 pub mod warp;
 pub mod webhook;
 
+#[cfg(feature = "actix")]
+#[cfg_attr(docsrs, doc(cfg(feature = "actix")))]
+pub use self::actix::{
+    ZitadelActixError, ZitadelActixPrincipal, ZitadelActixRequire, ZitadelActixRoutes,
+    ZitadelActixSession, ZitadelActixUserSession,
+};
+#[cfg(feature = "axum")]
+#[cfg_attr(docsrs, doc(cfg(feature = "axum")))]
+pub use self::axum::{ZitadelAxumPrincipal, ZitadelAxumUserSession};
 #[cfg(all(feature = "poem", feature = "mcp-rmcp-3"))]
 #[cfg_attr(docsrs, doc(cfg(all(feature = "poem", feature = "mcp"))))]
 pub use self::poem::ZitadelPoemMcp;

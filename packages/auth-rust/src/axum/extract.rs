@@ -1,13 +1,12 @@
-#![doc = include_str!("../README.md")]
-
 use axum_core::body::Body;
 use axum_core::extract::FromRequestParts;
 use axum_core::response::Response;
 use http::request::Parts;
-use zitadel_auth::dialect::ZitadelPrincipal;
-use zitadel_auth::failure::ZitadelAuthError;
-use zitadel_auth::guard::ZitadelRefuse;
-use zitadel_auth::session::ZitadelUserSession;
+
+use crate::dialect::ZitadelPrincipal;
+use crate::failure::ZitadelAuthError;
+use crate::guard::ZitadelRefuse;
+use crate::session::ZitadelUserSession;
 
 /// What a guard or the session middleware put into the request. Without it the answer is 401.
 macro_rules! current {
@@ -46,29 +45,15 @@ macro_rules! current {
 
 current!(
     /// The caller that a guard found.
-    ZitadelCurrentPrincipal,
+    ZitadelAxumPrincipal,
     ZitadelPrincipal
 );
 current!(
     /// The session of the request.
-    ZitadelCurrentSession,
+    ZitadelAxumUserSession,
     ZitadelUserSession
 );
 
-/// Compiles the snippets of `SKILL.md`.
-#[cfg(doctest)]
-#[doc = include_str!("../SKILL.md")]
-struct Skill;
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn a_request_without_a_guard_is_refused() {
-        let mut parts = http::Request::new(()).into_parts().0;
-        let result = ZitadelCurrentSession::from_request_parts(&mut parts, &()).await;
-        let status = result.err().map(|r| r.status());
-        assert_eq!(status, Some(http::StatusCode::UNAUTHORIZED));
-    }
-}
+#[path = "extract_test.rs"]
+mod tests;

@@ -4,15 +4,15 @@ use actix_web::dev::ServiceResponse;
 use actix_web::http::header::{COOKIE, SET_COOKIE};
 use actix_web::{App, test, web};
 use serde_json::json;
+use zitadel_auth::actix::{
+    ZitadelActixRequire, ZitadelActixRoutes, ZitadelActixSession, ZitadelActixUserSession,
+};
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::dialect::ZitadelDialect as _;
 use zitadel_auth::port::ZitadelHttpClient as _;
 use zitadel_auth::session::ZitadelMemoryStore;
 use zitadel_auth::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
-use zitadel_auth_actix::{
-    ZitadelCurrentSession, ZitadelRequire, ZitadelSessionMiddleware, configure,
-};
 
 const NOW: u64 = 1_800_000_000;
 
@@ -49,7 +49,7 @@ fn cookies<B>(response: &ServiceResponse<B>) -> String {
         .join("; ")
 }
 
-async fn me(session: ZitadelCurrentSession) -> String {
+async fn me(session: ZitadelActixUserSession) -> String {
     session.user_id.to_string()
 }
 
@@ -57,13 +57,13 @@ macro_rules! app {
     ($auth:expr) => {
         test::init_service(
             App::new()
-                .configure(configure($auth.clone()))
+                .configure(ZitadelActixRoutes::new($auth.clone()).configure())
                 .service(
                     web::resource("/me")
-                        .wrap(ZitadelRequire::new($auth.guards().login().unwrap()))
+                        .wrap(ZitadelActixRequire::new($auth.guards().login().unwrap()))
                         .to(me),
                 )
-                .wrap(ZitadelSessionMiddleware::new($auth.clone())),
+                .wrap(ZitadelActixSession::new($auth.clone())),
         )
         .await
     };
@@ -182,7 +182,7 @@ async fn a_logout_message_ends_the_stored_session() {
     assert_ne!(get_me!(app, cookie).status().as_u16(), 200);
 }
 
-async fn refresh_token(session: ZitadelCurrentSession) -> String {
+async fn refresh_token(session: ZitadelActixUserSession) -> String {
     let token = session.tokens.refresh_token.as_ref();
     token.map_or_else(String::new, |token| token.reveal().to_owned())
 }
@@ -192,13 +192,13 @@ async fn a_refused_renewal_clears_the_cookie_of_a_stored_session() {
     let (auth, issuer, clock) = auth(true);
     let app = test::init_service(
         App::new()
-            .configure(configure(auth.clone()))
+            .configure(ZitadelActixRoutes::new(auth.clone()).configure())
             .service(
                 web::resource("/me")
-                    .wrap(ZitadelRequire::new(auth.guards().login().unwrap()))
+                    .wrap(ZitadelActixRequire::new(auth.guards().login().unwrap()))
                     .to(refresh_token),
             )
-            .wrap(ZitadelSessionMiddleware::new(auth.clone())),
+            .wrap(ZitadelActixSession::new(auth.clone())),
     )
     .await;
     let cookie = log_in!(app, issuer);
@@ -231,7 +231,10 @@ async fn the_paths_of_the_hosted_login_reach_the_server() {
         .http_client(transport.clone())
         .build()
         .unwrap();
-    let app = actix_web::test::init_service(actix_web::App::new().configure(configure(auth))).await;
+    let app = actix_web::test::init_service(
+        actix_web::App::new().configure(ZitadelActixRoutes::new(auth).configure()),
+    )
+    .await;
     for (path, upstream) in [
         ("/__nextgen/api/v1/x", "/api/v1/x"),
         (
@@ -266,11 +269,11 @@ macro_rules! hosted_app {
             App::new()
                 .service(
                     web::resource("/me")
-                        .wrap(ZitadelRequire::new(auth.guards().login().unwrap()))
+                        .wrap(ZitadelActixRequire::new(auth.guards().login().unwrap()))
                         .to(me),
                 )
                 .service(web::resource("/public").to(|| async { "public" }))
-                .wrap(ZitadelSessionMiddleware::new(auth)),
+                .wrap(ZitadelActixSession::new(auth)),
         )
         .await
     }};
@@ -351,8 +354,8 @@ async fn refuses_a_session_of_another_user_behind_a_resource_guard() {
     let guarded = test::init_service(
         App::new().service(
             web::resource("/me")
-                .wrap(ZitadelSessionMiddleware::new(auth.clone()))
-                .wrap(ZitadelRequire::new(bob))
+                .wrap(ZitadelActixSession::new(auth.clone()))
+                .wrap(ZitadelActixRequire::new(bob))
                 .to(me),
         ),
     )

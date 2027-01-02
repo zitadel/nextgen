@@ -1,4 +1,4 @@
-# zitadel-auth-axum
+# zitadel-auth, feature `axum`
 
 Login and API protection with [ZITADEL](https://zitadel.com) for [axum](https://github.com/tokio-rs/axum). This crate adds the extractors for axum to [`zitadel-auth`](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust). The guards, the login routes and the session middleware of `zitadel-auth` are `tower` services, so axum uses them as they are. The library is not released yet.
 
@@ -7,7 +7,7 @@ Login and API protection with [ZITADEL](https://zitadel.com) for [axum](https://
 ```toml
 [dependencies]
 zitadel-auth = "0.1"
-zitadel-auth-axum = "0.1"
+zitadel-auth = { version = "0.1", features = ["axum"] }
 ```
 
 ## Quick start
@@ -19,9 +19,9 @@ use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth_axum::ZitadelCurrentSession;
+use zitadel_auth::ZitadelAxumUserSession;
 
-async fn account(session: ZitadelCurrentSession) -> String {
+async fn account(session: ZitadelAxumUserSession) -> String {
     format!("Hello {}\n", session.user_id)
 }
 
@@ -33,7 +33,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-A guard is a `tower` layer, so `route_layer` puts it in front of the routes that were added before it. Mount the login routes with `route_service`, not with `nest_service`. `ZitadelCurrentSession` holds the session and `ZitadelCurrentPrincipal` holds the caller. A guard or the session middleware puts them into the request. A request without them gets status 401. To answer with an error of the library, return `http::Response::from(error)`. To start a login from your own handler, return `redirect.found()`.
+A guard is a `tower` layer, so `route_layer` puts it in front of the routes that were added before it. Mount the login routes with `route_service`, not with `nest_service`. `ZitadelAxumUserSession` holds the session and `ZitadelAxumPrincipal` holds the caller. A guard or the session middleware puts them into the request. A request without them gets status 401. To answer with an error of the library, return `http::Response::from(error)`. To start a login from your own handler, return `redirect.found()`.
 
 ## Optional sessions
 
@@ -69,9 +69,9 @@ use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth_axum::ZitadelCurrentPrincipal;
+use zitadel_auth::ZitadelAxumPrincipal;
 
-async fn orders(caller: ZitadelCurrentPrincipal) -> String {
+async fn orders(caller: ZitadelAxumPrincipal) -> String {
     format!("Orders of {}\n", caller.id)
 }
 
@@ -93,7 +93,7 @@ Turn on the feature `testkit` of `zitadel-auth` in `dev-dependencies`. `ZitadelF
 
 ## Example
 
-[examples/web](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/axum/examples/web) is a runnable application with a PKCE login, a protected page and logout. Run `make serve` in its folder. It starts a mock login server and the application on port 3000.
+[examples/axum](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/axum) is a runnable application with a PKCE login, a protected page and logout. Run `make serve` in its folder. It starts a mock login server and the application on port 3000.
 
 ## More
 
@@ -101,4 +101,4 @@ Login options, permissions, MCP and configuration are the same for every framewo
 
 ## License
 
-MIT, see [LICENSE](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/axum/LICENSE).
+MIT, see [LICENSE](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/LICENSE).

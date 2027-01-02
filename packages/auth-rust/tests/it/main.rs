@@ -1,5 +1,7 @@
 //! Tests against the mock login server in a container. They need Docker.
 
+#[cfg(feature = "actix")]
+mod actix;
 mod common;
 mod guard;
 mod login;

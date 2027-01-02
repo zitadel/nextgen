@@ -8,7 +8,7 @@ description: Use when adding ZITADEL login, logout, protected pages or API prote
 ## Rules
 
 1. Build one `ZitadelAuth` when the program starts, then call `ready()`.
-2. Do not parse or check tokens in the application. Read the caller with `ZitadelCurrentPrincipal` or `ZitadelCurrentSession`.
+2. Do not parse or check tokens in the application. Read the caller with `ZitadelActixPrincipal` or `ZitadelActixUserSession`.
 3. Do not write secrets in code. Set the variables of `.env.example` in the environment.
 4. Protect each route with a guard. Do not check the session by hand.
 5. Log out with a `POST` to `/auth/logout`, for example from a form. A link does not log out.
@@ -19,7 +19,7 @@ description: Use when adding ZITADEL login, logout, protected pages or API prote
 ```toml
 [dependencies]
 zitadel-auth = "0.1"
-zitadel-auth-actix = "0.1"
+zitadel-auth = { version = "0.1", features = ["actix"] }
 ```
 
 ```rust,no_run
@@ -39,9 +39,9 @@ async fn start() -> Result<ZitadelAuth, Box<dyn std::error::Error>> {
 ```rust,no_run
 use actix_web::web;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth_actix::{ZitadelCurrentSession, ZitadelRequire};
+use zitadel_auth::{ZitadelActixRequire, ZitadelActixRoutes, ZitadelActixUserSession};
 
-async fn account(session: ZitadelCurrentSession) -> String {
+async fn account(session: ZitadelActixUserSession) -> String {
     format!("Hello {}\n", session.user_id)
 }
 
@@ -51,26 +51,26 @@ fn app(
     let guard = auth.guards().login()?;
     Ok(move |config: &mut web::ServiceConfig| {
         config
-            .configure(zitadel_auth_actix::configure(auth))
+            .configure(ZitadelActixRoutes::new(auth).configure())
             .service(
                 web::resource("/account")
-                    .wrap(ZitadelRequire::new(guard))
+                    .wrap(ZitadelActixRequire::new(guard))
                     .route(web::get().to(account)),
             );
     })
 }
 ```
 
-`configure` mounts the login, callback and logout routes below `/auth`. `ZitadelRequire` puts a guard in front of a resource. `ZitadelCurrentSession` holds the session and `ZitadelCurrentPrincipal` holds the caller. A guard or the session middleware puts them into the request. A request without what a handler asks for gets status 401 and an empty body.
+`ZitadelActixRoutes::configure` mounts the login, callback and logout routes below `/auth`. `ZitadelActixRequire` puts a guard in front of a resource. `ZitadelActixUserSession` holds the session and `ZitadelActixPrincipal` holds the caller. A guard or the session middleware puts them into the request. A request without what a handler asks for gets status 401 and an empty body.
 
 ## Optional sessions
 
 ```rust,no_run
 use actix_web::{App, HttpResponse, web};
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth_actix::{ZitadelCurrentSession, ZitadelSessionMiddleware};
+use zitadel_auth::{ZitadelActixRoutes, ZitadelActixSession, ZitadelActixUserSession};
 
-async fn home(session: Option<ZitadelCurrentSession>) -> HttpResponse {
+async fn home(session: Option<ZitadelActixUserSession>) -> HttpResponse {
     let text = session.map_or_else(
         || "Welcome\n".to_owned(),
         |session| format!("Welcome back {}\n", session.user_id),
@@ -81,7 +81,7 @@ async fn home(session: Option<ZitadelCurrentSession>) -> HttpResponse {
 fn run(auth: ZitadelAuth) {
     let _app = App::new()
         .route("/", web::get().to(home))
-        .wrap(ZitadelSessionMiddleware::new(auth));
+        .wrap(ZitadelActixSession::new(auth));
 }
 ```
 
@@ -92,9 +92,9 @@ The session middleware is optional. The guards find the session themselves. Use 
 ```rust,no_run
 use actix_web::web;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth_actix::{ZitadelCurrentPrincipal, ZitadelRequire};
+use zitadel_auth::{ZitadelActixPrincipal, ZitadelActixRequire};
 
-async fn orders(caller: ZitadelCurrentPrincipal) -> String {
+async fn orders(caller: ZitadelActixPrincipal) -> String {
     format!("Orders of {}\n", caller.id)
 }
 
@@ -108,7 +108,7 @@ fn app(
     Ok(move |config: &mut web::ServiceConfig| {
         config.service(
             web::resource("/orders")
-                .wrap(ZitadelRequire::new(guard))
+                .wrap(ZitadelActixRequire::new(guard))
                 .route(web::get().to(orders)),
         );
     })

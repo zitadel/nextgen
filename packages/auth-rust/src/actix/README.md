@@ -1,4 +1,4 @@
-# zitadel-auth-actix
+# zitadel-auth, feature `actix`
 
 Login and API protection with [ZITADEL](https://zitadel.com) for [Actix Web](https://actix.rs). This crate adapts the guards, the login routes and the session middleware of [`zitadel-auth`](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust) to Actix, and adds extractors. The library is not released yet.
 
@@ -7,7 +7,7 @@ Login and API protection with [ZITADEL](https://zitadel.com) for [Actix Web](htt
 ```toml
 [dependencies]
 zitadel-auth = "0.1"
-zitadel-auth-actix = "0.1"
+zitadel-auth = { version = "0.1", features = ["actix"] }
 ```
 
 ## Quick start
@@ -17,9 +17,9 @@ Set the variables of [`.env.example`](https://github.com/zitadel/nextgen/tree/ma
 ```rust,no_run
 use actix_web::web;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth_actix::{ZitadelCurrentSession, ZitadelRequire};
+use zitadel_auth::{ZitadelActixRequire, ZitadelActixRoutes, ZitadelActixUserSession};
 
-async fn account(session: ZitadelCurrentSession) -> String {
+async fn account(session: ZitadelActixUserSession) -> String {
     format!("Hello {}\n", session.user_id)
 }
 
@@ -29,26 +29,26 @@ fn app(
     let guard = auth.guards().login()?;
     Ok(move |config: &mut web::ServiceConfig| {
         config
-            .configure(zitadel_auth_actix::configure(auth))
+            .configure(ZitadelActixRoutes::new(auth).configure())
             .service(
                 web::resource("/account")
-                    .wrap(ZitadelRequire::new(guard))
+                    .wrap(ZitadelActixRequire::new(guard))
                     .route(web::get().to(account)),
             );
     })
 }
 ```
 
-`configure` mounts the login, callback and logout routes below `/auth`, and the paths of the hosted login. `ZitadelRequire` puts a guard in front of a resource. `ZitadelCurrentSession` holds the session and `ZitadelCurrentPrincipal` holds the caller. A guard or the session middleware puts them into the request. A request without what a handler asks for gets status 401 and an empty body.
+`ZitadelActixRoutes::configure` mounts the login, callback and logout routes below `/auth`, and the paths of the hosted login. `ZitadelActixRequire` puts a guard in front of a resource. `ZitadelActixUserSession` holds the session and `ZitadelActixPrincipal` holds the caller. A guard or the session middleware puts them into the request. A request without what a handler asks for gets status 401 and an empty body.
 
 ## Optional sessions
 
 ```rust,no_run
 use actix_web::{App, HttpResponse, web};
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth_actix::{ZitadelCurrentSession, ZitadelSessionMiddleware};
+use zitadel_auth::{ZitadelActixRoutes, ZitadelActixSession, ZitadelActixUserSession};
 
-async fn home(session: Option<ZitadelCurrentSession>) -> HttpResponse {
+async fn home(session: Option<ZitadelActixUserSession>) -> HttpResponse {
     let text = session.map_or_else(
         || "Welcome\n".to_owned(),
         |session| format!("Welcome back {}\n", session.user_id),
@@ -59,7 +59,7 @@ async fn home(session: Option<ZitadelCurrentSession>) -> HttpResponse {
 fn run(auth: ZitadelAuth) {
     let _app = App::new()
         .route("/", web::get().to(home))
-        .wrap(ZitadelSessionMiddleware::new(auth));
+        .wrap(ZitadelActixSession::new(auth));
 }
 ```
 
@@ -70,9 +70,9 @@ The session middleware is optional. The guards find the session themselves. Use 
 ```rust,no_run
 use actix_web::web;
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth_actix::{ZitadelCurrentPrincipal, ZitadelRequire};
+use zitadel_auth::{ZitadelActixPrincipal, ZitadelActixRequire};
 
-async fn orders(caller: ZitadelCurrentPrincipal) -> String {
+async fn orders(caller: ZitadelActixPrincipal) -> String {
     format!("Orders of {}\n", caller.id)
 }
 
@@ -86,7 +86,7 @@ fn app(
     Ok(move |config: &mut web::ServiceConfig| {
         config.service(
             web::resource("/orders")
-                .wrap(ZitadelRequire::new(guard))
+                .wrap(ZitadelActixRequire::new(guard))
                 .route(web::get().to(orders)),
         );
     })
@@ -101,7 +101,7 @@ Turn on the feature `testkit` of this crate in `dev-dependencies`. `test::fake_u
 
 ## Example
 
-[examples/web](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/actix/examples/web) is a runnable application with a PKCE login, a protected page and logout. Run `make serve` in its folder. It starts a mock login server and the application on port 3000.
+[examples/actix](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/actix) is a runnable application with a PKCE login, a protected page and logout. Run `make serve` in its folder. It starts a mock login server and the application on port 3000.
 
 ## More
 
@@ -109,4 +109,4 @@ Login options, permissions, MCP and configuration are the same for every framewo
 
 ## License
 
-MIT, see [LICENSE](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/LICENSE).
+MIT, see [LICENSE](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/LICENSE).

@@ -7,5 +7,4 @@ license = "MIT"
 
 [dependencies]
 actix-web = { version = "4", default-features = false, features = ["macros"] }
-zitadel-auth = { path = "../../.." }
-zitadel-auth-actix = { path = "../.." }
+zitadel-auth = { path = "../..", features = ["actix"] }

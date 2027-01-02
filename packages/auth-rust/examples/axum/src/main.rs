@@ -3,17 +3,17 @@
 use axum::Router;
 use axum::response::Html;
 use axum::routing::get;
+use zitadel_auth::ZitadelAxumUserSession;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth_axum::ZitadelCurrentSession;
 
 async fn home() -> Html<&'static str> {
     Html(r#"<a href="/account">Your account</a>"#)
 }
 
 // The user ID comes from the login server, so it is not escaped here. Escape any other text.
-async fn account(session: ZitadelCurrentSession) -> Html<String> {
+async fn account(session: ZitadelAxumUserSession) -> Html<String> {
     Html(format!(
         r#"<p>Hello {}</p><form method="post" action="/auth/logout"><button>Log out</button></form>"#,
         session.user_id

@@ -1,6 +1,6 @@
 # Get started
 
-`zitadel-auth` logs users in and protects APIs with Zitadel. It works with every `tower` server. The crate `zitadel-auth-axum` in `axum/` has the extractors for axum. The crate `zitadel-auth-actix` in `actix/` wraps Actix Web.
+`zitadel-auth` logs users in and protects APIs with Zitadel. It works with every `tower` server. The `axum` feature of `zitadel-auth` has the extractors for axum. The crate the `actix` feature of `zitadel-auth` wraps Actix Web.
 
 ## Configure
 
@@ -39,8 +39,8 @@ The examples in `examples/` show an API, a web application and an MCP server.
 | Framework | Crate | What it gives | Tested |
 | --- | --- | --- | --- |
 | Any `tower` server | `zitadel-auth` | guard layers, the session middleware and the login routes as services | With axum |
-| [axum](https://github.com/tokio-rs/axum) | [`zitadel-auth-axum`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/axum/README.md) | the extractors `ZitadelCurrentSession` and `ZitadelCurrentPrincipal`, next to the `tower` services | Yes |
-| [Actix Web](https://actix.rs) | [`zitadel-auth-actix`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md) | the guard, the session middleware, the login routes and extractors | Yes |
+| [axum](https://github.com/tokio-rs/axum) | [`axum` feature](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/src/axum/README.md) | the extractors `ZitadelAxumUserSession` and `ZitadelAxumPrincipal`, next to the `tower` services | Yes |
+| [Actix Web](https://actix.rs) | [`actix` feature](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/src/actix/README.md) | the guard, the session middleware, the login routes and extractors | Yes |
 | [Warp](https://github.com/seanmonstar/warp) | `zitadel-auth` with the feature `warp` | the route `ZitadelWarpRequire::protect` | Yes |
 | [Rocket](https://rocket.rs) | `zitadel-auth` with the feature `rocket` | the route wrapper `ZitadelRocketRequire`, its fairing and the request guard `ZitadelRocketPrincipal` | Yes |
 | [Poem](https://github.com/poem-web/poem) | `zitadel-auth` with the feature `poem` | the middleware `ZitadelPoemRequire`, the extractor `ZitadelPoemPrincipal` and the login routes `ZitadelPoemRoutes` | Yes |

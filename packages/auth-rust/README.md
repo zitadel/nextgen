@@ -7,8 +7,8 @@ Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works 
 | Framework | Crate | What it gives | Tested |
 | --- | --- | --- | --- |
 | Any `tower` server | `zitadel-auth` | guard layers, the session middleware and the login routes as services | With axum |
-| [axum](https://github.com/tokio-rs/axum) | [`zitadel-auth-axum`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/axum/README.md) | the extractors `ZitadelCurrentSession` and `ZitadelCurrentPrincipal`, next to the `tower` services | Yes |
-| [Actix Web](https://actix.rs) | [`zitadel-auth-actix`](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md) | the guard, the session middleware, the login routes and extractors | Yes |
+| [axum](https://github.com/tokio-rs/axum) | [`axum` feature](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/src/axum/README.md) | the extractors `ZitadelAxumUserSession` and `ZitadelAxumPrincipal`, next to the `tower` services | Yes |
+| [Actix Web](https://actix.rs) | [`actix` feature](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/src/actix/README.md) | the guard, the session middleware, the login routes and extractors | Yes |
 | [Warp](https://github.com/seanmonstar/warp) | `zitadel-auth` with the feature `warp` | the route `ZitadelWarpRequire::protect`, and the MCP filter `mcp` with the feature `mcp`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
 | [Rocket](https://rocket.rs) | `zitadel-auth` with the feature `rocket` | the route wrapper `ZitadelRocketRequire`, its fairing, the request guard `ZitadelRocketPrincipal`, and the MCP routes `mcp` with the feature `mcp`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
 | [Poem](https://github.com/poem-web/poem) | `zitadel-auth` with the feature `poem` | the middleware `ZitadelPoemRequire`, the session middleware `ZitadelPoemSession`, the extractor `ZitadelPoemPrincipal`, the login routes `ZitadelPoemRoutes` and the MCP endpoint `ZitadelPoemMcp` with the feature `mcp`; see [frameworks](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/frameworks.md) | Yes |
@@ -21,13 +21,13 @@ Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works 
 ```toml
 [dependencies]
 zitadel-auth = { version = "0.1", features = ["mcp"] }
-zitadel-auth-axum = "0.1" # for axum
+zitadel-auth = { version = "0.1", features = ["axum"] } # for axum
 
 [dev-dependencies]
 zitadel-auth = { version = "0.1", features = ["testkit"] }
 ```
 
-The features `tokio` and `reqwest` are on by default. The other features are `mcp`, `opentelemetry` and `testkit`, and `warp`, `rocket`, `poem` and `salvo` for the adapters in the table above, which are off by default. The MCP routes of each adapter need the feature `mcp` too. For Actix Web, add the crate `zitadel-auth-actix` instead of `zitadel-auth-axum`.
+The features `tokio` and `reqwest` are on by default. The other features are `mcp`, `opentelemetry` and `testkit`, `warp`, `rocket`, `poem`, `salvo`, `axum` and `actix` for the adapters in the table above, which are off by default. The MCP routes of each adapter need the feature `mcp` too. For Actix Web, add the crate `zitadel-auth-actix` instead of `zitadel-auth-axum`.
 
 ## Quick start
 
@@ -56,9 +56,9 @@ use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth_axum::ZitadelCurrentSession;
+use zitadel_auth::ZitadelAxumUserSession;
 
-async fn account(session: ZitadelCurrentSession) -> String {
+async fn account(session: ZitadelAxumUserSession) -> String {
     format!("Hello {}", session.user_id)
 }
 
@@ -139,9 +139,9 @@ use axum::Router;
 use axum::routing::get;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::guard::ZitadelGuardExt as _;
-use zitadel_auth_axum::ZitadelCurrentPrincipal;
+use zitadel_auth::ZitadelAxumPrincipal;
 
-async fn orders(caller: ZitadelCurrentPrincipal) -> String {
+async fn orders(caller: ZitadelAxumPrincipal) -> String {
     format!("Orders of {}", caller.id)
 }
 
@@ -428,7 +428,7 @@ cargo test --workspace --all-features
 
 ## Examples
 
-Each framework crate has one web example: [axum](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/axum/examples/web) and [Actix Web](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/actix/examples/web). The folder [`examples/`](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples) shows this crate alone, on `tower` and `hyper`. It has a [web application](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/web) (port 3000), one with the [hosted login](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/hosted) (port 3000), an [API](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/api) (port 3001) and an [MCP server](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/mcp) (port 3002).
+Each framework has one web example: [axum](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/axum) and [Actix Web](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/actix). The folder [`examples/`](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples) shows this crate alone, on `tower` and `hyper`. It has a [web application](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/web) (port 3000), one with the [hosted login](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/hosted) (port 3000), an [API](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/api) (port 3001) and an [MCP server](https://github.com/zitadel/nextgen/tree/main/packages/auth-rust/examples/mcp) (port 3002).
 
 ## License
 

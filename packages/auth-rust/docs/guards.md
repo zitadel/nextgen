@@ -15,7 +15,7 @@ A request with a `Bearer` or `DPoP` token is decided by the token alone: the ses
 
 Your own guard implements `ZitadelGuard`. Test it with `testkit::test_guard`.
 
-In an axum handler, take `ZitadelCurrentPrincipal` or `ZitadelCurrentSession` from the crate `zitadel-auth-axum` as an argument. A request without a guard gets 401.
+In an axum handler, take `ZitadelAxumPrincipal` or `ZitadelAxumUserSession` from the `axum` feature of `zitadel-auth` as an argument. A request without a guard gets 401.
 
 The login guard sends a `GET` or `HEAD` request without a session to the login page, with status 302. Other methods get 401.
 
