@@ -50,6 +50,8 @@ e.GET("/admin", adminPage, echoauth.RequireRole(a, "admin"))
 e.GET("/api/orders", ordersHandler, echoauth.RequireScope(a, "https://api.example.com/orders", "orders:read"))
 ```
 
+`RequireRole` works on the session and refuses a bearer token by sending it to login, so an API client gets a redirect. Use `RequireScope` for an API.
+
 The address given to `RequireScope` is the audience of the token, so the token must carry it in `aud`. A missing token gets 401 with a challenge, a token without the scope gets 403 with `insufficient_scope`, and a token for another audience gets 401 with `invalid_token`.
 
 ## Read the user
