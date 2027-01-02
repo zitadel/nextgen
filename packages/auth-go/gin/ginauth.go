@@ -147,9 +147,11 @@ func adapt(config Config, middleware func(http.Handler) http.Handler) gin.Handle
 		}
 		rec := newRecorder()
 		var passed *http.Request
+		slotCtx, lastRefusal := guard.CaptureRefusal(c.Request.Context())
 		middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 			passed = r
-		})).ServeHTTP(rec, c.Request)
+		})).ServeHTTP(rec, c.Request.WithContext(slotCtx))
+		rec.refusal = lastRefusal()
 		if passed == nil {
 			answer(c, rec, handle)
 			return
@@ -183,6 +185,9 @@ func answer(c *gin.Context, rec *recorder, handle func(*gin.Context, error)) {
 	}
 	copyHeader(c, rec.header, "Content-Type")
 	refusal := &guard.Refusal{Status: rec.status, Header: rec.header, Body: bytes.Clone(rec.body.Bytes())}
+	if captured := rec.refusal; captured != nil {
+		refusal.Code, refusal.ErrorName = captured.Code, captured.ErrorName
+	}
 	c.Abort()
 	_ = c.Error(refusal)
 	c.Status(refusal.Status)
@@ -215,6 +220,8 @@ type recorder struct {
 	status int
 	wrote  bool
 	body   bytes.Buffer
+	// refusal is the refusal of the guard, when the guard refused the request.
+	refusal *guard.Refusal
 }
 
 func newRecorder() *recorder {

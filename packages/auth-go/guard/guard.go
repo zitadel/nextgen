@@ -51,6 +51,7 @@ type ZitadelGuardResult struct {
 	cookies   []*http.Cookie
 	status    int
 	code      failure.ZitadelErrorCode
+	errorName string
 	header    http.Header
 	problem   *failure.ZitadelProblem
 	cause     error
@@ -76,6 +77,11 @@ type Refusal struct {
 	Header http.Header
 	// Body is the body of a problem response. It is empty otherwise.
 	Body []byte
+	// Code is the error code of the refusal, which a problem response also carries.
+	Code failure.ZitadelErrorCode
+	// ErrorName is the error of the challenge, such as insufficient_scope or
+	// invalid_token (RFC 6750). It is empty when the challenge names none.
+	ErrorName string
 }
 
 // Error returns the status text of the refusal.
@@ -87,6 +93,11 @@ type ZitadelRefuseOption func(*ZitadelGuardResult)
 // WithChallenge adds a WWW-Authenticate header.
 func WithChallenge(c failure.ZitadelChallenge) ZitadelRefuseOption {
 	return func(r *ZitadelGuardResult) { r.header.Add("WWW-Authenticate", c.String()) }
+}
+
+// WithErrorName names the error of the challenge, which Refusal.ErrorName carries.
+func WithErrorName(name string) ZitadelRefuseOption {
+	return func(r *ZitadelGuardResult) { r.errorName = name }
 }
 
 // WithHeader adds a header.
@@ -353,11 +364,16 @@ func WithErrorHandler(handle ErrorHandler) MiddlewareOption {
 // respond writes the answer of a guard that did not pass the request on. A
 // redirect, and every refusal without an ErrorHandler, is written as it is.
 func respond(w http.ResponseWriter, r *http.Request, result ZitadelGuardResult, handle ErrorHandler) {
-	if handle == nil || result.outcome != refuse {
+	if result.outcome != refuse {
 		result.Write(w, r)
 		return
 	}
 	refusal := result.refusal(r)
+	record(r, refusal)
+	if handle == nil {
+		result.Write(w, r)
+		return
+	}
 	for name, values := range refusal.Header {
 		if name == "Content-Type" {
 			continue
@@ -370,6 +386,28 @@ func respond(w http.ResponseWriter, r *http.Request, result ZitadelGuardResult, 
 	handle(answer, r, refusal)
 	if !answer.wrote {
 		w.WriteHeader(refusal.Status)
+	}
+}
+
+// refusalKey is the context key of the slot that CaptureRefusal returns.
+type refusalKey struct{}
+
+// refusalSlot keeps the refusal of one request.
+type refusalSlot struct{ refusal *Refusal }
+
+// CaptureRefusal returns a context that keeps the refusal of a guard on a request
+// that carries it, and a function that returns that refusal, or nil when the
+// request was not refused. The adapters of the frameworks use it to pass the
+// error code of a refusal on to their error handlers.
+func CaptureRefusal(ctx context.Context) (context.Context, func() *Refusal) {
+	slot := &refusalSlot{}
+	return context.WithValue(ctx, refusalKey{}, slot), func() *Refusal { return slot.refusal }
+}
+
+// record keeps the refusal on the slot of the request, if the request has one.
+func record(r *http.Request, refusal *Refusal) {
+	if slot, ok := r.Context().Value(refusalKey{}).(*refusalSlot); ok {
+		slot.refusal = refusal
 	}
 }
 
@@ -386,7 +424,7 @@ func (r ZitadelGuardResult) refusal(request *http.Request) *Refusal {
 	if status < http.StatusBadRequest {
 		status = http.StatusInternalServerError
 	}
-	out := &Refusal{Status: status, Header: header}
+	out := &Refusal{Status: status, Header: header, Code: r.code, ErrorName: r.errorName}
 	if len(r.cookies) > 0 {
 		header.Set("Cache-Control", "private, no-store")
 	}

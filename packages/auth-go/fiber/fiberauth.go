@@ -161,9 +161,11 @@ func adapt(config Config, limit int64, middleware func(http.Handler) http.Handle
 		}
 		rec := newRecorder()
 		var passed *http.Request
+		slotCtx, lastRefusal := guard.CaptureRefusal(r.Context())
 		middleware(http.HandlerFunc(func(_ http.ResponseWriter, next *http.Request) {
 			passed = next
-		})).ServeHTTP(rec, r)
+		})).ServeHTTP(rec, r.WithContext(slotCtx))
+		rec.refusal = lastRefusal()
 		if passed == nil {
 			return answer(c, rec, handle)
 		}
@@ -190,7 +192,11 @@ func answer(c fiber.Ctx, rec *recorder, handle fiber.ErrorHandler) error {
 	}
 	copyHeader(c, rec.header, "Content-Type")
 	c.Status(rec.status)
-	return handle(refused{c}, &guard.Refusal{Status: rec.status, Header: rec.header, Body: bytes.Clone(rec.body.Bytes())})
+	out := &guard.Refusal{Status: rec.status, Header: rec.header, Body: bytes.Clone(rec.body.Bytes())}
+	if captured := rec.refusal; captured != nil {
+		out.Code, out.ErrorName = captured.Code, captured.ErrorName
+	}
+	return handle(refused{c}, out)
 }
 
 // refused is the context that an ErrorHandler gets for a refusal. Its Next does
@@ -223,6 +229,8 @@ type recorder struct {
 	status int
 	wrote  bool
 	body   bytes.Buffer
+	// refusal is the refusal of the guard, when the guard refused the request.
+	refusal *guard.Refusal
 }
 
 func newRecorder() *recorder {

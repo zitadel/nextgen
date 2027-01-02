@@ -26,6 +26,7 @@ import (
 	"go.zitadel.com/auth/fiber/fiberauthtest"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/testkit"
 )
 
@@ -723,6 +724,30 @@ func TestScopeRouteRefusesAMissingScope(t *testing.T) {
 	status, header, _ := send(t, router, http.MethodGet, "/orders", "", map[string]string{"Authorization": "Bearer " + token})
 	if status != http.StatusForbidden || !strings.Contains(header.Get("WWW-Authenticate"), "insufficient_scope") || reached.Load() != 0 {
 		t.Fatal(status, header, reached.Load())
+	}
+}
+
+func TestScopeRefusalTellsTheErrorHandlerItIsAScopeError(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(issuer.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, err := a.Resource(orders, resource.WithScopes("orders:read"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got *guard.Refusal
+	router := fiber.New()
+	router.Get("/orders", fiberauth.RequireWithConfig(api.Guard(), fiberauth.Config{ErrorHandler: func(c fiber.Ctx, err error) error {
+		got, _ = errors.AsType[*guard.Refusal](err)
+		return fiberauth.DefaultErrorHandler(c, err)
+	}}), func(c fiber.Ctx) error { return c.SendString("in") })
+	token := issuer.Token(testkit.NewFakeUser("ada"), orders)
+	status, _, _ := send(t, router, http.MethodGet, "/orders", "", map[string]string{"Authorization": "Bearer " + token})
+	if status != http.StatusForbidden || got == nil || got.ErrorName != "insufficient_scope" || got.Code != failure.CodePermissionMissing {
+		t.Fatal(status, got)
 	}
 }
 

@@ -624,6 +624,32 @@ func TestErrorHandlerWritingWithoutAStatusKeepsTheRefusalStatus(t *testing.T) {
 	}
 }
 
+func TestErrorHandlerGetsTheErrorCodeAndTheChallengeError(t *testing.T) {
+	t.Parallel()
+	g := fixed(guard.Refuse(403, failure.CodePermissionMissing, guard.WithErrorName("insufficient_scope")))
+	var got *guard.Refusal
+	reached := false
+	serveWithHandler(g, func(_ http.ResponseWriter, _ *http.Request, refusal *guard.Refusal) {
+		got = refusal
+	}, get(), &reached)
+	if got == nil || got.Code != failure.CodePermissionMissing || got.ErrorName != "insufficient_scope" {
+		t.Fatal(got)
+	}
+}
+
+func TestCaptureRefusalKeepsTheRefusalOfTheRequest(t *testing.T) {
+	t.Parallel()
+	ctx, refused := guard.CaptureRefusal(get().Context())
+	w := httptest.NewRecorder()
+	guard.Middleware(fixed(guard.Refuse(403, failure.CodePermissionMissing, guard.WithErrorName("insufficient_scope"))))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("a refused request reached the handler")
+	})).ServeHTTP(w, get().WithContext(ctx))
+	got := refused()
+	if got == nil || got.Status != http.StatusForbidden || got.Code != failure.CodePermissionMissing || got.ErrorName != "insufficient_scope" {
+		t.Fatal(got)
+	}
+}
+
 func TestRedirectIsSentWithoutTheErrorHandler(t *testing.T) {
 	t.Parallel()
 	reached := false

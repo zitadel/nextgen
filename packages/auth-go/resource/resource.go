@@ -239,7 +239,7 @@ func (g *ZitadelResourceGuard) refuse(status int, scheme, errorName string, code
 	if status == http.StatusUnauthorized || errorName == "insufficient_scope" {
 		challenge.Scope = ids.Strings(g.resource.options.scopes)
 	}
-	opts := []guard.ZitadelRefuseOption{guard.WithCause(cause)}
+	opts := []guard.ZitadelRefuseOption{guard.WithCause(cause), guard.WithErrorName(errorName)}
 	for _, c := range binding.Challenges(challenge, scheme, g.resource.options.proofs) {
 		opts = append(opts, guard.WithChallenge(c))
 	}
