@@ -6,7 +6,7 @@ import {
   type ZitadelDialect,
   type ZitadelExpectation,
   type ZitadelPrincipal,
-  type ZitadelPrincipalKind,
+  ZitadelPrincipalKind,
   type ZitadelTokenVerifier,
 } from "../dialect/dialect.ts";
 import { ZitadelAuthError, ZitadelChallenge } from "../failure/failure.ts";
@@ -128,7 +128,12 @@ function current(
     const { principal, session } = checked;
     const sameInstance = checked.owner !== undefined && checked.owner === ownerOf(first);
     // A login guard only reads the session, which an earlier guard of the same instance did.
-    if (sameInstance && first instanceof ZitadelLoginGuard) {
+    // A service caller has no session, so it never passes a login guard this way.
+    if (
+      sameInstance &&
+      first instanceof ZitadelLoginGuard &&
+      principal.kind === ZitadelPrincipalKind.User
+    ) {
       return Promise.resolve({ kind: "proceed", principal, session });
     }
     if (sameInstance && first instanceof ZitadelRejectGuard && first.repeats(session)) {

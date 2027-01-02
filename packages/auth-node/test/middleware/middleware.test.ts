@@ -178,6 +178,19 @@ describe("SessionMiddleware", () => {
     expect(await response.json()).toEqual({ principal: null, session: "user-1" });
   });
 
+  it("runs an unsafe request of another site without the session or the user", async () => {
+    const { auth, cookie } = await setup();
+    const response = await auth.middleware().handle(
+      new Request(`${app}/`, {
+        method: "POST",
+        headers: { cookie, "sec-fetch-site": "cross-site" },
+      }),
+      async (_request, { principal, session }) =>
+        Response.json({ principal: principal?.id ?? null, session: session?.userId ?? null }),
+    );
+    expect(await response.json()).toEqual({ principal: null, session: null });
+  });
+
   it("passes a request without a session on", async () => {
     const { auth } = await setup();
     const response = await auth

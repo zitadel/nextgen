@@ -2592,6 +2592,16 @@ describe("ASessionBelongsToOneCaller", () => {
     await expect(use({ sub: "alice" })).resolves.toBe(200);
   });
 
+  it("refuses a session to a token with other scopes than the one that opened it", async () => {
+    const { hard, sessionful, session } = bypass;
+    const { request } = await hard({}, sessionful);
+    await request("initialize", {}, { sub: "alice", scope: "todos:read" });
+    const use = async (scope: string) =>
+      (await request("ping", {}, { sub: "alice", scope }, session)).status;
+    await expect(use("todos:read")).resolves.toBe(200);
+    await expect(use("todos:write")).resolves.toBe(404);
+  });
+
   it.each([[{ sub: "alice" }], [undefined]])(
     "gives a session opened by %o to one client of the user only",
     async (opener) => {

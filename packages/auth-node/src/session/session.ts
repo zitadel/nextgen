@@ -449,9 +449,9 @@ export class ZitadelSessions {
     if (this.#source instanceof ZitadelStoredSession && this.#renewable(session)) {
       return this.#openStored(this.#source, session, options);
     }
-    const { next, refused } = await this.#renew(session, options);
+    const { next, unsaved } = await this.#renew(session, options);
     // Another server can have renewed the same cookie, so an old one is not written.
-    return refused ? { session: next, cookies: [] } : this.#touch(session, next, options);
+    return unsaved ? { session: next, cookies: [] } : this.#touch(session, next, options);
   }
 
   /**
@@ -493,9 +493,9 @@ export class ZitadelSessions {
         if (current === undefined) {
           return { session: undefined, cookies: [] };
         }
-        const { next, refused } = await this.#renew(current);
+        const { next, unsaved } = await this.#renew(current);
         lease.throwIfAborted();
-        return refused ? { session: next, cookies: [] } : this.#touch(current, next);
+        return unsaved ? { session: next, cookies: [] } : this.#touch(current, next);
       },
       {
         leaseSeconds: this.#leaseSeconds,
@@ -557,7 +557,7 @@ export class ZitadelSessions {
   async #renew(
     session: ZitadelUserSession,
     options?: ZitadelCallOptions,
-  ): Promise<{ readonly next: ZitadelUserSession; readonly refused?: boolean }> {
+  ): Promise<{ readonly next: ZitadelUserSession; readonly unsaved?: boolean }> {
     const { expiresAt, refreshToken } = session.tokens;
     const now = this.#clock.now().getTime();
     if (
@@ -581,13 +581,14 @@ export class ZitadelSessions {
       const tokens = await this.#renewer.renew(session.tokens, { signal: options?.signal });
       return { next: session.with({ tokens }) };
     } catch (error) {
+      // A temporary failure keeps the stored tokens as they are: the old ones are not saved again.
       if (ZitadelAuthError.is(error, "server_unavailable")) {
-        return { next: session.with({}, error) };
+        return { next: session.with({}, error), unsaved: true };
       }
       if (!ZitadelAuthError.is(error, "renewal_refused")) {
         throw error;
       }
-      return { next: await this.#refused(session, expiresAt, error, options), refused: true };
+      return { next: await this.#refused(session, expiresAt, error, options), unsaved: true };
     }
   }
 

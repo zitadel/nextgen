@@ -15,6 +15,10 @@ import type { ZitadelKeySet } from "../jose/keyset.ts";
 import type { ZitadelTokenClient } from "../grant/grant.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 
+function typeName(value: string): string {
+  return value.toLowerCase().replace(/^application\//, "");
+}
+
 /**
  * ZITADEL v4 writes the type `JWT`, so an ID token and a logout token are told
  * apart by their claims.
@@ -29,11 +33,10 @@ function requireAccessToken(token: string, want: string | undefined): void {
   } catch {
     throw new ZitadelAuthError("token_invalid", {});
   }
-  const name = (value: string): string => value.toLowerCase().replace(/^application\//, "");
   if (header.typ !== undefined && typeof header.typ !== "string") {
     throw new ZitadelAuthError("token_invalid", {});
   }
-  const type = name(header.typ ?? "");
+  const type = typeName(header.typ ?? "");
   const idOnly = ["nonce", "at_hash", "sid", "azp", "events"];
   const access =
     want === undefined
@@ -42,7 +45,7 @@ function requireAccessToken(token: string, want: string | undefined): void {
           !idOnly.some((one) => one in claims) &&
           typeof claims.jti === "string" &&
           claims.jti !== "")
-      : type === name(want);
+      : type === typeName(want);
   if (!access) {
     throw new ZitadelAuthError("token_invalid", {});
   }
@@ -140,6 +143,15 @@ export class ZitadelRemoteVerifier implements ZitadelTokenVerifier {
     const now = this.#services.clock.now().getTime() / 1000;
     // Some servers call a refresh token active. It is no access token.
     if (claims.active !== true || String(claims.token_type).toLowerCase() === "refresh_token") {
+      throw new ZitadelAuthError("token_invalid", {});
+    }
+    // A resource that expects one type refuses an opaque token that does not name its type.
+    const wantedType = want.tokenType;
+    const heldType = claims.token_type;
+    if (
+      wantedType !== undefined &&
+      (typeof heldType !== "string" || typeName(heldType) !== typeName(wantedType))
+    ) {
       throw new ZitadelAuthError("token_invalid", {});
     }
     // Without an end, a token would stay good when the server forgets it.

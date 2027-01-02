@@ -296,7 +296,11 @@ def _owner(principal: ZitadelPrincipal | None) -> str:
         return "anonymous"
     claims = principal.claims
     client = claims.get("client_id") or claims.get("azp")
-    return to_json([principal.kind, claims.get("iss"), client, principal.id])
+    roles = sorted(str(role) for role in principal.roles())
+    scopes = sorted(str(scope) for scope in principal.scopes)
+    return to_json(
+        [principal.kind, claims.get("iss"), client, principal.id, principal.team, roles, scopes]
+    )
 
 
 def _subscribed(message: dict[str, Any]) -> list[dict[str, Any]] | None:
@@ -415,7 +419,7 @@ class ZitadelMcpEndpoint:
         # The streams that were opened without a token, by session.
         self._streams: dict[str, set[Stream]] = {}
         self._relisted = float("-inf")
-        self._sessions: dict[str, Rules] = {}
+        self._sessions: dict[str, tuple[str, Rules]] = {}
         self._lock = threading.Lock()
 
     def server_card(self, card: ZitadelServerCard) -> Any:
@@ -630,7 +634,7 @@ class ZitadelMcpEndpoint:
             listed_as = None if principal is None else _auth_info(principal, token or "")
             stranger = None if session is None else self._check_session(session, principal)
             if session is not None and stranger is None:
-                context = Context(session, version)
+                context = Context(session, version, _owner(principal))
             if method == "tools/call":
                 call = ZitadelToolCall(params.get("name"), params.get("arguments"))
                 id = message.get("id")
@@ -658,7 +662,7 @@ class ZitadelMcpEndpoint:
             stranger = None if session is None else self._check_session(session, principal)
             if stranger is not None:
                 return stranger
-            context = None if session is None else Context(session, version)
+            context = None if session is None else Context(session, version, _owner(principal))
         headers = request.headers.copy()
         if scheme == "DPoP" and token is not None:
             headers.set("authorization", f"Bearer {token}")
@@ -1172,12 +1176,17 @@ class ZitadelMcpEndpoint:
             return self._in_session(context)
 
     def _in_session(self, context: Context) -> Rules:
-        rules = self._sessions.get(context.session)
-        if rules is None:
-            rules = self._list(None, context)
-            if len(self._sessions) >= _MAX_SESSION_RULES:
-                self._sessions.pop(next(iter(self._sessions)))
-            self._sessions[context.session] = rules
+        known = self._sessions.get(context.session)
+        if known is not None:
+            return known[1]
+        # An owner at its limit gives up its own oldest session, before any other owner's is dropped.
+        owned = [key for key, (owner, _) in self._sessions.items() if owner == context.owner]
+        if len(owned) >= _MAX_SESSION_RULES:
+            self._sessions.pop(owned[0])
+        if len(self._sessions) >= _MAX_SESSION_RULES:
+            self._sessions.pop(next(iter(self._sessions)))
+        rules = self._list(None, context)
+        self._sessions[context.session] = (context.owner, rules)
         return rules
 
     def _list(self, as_: ZitadelMcpAuthInfo | None, context: Context | None) -> Rules:

@@ -28,6 +28,10 @@ from zitadel_auth.telemetry.telemetry import ZitadelAttributes, observe, server
 _ID_ONLY = ("nonce", "at_hash", "sid", "azp", "events")
 
 
+def _type_name(value: Any) -> str:
+    return str("" if value is None else value).lower().removeprefix("application/")
+
+
 def _require_access_token(token: str, want: str | None) -> None:
     claims = ZitadelJwt.peek(token)
     try:
@@ -36,10 +40,7 @@ def _require_access_token(token: str, want: str | None) -> None:
     except (ValueError, AssertionError, RecursionError):
         raise ZitadelAuthError("token_invalid") from None
 
-    def name(value: Any) -> str:
-        return str("" if value is None else value).lower().removeprefix("application/")
-
-    kind = name(header.get("typ"))
+    kind = _type_name(header.get("typ"))
     if want is None:
         access = kind == "at+jwt" or (
             kind in ("jwt", "")
@@ -47,7 +48,7 @@ def _require_access_token(token: str, want: str | None) -> None:
             and isinstance(claims.get("jti"), str)
         )
     else:
-        access = kind == name(want)
+        access = kind == _type_name(want)
     if not access:
         raise ZitadelAuthError("token_invalid")
 
@@ -109,6 +110,12 @@ class ZitadelRemoteVerifier:
         # Some servers call a refresh token active. It is no access token.
         if claims.get("active") is not True or str(claims.get("token_type")).lower() == (
             "refresh_token"
+        ):
+            raise invalid
+        # A resource that expects one type refuses an opaque token that does not name it.
+        if want.token_type is not None and (
+            not isinstance(claims.get("token_type"), str)
+            or _type_name(claims.get("token_type")) != _type_name(want.token_type)
         ):
             raise invalid
         # Without an end, a token would stay good when the server forgets it.

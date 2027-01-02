@@ -491,6 +491,62 @@ describe("IntrospectionRefusesInactive", () => {
     expect(issuer.requests.filter((one) => one.url.pathname === "/introspect")).toHaveLength(1);
   });
 
+  it.each([
+    ["names no type", {}],
+    ["names another type", { token_type: "Bearer" }],
+  ])(
+    "refuses a token for a resource that expects a type when the answer %s",
+    async (_name, extra) => {
+      const { issuer, auth } = await setup();
+      issuer.answers.set("/introspect", () =>
+        Response.json({
+          active: true,
+          iss: issuer.issuer,
+          aud: [issuer.clientId],
+          sub: "u",
+          exp: Math.floor(issuer.clock.now().getTime() / 1000) + 600,
+          ...extra,
+        }),
+      );
+      const want = {
+        issuer: issuer.issuer as never,
+        audiences: [issuer.clientId as never] as [never],
+        tokenType: "at+jwt",
+      };
+      await expect(
+        new ZitadelRemoteVerifier(auth.tokenClient).verify(
+          { reveal: () => "o" } as never,
+          want as never,
+        ),
+      ).rejects.toMatchObject({ code: "token_invalid" });
+    },
+  );
+
+  it("accepts a token whose answer names the type that the resource expects", async () => {
+    const { issuer, auth } = await setup();
+    issuer.answers.set("/introspect", () =>
+      Response.json({
+        active: true,
+        token_type: "at+jwt",
+        iss: issuer.issuer,
+        aud: [issuer.clientId],
+        sub: "u",
+        exp: Math.floor(issuer.clock.now().getTime() / 1000) + 600,
+      }),
+    );
+    const want = {
+      issuer: issuer.issuer as never,
+      audiences: [issuer.clientId as never] as [never],
+      tokenType: "at+jwt",
+    };
+    await expect(
+      new ZitadelRemoteVerifier(auth.tokenClient).verify(
+        { reveal: () => "o" } as never,
+        want as never,
+      ),
+    ).resolves.toBeDefined();
+  });
+
   it("refuses an inactive token", async () => {
     const { issuer, auth } = await setup();
     issuer.answers.set("/introspect", () => Response.json({ active: false }));

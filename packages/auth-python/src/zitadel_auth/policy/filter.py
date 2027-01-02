@@ -53,6 +53,7 @@ class Rules:
 class Context:
     session: str
     version: str | None
+    owner: str
 
 
 @dataclass

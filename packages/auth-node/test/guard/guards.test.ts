@@ -242,6 +242,17 @@ describe("BuiltInGuards", () => {
     expect((await call(all, { authorization })).status).toBe(200);
   });
 
+  it("does not let a service caller pass a login guard inside All", async () => {
+    const { auth, call, issuer, expectation } = await setup();
+    issuer.claims = { sub: "svc", client_id: "svc" };
+    const authorization = `Bearer ${await issuer.token()}`;
+    const all = new ZitadelAllGuards(
+      auth.guards.reject({ callers: ["user", "service"], expectation }),
+      auth.guards.login(),
+    );
+    expect((await call(all, { authorization })).status).not.toBe(200);
+  });
+
   it("applies the callers of a later API guard to the checked caller", async () => {
     const { auth, call, issuer, expectation } = await setup();
     issuer.claims = { sub: "svc", client_id: "svc" };
@@ -795,10 +806,7 @@ describe("GuardOptionsThatTheGuardDoesNotUseAreRefused", () => {
 
 describe("ANonBrowserRequestGetsAChallengeInsteadOfALogin", () => {
   const answer = (guard: ZitadelGuard, headers: Record<string, string>, method = "GET") =>
-    wrap(
-      guard,
-      async () => new Response("ran"),
-    )(new Request(url, { headers, method }));
+    wrap(guard, async () => new Response("ran"))(new Request(url, { headers, method }));
 
   it.each([
     ["no accept", {}],

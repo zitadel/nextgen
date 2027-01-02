@@ -298,6 +298,45 @@ def test_RefusesARefreshTokenThatIntrospectionCallsActive() -> None:
         remote.verify(ZitadelAccessToken("opaque"), want)
 
 
+@pytest.mark.parametrize("extra", [{}, {"token_type": "Bearer"}])
+def test_RefusesAnOpaqueTokenWhenTheResourceExpectsAnotherOrNoNamedType(extra: dict) -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    now = issuer.clock.now()
+    body = {
+        "active": True,
+        "iss": issuer.issuer,
+        "aud": issuer.client_id,
+        "sub": "u",
+        "exp": now + 600,
+    }
+    issuer.answers["/introspect"] = lambda: Response(
+        200, Headers(), json.dumps({**body, **extra}).encode()
+    )
+    remote = ZitadelRemoteVerifier(auth.token_client)
+    want = ZitadelExpectation(issuer.issuer, (issuer.client_id,), token_type="at+jwt")
+    with pytest.raises(ZitadelAuthError, match="token_invalid"):
+        remote.verify(ZitadelAccessToken("opaque"), want)
+
+
+def test_AcceptsAnOpaqueTokenWhoseAnswerNamesTheExpectedType() -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    now = issuer.clock.now()
+    body = {
+        "active": True,
+        "token_type": "at+jwt",
+        "iss": issuer.issuer,
+        "aud": issuer.client_id,
+        "sub": "u",
+        "exp": now + 600,
+    }
+    issuer.answers["/introspect"] = lambda: Response(200, Headers(), json.dumps(body).encode())
+    remote = ZitadelRemoteVerifier(auth.token_client)
+    want = ZitadelExpectation(issuer.issuer, (issuer.client_id,), token_type="at+jwt")
+    assert remote.verify(ZitadelAccessToken("opaque"), want) is not None
+
+
 def test_RefusesATokenWithoutAnIssuer() -> None:
     issuer = ZitadelFakeIssuer()
     auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))

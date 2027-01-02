@@ -430,6 +430,23 @@ def test_hands_the_session_to_the_handler() -> None:
     assert seen[0] is not None and seen[0].user_id == "user-1"
 
 
+def test_runs_an_unsafe_request_of_another_site_without_the_session_or_the_user() -> None:
+    issuer = ZitadelFakeIssuer()
+    auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))
+    cookie = "; ".join(one.split(";", 1)[0] for one in auth.sessions.save(fake_user(issuer.clock)))
+    seen: list[Any] = []
+
+    def page(request: Request, context: ZitadelGuardContext) -> Response:
+        seen.append((context.principal, context.session))
+        return Response(200, Headers(), b"page")
+
+    request = Request(
+        f"{_APP}/", "POST", Headers({"cookie": cookie, "sec-fetch-site": "cross-site"})
+    )
+    assert auth.middleware().handle(request, page).status == 200
+    assert seen == [(None, None)]
+
+
 def test_passes_a_request_without_a_session_on() -> None:
     issuer = ZitadelFakeIssuer()
     auth = ZitadelAuth(issuer.config(), ZitadelAuthOptions(transport=issuer, clock=issuer.clock))

@@ -661,6 +661,13 @@ def test_AcceptsAServiceTokenOnlyWhereServicesAreCallers() -> None:
     assert _serve(users, _bearer()).status == 403
 
 
+def test_DoesNotLetAServiceCallerPassALoginGuardInsideAll() -> None:
+    parts = _parts(verifier=_Claimed({"sub": "svc", "client_id": "svc"}))
+    open_guard = ZitadelGuards(parts).reject(callers=("user", "service"), expectation=_expect())
+    chain = ZitadelAllGuards(open_guard, ZitadelGuards(parts).login())
+    assert _serve(chain, _bearer()).status != 200
+
+
 def test_AnswersAnAPICallerWithAChallengeAfterTheGuardOfTheAPI() -> None:
     guards = ZitadelGuards(_parts(verifier=_Claimed(_bearer_claims())))
     api = guards.reject(expectation=_expect())

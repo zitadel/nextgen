@@ -45,6 +45,10 @@ interface Revocations {
 
 const revocationsOf = new WeakMap<ZitadelServiceTokenSource, Revocations>();
 
+// The most token sources that one ZitadelTokens keeps, and the most that one signer keeps.
+const maxSources = 1000;
+const maxSourcesPerSigner = 100;
+
 /** Replaces the cache entry with one that reads as absent, if it holds the token. */
 async function forget(
   services: ZitadelServices,
@@ -359,7 +363,12 @@ export class ZitadelTokens {
       own = new Map();
       this.#signed.set(signer, own);
     }
-    return this.#source(`${subject}|${cacheKey(wanted)}`, { ...wanted, grant, id }, own);
+    return this.#source(
+      `${subject}|${cacheKey(wanted)}`,
+      { ...wanted, grant, id },
+      own,
+      maxSourcesPerSigner,
+    );
   }
 
   // The scopes and the resources of a source, as the grants take them.
@@ -384,9 +393,14 @@ export class ZitadelTokens {
     key: string,
     options: Partial<ConstructorParameters<typeof ZitadelServiceTokenSource>[0]>,
     sources = this.#sources,
+    limit = maxSources,
   ): ZitadelServiceTokenSource {
     let source = sources.get(key);
     if (source === undefined) {
+      // The oldest source goes first, so the keys of one caller cannot grow without limit.
+      while (sources.size >= limit) {
+        sources.delete(sources.keys().next().value as string);
+      }
       source = new ZitadelServiceTokenSource({
         ...options,
         client: this.#client,

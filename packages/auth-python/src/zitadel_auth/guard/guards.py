@@ -21,6 +21,7 @@ from zitadel_auth.dialect.dialect import (
     ZitadelDialect,
     ZitadelExpectation,
     ZitadelPrincipal,
+    ZitadelPrincipalKind,
     ZitadelTokenVerifier,
     check_expectation,
 )
@@ -104,8 +105,9 @@ def _current(
             return found
         principal, session = context.principal, context.session
         if principal is not None and context.owner is instance_of(first):
-            # A login guard only reads the session, which an earlier one did.
-            if isinstance(first, ZitadelLoginGuard):
+            # A login guard only reads the session, which an earlier one did. A service
+            # caller has no session, so it never passes a login guard this way.
+            if isinstance(first, ZitadelLoginGuard) and principal.kind == ZitadelPrincipalKind.USER:
                 return ZitadelProceed(principal, session)
             if isinstance(first, ZitadelRejectGuard) and first.repeats(session):
                 return first.again(request, principal, session)
@@ -512,11 +514,7 @@ class ZitadelAssuranceGuard:
             return result
         wanted = self._assurance
         # A browser with a session gets a new login, an API client gets the challenge.
-        if (
-            parts.login is not None
-            and _browser_page(request)
-            and result.session is not None
-        ):
+        if parts.login is not None and _browser_page(request) and result.session is not None:
             return _start_login(parts.login, request, wanted)
         values = wanted.acr or (tuple(parts.mfa_acr_values) if wanted.mfa else ())
         return refuse(

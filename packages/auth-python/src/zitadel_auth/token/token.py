@@ -278,6 +278,9 @@ class ZitadelTokens:
         with self._lock:
             source = self._sources.get(key)
             if source is None:
+                # The oldest source goes first, so the keys of one caller cannot grow without limit.
+                while len(self._sources) >= _MAX_SOURCES:
+                    del self._sources[next(iter(self._sources))]
                 source = ZitadelServiceTokenSource(
                     client=self._client,
                     services=self._services,
@@ -352,6 +355,9 @@ def _assertion_key(signer: ZitadelSigner, subject: str, issuer: str, client_id: 
     return "\n".join(
         [f"assertion:{subject}", key.key_id or "", ZitadelThumbprint.of(key), issuer, client_id]
     )
+
+
+_MAX_SOURCES = 1000
 
 
 def _cache_key(wanted: dict[str, Any]) -> str:

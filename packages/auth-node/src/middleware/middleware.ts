@@ -56,6 +56,10 @@ export class ZitadelSessionMiddleware {
     if (carriesToken(request)) {
       return next(request, { principal: approvedPrincipal(request), signal: request.signal });
     }
+    // A cookie of another site must not act for the user, so the handler runs without one.
+    if (!safeMethods.has(request.method) && isCrossSite(request, undefined, hostOf)) {
+      return next(request, { signal: request.signal });
+    }
     let session: ZitadelUserSession | undefined;
     try {
       ({ session } = await openSession(this.#sessions, request));
@@ -98,6 +102,12 @@ export class ZitadelSessionMiddleware {
       sessionCookies(request),
     );
   }
+}
+
+const safeMethods = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
+
+function hostOf(request: Request): string {
+  return new URL(request.url).host;
 }
 
 function ownRoute(path: string): boolean {

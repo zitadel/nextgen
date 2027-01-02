@@ -75,7 +75,7 @@ class ZitadelUserSession:
         self._clock = clock
         self._unavailable = unavailable
         self.storage = _Storage()
-        self.renewal_refused = False
+        self.unsaved = False
 
     @property
     def id(self) -> str:
@@ -166,7 +166,7 @@ class ZitadelUserSession:
             unavailable = self._unavailable
         other = ZitadelUserSession(clock=self._clock, unavailable=unavailable, **values)
         other.storage = self.storage
-        other.renewal_refused = self.renewal_refused
+        other.unsaved = self.unsaved
         return other
 
     def principal(self, dialect: ZitadelDialect) -> ZitadelPrincipal:
@@ -352,9 +352,9 @@ class ZitadelSessions:
     def _touch(
         self, session: ZitadelUserSession, updated: ZitadelUserSession
     ) -> ZitadelOpenedSession:
-        # After a refused renewal the cookie is not written: another server can have
-        # renewed it, and these are the tokens that were refused.
-        if updated.renewal_refused:
+        # After a failed renewal the cookie is not written: another server can have
+        # renewed it, and the stored tokens are not saved again.
+        if updated.unsaved:
             return ZitadelOpenedSession(updated)
         stale = self._clock.now() - updated.last_used >= 60
         if updated is session and not stale:
@@ -398,7 +398,9 @@ class ZitadelSessions:
             return session.replace(tokens=self._renewer.renew(session.tokens))
         except ZitadelAuthError as error:
             if error.code == "server_unavailable":
-                return session.replace(unavailable=error)
+                kept = session.replace(unavailable=error)
+                kept.unsaved = True
+                return kept
             if error.code != "renewal_refused":
                 raise
             return self._refused(session, expires, error)
@@ -423,7 +425,7 @@ class ZitadelSessions:
         else:
             answer = ZitadelAuthError("try_again")
         refused = session.replace(unavailable=answer)
-        refused.renewal_refused = True
+        refused.unsaved = True
         return refused
 
 

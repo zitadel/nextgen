@@ -21,6 +21,7 @@ export interface Entry {
 export interface Context {
   readonly session: string;
   readonly version: string | null;
+  readonly owner: string;
 }
 
 // What an answer is read for.

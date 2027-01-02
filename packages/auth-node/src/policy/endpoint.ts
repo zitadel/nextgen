@@ -327,7 +327,10 @@ export class ZitadelMcpEndpoint {
   // What ends the streams that were opened without a token, by session.
   readonly #streams = new Map<string, Set<() => void>>();
   // The rules of a server that lists them only inside a session.
-  readonly #sessions = new Map<string, Promise<Rules>>();
+  readonly #sessions = new Map<
+    string,
+    { readonly owner: string; readonly rules: Promise<Rules> }
+  >();
 
   /**
    * @throws ZitadelAuthError `config_invalid`
@@ -692,7 +695,7 @@ export class ZitadelMcpEndpoint {
       const stranger =
         session === null ? undefined : await this.#checkSession(session, principal, request.signal);
       if (session !== null && stranger === undefined) {
-        context = { session, version };
+        context = { session, version, owner: ownerOf(principal) };
       }
       for (const one of messages) {
         const { id, method, params } = record(one);
@@ -737,7 +740,7 @@ export class ZitadelMcpEndpoint {
       if (stranger !== undefined) {
         return stranger;
       }
-      context = session === null ? undefined : { session, version };
+      context = session === null ? undefined : { session, version, owner: ownerOf(principal) };
     }
     const headers = new Headers(request.headers);
     // The SDK reads the Bearer scheme only, and the proof is already checked.
@@ -1452,17 +1455,23 @@ export class ZitadelMcpEndpoint {
   }
 
   #inSession(context: Context): Promise<Rules> {
-    let rules = this.#sessions.get(context.session);
-    if (rules === undefined) {
-      rules = this.#list(undefined, context).catch((error: unknown) => {
-        this.#sessions.delete(context.session);
-        throw error;
-      });
-      if (this.#sessions.size === maxSessionRules) {
-        this.#sessions.delete(this.#sessions.keys().next().value as string);
-      }
-      this.#sessions.set(context.session, rules);
+    const known = this.#sessions.get(context.session);
+    if (known !== undefined) {
+      return known.rules;
     }
+    // An owner at its limit gives up its own oldest session, before any other owner's is dropped.
+    const owned = [...this.#sessions].filter(([, entry]) => entry.owner === context.owner);
+    if (owned.length >= maxSessionRules) {
+      this.#sessions.delete(owned[0]?.[0] as string);
+    }
+    if (this.#sessions.size >= maxSessionRules) {
+      this.#sessions.delete(this.#sessions.keys().next().value as string);
+    }
+    const rules = this.#list(undefined, context).catch((error: unknown) => {
+      this.#sessions.delete(context.session);
+      throw error;
+    });
+    this.#sessions.set(context.session, { owner: context.owner, rules });
     return rules;
   }
 
@@ -1633,14 +1642,23 @@ function preflight(request: Request): Record<string, string> {
 }
 
 /**
- * Who a session belongs to.
+ * Who a session belongs to: the caller, with the team, roles and scopes it holds. A
+ * token with other rights than the ones that opened the session finds no session.
  */
 function ownerOf(principal: ZitadelPrincipal | undefined): string {
   if (principal === undefined) {
     return "anonymous";
   }
   const { iss, client_id: clientId, azp } = principal.claims;
-  return JSON.stringify([principal.kind, iss ?? null, clientId ?? azp ?? null, principal.id]);
+  return JSON.stringify([
+    principal.kind,
+    iss ?? null,
+    clientId ?? azp ?? null,
+    principal.id,
+    principal.team ?? null,
+    principal.roles().map(String),
+    principal.scopes.map(String),
+  ]);
 }
 
 /**

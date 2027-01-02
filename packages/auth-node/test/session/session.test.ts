@@ -86,6 +86,13 @@ describe("FreshRenews", () => {
     expect(() => later.session?.accessToken()).toThrow("server_unavailable");
   });
 
+  it("writes no cookie when the server is down, so the old tokens are not saved again", async () => {
+    const { issuer, sessions, cookies } = await openSessions();
+    issuer.answers.set("/token", () => new Response(null, { status: 503 }));
+    const opened = await sessions.open(request(cookies));
+    expect(opened.cookies).toEqual([]);
+  });
+
   it("renews a stored session once for parallel requests and saves it", async () => {
     const { issuer, sessions, cookies } = await openSessions(true);
     await Promise.all([sessions.open(request(cookies)), sessions.open(request(cookies))]);

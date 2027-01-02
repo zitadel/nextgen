@@ -31,6 +31,8 @@ from zitadel_auth.port.transport import Headers, Request, Response
 from zitadel_auth.proxy.proxy import HOSTED_PROXY_PATH, WELL_KNOWN_PATH
 from zitadel_auth.session.session import ZitadelSessions
 
+_SAFE_METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
+
 
 def _own_route(path: str) -> bool:
     return (
@@ -59,6 +61,9 @@ class ZitadelSessionMiddleware:
     ) -> Response:
         hosted = self._sessions.hosted is not None
         if hosted and _own_route(request.path):
+            return next(request, ZitadelGuardContext())
+        # A cookie of another site must not act for the user, so the handler runs without one.
+        if request.method not in _SAFE_METHODS and _cross_site(request, None, host_of(request.url)):
             return next(request, ZitadelGuardContext())
         session = None
         try:

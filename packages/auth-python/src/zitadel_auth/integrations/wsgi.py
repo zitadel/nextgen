@@ -15,19 +15,49 @@ if TYPE_CHECKING:
     from wsgiref.types import StartResponse, WSGIApplication, WSGIEnvironment
 
 
-def request_from_environ(environ: WSGIEnvironment) -> Request:
-    """The body is read and put back, so that the application can read it again."""
+class OversizeBody(Exception):
+    """The body is over the limit, so the request is refused and never given to the application."""
+
+
+def _read_body(environ: WSGIEnvironment) -> bytes:
     import io
 
+    stream = environ.get("wsgi.input")
+    if stream is None:
+        return b""
     try:
         length = int(environ.get("CONTENT_LENGTH") or 0)
     except ValueError:
         length = 0
-    stream = environ.get("wsgi.input")
-    body = b""
-    if stream is not None and length > 0:
-        body = stream.read(min(length, MAX_BODY))
-        environ["wsgi.input"] = io.BytesIO(body)
+    if length > 0:
+        if length >= MAX_BODY:
+            raise OversizeBody
+        body = stream.read(length)
+    elif environ.get("wsgi.input_terminated"):
+        # Without a length the body ends at the end of the input, read in bounded chunks.
+        chunks: list[bytes] = []
+        size = 0
+        while size < MAX_BODY:
+            chunk = stream.read(min(65536, MAX_BODY - size))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+        if size >= MAX_BODY:
+            raise OversizeBody
+        body = b"".join(chunks)
+    else:
+        body = b""
+    environ["wsgi.input"] = io.BytesIO(body)
+    return body
+
+
+def request_from_environ(environ: WSGIEnvironment) -> Request:
+    """The body is read and put back, so that the application can read it again.
+
+    Raises ``OversizeBody`` for a body over the limit, which the caller answers with 413.
+    """
+    body = _read_body(environ)
     headers = [
         (key[5:].replace("_", "-").lower(), value)
         for key, value in environ.items()
@@ -85,7 +115,11 @@ class ZitadelWsgi:
 
     def __call__(self, environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
         if self._web.owns(environ.get("PATH_INFO", "")):
-            return respond(self._web.handle(request_from_environ(environ)), start_response)
+            try:
+                request = request_from_environ(environ)
+            except OversizeBody:
+                return respond(Response(413), start_response)
+            return respond(self._web.handle(request), start_response)
         return self._app(environ, start_response)
 
 
@@ -95,7 +129,11 @@ def guarded(
     """Runs ``app`` only when the guard passes. It reads ``environ["zitadel"]``."""
 
     def wrapped(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
-        checked = check(guard, request_from_environ(environ), environ.get("zitadel"))
+        try:
+            request = request_from_environ(environ)
+        except OversizeBody:
+            return respond(Response(413), start_response)
+        checked = check(guard, request, environ.get("zitadel"))
         if checked.response is not None:
             return respond(checked.response, start_response)
         environ["zitadel"] = checked.context

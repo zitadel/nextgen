@@ -197,6 +197,15 @@ def test_KeepsTheSessionWhenTheServerIsDown() -> None:
     assert _error(later.session.access_token) == "server_unavailable"
 
 
+def test_WritesNoCookieWhenTheServerIsDownSoTheOldTokensAreNotSavedAgain() -> None:
+    clock = Clock(10_000)
+    source = cookie_source(clock)
+    sessions = ZitadelSessions(source=source, renewer=renewer(clock, 503, {}), clock=clock)
+    cookies = source.save(login(clock))
+    clock.time += 580
+    assert sessions.open(browser(cookies)).cookies == ()
+
+
 def test_RenewsAStoredSessionOnceForParallelRequestsAndSavesIt() -> None:
     clock = Clock(10_000)
     calls: list[Request] = []
