@@ -72,7 +72,10 @@ async fn a_guarded_page_sends_a_page_load_to_the_login_server() {
         App::new().service(web::resource("/private").wrap(guard).to(HttpResponse::Ok)),
     )
     .await;
-    let request = test::TestRequest::get().uri("/private").to_request();
+    let request = test::TestRequest::get()
+        .uri("/private")
+        .insert_header(("accept", "text/html"))
+        .to_request();
     let response = test::call_service(&app, request).await;
     assert_eq!(response.status(), StatusCode::FOUND);
 }

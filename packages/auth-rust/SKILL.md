@@ -106,7 +106,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-The role, scope, permission, step-up and actor guards send only a browser page load (a `GET` or `HEAD` that accepts `text/html`, without an `Authorization` header) to the login page; every other request without a caller gets 401 with a `WWW-Authenticate` header. These guards are for browsers that hold a session. On an API, a request with an access token and no session goes to the login page, so protect the API with the resource guard under "Protect an API" instead. The permission and step-up guards find the session themselves. A guard refuses a write with a session from another origin with 403, so call such a route with a token. For Actix Web enable the feature `actix` and use `ZitadelActixRequire` and `ZitadelActixSession`. For Warp, Rocket, Poem and Salvo enable the feature of that framework; each one has a `SKILL.md` and `README.md` under `src/<framework>/`, and `docs/frameworks.md` shows all of them.
+The login, role, scope, permission, step-up and actor guards send only a browser page load (a `GET` or `HEAD` that accepts `text/html`, without an `Authorization` header) to the login page; every other request without a caller gets 401 with a `WWW-Authenticate` header. These guards are for browsers that hold a session. On an API, a request with an access token and no session goes to the login page, so protect the API with the resource guard under "Protect an API" instead. The permission and step-up guards find the session themselves. A guard refuses a write with a session from another origin with 403, so call such a route with a token. For Actix Web enable the feature `actix` and use `ZitadelActixRequire` and `ZitadelActixSession`. For Warp, Rocket, Poem and Salvo enable the feature of that framework; each one has a `SKILL.md` and `README.md` under `src/<framework>/`, and `docs/frameworks.md` shows all of them.
 
 ## Protect an API
 
@@ -219,7 +219,7 @@ fn build() -> Result<ZitadelAuth, Box<dyn std::error::Error>> {
 
 The application serves the login page itself, at the login path (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `signed_out("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
 
-- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `auth.guards().login_with(options)` sets the last three for one guard of the hosted login, and gives `config_invalid` without it. A write without a session gets 401.
+- The login guard sends a browser page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `auth.guards().login_with(options)` sets the last three for one guard of the hosted login, and gives `config_invalid` without it. Any other request without a session gets 401.
 - When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
 - The session names the user with `identifier`, `identifier_property` and `display`. Show `display`, else `identifier`, else `user_id`.
 - `auth.me(&session)` reads the own data of the user: `profile`, `user_schema`, `session_details`, `sessions`, `passkeys`, `identity_links`, `consents`, `password_state`, `access_tokens` and `teams`. Each returns the JSON document of the server.

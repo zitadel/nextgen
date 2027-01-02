@@ -83,7 +83,12 @@ async fn sends_a_visitor_to_the_login_page_of_the_application() {
         .build()
         .unwrap();
 
-    let response = client.get(format!("{url}/orders")).send().await.unwrap();
+    let response = client
+        .get(format!("{url}/orders"))
+        .header("accept", "text/html")
+        .send()
+        .await
+        .unwrap();
 
     assert_eq!(response.headers()["location"], "/login?next=%2Forders");
 }

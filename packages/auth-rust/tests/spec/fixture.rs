@@ -120,8 +120,10 @@ pub async fn app_with(
     let auth = change(ZitadelAuth::builder(config)).build().unwrap();
     let jar = Arc::new(reqwest::cookie::Jar::default());
     let client = |redirects| {
+        let accept = reqwest::header::HeaderValue::from_static("text/html");
         reqwest::Client::builder()
             .cookie_provider(Arc::clone(&jar))
+            .default_headers([(reqwest::header::ACCEPT, accept)].into_iter().collect())
             .redirect(redirects)
             .build()
             .unwrap()
@@ -130,16 +132,7 @@ pub async fn app_with(
         auth,
         url,
         server,
-        browser: reqwest::Client::builder()
-            .cookie_provider(Arc::clone(&jar))
-            .default_headers(
-                [(reqwest::header::ACCEPT, "text/html")]
-                    .into_iter()
-                    .map(|(name, value)| (name, reqwest::header::HeaderValue::from_static(value)))
-                    .collect(),
-            )
-            .build()
-            .unwrap(),
+        browser: client(reqwest::redirect::Policy::default()),
         still: client(reqwest::redirect::Policy::none()),
         listener: Some(listener),
     }
@@ -180,7 +173,13 @@ impl App {
             .send()
             .await
             .unwrap();
-        let at_server = self.still.get(location(&to_server)).send().await.unwrap();
+        let at_server = self
+            .still
+            .get(location(&to_server))
+            .header(reqwest::header::ACCEPT, "*/*")
+            .send()
+            .await
+            .unwrap();
         let back = url::Url::parse(&location(&at_server)).unwrap();
         assert_eq!(back.path(), "/auth/callback");
         back

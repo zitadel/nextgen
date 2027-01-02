@@ -482,6 +482,7 @@ const HOSTED_COOKIE: &str = "zitadel_session_abc=tok";
 fn hosted_parts(path: &str, cookie: &str) -> http::request::Parts {
     let request = http::Request::get(path)
         .header("host", "localhost:3000")
+        .header("accept", "text/html")
         .header("cookie", cookie)
         .body(())
         .unwrap();

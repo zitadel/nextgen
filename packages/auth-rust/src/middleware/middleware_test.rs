@@ -720,6 +720,7 @@ mod route_configuration {
         let auth = hosted(&transport);
         let guard = auth.guards().login().unwrap();
         let request = http::Request::get("/orders")
+            .header("accept", "text/html")
             .body(())
             .unwrap()
             .into_parts()
@@ -845,6 +846,7 @@ async fn through(
     let guard = auth.guards().login().unwrap();
     let request = http::Request::get(target)
         .header("host", "app.test")
+        .header("accept", "text/html")
         .header("cookie", format!("{cookie}=tok"))
         .body(ZitadelBody::empty())
         .unwrap();
@@ -1062,7 +1064,7 @@ async fn does_not_use_the_cookie_of_a_login_guard_next_to_a_valid_token() {
         .insert(http::header::AUTHORIZATION, token);
     let response = service.call(request).await.unwrap();
 
-    assert_eq!(response.status(), StatusCode::FOUND);
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
@@ -1080,7 +1082,7 @@ async fn refuses_a_bad_token_next_to_a_good_cookie() {
     );
     let response = service.call(request).await.unwrap();
 
-    assert_eq!(response.status(), StatusCode::FOUND);
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
@@ -1148,7 +1150,7 @@ async fn refuses_a_token_of_another_user_behind_the_session_middleware_of_anothe
     let login: Arc<dyn ZitadelGuard> = Arc::new(app.auth.guards().login().unwrap());
     let service = login.into_layer().layer(session);
 
-    assert_eq!(status_of(&app, service).await, 302);
+    assert_eq!(status_of(&app, service).await, 401);
 }
 
 #[tokio::test]

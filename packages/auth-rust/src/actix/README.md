@@ -38,7 +38,7 @@ fn app(
 }
 ```
 
-`ZitadelActixRoutes::configure` mounts the login, callback and logout routes below `/auth`, and the paths of the hosted login. `ZitadelActixRequire` puts a guard in front of a resource. `ZitadelActixUserSession` holds the session and `ZitadelActixPrincipal` holds the caller. A guard or the session middleware puts them into the request. A handler that takes them answers a request without a caller with status 401 and an empty body, and a guard sends a page load without a session to the login page with status 302.
+`ZitadelActixRoutes::configure` mounts the login, callback and logout routes below `/auth`, and the paths of the hosted login. `ZitadelActixRequire` puts a guard in front of a resource. `ZitadelActixUserSession` holds the session and `ZitadelActixPrincipal` holds the caller. A guard or the session middleware puts them into the request. A handler that takes them answers a request without a caller with status 401 and an empty body, and a guard sends a browser page load without a session to the login page with status 302.
 
 ## Optional sessions
 

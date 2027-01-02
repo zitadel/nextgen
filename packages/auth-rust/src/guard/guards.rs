@@ -145,7 +145,8 @@ where
     }
 }
 
-/// Lets only requests with a session proceed. A page load is sent to the login page.
+/// Lets only requests with a session proceed. A page load of a browser without one is sent to the
+/// login page. Any other request without one is refused with 401 and a `WWW-Authenticate` header.
 #[derive(Clone)]
 pub struct ZitadelLoginGuard {
     sessions: ZitadelSessions,
@@ -292,7 +293,7 @@ impl ZitadelGuard for ZitadelLoginGuard {
     }
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
-        let page = Self::navigation(&request.parts);
+        let page = browser_page(&request.parts);
         self.decide_for(request, page).await
     }
 }

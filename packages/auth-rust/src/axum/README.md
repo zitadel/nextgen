@@ -32,7 +32,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-A guard is a `tower` layer, so `route_layer` puts it in front of the routes that were added before it. Mount the login routes with `route_service`, not with `nest_service`. `ZitadelAxumUserSession` holds the session and `ZitadelAxumPrincipal` holds the caller. A guard or the session middleware puts them into the request. A handler that takes them answers a request without a caller with status 401, and a guard sends a page load without a session to the login page with status 302. To answer with an error of the library, return `http::Response::from(error)`. To start a login from your own handler, return `redirect.found()`.
+A guard is a `tower` layer, so `route_layer` puts it in front of the routes that were added before it. Mount the login routes with `route_service`, not with `nest_service`. `ZitadelAxumUserSession` holds the session and `ZitadelAxumPrincipal` holds the caller. A guard or the session middleware puts them into the request. A handler that takes them answers a request without a caller with status 401, and a guard sends a browser page load without a session to the login page with status 302. To answer with an error of the library, return `http::Response::from(error)`. To start a login from your own handler, return `redirect.found()`.
 
 ## Optional sessions
 

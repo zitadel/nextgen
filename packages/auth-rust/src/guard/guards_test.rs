@@ -371,6 +371,7 @@ fn browser(app: &App, method: Method) -> ZitadelGuardRequest {
     let (parts, ()) = http::Request::builder()
         .method(method)
         .uri("https://app.test/orders")
+        .header(http::header::ACCEPT, "text/html")
         .header(http::header::COOKIE, cookies.join("; "))
         .body(())
         .unwrap()
@@ -843,6 +844,7 @@ async fn asked(guard: &dyn ZitadelGuard, method: Method, target: &str) -> Zitade
         .method(method)
         .uri(target)
         .header("host", "app.test")
+        .header("accept", "text/html")
         .header("cookie", HOSTED_COOKIE)
         .body(())
         .unwrap();
@@ -1330,7 +1332,7 @@ mod a_chain_checks_the_caller_it_returns {
     async fn refuses_a_resource_guard_that_finds_another_caller_than_the_session() {
         let app = App::new(false);
         let guards = [login_guard(&app), api(&app, json!({}))];
-        chain(guards, ada(), 302).await;
+        chain(guards, ada(), 401).await;
     }
 
     #[tokio::test]
@@ -1356,7 +1358,7 @@ mod a_chain_checks_the_caller_it_returns {
 
         let response = outer.call(request).await.unwrap();
 
-        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 }
 
@@ -1741,6 +1743,7 @@ fn request_for(app: &App, ask: &Asking) -> ZitadelGuardRequest {
     if !ask.signed_in {
         request.parts.headers.remove(http::header::COOKIE);
     }
+    request.parts.headers.remove(http::header::ACCEPT);
     if let Some(accept) = ask.accept {
         let accept = HeaderValue::from_static(accept);
         request.parts.headers.insert(http::header::ACCEPT, accept);
@@ -1766,6 +1769,14 @@ async fn role_and_scope(app: &App, ask: &Asking, want: u16, challenged: bool) {
             .unwrap()
             .into_shared(),
         guards.actor(|_| true).into_shared(),
+        guards.login().unwrap(),
+        Arc::new(
+            ZitadelAllGuards::new([
+                login_guard(app),
+                guards.role("admin").unwrap().into_shared(),
+            ])
+            .unwrap(),
+        ),
     ];
     for guard in all {
         let result = guard.decide(request_for(app, ask)).await;

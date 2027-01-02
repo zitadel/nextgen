@@ -103,6 +103,7 @@ async fn ends_after_its_maximum_life_although_it_was_used() {
     let status = plain
         .get(format!("{}/orders", app.url))
         .header(reqwest::header::COOKIE, held)
+        .header(reqwest::header::ACCEPT, "text/html")
         .send()
         .await
         .unwrap();
