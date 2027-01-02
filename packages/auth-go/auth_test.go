@@ -65,13 +65,21 @@ func serve(t *testing.T, opts ...auth.ZitadelOption) (*httptest.Server, *testkit
 	return server, issuer, a
 }
 
+type pageLoad struct{ next http.RoundTripper }
+
+func (p pageLoad) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Accept", "text/html")
+	return p.next.RoundTrip(r)
+}
+
 func browser(t *testing.T) *http.Client {
 	t.Helper()
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &http.Client{Jar: jar}
+	return &http.Client{Jar: jar, Transport: pageLoad{next: http.DefaultTransport}}
 }
 
 func read(t *testing.T, res *http.Response, err error) string {
@@ -419,6 +427,7 @@ func TestHostedModeFromTheEnvironment(t *testing.T) {
 		status           int
 	}{{"", "/login?next=%2Forders", http.StatusFound}, {"tok", "", http.StatusOK}} {
 		r, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/orders", nil)
+		r.Header.Set("Accept", "text/html")
 		if c.cookie != "" {
 			r.AddCookie(&http.Cookie{Name: "zitadel_session_abc", Value: c.cookie})
 		}
@@ -457,6 +466,7 @@ func TestAHostedLogoutEndsTheSessionThroughTheRoute(t *testing.T) {
 	send := func(method, path string) *http.Response {
 		r, _ := http.NewRequestWithContext(t.Context(), method, server.URL+path, nil)
 		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set("Accept", "text/html")
 		r.AddCookie(&http.Cookie{Name: "zitadel_session_abc", Value: "tok"})
 		res, err := client.Do(r)
 		if err != nil {

@@ -205,7 +205,9 @@ func NewLoginWithSignIn(parts ZitadelGuardParts, signIn config.ZitadelSignInOpti
 	return NewLogin(parts), nil
 }
 
-// Decide passes a session and redirects a browser that has none.
+// Decide passes a session and redirects a browser page load that has none. Any
+// other request without a session is refused with 401 and a WWW-Authenticate
+// challenge.
 func (g *ZitadelLoginGuard) Decide(r *http.Request) ZitadelGuardResult {
 	return observed(g.parts.Observer, "login", r, g.decide)
 }
@@ -215,11 +217,13 @@ func (g *ZitadelLoginGuard) decide(r *http.Request) ZitadelGuardResult {
 	if found {
 		return result
 	}
+	if !browserPage(r) {
+		return browserRedirect(r, Refuse(http.StatusUnauthorized, failure.CodeLoginRequired).WithCookies(result.cookies...))
+	}
 	if g.parts.LoginPath != "" {
 		return hostedLogin(g.parts, r).WithCookies(result.cookies...)
 	}
-	// Only a page load can go to the login page and come back.
-	if g.parts.Login == nil || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+	if g.parts.Login == nil {
 		return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired).WithCookies(result.cookies...)
 	}
 	return startLogin(g.parts, r, authorize.ZitadelAssurance{}).WithCookies(result.cookies...)
@@ -236,9 +240,6 @@ func loop(field string) ZitadelGuardResult {
 
 // hostedLogin sends a page load to the login page of the application.
 func hostedLogin(p ZitadelGuardParts, r *http.Request) ZitadelGuardResult {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired)
-	}
 	if err := p.SignIn.Validate(); err != nil {
 		return Refuse(http.StatusInternalServerError, failure.CodeConfigInvalid, WithCause(err))
 	}

@@ -58,7 +58,15 @@ func newApp(t *testing.T, issuer string, opts ...auth.ZitadelOption) app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return app{auth: a, url: web.URL, mux: mux, browser: &http.Client{Jar: jar}}
+	return app{auth: a, url: web.URL, mux: mux, browser: &http.Client{Jar: jar, Transport: pageLoad{}}}
+}
+
+type pageLoad struct{}
+
+func (pageLoad) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Accept", "text/html")
+	return http.DefaultTransport.RoundTrip(r)
 }
 
 // whoami answers with the user of the session and their access token.
@@ -152,7 +160,7 @@ func (a app) send(t *testing.T, method, path string, cookies []*http.Cookie) *ht
 	for _, c := range cookies {
 		r.AddCookie(c)
 	}
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: pageLoad{}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(r)
 	if err != nil {
 		t.Fatal(err)

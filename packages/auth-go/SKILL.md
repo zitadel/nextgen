@@ -355,7 +355,7 @@ mux.Handle("/", guard.Middleware(a.Guards().Login())(handler))
 
 The application serves the login page itself, at `LoginPath` (default `/login`), with the web components. Do not protect that page with the login guard: it answers 500. Protect it with `a.Guards().SignedOut("/")`, which sends a signed-in user away unless the query has work to finish (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`).
 
-- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `LoginWithSignIn` sets the last three for one guard. A write without a session gets 401.
+- The login guard sends a browser page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. `LoginWithSignIn` sets the last three for one guard. Any other request without a session gets 401.
 - When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render. The signed-out guard lets the request pass.
 - The session names the user with `Identifier`, `IdentifierProperty` and `Display`. Show `Display`, else `Identifier`, else `UserID`.
 - `a.Me(ctx)` reads the own data of the user: `Profile`, `UserSchema`, `SessionDetails`, `Sessions`, `Passkeys`, `IdentityLinks`, `Consents`, `PasswordState`, `AccessTokens` and `Teams`. Each returns the JSON document of the server.

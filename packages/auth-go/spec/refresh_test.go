@@ -39,6 +39,7 @@ func TestRenewsOnceForParallelRequests(t *testing.T) {
 			if err != nil {
 				return
 			}
+			r.Header.Set("Accept", "text/html")
 			for _, c := range old {
 				r.AddCookie(c)
 			}

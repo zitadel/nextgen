@@ -349,6 +349,7 @@ func hosted(t *testing.T, status int) guard.ZitadelGuardParts {
 
 func decide(g guard.ZitadelGuard, method, target string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, target, nil)
+	r.Header.Set("Accept", "text/html")
 	r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session_abc", Value: "tok"})
 	w := httptest.NewRecorder()
 	g.Decide(r).Write(w, r)
@@ -420,7 +421,19 @@ func TestARoleAndPermissionGuardsRedirectOnlyABrowserPage(t *testing.T) {
 		t.Helper()
 		return guard.NewGuards(hosted(t, http.StatusUnauthorized)).Actor(nil)
 	}
-	for guardName, build := range map[string]func(*testing.T) guard.ZitadelGuard{"role": role, "scope": scope, "step up": step, "actor": actor} {
+	login := func(t *testing.T) guard.ZitadelGuard {
+		t.Helper()
+		return guard.NewGuards(hosted(t, http.StatusUnauthorized)).Login()
+	}
+	chained := func(t *testing.T) guard.ZitadelGuard {
+		t.Helper()
+		g, err := guard.All(login(t), role(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	for guardName, build := range map[string]func(*testing.T) guard.ZitadelGuard{"role": role, "scope": scope, "step up": step, "actor": actor, "login": login, "login before role": chained} {
 		for name, c := range map[string]struct {
 			header   http.Header
 			status   int
@@ -461,11 +474,11 @@ func TestARoleGuardRefusesAPostWithoutRedirecting(t *testing.T) {
 	}
 }
 
-func TestALoginGuardKeepsRedirectingAnyPageLoad(t *testing.T) {
+func TestALoginGuardRefusesAnAPICaller(t *testing.T) {
 	t.Parallel()
 	g := guard.NewGuards(hosted(t, http.StatusUnauthorized)).Login()
 	bearer := http.Header{"Accept": {"application/json"}, "Authorization": {"Bearer tok"}}
-	if w := signedOutRequest(g, bearer); w.Code != http.StatusFound {
+	if w := signedOutRequest(g, bearer); w.Code != http.StatusUnauthorized || w.Header().Get("Location") != "" {
 		t.Fatal(w.Code, w.Header())
 	}
 }
@@ -860,7 +873,7 @@ func TestAChainChecksTheCallerItReturns(t *testing.T) {
 	t.Run("refuses a resource guard that finds another caller than the session", func(t *testing.T) {
 		t.Parallel()
 		a, resource, request := mixed(t, admin, nil)
-		status(t, chain(t, a.Guards().Login(), resource), request(), http.StatusFound)
+		status(t, chain(t, a.Guards().Login(), resource), request(), http.StatusUnauthorized)
 	})
 	t.Run("does not pass the role of another instance on the token caller", func(t *testing.T) {
 		t.Parallel()

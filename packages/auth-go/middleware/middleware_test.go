@@ -264,6 +264,7 @@ func visit(sessions *session.ZitadelSessions, path string, cookie string, guarde
 		page = guard.Middleware(guard.NewLogin(guard.ZitadelGuardParts{Sessions: sessions, Dialect: dialect.NewV4(), LoginPath: "/login"}))(page)
 	}
 	r := httptest.NewRequest(http.MethodGet, path, nil)
+	r.Header.Set("Accept", "text/html")
 	r.AddCookie(&http.Cookie{Name: cookie, Value: "tok"})
 	w := httptest.NewRecorder()
 	middleware.NewSessionMiddleware(sessions, dialect.NewV4()).Handler(page).ServeHTTP(w, r)
