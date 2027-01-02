@@ -40,9 +40,7 @@ internal class ListFilter(private val source: Source) {
             }
     }
 
-    /**
-     * What the filter needs from the endpoint: the rules and the calls to the server.
-     */
+    /** What the filter needs from the endpoint: the rules and the calls to the server. */
     interface Source {
         /** Whether the entries that have no rule of their own are shown to everyone. */
         fun visibleToEveryone(): Boolean

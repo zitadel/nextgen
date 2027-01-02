@@ -9,10 +9,9 @@ import com.zitadel.auth.internal.Json
 import com.zitadel.auth.jose.ZitadelClaims
 
 /**
- * ZITADEL v4. It is opt-in: Nextgen (v5) is the default dialect. A team is an organization, and
- * the roles of a project arrive in one claim that maps each role to the organizations that hold
- * it. The scopes ask for the organization, the identity provider and the audience of each
- * project.
+ * ZITADEL v4. It is opt-in: Nextgen (v5) is the default dialect. A team is an organization, and the
+ * roles of a project arrive in one claim that maps each role to the organizations that hold it. The
+ * scopes ask for the organization, the identity provider and the audience of each project.
  */
 class ZitadelV4Dialect : ZitadelDialect {
     /**

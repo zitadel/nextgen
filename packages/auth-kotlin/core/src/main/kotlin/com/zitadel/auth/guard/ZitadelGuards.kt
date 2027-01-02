@@ -181,9 +181,9 @@ class ZitadelGuards(private val parts: ZitadelGuardParts) {
             )
 
         /**
-         * The answer of a guard that is not a browser page load. A redirect, or a 401 that names
-         * no challenge, becomes the [unauthorized] refusal with its challenges, so that a bearer or
-         * a non-HTML caller is never sent to a login page. Any other result is returned as it is.
+         * The answer of a guard that is not a browser page load. A redirect, or a 401 that names no
+         * challenge, becomes the [unauthorized] refusal with its challenges, so that a bearer or a
+         * non-HTML caller is never sent to a login page. Any other result is returned as it is.
          */
         internal fun browserRedirect(
             request: ZitadelHttpRequest,

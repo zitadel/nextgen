@@ -6,6 +6,7 @@ import com.zitadel.auth.authorize.ZitadelAssurance
 import com.zitadel.auth.config.ZitadelAuthConfig
 import com.zitadel.auth.config.ZitadelSignInOptions
 import com.zitadel.auth.credential.ZitadelAccessToken
+import com.zitadel.auth.dialect.ZitadelDialect
 import com.zitadel.auth.dialect.ZitadelExpectation
 import com.zitadel.auth.dialect.ZitadelPrincipal
 import com.zitadel.auth.dialect.ZitadelPrincipalKind
@@ -135,7 +136,10 @@ class GuardsTest {
         )
     private val codes: MutableList<Any?> = mutableListOf()
 
-    private fun auth(decider: ZitadelDecider? = null): ZitadelAuth {
+    private fun auth(
+        decider: ZitadelDecider? = null,
+        dialect: ZitadelDialect? = null,
+    ): ZitadelAuth {
         val telemetry =
             object : ZitadelTelemetry {
                 override fun <T> observe(
@@ -163,6 +167,7 @@ class GuardsTest {
                 .clock(clock)
                 .telemetry(telemetry)
                 .decider(decider)
+                .dialect(dialect)
                 .build(),
         )
     }
@@ -230,8 +235,7 @@ class GuardsTest {
 
         @Test
         fun answers401WithAChallengeToALoginForAWrite() {
-            val request =
-                ZitadelHttpRequest.of("POST", GUARD_URL).withHeader("accept", "text/html")
+            val request = ZitadelHttpRequest.of("POST", GUARD_URL).withHeader("accept", "text/html")
             assertEquals(401, status(login.decide(request)))
         }
 
@@ -579,7 +583,7 @@ class GuardsTest {
                     Triple("none", "t", 403),
                 )
             for ((team, roleTeam, expected) in cases) {
-                val auth = auth()
+                val auth = auth(dialect = ZitadelV4Dialect())
                 val claims: Map<String, Any?> =
                     if (roleTeam == "none") {
                         emptyMap()

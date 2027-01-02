@@ -4,6 +4,7 @@ import com.zitadel.auth.auth.ZitadelAuth
 import com.zitadel.auth.auth.ZitadelAuthOptions
 import com.zitadel.auth.config.ZitadelAuthConfig
 import com.zitadel.auth.dialect.ZitadelPrincipal
+import com.zitadel.auth.dialect.ZitadelV4Dialect
 import com.zitadel.auth.identifier.ZitadelResourceUrl
 import com.zitadel.auth.internal.Json
 import com.zitadel.auth.permission.ZitadelAnswer
@@ -45,7 +46,12 @@ internal class McpFixture(decider: ZitadelDecider? = null) {
                 .secrets(ZitadelFakeUser.TEST_SECRET)
                 .lifetime(3600, 86_400)
                 .build(),
-            ZitadelAuthOptions.builder().http(issuer).clock(clock).decider(decider).build(),
+            ZitadelAuthOptions.builder()
+                .http(issuer)
+                .clock(clock)
+                .decider(decider)
+                .dialect(ZitadelV4Dialect())
+                .build(),
         )
 
     /** The server: entries with their `_meta`; a null value has none. */

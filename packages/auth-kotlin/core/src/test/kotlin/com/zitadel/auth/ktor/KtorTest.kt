@@ -278,8 +278,10 @@ class KtorTest {
                 }
             }
         }
-        val response =
-            createClient { followRedirects = false }.get("/page") {
+        val response = createClient {
+            followRedirects = false
+        }
+            .get("/page") {
                 header(HttpHeaders.Accept, "text/html")
             }
         assertEquals(HttpStatusCode.Found, response.status)
@@ -308,8 +310,10 @@ class KtorTest {
                 }
             }
         }
-        val response =
-            createClient { followRedirects = false }.get("/page") {
+        val response = createClient {
+            followRedirects = false
+        }
+            .get("/page") {
                 header(HttpHeaders.Accept, "application/json")
             }
         assertEquals(HttpStatusCode.Unauthorized, response.status)

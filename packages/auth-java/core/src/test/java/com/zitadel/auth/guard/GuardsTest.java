@@ -10,6 +10,7 @@ import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.config.ZitadelSignInOptions;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.credential.ZitadelSecret;
+import com.zitadel.auth.dialect.ZitadelDialect;
 import com.zitadel.auth.dialect.ZitadelExpectation;
 import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.dialect.ZitadelPrincipalKind;
@@ -78,6 +79,10 @@ class GuardsTest {
     }
 
     private ZitadelAuth auth(ZitadelDecider decider) {
+        return auth(decider, null);
+    }
+
+    private ZitadelAuth auth(ZitadelDecider decider, ZitadelDialect dialect) {
         var telemetry = new ZitadelTelemetry() {
             @Override
             public <T> T observe(String span, Map<String, Object> attributes, Function<Map<String, Object>, T> work) {
@@ -91,7 +96,8 @@ class GuardsTest {
         return new ZitadelAuth(ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
                 .redirectUrl("https://app.example.com/auth/callback").secrets(ZitadelFakeUser.TEST_SECRET)
                 .lifetime(3600, 86_400).build(),
-                ZitadelAuthOptions.builder().http(issuer).clock(clock).telemetry(telemetry).decider(decider).build());
+                ZitadelAuthOptions.builder().http(issuer).clock(clock).telemetry(telemetry).decider(decider)
+                        .dialect(dialect).build());
     }
 
     private ZitadelFakeUser user() {
@@ -488,7 +494,7 @@ class GuardsTest {
         @ParameterizedTest
         @CsvSource({"t,t,200", "other,t,403", "none,none,403", "none,t,403"})
         void answers(String team, String roleTeam, int expected) {
-            var auth = auth();
+            var auth = auth(null, new ZitadelV4Dialect());
             var session = ZitadelFakeUser.session(clock)
                     .team(team.equals("none") ? null : ZitadelTeamId.of(team))
                     .claims(roleTeam.equals("none") ? Map.of()

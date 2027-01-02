@@ -3,6 +3,7 @@ package com.zitadel.auth.login;
 import com.zitadel.auth.ZitadelAuth;
 import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
+import com.zitadel.auth.dialect.ZitadelV4Dialect;
 import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.internal.Params;
 import com.zitadel.auth.port.ZitadelHttpRequest;
@@ -27,7 +28,7 @@ final class AuthFixture {
     }
 
     AuthFixture(Consumer<ZitadelAuthOptions.Builder> options) {
-        var builder = ZitadelAuthOptions.builder().http(issuer).clock(clock);
+        var builder = ZitadelAuthOptions.builder().http(issuer).clock(clock).dialect(new ZitadelV4Dialect());
         options.accept(builder);
         auth = new ZitadelAuth(ZitadelAuthConfig.builder().issuer("https://id.example.com").clientId("app")
                 .redirectUrl(CALLBACK).secrets("0123456789abcdef0123456789abcdef").lifetime(3600, 86400).build(),

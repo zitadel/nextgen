@@ -235,6 +235,10 @@ public final class ZitadelMcpEndpoint {
         return options;
     }
 
+    /** The rules that a server gave one session, and the owner that the session belongs to. */
+    private record SessionRules(String owner, ListFilter.Rules rules) {
+    }
+
     private static final class Anonymous {
         final String session;
         final long order;
@@ -260,7 +264,7 @@ public final class ZitadelMcpEndpoint {
     private final UrlQuestions questions;
     private final Map<String, Anonymous> anonymous = new ConcurrentHashMap<>();
     private final AtomicLong anonymousOrder = new AtomicLong();
-    private final Map<String, ListFilter.Rules> sessionRules = new LinkedHashMap<>();
+    private final Map<String, SessionRules> sessionRules = new LinkedHashMap<>();
     // The streams that were opened without a token, by session.
     private final Map<String, Set<Events>> streams = new ConcurrentHashMap<>();
     private volatile ListFilter.Rules cachedRules;
@@ -594,12 +598,12 @@ public final class ZitadelMcpEndpoint {
         }
         Map<String, Object> message = object(parsed);
         Message.Listing listing = Message.LISTINGS.get(String.valueOf(message.get("method")));
-        return filter(token, context).filtered(answer, listing, principal, message.get("id"));
+        return filter(token, context, principal).filtered(answer, listing, principal, message.get("id"));
     }
 
     private Events events(String token, Map<String, String> context, ZitadelPrincipal principal, String session) {
         String key = principal == null && session != null ? sessionKey(session) : null;
-        Events events = new Events(filter(token, context), principal, key);
+        Events events = new Events(filter(token, context, principal), principal, key);
         if (key != null) {
             streams.compute(key, (k, open) -> {
                 Set<Events> all = open != null ? open : ConcurrentHashMap.newKeySet();
@@ -632,7 +636,7 @@ public final class ZitadelMcpEndpoint {
         return out;
     }
 
-    private ListFilter filter(String token, Map<String, String> context) {
+    private ListFilter filter(String token, Map<String, String> context, ZitadelPrincipal principal) {
         return new ListFilter(new ListFilter.Source() {
             @Override
             public boolean visibleToEveryone() {
@@ -649,7 +653,7 @@ public final class ZitadelMcpEndpoint {
 
             @Override
             public ListFilter.Rules load() {
-                return ZitadelMcpEndpoint.this.load(token, context);
+                return ZitadelMcpEndpoint.this.load(token, context, principal);
             }
 
             @Override
@@ -668,14 +672,21 @@ public final class ZitadelMcpEndpoint {
         return "zitadel:mcp:session:" + HexFormat.of().formatHex(Bytes.sha256(Bytes.utf8(session)));
     }
 
+    /**
+     * Who a session belongs to: the caller, with the team, roles and scopes it holds. A token with other rights
+     * than the ones that opened the session finds no session.
+     */
     private static String ownerOf(ZitadelPrincipal principal) {
         if (principal == null) {
             return "anonymous";
         }
         var claims = principal.claims();
         String client = claims.text("client_id") == null ? claims.text("azp") : claims.text("client_id");
+        List<String> roles = principal.roles().stream().map(ZitadelRole::value).sorted().toList();
+        List<String> scopes = principal.scopes().stream().map(ZitadelScope::value).sorted().toList();
+        String team = principal.team() == null ? null : principal.team().value();
         return Json.write(java.util.Arrays.asList(principal.kind().wire(), claims.text("iss"), client,
-                principal.id().value()));
+                principal.id().value(), team, roles, scopes));
     }
 
     private ZitadelHttpResponse checkSession(String session, ZitadelPrincipal principal) {
@@ -1016,7 +1027,7 @@ public final class ZitadelMcpEndpoint {
         List<String> names = new ArrayList<>();
         boolean completion = "completion/complete".equals(method);
         try {
-            ListFilter.Rules rules = load(principal == null ? null : token, context);
+            ListFilter.Rules rules = load(principal == null ? null : token, context, principal);
             List<String> forms = new ArrayList<>();
             if (name instanceof String s) {
                 forms.add(s);
@@ -1033,7 +1044,7 @@ public final class ZitadelMcpEndpoint {
             if (matches.isEmpty() && !options.rulesPerRequest && now - relisted >= 1000) {
                 relisted = now;
                 cachedRules = null;
-                rules = load(principal == null ? null : token, context);
+                rules = load(principal == null ? null : token, context, principal);
                 matches = find(rules, list, forms);
             }
             String served = completion ? null : normal;
@@ -1178,7 +1189,7 @@ public final class ZitadelMcpEndpoint {
                 true, scheme, access.proof() == ZitadelProof.DPOP);
     }
 
-    private ListFilter.Rules load(String token, Map<String, String> context) {
+    private ListFilter.Rules load(String token, Map<String, String> context, ZitadelPrincipal principal) {
         if (options.rulesPerRequest) {
             try {
                 return list(token, null);
@@ -1203,15 +1214,36 @@ public final class ZitadelMcpEndpoint {
         }
         synchronized (sessionRules) {
             String session = context.get("mcp-session-id");
-            ListFilter.Rules found = sessionRules.get(session);
-            if (found == null) {
-                found = list(null, context);
-                if (sessionRules.size() == MAX_SESSION_RULES) {
-                    sessionRules.remove(sessionRules.keySet().iterator().next());
-                }
-                sessionRules.put(session, found);
+            SessionRules found = sessionRules.get(session);
+            if (found != null) {
+                return found.rules();
             }
-            return found;
+            String owner = ownerOf(principal);
+            ListFilter.Rules rules = list(null, context);
+            forgetSessionRules(owner);
+            sessionRules.put(session, new SessionRules(owner, rules));
+            return rules;
+        }
+    }
+
+    /** An owner at its limit gives up its own oldest session before any other owner's is dropped. */
+    private void forgetSessionRules(String owner) {
+        long owned = sessionRules.values().stream().filter(s -> s.owner().equals(owner)).count();
+        if (owned >= MAX_SESSION_RULES) {
+            removeOldestSessionRules(s -> s.owner().equals(owner));
+        }
+        if (sessionRules.size() >= MAX_SESSION_RULES) {
+            removeOldestSessionRules(s -> true);
+        }
+    }
+
+    private void removeOldestSessionRules(Predicate<SessionRules> which) {
+        var entries = sessionRules.entrySet().iterator();
+        while (entries.hasNext()) {
+            if (which.test(entries.next().getValue())) {
+                entries.remove();
+                return;
+            }
         }
     }
 

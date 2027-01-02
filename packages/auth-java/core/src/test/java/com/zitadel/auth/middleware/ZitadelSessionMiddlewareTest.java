@@ -7,6 +7,7 @@ import com.zitadel.auth.ZitadelAuthOptions;
 import com.zitadel.auth.config.ZitadelAuthConfig;
 import com.zitadel.auth.credential.ZitadelAccessToken;
 import com.zitadel.auth.credential.ZitadelRefreshToken;
+import com.zitadel.auth.dialect.ZitadelV4Dialect;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.guard.ZitadelGuard;
 import com.zitadel.auth.guard.ZitadelGuardContext;
@@ -42,7 +43,7 @@ class ZitadelSessionMiddlewareTest {
             ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app")
                     .redirectUrl(APP + "/auth/callback").secrets(ZitadelFakeUser.TEST_SECRET).lifetime(3600, 86_400)
                     .build(),
-            ZitadelAuthOptions.builder().http(issuer).clock(clock).build());
+            ZitadelAuthOptions.builder().http(issuer).clock(clock).dialect(new ZitadelV4Dialect()).build());
 
     private String cookie() {
         return String.join("; ", auth.sessions().save(ZitadelFakeUser.session(clock).build()).stream()

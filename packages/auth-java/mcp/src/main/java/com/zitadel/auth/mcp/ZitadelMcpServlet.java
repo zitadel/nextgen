@@ -25,7 +25,7 @@ import java.util.Optional;
  */
 public final class ZitadelMcpServlet extends HttpServlet {
     private static final String PRINCIPAL = "com.zitadel.auth.principal";
-    private static final int MAX_BODY = 16 << 20;
+    private static final int MAX_BODY = 1 << 20;
 
     private final transient HttpServlet transport;
     private final transient ZitadelMcpEndpoint endpoint;
@@ -80,6 +80,10 @@ public final class ZitadelMcpServlet extends HttpServlet {
             found = ZitadelServlets.request(request, MAX_BODY);
         } catch (IllegalArgumentException e) {
             response.setStatus(400);
+            return;
+        }
+        if (found.body() != null && found.body().length > MAX_BODY) {
+            response.setStatus(413);
             return;
         }
         current.set(request);

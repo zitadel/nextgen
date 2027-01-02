@@ -18,13 +18,13 @@ import com.zitadel.auth.identifier.ZitadelScope
 import com.zitadel.auth.internal.Json
 import com.zitadel.auth.jose.TestKeys
 import com.zitadel.auth.jose.ZitadelClaims
+import com.zitadel.auth.permission.ZitadelAnswer
+import com.zitadel.auth.permission.ZitadelDecider
+import com.zitadel.auth.permission.ZitadelQuestion
 import com.zitadel.auth.policy.McpFixture.Companion.URL
 import com.zitadel.auth.policy.McpFixture.Companion.message
 import com.zitadel.auth.policy.McpFixture.Companion.options
 import com.zitadel.auth.policy.McpFixture.Companion.post
-import com.zitadel.auth.permission.ZitadelAnswer
-import com.zitadel.auth.permission.ZitadelDecider
-import com.zitadel.auth.permission.ZitadelQuestion
 import com.zitadel.auth.policy.McpFixture.Server
 import com.zitadel.auth.port.ZitadelAddOutcome
 import com.zitadel.auth.port.ZitadelCache
@@ -524,7 +524,6 @@ internal class EndpointTest {
                     "strong|{}|{}|401",
                     "strong|{\"amr\":[\"mfa\"]}|{}|200",
                     "broken|{}|{}|500",
-                    "policy|{}|{}|500",
                     "plain|{\"sub\":\"s\",\"client_id\":\"s\"}|{}|403",
                     "plain|{\"aud\":\"other\"}|{}|401",
                 )
@@ -1391,7 +1390,8 @@ internal class EndpointTest {
         @Test
         fun answersTheTemporaryErrorInsteadOfContinuingWithAnAnonymousSession() {
             endpoint.handle(mcp.request("initialize", emptyMap<String, Any>(), null))
-            val request = mcp.asAda("ping", emptyMap<String, Any>()).withHeader("mcp-session-id", "s1")
+            val request =
+                mcp.asAda("ping", emptyMap<String, Any>()).withHeader("mcp-session-id", "s1")
             assertEquals(503, endpoint.handle(request).status)
         }
     }

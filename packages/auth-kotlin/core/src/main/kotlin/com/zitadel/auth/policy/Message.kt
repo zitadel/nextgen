@@ -23,9 +23,7 @@ internal object Message {
             "resources/templates/list",
         )
 
-    /**
-     * The field of the result, the list of the rules, and the key of an item.
-     */
+    /** The field of the result, the list of the rules, and the key of an item. */
     data class Listing(val field: String, val list: String, val key: String)
 
     /** The list answers that are filtered, by the method that asks for them. */

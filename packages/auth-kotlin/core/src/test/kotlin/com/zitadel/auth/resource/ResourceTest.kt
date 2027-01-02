@@ -284,7 +284,10 @@ class ResourceTest {
     @Test
     fun attachesTheErrorOfTheDeciderAsTheCauseOfTheRefusal() {
         val error = IllegalStateException("broken")
-        val api = deciding(FailsWith("scope", error)) { it.scopes = listOf(ZitadelScope.of("orders:read")) }
+        val api =
+            deciding(FailsWith("scope", error)) {
+                it.scopes = listOf(ZitadelScope.of("orders:read"))
+            }
         val result = call(api, "Bearer t")
         assertEquals(403, status(result))
         assertSame(error, (result as ZitadelRefuse).cause)
