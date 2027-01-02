@@ -63,6 +63,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	reports, err := a.Guards().Role("admin")
+	if err != nil {
+		return err
+	}
 	server := newMCPServer()
 	endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
 		policy.WithResourceURL(identifier.ZitadelResourceURL(origin+"/mcp")), policy.WithAudiences(audience))
@@ -74,6 +78,7 @@ func run() error {
 	mux.Handle("GET /{$}", protect(a.Guards().Login(), home))
 	mux.Handle("GET /api/todos", protect(todos.Guard(), listTodos))
 	mux.Handle("GET /api/admin", protect(admin.Guard(), adminOnly))
+	mux.Handle("GET /reports", protect(reports, reportsPage))
 	mux.Handle("GET /.well-known/oauth-protected-resource/api", todos.Document())
 	mux.Handle("/mcp", endpoint)
 	mux.Handle("/.well-known/oauth-protected-resource/mcp", endpoint)
@@ -136,6 +141,11 @@ func listTodos(w http.ResponseWriter, r *http.Request) {
 func adminOnly(w http.ResponseWriter, r *http.Request) {
 	caller, _ := resource.PrincipalFrom(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{"caller": caller.ID(), "role": "admin"})
+}
+
+func reportsPage(w http.ResponseWriter, r *http.Request) {
+	caller, _ := guard.PrincipalFrom(r.Context())
+	page(w, http.StatusOK, "Reports", "<p>Reports for "+html.EscapeString(string(caller.ID()))+".</p>")
 }
 
 func newMCPServer() *mcp.Server {

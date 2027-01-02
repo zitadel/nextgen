@@ -50,7 +50,7 @@ A request without a session goes to the sign-in page. A refused request never re
 
 `echoauth.RequireRole` lets through the callers that have the role in their active team. It is the same as `Require(a.Guards().Role(role))`, and it panics when the setup is wrong, for example without a session source.
 
-`RequireRole` protects a browser page through the session, and a bearer token does not pass it. A bearer token that reaches a role-protected page is sent to the login page, so an API client gets a redirect instead of a 401 or 403. Use `RequireScope` for an API.
+`RequireRole` protects a browser page through the session, and a bearer token does not pass it. A bearer token that reaches a role-protected page gets 401 with `WWW-Authenticate`, so an API client gets a 401 instead of a redirect. Use `RequireScope` for an API.
 
 ```go
 e.GET("/admin", adminPage, echoauth.RequireRole(a, "admin"))

@@ -76,6 +76,11 @@ func listTodos(c *echo.Context) error {
 	})
 }
 
+func reportsPage(c *echo.Context) error {
+	return c.HTML(http.StatusOK, "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Reports</title>\n<h1>Reports</h1>\n"+
+		"<p>Reports for "+template.HTMLEscapeString(string(echoauth.CurrentPrincipal(c).ID()))+".</p>\n")
+}
+
 func adminOnly(c *echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{"caller": echoauth.CurrentPrincipal(c).ID(), "role": "admin"})
 }
@@ -119,6 +124,10 @@ func run() error {
 		return err
 	}
 	answer := echoauth.Config{ErrorHandler: refused}
+	reports, err := a.Guards().Role("admin")
+	if err != nil {
+		return err
+	}
 
 	e := echo.New()
 	e.Use(middleware.Recover())
@@ -127,6 +136,7 @@ func run() error {
 	e.GET("/", home, echoauth.Require(a.Guards().Login()))
 	e.GET("/api/todos", listTodos, echoauth.RequireWithConfig(todos.Guard(), answer))
 	e.GET("/api/admin", adminOnly, echoauth.RequireWithConfig(admin.Guard(), answer))
+	e.GET("/reports", reportsPage, echoauth.RequireWithConfig(reports, answer))
 	e.GET("/.well-known/oauth-protected-resource/api", echoauth.ResourceDocument(a, apiURL, "todos:read"))
 	e.Any("/mcp", echo.WrapHandler(endpoint))
 	e.Any("/.well-known/oauth-protected-resource/mcp", echo.WrapHandler(endpoint))

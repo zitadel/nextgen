@@ -378,6 +378,70 @@ func TestAHostedGuardSendsToTheLoginPage(t *testing.T) {
 	}
 }
 
+func signedOutRequest(g guard.ZitadelGuard, header http.Header) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodGet, "/reports", nil)
+	for name, values := range header {
+		r.Header[name] = values
+	}
+	w := httptest.NewRecorder()
+	g.Decide(r).Write(w, r)
+	return w
+}
+
+func TestARoleAndPermissionGuardsRedirectOnlyABrowserPage(t *testing.T) {
+	t.Parallel()
+	browser := http.Header{"Accept": {"text/html,application/xhtml+xml;q=0.9"}}
+	role := func(t *testing.T) guard.ZitadelGuard {
+		t.Helper()
+		g, err := guard.NewGuards(hosted(t, http.StatusUnauthorized)).Role("admin", guard.InTeam("acme"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	scope := func(t *testing.T) guard.ZitadelGuard {
+		t.Helper()
+		g, err := guard.NewGuards(hosted(t, http.StatusUnauthorized)).Permission(permission.Scope("orders:read"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	for guardName, build := range map[string]func(*testing.T) guard.ZitadelGuard{"role": role, "scope": scope} {
+		for name, c := range map[string]struct {
+			header   http.Header
+			status   int
+			location bool
+		}{
+			"browser page":        {browser, http.StatusFound, true},
+			"browser with q":      {http.Header{"Accept": {"application/json;q=0.5, text/html;q=0.9"}}, http.StatusFound, true},
+			"api request":         {http.Header{"Accept": {"application/json"}}, http.StatusUnauthorized, false},
+			"no accept header":    {http.Header{}, http.StatusUnauthorized, false},
+			"bearer page":         {http.Header{"Accept": {"text/html"}, "Authorization": {"Bearer tok"}}, http.StatusUnauthorized, false},
+			"bearer api request":  {http.Header{"Accept": {"application/json"}, "Authorization": {"Bearer tok"}}, http.StatusUnauthorized, false},
+			"dpop page":           {http.Header{"Accept": {"text/html"}, "Authorization": {"DPoP tok"}}, http.StatusUnauthorized, false},
+			"empty auth, browser": {http.Header{"Accept": {"text/html"}, "Authorization": {}}, http.StatusFound, true},
+		} {
+			w := signedOutRequest(build(t), c.header)
+			if w.Code != c.status || (w.Header().Get("Location") != "") != c.location {
+				t.Error(guardName, name, w.Code, w.Header())
+			}
+			if c.status == http.StatusUnauthorized && !strings.HasPrefix(w.Header().Get("WWW-Authenticate"), "Bearer") {
+				t.Error(guardName, name, w.Header())
+			}
+		}
+	}
+}
+
+func TestALoginGuardKeepsRedirectingAnyPageLoad(t *testing.T) {
+	t.Parallel()
+	g := guard.NewGuards(hosted(t, http.StatusUnauthorized)).Login()
+	bearer := http.Header{"Accept": {"application/json"}, "Authorization": {"Bearer tok"}}
+	if w := signedOutRequest(g, bearer); w.Code != http.StatusFound {
+		t.Fatal(w.Code, w.Header())
+	}
+}
+
 func TestAGuardCanHaveItsOwnSignInOptions(t *testing.T) {
 	t.Parallel()
 	g, err := guard.NewGuards(hosted(t, http.StatusUnauthorized)).
@@ -778,7 +842,7 @@ func TestAChainChecksTheCallerItReturns(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		status(t, chain(t, resource, role), request(), http.StatusFound)
+		status(t, chain(t, resource, role), request(), http.StatusUnauthorized)
 	})
 	t.Run("refuses stacked guards that find different callers", func(t *testing.T) {
 		t.Parallel()
@@ -790,7 +854,7 @@ func TestAChainChecksTheCallerItReturns(t *testing.T) {
 		ran := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(299) })
 		w := httptest.NewRecorder()
 		guard.Middleware(resource)(guard.Middleware(role)(ran)).ServeHTTP(w, request())
-		if w.Code != http.StatusFound {
+		if w.Code != http.StatusUnauthorized {
 			t.Error(w.Code)
 		}
 	})

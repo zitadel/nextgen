@@ -97,7 +97,7 @@ A body limit comes from the guard. A guard that also has a `BodyLimit() int64` m
 
 The order of the handlers of a route matters. Put the guard before the handler, as the examples do. A guard placed after the handler runs too late, because the handler has already answered.
 
-`RequireRole` protects a browser page through the session, and a bearer token does not pass it. A bearer token that reaches a role-protected page is sent to the login page. Use `RequireScope` for an API.
+`RequireRole` protects a browser page through the session, and a bearer token does not pass it. A bearer token that reaches a role-protected page gets 401 with `WWW-Authenticate`, not a redirect. Use `RequireScope` for an API.
 
 `CurrentPrincipal` has no ok result. Check that the ID is not empty before you trust the caller.
 

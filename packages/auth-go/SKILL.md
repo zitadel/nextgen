@@ -202,7 +202,7 @@ app.Get("/orders", fiberauth.Require(a.Guards().Login()), func(c fiber.Ctx) erro
 })
 ```
 
-These guards are for browser pages. A request without a session is sent to the login page, and on an API a valid token is sent there too, so an API must use the API form below, with the guard of `a.Resource`, which answers 401 and 403.
+These guards are for browser pages. A browser page load without a session (no `Authorization` header, and `Accept` includes `text/html`) is sent to the login page. Any other request without a session, such as one with a bearer token or from an API client, gets 401 with a `WWW-Authenticate` challenge, so an API must use the API form below, with the guard of `a.Resource`, which answers 401 and 403.
 
 ## Protect an API
 

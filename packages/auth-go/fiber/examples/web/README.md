@@ -10,6 +10,7 @@ A Fiber application that logs users in with Zitadel through `fiberauth` and guar
 | `/auth/login`, `/auth/callback`, `POST /auth/logout`, `/auth/backchannel-logout` | served by `a.Routes()` | Not guarded by the application. |
 | `GET /api/todos` | bearer token with the scope `todos:read` | JSON `{"status": 401 or 403, "message": "..."}`. A missing or bad token gets 401 with `WWW-Authenticate` and `resource_metadata`. A token without the scope gets 403 with `error="insufficient_scope"`. |
 | `GET /api/admin` | bearer token with the role `admin` | The same JSON. A token without the role gets 403. |
+| `GET /reports` | browser page with the role `admin` | A browser page load without a session is sent to the login page (302). Any other request without a session, and a request with a bearer token, gets 401 with `WWW-Authenticate: Bearer`. A signed-in user without the role gets 403. |
 | `GET /.well-known/oauth-protected-resource/api` | public | The RFC 9728 metadata of the API, with `scopes_supported`. |
 | `/mcp` | bearer token | Without a token, a `tools/call` gets 401. The tool `list_todos` needs the scope `todos:read`; without it the endpoint answers 403 `insufficient_scope` as plain text, because the MCP endpoint writes its own refusals. |
 
@@ -33,9 +34,11 @@ Open the application at the origin and sign in. The mock shows a form, and any n
 
 ## What was run
 
-On 2 January 2027 this was run with `make serve APP_ORIGIN=http://localhost:13000 MOCK_PORT=18080`, because another project's mock already held ports 3000 and 8080. The mock is the same image as in `compose.yaml`, with `mock.json` of this folder.
+On 2 January 2027 this was run with `make serve APP_ORIGIN=http://localhost:13003 MOCK_PORT=18083`, because another project's mock already held ports 3000 and 8080, and the ports were free on this machine. The mock is the same image as in `compose.yaml`, with `mock.json` of this folder.
 
 Sign-in and sign-out were run with curl and a cookie jar. `GET /auth/login` redirected to the mock, the form was posted with `username=ada`, the callback answered 303 to `/`, `GET /` answered 200 with `Hello ada.`, `POST /auth/logout` answered 303 to the end-session endpoint of the mock, and the next `GET /` answered 302.
+
+The `/reports` cases were run after a sign-in with the cookie jar as `ada`. Its page answered 200 with `Reports for ada.`, and the signed-out and bearer cases are the ones in the table.
 
 The refusal cases were run against the mock tokens, which the mock gives for these client IDs. `web-example` gives a token with the scope and the role. `no-scope` gives a token with the role and no scope. `no-role` gives a token with the scope and no role.
 
@@ -51,6 +54,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $NOSCOPE" "$A
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $GOOD" "$APP/api/admin"
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $GOOD" "$APP/api/todos"
 curl -s -o /dev/null -w '%{http_code}\n' "$APP/.well-known/oauth-protected-resource/api"
+curl -s -o /dev/null -w '%{http_code}\n' -H "Accept: text/html" "$APP/reports"
+curl -s -D - -o /dev/null -H "Accept: application/json" "$APP/reports" | grep -i '^HTTP\|^www-authenticate'
+curl -s -D - -o /dev/null -H "Accept: text/html" -H "Authorization: Bearer $GOOD" "$APP/reports" | grep -i '^HTTP\|^www-authenticate'
 ```
 
 The MCP cases were run with the streamable HTTP protocol of version 2025-06-18. A `tools/call` without a token answered 401. An `initialize` without a token answered 200, because the endpoint allows an anonymous handshake by default. With the token of `web-example`, the session was initialised with `initialize` and `notifications/initialized`, and then `tools/call` for `whoami` and for `list_todos` each answered 200. With the token of `no-scope`, `tools/call` for `list_todos` answered 403 with `insufficient_scope`. A bad token answered 401 on `tools/call`.
@@ -64,6 +70,10 @@ The MCP cases were run with the streamable HTTP protocol of version 2025-06-18. 
 | Missing scope, `GET /api/todos` | 403 `insufficient_scope` | 403 `insufficient_scope` |
 | Right role and scope, `GET /api/admin` | 200 | 200 |
 | Right role and scope, `GET /api/todos` | 200 | 200 |
+| Signed out browser page, `GET /reports` | redirect to login | 302 |
+| Signed out API request, `GET /reports` | 401 with `WWW-Authenticate: Bearer` | 401 with `WWW-Authenticate: Bearer` |
+| Bearer token, browser page `GET /reports` | 401 with `WWW-Authenticate: Bearer` | 401 with `WWW-Authenticate: Bearer` |
+| Signed in, `GET /reports` | 200 | 200 |
 | MCP without a token, `tools/call` | 401 | 401 |
 
 ## Files

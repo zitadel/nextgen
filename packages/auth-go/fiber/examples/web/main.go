@@ -109,6 +109,10 @@ func run() error {
 		return err
 	}
 	answer := fiberauth.Config{ErrorHandler: refused}
+	reports, err := a.Guards().Role("admin")
+	if err != nil {
+		return err
+	}
 
 	app := fiber.New(fiber.Config{ReadTimeout: 10 * time.Second})
 	app.Use(recover.New())
@@ -122,6 +126,11 @@ func run() error {
 			"caller": fiberauth.CurrentPrincipal(c).ID(),
 			"todos":  []string{"Write the report", "Review the pull request"},
 		})
+	})
+	app.Get("/reports", fiberauth.RequireWithConfig(reports, answer), func(c fiber.Ctx) error {
+		c.Type("html", "utf-8")
+		return c.SendString("<!doctype html>\n<meta charset=\"utf-8\">\n<title>Reports</title>\n<h1>Reports</h1>\n" +
+			"<p>Reports for " + template.HTMLEscapeString(string(fiberauth.CurrentPrincipal(c).ID())) + ".</p>\n")
 	})
 	app.Get("/api/admin", fiberauth.RequireWithConfig(admin.Guard(), answer), func(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"caller": fiberauth.CurrentPrincipal(c).ID(), "role": "admin"})

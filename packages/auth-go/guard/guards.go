@@ -2,6 +2,7 @@ package guard
 
 import (
 	"context"
+	"mime"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -676,8 +677,32 @@ func (g *ZitadelPermissionGuard) Decide(r *http.Request) ZitadelGuardResult {
 	return observed(g.observer, "role", r, g.decide)
 }
 
+// browserPage reports whether the request is a page load of a browser: it has no
+// Authorization header and accepts text/html.
+func browserPage(r *http.Request) bool {
+	if len(r.Header.Values("Authorization")) > 0 {
+		return false
+	}
+	for _, accept := range r.Header.Values("Accept") {
+		for _, part := range strings.Split(accept, ",") {
+			if media, _, _ := mime.ParseMediaType(part); media == "text/html" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (g *ZitadelPermissionGuard) decide(r *http.Request) ZitadelGuardResult {
 	result := current(g.inner, r)
+	if result.outcome == redirect && !browserPage(r) {
+		challenges := binding.Challenges(failure.ZitadelChallenge{}, "", nil)
+		opts := make([]ZitadelRefuseOption, 0, len(challenges))
+		for _, c := range challenges {
+			opts = append(opts, WithChallenge(c))
+		}
+		return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired, opts...).WithCookies(result.cookies...)
+	}
 	p, ok := result.Principal()
 	if !result.Allowed() {
 		return result

@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"html"
 	"log"
 	"net/http"
 	"net/url"
@@ -89,6 +90,10 @@ func run() error {
 	}
 	answer := ginauth.Config{ErrorHandler: refused}
 	guards := a.Guards()
+	reports, err := guards.Role("admin")
+	if err != nil {
+		return err
+	}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
@@ -100,6 +105,7 @@ func run() error {
 	router.GET("/", ginauth.Require(guards.Login()), home)
 	router.GET("/api/todos", ginauth.RequireWithConfig(todos.Guard(), answer), listTodos)
 	router.GET("/api/admin", ginauth.RequireWithConfig(admin.Guard(), answer), adminOnly)
+	router.GET("/reports", ginauth.RequireWithConfig(reports, answer), reportsPage)
 	router.GET("/.well-known/oauth-protected-resource/api", ginauth.ResourceDocument(a, apiURL, "todos:read"))
 	router.Any("/mcp", gin.WrapH(endpoint))
 	router.Any("/.well-known/oauth-protected-resource/mcp", gin.WrapH(endpoint))
@@ -115,6 +121,12 @@ func home(c *gin.Context) {
 	c.String(http.StatusOK, "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Signed in</title>\n<h1>Signed in</h1>\n"+
 		"<p>Hello "+string(s.UserID)+".</p>\n"+
 		"<form method=\"post\" action=\"/auth/logout\"><button type=\"submit\">Sign out</button></form>\n")
+}
+
+func reportsPage(c *gin.Context) {
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	c.String(http.StatusOK, "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Reports</title>\n<h1>Reports</h1>\n"+
+		"<p>Reports for "+html.EscapeString(string(ginauth.CurrentPrincipal(c).ID()))+".</p>\n")
 }
 
 func listTodos(c *gin.Context) {
