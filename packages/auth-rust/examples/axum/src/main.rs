@@ -13,6 +13,7 @@ use rmcp::handler::server::tool::Extension;
 use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
+use zitadel_auth::ZitadelAudience;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::guard::ZitadelGuardExt as _;
@@ -107,7 +108,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_owned());
     let origin = format!("http://localhost:{port}");
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
-    let api = auth.resource(format!("{origin}/api").parse()?);
+    let mut api = auth.resource(format!("{origin}/api").parse()?);
+    // The audience of the token when it is not the address of the API, for example the ID of a
+    // Zitadel project.
+    if let Ok(audience) = std::env::var("API_AUDIENCE") {
+        api = api.audiences([audience.parse::<ZitadelAudience>()?]);
+    }
     let reports = Reports;
     let endpoint = ZitadelMcpEndpoint::builder(&auth)
         .resource_url(format!("{origin}/mcp").parse()?)

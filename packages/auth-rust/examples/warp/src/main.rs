@@ -13,9 +13,11 @@ use warp::filters::BoxedFilter;
 use warp::http::StatusCode;
 use warp::reply::Response;
 use warp::{Filter, Rejection, Reply};
+use zitadel_auth::ZitadelAudience;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::policy::{ZitadelMcpEndpoint, ZitadelMcpServer, ZitadelPolicy, caller, create};
+use zitadel_auth::ZitadelProtectedResource;
 use zitadel_auth::warp::{
     ZitadelWarpPrincipal, ZitadelWarpRefusal, ZitadelWarpRequire, mcp, routes,
 };
@@ -68,14 +70,13 @@ fn reports(auth: &ZitadelAuth) -> Result<Route, Box<dyn std::error::Error>> {
 }
 
 /// The bearer API. It answers the caller of the token that the guard checked.
-fn orders(auth: &ZitadelAuth, origin: &str) -> Result<Route, Box<dyn std::error::Error>> {
-    let api = auth.resource(format!("{origin}/api").parse()?);
-    Ok(ZitadelWarpRequire::new(api.guard()).protect(
+fn orders(api: &ZitadelProtectedResource) -> Route {
+    ZitadelWarpRequire::new(api.guard()).protect(
         warp::path!("api" / "orders").and(warp::get()).map(|| ()),
         |(): (), caller: ZitadelWarpPrincipal, _: Bytes| async move {
             format!("Orders of {}\n", caller.principal().id()).into_response()
         },
-    ))
+    )
 }
 
 /// The application's own not-found page. Every other rejection stays a rejection.
@@ -121,6 +122,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .parse()?;
     let origin = format!("http://localhost:{port}");
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
+    let mut api = auth.resource(format!("{origin}/api").parse()?);
+    // The audience of the token when it is not the address of the API, for example the ID of a
+    // Zitadel project.
+    if let Ok(audience) = std::env::var("API_AUDIENCE") {
+        api = api.audiences([audience.parse::<ZitadelAudience>()?]);
+    }
     let endpoint = ZitadelMcpEndpoint::builder(&auth)
         .resource_url(format!("{origin}/mcp").parse()?)
         .tools(Reports::tool_router())
@@ -138,9 +145,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let api_document = warp::path(".well-known")
         .and(warp::path("oauth-protected-resource"))
         .and(warp::path("api"))
-        .and(mcp(auth
-            .resource(format!("{origin}/api").parse()?)
-            .document()));
+        .and(mcp(api.document()));
     let mcp_document = warp::path(".well-known")
         .and(warp::path("oauth-protected-resource"))
         .and(warp::path("mcp"))
@@ -158,7 +163,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .or(reports(&auth)?)
         .unify()
         .boxed()
-        .or(orders(&auth, &origin)?)
+        .or(orders(&api))
         .unify()
         .boxed()
         .or(warp::path("mcp").and(mcp(service)))

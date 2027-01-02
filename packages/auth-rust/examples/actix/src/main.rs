@@ -10,6 +10,7 @@ use actix_web::{App, HttpResponse, HttpServer, web};
 use zitadel_auth::actix::{
     ZitadelActixPrincipal, ZitadelActixRequire, ZitadelActixRoutes, ZitadelActixUserSession,
 };
+use zitadel_auth::ZitadelAudience;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 
@@ -83,7 +84,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let login = auth.guards().login()?;
     auth.guards().role("admin")?;
     auth.guards().scope("reports:read")?;
-    let api = auth.resource(format!("http://localhost:{port}/api").parse()?);
+    let mut api = auth.resource(format!("http://localhost:{port}/api").parse()?);
+    // The audience of the token when it is not the address of the API, for example the ID of a
+    // Zitadel project.
+    if let Ok(audience) = std::env::var("API_AUDIENCE") {
+        api = api.audiences([audience.parse::<ZitadelAudience>()?]);
+    }
     let bearer = api.guard();
     HttpServer::new(move || {
         App::new()
