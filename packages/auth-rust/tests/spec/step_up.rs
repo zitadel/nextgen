@@ -68,6 +68,7 @@ async fn sends_a_login_that_is_too_old_to_the_login_page() {
     let response = app
         .still
         .get(format!("{}/safe", app.url))
+        .header(reqwest::header::ACCEPT, "text/html")
         .send()
         .await
         .unwrap();

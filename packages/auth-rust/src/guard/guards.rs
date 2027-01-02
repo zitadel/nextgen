@@ -698,7 +698,7 @@ impl ZitadelGuard for ZitadelAssuranceGuard {
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
         let dialect = self.dialect.as_ref();
-        let page = ZitadelLoginGuard::navigation(&request.parts);
+        let page = browser_page(&request.parts);
         let proceed = match current(self.inner.as_ref(), &request, dialect, page).await {
             ZitadelGuardResult::Proceed(proceed) => proceed,
             other => return other,
@@ -719,7 +719,7 @@ impl ZitadelGuard for ZitadelAssuranceGuard {
             Some(login)
                 if proceed.session.is_some()
                     && !login.sessions.is_hosted()
-                    && ZitadelLoginGuard::navigation(&request.parts) =>
+                    && browser_page(&request.parts) =>
             {
                 let result = login
                     .send_to_login(&request.parts, Some(self.assurance.clone()))
@@ -739,8 +739,8 @@ impl ZitadelGuard for ZitadelAssuranceGuard {
 }
 
 impl ZitadelAssuranceGuard {
-    /// Finds the caller with this guard when no guard before did it, and sends a page load of
-    /// a session to a stronger login.
+    /// Finds the caller with this guard when no guard before did it, and sends a browser page load
+    /// of a session to a stronger login.
     #[must_use]
     pub fn after(mut self, inner: ZitadelLoginGuard) -> Self {
         self.inner = Some(inner);
@@ -792,7 +792,7 @@ impl ZitadelGuard for ZitadelActorGuard {
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
         let dialect = self.dialect.as_ref();
-        let page = ZitadelLoginGuard::navigation(&request.parts);
+        let page = browser_page(&request.parts);
         let proceed = match current(self.inner.as_ref(), &request, dialect, page).await {
             ZitadelGuardResult::Proceed(proceed) => proceed,
             other => return other,

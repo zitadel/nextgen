@@ -398,7 +398,13 @@ async fn weak_login(method: Method, want: u16) {
     let app = due().await;
     let assurance = ZitadelAssurance::new().mfa();
     let strong = app.auth.guards().step_up(assurance).unwrap();
-    let result = strong.decide(browser(&app, method)).await;
+    let ask = Asking {
+        method,
+        accept: Some("text/html"),
+        authorization: None,
+        signed_in: true,
+    };
+    let result = strong.decide(request_for(&app, &ask)).await;
     assert_eq!(status(&result), want);
     assert!(cookies(&result) > 0);
 }
@@ -1502,7 +1508,13 @@ mod node_parity {
             .guards()
             .step_up(ZitadelAssurance::new().mfa())
             .unwrap();
-        let found = guard.decide(browser(&app, Method::GET)).await;
+        let ask = Asking {
+            method: Method::GET,
+            accept: Some("text/html"),
+            authorization: None,
+            signed_in: true,
+        };
+        let found = guard.decide(request_for(&app, &ask)).await;
         let ZitadelGuardResult::Redirect(redirect) = found else {
             panic!("{found:?}");
         };
@@ -1743,14 +1755,19 @@ fn request_for(app: &App, ask: &Asking) -> ZitadelGuardRequest {
     request
 }
 
-/// Asks the role guard and the scope guard of the application, which both lead with the login.
+/// Asks the guards that lead with the login: the role, scope, step-up and actor guards.
 async fn role_and_scope(app: &App, ask: &Asking, want: u16, challenged: bool) {
     let guards = app.auth.guards();
-    let both = [
+    let all = [
         guards.role("admin").unwrap().into_shared(),
         guards.scope("orders:read").unwrap().into_shared(),
+        guards
+            .step_up(ZitadelAssurance::new().mfa())
+            .unwrap()
+            .into_shared(),
+        guards.actor(|_| true).into_shared(),
     ];
-    for guard in both {
+    for guard in all {
         let result = guard.decide(request_for(app, ask)).await;
         assert_eq!(status(&result), want, "{result:?}");
         if challenged {
@@ -1840,6 +1857,26 @@ mod page_load_rule {
             ..get(Some("text/html"))
         };
         role_and_scope(&app, &ask, 401, true).await;
+    }
+
+    #[tokio::test]
+    async fn an_api_request_that_needs_a_newer_login_is_answered_with_401() {
+        let app = due().await;
+        let strong = app
+            .auth
+            .guards()
+            .step_up(ZitadelAssurance::new().mfa())
+            .unwrap();
+        let ask = Asking {
+            signed_in: true,
+            ..get(Some("application/json"))
+        };
+        let result = strong.decide(request_for(&app, &ask)).await;
+        assert_eq!(status(&result), 401, "{result:?}");
+        let ZitadelGuardResult::Refuse(refuse) = &result else {
+            panic!("{result:?}");
+        };
+        assert!(refuse.headers.contains_key(http::header::WWW_AUTHENTICATE));
     }
 
     #[tokio::test]
