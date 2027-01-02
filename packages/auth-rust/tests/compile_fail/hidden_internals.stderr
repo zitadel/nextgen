@@ -1,0 +1,92 @@
+error[E0603]: struct `ZitadelAttemptCookie` is private
+ --> tests/compile_fail/hidden_internals.rs:4:27
+  |
+4 | use zitadel_auth::login::{ZitadelAttemptCookie, ZitadelLoginAttempt};
+  |                           ^^^^^^^^^^^^^^^^^^^^ private struct
+  |
+note: the struct `ZitadelAttemptCookie` is defined here
+ --> src/login/mod.rs
+  |
+  | pub use redirect::*;
+  |         ^^^^^^^^
+
+error[E0603]: struct `ZitadelLoginAttempt` is private
+ --> tests/compile_fail/hidden_internals.rs:4:49
+  |
+4 | use zitadel_auth::login::{ZitadelAttemptCookie, ZitadelLoginAttempt};
+  |                                                 ^^^^^^^^^^^^^^^^^^^ private struct
+  |
+note: the struct `ZitadelLoginAttempt` is defined here
+ --> src/login/mod.rs
+  |
+  | pub use redirect::*;
+  |         ^^^^^^^^
+
+error[E0603]: struct `ZitadelBackChannelReceiver` is private
+ --> tests/compile_fail/hidden_internals.rs:5:27
+  |
+5 | use zitadel_auth::logout::ZitadelBackChannelReceiver;
+  |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^ private struct
+  |
+note: the struct `ZitadelBackChannelReceiver` is defined here
+ --> src/logout/mod.rs
+  |
+  | pub use logout::*;
+  |         ^^^^^^
+
+error[E0624]: method `services` is private
+ --> tests/compile_fail/hidden_internals.rs:8:18
+  |
+8 |     let _ = auth.services();
+  |                  ^^^^^^^^ private method
+  |
+ ::: src/auth.rs
+  |
+  |     pub(crate) fn services(&self) -> &ZitadelServices {
+  |     ------------------------------------------------- private method defined here
+
+error[E0599]: no method named `parts` found for reference `&ZitadelAuth` in the current scope
+ --> tests/compile_fail/hidden_internals.rs:9:18
+  |
+9 |     let _ = auth.parts();
+  |                  ^^^^^ method not found in `&ZitadelAuth`
+
+error[E0624]: method `cookie_name` is private
+  --> tests/compile_fail/hidden_internals.rs:13:21
+   |
+13 |     let _ = session.cookie_name();
+   |                     ^^^^^^^^^^^ private method
+   |
+  ::: src/session/sources.rs
+   |
+   |     pub(crate) fn cookie_name(&self) -> String {
+   |     ------------------------------------------ private method defined here
+
+error[E0277]: the trait bound `ZitadelAuthError: From<ParseError>` is not satisfied
+  --> tests/compile_fail/hidden_internals.rs:17:13
+   |
+17 |     let _ = zitadel_auth::failure::ZitadelAuthError::from(
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<ParseError>` is not implemented for `ZitadelAuthError`
+   |
+help: the trait `From<ParseError>` is not implemented for `ZitadelAuthError`
+      but trait `From<ZitadelResourceTokenError>` is implemented for it
+  --> src/token/token.rs
+   |
+   | impl From<ZitadelResourceTokenError> for ZitadelAuthError {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `ZitadelResourceTokenError`, found `ParseError`
+
+error[E0277]: the trait bound `ZitadelAuthError: From<std::io::Error>` is not satisfied
+  --> tests/compile_fail/hidden_internals.rs:20:11
+   |
+20 |     error.into()
+   |           ^^^^ the trait `From<std::io::Error>` is not implemented for `ZitadelAuthError`
+   |
+help: the trait `From<std::io::Error>` is not implemented for `ZitadelAuthError`
+      but trait `From<ZitadelResourceTokenError>` is implemented for it
+  --> src/token/token.rs
+   |
+   | impl From<ZitadelResourceTokenError> for ZitadelAuthError {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `ZitadelResourceTokenError`, found `std::io::Error`
+   = note: required for `std::io::Error` to implement `Into<ZitadelAuthError>`

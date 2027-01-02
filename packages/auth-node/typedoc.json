@@ -1,0 +1,45 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "extends": [
+    "../../typedoc.base.json"
+  ],
+  "name": "@zitadel/auth",
+  "entryPoints": [
+    "src/index.ts",
+    "src/authorize/index.ts",
+    "src/config/index.ts",
+    "src/credential/index.ts",
+    "src/dialect/index.ts",
+    "src/failure/index.ts",
+    "src/grant/index.ts",
+    "src/guard/index.ts",
+    "src/identifier/index.ts",
+    "src/jose/index.ts",
+    "src/login/index.ts",
+    "src/logout/index.ts",
+    "src/client/index.ts",
+    "src/client/testkit/index.ts",
+    "src/policy/index.ts",
+    "src/metadata/index.ts",
+    "src/middleware/index.ts",
+    "src/node/index.ts",
+    "src/permission/index.ts",
+    "src/port/index.ts",
+    "src/proof/index.ts",
+    "src/proxy/index.ts",
+    "src/resource/index.ts",
+    "src/session/index.ts",
+    "src/telemetry/index.ts",
+    "src/testkit/index.ts",
+    "src/token/index.ts",
+    "src/webhook/index.ts"
+  ],
+  "tsconfig": "tsconfig.lib.json",
+  "readme": "README.md",
+  "out": "dist/api-docs",
+  "validation": {
+    "notExported": true,
+    "invalidLink": true,
+    "notDocumented": false
+  }
+}

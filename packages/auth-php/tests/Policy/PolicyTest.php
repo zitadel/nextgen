@@ -1,0 +1,293 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Policy;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Policy\ZitadelLoginRule;
+use Zitadel\Auth\Policy\ZitadelPolicy;
+use Zitadel\Auth\Policy\ZitadelProof;
+use Zitadel\Auth\Policy\ZitadelTeamRule;
+use Zitadel\Auth\Tests\McpTestCase;
+
+final class PolicyTest extends McpTestCase
+{
+    private const array POLICY_CASES = [
+        [
+            'name' => 'roles',
+            'helper' => [
+                'roles' => [
+                    'admin',
+                ],
+            ],
+            'meta' => [
+                'com.zitadel/access' => [
+                    'roles' => [
+                        'admin',
+                    ],
+                ],
+            ],
+        ],
+        [
+            'name' => 'scopes',
+            'helper' => [
+                'scopes' => [
+                    'todos:read',
+                    'todos:write',
+                ],
+            ],
+            'meta' => [
+                'com.zitadel/access' => [
+                    'scopes' => [
+                        'todos:read',
+                        'todos:write',
+                    ],
+                ],
+            ],
+        ],
+        [
+            'name' => 'create public',
+            'create' => [
+                'public' => true,
+            ],
+            'meta' => [
+                'com.zitadel/access' => [
+                    'public' => true,
+                ],
+            ],
+        ],
+        [
+            'name' => 'create with callers and visibility',
+            'create' => [
+                'scopes' => [
+                    'a',
+                ],
+                'callers' => [
+                    'user',
+                ],
+                'visibleToEveryone' => true,
+            ],
+            'meta' => [
+                'com.zitadel/access' => [
+                    'scopes' => [
+                        'a',
+                    ],
+                    'callers' => [
+                        'user',
+                    ],
+                    'visibleToEveryone' => true,
+                ],
+            ],
+        ],
+        [
+            'name' => 'create with nothing',
+            'create' => [],
+            'meta' => [],
+        ],
+    ];
+
+    #[DataProvider('parseRuleCases')]
+    public function testParseRule(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function parseRuleCases(): iterable
+    {
+        yield 'the wire form' => [static fn(self $t) => $t->roundTripsTheWireForm()];
+        yield 'a login rule' => [static fn(self $t) => $t->writesOnlyWhatIsSetOfALogin()];
+        yield 'a team rule' => [static fn(self $t) => $t->writesOnlyWhatIsSetOfATeam()];
+    }
+
+    public function testWritesAndReadsIt(): void
+    {
+        $rule = new ZitadelPolicy(proof: ZitadelProof::DPoP);
+
+        self::assertSame(['com.zitadel/access' => ['proof' => 'dpop']], \Zitadel\Auth\Policy\create($rule));
+        self::assertSame(ZitadelProof::DPoP, ZitadelPolicy::fromMeta(['proof' => 'dpop'])->proof);
+    }
+
+    #[DataProvider('refusesTheProofCases')]
+    public function testRefusesTheProof(mixed $proof): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => ZitadelPolicy::fromMeta(['proof' => $proof]));
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function refusesTheProofCases(): iterable
+    {
+        yield 'refuses the proof "mtls"' => ['mtls'];
+        yield 'refuses the proof ""' => [''];
+        yield 'refuses the proof "DPoP"' => ['DPoP'];
+        yield 'refuses the proof true' => [true];
+        yield 'refuses the proof null' => [null];
+    }
+
+    public function testRefusesAPublicRuleWithAProof(): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => ZitadelPolicy::fromMeta(['public' => true, 'proof' => 'dpop']));
+    }
+
+    #[DataProvider('refusesTheMalformedRuleCases')]
+    public function testRefusesTheMalformedRule(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function refusesTheMalformedRuleCases(): iterable
+    {
+        yield 'refuses the malformed rule {"public":true,"scopes":["a"]}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['public' => true, 'scopes' => ['a']])];
+        yield 'refuses the malformed rule {"visibleToEveryone":"yes"}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['visibleToEveryone' => 'yes'])];
+        yield 'refuses the malformed rule {"public":true,"visibleToEveryone":true}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['public' => true, 'visibleToEveryone' => true])];
+        yield 'refuses the malformed rule {"public":"false"}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['public' => 'false'])];
+        yield 'refuses the malformed rule {"other":1}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['other' => 1])];
+        yield 'refuses the malformed rule {"scopes":[""]}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['scopes' => ['']])];
+        yield 'refuses the malformed rule {"callers":[]}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['callers' => []])];
+        yield 'refuses the malformed rule {"callers":["robot"]}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['callers' => ['robot']])];
+        yield 'refuses the malformed rule {"login":{"maxAgeSeconds":0}}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['login' => ['maxAgeSeconds' => 0]])];
+        yield 'refuses the malformed rule {"team":{"name":"x"}}' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(['team' => ['name' => 'x']])];
+        yield 'refuses the malformed rule "text"' => [static fn(self $t) => $t->neverReadsAMistakeAsOpen('text')];
+        foreach (self::malformed() as $name => $row) {
+            yield 'malformed: ' . self::named($name, $row) => [static fn(self $t) => $t->neverReadsAMistakeAsOpen(...$row)];
+        }
+    }
+
+    #[DataProvider('ruleWritesTheVisibilityCases')]
+    public function testRuleWritesTheVisibility(\Closure $case): void
+    {
+        $case($this);
+    }
+
+    /** @return iterable<string, array{\Closure(self): void}> */
+    public static function ruleWritesTheVisibilityCases(): iterable
+    {
+        yield 'to everyone' => [static fn(self $t) => $t->keepsWhoSeesTheEntryAsWritten(true)];
+        yield 'to nobody else' => [static fn(self $t) => $t->keepsWhoSeesTheEntryAsWritten(false)];
+        yield 'not said' => [static fn(self $t) => $t->leavesTheVisibilityOpen()];
+    }
+
+    private function roundTripsTheWireForm(): void
+    {
+        $rule = new ZitadelPolicy(['a'], ['admin'], new ZitadelTeamRule('teamId'), new ZitadelLoginRule(true, 300), callers: [ZitadelPrincipalKind::Service]);
+
+        self::assertEquals($rule, ZitadelPolicy::fromMeta($rule->jsonSerialize()));
+        $this->throws(ZitadelConfigInvalidException::class, fn() => ZitadelPolicy::fromMeta($rule));
+    }
+
+    private function neverReadsAMistakeAsOpen(mixed $value): void
+    {
+        $this->throws(ZitadelConfigInvalidException::class, fn() => ZitadelPolicy::fromMeta($value));
+    }
+
+    /** @return iterable<array{mixed}> */
+    public static function malformed(): iterable
+    {
+        yield ['public'];
+        yield [['publik' => true]];
+        yield [['public' => 'true']];
+        yield [['scopes' => 'a']];
+        yield [['roles' => [1]]];
+        yield [['roles' => ['']]];
+        yield [['login' => ['maxAge' => 1]]];
+        yield [['team' => ['argument' => '']]];
+        yield [['visibleToEveryone' => 'true']];
+        yield [['visibleToEveryone' => null]];
+    }
+
+    private function keepsWhoSeesTheEntryAsWritten(bool $everyone): void
+    {
+        $rule = new ZitadelPolicy(roles: ['admin'], visibleToEveryone: $everyone);
+
+        self::assertSame(['roles' => ['admin'], 'visibleToEveryone' => $everyone], $rule->jsonSerialize());
+        self::assertSame($everyone, ZitadelPolicy::fromMeta($rule->jsonSerialize())->visibleToEveryone);
+    }
+
+    private function writesOnlyWhatIsSetOfALogin(): void
+    {
+        self::assertSame([], new ZitadelLoginRule()->jsonSerialize());
+        self::assertSame(['mfa' => true, 'maxAgeSeconds' => 5], new ZitadelLoginRule(true, 5)->jsonSerialize());
+    }
+
+    private function writesOnlyWhatIsSetOfATeam(): void
+    {
+        self::assertSame(['required' => true], new ZitadelTeamRule()->jsonSerialize());
+        self::assertSame(['argument' => 't'], new ZitadelTeamRule('t', false)->jsonSerialize());
+    }
+
+    public function testWritesTheWireForm(): void
+    {
+        self::assertSame(
+            ['com.zitadel/access' => ['roles' => ['admin'], 'team' => ['argument' => 'team_id']]],
+            \Zitadel\Auth\Policy\create(new ZitadelPolicy(roles: ['admin'], team: new ZitadelTeamRule('team_id', false))),
+        );
+    }
+
+    private function leavesTheVisibilityOpen(): void
+    {
+        self::assertNull(ZitadelPolicy::fromMeta([])->visibleToEveryone);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function policyVectorCases(): iterable
+    {
+        foreach (self::POLICY_CASES as $case) {
+            yield $case['name'] => [$case];
+        }
+    }
+
+    /** @param array<string, mixed> $case */
+    #[DataProvider('policyVectorCases')]
+    public function testPolicyVectors(array $case): void
+    {
+        $meta = Json::map($case['meta'] ?? null) ?? throw new \RuntimeException('A case has no meta.');
+        if (array_key_exists('helper', $case)) {
+            $helper = Json::map($case['helper']) ?? throw new \RuntimeException('A helper is not an object.');
+            $value = self::helper($helper);
+            // The helper and create with the same fields give the same `_meta`.
+            self::assertSame($value, \Zitadel\Auth\Policy\create(self::policy($helper)));
+        } else {
+            $value = \Zitadel\Auth\Policy\create(self::policy(Json::map($case['create']) ?? []));
+        }
+        self::assertSame($meta, Json::object(Json::encode($value)) ?? []);
+    }
+
+    /**
+     * @param array<string, mixed> $helper
+     * @return array<string, mixed>
+     */
+    private static function helper(array $helper): array
+    {
+        if (array_key_exists('roles', $helper)) {
+            return \Zitadel\Auth\Policy\roles(...Json::strings($helper['roles']));
+        }
+
+        return \Zitadel\Auth\Policy\scopes(...Json::strings($helper['scopes'] ?? []));
+    }
+
+    /**
+     * Builds a policy from the fields of a vector.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private static function policy(array $fields): ZitadelPolicy
+    {
+        $callers = [];
+        foreach (Json::strings($fields['callers'] ?? []) as $name) {
+            $callers[] = ZitadelPrincipalKind::from($name);
+        }
+
+        return new ZitadelPolicy(
+            scopes: Json::strings($fields['scopes'] ?? []),
+            roles: Json::strings($fields['roles'] ?? []),
+            public: ($fields['public'] ?? false) === true,
+            callers: $callers,
+            visibleToEveryone: array_key_exists('visibleToEveryone', $fields) ? $fields['visibleToEveryone'] === true : null,
+        );
+    }
+}

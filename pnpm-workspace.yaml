@@ -1,6 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
+  # The examples of @zitadel/auth, so that they run from a checkout.
+  - "packages/auth-node/examples/*"
   - "e2e"
   # The SDK conformance lane: its shared suite and one fixture app per SDK
   # (conformance/README.md).
@@ -37,6 +39,7 @@ catalog:
   "@clack/prompts": ^1.8.1
   "@custom-elements-manifest/analyzer": ^0.11.0
   "@dagrejs/dagre": ^3.1.3
+  "@devcontainers/cli": ^0.93.0
   "@edge-runtime/vm": ^5.0.0
   "@faker-js/faker": ^10.5.0
   '@fontsource/arimo': ^5.2.8
@@ -187,6 +190,7 @@ catalog:
   xstate: ^5.33.4
   yaml: ^2.9.1
   zod: ^4.6.6
+  fastify: ^5.12.10
 
 catalogMode: strict
 
@@ -223,10 +227,13 @@ allowBuilds:
   "@parcel/watcher": false
   "@swc/core": false
   "cbor-extract": false
+  "cpu-features": false
   "lmdb": false
   "msgpackr-extract": false
   "msw": false
+  "protobufjs": false
   "rs-module-lexer": false
+  "ssh2": false
   "vue-demi": false
 overrides:
   "@types/react": "^19.3.0"

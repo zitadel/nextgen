@@ -1,0 +1,53 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$"
+      ],
+      "outputs": [],
+      "env": [
+        "CI"
+      ],
+      "passThroughEnv": [
+        "DOCKER_*",
+        "TESTCONTAINERS_*"
+      ]
+    },
+    "build": {
+      "dependsOn": [
+        "lint"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$"
+      ],
+      "outputs": [],
+      "env": [
+        "CI"
+      ],
+      "passThroughEnv": [
+        "DOCKER_*",
+        "TESTCONTAINERS_*"
+      ]
+    },
+    "test": {
+      "dependsOn": [
+        "build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$"
+      ],
+      "outputs": [],
+      "env": [
+        "CI"
+      ],
+      "passThroughEnv": [
+        "DOCKER_*",
+        "TESTCONTAINERS_*"
+      ]
+    }
+  }
+}

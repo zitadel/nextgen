@@ -1,0 +1,15 @@
+{
+    "name": "zitadel/auth-example-laravel",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.5",
+        "laravel/framework": "^13.0",
+        "zitadel/auth": "@dev",
+        "zitadel/auth-laravel": "@dev"
+    },
+    "repositories": [{ "type": "path", "url": "../.." }, { "type": "path", "url": "../../.." }],
+    "config": { "lock": false, "sort-packages": true },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

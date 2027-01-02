@@ -1,0 +1,19 @@
+{
+  "name": "auth-kotlin",
+  "image": "mcr.microsoft.com/devcontainers/java:21-trixie",
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "runArgs": [
+    "--network=host"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "none",
+      "installMaven": "false"
+    }
+  },
+  "containerEnv": {
+    "CI": "${localEnv:CI}",
+    "DO_NOT_TRACK": "1"
+  }
+}

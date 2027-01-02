@@ -1,0 +1,12 @@
+parameters:
+    level: 10
+    tmpDir: build/phpstan
+    paths:
+        - config
+        - routes
+        - src
+        - tests
+        - spec
+        # Only the code of the example: an installed example links back to this package.
+        - examples/web/public
+        - examples/web/routes

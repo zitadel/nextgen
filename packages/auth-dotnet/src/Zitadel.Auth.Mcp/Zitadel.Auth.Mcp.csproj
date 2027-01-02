@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Zitadel.Auth.Mcp</PackageId>
+    <Description>MCP server authorization and MCP client with ZITADEL, for the official MCP C# SDK.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Zitadel.Auth/Zitadel.Auth.csproj" />
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.5.0" />
+  </ItemGroup>
+</Project>

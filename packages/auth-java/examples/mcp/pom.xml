@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>com.zitadel</groupId><artifactId>auth-parent</artifactId><version>0.1.0</version><relativePath>../../pom.xml</relativePath></parent>
+  <artifactId>auth-example-mcp</artifactId>
+  <name>ZITADEL Auth example: MCP server</name>
+  <dependencies>
+    <dependency><groupId>com.zitadel</groupId><artifactId>auth-mcp</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.apache.tomcat.embed</groupId><artifactId>tomcat-embed-core</artifactId><version>${tomcat.version}</version></dependency>
+  </dependencies>
+  <build><plugins>
+    <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-dependency-plugin</artifactId><version>3.8.1</version>
+      <executions><execution><phase>package</phase><goals><goal>copy-dependencies</goal></goals></execution></executions></plugin>
+  </plugins></build>
+</project>

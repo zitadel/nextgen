@@ -1,0 +1,22 @@
+{
+  "name": "auth-swift",
+  "image": "mirror.gcr.io/library/swift:6.3.3-noble",
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "runArgs": [
+    "--network=host"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "moby": false
+    }
+  },
+  "containerEnv": {
+    "CI": "${localEnv:CI}",
+    "DO_NOT_TRACK": "1",
+    "TESTCONTAINERS_HOST_OVERRIDE": "localhost",
+    "TESTCONTAINERS_RYUK_DISABLED": "${localEnv:TESTCONTAINERS_RYUK_DISABLED:false}",
+    "SWIFT_SCRATCH_ROOT": "/root/swift-build"
+  },
+  "postCreateCommand": "apt-get update && apt-get install -y make libcurl4-openssl-dev libxml2-dev libncurses-dev zlib1g-dev"
+}

@@ -1,0 +1,45 @@
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-deprecation-rules/rules.neon
+    - vendor/spaze/phpstan-disallowed-calls/extension.neon
+
+parameters:
+    level: 10
+    tmpDir: build/phpstan
+    paths:
+        - src
+        - tests
+        - spec
+        # Only the code of each example: an installed example links back to this package.
+        - examples/api/public
+        - examples/mcp/public
+        - examples/web/public
+    excludePaths:
+        # These files are wrong on purpose. tests/Types/TypesTest.php checks them.
+        - tests/Types/AccessTokenIsNotIdToken.php
+        - tests/Types/UserIdIsNotClientId.php
+    # Calls that could leak a secret or run a command. Tests may dump, to prove that a dump is safe.
+    disallowedFunctionCalls:
+        -
+            function:
+                - 'var_dump()'
+                - 'var_export()'
+                - 'print_r()'
+                - 'debug_zval_refcount()'
+                - 'phpinfo()'
+            allowIn:
+                - tests/*
+                # The spec searches what was logged for secrets.
+                - spec/SpecLogger.php
+        -
+            function:
+                - 'eval()'
+                - 'exec()'
+                - 'shell_exec()'
+                - 'system()'
+                - 'passthru()'
+                - 'proc_open()'
+                - 'popen()'
+            allowIn:
+                - spec/*
+                - tests/Types/*

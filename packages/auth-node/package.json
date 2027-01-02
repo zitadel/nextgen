@@ -1,0 +1,254 @@
+{
+  "name": "@zitadel/auth",
+  "version": "0.11.0",
+  "private": true,
+  "description": "Zitadel authentication for Node and web runtimes",
+  "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/auth-node#readme",
+  "bugs": {
+    "url": "https://github.com/zitadel/nextgen/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zitadel/nextgen.git",
+    "directory": "packages/auth-node"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "dist",
+    "!dist/api-docs",
+    "docs",
+    "SKILL.md"
+  ],
+  "scripts": {
+    "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
+    "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run --coverage",
+    "lint": "biome check . && knip --directory ../.. --workspace @zitadel/auth --reporter symbols --reporter github-actions",
+    "docs:api": "typedoc",
+    "prepack": "publint --strict",
+    "test:e2e": "vitest run --config vitest.spec.config.ts"
+  },
+  "exports": {
+    ".": {
+      "@zitadel/source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    },
+    "./authorize": {
+      "@zitadel/source": "./src/authorize/index.ts",
+      "types": "./dist/authorize/index.d.mts",
+      "import": "./dist/authorize/index.mjs",
+      "default": "./dist/authorize/index.mjs"
+    },
+    "./client": {
+      "@zitadel/source": "./src/client/index.ts",
+      "types": "./dist/client/index.d.mts",
+      "import": "./dist/client/index.mjs",
+      "default": "./dist/client/index.mjs"
+    },
+    "./client/testkit": {
+      "@zitadel/source": "./src/client/testkit/index.ts",
+      "types": "./dist/client/testkit/index.d.mts",
+      "import": "./dist/client/testkit/index.mjs",
+      "default": "./dist/client/testkit/index.mjs"
+    },
+    "./config": {
+      "@zitadel/source": "./src/config/index.ts",
+      "types": "./dist/config/index.d.mts",
+      "import": "./dist/config/index.mjs",
+      "default": "./dist/config/index.mjs"
+    },
+    "./credential": {
+      "@zitadel/source": "./src/credential/index.ts",
+      "types": "./dist/credential/index.d.mts",
+      "import": "./dist/credential/index.mjs",
+      "default": "./dist/credential/index.mjs"
+    },
+    "./dialect": {
+      "@zitadel/source": "./src/dialect/index.ts",
+      "types": "./dist/dialect/index.d.mts",
+      "import": "./dist/dialect/index.mjs",
+      "default": "./dist/dialect/index.mjs"
+    },
+    "./failure": {
+      "@zitadel/source": "./src/failure/index.ts",
+      "types": "./dist/failure/index.d.mts",
+      "import": "./dist/failure/index.mjs",
+      "default": "./dist/failure/index.mjs"
+    },
+    "./fastify": {
+      "@zitadel/source": "./src/fastify/index.ts",
+      "types": "./dist/fastify/index.d.mts",
+      "import": "./dist/fastify/index.mjs",
+      "default": "./dist/fastify/index.mjs"
+    },
+    "./grant": {
+      "@zitadel/source": "./src/grant/index.ts",
+      "types": "./dist/grant/index.d.mts",
+      "import": "./dist/grant/index.mjs",
+      "default": "./dist/grant/index.mjs"
+    },
+    "./guard": {
+      "@zitadel/source": "./src/guard/index.ts",
+      "types": "./dist/guard/index.d.mts",
+      "import": "./dist/guard/index.mjs",
+      "default": "./dist/guard/index.mjs"
+    },
+    "./identifier": {
+      "@zitadel/source": "./src/identifier/index.ts",
+      "types": "./dist/identifier/index.d.mts",
+      "import": "./dist/identifier/index.mjs",
+      "default": "./dist/identifier/index.mjs"
+    },
+    "./jose": {
+      "@zitadel/source": "./src/jose/index.ts",
+      "types": "./dist/jose/index.d.mts",
+      "import": "./dist/jose/index.mjs",
+      "default": "./dist/jose/index.mjs"
+    },
+    "./login": {
+      "@zitadel/source": "./src/login/index.ts",
+      "types": "./dist/login/index.d.mts",
+      "import": "./dist/login/index.mjs",
+      "default": "./dist/login/index.mjs"
+    },
+    "./logout": {
+      "@zitadel/source": "./src/logout/index.ts",
+      "types": "./dist/logout/index.d.mts",
+      "import": "./dist/logout/index.mjs",
+      "default": "./dist/logout/index.mjs"
+    },
+    "./metadata": {
+      "@zitadel/source": "./src/metadata/index.ts",
+      "types": "./dist/metadata/index.d.mts",
+      "import": "./dist/metadata/index.mjs",
+      "default": "./dist/metadata/index.mjs"
+    },
+    "./middleware": {
+      "@zitadel/source": "./src/middleware/index.ts",
+      "types": "./dist/middleware/index.d.mts",
+      "import": "./dist/middleware/index.mjs",
+      "default": "./dist/middleware/index.mjs"
+    },
+    "./node": {
+      "@zitadel/source": "./src/node/index.ts",
+      "types": "./dist/node/index.d.mts",
+      "import": "./dist/node/index.mjs",
+      "default": "./dist/node/index.mjs"
+    },
+    "./permission": {
+      "@zitadel/source": "./src/permission/index.ts",
+      "types": "./dist/permission/index.d.mts",
+      "import": "./dist/permission/index.mjs",
+      "default": "./dist/permission/index.mjs"
+    },
+    "./policy": {
+      "@zitadel/source": "./src/policy/index.ts",
+      "types": "./dist/policy/index.d.mts",
+      "import": "./dist/policy/index.mjs",
+      "default": "./dist/policy/index.mjs"
+    },
+    "./port": {
+      "@zitadel/source": "./src/port/index.ts",
+      "types": "./dist/port/index.d.mts",
+      "import": "./dist/port/index.mjs",
+      "default": "./dist/port/index.mjs"
+    },
+    "./proof": {
+      "@zitadel/source": "./src/proof/index.ts",
+      "types": "./dist/proof/index.d.mts",
+      "import": "./dist/proof/index.mjs",
+      "default": "./dist/proof/index.mjs"
+    },
+    "./proxy": {
+      "@zitadel/source": "./src/proxy/index.ts",
+      "types": "./dist/proxy/index.d.mts",
+      "import": "./dist/proxy/index.mjs",
+      "default": "./dist/proxy/index.mjs"
+    },
+    "./resource": {
+      "@zitadel/source": "./src/resource/index.ts",
+      "types": "./dist/resource/index.d.mts",
+      "import": "./dist/resource/index.mjs",
+      "default": "./dist/resource/index.mjs"
+    },
+    "./session": {
+      "@zitadel/source": "./src/session/index.ts",
+      "types": "./dist/session/index.d.mts",
+      "import": "./dist/session/index.mjs",
+      "default": "./dist/session/index.mjs"
+    },
+    "./telemetry": {
+      "@zitadel/source": "./src/telemetry/index.ts",
+      "types": "./dist/telemetry/index.d.mts",
+      "import": "./dist/telemetry/index.mjs",
+      "default": "./dist/telemetry/index.mjs"
+    },
+    "./testkit": {
+      "@zitadel/source": "./src/testkit/index.ts",
+      "types": "./dist/testkit/index.d.mts",
+      "import": "./dist/testkit/index.mjs",
+      "default": "./dist/testkit/index.mjs"
+    },
+    "./token": {
+      "@zitadel/source": "./src/token/index.ts",
+      "types": "./dist/token/index.d.mts",
+      "import": "./dist/token/index.mjs",
+      "default": "./dist/token/index.mjs"
+    },
+    "./webhook": {
+      "@zitadel/source": "./src/webhook/index.ts",
+      "types": "./dist/webhook/index.d.mts",
+      "import": "./dist/webhook/index.mjs",
+      "default": "./dist/webhook/index.mjs"
+    }
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "catalog:",
+    "@hono/node-server": "^2.2.0",
+    "@modelcontextprotocol/server": "catalog:",
+    "@opentelemetry/api": "^1.9.1",
+    "@types/express": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "@zitadel/vitest-config": "workspace:*",
+    "express": "catalog:",
+    "express-5": "npm:express@^5.3.0",
+    "fastify": "catalog:",
+    "h3": "^2.1.2",
+    "hono": "^5.0.6",
+    "testcontainers": "^11.5.1",
+    "typescript": "catalog:",
+    "undici": "^8.14.1",
+    "unplugin-dts": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@opentelemetry/api": "^1.9.0",
+    "fastify": "^5.12.10",
+    "undici": "^7.30.4 || ^8.14.1"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/server": {
+      "optional": true
+    },
+    "@opentelemetry/api": {
+      "optional": true
+    },
+    "fastify": {
+      "optional": true
+    },
+    "undici": {
+      "optional": true
+    }
+  }
+}

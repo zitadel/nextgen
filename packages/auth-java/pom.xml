@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.zitadel</groupId>
+  <artifactId>auth-parent</artifactId>
+  <version>0.1.0</version>
+  <packaging>pom</packaging>
+  <name>ZITADEL Auth for Java</name>
+  <licenses><license><name>MIT</name></license></licenses>
+  <modules>
+    <module>core</module>
+    <module>mcp</module>
+    <module>examples/mcp</module>
+    <module>examples/web</module>
+    <module>examples/api</module>
+    <module>examples/hosted</module>
+  </modules>
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <junit.version>5.13.4</junit.version>
+    <mcp.version>2.2.1</mcp.version>
+    <tomcat.version>11.0.15</tomcat.version>
+    <servlet.version>6.1.0</servlet.version>
+    <jaxrs.version>3.1.0</jaxrs.version>
+    <jersey.version>3.1.11</jersey.version>
+  </properties>
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.0</version>
+          <configuration><compilerArgs><arg>-Xlint:all,-processing,-serial,-classfile,-options</arg></compilerArgs></configuration></plugin>
+        <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.3</version></plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+</project>

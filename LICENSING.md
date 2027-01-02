@@ -66,6 +66,7 @@ apps/terraform-provider/
 apps/demo-next/
 apps/demo-nuxt/
 packages/api/
+packages/auth-*/
 packages/components/
 packages/go/
 packages/helm/

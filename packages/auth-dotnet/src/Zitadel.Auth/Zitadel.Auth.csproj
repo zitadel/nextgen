@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Zitadel.Auth</PackageId>
+    <Description>Login and API protection with ZITADEL.</Description>
+  </PropertyGroup>
+</Project>

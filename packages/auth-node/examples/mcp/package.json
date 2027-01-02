@@ -1,0 +1,13 @@
+{
+  "name": "@zitadel/auth-example-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/main.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "catalog:",
+    "@zitadel/auth": "workspace:*",
+    "zod": "catalog:"
+  }
+}

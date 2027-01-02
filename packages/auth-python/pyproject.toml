@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zitadel-auth"
+version = "0.1.0"
+description = "Login and API protection with ZITADEL for Python."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["cryptography>=43"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2", "starlette>=0.40", "httpx2>=2.5"]
+fastapi = ["fastapi>=0.115"]
+django = ["django>=5.0"]
+flask = ["flask>=3.0"]
+
+[dependency-groups]
+dev = ["pytest>=8", "mypy>=1.14", "ruff>=0.9", "django-stubs>=5", "httpx>=0.28"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zitadel_auth"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["*_test.py"]
+pythonpath = ["tests"]
+addopts = "--import-mode=importlib -p no:cacheprovider"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Test files mirror the source files, and the helpers sit in tests/helpers.py.
+"tests/**" = ["E402", "B023"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+files = ["src"]

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Zitadel.Auth.AspNetCore</PackageId>
+    <Description>ASP.NET Core authentication handler and middleware for Zitadel.Auth.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Zitadel.Auth/Zitadel.Auth.csproj" />
+  </ItemGroup>
+</Project>

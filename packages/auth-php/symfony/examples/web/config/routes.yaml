@@ -1,0 +1,6 @@
+zitadel:
+    resource: '@ZitadelBundle/config/routes.php'
+
+pages:
+    resource: '../src/PageController.php'
+    type: attribute

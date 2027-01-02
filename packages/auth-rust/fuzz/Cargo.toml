@@ -1,0 +1,53 @@
+[package]
+name = "zitadel-auth-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+getrandom = "0.4"
+libfuzzer-sys = "0.4"
+p256 = { version = "0.14", features = ["pkcs8"] }
+tokio = { version = "1", features = ["rt"] }
+zitadel-auth = { path = "..", features = ["mcp"] }
+
+[[bin]]
+name = "json_rpc_body"
+path = "fuzz_targets/json_rpc_body.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "jws_compact"
+path = "fuzz_targets/jws_compact.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "jwe_compact"
+path = "fuzz_targets/jwe_compact.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sealed_cookie"
+path = "fuzz_targets/sealed_cookie.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "www_authenticate"
+path = "fuzz_targets/www_authenticate.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

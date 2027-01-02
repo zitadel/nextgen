@@ -1,0 +1,13 @@
+{
+  "name": "@zitadel/auth-kotlin",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "lint": "devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make lint",
+    "build": "devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make build",
+    "test": "devcontainer up --workspace-folder . && devcontainer exec --workspace-folder . make test"
+  },
+  "devDependencies": {
+    "@devcontainers/cli": "catalog:"
+  }
+}

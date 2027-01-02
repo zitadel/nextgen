@@ -1,0 +1,29 @@
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+# Only the test features of poem and salvo, which the dev-dependencies turn on, pull these in.
+exceptions = [
+  { allow = ["MPL-2.0"], crate = "sse-codec" },
+  { allow = ["BSD-2-Clause"], crate = "zstd-sys" },
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+# The axum crate is a dev-dependency by path only, so that publishing leaves it out.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

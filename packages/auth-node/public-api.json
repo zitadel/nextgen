@@ -1,0 +1,447 @@
+{
+  "entries": {
+    ".": {
+      "source": "src/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAuth",
+        "ZitadelAuthConfig",
+        "ZitadelAuthError",
+        "ZitadelAuthOptions",
+        "ZitadelErrorCode",
+        "ZitadelLifetime"
+      ]
+    },
+    "./authorize": {
+      "source": "src/authorize/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAssurance",
+        "ZitadelAssuranceStep",
+        "ZitadelAuthorizeAnswer",
+        "ZitadelAuthorizeRequest",
+        "ZitadelAuthorizeStep",
+        "ZitadelIssuerStep",
+        "ZitadelPkceStep",
+        "ZitadelResourceStep",
+        "ZitadelStateStep",
+        "checkAssurance",
+        "meetsAssurance"
+      ]
+    },
+    "./client": {
+      "source": "src/client/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelClientDocument",
+        "ZitadelClientInfo",
+        "ZitadelFixedRegistration",
+        "ZitadelMcpClient",
+        "ZitadelMcpClientOptions",
+        "ZitadelMemoryTokenStore",
+        "ZitadelRegisteredClient",
+        "ZitadelRegistration",
+        "ZitadelTokenStore",
+        "ZitadelTokenStoreOptions"
+      ]
+    },
+    "./client/testkit": {
+      "source": "src/client/testkit/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelContractCase",
+        "registrationContract",
+        "tokenStoreContract"
+      ]
+    },
+    "./config": {
+      "source": "src/config/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAuthConfig",
+        "ZitadelLifetime",
+        "ZitadelSignInOptions",
+        "defaultLoginPath",
+        "defaultProxyTimeout",
+        "parseLocalPath"
+      ]
+    },
+    "./credential": {
+      "source": "src/credential/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAccessToken",
+        "ZitadelCredential",
+        "ZitadelIdToken",
+        "ZitadelPublicCredential",
+        "ZitadelRefreshToken",
+        "ZitadelSealer",
+        "ZitadelSecret",
+        "ZitadelSecretCredential",
+        "ZitadelSignedCredential",
+        "ZitadelTokenRequest"
+      ]
+    },
+    "./dialect": {
+      "source": "src/dialect/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelDialect",
+        "ZitadelExpectation",
+        "ZitadelPrincipal",
+        "ZitadelPrincipalKind",
+        "ZitadelTokenVerifier",
+        "ZitadelV4Dialect",
+        "ZitadelV5Dialect",
+        "checkExpectation"
+      ]
+    },
+    "./failure": {
+      "source": "src/failure/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAuthError",
+        "ZitadelChallenge",
+        "ZitadelChallengeFields",
+        "ZitadelErrorCode",
+        "ZitadelErrorDetails",
+        "ZitadelErrorInfo",
+        "ZitadelProblem",
+        "ZitadelProblemFields"
+      ]
+    },
+    "./fastify": {
+      "source": "src/fastify/index.ts",
+      "kind": "other",
+      "extras": [
+        "fastifyContext",
+        "toFastifyHook",
+        "toFastifyRoutes"
+      ]
+    },
+    "./grant": {
+      "source": "src/grant/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAssertionGrant",
+        "ZitadelCodeGrant",
+        "ZitadelGrant",
+        "ZitadelRefreshGrant",
+        "ZitadelRevocation",
+        "ZitadelServiceGrant",
+        "ZitadelTokenClient",
+        "ZitadelTokenRenewer",
+        "ZitadelTokenSet",
+        "ZitadelWireTokens",
+        "fromWireTokens",
+        "toWireTokens"
+      ]
+    },
+    "./guard": {
+      "source": "src/guard/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelActorGuard",
+        "ZitadelAllGuards",
+        "ZitadelAssuranceGuard",
+        "ZitadelGuard",
+        "ZitadelGuardContext",
+        "ZitadelGuardParts",
+        "ZitadelGuardResult",
+        "ZitadelGuards",
+        "ZitadelLoginGuard",
+        "ZitadelPermissionGuard",
+        "ZitadelProceed",
+        "ZitadelRefuse",
+        "ZitadelRejectGuard",
+        "ZitadelRejectOptions",
+        "ZitadelSignedOutGuard",
+        "bearerToken",
+        "openSession",
+        "refusal",
+        "refuse",
+        "sessionCookies",
+        "wrap"
+      ]
+    },
+    "./identifier": {
+      "source": "src/identifier/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAudience",
+        "ZitadelClientId",
+        "ZitadelIdpId",
+        "ZitadelIssuer",
+        "ZitadelKeyId",
+        "ZitadelProjectId",
+        "ZitadelResourceUrl",
+        "ZitadelRole",
+        "ZitadelScope",
+        "ZitadelServerSessionId",
+        "ZitadelSessionId",
+        "ZitadelTeamId",
+        "ZitadelUserId"
+      ]
+    },
+    "./jose": {
+      "source": "src/jose/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAlgorithm",
+        "ZitadelClaims",
+        "ZitadelDecrypter",
+        "ZitadelJwt",
+        "ZitadelJwtExpectation",
+        "ZitadelKeyFileSigner",
+        "ZitadelKeySet",
+        "ZitadelPemDecrypter",
+        "ZitadelPemSigner",
+        "ZitadelPublicKey",
+        "ZitadelSigner",
+        "ZitadelStandardAlgorithms",
+        "ZitadelThumbprint"
+      ]
+    },
+    "./login": {
+      "source": "src/login/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelLogin",
+        "ZitadelLoginHook",
+        "ZitadelLoginParts",
+        "ZitadelLoginResult",
+        "ZitadelLoginStartOptions",
+        "ZitadelPrompt",
+        "ZitadelRedirect",
+        "ZitadelReturnTo",
+        "loginPageUrl",
+        "pendingSignIn"
+      ]
+    },
+    "./logout": {
+      "source": "src/logout/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelLogout",
+        "ZitadelLogoutReceiver",
+        "ZitadelLogoutStartOptions",
+        "ZitadelLogoutTarget"
+      ]
+    },
+    "./metadata": {
+      "source": "src/metadata/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelDiscovery",
+        "ZitadelServerMetadata",
+        "isSecureUrl",
+        "parseServerMetadata"
+      ]
+    },
+    "./middleware": {
+      "source": "src/middleware/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelSessionMiddleware"
+      ]
+    },
+    "./node": {
+      "source": "src/node/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelFakeIssuer",
+        "ZitadelKeyFileSigner",
+        "ZitadelLoopbackLogin",
+        "ZitadelLoopbackOptions",
+        "nodeClientAddress",
+        "nodeContext",
+        "toNodeHandler",
+        "toNodeMiddleware"
+      ]
+    },
+    "./permission": {
+      "source": "src/permission/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAction",
+        "ZitadelAnswer",
+        "ZitadelDecider",
+        "ZitadelObjectRef",
+        "ZitadelPermissions",
+        "ZitadelQuestion",
+        "ZitadelRoleDecider",
+        "ZitadelScopeDecider",
+        "ZitadelSubject"
+      ]
+    },
+    "./policy": {
+      "source": "src/policy/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelLoginRule",
+        "ZitadelMcpAuthInfo",
+        "ZitadelMcpEndpoint",
+        "ZitadelMcpEndpointOptions",
+        "ZitadelMcpHandler",
+        "ZitadelPolicy",
+        "ZitadelPolicyMeta",
+        "ZitadelProof",
+        "ZitadelQuestionResult",
+        "ZitadelServerCard",
+        "ZitadelTeamRule",
+        "ZitadelToolContext",
+        "ZitadelUrlAnswer",
+        "ZitadelUrlQuestion",
+        "ZitadelUrlQuestionState",
+        "caller",
+        "create",
+        "mcp",
+        "parsePolicy",
+        "roles",
+        "scopes"
+      ]
+    },
+    "./port": {
+      "source": "src/port/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAddOutcome",
+        "ZitadelCache",
+        "ZitadelCallOptions",
+        "ZitadelClock",
+        "ZitadelLocker",
+        "ZitadelMemoryCache",
+        "ZitadelMemoryLocker",
+        "ZitadelQuota",
+        "ZitadelServices",
+        "createServices",
+        "systemClock"
+      ]
+    },
+    "./proof": {
+      "source": "src/proof/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelDPoPChecker",
+        "ZitadelDPoPSender",
+        "ZitadelHttpSignatureChecker",
+        "ZitadelHttpSignatureSender",
+        "ZitadelProofChecker",
+        "ZitadelProofSender",
+        "ZitadelReplayGuard"
+      ]
+    },
+    "./proxy": {
+      "source": "src/proxy/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelHostedProxy",
+        "ZitadelProxyHeaders",
+        "hostedProxyPath",
+        "wellKnownPath"
+      ]
+    },
+    "./resource": {
+      "source": "src/resource/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelLocalVerifier",
+        "ZitadelProtectedResource",
+        "ZitadelProtectedResourceOptions",
+        "ZitadelRemoteVerifier",
+        "ZitadelResourceDocument",
+        "ZitadelTokenFormVerifier"
+      ]
+    },
+    "./session": {
+      "source": "src/session/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelCookieSession",
+        "ZitadelHostedSession",
+        "ZitadelHostedSessionOptions",
+        "ZitadelMe",
+        "ZitadelMemoryStore",
+        "ZitadelOpenedSession",
+        "ZitadelSessionIndex",
+        "ZitadelSessions",
+        "ZitadelStoredSession",
+        "ZitadelUserSession",
+        "ZitadelUserSessionFields",
+        "ZitadelUserSessionRecord",
+        "ZitadelUserSessionSource",
+        "ZitadelUserSessionStore",
+        "cookieName",
+        "decodeSession",
+        "encodeSession",
+        "readCookies",
+        "setCookie",
+        "withCookies"
+      ]
+    },
+    "./telemetry": {
+      "source": "src/telemetry/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAttributes",
+        "instrument"
+      ]
+    },
+    "./testkit": {
+      "source": "src/testkit/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelContractCase",
+        "ZitadelFakeIssuer",
+        "ZitadelFakeRequest",
+        "ZitadelFakeUser",
+        "ZitadelFixedClock",
+        "ZitadelFixedRandom",
+        "ZitadelIndexedStore",
+        "ZitadelScriptedTransport",
+        "algorithmContract",
+        "authorizeStepContract",
+        "cacheContract",
+        "clockContract",
+        "credentialContract",
+        "deciderContract",
+        "decrypterContract",
+        "dialectContract",
+        "fakeOpaqueToken",
+        "fakeSigner",
+        "grantContract",
+        "guardContract",
+        "lockerContract",
+        "loginHookContract",
+        "logoutReceiverContract",
+        "proofCheckerContract",
+        "proofSenderContract",
+        "sessionIndexContract",
+        "sessionSourceContract",
+        "sessionStoreContract",
+        "signerContract",
+        "tokenSourceContract",
+        "tokenVerifierContract"
+      ]
+    },
+    "./token": {
+      "source": "src/token/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelResourceTokenError",
+        "ZitadelServiceTokenSource",
+        "ZitadelTokenSource",
+        "ZitadelTokens",
+        "authorizedFetch"
+      ]
+    },
+    "./webhook": {
+      "source": "src/webhook/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelWebhookOptions",
+        "ZitadelWebhookVerifier"
+      ]
+    }
+  }
+}

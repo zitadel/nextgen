@@ -1,0 +1,11 @@
+# Serves an application that uses zitadel/auth with FrankenPHP.
+# Start it from the folder of the application: frankenphp run --config <path to this file>
+{
+	frankenphp
+}
+
+{$SERVER_NAME:localhost} {
+	root * {$SERVER_ROOT:public}
+	encode zstd br gzip
+	php_server
+}
