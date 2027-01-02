@@ -43,7 +43,7 @@ impl Handler for ZitadelSalvoSession {
         res: &mut Response,
         ctrl: &mut FlowCtrl,
     ) {
-        let Some(parts) = adapter::parts(
+        let Some(mut parts) = adapter::parts(
             req.method().clone(),
             req.uri(),
             req.headers().clone(),
@@ -51,6 +51,7 @@ impl Handler for ZitadelSalvoSession {
         ) else {
             return refuse(res, ctrl, StatusCode::BAD_REQUEST);
         };
+        adapter::sync(req.extensions(), &mut parts.extensions);
         match adapter::open_session(&self.middleware, parts).await {
             Opened::Answer(answer) => {
                 write(res, answer);
