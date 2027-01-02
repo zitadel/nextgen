@@ -7,8 +7,35 @@
       "issuerId": "zitadel",
       "tokenExpiry": 3600,
       "requestMappings": [
-        { "requestParam": "client_id", "match": "no-scope", "typeHeader": "at+jwt", "claims": { "amr": ["pwd"] } },
-        { "requestParam": "grant_type", "match": "*", "typeHeader": "at+jwt", "claims": { "amr": ["pwd"], "scope": "todos:read" } }
+        {
+          "requestParam": "client_id",
+          "match": "no-scope",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "amr": [
+              "pwd"
+            ]
+          }
+        },
+        {
+          "requestParam": "grant_type",
+          "match": "*",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "amr": [
+              "pwd"
+            ],
+            "scope": "todos:read",
+            "urn:zitadel:iam:user:resourceowner:id": "org-1",
+            "urn:zitadel:iam:org:project:roles": {
+              "admin": {
+                "org-1": "org-1"
+              }
+            },
+            "aud": "web-example",
+            "client_id": "web-example"
+          }
+        }
       ]
     }
   ]

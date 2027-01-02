@@ -143,6 +143,7 @@ func TestTheReadmeHasTheSectionsOfAllLibraries(t *testing.T) {
 	want := []string{
 		"Install",
 		"Supported frameworks",
+		"net/http",
 		"Quick start",
 		"Login",
 		"Protect routes",

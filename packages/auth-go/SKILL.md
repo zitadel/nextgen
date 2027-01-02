@@ -58,6 +58,82 @@ func main() {
 }
 ```
 
+## net/http
+
+Install with `go get go.zitadel.com/auth`. No other module is needed: `guard.Middleware` works with `http.ServeMux` and with any router that takes `func(http.Handler) http.Handler`. The full program is in `examples/web`, with a sign-in, a signed-in page, a role rule, a scope rule, an API and its refusal pages.
+
+Setup: read the configuration with `config.FromEnv`, keep the sessions in a store, pass the store to `auth.New`, and mount the login routes under `/auth/`. The memory store is for development, because a restart ends its sessions.
+
+```go
+sealer, err := credential.NewSealer(cfg.Secrets)
+if err != nil {
+	return err
+}
+sessions, err := session.NewStored(session.NewMemoryStore(), sealer, cfg.Lifetime, time.Now)
+if err != nil {
+	return err
+}
+a, err := auth.New(cfg, auth.WithSessionSource(sessions))
+if err != nil {
+	return err
+}
+mux := http.NewServeMux()
+mux.Handle("/auth/", a.Routes())
+```
+
+Protect a route by wrapping its handler with a guard. Never read the session in the handler to decide.
+
+```go
+mux.Handle("/orders", guard.Middleware(a.Guards().Login())(handler))
+```
+
+Roles and scopes: `a.Guards().Role("admin")` needs the role in the team of the token, and `a.Guards().Permission(permission.Scope("orders:write"))` needs the scope. For an API, `a.Resource` takes the address of the API with `resource.WithAudiences` and `resource.WithScopes` or `resource.WithRoles`, and `api.Guard()` answers 401 or 403 with the RFC 6750 challenge.
+
+```go
+admins, err := a.Guards().Role("admin")
+if err != nil {
+	return err
+}
+write, err := a.Guards().Permission(permission.Scope("orders:write"))
+if err != nil {
+	return err
+}
+api, err := a.Resource("https://api.example.com", resource.WithAudiences("my-project"), resource.WithScopes("orders:read"))
+if err != nil {
+	return err
+}
+mux.Handle("/admin", guard.Middleware(admins)(handler))
+mux.Handle("/api/orders", guard.Middleware(api.Guard())(handler))
+```
+
+Read the user in the handler: `session.From(r.Context())` in a page, with `UserID` and `AccessToken()`, and `resource.PrincipalFrom(r.Context())` in an API, with `ID()`. Both are set only for a request that passed.
+
+```go
+s, _ := session.From(r.Context())
+caller, _ := resource.PrincipalFrom(r.Context())
+```
+
+Refusals: without an error handler the refusal is written as it is, with its status, `WWW-Authenticate` and `Set-Cookie`. Pass `guard.WithErrorHandler` to answer with your own page or JSON. The handler runs only for a refused request. The status and the headers are already on the writer, but call `w.WriteHeader(refusal.Status)` before the first write and set `Content-Type` yourself. The login redirect is not a refusal.
+
+```go
+admins, err := a.Guards().Role("admin")
+if err != nil {
+	return err
+}
+refused := func(w http.ResponseWriter, r *http.Request, refusal *guard.Refusal) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(refusal.Status)
+	fmt.Fprintln(w, http.StatusText(refusal.Status))
+}
+mux.Handle("/admin", guard.Middleware(admins, guard.WithErrorHandler(refused))(handler))
+```
+
+Sessions: use the stored session for back-channel logout. A lapsed session is refused, and the refusal clears the cookie. Logout is a `POST` to `/auth/logout` from a form.
+
+Testing: call the handlers with `net/http/httptest` in a `_test.go` file, and give them tokens from `testkit`. Import `testkit` only in test files. Do not mock the guards.
+
+Gotchas: a resource accepts only its own address as audience unless you pass `resource.WithAudiences`. A ZITADEL v4 token has no `scope` claim, so a route with scopes needs `resource.WithIntrospection()`. A role counts only in a team. Since Go 1.22 `http.ServeMux` picks the most specific pattern whatever the order of `mux.Handle`, and a pattern without a method matches every method, so write `POST /api/orders` for a route that takes one method.
+
 ## Login
 
 The login uses the authorization code flow with PKCE (RFC 7636). The library checks the state, the nonce and the issuer of the answer. A `login.ZitadelLoginHook` can refuse a new session.

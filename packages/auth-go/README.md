@@ -39,6 +39,82 @@ router.GET("/orders", ginauth.Require(a.Guards().Login()), func(c *gin.Context) 
 })
 ```
 
+## net/http
+
+The `net/http` support is in the main module, so it needs nothing more than `go get go.zitadel.com/auth`. It works with `http.ServeMux` and with any router that takes middleware of type `func(http.Handler) http.Handler`. The complete program, with a sign-in, a signed-in page, a role rule, a scope rule, an API and its own refusal pages, is in [examples/web](examples/web/README.md).
+
+Read the configuration with `config.FromEnv`, keep the sessions in a store, and pass the store to `auth.New`. The memory store keeps the sessions of this process only, so a restart ends them, and a production application needs a database. Mount the login routes under `/auth/`, and the rest of the application behind guards.
+
+```go
+sealer, err := credential.NewSealer(cfg.Secrets)
+if err != nil {
+	return err
+}
+sessions, err := session.NewStored(session.NewMemoryStore(), sealer, cfg.Lifetime, time.Now)
+if err != nil {
+	return err
+}
+a, err := auth.New(cfg, auth.WithSessionSource(sessions))
+if err != nil {
+	return err
+}
+mux := http.NewServeMux()
+mux.Handle("/auth/", a.Routes())
+```
+
+A guard decides whether one request passes, and `guard.Middleware` applies it to a handler. `a.Guards().Login()` sends a browser without a session to the login, and lets a signed-in user pass. Protect a route by wrapping its handler, and do not read the session in the handler to decide.
+
+```go
+mux.Handle("/orders", guard.Middleware(a.Guards().Login())(handler))
+```
+
+`a.Guards().Role("admin")` passes a user whose token has the role in the team of the user. `a.Guards().Permission(permission.Scope("orders:write"))` passes a user whose token has the scope. Both return an error for an invalid name, so check it as in the setup. An API is protected in the same way. `a.Resource` takes the address of the API and the scopes or roles that its routes need, and `api.Guard()` passes a request with a bearer token that has them.
+
+```go
+admins, err := a.Guards().Role("admin")
+if err != nil {
+	return err
+}
+write, err := a.Guards().Permission(permission.Scope("orders:write"))
+if err != nil {
+	return err
+}
+api, err := a.Resource("https://api.example.com", resource.WithAudiences("my-project"), resource.WithScopes("orders:read"))
+if err != nil {
+	return err
+}
+mux.Handle("/admin", guard.Middleware(admins)(handler))
+mux.Handle("/api/orders", guard.Middleware(api.Guard())(handler))
+```
+
+A handler behind a guard reads the caller from the request context. In a page, `session.From` gives the session, with its `UserID` and its access token. In an API, `resource.PrincipalFrom` gives the caller, and its `ID()` is the user or the client. Both are set only for a request that passed.
+
+```go
+s, _ := session.From(r.Context())
+caller, _ := resource.PrincipalFrom(r.Context())
+```
+
+A refused request is written as it is unless the guard has an error handler. The status, the `WWW-Authenticate` challenge and any `Set-Cookie` of the refusal are then sent as they are. To answer with your own page or JSON, pass `guard.WithErrorHandler`. The handler runs only for a refused request, and the handler behind the guard never runs for it. The status and the headers of the refusal are already on the writer, but the status goes out only with `WriteHeader`, so call `w.WriteHeader(refusal.Status)` before the first write, and set `Content-Type` yourself. A login redirect is not a refusal, so the error handler does not see it.
+
+```go
+refused := func(w http.ResponseWriter, r *http.Request, refusal *guard.Refusal) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(refusal.Status)
+	fmt.Fprintln(w, http.StatusText(refusal.Status))
+}
+admins, err := a.Guards().Role("admin")
+if err != nil {
+	return err
+}
+mux.Handle("/admin", guard.Middleware(admins, guard.WithErrorHandler(refused))(handler))
+```
+
+The sessions of the login are the ones of the section Sessions and logout. A request whose session has lapsed is refused, and the refusal clears the session cookie, so an error handler keeps that `Set-Cookie` header when it writes its own page. Logout is a `POST` to `/auth/logout`, which a form on your page sends, and it ends the session in the application and at Zitadel.
+
+Test the handlers with `net/http/httptest` in a test file, and give them tokens from `testkit`, which has fakes for the issuer and the users. Import `testkit` in test files only, and do not write a mock of the guards, because the fakes already answer for the real checks.
+
+A resource accepts only its own address as the audience unless you pass `resource.WithAudiences`, so a token of another audience is refused with `invalid_token`. A route that needs scopes needs introspection for a token of ZITADEL v4, which has no `scope` claim (see Zitadel v4). A role counts only in a team, so a token without a team has no roles and the role guard refuses it. Since Go 1.22 `http.ServeMux` chooses the most specific pattern whatever the order of the `mux.Handle` calls, and a pattern without a method matches every method, so write `POST /api/orders` when a route takes one method only.
+
 ## Quick start
 
 Set the variables of the table under Configuration, then run this program and open <http://localhost:3000>.
