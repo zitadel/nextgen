@@ -5319,6 +5319,10 @@ name = "zitadel-auth-example-axum-web"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "http 1.6.0",
+ "rmcp",
+ "schemars 1.2.3",
+ "serde",
  "tokio",
  "zitadel-auth",
 ]

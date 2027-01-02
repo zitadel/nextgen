@@ -4,6 +4,46 @@
 
 Use the adapter of your framework when it has one. Any other framework can call the `tower` layers and services of `ZitadelAuth` directly, as the guide in [login](login.md) shows.
 
+## Axum
+
+A runnable example with every part of this section is in [examples/axum](../examples/axum/README.md).
+
+### Install
+
+Add the feature `axum` for the extractors and the guards, and `mcp` for the MCP endpoint: `zitadel-auth = { version = "0.1", features = ["axum", "mcp"] }`.
+
+### Setup
+
+Build one `ZitadelAuth` when the program starts, from the environment: `ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?`. Mount the login routes with `route_service("/auth/{*path}", auth.routes()?)`, not with `nest_service`.
+
+### Protect
+
+A guard is a `tower` layer: `route_layer(auth.guards().login()?.into_layer())`. A `route_layer` applies to every route that the router holds when it is called, so put each protected group in its own `Router`, and `merge` the groups. Otherwise a later guard also protects the routes before it.
+
+### Roles and scopes
+
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are permission guards, and each one is a layer like the login guard. A caller without the role or the scope is answered `403`, and a caller with no token or session `401` or a redirect to the login.
+
+### Read the user
+
+`ZitadelAxumUserSession` holds the session and its `user_id`, and `ZitadelAxumPrincipal` holds the caller of a bearer token. Both are extractors, and `Option<...>` of either is `None` when no caller was found. `ZitadelAxumPrincipal` derefs to `ZitadelPrincipal`, so `principal.claim::<T>(name)` reads a custom claim of the verified token.
+
+### Refusals
+
+A refusal is the answer of the guard: its status, its headers and its body. A `map_response` layer of the application sees every refusal, so it can answer with its own error page and keep the headers, as the example does. `http::Response::from(error)` turns an error of the library into an answer.
+
+### Sessions
+
+The session middleware, `.layer(auth.session_middleware()?)`, is optional. The guards find the session by themselves, and the middleware is for a page that also answers without a session. A session cookie that the library renews goes on the answer, also on a refusal.
+
+### Testing
+
+`cargo test` runs the tests of the crate. For an application, enable the feature `testkit` of `zitadel-auth` in the dev dependencies, and test the routes with the fakes of the testkit: a test then needs no login server. The example uses the mock login server of `examples/web` instead, with `make serve`.
+
+### Gotchas
+
+A bearer route answers an anonymous caller `401` and not a redirect, so do not protect an API with the login guard. Set `PORT` in the example when port 3000 is taken, and use the same port in `ZITADEL_REDIRECT_URL`. The MCP endpoint needs the `accept` header `application/json, text/event-stream`, and a client must start with `initialize`.
+
 ## Warp
 
 Turn on the feature `warp`. `ZitadelWarpRequire::new(guard).protect(matched, handler)` is the only way to protect a route. `matched` matches the method and the path and extracts one value, and `handler` gets that value, the `ZitadelWarpPrincipal` of the caller and the body that the guard read. The route is a filter that answers every outcome of the guard as a reply, so a refusal, a body over the limit and a failing request never fall through to another route of an `or`.
