@@ -26,6 +26,29 @@ The headers and cookies of the guard, such as a renewed session cookie, go on th
 
 A guard with a body limit reads the body up to that limit, and a larger body is answered `413`. A request without a body, such as a `GET`, passes the limit.
 
+### Warp's filter style
+
+`protect` is the default. For a route that needs more than one filter after the guard, use the filter style: `ZitadelWarpRequire::new(guard).extract()` is a filter that gives `(ZitadelWarpPrincipal, Bytes)` or rejects with the refusal of the guard. Its refusal is a `ZitadelWarpRefusal`, and `ZitadelWarpRefusal::recover` turns it into a reply. `recover` handles only that refusal, so a method or path mismatch still falls through to the next route.
+
+```rust
+use warp::Filter;
+use zitadel_auth::warp::{ZitadelWarpPrincipal, ZitadelWarpRefusal, ZitadelWarpRequire};
+
+let guard = ZitadelWarpRequire::new(auth.guards().login()?);
+let private = warp::path("private")
+    .and(warp::get())
+    .and(guard.extract())
+    .map(|caller: ZitadelWarpPrincipal, _body: Bytes| caller.reply("hello"))
+    .recover(ZitadelWarpRefusal::recover)
+    .unify();
+let public = warp::path("private").map(|| Response::new("public".into()));
+let app = private.or(public).unify();
+```
+
+The order of the filters decides the result. Put the method and the path first, so a request for another route never runs the guard. A guard placed before the method answers every method, so a `POST` to the same path gets the refusal and never reaches the `POST` route. Put `recover` on the branch that holds the guard, not on the whole `or`, so a refusal ends that branch as a reply and the rest of the routes still see the other requests. A branch with `recover` ends its chain, so two roles on one path need one guard with `ZitadelAllGuards`, not two branches.
+
+The route must end in a `Response`. `caller.reply(..)` writes the headers and cookies of the guard into it, so a renewed session cookie reaches the client. The debug output of `ZitadelWarpPrincipal` hides the caller.
+
 With the features `warp` and `mcp`, the function `zitadel_auth::warp::mcp(service)` serves an MCP endpoint as a filter. Mount the endpoint on its path, for example `warp::path!("mcp").and(mcp(service))`, and its metadata document on its own path with `mcp(endpoint.metadata())`. The request and the answer stream, and the endpoint enforces its own body limit.
 
 ## Rocket

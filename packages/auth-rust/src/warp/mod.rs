@@ -5,6 +5,6 @@ mod filter;
 #[cfg(feature = "mcp-rmcp-3")]
 mod mcp;
 
-pub use filter::{ZitadelWarpPrincipal, ZitadelWarpRequire};
+pub use filter::{ZitadelWarpPrincipal, ZitadelWarpRefusal, ZitadelWarpRequire};
 #[cfg(feature = "mcp-rmcp-3")]
 pub use mcp::mcp;

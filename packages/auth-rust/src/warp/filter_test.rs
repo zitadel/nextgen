@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
-use http::{HeaderValue, StatusCode};
+use http::{HeaderMap, HeaderValue, StatusCode};
 use serde_json::json;
 use warp::Filter;
 use warp::filters::BoxedFilter;
@@ -362,4 +362,151 @@ async fn a_caller_with_the_scope_reaches_the_handler() {
         warp_status(gated(scope_guard("orders:read")), Some("admin")).await,
         StatusCode::OK
     );
+}
+
+fn extracted_get(guard: impl ZitadelGuard + 'static) -> BoxedFilter<(Response,)> {
+    warp::get()
+        .and(warp::path("private"))
+        .and(ZitadelWarpRequire::new(guard).extract())
+        .map(|caller: ZitadelWarpPrincipal, _: Bytes| {
+            let id = caller.principal().id().to_string();
+            caller.reply(id)
+        })
+        .recover(ZitadelWarpRefusal::recover)
+        .unify()
+        .boxed()
+}
+
+fn public_post() -> BoxedFilter<(Response,)> {
+    warp::post()
+        .and(warp::path("private"))
+        .map(|| Response::new("PUBLIC POST".into()))
+        .boxed()
+}
+
+#[tokio::test]
+async fn an_extracted_refusal_is_a_reply_on_its_branch() {
+    let app = extracted_get(refused()).or(public()).unify().boxed();
+
+    let answer = warp::test::request().path("/private").reply(&app).await;
+
+    assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+    assert!(!String::from_utf8_lossy(answer.body()).contains("PUBLIC"));
+}
+
+#[tokio::test]
+async fn a_method_mismatch_falls_through_the_recovered_branch() {
+    let app = extracted_get(refused()).or(public_post()).unify().boxed();
+
+    let answer = warp::test::request()
+        .method("POST")
+        .path("/private")
+        .reply(&app)
+        .await;
+
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert!(String::from_utf8_lossy(answer.body()).contains("PUBLIC POST"));
+}
+
+#[tokio::test]
+async fn a_guard_placed_before_the_method_answers_the_other_methods_too() {
+    let guarded = warp::path("private")
+        .and(ZitadelWarpRequire::new(refused()).extract())
+        .and(warp::get())
+        .map(|caller: ZitadelWarpPrincipal, _: Bytes| caller.reply("guarded"))
+        .recover(ZitadelWarpRefusal::recover)
+        .unify()
+        .boxed();
+    let app = guarded.or(public_post()).unify().boxed();
+
+    let answer = warp::test::request()
+        .method("POST")
+        .path("/private")
+        .reply(&app)
+        .await;
+
+    assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+    assert!(!String::from_utf8_lossy(answer.body()).contains("PUBLIC"));
+}
+
+#[tokio::test]
+async fn an_extracted_body_over_the_limit_is_a_reply_on_its_branch() {
+    let guarded = warp::post()
+        .and(warp::path("private"))
+        .and(ZitadelWarpRequire::new(Reads(4)).extract())
+        .map(|caller: ZitadelWarpPrincipal, _: Bytes| caller.reply("guarded"))
+        .recover(ZitadelWarpRefusal::recover)
+        .unify()
+        .boxed();
+    let app = guarded.or(public_post()).unify().boxed();
+
+    let answer = warp::test::request()
+        .method("POST")
+        .path("/private")
+        .body("0123456789")
+        .reply(&app)
+        .await;
+
+    assert_eq!(answer.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert!(!String::from_utf8_lossy(answer.body()).contains("PUBLIC"));
+}
+
+#[tokio::test]
+async fn an_extracted_route_gets_the_body_that_the_guard_read() {
+    let app = warp::post()
+        .and(warp::path("private"))
+        .and(ZitadelWarpRequire::new(Reads(4)).extract())
+        .map(|caller: ZitadelWarpPrincipal, body: Bytes| {
+            caller.reply(String::from_utf8_lossy(&body).into_owned())
+        })
+        .recover(ZitadelWarpRefusal::recover)
+        .unify()
+        .boxed();
+
+    let answer = warp::test::request()
+        .method("POST")
+        .path("/private")
+        .body("abcd")
+        .reply(&app)
+        .await;
+
+    assert_eq!(answer.body().as_ref(), b"abcd");
+}
+
+#[tokio::test]
+async fn the_cookie_of_the_guard_survives_the_reply_of_an_extracted_route() {
+    let guard = from_fn(|_: ZitadelGuardRequest| async move {
+        ZitadelGuardResult::Proceed(ZitadelProceed {
+            principal: Some(principal("ada")),
+            cookies: vec![HeaderValue::from_static("renewed=1; Path=/")],
+            ..ZitadelProceed::default()
+        })
+    });
+    let app = extracted_get(guard);
+
+    let answer = warp::test::request().path("/private").reply(&app).await;
+
+    let cookie = answer
+        .headers()
+        .get("set-cookie")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    assert!(cookie.starts_with("renewed=1; Path=/"), "{cookie}");
+}
+
+#[tokio::test]
+async fn the_principal_is_redacted_in_debug() {
+    let caller = ZitadelWarpPrincipal {
+        principal: principal("ada"),
+        headers: HeaderMap::new(),
+    };
+
+    assert!(!format!("{caller:?}").contains("ada"));
+}
+
+#[tokio::test]
+async fn recover_passes_on_a_rejection_that_is_not_a_refusal() {
+    let rejected = ZitadelWarpRefusal::recover(warp::reject::not_found()).await;
+
+    assert!(rejected.is_err());
 }

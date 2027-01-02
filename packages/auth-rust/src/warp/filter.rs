@@ -73,25 +73,73 @@ impl ZitadelWarpRequire {
                     let guard = Arc::clone(&guard);
                     let handler = Arc::clone(&handler);
                     async move {
+                        let parts = parts(method, &path, &query, headers, remote);
                         let reads = guard.body_limit() > 0;
-                        let Some(parts) = parts(method, &path, &query, headers, remote) else {
-                            return Ok::<Response, Rejection>(status(StatusCode::BAD_REQUEST));
+                        let answer = match caller(guard.as_ref(), parts, body, reads).await {
+                            Ok((principal, body)) => {
+                                let headers = principal.headers.clone();
+                                let mut response =
+                                    handler(value, principal, body).await.into_response();
+                                apply(&mut response, &headers);
+                                response
+                            }
+                            Err(refusal) => into_warp(refusal),
                         };
-                        Ok::<Response, Rejection>(
-                            admit(guard.as_ref(), handler.as_ref(), value, parts, body, reads)
-                                .await,
-                        )
+                        Ok::<Response, Rejection>(answer)
                     }
                 },
             )
             .boxed()
     }
+
+    /// The extract style. The filter gives the caller and the body that the guard read, or it
+    /// rejects with the refusal of the guard. Put the method and path filters before it, so a
+    /// request for another route never runs the guard, and put
+    /// [`ZitadelWarpRefusal::recover`] on the branch, so a refusal is a reply before an `or`
+    /// sees it. The route must end in a [`Response`], for example with
+    /// [`ZitadelWarpPrincipal::reply`].
+    pub fn extract(&self) -> BoxedFilter<(ZitadelWarpPrincipal, Bytes)> {
+        let guard = Arc::clone(&self.guard);
+        let limit = match guard.body_limit() {
+            0 => DEFAULT_BODY_LIMIT,
+            limit => limit,
+        };
+        warp::method()
+            .and(warp::path::full())
+            .and(query())
+            .and(warp::header::headers_cloned())
+            .and(warp::addr::remote())
+            .and(body(limit))
+            .and_then(
+                move |method: Method,
+                      path: FullPath,
+                      query: String,
+                      headers: HeaderMap,
+                      remote: Option<SocketAddr>,
+                      body: Result<Bytes, BodyError>| {
+                    let guard = Arc::clone(&guard);
+                    async move {
+                        let parts = parts(method, &path, &query, headers, remote);
+                        let reads = guard.body_limit() > 0;
+                        caller(guard.as_ref(), parts, body, reads)
+                            .await
+                            .map_err(|refusal| {
+                                warp::reject::custom(ZitadelWarpRefusal { response: refusal })
+                            })
+                    }
+                },
+            )
+            .untuple_one()
+            .boxed()
+    }
 }
 
-/// The caller that a guard approved, with the headers of its answer applied by the route.
-#[derive(Debug, Clone)]
+/// The caller that a guard approved, with the headers of its answer. Its [`reply`](Self::reply)
+/// writes them into the answer of the route, so the cookies of the session survive.
+#[derive(Clone)]
 pub struct ZitadelWarpPrincipal {
     principal: ZitadelPrincipal,
+    headers: HeaderMap,
 }
 
 impl ZitadelWarpPrincipal {
@@ -99,7 +147,54 @@ impl ZitadelWarpPrincipal {
     pub fn principal(&self) -> &ZitadelPrincipal {
         &self.principal
     }
+
+    /// The answer of the route, with the headers of the guard. Use it for every answer of a route
+    /// that the caller reaches, so a cookie that the guard set reaches the client.
+    pub fn reply(&self, answer: impl Reply) -> Response {
+        let mut response = answer.into_response();
+        apply(&mut response, &self.headers);
+        response
+    }
 }
+
+impl std::fmt::Debug for ZitadelWarpPrincipal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ZitadelWarpPrincipal")
+            .field("principal", &"[redacted]")
+            .finish_non_exhaustive()
+    }
+}
+
+/// The refusal of a guard, as a rejection. Only [`recover`](Self::recover) sends its reply, so a
+/// rejection of another kind still falls through to the next route.
+pub struct ZitadelWarpRefusal {
+    response: http::Response<Bytes>,
+}
+
+impl ZitadelWarpRefusal {
+    /// Turns a refusal of [`ZitadelWarpRequire::extract`] into its reply. Every other rejection
+    /// passes on, so a method or path mismatch still falls through to the next route of an `or`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the rejection unchanged when it is not a refusal of a guard.
+    pub fn recover(rejection: Rejection) -> std::future::Ready<Result<Response, Rejection>> {
+        std::future::ready(match rejection.find::<Self>() {
+            Some(refusal) => Ok(into_warp(refusal.response.clone())),
+            None => Err(rejection),
+        })
+    }
+}
+
+impl std::fmt::Debug for ZitadelWarpRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ZitadelWarpRefusal")
+            .field("status", &self.response.status())
+            .finish_non_exhaustive()
+    }
+}
+
+impl warp::reject::Reject for ZitadelWarpRefusal {}
 
 /// Why the body of a route could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -165,47 +260,40 @@ fn parts(
     Some(request.into_parts().0)
 }
 
-async fn admit<T, H, Fut, R>(
+async fn caller(
     guard: &dyn ZitadelGuard,
-    handler: &H,
-    value: T,
-    parts: http::request::Parts,
+    parts: Option<http::request::Parts>,
     body: Result<Bytes, BodyError>,
     reads: bool,
-) -> Response
-where
-    H: Fn(T, ZitadelWarpPrincipal, Bytes) -> Fut,
-    Fut: Future<Output = R>,
-    R: Reply,
-{
+) -> Result<(ZitadelWarpPrincipal, Bytes), http::Response<Bytes>> {
+    let Some(parts) = parts else {
+        return Err(plain(StatusCode::BAD_REQUEST));
+    };
     let body = match body {
         Ok(body) => body,
-        Err(BodyError::TooLarge) => return status(StatusCode::PAYLOAD_TOO_LARGE),
-        Err(BodyError::Unreadable) => return status(StatusCode::BAD_REQUEST),
+        Err(BodyError::TooLarge) => return Err(plain(StatusCode::PAYLOAD_TOO_LARGE)),
+        Err(BodyError::Unreadable) => return Err(plain(StatusCode::BAD_REQUEST)),
     };
     let seen = reads.then(|| body.clone());
     match decide(guard, parts, seen).await {
-        Decided::Redirect(answer) | Decided::Refuse(answer) => into_warp(buffered(answer).await),
+        Decided::Redirect(answer) | Decided::Refuse(answer) => Err(buffered(answer).await),
         Decided::Proceed {
             principal: Some(principal),
             headers,
-        } => {
-            let principal = ZitadelWarpPrincipal { principal };
-            let mut response = handler(value, principal, body).await.into_response();
-            apply(&mut response, &headers);
-            response
-        }
+        } => Ok((ZitadelWarpPrincipal { principal, headers }, body)),
         Decided::Proceed {
             principal: None, ..
         } => {
             let refusal = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
-            into_warp(buffered(refusal.into_response()).await)
+            Err(buffered(refusal.into_response()).await)
         }
     }
 }
 
-fn status(code: StatusCode) -> Response {
-    code.into_response()
+fn plain(code: StatusCode) -> http::Response<Bytes> {
+    let mut response = http::Response::new(Bytes::new());
+    *response.status_mut() = code;
+    response
 }
 
 fn into_warp(response: http::Response<Bytes>) -> Response {

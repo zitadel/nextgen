@@ -93,7 +93,7 @@ pub use self::salvo::{
 };
 #[cfg(feature = "warp")]
 #[cfg_attr(docsrs, doc(cfg(feature = "warp")))]
-pub use self::warp::{ZitadelWarpPrincipal, ZitadelWarpRequire};
+pub use self::warp::{ZitadelWarpPrincipal, ZitadelWarpRefusal, ZitadelWarpRequire};
 pub use auth::{ZitadelAuth, ZitadelAuthBuilder, ZitadelGuards, ZitadelParts};
 pub use authorize::{
     ZitadelAssurance, ZitadelAssuranceStep, ZitadelAuthorizeAnswer, ZitadelAuthorizeRequest,
