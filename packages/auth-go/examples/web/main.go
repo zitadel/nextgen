@@ -84,7 +84,7 @@ func run() error {
 	mux.Handle("/.well-known/oauth-protected-resource/mcp", endpoint)
 	mux.Handle("/.well-known/oauth-authorization-server", endpoint)
 	web := &http.Server{Addr: base.Host, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	log.Printf("Open %s", origin)
+	log.Printf("Open %s", strings.ReplaceAll(origin, "\n", ""))
 	return web.ListenAndServe()
 }
 

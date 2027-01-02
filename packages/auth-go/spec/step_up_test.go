@@ -12,9 +12,18 @@ import (
 	"go.zitadel.com/auth/guard"
 )
 
+type pageLoads struct{}
+
+func (pageLoads) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Accept", "text/html")
+	return http.DefaultTransport.RoundTrip(r)
+}
+
 func TestARiskyActionAsksForAStrongerLogin(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
+	a.browser.Transport = pageLoads{}
 	stepUp, err := a.auth.Guards().StepUp(authorize.ZitadelAssurance{MFA: true})
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +59,7 @@ func TestRefusesAPasswordLoginWhereTwoFactorsAreAsked(t *testing.T) {
 func TestLetsAFreshEnoughLoginIn(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, "zitadel")
+	a.browser.Transport = pageLoads{}
 	stepUp, err := a.auth.Guards().StepUp(authorize.ZitadelAssurance{MaxAge: 10 * time.Minute})
 	if err != nil {
 		t.Fatal(err)

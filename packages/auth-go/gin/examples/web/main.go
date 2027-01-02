@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -111,7 +112,7 @@ func run() error {
 	router.Any("/.well-known/oauth-protected-resource/mcp", gin.WrapH(endpoint))
 	router.Any("/.well-known/oauth-authorization-server", gin.WrapH(endpoint))
 	web := &http.Server{Addr: base.Host, Handler: router, ReadHeaderTimeout: 10 * time.Second}
-	log.Printf("Open %s", origin)
+	log.Printf("Open %s", strings.ReplaceAll(origin, "\n", ""))
 	return web.ListenAndServe()
 }
 

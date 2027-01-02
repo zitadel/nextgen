@@ -44,6 +44,23 @@ router.GET("/orders", ginauth.Require(a.Guards().Login()), func(c *gin.Context) 
 })
 ```
 
+### Connectors
+
+The three framework modules share the guards of this module and differ in how they register, how they answer a refusal and what they do with a body. The table lists those differences.
+
+| | `net/http` | Gin (`ginauth`) | Echo (`echoauth`) | Fiber (`fiberauth`) |
+| --- | --- | --- | --- | --- |
+| Register | `a.Routes()` and `guard.Middleware` | `ginauth.Register` | `echoauth.Register` | `fiberauth.Register` |
+| Session loads on | not applicable, the guard wraps one handler | routes added after `Register` | every route, including those added before | routes added after `Register` |
+| Skip a guard | not applicable | `Config.Skipper` | `Config.Skipper` | `Config.Next` |
+| Error handler | `guard.WithErrorHandler` | `Config.ErrorHandler` with `*guard.Refusal` | `Config.ErrorHandler` with `*guard.Refusal` | `Config.ErrorHandler` with `*guard.Refusal` |
+| Status of a refusal the error handler answers with no status | the refusal status | the refusal status | the refusal status | the refusal status |
+| Body limit | enforced on the bytes read | enforced on the bytes read | enforced on the bytes read | enforced on the bytes read, and an encoded body is refused with 415 |
+| Handler after a refusal | never runs | never runs | never runs | never runs, and `Next` in the error handler does nothing |
+| Metadata document | `api.Document()` | `ginauth.ResourceDocument` | `echoauth.ResourceDocument` | `fiberauth.ResourceDocument` |
+
+Gin's `c.Next()` after a refusal is a no-op while the chain has 64 handlers or fewer, which every route in this repository has. An error handler that writes no status sends the status of the refusal on every adapter.
+
 ## net/http
 
 The `net/http` support is in the main module, so it needs nothing more than this module (see [Install](#install)). It works with `http.ServeMux` and with any router that takes middleware of type `func(http.Handler) http.Handler`. The complete program, with a sign-in, a signed-in page, a role rule, a scope rule, an API and its own refusal pages, is in [examples/web](examples/web/README.md).
@@ -242,6 +259,32 @@ app.Get("/orders", fiberauth.Require(a.Guards().Login()), func(c fiber.Ctx) erro
 
 These guards are for browser pages. A browser page load without a session (no `Authorization` header, and `Accept` includes `text/html`) is sent to the login page. Any other request without a session, such as one with a bearer token or from an API client, gets 401 with a `WWW-Authenticate` challenge, so an API must use the API form below, with the guard of `a.Resource`, which answers 401 and 403.
 
+### Roles and scopes
+
+`a.Guards().Role("admin")` passes a browser user whose session has the role in the team of the user, and `a.Guards().Permission(permission.Scope("orders:write"))` passes a user whose token has the scope. In the frameworks, `RequireRole` and `RequireScope` are the same checks as one call: `ginauth.RequireRole(a, role)`, `echoauth.RequireRole(a, role)` and `fiberauth.RequireRole(a, role)` protect a page through the session, and `RequireScope(a, address, scopes...)` protects an API with a bearer token whose audience is `address`.
+
+`RequireRole` and `RequireScope` panic on a setup error, such as an invalid role or scope name, or an address that is not a valid API, because that is a mistake of the program and not a request to refuse. They take no `Config`. Use `RequireWithConfig` with `a.Guards().Role(...)` or with `a.Resource(...).Guard()` when a route needs its own error handler.
+
+A role, scope, step-up or actor guard sends only a browser page load to the login page: one without a session, or one that needs a newer login. A request with a bearer token, or one that does not accept `text/html`, gets 401 with `WWW-Authenticate`, because these guards read the session only. An API takes `RequireScope`, which answers a missing token with 401 and a token without the scope with 403 and `insufficient_scope`. The error handler of a framework receives the refusal with its error code and challenge error, so it can tell `insufficient_scope` apart from the other 403 answers.
+
+The RFC 9728 metadata of an API is served by the `ResourceDocument` handler of each framework, which takes the same address and scopes. Mount it at the path of `a.Resource(address).MetadataURL()`, because the challenge of `RequireScope` names that URL.
+
+### Read the user
+
+`CurrentPrincipal` returns the caller of the request and has no `ok` result, so check that its ID is not empty before you trust it. `CurrentSession` returns the session and an `ok` result. Read them from the context of the request, or with the framework helpers in the framework modules. Do not read the session or the token by hand in the handler: the guard has already checked them.
+
+### Gotchas
+
+- The order of the calls matters. Gin and Fiber apply the session only to the routes added after `Register`, and Echo applies it to the routes before too. Register before you add any route.
+- Put the guard before the handler. A guard after the handler runs too late.
+- A role, scope, step-up or actor guard answers a bearer request with 401, not a redirect, so use `RequireScope` for an API.
+- A signed access token of ZITADEL v4 has no `scope` claim, so a scope check on it refuses every scope unless you introspect the token. See [Zitadel v4](#zitadel-v4).
+- Fiber refuses an encoded body (with a `Content-Encoding`) on a route with a body limit with 415, because Fiber decodes it in `c.Body()` and the limit could not hold for the decoded bytes.
+- The `actor` of a token is the person who acts for the user, for example an administrator who signs in on the user's behalf. `a.Guards().Actor(allow)` refuses a caller that another person acts for, unless `allow` accepts that actor.
+- Never call `Next` from an error handler to reach the handler of the route. It does nothing.
+
+The design notes and the guides are in `docs/`: [getting started](docs/getting-started.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [login](docs/login.md), [logout](docs/logout.md), [sessions](docs/sessions.md), [MCP](docs/mcp.md), [permissions](docs/permission.md), [tokens](docs/tokens.md), [frameworks](docs/frameworks.md), [errors](docs/errors.md), [standards](docs/standards.md), [testing](docs/testing.md), [web components](docs/web-components.md), [own implementations](docs/own-implementations.md) and [stolen-token protection](docs/stolen-token-protection.md).
+
 ## Protect an API
 
 The address of the API is the audience of its tokens. The guard accepts users only, so use `resource.WithCallers` to accept services.
@@ -302,20 +345,6 @@ web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
 
 The client uses the client ID and credential of your application only for the MCP servers whose origins `client.WithAppClientServers` lists. Without it, and without `client.WithRegistrations`, it uses them for no server.
-
-## Roles and scopes
-
-`a.Guards().Role("admin")` passes a browser user whose session has the role in the team of the user, and `a.Guards().Permission(permission.Scope("orders:write"))` passes a user whose token has the scope. In the frameworks, `RequireRole` and `RequireScope` are the same checks as one call: `ginauth.RequireRole(a, role)`, `echoauth.RequireRole(a, role)` and `fiberauth.RequireRole(a, role)` protect a page through the session, and `RequireScope(a, address, scopes...)` protects an API with a bearer token whose audience is `address`.
-
-`RequireRole` and `RequireScope` panic on a setup error, such as an invalid role or scope name, or an address that is not a valid API, because that is a mistake of the program and not a request to refuse. They take no `Config`. Use `RequireWithConfig` with `a.Guards().Role(...)` or with `a.Resource(...).Guard()` when a route needs its own error handler.
-
-A role, scope, step-up or actor guard sends only a browser page load to the login page: one without a session, or one that needs a newer login. A request with a bearer token, or one that does not accept `text/html`, gets 401 with `WWW-Authenticate`, because these guards read the session only. An API takes `RequireScope`, which answers a missing token with 401 and a token without the scope with 403 and `insufficient_scope`. The error handler of a framework receives the refusal with its error code and challenge error, so it can tell `insufficient_scope` apart from the other 403 answers.
-
-The RFC 9728 metadata of an API is served by the `ResourceDocument` handler of each framework, which takes the same address and scopes. Mount it at the path of `a.Resource(address).MetadataURL()`, because the challenge of `RequireScope` names that URL.
-
-## Read the user
-
-`CurrentPrincipal` returns the caller of the request and has no `ok` result, so check that its ID is not empty before you trust it. `CurrentSession` returns the session and an `ok` result. Read them from the context of the request, or with the framework helpers in the framework modules. Do not read the session or the token by hand in the handler: the guard has already checked them.
 
 ## Sessions and logout
 
@@ -512,6 +541,7 @@ Options of `guard.Refuse`, in your own guard:
 - `WithHeader(name, value string)`
 - `WithProblem(p failure.ZitadelProblem)`
 - `WithCause(err error)`
+- `WithErrorName(name string)`
 
 Options of `a.Can`, `a.Decide` and `Guards().Permission`:
 
@@ -618,35 +648,6 @@ Some calls take a struct:
 ### Zitadel v4
 
 A signed access token of v4 has no `scope`, `amr` or `auth_time` claim. The library counts it as the token of a user when its `aud` contains its `client_id`, which is true for a login and false for a machine. This was tested with Zitadel v4.2.0. A route that needs scopes or a strong login needs introspection for v4 tokens: use `resource.WithIntrospection()` or `policy.WithIntrospection()`.
-
-## Connectors
-
-The three framework modules share the guards of this module and differ in how they register, how they answer a refusal and what they do with a body. The table lists those differences.
-
-| | `net/http` | Gin (`ginauth`) | Echo (`echoauth`) | Fiber (`fiberauth`) |
-| --- | --- | --- | --- | --- |
-| Register | `a.Routes()` and `guard.Middleware` | `ginauth.Register` | `echoauth.Register` | `fiberauth.Register` |
-| Session loads on | not applicable, the guard wraps one handler | routes added after `Register` | every route, including those added before | routes added after `Register` |
-| Skip a guard | not applicable | `Config.Skipper` | `Config.Skipper` | `Config.Next` |
-| Error handler | `guard.WithErrorHandler` | `Config.ErrorHandler` with `*guard.Refusal` | `Config.ErrorHandler` with `*guard.Refusal` | `Config.ErrorHandler` with `*guard.Refusal` |
-| Status of a refusal the error handler answers with no status | the refusal status | the refusal status | the refusal status | the refusal status |
-| Body limit | enforced on the bytes read | enforced on the bytes read | enforced on the bytes read | enforced on the bytes read, and an encoded body is refused with 415 |
-| Handler after a refusal | never runs | never runs | never runs | never runs, and `Next` in the error handler does nothing |
-| Metadata document | `api.Document()` | `ginauth.ResourceDocument` | `echoauth.ResourceDocument` | `fiberauth.ResourceDocument` |
-
-Gin's `c.Next()` after a refusal is a no-op while the chain has 64 handlers or fewer, which every route in this repository has. An error handler that writes no status sends the status of the refusal on every adapter.
-
-## Gotchas
-
-- The order of the calls matters. Gin and Fiber apply the session only to the routes added after `Register`, and Echo applies it to the routes before too. Register before you add any route.
-- Put the guard before the handler. A guard after the handler runs too late.
-- A role, scope, step-up or actor guard answers a bearer request with 401, not a redirect, so use `RequireScope` for an API.
-- A signed access token of ZITADEL v4 has no `scope` claim, so a scope check on it refuses every scope unless you introspect the token. See [Zitadel v4](#zitadel-v4).
-- Fiber refuses an encoded body (with a `Content-Encoding`) on a route with a body limit with 415, because Fiber decodes it in `c.Body()` and the limit could not hold for the decoded bytes.
-- The `actor` of a token is the person who acts for the user, for example an administrator who signs in on the user's behalf. `a.Guards().Actor(allow)` refuses a caller that another person acts for, unless `allow` accepts that actor.
-- Never call `Next` from an error handler to reach the handler of the route. It does nothing.
-
-The design notes and the guides are in `docs/`: [getting started](docs/getting-started.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [login](docs/login.md), [logout](docs/logout.md), [sessions](docs/sessions.md), [MCP](docs/mcp.md), [permissions](docs/permission.md), [tokens](docs/tokens.md), [frameworks](docs/frameworks.md), [errors](docs/errors.md), [standards](docs/standards.md), [testing](docs/testing.md), [web components](docs/web-components.md), [own implementations](docs/own-implementations.md) and [stolen-token protection](docs/stolen-token-protection.md).
 
 ## Testing
 

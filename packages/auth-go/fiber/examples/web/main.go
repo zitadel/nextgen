@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -139,7 +140,7 @@ func run() error {
 	app.All("/mcp", adaptor.HTTPHandler(endpoint))
 	app.All("/.well-known/oauth-protected-resource/mcp", adaptor.HTTPHandler(endpoint))
 	app.All("/.well-known/oauth-authorization-server", adaptor.HTTPHandler(endpoint))
-	log.Printf("Open %s", origin)
+	log.Printf("Open %s", strings.ReplaceAll(origin, "\n", ""))
 	return app.Listen(base.Host)
 }
 

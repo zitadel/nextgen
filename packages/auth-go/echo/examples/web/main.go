@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -143,7 +144,7 @@ func run() error {
 	e.Any("/.well-known/oauth-authorization-server", echo.WrapHandler(endpoint))
 
 	web := &http.Server{Addr: base.Host, Handler: e, ReadHeaderTimeout: 10 * time.Second}
-	log.Printf("Open %s", origin)
+	log.Printf("Open %s", strings.ReplaceAll(origin, "\n", ""))
 	return web.ListenAndServe()
 }
 
