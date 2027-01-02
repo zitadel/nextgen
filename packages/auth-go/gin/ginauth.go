@@ -185,6 +185,7 @@ func answer(c *gin.Context, rec *recorder, handle func(*gin.Context, error)) {
 	refusal := &guard.Refusal{Status: rec.status, Header: rec.header, Body: bytes.Clone(rec.body.Bytes())}
 	c.Abort()
 	_ = c.Error(refusal)
+	c.Status(refusal.Status)
 	handle(c, refusal)
 	if !c.Writer.Written() {
 		c.Status(refusal.Status)

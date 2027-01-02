@@ -342,6 +342,25 @@ func TestErrorHandlerReceivesTheRefusal(t *testing.T) {
 	}
 }
 
+func TestErrorHandlerWritingWithoutAStatusKeepsTheRefusalStatus(t *testing.T) {
+	t.Parallel()
+	a := newAuth(t)
+	reject, err := a.Guards().Reject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := echo.New()
+	reached := new(atomic.Int32)
+	e.GET("/api", showFor(reached), echoauth.RequireWithConfig(reject, echoauth.Config{ErrorHandler: func(c *echo.Context, _ error) error {
+		_, err := c.Response().Write([]byte("no"))
+		return err
+	}}))
+	w := serve(e, http.MethodGet, "/api", "", nil)
+	if w.Code != http.StatusUnauthorized || w.Body.String() != "no" || reached.Load() != 0 {
+		t.Fatal(w.Code, w.Body.String(), reached.Load())
+	}
+}
+
 func TestErrorHandlerReturningNilNeverReachesTheHandler(t *testing.T) {
 	t.Parallel()
 	a := newAuth(t)

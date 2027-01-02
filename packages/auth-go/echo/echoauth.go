@@ -182,6 +182,9 @@ func answer(c *echo.Context, rec *recorder, handle func(*echo.Context, error) er
 		return err
 	}
 	copyHeader(c, rec.header, "Content-Type")
+	if r, ok := c.Response().(*echo.Response); ok {
+		r.Status = rec.status
+	}
 	err := handle(c, &guard.Refusal{Status: rec.status, Header: rec.header, Body: bytes.Clone(rec.body.Bytes())})
 	if err != nil {
 		return err

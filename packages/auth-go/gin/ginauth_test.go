@@ -369,6 +369,20 @@ func TestErrorHandlerReceivesTheRefusalWithItsHeadersAndCookies(t *testing.T) {
 	}
 }
 
+func TestErrorHandlerWritingWithoutAStatusKeepsTheRefusalStatus(t *testing.T) {
+	t.Parallel()
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	reached := 0
+	router.GET("/cookie", ginauth.RequireWithConfig(cookieGuard{}, ginauth.Config{ErrorHandler: func(c *gin.Context, _ error) {
+		_, _ = c.Writer.Write([]byte("no"))
+	}}), func(c *gin.Context) { reached++ })
+	w := send(router, http.MethodGet, "/cookie", "", nil)
+	if w.Code != http.StatusUnauthorized || w.Body.String() != "no" || reached != 0 {
+		t.Fatal(w.Code, w.Body.String(), reached)
+	}
+}
+
 func TestDefaultErrorHandlerWritesTheProblemBody(t *testing.T) {
 	t.Parallel()
 	gin.SetMode(gin.TestMode)

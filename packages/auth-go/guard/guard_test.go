@@ -613,6 +613,17 @@ func TestErrorHandlerThatWritesNothingSendsTheStatus(t *testing.T) {
 	}
 }
 
+func TestErrorHandlerWritingWithoutAStatusKeepsTheRefusalStatus(t *testing.T) {
+	t.Parallel()
+	reached := false
+	w := serveWithHandler(fixed(guard.Refuse(403, failure.CodePermissionMissing)), func(w http.ResponseWriter, _ *http.Request, _ *guard.Refusal) {
+		_, _ = w.Write([]byte("no"))
+	}, get(), &reached)
+	if w.Code != http.StatusForbidden || w.Body.String() != "no" || reached {
+		t.Fatal(w.Code, w.Body.String(), reached)
+	}
+}
+
 func TestRedirectIsSentWithoutTheErrorHandler(t *testing.T) {
 	t.Parallel()
 	reached := false

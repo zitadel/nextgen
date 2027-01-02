@@ -366,7 +366,7 @@ func respond(w http.ResponseWriter, r *http.Request, result ZitadelGuardResult, 
 			w.Header().Add(name, v)
 		}
 	}
-	answer := &answerWriter{ResponseWriter: w}
+	answer := &answerWriter{ResponseWriter: w, status: refusal.Status}
 	handle(answer, r, refusal)
 	if !answer.wrote {
 		w.WriteHeader(refusal.Status)
@@ -401,21 +401,26 @@ func (r ZitadelGuardResult) refusal(request *http.Request) *Refusal {
 	return out
 }
 
-// answerWriter records whether the error handler wrote a response.
+// answerWriter records whether the error handler wrote a response. A body written
+// before any status is sent with the status of the refusal.
 type answerWriter struct {
 	http.ResponseWriter
-	wrote bool
+	status int
+	wrote  bool
 }
 
-// WriteHeader records that a response was written.
+// WriteHeader sends the first status that the error handler writes.
 func (w *answerWriter) WriteHeader(status int) {
+	if w.wrote {
+		return
+	}
 	w.wrote = true
 	w.ResponseWriter.WriteHeader(status)
 }
 
-// Write records that a response was written.
+// Write sends the refusal's status with the first bytes, unless a status was set.
 func (w *answerWriter) Write(p []byte) (int, error) {
-	w.wrote = true
+	w.WriteHeader(w.status)
 	return w.ResponseWriter.Write(p)
 }
 
