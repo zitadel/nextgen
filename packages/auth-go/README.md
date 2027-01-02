@@ -4,9 +4,14 @@ Login, sessions, API protection and MCP server protection for Go applications th
 
 ## Install
 
-```sh
-go get go.zitadel.com/auth
+The module is not released yet, so today it works only from a checkout of this repository. Point your `go.mod` at the checkout with a `replace` directive, and do the same for each framework module you use:
+
 ```
+require go.zitadel.com/auth v0.0.0
+replace go.zitadel.com/auth => /path/to/nextgen/packages/auth-go
+```
+
+Once a version is tagged, `go get go.zitadel.com/auth` installs it.
 
 This one module holds the packages below. You import only what you use.
 
@@ -23,9 +28,9 @@ This one module holds the packages below. You import only what you use.
 | --- | --- | --- | --- |
 | `net/http` | Nothing more, it is built in | `a.Routes()` serves the login routes, and `guard.Middleware` wraps a handler | Yes |
 | Routers that take `func(http.Handler) http.Handler` | Nothing more, it is built in | Give `guard.Middleware(g)` to the router as middleware | No router besides `net/http` |
-| [Gin](https://gin-gonic.com) | `go get go.zitadel.com/auth/gin` | `ginauth.Register` adds the login routes, and `ginauth.Require` applies a guard | Yes |
-| [Echo](https://echo.labstack.com) | `go get go.zitadel.com/auth/echo` | `echoauth.Register` adds the login routes, and `echoauth.Require` applies a guard | Yes |
-| [Fiber](https://gofiber.io) | `go get go.zitadel.com/auth/fiber` | `fiberauth.Register` adds the login routes, and `fiberauth.Require` applies a guard | Yes |
+| [Gin](https://gin-gonic.com) | `go.zitadel.com/auth/gin`, with a `replace` as above until it is released | `ginauth.Register` adds the login routes, and `ginauth.Require` applies a guard | Yes |
+| [Echo](https://echo.labstack.com) | `go.zitadel.com/auth/echo`, with a `replace` as above until it is released | `echoauth.Register` adds the login routes, and `echoauth.Require` applies a guard | Yes |
+| [Fiber](https://gofiber.io) | `go.zitadel.com/auth/fiber`, with a `replace` as above until it is released | `fiberauth.Register` adds the login routes, and `fiberauth.Require` applies a guard | Yes |
 
 "Tested" means that a test of this repository runs the framework. "Compiled only" means that the adapter is built but no test runs it.
 
@@ -41,7 +46,7 @@ router.GET("/orders", ginauth.Require(a.Guards().Login()), func(c *gin.Context) 
 
 ## net/http
 
-The `net/http` support is in the main module, so it needs nothing more than `go get go.zitadel.com/auth`. It works with `http.ServeMux` and with any router that takes middleware of type `func(http.Handler) http.Handler`. The complete program, with a sign-in, a signed-in page, a role rule, a scope rule, an API and its own refusal pages, is in [examples/web](examples/web/README.md).
+The `net/http` support is in the main module, so it needs nothing more than this module (see [Install](#install)). It works with `http.ServeMux` and with any router that takes middleware of type `func(http.Handler) http.Handler`. The complete program, with a sign-in, a signed-in page, a role rule, a scope rule, an API and its own refusal pages, is in [examples/web](examples/web/README.md).
 
 Read the configuration with `config.FromEnv`, keep the sessions in a store, and pass the store to `auth.New`. The memory store keeps the sessions of this process only, so a restart ends them, and a production application needs a database. Mount the login routes under `/auth/`, and the rest of the application behind guards.
 
@@ -297,6 +302,20 @@ web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
 
 The client uses the client ID and credential of your application only for the MCP servers whose origins `client.WithAppClientServers` lists. Without it, and without `client.WithRegistrations`, it uses them for no server.
+
+## Roles and scopes
+
+`a.Guards().Role("admin")` passes a browser user whose session has the role in the team of the user, and `a.Guards().Permission(permission.Scope("orders:write"))` passes a user whose token has the scope. In the frameworks, `RequireRole` and `RequireScope` are the same checks as one call: `ginauth.RequireRole(a, role)`, `echoauth.RequireRole(a, role)` and `fiberauth.RequireRole(a, role)` protect a page through the session, and `RequireScope(a, address, scopes...)` protects an API with a bearer token whose audience is `address`.
+
+`RequireRole` and `RequireScope` panic on a setup error, such as an invalid role or scope name, or an address that is not a valid API, because that is a mistake of the program and not a request to refuse. They take no `Config`. Use `RequireWithConfig` with `a.Guards().Role(...)` or with `a.Resource(...).Guard()` when a route needs its own error handler.
+
+A role guard sends a request that has only a bearer token to the login page, because it reads the session. An API takes `RequireScope`, which answers a missing token with 401 and a token without the scope with 403 and `insufficient_scope`. The error handler of a framework receives the refusal with its error code and challenge error, so it can tell `insufficient_scope` apart from the other 403 answers.
+
+The RFC 9728 metadata of an API is served by the `ResourceDocument` handler of each framework, which takes the same address and scopes. Mount it at the path of `a.Resource(address).MetadataURL()`, because the challenge of `RequireScope` names that URL.
+
+## Read the user
+
+`CurrentPrincipal` returns the caller of the request and has no `ok` result, so check that its ID is not empty before you trust it. `CurrentSession` returns the session and an `ok` result. Read them from the context of the request, or with the framework helpers in the framework modules. Do not read the session or the token by hand in the handler: the guard has already checked them.
 
 ## Sessions and logout
 
@@ -599,6 +618,35 @@ Some calls take a struct:
 ### Zitadel v4
 
 A signed access token of v4 has no `scope`, `amr` or `auth_time` claim. The library counts it as the token of a user when its `aud` contains its `client_id`, which is true for a login and false for a machine. This was tested with Zitadel v4.2.0. A route that needs scopes or a strong login needs introspection for v4 tokens: use `resource.WithIntrospection()` or `policy.WithIntrospection()`.
+
+## Connectors
+
+The three framework modules share the guards of this module and differ in how they register, how they answer a refusal and what they do with a body. The table lists those differences.
+
+| | `net/http` | Gin (`ginauth`) | Echo (`echoauth`) | Fiber (`fiberauth`) |
+| --- | --- | --- | --- | --- |
+| Register | `a.Routes()` and `guard.Middleware` | `ginauth.Register` | `echoauth.Register` | `fiberauth.Register` |
+| Session loads on | not applicable, the guard wraps one handler | routes added after `Register` | every route, including those added before | routes added after `Register` |
+| Skip a guard | not applicable | `Config.Skipper` | `Config.Skipper` | `Config.Next` |
+| Error handler | `guard.WithErrorHandler` | `Config.ErrorHandler` with `*guard.Refusal` | `Config.ErrorHandler` with `*guard.Refusal` | `Config.ErrorHandler` with `*guard.Refusal` |
+| Status of a refusal the error handler answers with no status | the refusal status | the refusal status | the refusal status | the refusal status |
+| Body limit | enforced on the bytes read | enforced on the bytes read | enforced on the bytes read | enforced on the bytes read, and an encoded body is refused with 415 |
+| Handler after a refusal | never runs | never runs | never runs | never runs, and `Next` in the error handler does nothing |
+| Metadata document | `api.Document()` | `ginauth.ResourceDocument` | `echoauth.ResourceDocument` | `fiberauth.ResourceDocument` |
+
+Gin's `c.Next()` after a refusal is a no-op while the chain has 64 handlers or fewer, which every route in this repository has. An error handler that writes no status sends the status of the refusal on every adapter.
+
+## Gotchas
+
+- The order of the calls matters. Gin and Fiber apply the session only to the routes added after `Register`, and Echo applies it to the routes before too. Register before you add any route.
+- Put the guard before the handler. A guard after the handler runs too late.
+- A role guard on a page sends a bearer-only request to the login page, so use `RequireScope` for an API.
+- A signed access token of ZITADEL v4 has no `scope` claim, so a scope check on it refuses every scope unless you introspect the token. See [Zitadel v4](#zitadel-v4).
+- Fiber refuses an encoded body (with a `Content-Encoding`) on a route with a body limit with 415, because Fiber decodes it in `c.Body()` and the limit could not hold for the decoded bytes.
+- The `actor` of a token is the person who acts for the user, for example an administrator who signs in on the user's behalf. `a.Guards().Actor(allow)` refuses a caller that another person acts for, unless `allow` accepts that actor.
+- Never call `Next` from an error handler to reach the handler of the route. It does nothing.
+
+The design notes and the guides are in `docs/`: [getting started](docs/getting-started.md), [guards](docs/guards.md), [API protection](docs/api-protection.md), [login](docs/login.md), [logout](docs/logout.md), [sessions](docs/sessions.md), [MCP](docs/mcp.md), [permissions](docs/permission.md), [tokens](docs/tokens.md), [frameworks](docs/frameworks.md), [errors](docs/errors.md), [standards](docs/standards.md), [testing](docs/testing.md), [web components](docs/web-components.md), [own implementations](docs/own-implementations.md) and [stolen-token protection](docs/stolen-token-protection.md).
 
 ## Testing
 
