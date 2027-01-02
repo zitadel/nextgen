@@ -751,6 +751,16 @@ func TestScopeRefusalTellsTheErrorHandlerItIsAScopeError(t *testing.T) {
 	}
 }
 
+func TestResourceDocumentIsServedAtTheMetadataPath(t *testing.T) {
+	t.Parallel()
+	router := fiber.New()
+	router.Get("/.well-known/oauth-protected-resource", fiberauth.ResourceDocument(newAuth(t), orders, "orders:read"))
+	status, _, body := send(t, router, http.MethodGet, "/.well-known/oauth-protected-resource", "", nil)
+	if status != http.StatusOK || !strings.Contains(body, `"resource":"https://orders.example.com"`) || !strings.Contains(body, "orders:read") {
+		t.Fatal(status, body)
+	}
+}
+
 func TestScopeRouteAcceptsTheScope(t *testing.T) {
 	t.Parallel()
 	router, issuer, reached := roleAndScopeApp(t)

@@ -361,6 +361,16 @@ func TestErrorHandlerWritingWithoutAStatusKeepsTheRefusalStatus(t *testing.T) {
 	}
 }
 
+func TestResourceDocumentIsServedAtTheMetadataPath(t *testing.T) {
+	t.Parallel()
+	e := echo.New()
+	e.GET("/.well-known/oauth-protected-resource", echoauth.ResourceDocument(newAuth(t), orders, "orders:read"))
+	w := serve(e, http.MethodGet, "/.well-known/oauth-protected-resource", "", nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"resource":"https://orders.example.com"`) || !strings.Contains(w.Body.String(), "orders:read") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
 func TestErrorHandlerReturningNilNeverReachesTheHandler(t *testing.T) {
 	t.Parallel()
 	a := newAuth(t)

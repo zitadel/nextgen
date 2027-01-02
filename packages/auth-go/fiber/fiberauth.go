@@ -66,6 +66,18 @@ func RequireScope(a *auth.ZitadelAuth, address identifier.ZitadelResourceURL, sc
 	return Require(api.Guard())
 }
 
+// ResourceDocument serves the RFC 9728 metadata of the API at address, the document
+// that the challenge of RequireScope names. Mount it at the path of
+// a.Resource(address).MetadataURL(), the way the core example does. It panics for
+// an address that is not a valid API, which is a mistake of the setup.
+func ResourceDocument(a *auth.ZitadelAuth, address identifier.ZitadelResourceURL, scopes ...identifier.ZitadelScope) fiber.Handler {
+	api, err := a.Resource(address, resource.WithScopes(scopes...))
+	if err != nil {
+		panic(err)
+	}
+	return adaptor.HTTPHandler(api.Document())
+}
+
 // DefaultErrorHandler sends a refusal with its status and, for a problem
 // response, its body. Without a body it returns a fiber.Error, so the app's
 // error handler sends the status. Any other error is returned unchanged.

@@ -397,6 +397,21 @@ func TestErrorHandlerCallingNextNeverReachesTheHandler(t *testing.T) {
 	}
 }
 
+func TestResourceDocumentIsServedAtTheMetadataPath(t *testing.T) {
+	t.Parallel()
+	gin.SetMode(gin.TestMode)
+	a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := gin.New()
+	router.GET("/.well-known/oauth-protected-resource", ginauth.ResourceDocument(a, orders, "orders:read"))
+	w := send(router, http.MethodGet, "/.well-known/oauth-protected-resource", "", nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"resource":"https://orders.example.com"`) || !strings.Contains(w.Body.String(), "orders:read") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
 func TestDefaultErrorHandlerWritesTheProblemBody(t *testing.T) {
 	t.Parallel()
 	gin.SetMode(gin.TestMode)
