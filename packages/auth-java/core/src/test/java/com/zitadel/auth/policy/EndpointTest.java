@@ -1135,6 +1135,83 @@ class EndpointTest {
     }
 
     @Nested
+    class ASessionOfAnOwnerIsTheOwnersAlone {
+        @Test
+        void refusesASessionToATokenWithOtherRights() {
+            var mcp = new McpFixture();
+            var endpoint = mcp.endpoint(sessionful((request, principal) -> ZitadelHttpResponse.of(200)), options());
+            var plain = Map.<String, Object>of("sub", "alice");
+            var admin = Map.<String, Object>of("sub", "alice",
+                    "urn:zitadel:iam:org:project:roles", Map.of("admin", Map.of("t", "x")));
+            endpoint.handle(mcp.request("initialize", PARAMS, plain));
+            assertEquals(404, endpoint.handle(mcp.request("ping", Map.of(), admin)
+                    .withHeader("mcp-session-id", "s1")).status());
+            assertEquals(200, endpoint.handle(mcp.request("ping", Map.of(), plain)
+                    .withHeader("mcp-session-id", "s1")).status());
+        }
+    }
+
+    @Nested
+    class AnOwnerCannotEvictAnothersSessionRules {
+        @Test
+        void dropsTheOwnersOwnOldestRulesAtTheLimit() {
+            var mcp = new McpFixture();
+            var server = new Server().tool("plain", null);
+            var ids = new java.util.concurrent.atomic.AtomicInteger();
+            var endpoint = mcp.endpoint((request, principal) -> {
+                var response = server.handle(request, principal);
+                return request.header("mcp-session-id") != null ? response
+                        : response.withHeader("mcp-session-id", "sid-" + ids.incrementAndGet());
+            }, options());
+            var alice = Map.<String, Object>of("sub", "alice");
+            var bob = Map.<String, Object>of("sub", "bob");
+            String bobSession = open(endpoint, mcp, bob);
+            list(endpoint, mcp, bob, bobSession);
+            String first = open(endpoint, mcp, alice);
+            list(endpoint, mcp, alice, first);
+            for (int i = 1; i < 100; i++) {
+                list(endpoint, mcp, alice, open(endpoint, mcp, alice));
+            }
+            assertEquals(1, listingsOf(server, bobSession, endpoint, mcp, bob), "the rules of bob are kept");
+            list(endpoint, mcp, alice, open(endpoint, mcp, alice));
+            assertEquals(1, listingsOf(server, bobSession, endpoint, mcp, bob), "the rules of bob are kept");
+            assertEquals(2, listingsOf(server, first, endpoint, mcp, alice), "the oldest of alice is read again");
+        }
+
+        private static String open(ZitadelMcpEndpoint endpoint, McpFixture mcp, Map<String, Object> claims) {
+            return endpoint.handle(mcp.request("initialize", PARAMS, claims)).header("mcp-session-id");
+        }
+
+        private static void list(ZitadelMcpEndpoint endpoint, McpFixture mcp, Map<String, Object> claims,
+                String session) {
+            assertEquals(200, endpoint.handle(mcp.request("tools/list", Map.of(), claims)
+                    .withHeader("mcp-session-id", session)).status());
+        }
+
+        private static int listingsOf(Server server, String session, ZitadelMcpEndpoint endpoint, McpFixture mcp,
+                Map<String, Object> claims) {
+            int before = (int) server.seen.stream().filter(r -> r.text().contains("\"tools/list\"")).count();
+            list(endpoint, mcp, claims, session);
+            return (int) server.seen.stream().filter(r -> r.text().contains("\"tools/list\"")).count() - before;
+        }
+    }
+
+    @Nested
+    class AStreamEndsWithItsToken {
+        @Test
+        void endsTheStreamWhenTheTokenExpires() throws InterruptedException {
+            var mcp = new McpFixture();
+            var endpoint = mcp.endpoint(new Server().tool("plain", null), options());
+            long exp = mcp.clock.now().getEpochSecond() + 1;
+            var events = endpoint.open(bare("GET", mcp, Map.of("sub", "ada", "exp", exp))).events();
+            var ended = new java.util.concurrent.CountDownLatch(1);
+            events.onEnd(ended::countDown);
+            assertTrue(ended.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(events.ended());
+        }
+    }
+
+    @Nested
     class ARoleRuleNeedsAnActiveTeam {
         @Test
         void refusesARoleRuleWhenTheCallerHasNoActiveTeam() {

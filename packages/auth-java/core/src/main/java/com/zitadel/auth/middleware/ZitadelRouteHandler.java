@@ -52,6 +52,11 @@ public final class ZitadelRouteHandler {
         return slash < 0 ? "/" : callback.substring(0, slash + 1);
     }
 
+    /** True if the hosted proxy answers the routes, which are then at the root of the site. */
+    public boolean hosted() {
+        return parts.proxy() != null;
+    }
+
     /** True if {@link #handle} answers this path; otherwise the application does. */
     public boolean handles(String path) {
         if (parts.proxy() != null && (path.startsWith(ZitadelHostedProxy.PATH + "/")

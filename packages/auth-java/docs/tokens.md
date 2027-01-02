@@ -8,7 +8,7 @@ ZitadelAccessToken token = job.token();                           // cached unti
 ZitadelHttpClient api = new ZitadelAuthorizedClient(job, new ZitadelJdkHttp(), "https://orders.example.com");
 ```
 
-The source caches the token and renews it before it expires. The client adds the token only for the listed origins. A request to another origin is sent without it.
+The source caches the token and renews it before it expires. A `ZitadelTokens` keeps at most 256 sources; the least recently used one is dropped and its cached token is fetched again. The client adds the token only for the listed origins. A request to another origin is sent without it.
 
 Tokens and secrets print as redacted; `reveal()` gives the value. No call that carries a token follows a redirect.
 

@@ -149,6 +149,23 @@ class ZitadelSessionMiddlewareTest {
         }
 
         @Test
+        void givesNoSessionToAChangingRequestFromAnotherSite() {
+            var request = ZitadelHttpRequest.of("POST", APP + "/orders").withHeader("cookie", cookie())
+                    .withHeader("sec-fetch-site", "cross-site");
+            var opened = auth.middleware().open(request);
+            assertNull(opened.session());
+            assertNull(opened.principal());
+        }
+
+        @Test
+        void givesTheSessionToAChangingRequestFromItsOwnSite() {
+            var request = ZitadelHttpRequest.of("POST", APP + "/orders").withHeader("cookie", cookie())
+                    .withHeader("sec-fetch-site", "same-origin");
+            var opened = auth.middleware().open(request);
+            assertEquals("user-1", opened.session().userId().value());
+        }
+
+        @Test
         void namesNoCallerAfterARefusedRenewalOfAnExpiredToken() {
             issuer.answer("/token", 400, "{\"error\":\"invalid_grant\"}");
             var user = ZitadelFakeUser.session(clock).tokens(new ZitadelTokenSet(

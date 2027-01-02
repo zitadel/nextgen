@@ -187,6 +187,17 @@ class TokenTest {
     }
 
     @Test
+    void dropsTheLeastRecentlyUsedSourceAtTheLimit() {
+        var tokens = auth(false).tokens();
+        var first = tokens.service(List.of(com.zitadel.auth.identifier.ZitadelScope.of("s0")), null, null, null);
+        for (int i = 1; i <= 256; i++) {
+            tokens.service(List.of(com.zitadel.auth.identifier.ZitadelScope.of("s" + i)), null, null, null);
+        }
+        assertNotSame(first, tokens.service(List.of(com.zitadel.auth.identifier.ZitadelScope.of("s0")), null, null,
+                null));
+    }
+
+    @Test
     void asksForTheAudienceOfEachProject() {
         answering(issuer.sign(Map.of("aud", "a", "jti", "1")));
         auth(false).tokens().service(null, null, List.of(ZitadelProjectId.of("287")), null).token();

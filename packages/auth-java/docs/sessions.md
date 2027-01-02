@@ -19,6 +19,6 @@ In the hosted mode, `ZitadelHostedSession` asks ZITADEL who the user is, and `au
 
 ## Renewal
 
-`session.accessToken()` is the token of the user. A token that is due is renewed, once for concurrent requests. A refused renewal ends a stored session, and a cookie session when its token expired. A server outage keeps the session.
+`session.accessToken()` is the token of the user. A token that is due is renewed, once for concurrent requests. A refused renewal ends a stored session, and a cookie session when its token expired. A server outage keeps the session, and the stored record is not written back: the tokens of the store stay as they are until a renewal succeeds.
 
 `auth.tokens().accessTokenFor(session, resource)` gets a token for another API that the login asked for.

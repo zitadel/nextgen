@@ -5,6 +5,7 @@ import com.zitadel.auth.dialect.ZitadelPrincipal;
 import com.zitadel.auth.failure.ZitadelAuthException;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.guard.ZitadelGuardContext;
+import com.zitadel.auth.guard.ZitadelGuards;
 import com.zitadel.auth.guard.ZitadelRefuse;
 import com.zitadel.auth.port.ZitadelHttpRequest;
 import com.zitadel.auth.port.ZitadelHttpResponse;
@@ -59,6 +60,9 @@ public final class ZitadelSessionMiddleware {
         ZitadelGuardContext context = new ZitadelGuardContext();
         boolean hosted = sessions.hosted() != null;
         if (hosted && ownRoute(request.url().getPath())) {
+            return new Opened(null, null, null, context, List.of());
+        }
+        if (ZitadelGuards.crossSite(request, sessions, false) != null) {
             return new Opened(null, null, null, context, List.of());
         }
         ZitadelUserSession session = null;

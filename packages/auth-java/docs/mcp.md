@@ -69,9 +69,9 @@ To require a proof for some entries only, allow bearer tokens and give those ent
 
 A browser request must come from an allowed `Origin`, else it gets 403. The origin of the resource address is always allowed. Set `origins` for web clients on other origins. A default port counts as no port, also in the `Host` header. The endpoint answers the CORS preflight of an allowed origin and adds the CORS headers, so your application adds none.
 
-A call needs a token for each entry that is not public. A caller without a token can read and end a session that was opened without a token, unless `anonymousListing` is `false`. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session without use for 30 minutes no longer counts.
+A call needs a token for each entry that is not public. A caller without a token can read and end a session that was opened without a token, unless `anonymousListing` is `false`. An open `GET` stream of a token ends when that token expires. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session without use for 30 minutes no longer counts.
 
-A server session belongs to the caller who opened it. Anybody else gets 404. A session that was opened without a token goes to the first caller who sends a token, so a client can log in without a new session. Several servers need a shared cache and a shared locker for this.
+A server session belongs to the caller who opened it. The owner is the caller with its client, team, roles and scopes, so a token with other rights gets 404 too. A session id that nobody has opened gets 404; it is never adopted. A session that was opened without a token goes to the first caller who sends a token, so a client can log in without a new session. Several servers need a shared cache and a shared locker for this. An owner keeps at most 100 sessions' rules in the process; at the limit it gives up its own oldest one, so no other owner's rules are dropped while it has some.
 
 ## Try it
 

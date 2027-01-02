@@ -14,6 +14,7 @@ import com.zitadel.auth.internal.Json;
 import com.zitadel.auth.jose.ZitadelClaims;
 import com.zitadel.auth.port.ZitadelServices;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Verifies a token by introspection. */
@@ -57,6 +58,11 @@ public final class ZitadelRemoteVerifier implements ZitadelTokenVerifier {
         }
         if (exp.doubleValue() <= now) {
             throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_EXPIRED);
+        }
+        if (want.tokenType() != null && claims.get("typ") instanceof String typ
+                && !typ.toLowerCase(Locale.ROOT).replaceFirst("^application/", "")
+                        .equals(want.tokenType().toLowerCase(Locale.ROOT).replaceFirst("^application/", ""))) {
+            throw invalid();
         }
         if (!want.issuer().value().equals(claims.get("iss"))) {
             throw invalid();

@@ -24,10 +24,10 @@ import com.zitadel.auth.session.ZitadelUserSession;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /** Service, assertion and resource tokens. */
@@ -41,7 +41,14 @@ public final class ZitadelTokens {
 
     private final Settings parts;
     private final ZitadelTokenRenewer renewer;
-    private final Map<String, ZitadelServiceTokenSource> sources = new ConcurrentHashMap<>();
+    private static final int MAX_SOURCES = 256;
+    private final Map<String, ZitadelServiceTokenSource> sources = Collections.synchronizedMap(
+            new LinkedHashMap<String, ZitadelServiceTokenSource>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, ZitadelServiceTokenSource> eldest) {
+                    return size() > MAX_SOURCES;
+                }
+            });
 
     private final ZitadelRevocations revocations = new ZitadelRevocations();
 

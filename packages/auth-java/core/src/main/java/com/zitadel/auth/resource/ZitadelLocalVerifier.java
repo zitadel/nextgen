@@ -38,6 +38,9 @@ public final class ZitadelLocalVerifier implements ZitadelTokenVerifier {
     }
 
     static void requireAccessToken(String token, String want) {
+        if (token.split("\\.", -1).length != 3) {
+            throw new ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID);
+        }
         ZitadelClaims claims = ZitadelJwt.peek(token);
         Map<String, Object> header;
         try {

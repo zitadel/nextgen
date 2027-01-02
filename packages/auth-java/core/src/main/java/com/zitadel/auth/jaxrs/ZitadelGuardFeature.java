@@ -8,6 +8,7 @@ import jakarta.ws.rs.container.DynamicFeature;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.FeatureContext;
 import java.lang.annotation.Annotation;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,8 +53,33 @@ public class ZitadelGuardFeature implements DynamicFeature {
     }
 
     private static boolean marked(ResourceInfo resource, Class<? extends Annotation> annotation) {
-        return resource.getResourceMethod().isAnnotationPresent(annotation)
-                || resource.getResourceClass().isAnnotationPresent(annotation);
+        return resource.getResourceClass().isAnnotationPresent(annotation)
+                || onMethodOrSupertype(resource.getResourceMethod(), annotation);
+    }
+
+    /** The annotation on the method, or on the same method of an interface or superclass that it implements. */
+    private static boolean onMethodOrSupertype(Method method, Class<? extends Annotation> annotation) {
+        if (method == null) {
+            return false;
+        }
+        if (method.isAnnotationPresent(annotation)) {
+            return true;
+        }
+        Class<?> owner = method.getDeclaringClass();
+        List<Class<?>> supertypes = new ArrayList<>(List.of(owner.getInterfaces()));
+        if (owner.getSuperclass() != null) {
+            supertypes.add(owner.getSuperclass());
+        }
+        for (Class<?> supertype : supertypes) {
+            try {
+                if (onMethodOrSupertype(supertype.getDeclaredMethod(method.getName(), method.getParameterTypes()),
+                        annotation)) {
+                    return true;
+                }
+            } catch (NoSuchMethodException e) {
+            }
+        }
+        return false;
     }
 
     @Override

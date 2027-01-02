@@ -28,6 +28,29 @@ class ZitadelGuardFeatureTest {
         }
     }
 
+    interface Guarded {
+        @GET
+        @Path("closed")
+        @SignedIn
+        String closed();
+    }
+
+    @Path("/inherited")
+    public static class Inherits implements Guarded {
+        @Override
+        public String closed() {
+            return "closed";
+        }
+    }
+
+    @Test
+    void protectsAMethodThatInheritsTheAnnotationFromAnInterface() throws Exception {
+        var feature = new ZitadelGuardFeature().guard(SignedIn.class, new Fixture().auth.guards().reject());
+        try (Server server = new Server(new ResourceConfig(Inherits.class).register(feature))) {
+            assertEquals(401, server.send(server.to("/inherited/closed")).statusCode());
+        }
+    }
+
     @Test
     void protectsOnlyTheAnnotatedMethod() throws Exception {
         var feature = new ZitadelGuardFeature().guard(SignedIn.class, new Fixture().auth.guards().reject());

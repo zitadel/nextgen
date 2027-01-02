@@ -88,6 +88,9 @@ public final class ZitadelSessions {
         if (next.storage.refused) {
             return new ZitadelOpenedSession(next, List.of());
         }
+        if (next != session && next.tokens() == session.tokens()) {
+            return new ZitadelOpenedSession(next, List.of());
+        }
         boolean stale = clock.now().toEpochMilli() - next.lastUsed().toEpochMilli() >= 60_000;
         if (next == session && !stale) {
             return new ZitadelOpenedSession(session, List.of());

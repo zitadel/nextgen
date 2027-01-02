@@ -345,6 +345,14 @@ class GuardsTest {
         }
 
         @Test
+        void doesNotLetLoginReuseAServiceCallerThatAnEarlierGuardFound() {
+            var all = new ZitadelAllGuards(
+                    auth.guards().reject(tokens(ZitadelPrincipalKind.USER, ZitadelPrincipalKind.SERVICE)),
+                    auth.guards().actor(List.of()));
+            assertEquals(401, status(all, bearer(issuer.serviceToken("svc", "app"))));
+        }
+
+        @Test
         void appliesTheCallersOfALaterApiGuardToTheCheckedCaller() {
             var both = auth.guards().reject(tokens(ZitadelPrincipalKind.USER, ZitadelPrincipalKind.SERVICE));
             var later = auth.guards().stepUp(mfa, auth.guards().reject(tokens()));

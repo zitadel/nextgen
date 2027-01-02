@@ -46,6 +46,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -83,6 +87,7 @@ public final class ZitadelMcpEndpoint {
         private boolean returned;
         private volatile boolean ended;
         private Runnable ending;
+        private ScheduledFuture<?> expiry;
 
         private Events(ListFilter filter, ZitadelPrincipal principal, String key) {
             this.filter = filter;
@@ -155,9 +160,19 @@ public final class ZitadelMcpEndpoint {
             }
         }
 
+        /** Ends the stream when its token expires, in {@code millis}; at once if that is not in the future. */
+        synchronized void endAfter(long millis) {
+            expiry = Expiry.TIMER.schedule(this::end, Math.max(0, millis), TimeUnit.MILLISECONDS);
+        }
+
         /** Call it when the stream is closed. */
         @Override
         public void close() {
+            synchronized (this) {
+                if (expiry != null) {
+                    expiry.cancel(false);
+                }
+            }
             if (key != null) {
                 streams.computeIfPresent(key, (k, open) -> {
                     open.remove(this);
@@ -233,6 +248,15 @@ public final class ZitadelMcpEndpoint {
         Options options = new Options();
         options.resourceUrl = resourceUrl;
         return options;
+    }
+
+    /** Runs the ends of the streams whose tokens expire. One daemon thread, started on first use. */
+    private static final class Expiry {
+        static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(task -> {
+            Thread thread = new Thread(task, "zitadel-mcp-expiry");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     /** The rules that a server gave one session, and the owner that the session belongs to. */
@@ -604,6 +628,9 @@ public final class ZitadelMcpEndpoint {
     private Events events(String token, Map<String, String> context, ZitadelPrincipal principal, String session) {
         String key = principal == null && session != null ? sessionKey(session) : null;
         Events events = new Events(filter(token, context, principal), principal, key);
+        if (principal != null && principal.claims().get("exp") instanceof Number exp) {
+            events.endAfter(exp.longValue() * 1000 - auth.services().clock().now().toEpochMilli());
+        }
         if (key != null) {
             streams.compute(key, (k, open) -> {
                 Set<Events> all = open != null ? open : ConcurrentHashMap.newKeySet();
@@ -1226,13 +1253,15 @@ public final class ZitadelMcpEndpoint {
         }
     }
 
-    /** An owner at its limit gives up its own oldest session before any other owner's is dropped. */
+    /**
+     * An owner that is at its limit, or that has sessions while the store is full, gives up its own oldest session.
+     * Another owner's session is dropped only when the owner has none and the store is full.
+     */
     private void forgetSessionRules(String owner) {
         long owned = sessionRules.values().stream().filter(s -> s.owner().equals(owner)).count();
-        if (owned >= MAX_SESSION_RULES) {
+        if (owned >= MAX_SESSION_RULES || owned > 0 && sessionRules.size() >= MAX_SESSION_RULES) {
             removeOldestSessionRules(s -> s.owner().equals(owner));
-        }
-        if (sessionRules.size() >= MAX_SESSION_RULES) {
+        } else if (sessionRules.size() >= MAX_SESSION_RULES) {
             removeOldestSessionRules(s -> true);
         }
     }

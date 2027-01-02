@@ -296,6 +296,41 @@ class VerifierTest {
     }
 
     @Nested
+    class TheExpectedTokenTypeIsChecked {
+        private final ZitadelExpectation typed = new ZitadelExpectation(ZitadelIssuer.of(issuer.issuer()),
+                List.of(ZitadelAudience.of("app")), "at+jwt");
+
+        @Test
+        void refusesAnOpaqueTokenToALocalVerifier() {
+            var error = assertThrows(ZitadelAuthException.class,
+                    () -> ZitadelLocalVerifier.requireAccessToken("opaque", "at+jwt"));
+            assertEquals(ZitadelErrorCode.TOKEN_INVALID, error.code());
+        }
+
+        @Test
+        void refusesAnIntrospectedTypeThatIsNotTheExpectedOne() {
+            introspects(Map.of("typ", "JWT"));
+            var verifier = new ZitadelRemoteVerifier(auth.tokenClient());
+            var error = assertThrows(ZitadelAuthException.class, () -> verifier.verify(opaque, typed));
+            assertEquals(ZitadelErrorCode.TOKEN_INVALID, error.code());
+        }
+
+        @Test
+        void acceptsAnIntrospectedTypeThatIsTheExpectedOne() {
+            introspects(Map.of("typ", "application/AT+jwt"));
+            var verifier = new ZitadelRemoteVerifier(auth.tokenClient());
+            assertEquals("u", verifier.verify(opaque, typed).id().value());
+        }
+
+        @Test
+        void acceptsAnIntrospectionThatNamesNoType() {
+            introspects(Map.of("amr", List.of("pwd")));
+            var verifier = new ZitadelRemoteVerifier(auth.tokenClient());
+            assertEquals("u", verifier.verify(opaque, typed).id().value());
+        }
+    }
+
+    @Nested
     class JWTCases {
         @Test
         void answersEveryCaseOfTheSharedSet() {

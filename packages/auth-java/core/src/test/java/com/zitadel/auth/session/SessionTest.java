@@ -160,6 +160,19 @@ class SessionTest {
     }
 
     @Test
+    void doesNotWriteTheOldTokensBackWhenTheServerIsDown() {
+        var store = new ZitadelMemoryStore();
+        var source = new ZitadelStoredSession(store, sealer(), LIFETIME, clock, true);
+        var held = source.save(login(clock, "refresh-old"));
+        clock.advance(Duration.ofSeconds(601));
+        var id = com.zitadel.auth.identifier.ZitadelSessionId.of("s1");
+        String stored = store.read(id).data();
+        var opened = sessions(source, renewer(503, "{\"error\":\"unavailable\"}")).open(request(held));
+        assertNotNull(opened.session());
+        assertEquals(stored, store.read(id).data(), "the record of the store is not written");
+    }
+
+    @Test
     void doesNotRenewOnLoadSoThatNoCookieIsLost() {
         var source = cookies();
         var held = source.save(login(clock, "refresh-old"));

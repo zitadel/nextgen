@@ -1,6 +1,7 @@
 package com.zitadel.auth.guard;
 
 import com.zitadel.auth.dialect.ZitadelPrincipal;
+import com.zitadel.auth.dialect.ZitadelPrincipalKind;
 import com.zitadel.auth.failure.ZitadelErrorCode;
 import com.zitadel.auth.internal.ZitadelOwned;
 import com.zitadel.auth.port.ZitadelHttpRequest;
@@ -77,7 +78,8 @@ abstract class ZitadelChained implements ZitadelGuard {
             return passed;
         }
         if (context.checked && context.owner != null && context.owner == ownerOf(first)) {
-            if (first instanceof ZitadelLoginGuard) {
+            if (first instanceof ZitadelLoginGuard && (context.principal == null
+                    || context.principal.kind() == ZitadelPrincipalKind.USER)) {
                 return new ZitadelProceed(context.principal, context.session);
             }
             if (first instanceof ZitadelRejectGuard reject && reject.repeats(context.session)) {

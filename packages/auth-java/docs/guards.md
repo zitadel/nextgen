@@ -22,11 +22,11 @@ Filter admin = new ZitadelGuardFilter(auth.guards().role(ZitadelRole.of("admin")
 
 A service token passes a guard only with `ZitadelRejectOptions.of(expectation, ZitadelPrincipalKind.SERVICE)`.
 
-A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin, also for another subdomain of your site. It answers 403. A request with a token is not affected.
+A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin, also for another subdomain of your site. It answers 403, and the session filter gives that request no session or user either. A request with a token is not affected.
 
 A guard always runs the guards inside it, also after the session filter. Only `ZitadelAllGuards` hands the caller of one guard to the next, so that a proof is checked once.
 
-Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. Two guards that find different callers refuse the request, inside `ZitadelAllGuards` and across stacked guards and filters. The session filter refuses a session of another caller than an earlier step approved; a request with a token does not read its session at all. Code that calls `ZitadelSessionMiddleware.open` itself passes the context of the request as the second argument, `open(request, earlier)`, so that another caller is refused.
+`login()` reuses the caller of an earlier guard only when that caller is a user, so a service token that an earlier guard accepted is refused at the login. Guards that run after each other approve one caller. Every role, step-up and actor check runs on the caller that the chain returns. Two guards that find different callers refuse the request, inside `ZitadelAllGuards` and across stacked guards and filters. The session filter refuses a session of another caller than an earlier step approved; a request with a token does not read its session at all. Code that calls `ZitadelSessionMiddleware.open` itself passes the context of the request as the second argument, `open(request, earlier)`, so that another caller is refused.
 
 ## Ask for a stronger login
 

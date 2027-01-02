@@ -5,6 +5,7 @@ import com.zitadel.auth.guard.ZitadelGuardContext;
 import com.zitadel.auth.middleware.ZitadelRouteHandler;
 import com.zitadel.auth.middleware.ZitadelSessionMiddleware;
 import com.zitadel.auth.port.ZitadelHttpRequest;
+import com.zitadel.auth.port.ZitadelHttpResponse;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ContainerResponseContext;
@@ -40,6 +41,10 @@ public class ZitadelJaxRsFilter implements ContainerRequestFilter, ContainerResp
         // Only an own route reads the body, so that the application can still read it.
         ZitadelHttpRequest found = ZitadelJaxRs.request(context, route ? ROUTE_BODY : -1);
         if (route) {
+            if (found.body().length > ROUTE_BODY) {
+                context.abortWith(ZitadelJaxRs.response(ZitadelHttpResponse.of(413)));
+                return;
+            }
             context.abortWith(ZitadelJaxRs.response(routes.handle(found)));
             return;
         }

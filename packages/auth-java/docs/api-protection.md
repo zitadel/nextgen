@@ -9,7 +9,7 @@ Filter guard = new ZitadelGuardFilter(orders.guard());
 
 The options are audiences, token type, scopes, roles (all of them, in the active team), callers, verifier, proof checkers and problem details (RFC 9457). Only users are callers unless you name `SERVICE`. ZITADEL v4 (with `ZitadelV4Dialect`) puts the project ID into `aud`, so add it as an audience.
 
-A JWT token is checked with the keys of the issuer. An opaque token is checked at the server (introspection).
+A JWT token is checked with the keys of the issuer. An opaque token is checked at the server (introspection), and a resource with a token type refuses an opaque token unless introspection names the same type. A local verifier never accepts an opaque token.
 
 `orders.document().toResponse()` serves the protected resource metadata (RFC 9728).
 

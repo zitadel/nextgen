@@ -66,15 +66,7 @@ class ZitadelMcpServletTest {
         ZitadelAuth auth = new ZitadelAuth(
                 ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app").build(),
                 ZitadelAuthOptions.builder().http(issuer).build());
-        Tomcat tomcat = new Tomcat();
-        tomcat.setPort(port);
-        tomcat.setBaseDir(Files.createTempDirectory("stream").toString());
-        tomcat.getConnector();
-        var context = tomcat.addContext("", null);
-        Tomcat.addServlet(context, "mcp", new ZitadelMcpServlet(auth, new Transport(),
-                ZitadelMcpEndpoint.options(ZitadelResourceUrl.of(url)))).setAsyncSupported(true);
-        context.addServletMappingDecoded("/mcp", "mcp");
-        tomcat.start();
+        Tomcat tomcat = start(port, auth, url);
         try (var http = HttpClient.newHttpClient()) {
             var post = HttpRequest.newBuilder(URI.create(url)).header("content-type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(Json.write(Map.of("jsonrpc", "2.0", "id", 1, "method",
@@ -95,5 +87,40 @@ class ZitadelMcpServletTest {
             tomcat.stop();
             tomcat.destroy();
         }
+    }
+
+    @Test
+    void refusesABodyOverTheLimitBeforeItIsRead() throws Exception {
+        int port;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        String url = "http://localhost:" + port + "/mcp";
+        ZitadelFakeIssuer issuer = new ZitadelFakeIssuer("https://zitadel.example.com", ZitadelClock.SYSTEM);
+        ZitadelAuth auth = new ZitadelAuth(
+                ZitadelAuthConfig.builder().issuer(issuer.issuer()).clientId("app").build(),
+                ZitadelAuthOptions.builder().http(issuer).build());
+        Tomcat tomcat = start(port, auth, url);
+        try (var http = HttpClient.newHttpClient()) {
+            var post = HttpRequest.newBuilder(URI.create(url)).header("content-type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(new byte[(1 << 20) + 1]));
+            assertEquals(413, http.send(post.build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+        } finally {
+            tomcat.stop();
+            tomcat.destroy();
+        }
+    }
+
+    private static Tomcat start(int port, ZitadelAuth auth, String url) throws Exception {
+        Tomcat tomcat = new Tomcat();
+        tomcat.setPort(port);
+        tomcat.setBaseDir(Files.createTempDirectory("stream").toString());
+        tomcat.getConnector();
+        var context = tomcat.addContext("", null);
+        Tomcat.addServlet(context, "mcp", new ZitadelMcpServlet(auth, new Transport(),
+                ZitadelMcpEndpoint.options(ZitadelResourceUrl.of(url)))).setAsyncSupported(true);
+        context.addServletMappingDecoded("/mcp", "mcp");
+        tomcat.start();
+        return tomcat;
     }
 }

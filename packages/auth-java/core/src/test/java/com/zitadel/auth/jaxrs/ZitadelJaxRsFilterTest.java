@@ -66,6 +66,14 @@ class ZitadelJaxRsFilterTest {
     }
 
     @Test
+    void refusesAnOwnRouteBodyOverTheLimit() throws Exception {
+        try (Server server = server()) {
+            var post = server.to("/auth/logout").POST(HttpRequest.BodyPublishers.ofByteArray(new byte[(1 << 20) + 1]));
+            assertEquals(413, server.send(post).statusCode());
+        }
+    }
+
+    @Test
     void givesALogoutReceiverItsBody() throws Exception {
         ZitadelAuth auth = new Fixture(options -> options.logoutReceivers(Map.of("backchannel-logout",
                 request -> ZitadelHttpResponse.of(200, request.text())))).auth;

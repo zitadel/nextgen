@@ -16,6 +16,8 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -61,7 +63,10 @@ public final class ZitadelServletFilter implements Filter {
             chain.doFilter(servletRequest, servletResponse);
             return;
         }
-        String path = request.getRequestURI();
+        boolean hosted = routes.hosted();
+        String uri = request.getRequestURI();
+        String context = request.getContextPath();
+        String path = hosted && uri.startsWith(context) ? uri.substring(context.length()) : uri;
         boolean route = routes.handles(path);
         ZitadelHttpRequest found;
         try {
@@ -72,7 +77,12 @@ public final class ZitadelServletFilter implements Filter {
             return;
         }
         if (route) {
-            ZitadelServlets.write(routes.handle(found), response);
+            if (found.body().length > ROUTE_BODY) {
+                response.setStatus(413);
+                return;
+            }
+            ZitadelHttpRequest forRoute = hosted && !path.equals(uri) ? found.withUrl(withPath(found, path)) : found;
+            ZitadelServlets.write(routes.handle(forRoute), response);
             return;
         }
         // The guard filters behind this one take the context, so that the session is opened once.
@@ -90,10 +100,28 @@ public final class ZitadelServletFilter implements Filter {
             request.setAttribute(SESSION, opened.session());
             request.setAttribute(PRINCIPAL, opened.principal());
         }
-        if (!opened.cookies().isEmpty()) {
-            opened.cookies().forEach(cookie -> response.addHeader("set-cookie", cookie));
-            response.setHeader("cache-control", "private, no-store");
+        keep(response, opened.cookies());
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            keep(response, opened.cookies());
         }
-        chain.doFilter(request, response);
+    }
+
+    private static void keep(HttpServletResponse response, List<String> cookies) {
+        if (cookies.isEmpty() || response.isCommitted()) {
+            return;
+        }
+        List<String> present = response.getHeaders("set-cookie").stream().toList();
+        cookies.stream().filter(cookie -> !present.contains(cookie))
+                .forEach(cookie -> response.addHeader("set-cookie", cookie));
+        response.setHeader("cache-control", "private, no-store");
+    }
+
+    private static URI withPath(ZitadelHttpRequest found, String path) {
+        URI url = found.url();
+        String query = url.getRawQuery();
+        String rest = query == null ? "" : "?" + query;
+        return URI.create(url.getScheme() + "://" + url.getRawAuthority() + path + rest);
     }
 }
