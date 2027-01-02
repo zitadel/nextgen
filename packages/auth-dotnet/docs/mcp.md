@@ -47,7 +47,7 @@ Give the endpoint `Proofs = [new ZitadelDPoPChecker(new ZitadelReplayGuard(auth.
 
 ## Sessions, origins and browser clients
 
-A browser request must come from an allowed `Origin`, else it gets 403. The origin of `ResourceUrl` is always allowed. Set `Origins` for web clients on other origins. A caller without a token can read and end a session that was opened without a token, unless `AnonymousListing` is false. At most 1,000 such sessions are open at a time, and one more closes the least recently used one. A server session belongs to the caller who opened it: anybody else gets 404. A session without a token goes to the first caller who sends one. Several servers need a shared cache and a shared locker.
+A browser request must come from an allowed `Origin`, else it gets 403. The origin of `ResourceUrl` is always allowed. Set `Origins` for web clients on other origins. A caller without a token can read and end a session that was opened without a token, unless `AnonymousListing` is false. At most 1,000 such sessions are open at a time, and one more closes the least recently used one. A server session belongs to the caller who opened it: anybody else gets 404. The owner is the caller with its client, scopes, roles and team, so the same user with other rights gets 404 too. A caller keeps at most 100 sessions; one more drops that caller's oldest session and no other caller's. A session without a token goes to the first caller who sends one. Several servers need a shared cache and a shared locker.
 
 One `subscriptions/listen` call can name 19 resources at most.
 

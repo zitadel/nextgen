@@ -108,6 +108,17 @@ public class MiddlewareTest
     }
 
     [Fact]
+    public async Task SetsNoCallerForAWriteThatAnotherSiteSent()
+    {
+        var world = await World.StartAsync();
+        var (refused, context) = await world.Auth.Middleware().OpenAsync(
+            Request($"{Base}/orders", HttpMethod.Post, ("cookie", world.Cookie), ("sec-fetch-site", "cross-site")), default);
+        Assert.Null(refused);
+        Assert.Null(context!.Session);
+        Assert.Null(context.Principal);
+    }
+
+    [Fact]
     public async Task StartsALoginForTheNamedTeam()
     {
         var world = await World.StartAsync();

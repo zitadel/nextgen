@@ -127,6 +127,16 @@ public class GuardsTest
         }
 
         [Fact]
+        public async Task ALoginAfterARejectDoesNotPassAServiceCaller()
+        {
+            var world = await World.StartAsync();
+            var service = await world.ServiceAsync();
+            var open = world.Guards.Reject(new() { Callers = [ZitadelPrincipalKind.User, ZitadelPrincipalKind.Service], Expectation = world.Expectation });
+            Assert.Equal(200, (await world.CallAsync(open, null, service)).Status);
+            Assert.Equal(401, (await world.CallAsync(new ZitadelAllGuards(open, world.Guards.Login()), null, service)).Status);
+        }
+
+        [Fact]
         public async Task TwoInstancesThatFindDifferentCallersRefuseTheToken()
         {
             var (world, _) = await StartAsync();

@@ -242,7 +242,7 @@ public sealed class ZitadelSessions
         }
         catch (ZitadelAuthException error) when (error.Code == ZitadelErrorCode.ServerUnavailable)
         {
-            return (session with { Unavailable = error }, false);
+            return (session with { Unavailable = error }, true);
         }
         catch (ZitadelAuthException error) when (error.Code == ZitadelErrorCode.RenewalRefused)
         {

@@ -25,7 +25,7 @@ app.MapGet("/", (HttpContext context) => context.GetZitadelSession()?.UserId.Val
 app.Run();
 ```
 
-For `[Authorize]`, add the scheme with `builder.Services.AddAuthentication().AddZitadel(api)`.
+For `[Authorize]`, add the scheme with `builder.Services.AddAuthentication().AddZitadel(api)`. The scheme reads the bearer token only, never the session cookie, so it is for API endpoints. Name it on each endpoint with `[Authorize(AuthenticationSchemes = "Zitadel")]` when the app has other schemes. Pages that read the session use `RequireZitadel`.
 
 ## Other hosts
 

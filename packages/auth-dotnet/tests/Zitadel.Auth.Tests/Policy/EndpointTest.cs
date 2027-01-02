@@ -1692,6 +1692,38 @@ public class EndpointTest
         }
 
         [Fact]
+        public async Task RefusesTheSameClientWithOtherScopes()
+        {
+            static JsonObject With(string scope) => new() { ["sub"] = "alice", ["client_id"] = "first", ["scope"] = scope };
+            var gate = await Opened(With("todos:read"));
+            Assert.Equal(200, await Ping(gate, With("todos:read")));
+            Assert.Equal(404, await Ping(gate, With("todos:read todos:delete")));
+        }
+
+        [Fact]
+        public async Task DropsTheOldestSessionOfAnOwnerPastItsLimitOnly()
+        {
+            var made = 0;
+            var closed = new List<string>();
+            var gate = new McpGate((request, _) =>
+            {
+                var id = request.Headers.TryGetValues("mcp-session-id", out var found) ? found.First() : null;
+                if (request.Method == HttpMethod.Delete)
+                {
+                    closed.Add(id!);
+                    return Empty();
+                }
+                return Empty(id ?? $"s{++made}");
+            });
+            static JsonObject As(string user) => new() { ["sub"] = user };
+            for (var index = 0; index < 100; index++) Assert.Equal(200, (await gate.RequestAsync("initialize", claims: As("alice"))).Status);
+            Assert.Equal(200, (await gate.RequestAsync("initialize", claims: As("bob"))).Status);
+            Assert.Empty(closed);
+            Assert.Equal(200, (await gate.RequestAsync("initialize", claims: As("alice"))).Status);
+            Assert.Equal(["s1"], closed);
+        }
+
+        [Fact]
         public async Task GivesASessionWithoutATokenToOneClientOfTheUserOnly()
         {
             static JsonObject As(string client) => new() { ["sub"] = "alice", ["client_id"] = client };

@@ -356,6 +356,17 @@ public class TokenTest
         }
 
         [Fact]
+        public void KeepsAtMostOneHundredSourcesAndDropsTheOldest()
+        {
+            var (_, auth) = Setup();
+            var first = auth.Tokens.Service([ZitadelScope.From("s0")]);
+            for (var index = 1; index < 100; index++) auth.Tokens.Service([ZitadelScope.From($"s{index}")]);
+            Assert.Same(first, auth.Tokens.Service([ZitadelScope.From("s0")]));
+            auth.Tokens.Service([ZitadelScope.From("s100")]);
+            Assert.NotSame(first, auth.Tokens.Service([ZitadelScope.From("s0")]));
+        }
+
+        [Fact]
         public async Task HasTheFormAndTheKeyThatAllLibrariesShare()
         {
             var issuer = new ZitadelFakeIssuer();

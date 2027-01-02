@@ -46,6 +46,9 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     private const int MaxAnonymous = 1000;
     private const int IdleSeconds = 30 * 60;
     private const int MaxSessionRules = 100;
+    private const int MaxOwnedSessions = 100;
+    private const int OwnedLockSeconds = 10;
+    private const int OwnedWaitSeconds = 5;
     private const string ModernProtocol = "2026-07-28";
 
     private sealed class Seen(string session, DateTimeOffset at, long order)
@@ -360,6 +363,12 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
         if (made is not null && made != session)
         {
             var refused = await BindSessionAsync(made, principal, cancellationToken).ConfigureAwait(false);
+            if (refused is null && principal is not null)
+            {
+                var dropped = await AddOwnedAsync(OwnerOf(principal), made, cancellationToken).ConfigureAwait(false);
+                if (dropped is null) refused = Unavailable(ZitadelErrorCode.ServerUnavailable);
+                else foreach (var one in dropped) await EndOwnedAsync(one, principal, token!, cancellationToken).ConfigureAwait(false);
+            }
             if (refused is not null)
             {
                 answer.Dispose();
@@ -373,9 +382,66 @@ public sealed partial class ZitadelMcpEndpoint : IListSource
     private static string SessionKey(string session) =>
         $"zitadel:mcp:session:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(session)))}";
 
-    private static string OwnerOf(ZitadelPrincipal? principal) =>
-        principal is null ? "anonymous" : new JsonArray(principal.Kind.ToString().ToLowerInvariant(), principal.Claims.String("iss"),
-            principal.Claims.String("client_id") ?? principal.Claims.String("azp"), principal.Id.Value).ToJsonString();
+    private static string OwnerOf(ZitadelPrincipal? principal)
+    {
+        if (principal is null) return "anonymous";
+        var scopes = string.Join(' ', principal.Scopes.Select(scope => scope.Value).Order(StringComparer.Ordinal));
+        var held = principal.Team is { } team ? principal.Roles(team).Select(role => role.Value) : Enumerable.Empty<string>();
+        var roles = string.Join(' ', held.Order(StringComparer.Ordinal));
+        return new JsonArray(principal.Kind.ToString().ToLowerInvariant(), principal.Claims.String("iss"),
+            principal.Claims.String("client_id") ?? principal.Claims.String("azp"), principal.Id.Value, scopes, roles, principal.Team?.Value)
+            .ToJsonString();
+    }
+
+    /// <summary>
+    /// Records a session that a signed in caller opened, and returns the sessions of the same owner that are past the limit,
+    /// oldest first. Null when the record cannot be written.
+    /// </summary>
+    private async Task<List<string>?> AddOwnedAsync(string owner, string session, CancellationToken cancellationToken)
+    {
+        var (cache, locker) = (_auth.Services.Cache, _auth.Services.Locker);
+        var name = $"zitadel:mcp:owned:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(owner)))}";
+        try
+        {
+            return await locker.WithLockAsync<List<string>>(name, async lease =>
+            {
+                var sessions = new List<KeyValuePair<string, string>>();
+                if (await cache.GetAsync(name, lease).ConfigureAwait(false) is { } stored && JsonNode.Parse(stored) is JsonObject found)
+                    foreach (var (key, raw) in found)
+                        if (raw is JsonValue value && value.TryGetValue<string>(out var text)) sessions.Add(new(key, text));
+                var added = SessionKey(session);
+                sessions.RemoveAll(one => one.Key == added);
+                sessions.Add(new(added, session));
+                var excess = Math.Max(0, sessions.Count - MaxOwnedSessions);
+                var kept = new JsonObject();
+                foreach (var one in sessions.Skip(excess)) kept[one.Key] = JsonValue.Create(one.Value);
+                await cache.PutAsync(name, kept.ToJsonString(), TimeSpan.FromSeconds(SessionSeconds), lease).ConfigureAwait(false);
+                return sessions.Take(excess).Select(one => one.Value).ToList();
+            }, TimeSpan.FromSeconds(OwnedLockSeconds), TimeSpan.FromSeconds(OwnedWaitSeconds), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            Warn(error);
+            return null;
+        }
+    }
+
+    /// <summary>Ends a session of an owner that the limit dropped, in the server too, and stops its streams.</summary>
+    private async Task EndOwnedAsync(string session, ZitadelPrincipal principal, string token, CancellationToken cancellationToken)
+    {
+        EndStreams(SessionKey(session));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, _options.ResourceUrl.Value);
+            request.Headers.TryAddWithoutValidation("mcp-session-id", session);
+            request.Options.Set(ZitadelMcpAuthInfo.Key, new(principal, ZitadelAccessToken.From(token), new Dictionary<string, JsonObject>(StringComparer.Ordinal)));
+            using var answer = await _handler(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            Warn(error);
+        }
+    }
 
     private async Task<HttpResponseMessage?> CheckSessionAsync(string session, ZitadelPrincipal? principal, CancellationToken cancellationToken)
     {

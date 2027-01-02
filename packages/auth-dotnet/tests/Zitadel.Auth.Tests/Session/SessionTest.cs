@@ -69,6 +69,17 @@ public class SessionTest
         Support.Code("server_unavailable", () => later.Session!.AccessToken());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WritesNothingWhenTheServerIsDownForARenewal(bool stored)
+    {
+        var world = await World.StartAsync(stored);
+        world.Issuer.Answers["/token"] = () => new(System.Net.HttpStatusCode.ServiceUnavailable);
+        var opened = await world.OpenAsync();
+        Assert.Empty(opened.Cookies);
+    }
+
     [Fact]
     public async Task RenewsAStoredSessionOnceForParallelRequestsAndSavesIt()
     {

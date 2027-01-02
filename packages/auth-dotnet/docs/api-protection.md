@@ -11,7 +11,7 @@ app.MapGet(new Uri(api.Document.Url).AbsolutePath, () => Results.Content(api.Doc
 
 The same resource is an authentication scheme for `[Authorize]`: `builder.Services.AddAuthentication().AddZitadel(api)`.
 
-JWTs are verified locally and opaque tokens by introspection. `audiences` replaces the resource address as the accepted audience. ZITADEL v4 puts the project ID into `aud`, so set it to that.
+JWTs are verified locally and opaque tokens by introspection. `audiences` replaces the resource address as the accepted audience. ZITADEL v4 puts the project ID into `aud`, so set it to that. A resource that sets a token type refuses opaque tokens, because introspection does not name the type of a token.
 
 On ZITADEL v4, give the API a client secret for introspection.
 

@@ -58,6 +58,7 @@ public sealed class ZitadelRemoteVerifier(ZitadelTokenClient client, IZitadelDia
     public async Task<ZitadelPrincipal> VerifyAsync(ZitadelAccessToken token, ZitadelExpectation want, CancellationToken cancellationToken = default)
     {
         want.Check();
+        if (want.TokenType is not null) throw new ZitadelAuthException(ZitadelErrorCode.TokenInvalid);
         var services = client.Services;
         var key = $"zitadel:introspection:{Crypto.Sha256(token.Reveal())}";
         ZitadelClaims? claims = null;

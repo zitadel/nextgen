@@ -107,6 +107,40 @@ public class AspNetCoreTest
     });
 
     [Fact]
+    public async Task LetsASignedOutVisitorThroughToTheHandler()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(auth), a =>
+        {
+            a.UseZitadel();
+            a.MapGet("/", () => "open").RequireZitadel(auth.Guards.SignedOut());
+        });
+        await using var _ = app;
+        using var response = await client.GetAsync("/", TestContext.Current.CancellationToken);
+        Assert.Equal("open", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task GivesNoCallerToAWriteThatAnotherSiteSent()
+    {
+        var issuer = new ZitadelFakeIssuer();
+        var auth = new ZitadelAuth(issuer.Config(), issuer.Options());
+        var saved = await auth.Sessions.SaveAsync(ZitadelFakes.User(issuer.Clock), TestContext.Current.CancellationToken);
+        var (app, client) = await StartAsync(b => b.Services.AddZitadelAuth(auth), a =>
+        {
+            a.UseZitadel();
+            a.MapPost("/orders", (HttpContext c) => c.GetZitadelPrincipal()?.Id.Value ?? "none");
+        });
+        await using var _ = app;
+        var request = new HttpRequestMessage(HttpMethod.Post, "/orders");
+        request.Headers.TryAddWithoutValidation("cookie", Support.CookieHeader(saved));
+        request.Headers.TryAddWithoutValidation("sec-fetch-site", "cross-site");
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal("none", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task ABadTokenIsRefusedNextToAGoodCookieAndTheHandlerDoesNotRun()
     {
         var issuer = new ZitadelFakeIssuer();

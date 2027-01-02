@@ -318,6 +318,15 @@ public class VerifierTest
             issuer.Answers["/introspect"] = () => Stub.Json("""{"active":false}""");
             await CodeAsync("token_invalid", () => auth.TokenVerifier.VerifyAsync(ZitadelAccessToken.From("o"), want));
         }
+
+        [Fact]
+        public async Task RefusesAnOpaqueTokenForAResourceThatExpectsAType()
+        {
+            var (issuer, auth, _) = Setup();
+            issuer.Answers["/introspect"] = () => Stub.Json(Active(issuer).ToJsonString());
+            var typed = new ZitadelExpectation(ZitadelIssuer.From(issuer.Issuer), [ZitadelAudience.From(issuer.ClientId)], "at+jwt");
+            await CodeAsync("token_invalid", () => new ZitadelRemoteVerifier(auth.TokenClient).VerifyAsync(ZitadelAccessToken.From("opaque"), typed));
+        }
     }
 
     public class JWTVectors

@@ -126,7 +126,11 @@ public static class ZitadelApplicationExtensions
                 context.Items[ContextKey] = new ZitadelGuardContext(proceed.Principal, proceed.Session);
             if (proceed.Principal is { } principal) context.User = principal.ToClaimsPrincipal();
             foreach (var (name, value) in proceed.Headers ?? new Dictionary<string, string>()) context.Response.Headers.Append(name, value);
-            context.Response.AppendZitadelCookies(Guarding.SessionCookies(message));
+            context.Response.OnStarting(() =>
+            {
+                context.Response.AppendZitadelCookies(Guarding.SessionCookies(message));
+                return Task.CompletedTask;
+            });
             return await next(invocation);
         });
 }

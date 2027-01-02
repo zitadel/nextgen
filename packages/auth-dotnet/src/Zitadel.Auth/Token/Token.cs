@@ -161,7 +161,10 @@ public sealed class ZitadelTokens
     private readonly bool _replacesAccessToken;
     private readonly Func<ZitadelResourceUrl, Uri?>? _loginUrl;
     private readonly Func<IReadOnlyList<ZitadelProjectId>, IReadOnlyList<ZitadelScope>>? _projectScopes;
-    private readonly ConcurrentDictionary<string, ZitadelServiceTokenSource> _sources = new(StringComparer.Ordinal);
+    private const int MaxSources = 100;
+    private readonly Dictionary<string, ZitadelServiceTokenSource> _sources = new(StringComparer.Ordinal);
+    private readonly Queue<string> _sourceOrder = new();
+    private readonly object _sourcesGate = new();
     private readonly ZitadelRevocations _revocations = new();
 
     public ZitadelTokens(ZitadelTokenClient client, ZitadelServices services, string clientId, ZitadelSealer? sealer = null,
@@ -198,7 +201,19 @@ public sealed class ZitadelTokens
         if (credential is not null)
             return new ZitadelServiceTokenSource(_client.WithCredential(credential), _services, scopes: wanted.Scopes, resources: wanted.Resources, proof: _proof) { Revocations = _revocations };
         var id = string.Join('\n', _issuer ?? "", _clientId);
-        return _sources.GetOrAdd(Key(wanted), _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, id: id, proof: _proof) { Revocations = _revocations });
+        return SourceFor(Key(wanted), () => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, id: id, proof: _proof) { Revocations = _revocations });
+    }
+
+    /// <summary>The source of a key. The cache holds at most <see cref="MaxSources"/> sources, and the oldest one makes room for a new one.</summary>
+    private ZitadelServiceTokenSource SourceFor(string key, Func<ZitadelServiceTokenSource> create)
+    {
+        lock (_sourcesGate)
+        {
+            if (_sources.TryGetValue(key, out var found)) return found;
+            if (_sources.Count >= MaxSources) _sources.Remove(_sourceOrder.Dequeue());
+            _sourceOrder.Enqueue(key);
+            return _sources[key] = create();
+        }
     }
 
     /// <summary>A token of a service user that signs its own assertion (RFC 7523).</summary>
@@ -210,7 +225,7 @@ public sealed class ZitadelTokens
         var grant = new ZitadelAssertionGrant(signer, subject, _issuer, wanted.Scopes, _services.Clock);
         var key = signer.PublicKey();
         var id = string.Join('\n', $"assertion:{subject}", key.KeyId?.Value, ZitadelThumbprint.Of(key), _issuer, _clientId);
-        return _sources.GetOrAdd($"{id}|{Key(wanted)}", _ => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, grant, id, _proof) { Revocations = _revocations });
+        return SourceFor($"{id}|{Key(wanted)}", () => new(_client, _services, _sealer, wanted.Scopes, wanted.Resources, grant, id, _proof) { Revocations = _revocations });
     }
 
     /// <summary>Returns the session with a usable token for the resource. Save it when it changed.</summary>

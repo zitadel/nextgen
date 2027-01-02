@@ -55,7 +55,7 @@ internal static class GuardChain
             return Task.FromResult<ZitadelGuardResult>(passed);
         if (context?.Checked is { Owner: not null } done && done.Owner == OwnerOf(first))
         {
-            if (first is ZitadelLoginGuard) return Task.FromResult<ZitadelGuardResult>(new ZitadelProceed(done.Principal, done.Session));
+            if (first is ZitadelLoginGuard && done.Principal is { Kind: ZitadelPrincipalKind.User }) return Task.FromResult<ZitadelGuardResult>(new ZitadelProceed(done.Principal, done.Session));
             if (first is ZitadelRejectGuard reject && reject.Repeats(done.Session)) return reject.AgainAsync(request, done.Principal, done.Session, cancellationToken);
         }
         return first.DecideAsync(request, context, cancellationToken);
