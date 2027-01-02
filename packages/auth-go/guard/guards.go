@@ -677,14 +677,17 @@ func (g *ZitadelPermissionGuard) Decide(r *http.Request) ZitadelGuardResult {
 	return observed(g.observer, "role", r, g.decide)
 }
 
-// browserPage reports whether the request is a page load of a browser: it has no
-// Authorization header and accepts text/html.
+// browserPage reports whether the request is a page load of a browser: a GET or
+// HEAD that has no Authorization header and accepts text/html.
 func browserPage(r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
 	if len(r.Header.Values("Authorization")) > 0 {
 		return false
 	}
 	for _, accept := range r.Header.Values("Accept") {
-		for _, part := range strings.Split(accept, ",") {
+		for part := range strings.SplitSeq(accept, ",") {
 			if media, _, _ := mime.ParseMediaType(part); media == "text/html" {
 				return true
 			}
@@ -693,16 +696,24 @@ func browserPage(r *http.Request) bool {
 	return false
 }
 
-func (g *ZitadelPermissionGuard) decide(r *http.Request) ZitadelGuardResult {
-	result := current(g.inner, r)
-	if result.outcome == redirect && !browserPage(r) {
-		challenges := binding.Challenges(failure.ZitadelChallenge{}, "", nil)
-		opts := make([]ZitadelRefuseOption, 0, len(challenges))
-		for _, c := range challenges {
-			opts = append(opts, WithChallenge(c))
-		}
-		return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired, opts...).WithCookies(result.cookies...)
+// browserRedirect keeps the redirect to the login page of a browser page load.
+// Any other request without a session is refused with 401 and a WWW-Authenticate
+// challenge, whether the login guard would have redirected it or refused it.
+func browserRedirect(r *http.Request, result ZitadelGuardResult) ZitadelGuardResult {
+	missing := result.outcome == refuse && result.status == http.StatusUnauthorized && result.code == failure.CodeLoginRequired
+	if browserPage(r) || (result.outcome != redirect && !missing) {
+		return result
 	}
+	challenges := binding.Challenges(failure.ZitadelChallenge{}, "", nil)
+	opts := make([]ZitadelRefuseOption, 0, len(challenges))
+	for _, c := range challenges {
+		opts = append(opts, WithChallenge(c))
+	}
+	return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired, opts...).WithCookies(result.cookies...)
+}
+
+func (g *ZitadelPermissionGuard) decide(r *http.Request) ZitadelGuardResult {
+	result := browserRedirect(r, current(g.inner, r))
 	p, ok := result.Principal()
 	if !result.Allowed() {
 		return result
@@ -765,14 +776,13 @@ func (g *ZitadelAssuranceGuard) Decide(r *http.Request) ZitadelGuardResult {
 func (g *ZitadelAssuranceGuard) decide(r *http.Request) ZitadelGuardResult {
 	result := current(g.inner, r)
 	if !result.Allowed() {
-		return result
+		return browserRedirect(r, result)
 	}
 	p, _ := result.Principal()
 	if g.assurance.Met(p.ACR(), p.AMR(), p.AuthTime(), g.parts.MFAValues, g.parts.Clock(), g.parts.Leeway) {
 		return result
 	}
-	if _, isSession := result.Session(); isSession && g.parts.Login != nil &&
-		(r.Method == http.MethodGet || r.Method == http.MethodHead) {
+	if _, isSession := result.Session(); isSession && g.parts.Login != nil && browserPage(r) {
 		return startLogin(g.parts, r, g.assurance).WithCookies(result.cookies...)
 	}
 	challenge := failure.ZitadelChallenge{Error: "insufficient_user_authentication", ACRValues: g.assurance.ACRValues}
@@ -953,7 +963,7 @@ func (g *ZitadelActorGuard) Decide(r *http.Request) ZitadelGuardResult {
 func (g *ZitadelActorGuard) decide(r *http.Request) ZitadelGuardResult {
 	result := current(g.inner, r)
 	if !result.Allowed() {
-		return result
+		return browserRedirect(r, result)
 	}
 	p, ok := result.Principal()
 	if ok && (p.Actor() == "" || g.allow != nil && g.allow(p.Actor())) {

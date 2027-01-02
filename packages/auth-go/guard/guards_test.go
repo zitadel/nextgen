@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -380,9 +381,7 @@ func TestAHostedGuardSendsToTheLoginPage(t *testing.T) {
 
 func signedOutRequest(g guard.ZitadelGuard, header http.Header) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(http.MethodGet, "/reports", nil)
-	for name, values := range header {
-		r.Header[name] = values
-	}
+	maps.Copy(r.Header, header)
 	w := httptest.NewRecorder()
 	g.Decide(r).Write(w, r)
 	return w
@@ -407,7 +406,21 @@ func TestARoleAndPermissionGuardsRedirectOnlyABrowserPage(t *testing.T) {
 		}
 		return g
 	}
-	for guardName, build := range map[string]func(*testing.T) guard.ZitadelGuard{"role": role, "scope": scope} {
+	step := func(t *testing.T) guard.ZitadelGuard {
+		t.Helper()
+		parts := hosted(t, http.StatusUnauthorized)
+		parts.Clock = time.Now
+		g, err := guard.NewGuards(parts).StepUp(authorize.ZitadelAssurance{MFA: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	actor := func(t *testing.T) guard.ZitadelGuard {
+		t.Helper()
+		return guard.NewGuards(hosted(t, http.StatusUnauthorized)).Actor(nil)
+	}
+	for guardName, build := range map[string]func(*testing.T) guard.ZitadelGuard{"role": role, "scope": scope, "step up": step, "actor": actor} {
 		for name, c := range map[string]struct {
 			header   http.Header
 			status   int
@@ -430,6 +443,21 @@ func TestARoleAndPermissionGuardsRedirectOnlyABrowserPage(t *testing.T) {
 				t.Error(guardName, name, w.Header())
 			}
 		}
+	}
+}
+
+func TestARoleGuardRefusesAPostWithoutRedirecting(t *testing.T) {
+	t.Parallel()
+	g, err := guard.NewGuards(hosted(t, http.StatusUnauthorized)).Role("admin", guard.InTeam("acme"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodPost, "/reports", nil)
+	r.Header.Set("Accept", "text/html")
+	w := httptest.NewRecorder()
+	g.Decide(r).Write(w, r)
+	if w.Code != http.StatusUnauthorized || w.Header().Get("WWW-Authenticate") == "" {
+		t.Fatal(w.Code, w.Header())
 	}
 }
 
