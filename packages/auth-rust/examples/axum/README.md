@@ -30,12 +30,17 @@ Set `PORT` to use another port. `API_AUDIENCE` is the audience of the bearer tok
 Without a login server the pages that need a session redirect to the login, and the bearer route answers `401`:
 
 ```sh
+# Terminal 1: start the app. Press Ctrl+C there when you are done.
 PORT=3100 ZITADEL_ISSUER=http://localhost:8080/zitadel ZITADEL_CLIENT_ID=todo-server \
   ZITADEL_CLIENT_SECRET=demo-secret ZITADEL_REDIRECT_URL=http://localhost:3100/auth/callback \
   ZITADEL_SECRET=0123456789abcdef0123456789abcdef ZITADEL_SESSION_IDLE=3600 \
-  ZITADEL_SESSION_MAX=86400 cargo run &
+  ZITADEL_SESSION_MAX=86400 cargo run
+```
+
+```sh
+# Terminal 2: send the requests while the app runs.
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/api/orders
 ```
 
-The first command prints `200` and the second `401`.
+The first request prints `200` and the second `401`.
