@@ -2,6 +2,8 @@
 
 A guard decides about one request: proceed, redirect, or refuse. `wrap` puts a guard before a handler. A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
 
+Only a browser page load is redirected to the login page: a `GET` or `HEAD` that accepts `text/html` and carries no `Authorization` header. Every other request without a session gets 401 with a `WWW-Authenticate` challenge, from the login guard and from the role, scope, permission, step-up and actor guards. A wildcard `Accept: */*` is not a page load.
+
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";
 
@@ -45,7 +47,7 @@ export const pay = auth.guards.stepUp({ mfa: true, maxAgeSeconds: 300 });
 export const payApi = auth.guards.stepUp({ mfa: true }, auth.guards.reject());
 ```
 
-A page is sent to a new login. An API answers 401 with `insufficient_user_authentication` (RFC 9470).
+A page load is sent to a new login. An API answers 401 with `insufficient_user_authentication` (RFC 9470). A request that is not a page load answers 401 with a challenge, in place of a login redirect.
 
 ## Signed-out pages
 

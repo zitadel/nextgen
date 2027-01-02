@@ -10,7 +10,10 @@ describe("a stored session", () => {
     await (await app.browser.get(`${app.url}/orders`)).body?.cancel();
     const cookie = [...app.browser.cookies].map((pair) => pair.join("=")).join("; ");
     await app.browser.get(`${app.url}/auth/logout`, false, { method: "POST" });
-    const again = await fetch(`${app.url}/orders`, { headers: { cookie }, redirect: "manual" });
+    const again = await fetch(`${app.url}/orders`, {
+      headers: { accept: "text/html", cookie },
+      redirect: "manual",
+    });
     expect(again.status).toBe(302);
   });
 });
@@ -38,7 +41,7 @@ describe("a store that fails", () => {
     await using other = await faked({ sessionSource: stored() });
     other.protect("/orders", other.auth.guards.login());
     const response = await fetch(`${other.url}/orders`, {
-      headers: { cookie },
+      headers: { accept: "text/html", cookie },
       redirect: "manual",
     });
     expect(response.status).toBe(302);

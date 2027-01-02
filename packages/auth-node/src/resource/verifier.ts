@@ -3,7 +3,7 @@ import { observe, server } from "../telemetry/channel.ts";
 import type { ZitadelAccessToken } from "../credential/credential.ts";
 import {
   checkExpectation,
-  ZitadelV4Dialect,
+  ZitadelV5Dialect,
   type ZitadelDialect,
   type ZitadelExpectation,
   type ZitadelPrincipal,
@@ -113,13 +113,13 @@ export class ZitadelRemoteVerifier implements ZitadelTokenVerifier {
     options: {
       readonly cacheForSeconds?: number | undefined;
       /**
-       * Default: ZITADEL v4.
+       * Default: Nextgen, the next generation of Zitadel.
        */
       readonly dialect?: ZitadelDialect | undefined;
     } = {},
   ) {
     this.#client = client;
-    this.#dialect = options.dialect ?? new ZitadelV4Dialect();
+    this.#dialect = options.dialect ?? new ZitadelV5Dialect();
     this.#services = client.services;
     this.#cacheForSeconds = options.cacheForSeconds ?? 0;
   }

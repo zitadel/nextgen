@@ -222,8 +222,12 @@ function cookieNameOf(cookie: string): string {
   return cookie.split("=", 1)[0]?.trim() ?? "";
 }
 
-// A cookie only travels over https, except to the own machine.
-function secured(request: Request, cookies: readonly string[]): readonly string[] {
+/**
+ * The cookies that a response may set: a cookie only travels over https, except to the own machine.
+ *
+ * @internal
+ */
+export function secured(request: Request, cookies: readonly string[]): readonly string[] {
   if (isLoopback(new URL(request.url).hostname)) {
     return cookies;
   }
@@ -339,6 +343,42 @@ function sameUser(one: Caller, other: Caller): boolean {
   const id = (caller: Caller) => String(caller.principal?.id ?? caller.session?.userId);
   const issuer = (caller: Caller) => (caller.principal ?? caller.session)?.claims.iss;
   return id(one) === id(other) && (issuer(one) ?? issuer(other)) === (issuer(other) ?? issuer(one));
+}
+
+/**
+ * The caller that a guard or the session middleware approved for the request
+ * before, or `undefined`. A session read later keeps this caller.
+ *
+ * @internal
+ */
+export function approvedCaller(request: Request): ZitadelPrincipal | undefined {
+  return approved.get(request)?.principal;
+}
+
+/**
+ * Whether the request is a page load of a browser: a GET or HEAD that carries no
+ * Authorization header and accepts `text/html`. Only such a request is redirected to
+ * the login page; any other request without a session is refused with 401.
+ *
+ * @example
+ * ```ts
+ * const page = browserPage(
+ *   new Request("https://app.example.com/", { headers: { accept: "text/html" } }),
+ * );
+ * ```
+ *
+ * @internal
+ */
+export function browserPage(request: Request): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return false;
+  }
+  if (request.headers.has("authorization")) {
+    return false;
+  }
+  return (request.headers.get("accept") ?? "")
+    .split(",")
+    .some((part) => part.split(";")[0]?.trim().toLowerCase() === "text/html");
 }
 
 /**

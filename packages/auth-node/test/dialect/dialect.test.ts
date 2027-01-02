@@ -336,3 +336,33 @@ describe("RoleVectors", () => {
     }
   });
 });
+
+describe("ANextgenPersonIsAUserWithItsAudienceOrADelegation", () => {
+  it.each([
+    ["the client in its audience", { sub: "1", client_id: "2", aud: ["2", "7"] }, "user"],
+    [
+      "a delegation of another client",
+      { sub: "1", client_id: "job", aud: ["7"], delegation_id: "d" },
+      "user",
+    ],
+    [
+      "a delegation of a machine",
+      { sub: "job", client_id: "job", aud: ["7"], delegation_id: "d" },
+      "service",
+    ],
+    [
+      "an empty delegation",
+      { sub: "1", client_id: "job", aud: ["7"], delegation_id: "" },
+      "service",
+    ],
+    ["no audience and no delegation", { sub: "1", client_id: "job", aud: ["7"] }, "service"],
+  ] as const)("reads %s", (_name, claims, kind) => {
+    expect(v5.principal(claims).kind).toBe(kind);
+  });
+
+  it("does not read a delegation as a person in ZITADEL v4", () => {
+    expect(v4.principal({ sub: "1", client_id: "job", aud: ["7"], delegation_id: "d" }).kind).toBe(
+      "service",
+    );
+  });
+});

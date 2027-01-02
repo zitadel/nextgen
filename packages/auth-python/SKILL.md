@@ -33,7 +33,7 @@ framework in `zitadel_auth.integrations`; do not write your own middleware.
 
 ## Protect routes
 
-- Put `require(guard)` in front of a route. Use `auth.guards.login()` to send an anonymous browser to the login, and `auth.guards.reject()` to answer it with 401.
+- Put `require(guard)` in front of a route. Use `auth.guards.login()` to send an anonymous browser to the login, and `auth.guards.reject()` to answer it with 401. A browser page load is a `GET` or `HEAD` that accepts `text/html` with no `Authorization` header; any other request without a session gets 401 with a `WWW-Authenticate` challenge.
 - Ask for a role with `auth.guards.role(ZitadelRole("admin"), team="acme")`. Stack guards with `ZitadelAllGuards`; every guard must proceed for the same caller.
 - Verify a signed webhook with `ZitadelWebhookVerifier(signing_key, auth.services).verify(request)`.
 

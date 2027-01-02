@@ -19,7 +19,11 @@ import { ZitadelMcpEndpoint, type ZitadelMcpEndpointOptions } from "../../src/po
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
 
 const url = "https://mcp.example.com/mcp";
-const roles = { "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } } };
+const roles = {
+  "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } },
+  roles: ["admin"],
+  team_id: "t",
+};
 const sharedVectors = (() => {
   const shared = {
     callers: {
@@ -555,6 +559,8 @@ const sharedVectors = (() => {
         "urn:zitadel:iam:org:project:roles": Object.fromEntries(
           roles.map((role) => [role, { [team]: "x" }]),
         ),
+        team_id: team,
+        roles,
         scope: scopes.join(" "),
       });
     };
@@ -1344,6 +1350,8 @@ describe("ADeciderDecidesTheEntriesOfAList", () => {
   const holder = {
     "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } },
     "urn:zitadel:iam:user:resourceowner:id": "t",
+    roles: ["admin"],
+    team_id: "t",
   };
 
   it("leaves out a tool with a role that the custom decider refuses", async () => {

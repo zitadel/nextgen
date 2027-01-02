@@ -30,7 +30,7 @@ async def orders(context=Depends(require(auth.guards.login()))):
 
 For WSGI use `ZitadelWsgi(auth, app)` and `guarded(guard, app)`. Django has its own module in `zitadel_auth.integrations.django`.
 
-ZITADEL v4 and the next version of ZITADEL both work. Use `ZitadelAuthOptions(dialect=ZitadelV5Dialect())` for the next version.
+The next version of ZITADEL, Nextgen, is the default. For ZITADEL v4 use `ZitadelAuthOptions(dialect=ZitadelV4Dialect())`.
 
 ## Supported frameworks
 

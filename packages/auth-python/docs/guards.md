@@ -18,4 +18,6 @@ Guards that run after each other approve one caller. Every role, step-up and act
 
 A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin, also for another subdomain of your site. It answers 403. A request with a token is not affected.
 
+Only a browser page load is redirected to the login page: a `GET` or `HEAD` that accepts `text/html` and carries no `Authorization` header. Every other request without a session gets 401 with a `WWW-Authenticate` challenge, from the login guard and from the role, scope, permission, step-up and actor guards. A wildcard `Accept: */*` is not a page load.
+
 In the hosted login, `login` sends a page load to your login page, and `signed_out` keeps signed-in users away from it. A guard answers 503 when the server cannot be asked.

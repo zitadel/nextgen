@@ -219,7 +219,7 @@ describe.each([
       fetch(`${origin}${path}`, {
         redirect: "manual",
         ...init,
-        headers: { cookie, ...(init.headers as Record<string, string>) },
+        headers: { accept: "text/html", cookie, ...(init.headers as Record<string, string>) },
       });
     const cookie = async () =>
       (await auth.sessions.save(fakeUser({ clock: issuer.clock })))

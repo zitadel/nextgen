@@ -206,8 +206,7 @@ function principal(
   token: ZitadelAccessToken | undefined,
   team: string | undefined,
   roles: ReadonlyMap<string, readonly ZitadelTeamId[]>,
-  // Only ZITADEL v4 signs person tokens that have no claim of the login.
-  audienceShowsLogin = false,
+  personSignal = false,
 ): ZitadelPrincipal {
   const id = text(claims.sub);
   if (id === undefined) {
@@ -216,9 +215,8 @@ function principal(
   const clientId = text(claims.client_id);
   const authTime = claims.auth_time;
   // A machine token of ZITADEL v4 has the account name of the machine as
-  // client_id, and its introspection has amr and auth_time too. A signed access
-  // token of a person has no claim of the login, but its audience holds the ID
-  // of the application in client_id. A machine is never in its own audience.
+  // client_id, and its introspection has amr and auth_time too. A machine is never
+  // in its own audience, and the client of a person's token is in it.
   const machine =
     clientId !== undefined &&
     (clientId === id || (clientId === claims.username && text(claims.sid) === undefined));
@@ -228,7 +226,7 @@ function principal(
       text(claims.acr) !== undefined ||
       texts(claims.amr).length > 0 ||
       text(claims.sid) !== undefined ||
-      (audienceShowsLogin && clientId !== undefined && texts(claims.aud).includes(clientId)));
+      personSignal);
   return new ZitadelPrincipal({
     kind: person ? "user" : "service",
     id: id as ZitadelUserId,
@@ -245,6 +243,16 @@ function principal(
     claims,
     token,
   });
+}
+
+function audienceHasClient(claims: ZitadelClaims): boolean {
+  const clientId = text(claims.client_id);
+  return clientId !== undefined && texts(claims.aud).includes(clientId);
+}
+
+function delegated(claims: ZitadelClaims): boolean {
+  const delegation = text(claims.delegation_id);
+  return delegation !== undefined && delegation !== "";
 }
 
 /**
@@ -282,7 +290,7 @@ export class ZitadelV4Dialect implements ZitadelDialect {
       token,
       text(claims["urn:zitadel:iam:user:resourceowner:id"]),
       roles,
-      true,
+      audienceHasClient(claims),
     );
   }
 }
@@ -310,6 +318,6 @@ export class ZitadelV5Dialect implements ZitadelDialect {
     const team = text(claims.team_id);
     const teams = team === undefined ? [] : [team as ZitadelTeamId];
     const roles = new Map(texts(claims.roles).map((role) => [role, teams] as const));
-    return principal(claims, token, team, roles);
+    return principal(claims, token, team, roles, audienceHasClient(claims) || delegated(claims));
   }
 }

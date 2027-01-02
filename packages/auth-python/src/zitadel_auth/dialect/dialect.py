@@ -134,13 +134,24 @@ def _number(value: Any) -> bool:
     return type(value) in (int, float)
 
 
+def _audience_has_client(claims: Mapping[str, Any]) -> bool:
+    """Whether the client of the token is in its audience, as the access token of a person is."""
+    client_id = _text(claims.get("client_id"))
+    return client_id is not None and client_id in _texts(claims.get("aud"))
+
+
+def _delegated(claims: Mapping[str, Any]) -> bool:
+    """Whether a delegation issued the token, which names the person in delegation_id."""
+    delegation = _text(claims.get("delegation_id"))
+    return delegation is not None and delegation != ""
+
+
 def _principal(
     claims: Mapping[str, Any],
     token: ZitadelAccessToken | None,
     team: str | None,
     roles: Mapping[str, Sequence[str]],
-    # Only ZITADEL v4 signs person tokens that have no claim of the login.
-    audience_shows_login: bool = False,
+    person_signal: bool = False,
 ) -> ZitadelPrincipal:
     subject = _text(claims.get("sub"))
     if subject is None:
@@ -148,8 +159,7 @@ def _principal(
     client_id = _text(claims.get("client_id"))
     auth_time = claims.get("auth_time")
     # A machine token of ZITADEL v4 has the account name of the machine as client_id, and its
-    # introspection has amr and auth_time too. A signed access token of a person has no claim of
-    # the login, but its audience holds the ID of the application. A machine is never in its own.
+    # introspection has amr and auth_time too. A machine is never in its own audience.
     machine = client_id is not None and (
         client_id == subject
         or (client_id == claims.get("username") and _text(claims.get("sid")) is None)
@@ -159,11 +169,7 @@ def _principal(
         or _text(claims.get("acr")) is not None
         or bool(_texts(claims.get("amr")))
         or _text(claims.get("sid")) is not None
-        or (
-            audience_shows_login
-            and client_id is not None
-            and client_id in _texts(claims.get("aud"))
-        )
+        or person_signal
     )
     scope = claims.get("scope")
     scopes = scope.split(" ") if isinstance(scope, str) else _texts(scope)
@@ -204,7 +210,7 @@ class ZitadelV4Dialect:
             for role, teams in _record(claims.get("urn:zitadel:iam:org:project:roles")).items()
         }
         team = _text(claims.get("urn:zitadel:iam:user:resourceowner:id"))
-        return _principal(claims, token, team, roles, True)
+        return _principal(claims, token, team, roles, _audience_has_client(claims))
 
 
 class ZitadelV5Dialect:
@@ -223,4 +229,10 @@ class ZitadelV5Dialect:
     ) -> ZitadelPrincipal:
         team = _text(claims.get("team_id"))
         teams = [] if team is None else [team]
-        return _principal(claims, token, team, {r: teams for r in _texts(claims.get("roles"))})
+        return _principal(
+            claims,
+            token,
+            team,
+            {r: teams for r in _texts(claims.get("roles"))},
+            _audience_has_client(claims) or _delegated(claims),
+        )

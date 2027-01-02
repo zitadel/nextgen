@@ -34,6 +34,10 @@
               "pwd"
             ],
             "urn:zitadel:iam:user:resourceowner:id": "acme",
+            "team_id": "acme",
+            "roles": [
+              "admin"
+            ],
             "urn:zitadel:iam:org:project:roles": {
               "admin": {
                 "acme": "acme.example.com"

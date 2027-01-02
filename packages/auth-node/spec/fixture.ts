@@ -36,6 +36,9 @@ export class Browser {
     let options = init;
     for (let hop = 0; hop < 10; hop += 1) {
       const headers = new Headers(options.headers);
+      if (!headers.has("accept")) {
+        headers.set("accept", "text/html");
+      }
       if (this.#cookies.size > 0) {
         headers.set("cookie", [...this.#cookies].map((pair) => pair.join("=")).join("; "));
       }

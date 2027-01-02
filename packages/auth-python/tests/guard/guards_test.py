@@ -313,7 +313,7 @@ def _hosted(status: int, **given: Any) -> ZitadelGuardParts:
 
 
 def _decide(guard: Any, method: str, path: str) -> Response:
-    headers = Headers({"cookie": _HOSTED})
+    headers = Headers({"accept": "text/html", "cookie": _HOSTED})
     return _serve(guard, Request(f"https://app.example.com{path}", method, headers))
 
 
@@ -594,21 +594,21 @@ def test_DoesNotUseTheSessionOfALoginGuardNextToAToken() -> None:
     auth, _, cookie, authorization = _mixed()
     cookie_only = Request("https://app.example.com/orders", "POST", Headers({"cookie": cookie}))
     assert _named(auth.guards.login(), cookie_only).status == 200
-    assert _named(auth.guards.login(), _both(cookie, authorization)).status == 302
+    assert _named(auth.guards.login(), _both(cookie, authorization)).status == 401
 
 
 def test_DoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() -> None:
     _, resource, _, authorization = _mixed()
     other, _, cookie, _ = _mixed()
     chain = ZitadelAllGuards(resource.guard(), other.guards.role(_ADMIN))
-    assert _named(chain, _both(cookie, authorization)).status == 302
+    assert _named(chain, _both(cookie, authorization)).status == 401
 
 
 def test_RefusesStackedGuardsThatFindDifferentCallers() -> None:
     auth, resource, cookie, authorization = _mixed()
     inner = wrap(auth.guards.role(_ADMIN), lambda r, c: Response(200))
     outer = wrap(resource.guard(), lambda r, c: inner(r))
-    assert outer(_both(cookie, authorization)).status == 302
+    assert outer(_both(cookie, authorization)).status == 401
 
 
 def _bearer(token: str = "at") -> Request:
@@ -839,7 +839,7 @@ def test_RefusesToBuildWithAnInvalidProofRequirement(case: str) -> None:
 def test_RefusesAResourceGuardThatFindsAnotherCallerThanTheSession() -> None:
     auth, resource, cookie, authorization = _mixed()
     chain = ZitadelAllGuards(auth.guards.login(), resource.guard())
-    assert _named(chain, _both(cookie, authorization)).status == 302
+    assert _named(chain, _both(cookie, authorization)).status == 401
 
 
 def test_KeepsTheOptionsThatAGuardUses() -> None:
@@ -859,7 +859,7 @@ def test_RefusesARoleGuardOfAnAPIToRedirect() -> None:
 def test_DoesNotPassTheLoginOfAnotherInstanceOnTheCallerOfThisOne() -> None:
     auth, _, cookie, _ = _mixed()
     other, _, _, _ = _mixed(secret=_ANOTHER_SECRET)
-    request = Request(f"{_API}/orders", "GET", Headers({"cookie": cookie}))
+    request = Request(f"{_API}/orders", "GET", Headers({"accept": "text/html", "cookie": cookie}))
     chain = ZitadelAllGuards(auth.guards.login(), other.guards.login())
     assert _named(chain, request).status == 302
 
@@ -885,3 +885,41 @@ def test_RefusesAGuardThatFindsAnotherCaller() -> None:
     second = ZitadelV4Dialect().principal({"sub": "b"})
     chain = ZitadelAllGuards(_Found(_parts(), first), _Found(_parts(), second))
     assert _serve(chain, get("/")).status == 403
+
+
+@pytest.mark.parametrize(
+    ("method", "headers"),
+    [
+        ("GET", {"accept": "application/json"}),
+        ("GET", {}),
+        ("GET", {"accept": "*/*"}),
+        ("GET", {"accept": "text/html", "authorization": "Bearer at"}),
+        ("POST", {"accept": "text/html"}),
+    ],
+)
+def test_AnswersA401WithAChallengeToARequestThatIsNoPageLoad(method: str, headers: dict) -> None:
+    _, auth = _issued()
+    request = Request("https://app.example.com/admin", method, Headers(headers))
+    response = _serve(auth.guards.login(), request)
+    assert response.status == 401
+    assert (response.headers.get("www-authenticate") or "").startswith("Bearer")
+
+
+def test_AnswersASignedOutRoleWithAChallengeNotALogin() -> None:
+    _, auth = _issued()
+    headers = Headers({"accept": "application/json"})
+    request = Request("https://app.example.com/admin", "GET", headers)
+    response = _serve(auth.guards.role(_ADMIN), request)
+    assert response.status == 401
+    assert (response.headers.get("www-authenticate") or "").startswith("Bearer")
+
+
+def test_SendsAPageLoadThatAcceptsHtmlInAnyCaseToTheLogin() -> None:
+    _, auth = _issued()
+    request = Request("https://app.example.com/admin", "GET", Headers({"accept": "TEXT/HTML;q=1"}))
+    assert _serve(auth.guards.login(), request).status == 302
+
+
+def test_RefusesAnEmptyRoleName() -> None:
+    with pytest.raises(ZitadelAuthError, match="config_invalid"):
+        ZitadelGuards(_parts()).role(ZitadelRole(""))

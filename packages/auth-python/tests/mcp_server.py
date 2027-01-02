@@ -153,6 +153,9 @@ class World:
         if roles:
             granted = {r: {team or "acme": "x"} for r in roles}
             claims["urn:zitadel:iam:org:project:roles"] = granted
+            claims["roles"] = list(roles)
+            if team:
+                claims["team_id"] = team
         self.issuer.claims = claims
         return self.issuer.token({"aud": [URL], "sid": None, "auth_time": self.now(), **more})
 

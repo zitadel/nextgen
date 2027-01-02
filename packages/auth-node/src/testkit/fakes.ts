@@ -163,7 +163,8 @@ export class ZitadelFakeUser {
   }
 
   /**
-   * The claims of a token of this user. A role belongs to the team of the user.
+   * The claims of a token of this user, in the form of Nextgen and of Zitadel v4. A role
+   * belongs to the team of the user.
    */
   claims(): Record<string, unknown> {
     const team = this.#team ?? "team-1";
@@ -175,6 +176,8 @@ export class ZitadelFakeUser {
       ...(this.#mfa && { amr: ["mfa"] }),
       ...(this.#scopes.length > 0 && { scope: this.#scopes.join(" ") }),
       "urn:zitadel:iam:user:resourceowner:id": team,
+      team_id: team,
+      roles: this.#roles.map((role) => role.value),
       "urn:zitadel:iam:org:project:roles": Object.fromEntries(
         this.#roles.map((role) => [role.value, { [team]: "example.com" }]),
       ),

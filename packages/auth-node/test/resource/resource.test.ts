@@ -592,6 +592,8 @@ class Decides implements ZitadelDecider {
 const holder = {
   "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } },
   "urn:zitadel:iam:user:resourceowner:id": "t",
+  roles: ["admin"],
+  team_id: "t",
 };
 
 describe("ACustomDeciderAnswersRolesAndScopesOfTheResource", () => {

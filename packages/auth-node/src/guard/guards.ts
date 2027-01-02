@@ -31,11 +31,13 @@ import type { ZitadelSessions, ZitadelUserSession } from "../session/session.ts"
 import { bindingChallenges, checkBinding, readToken, type SentToken } from "../proof/dpop.ts";
 import type { ZitadelProofChecker } from "../proof/signature.ts";
 import {
+  browserPage,
   crossSite,
   openSession,
   refusal,
   refuse,
   sameCaller,
+  secured,
   type ZitadelGuard,
   type ZitadelGuardResult,
   type ZitadelProceed,
@@ -136,9 +138,36 @@ function current(
   return onCaller(checked?.principal, first.decide(request, context));
 }
 
-// Only a page load can go to the login page and come back.
-function isPageLoad(request: Request): boolean {
-  return request.method === "GET" || request.method === "HEAD";
+function challengeHeaders(headers: Headers): Headers {
+  const out = new Headers(headers);
+  for (const challenge of bindingChallenges({}, "", [])) {
+    out.append("www-authenticate", challenge.toString());
+  }
+  return out;
+}
+
+function apiLogin(request: Request, result: ZitadelGuardResult): ZitadelGuardResult {
+  if (result.kind === "redirect") {
+    const headers = new Headers();
+    for (const cookie of secured(request, result.cookies)) {
+      headers.append("set-cookie", cookie);
+    }
+    return refuse(401, "login_required", { headers: challengeHeaders(headers) });
+  }
+  if (result.kind !== "refuse" || result.headers.has("www-authenticate")) {
+    return result;
+  }
+  return { ...result, headers: challengeHeaders(result.headers) };
+}
+
+function browserOnly(request: Request, result: ZitadelGuardResult): ZitadelGuardResult {
+  if (browserPage(request)) {
+    return result;
+  }
+  const signedOut =
+    result.kind === "redirect" ||
+    (result.kind === "refuse" && result.status === 401 && result.code === "login_required");
+  return signedOut ? apiLogin(request, result) : result;
 }
 
 /**
@@ -188,7 +217,8 @@ function loop(field: string): ZitadelGuardResult {
 }
 
 /**
- * A user without a session goes to the login page.
+ * A browser page load without a session goes to the login page. Any other request without
+ * a session gets 401 with a `WWW-Authenticate` challenge.
  *
  * @example
  * ```ts
@@ -241,10 +271,13 @@ export class ZitadelLoginGuard implements ZitadelGuard {
 
   async #login(request: Request): Promise<ZitadelGuardResult> {
     const { login, loginPath } = this.#parts;
+    if (!browserPage(request)) {
+      return browserOnly(request, refuse(401, "login_required"));
+    }
     if (loginPath !== undefined) {
       return this.#page(request, loginPath);
     }
-    if (login === undefined || !isPageLoad(request)) {
+    if (login === undefined) {
       return refuse(401, "login_required");
     }
     const url = new URL(request.url);
@@ -260,9 +293,6 @@ export class ZitadelLoginGuard implements ZitadelGuard {
 
   // The login page of the hosted mode, which the application serves.
   #page(request: Request, loginPath: string): ZitadelGuardResult {
-    if (!isPageLoad(request)) {
-      return refuse(401, "login_required");
-    }
     const { signIn = {} } = this.#parts;
     try {
       checkSignInOptions(signIn);
@@ -605,7 +635,7 @@ export class ZitadelPermissionGuard implements ZitadelGuard {
     request: Request,
     context?: Parameters<ZitadelGuard["decide"]>[1],
   ): Promise<ZitadelGuardResult> {
-    const result = await current(this.#first, request, context);
+    const result = browserOnly(request, await current(this.#first, request, context));
     if (result.kind !== "proceed") {
       return result;
     }
@@ -655,7 +685,7 @@ export class ZitadelAssuranceGuard implements ZitadelGuard {
   ): Promise<ZitadelGuardResult> {
     const result = await current(this.#first, request, context);
     if (result.kind !== "proceed") {
-      return result;
+      return browserOnly(request, result);
     }
     const { principal } = result;
     const { clock, leewaySeconds, mfaAcrValues, login } = this.#parts;
@@ -665,12 +695,7 @@ export class ZitadelAssuranceGuard implements ZitadelGuard {
     }
     const { acr, mfa, maxAgeSeconds } = this.#assurance;
     // A browser with a session gets a new login, an API client gets the challenge.
-    if (
-      login !== undefined &&
-      isPageLoad(request) &&
-      result.session !== undefined &&
-      request.headers.get("authorization") === null
-    ) {
+    if (login !== undefined && browserPage(request) && result.session !== undefined) {
       const url = new URL(request.url);
       try {
         return await login.start(
@@ -720,7 +745,7 @@ export class ZitadelActorGuard implements ZitadelGuard {
   ): Promise<ZitadelGuardResult> {
     const result = await current(this.#first, request, context);
     if (result.kind !== "proceed") {
-      return result;
+      return browserOnly(request, result);
     }
     const { principal } = result;
     // Without a caller nothing shows that nobody acts for another person.

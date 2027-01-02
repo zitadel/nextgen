@@ -76,7 +76,7 @@ describe("a login that fails", () => {
     await using app = await faked();
     const cookie = await logIn(app);
     const response = await fetch(`${app.url}/orders`, {
-      headers: { cookie: cookie.replaceAll(/=(.{5})/g, "=AAAAA") },
+      headers: { accept: "text/html", cookie: cookie.replaceAll(/=(.{5})/g, "=AAAAA") },
       redirect: "manual",
     });
     expect(response.status).toBe(302);

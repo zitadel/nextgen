@@ -4,7 +4,7 @@ import {
   ZitadelPublicCredential,
   ZitadelSecretCredential,
 } from "./credential/credential.ts";
-import { type ZitadelDialect, ZitadelV4Dialect } from "./dialect/dialect.ts";
+import { type ZitadelDialect, ZitadelV5Dialect } from "./dialect/dialect.ts";
 import { ZitadelAuthError } from "./failure/failure.ts";
 import type { ZitadelAuthOptions } from "./options.ts";
 import { createServices, type ZitadelServices } from "./port/port.ts";
@@ -48,7 +48,7 @@ export function createParts(config: ZitadelAuthConfig, options: ZitadelAuthOptio
   }
   return {
     services: createServices(options),
-    dialect: options.dialect ?? new ZitadelV4Dialect(),
+    dialect: options.dialect ?? new ZitadelV5Dialect(),
     credential:
       options.credential ??
       (clientId === undefined

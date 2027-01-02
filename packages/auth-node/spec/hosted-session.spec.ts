@@ -51,7 +51,11 @@ async function hosted() {
   app.protect("/orders", app.auth.guards.login());
   const signedIn = { cookie: "zitadel_session_p1=good", "sec-fetch-site": "same-origin" };
   const call = (path: string, headers: Record<string, string> = {}, method = "GET") =>
-    fetch(`${app.url}${path}`, { headers, method, redirect: "manual" });
+    fetch(`${app.url}${path}`, {
+      headers: { accept: "text/html", ...headers },
+      method,
+      redirect: "manual",
+    });
   return {
     call,
     signedIn,

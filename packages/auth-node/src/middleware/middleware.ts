@@ -2,6 +2,7 @@ import type { ZitadelDialect, ZitadelPrincipal } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { ZitadelResourceUrl, type ZitadelTeamId } from "../identifier/identifier.ts";
 import {
+  approvedCaller,
   approvedPrincipal,
   claimCaller,
   openSession,
@@ -86,13 +87,14 @@ export class ZitadelSessionMiddleware {
     } catch {
       // A guard decides about a session that names no caller.
     }
+    const kept = approvedCaller(request);
     if (!claimCaller(request, principal, session)) {
       publishLog("info", "permission_missing");
       const response = new Response(null, { status: 403 });
       return withSessionCookies(response, sessionCookies(request));
     }
     return withSessionCookies(
-      await next(request, { principal, session, signal: request.signal }),
+      await next(request, { principal: kept ?? principal, session, signal: request.signal }),
       sessionCookies(request),
     );
   }

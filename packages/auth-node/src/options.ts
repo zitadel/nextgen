@@ -77,7 +77,7 @@ export interface ZitadelAuthOptions {
   readonly decider?: ZitadelDecider | undefined;
   readonly defaultGuard?: ZitadelGuard | undefined;
   /**
-   * Default: Zitadel v4.
+   * Default: Nextgen, the next generation of Zitadel. Pass `ZitadelV4Dialect` to read Zitadel v4.
    */
   readonly dialect?: ZitadelDialect | undefined;
   /**

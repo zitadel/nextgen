@@ -6,6 +6,7 @@ import pytest
 from zitadel_auth.credential.token import ZitadelAccessToken
 from zitadel_auth.dialect.dialect import (
     ZitadelExpectation,
+    ZitadelPrincipalKind,
     ZitadelV4Dialect,
     ZitadelV5Dialect,
     check_expectation,
@@ -396,3 +397,31 @@ def test_UsesTeamClaimsAndScopes() -> None:
     assert [str(s) for s in _V5.scopes("t", None)] == ["team:t"]
     found = _V5.principal({"sub": "u", "sid": "s", "team_id": "t", "roles": ["r"]}, None)
     assert found.has_role(ZitadelRole("r"), "t")
+
+
+@pytest.mark.parametrize(
+    ("claims", "kind"),
+    [
+        ({"sub": "1", "client_id": "2", "aud": ["2", "7"]}, ZitadelPrincipalKind.USER),
+        (
+            {"sub": "1", "client_id": "job", "aud": ["7"], "delegation_id": "d"},
+            ZitadelPrincipalKind.USER,
+        ),
+        (
+            {"sub": "job", "client_id": "job", "aud": ["7"], "delegation_id": "d"},
+            ZitadelPrincipalKind.SERVICE,
+        ),
+        (
+            {"sub": "1", "client_id": "job", "aud": ["7"], "delegation_id": ""},
+            ZitadelPrincipalKind.SERVICE,
+        ),
+        ({"sub": "1", "client_id": "job", "aud": ["7"]}, ZitadelPrincipalKind.SERVICE),
+    ],
+)
+def test_ANextgenPersonIsAUserWithItsAudienceOrADelegation(claims: dict, kind: str) -> None:
+    assert ZitadelV5Dialect().principal(claims).kind == kind
+
+
+def test_DoesNotReadADelegationAsAPersonInV4() -> None:
+    claims = {"sub": "1", "client_id": "job", "aud": ["7"], "delegation_id": "d"}
+    assert ZitadelV4Dialect().principal(claims).kind == ZitadelPrincipalKind.SERVICE

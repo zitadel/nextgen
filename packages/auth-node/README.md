@@ -319,7 +319,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `tokenVerifier` | Replaces the token checks. |
 | `decider` | Answers questions that the token cannot answer. |
 | `defaultGuard` | Guard of a route that names none. |
-| `dialect` | ZITADEL version. Default v4. |
+| `dialect` | ZITADEL version. Default: Nextgen, `ZitadelV5Dialect`. Pass `ZitadelV4Dialect` for ZITADEL v4. |
 | `mfaAcrValues` | `acr` values that count as a second factor. Default `["mfa"]`. |
 | `serverMetadata` | Fixed server metadata. Discovery is then never read. |
 | `signingKeys` | Fixed public keys. Keys are then never read. |

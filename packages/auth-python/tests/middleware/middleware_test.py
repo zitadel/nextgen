@@ -251,7 +251,9 @@ def _visit(sessions: ZitadelSessions, path: str, cookie: str, guarded: bool = Fa
         def handler(request: Request, context: ZitadelGuardContext) -> Response:
             return inner(request)
 
-    request = Request(f"{_APP}{path}", "GET", Headers({"cookie": f"{cookie}=tok"}))
+    request = Request(
+        f"{_APP}{path}", "GET", Headers({"accept": "text/html", "cookie": f"{cookie}=tok"})
+    )
     return ZitadelSessionMiddleware(sessions, ZitadelV4Dialect()).handle(request, handler)
 
 

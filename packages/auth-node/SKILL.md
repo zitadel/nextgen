@@ -11,7 +11,7 @@ description: Add ZITADEL login, sessions, logout, route guards, API protection a
 - Public names start with `Zitadel`. `public-api.json` lists them for each entry.
 - Never print tokens or secrets. Keep configuration in `.env`.
 - On ZITADEL v4, set `audiences` to the project ID, and give the API a client secret, because access tokens are opaque. The list replaces the resource address.
-- A token is a service if `sub` equals `client_id`, or `username` equals `client_id` and there is no `sid`. It is also a service if it has no `auth_time`, `acr`, `amr`, `sid` and, on ZITADEL v4, `aud` does not name the client.
+- A token is a service if `sub` equals `client_id`, or `username` equals `client_id` and there is no `sid`. Otherwise it is a user if it has `auth_time`, `acr`, `amr` or `sid`, or if `aud` names the client. On Nextgen, a `delegation_id` also makes a user. A service has none of these.
 - `ZitadelMemoryStore`, `ZitadelMemoryCache` and `ZitadelMemoryLocker` serve one process only.
 
 ## Getting started
@@ -319,7 +319,7 @@ export const home = wrap(auth.guards.login(), async (_request, { session }) => {
 
 - The application serves the login page at `loginPath` (default `/login`). Guard it with `auth.guards.signedOut("/")`, never with the login guard.
 - The signed-out guard passes a signed-in user whose query has `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`.
-- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. Set the last three with `signIn`. A write without a session gets 401.
+- The login guard sends a page load without a session to the login page, with `next`, `account_name`, `flow_purpose` and `team_id`. Set the last three with `signIn`. A page load is a `GET` or `HEAD` that accepts `text/html` with no `Authorization` header. Any other request without a session gets 401 with a `WWW-Authenticate` challenge.
 - When the server cannot be asked, the guard answers 503 and keeps the cookie. Public pages still render.
 - `auth.me(session)` reads the own data of the user: `profile`, `userSchema`, `sessionDetails`, `sessions`, `passkeys`, `identityLinks`, `consents`, `passwordState`, `accessTokens` and `teams`.
 - The cookie is `__Host-zitadel_session_<project>`, without the prefix over http on a loopback address.

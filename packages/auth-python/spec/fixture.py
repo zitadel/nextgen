@@ -136,7 +136,9 @@ class App:
         opener = urllib.request.build_opener(*handlers)
         url = path if path.startswith("http") else self.url + path
         data = body if method == "POST" else None
-        sent = urllib.request.Request(url, data, headers or {}, method=method)
+        sent = urllib.request.Request(
+            url, data, {"accept": "text/html", **(headers or {})}, method=method
+        )
         try:
             with opener.open(sent, timeout=20) as answer:
                 return answer.status, answer.headers, answer.read().decode(), answer.url

@@ -75,6 +75,8 @@ def cookie_header(cookies: Any) -> str:
 
 def get(path: str, cookies: Any = (), headers: dict[str, str] | None = None) -> Request:
     all_headers = Headers(headers or {})
+    if "accept" not in all_headers:
+        all_headers.set("accept", "text/html")
     if cookies:
         all_headers.set("cookie", cookie_header(cookies))
     return Request(f"{APP}{path}", "GET", all_headers)

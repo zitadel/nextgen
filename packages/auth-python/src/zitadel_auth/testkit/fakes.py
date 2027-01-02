@@ -120,6 +120,8 @@ class ZitadelFakeUser:
         if self.scopes:
             claims["scope"] = " ".join(str(s) for s in self.scopes)
         claims["urn:zitadel:iam:user:resourceowner:id"] = team
+        claims["team_id"] = team
+        claims["roles"] = [str(role) for role in self.roles]
         claims["urn:zitadel:iam:org:project:roles"] = {
             str(role): {team: "example.com"} for role in self.roles
         }

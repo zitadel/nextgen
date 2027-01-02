@@ -108,7 +108,7 @@ def _hosted() -> tuple[ZitadelAuth, Any]:
     orders = wrap(auth.guards.login(), page)
 
     def send(path: str, cookie: str = "", method: str = "GET") -> Response:
-        headers = Headers({"sec-fetch-site": "same-origin"})
+        headers = Headers({"accept": "text/html", "sec-fetch-site": "same-origin"})
         if cookie:
             headers.set("cookie", f"__Host-zitadel_session_abc={cookie}")
         request = Request(f"{APP}{path}", method, headers)

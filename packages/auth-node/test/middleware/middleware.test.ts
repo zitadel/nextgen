@@ -4,7 +4,8 @@ import {
   ZitadelRefreshToken,
   ZitadelSecret,
 } from "../../src/credential/credential.ts";
-import { wrap } from "../../src/guard/guard.ts";
+import { claimCaller, wrap } from "../../src/guard/guard.ts";
+import type { ZitadelPrincipal } from "../../src/dialect/dialect.ts";
 import { ZitadelAllGuards } from "../../src/guard/guards.ts";
 import { ZitadelProjectId, ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
@@ -209,7 +210,7 @@ function hosted(status: number) {
     const page = async () => new Response("page");
     const next = guarded ? wrap(auth.guards.login(), page) : page;
     const request = new Request(`https://app.example.com${path}`, {
-      headers: { cookie: `${cookie}=tok` },
+      headers: { accept: "text/html", cookie: `${cookie}=tok` },
     });
     return auth.middleware().handle(request, (passed) => next(passed));
   };
@@ -401,5 +402,30 @@ describe("ARequestHasOneCaller", () => {
     const response = await call(session, cookie);
 
     expect(await response.text()).not.toBe("ran");
+  });
+});
+
+describe("ASessionReadKeepsTheCallerAGuardApproved", () => {
+  it("hands the handler the approved caller and not a new read of the session", async () => {
+    const { auth, cookie } = await setup();
+    let first: ZitadelPrincipal | undefined;
+    await auth
+      .middleware()
+      .handle(new Request(`${app}/orders`, { headers: { cookie } }), async (_request, found) => {
+        first = found.principal;
+        return new Response();
+      });
+    const request = new Request(`${app}/orders`, { headers: { cookie } });
+    expect(claimCaller(request, first, undefined)).toBe(true);
+
+    const response = await auth
+      .middleware()
+      .handle(
+        request,
+        async (_request, found) =>
+          new Response(found.principal === first ? "approved" : "read again"),
+      );
+
+    expect(await response.text()).toBe("approved");
   });
 });

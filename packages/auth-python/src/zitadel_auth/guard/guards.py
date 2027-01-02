@@ -38,6 +38,7 @@ from zitadel_auth.guard.guard import (
     refusal,
     refuse,
     same_caller,
+    secured,
 )
 from zitadel_auth.identifier.identifier import ZitadelRole, ZitadelScope
 from zitadel_auth.login.login import ZitadelLogin, ZitadelLoginStartOptions
@@ -111,8 +112,52 @@ def _current(
     return _on_caller(chained, first.decide(request, context))
 
 
-def _page_load(request: Request) -> bool:
-    return request.method in ("GET", "HEAD")
+def _browser_page(request: Request) -> bool:
+    """Whether the request is a page load of a browser: a GET or HEAD that carries no
+    Authorization header and accepts text/html. Only such a request is redirected to the login
+    page; any other request without a session is refused with 401."""
+    if request.method not in ("GET", "HEAD") or request.headers.get_all("authorization"):
+        return False
+    return any(
+        part.split(";")[0].strip().lower() == "text/html"
+        for value in request.headers.get_all("accept")
+        for part in value.split(",")
+    )
+
+
+def _with_challenge(result: ZitadelGuardResult) -> ZitadelGuardResult:
+    """The answer of a refusal that has no challenge yet, with the challenge of an API."""
+    if result.kind != "refuse" or "www-authenticate" in result.headers:
+        return result
+    headers = result.headers.copy()
+    for challenge in binding_challenges({}, "", ()):
+        headers.add("www-authenticate", str(challenge))
+    return replace(result, headers=headers)
+
+
+def _api_login(request: Request, result: ZitadelGuardResult) -> ZitadelGuardResult:
+    """The answer in place of a redirect to the login page: a 401 with a challenge. The cookies
+    of the redirect are kept."""
+    if result.kind == "redirect":
+        cookies = secured(request, result.cookies)
+        return refuse(
+            401,
+            "login_required",
+            challenge=binding_challenges({}, "", ()),
+            headers=[("set-cookie", cookie) for cookie in cookies],
+        )
+    return _with_challenge(result)
+
+
+def _browser_only(request: Request, result: ZitadelGuardResult) -> ZitadelGuardResult:
+    """Only a browser page load is redirected to the login page. Any other caller without a
+    session gets 401 with a challenge, from the login guard and from every guard after it."""
+    if _browser_page(request):
+        return result
+    signed_out = result.kind == "redirect" or (
+        result.kind == "refuse" and result.status == 401 and result.code == "login_required"
+    )
+    return _api_login(request, result) if signed_out else result
 
 
 @dataclass(kw_only=True)
@@ -181,16 +226,16 @@ class ZitadelLoginGuard:
 
     def _login(self, request: Request) -> ZitadelGuardResult:
         parts = self._parts
+        if not _browser_page(request):
+            return _browser_only(request, refuse(401, "login_required"))
         if parts.login_path is not None:
             return self._page(request, parts.login_path)
-        if parts.login is None or not _page_load(request):
+        if parts.login is None:
             return refuse(401, "login_required")
         return _start_login(parts.login, request)
 
     def _page(self, request: Request, login_path: str) -> ZitadelGuardResult:
         """The login page of the hosted mode, which the application serves."""
-        if not _page_load(request):
-            return refuse(401, "login_required")
         sign_in = self._parts.sign_in or ZitadelSignInOptions()
         try:
             check_sign_in_options(sign_in)
@@ -406,6 +451,8 @@ class ZitadelPermissionGuard:
         team: str | None = None,
     ) -> None:
         kind = subject_kind(subject)
+        if isinstance(subject, ZitadelRole) and subject.value == "":
+            raise config_invalid("role")
         if not permissions.can_answer(kind):
             raise config_invalid("decider")
         if object is not None and kind != "action":
@@ -421,7 +468,7 @@ class ZitadelPermissionGuard:
     def decide(
         self, request: Request, context: ZitadelGuardContext | None = None
     ) -> ZitadelGuardResult:
-        result = _current(self._inner, request, context)
+        result = _browser_only(request, _current(self._inner, request, context))
         if result.kind != "proceed":
             return result
         if result.principal is None:
@@ -451,7 +498,7 @@ class ZitadelAssuranceGuard:
     ) -> ZitadelGuardResult:
         result = _current(self._inner, request, context)
         if result.kind != "proceed":
-            return result
+            return _browser_only(request, result)
         parts, principal = self._parts, result.principal
         if principal is not None and meets_assurance(
             self._assurance,
@@ -467,9 +514,8 @@ class ZitadelAssuranceGuard:
         # A browser with a session gets a new login, an API client gets the challenge.
         if (
             parts.login is not None
-            and _page_load(request)
+            and _browser_page(request)
             and result.session is not None
-            and request.headers.get("authorization") is None
         ):
             return _start_login(parts.login, request, wanted)
         values = wanted.acr or (tuple(parts.mfa_acr_values) if wanted.mfa else ())
@@ -494,7 +540,7 @@ class ZitadelActorGuard:
     ) -> ZitadelGuardResult:
         result = _current(self._inner, request, context)
         if result.kind != "proceed":
-            return result
+            return _browser_only(request, result)
         principal = result.principal
         # Without a caller nothing shows that nobody acts for another person.
         passes = principal is not None and (

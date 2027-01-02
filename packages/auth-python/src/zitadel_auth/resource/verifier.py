@@ -14,7 +14,7 @@ from zitadel_auth.dialect.dialect import (
     ZitadelExpectation,
     ZitadelPrincipal,
     ZitadelTokenVerifier,
-    ZitadelV4Dialect,
+    ZitadelV5Dialect,
     check_expectation,
 )
 from zitadel_auth.failure.failure import ZitadelAuthError
@@ -92,7 +92,7 @@ class ZitadelRemoteVerifier:
         dialect: ZitadelDialect | None = None,
     ) -> None:
         self._client = client
-        self._dialect = dialect or ZitadelV4Dialect()
+        self._dialect = dialect or ZitadelV5Dialect()
         self._services = client.services
         self._cache_for = cache_for_seconds
 

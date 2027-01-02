@@ -49,12 +49,16 @@ async function setup(
     wrap(
       guard,
       async (_request, { principal }) => new Response(principal?.id),
-    )(new Request(url, { headers, method }));
+    )(new Request(url, { headers: { accept: "text/html", ...headers }, method }));
   return { issuer, auth, cookie, call, expectation };
 }
 
 const admin = ZitadelRole.from("admin");
-const roles = { "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } } };
+const roles = {
+  "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } },
+  roles: ["admin"],
+  team_id: "t",
+};
 
 const session = { team: "t" as never, claims: { ...roles, scope: "orders:read" } };
 const apiToken = (issuer: ZitadelFakeIssuer) =>
@@ -431,7 +435,7 @@ function hosted(status: number, config: Partial<ZitadelAuthConfig> = {}) {
     )(
       new Request(`https://app.example.com${target}`, {
         method,
-        headers: { cookie: "__Host-zitadel_session_abc=tok" },
+        headers: { accept: "text/html", cookie: "__Host-zitadel_session_abc=tok" },
       }),
     );
   return { guards: auth.guards, decide };
@@ -729,14 +733,14 @@ describe("AChainChecksTheCallerItReturns", () => {
   it("refuses a resource guard that finds another caller than the session", async () => {
     const { auth, call, cookie, resource, authorization } = await mixed();
     const all = new ZitadelAllGuards(auth.guards.login(), resource.guard());
-    expect((await call(all, { authorization, cookie })).status).toBe(302);
+    expect((await call(all, { authorization, cookie })).status).toBe(401);
   });
 
   it("does not pass the role of another instance on the token caller", async () => {
     const { call, resource, authorization } = await mixed();
     const other = await setup(session);
     const all = new ZitadelAllGuards(resource.guard(), other.auth.guards.role(admin));
-    expect((await call(all, { authorization, cookie: other.cookie })).status).toBe(302);
+    expect((await call(all, { authorization, cookie: other.cookie })).status).toBe(401);
   });
 
   it("refuses stacked guards that find different callers", async () => {
@@ -744,7 +748,7 @@ describe("AChainChecksTheCallerItReturns", () => {
     const inner = wrap(auth.guards.role(admin), async () => new Response("ran"));
     const outer = wrap(resource.guard(), async (request) => inner(request));
     const response = await outer(new Request(url, { headers: { authorization, cookie } }));
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(401);
   });
 });
 
@@ -786,5 +790,66 @@ describe("GuardOptionsThatTheGuardDoesNotUseAreRefused", () => {
     const { auth } = await setup();
     expect(() => auth.guards.role(admin, { team, callers: ["user"] })).not.toThrow();
     expect(() => auth.guards.reject({ problemDetails: true })).not.toThrow();
+  });
+});
+
+describe("ANonBrowserRequestGetsAChallengeInsteadOfALogin", () => {
+  const answer = (guard: ZitadelGuard, headers: Record<string, string>, method = "GET") =>
+    wrap(
+      guard,
+      async () => new Response("ran"),
+    )(new Request(url, { headers, method }));
+
+  it.each([
+    ["no accept", {}],
+    ["json", { accept: "application/json" }],
+    ["a wildcard", { accept: "*/*" }],
+    ["a bearer token", { accept: "text/html", authorization: "Bearer at" }],
+  ] as const)("answers 401 with a challenge to %s on the login", async (_name, headers) => {
+    const { auth } = await setup();
+    const response = await answer(auth.guards.login(), { ...headers });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toMatch(/^Bearer/);
+  });
+
+  it("answers a write to the login with a challenge", async () => {
+    const { auth } = await setup();
+    const response = await answer(auth.guards.login(), { accept: "text/html" }, "POST");
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toMatch(/^Bearer/);
+  });
+
+  it("answers a signed-out caller of a role with a challenge, not a login", async () => {
+    const { auth } = await setup();
+    const response = await answer(auth.guards.role(admin), { accept: "application/json" });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toMatch(/^Bearer/);
+  });
+
+  it("answers a signed-out caller of an actor with a challenge, not a login", async () => {
+    const { auth } = await setup();
+    const response = await answer(auth.guards.actor(), { accept: "application/json" });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toMatch(/^Bearer/);
+  });
+
+  it("answers a session that needs a stronger login to a caller that is no page", async () => {
+    const { auth, cookie } = await setup();
+    const response = await answer(auth.guards.stepUp({ mfa: true }), {
+      accept: "application/json",
+      cookie,
+    });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBeTruthy();
+  });
+
+  it("sends a page load of a session that needs a stronger login to the login", async () => {
+    const { auth, cookie } = await setup();
+    const response = await answer(auth.guards.stepUp({ mfa: true }), {
+      accept: "text/html",
+      cookie,
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toContain("/authorize?");
   });
 });

@@ -40,7 +40,11 @@ import type {
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
 
 const url = "https://mcp.example.com/mcp";
-const roles = { "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } } };
+const roles = {
+  "urn:zitadel:iam:org:project:roles": { admin: { t: "x" } },
+  roles: ["admin"],
+  team_id: "t",
+};
 function server(): McpServer {
   const made = new McpServer({ name: "todos", version: "1" });
   const reply = (text: string) => ({ content: [{ type: "text" as const, text }] });

@@ -778,6 +778,8 @@ class Gate:
                 "auth_time": int(self.issuer.clock.now()),
                 "urn:zitadel:iam:user:resourceowner:id": team,
                 "urn:zitadel:iam:org:project:roles": {r: {team: "x"} for r in caller["roles"]},
+                "team_id": team,
+                "roles": caller["roles"],
                 **(extra or {}),
             }
         )

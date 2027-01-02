@@ -23,6 +23,9 @@ async function serve() {
   const jar = new Map<string, string>();
   const send = async (url: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
+    if (!headers.has("accept")) {
+      headers.set("accept", "text/html");
+    }
     headers.set("cookie", [...jar].map(([name, value]) => `${name}=${value}`).join("; "));
     const request = new Request(url, { ...init, headers });
     const { origin, pathname } = new URL(url);
@@ -314,7 +317,11 @@ function hostedApp() {
   const send = (path: string, cookie = "tok", method = "GET") => {
     const request = new Request(`https://app.example.com${path}`, {
       method,
-      headers: { cookie: `__Host-zitadel_session_abc=${cookie}`, "sec-fetch-site": "same-origin" },
+      headers: {
+        accept: "text/html",
+        cookie: `__Host-zitadel_session_abc=${cookie}`,
+        "sec-fetch-site": "same-origin",
+      },
     });
     return path === "/orders" ? orders(request) : routes(request);
   };

@@ -4,6 +4,7 @@ from typing import Any
 
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.config.config import ZitadelAuthConfig
+from zitadel_auth.dialect.dialect import ZitadelV4Dialect, ZitadelV5Dialect
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.parts import create_parts
 
@@ -16,6 +17,12 @@ def test_FillsEveryPartWithADefault() -> None:
     assert parts.credential is not None and parts.dialect is not None
     auth = ZitadelAuth(_CONFIG)
     assert auth.cache is not None and auth.clock.now() > 0
+
+
+def test_ReadsTheNextgenDialectUnlessAnOptionNamesAnother() -> None:
+    assert isinstance(create_parts(_CONFIG, ZitadelAuthOptions()).dialect, ZitadelV5Dialect)
+    v4 = ZitadelV4Dialect()
+    assert create_parts(_CONFIG, ZitadelAuthOptions(dialect=v4)).dialect is v4
 
 
 class _Credential:

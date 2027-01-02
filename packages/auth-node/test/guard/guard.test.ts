@@ -1,6 +1,9 @@
 import {
   allows,
+  approvedCaller,
   bearerToken,
+  browserPage,
+  claimCaller,
   openSession,
   refuse,
   wrap,
@@ -8,7 +11,7 @@ import {
   type ZitadelGuardResult,
   withSessionCookies,
 } from "../../src/guard/guard.ts";
-import { ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
+import { ZitadelPrincipal, ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
 import { ZitadelRole } from "../../src/identifier/identifier.ts";
 import {
@@ -68,6 +71,44 @@ describe("BearerToken", () => {
 
   it("ignores another scheme", () => {
     expect(read("Basic abc")).toBeUndefined();
+  });
+});
+
+describe("ABrowserPageIsAPageLoadThatAcceptsHtml", () => {
+  const page = (method: string, headers: Record<string, string>) =>
+    browserPage(new Request(url, { method, headers }));
+
+  it.each([
+    ["a GET that accepts html", "GET", { accept: "text/html" }],
+    ["a HEAD that accepts html", "HEAD", { accept: "text/html" }],
+    ["html among other types", "GET", { accept: "application/json, text/html;q=0.9" }],
+    ["a media type in another case", "GET", { accept: "TEXT/HTML" }],
+  ] as const)("reads %s as a page", (_name, method, headers) => {
+    expect(page(method, headers)).toBe(true);
+  });
+
+  it.each([
+    ["a write", "POST", { accept: "text/html" }],
+    ["a GET with no accept", "GET", {}],
+    ["a wildcard", "GET", { accept: "*/*" }],
+    ["json only", "GET", { accept: "application/json" }],
+    ["a bearer token", "GET", { accept: "text/html", authorization: "Bearer at" }],
+    ["an empty authorization", "GET", { accept: "text/html", authorization: "" }],
+  ] as const)("does not read %s as a page", (_name, method, headers) => {
+    expect(page(method, headers)).toBe(false);
+  });
+});
+
+describe("AnApprovedCallerStaysWithTheRequest", () => {
+  it("reads no caller before one is approved", () => {
+    expect(approvedCaller(new Request(url))).toBeUndefined();
+  });
+
+  it("reads the caller that a guard approved", () => {
+    const request = new Request(url);
+    const principal = new ZitadelPrincipal({ kind: "user", id: "ada" as never });
+    expect(claimCaller(request, principal, undefined)).toBe(true);
+    expect(approvedCaller(request)).toBe(principal);
   });
 });
 

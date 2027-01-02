@@ -10,7 +10,7 @@ from zitadel_auth.credential.credential import (
     ZitadelPublicCredential,
     ZitadelSecretCredential,
 )
-from zitadel_auth.dialect.dialect import ZitadelDialect, ZitadelV4Dialect
+from zitadel_auth.dialect.dialect import ZitadelDialect, ZitadelV5Dialect
 from zitadel_auth.failure.failure import config_invalid
 from zitadel_auth.options import ZitadelAuthOptions
 from zitadel_auth.port.port import ZitadelServices, create_services
@@ -41,4 +41,4 @@ def create_parts(config: ZitadelAuthConfig, options: ZitadelAuthOptions) -> Zita
         timeout=options.timeout,
         wait_until=options.wait_until,
     )
-    return ZitadelParts(services, options.dialect or ZitadelV4Dialect(), credential)
+    return ZitadelParts(services, options.dialect or ZitadelV5Dialect(), credential)
