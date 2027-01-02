@@ -6,6 +6,11 @@ use poem::test::TestClient;
 use poem::{EndpointExt, Request, Route, handler};
 
 use super::*;
+use crate::dialect::{ZitadelPrincipal, ZitadelV4Dialect};
+use crate::guard::{
+    ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, from_fn,
+};
+use crate::poem::ZitadelPoemRequire;
 use crate::session::ZitadelUserSession;
 use crate::testkit::web::web_auth;
 use crate::testkit::{ZitadelFakeUser, ZitadelFixedClock};
@@ -44,6 +49,30 @@ async fn signed_in_as(auth: &ZitadelAuth, user: &str) -> String {
         .filter_map(|cookie| cookie.to_str().ok()?.split(';').next())
         .collect::<Vec<_>>()
         .join("; ")
+}
+
+/// Admits `user` whatever the request says, with the principal that its session carries.
+fn admits(user: &'static str) -> impl ZitadelGuard {
+    from_fn(move |_: ZitadelGuardRequest| async move {
+        ZitadelGuardResult::Proceed(ZitadelProceed {
+            principal: Some(
+                ZitadelFakeUser::new(user)
+                    .session()
+                    .principal(&ZitadelV4Dialect)
+                    .expect("a principal"),
+            ),
+            ..ZitadelProceed::default()
+        })
+    })
+}
+
+/// Answers with the principal that the request carries, or `anonymous`.
+#[handler]
+fn caller(request: &Request) -> String {
+    request
+        .extensions()
+        .get::<ZitadelPrincipal>()
+        .map_or_else(|| "anonymous".to_owned(), |p| p.id().to_string())
 }
 
 #[tokio::test]
@@ -109,4 +138,95 @@ async fn a_route_reads_no_session_from_a_tampered_cookie() {
 
     answer.assert_status(StatusCode::OK);
     answer.assert_text("anonymous").await;
+}
+
+#[tokio::test]
+async fn a_session_inside_a_guard_refuses_a_second_user_with_403() {
+    let auth = web_auth(&now());
+    let cookie = signed_in_as(&auth, "grace").await;
+    let client = TestClient::new(
+        Route::new().at(
+            "/orders",
+            caller
+                .with(ZitadelPoemSession::new(&auth).expect("session"))
+                .with(ZitadelPoemRequire::new(admits("ada"))),
+        ),
+    );
+
+    let answer = client.get("/orders").header(COOKIE, cookie).send().await;
+
+    answer.assert_status(StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_session_inside_a_guard_keeps_the_guard_caller_without_a_cookie() {
+    let auth = web_auth(&now());
+    let client = TestClient::new(
+        Route::new().at(
+            "/orders",
+            caller
+                .with(ZitadelPoemSession::new(&auth).expect("session"))
+                .with(ZitadelPoemRequire::new(admits("ada"))),
+        ),
+    );
+
+    let answer = client.get("/orders").send().await;
+
+    answer.assert_status(StatusCode::OK);
+    answer.assert_text("ada").await;
+}
+
+#[tokio::test]
+async fn a_session_inside_a_guard_keeps_the_guard_caller_with_the_same_user_cookie() {
+    let auth = web_auth(&now());
+    let cookie = signed_in_as(&auth, "ada").await;
+    let client = TestClient::new(
+        Route::new().at(
+            "/orders",
+            caller
+                .with(ZitadelPoemSession::new(&auth).expect("session"))
+                .with(ZitadelPoemRequire::new(admits("ada"))),
+        ),
+    );
+
+    let answer = client.get("/orders").header(COOKIE, cookie).send().await;
+
+    answer.assert_status(StatusCode::OK);
+    answer.assert_text("ada").await;
+}
+
+#[tokio::test]
+async fn a_session_outside_a_guard_refuses_a_second_user_with_403() {
+    let auth = web_auth(&now());
+    let cookie = signed_in_as(&auth, "grace").await;
+    let client = TestClient::new(
+        Route::new().at(
+            "/orders",
+            caller
+                .with(ZitadelPoemRequire::new(admits("ada")))
+                .with(ZitadelPoemSession::new(&auth).expect("session")),
+        ),
+    );
+
+    let answer = client.get("/orders").header(COOKIE, cookie).send().await;
+
+    answer.assert_status(StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_session_outside_a_guard_keeps_the_guard_caller_without_a_cookie() {
+    let auth = web_auth(&now());
+    let client = TestClient::new(
+        Route::new().at(
+            "/orders",
+            caller
+                .with(ZitadelPoemRequire::new(admits("ada")))
+                .with(ZitadelPoemSession::new(&auth).expect("session")),
+        ),
+    );
+
+    let answer = client.get("/orders").send().await;
+
+    answer.assert_status(StatusCode::OK);
+    answer.assert_text("ada").await;
 }

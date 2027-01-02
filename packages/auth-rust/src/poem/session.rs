@@ -54,7 +54,7 @@ impl<E: Endpoint> Endpoint for ZitadelPoemSessionEndpoint<E> {
     type Output = Response;
 
     async fn call(&self, mut request: Request) -> Result<Response> {
-        let Some(parts) = adapter::parts(
+        let Some(mut parts) = adapter::parts(
             request.method().clone(),
             request.original_uri(),
             request.headers().clone(),
@@ -62,6 +62,7 @@ impl<E: Endpoint> Endpoint for ZitadelPoemSessionEndpoint<E> {
         ) else {
             return Ok(Response::builder().status(StatusCode::BAD_REQUEST).finish());
         };
+        adapter::sync(request.extensions(), &mut parts.extensions);
         match adapter::open_session(&self.middleware, parts).await {
             Opened::Answer(answer) => Ok(super::require::into_poem(answer)),
             Opened::Proceed {
