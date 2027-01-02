@@ -40,6 +40,7 @@ use Zitadel\Auth\Internal\AnonymousSessions;
 use Zitadel\Auth\Internal\Binding;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\McpRules;
+use Zitadel\Auth\Internal\OwnedSessions;
 use Zitadel\Auth\Internal\StrictJson;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
@@ -77,6 +78,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
     private ZitadelProtectedResource $resource;
     private McpRules $rules;
     private AnonymousSessions $anonymousSessions;
+    private OwnedSessions $ownedSessions;
     private \Uri\Rfc3986\Uri $address;
 
     /** @var list<ZitadelProofCheckerInterface> */
@@ -137,6 +139,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         }
         $this->resource = $auth->resource($resourceUrl, $audiences, scopes: $scopes, callers: $callers, verifier: $verifier, proofs: $proofs);
         $this->anonymousSessions = new AnonymousSessions($auth->services, $resourceUrl->value);
+        $this->ownedSessions = new OwnedSessions($auth->services);
         $this->rules = new McpRules($registry);
         $this->address = new \Uri\Rfc3986\Uri($resourceUrl->value);
         $port = $this->address->getPort();
@@ -377,7 +380,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         }
         $id = $message['id'] ?? null;
         if ($principal === null) {
-            return fn(): ResponseInterface => $this->answer($request, $handler, null, null, $message, $method, $id);
+            return fn(): ResponseInterface => $this->answer($request, $handler, null, $message, $method, $id);
         }
         // The SDK binds a session to this token, and tools read the caller from it.
         $token = new AccessToken(
@@ -386,7 +389,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         );
         $request = $request->withAttribute(AccessToken::class, $token);
 
-        return fn(): ResponseInterface => $this->answer($request, $handler, $token, $principal, $message, $method, $id);
+        return fn(): ResponseInterface => $this->answer($request, $handler, $principal, $message, $method, $id);
     }
 
     /**
@@ -398,13 +401,12 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
     private function answer(
         ServerRequestInterface $request,
         RequestHandlerInterface $handler,
-        ?AccessToken $token,
         ?ZitadelPrincipal $principal,
         array $message,
         string $method,
         mixed $id,
     ): ResponseInterface {
-        $response = $this->inSession($request, $handler, $token, $method);
+        $response = $this->inSession($request, $handler, $principal, $method);
         if (!array_key_exists($method, self::LISTS) || $response->getStatusCode() >= 400) {
             return $this->filtered($response, $principal, $method, $id);
         }
@@ -427,7 +429,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             $params = [...(Json::map($message['params'] ?? null) ?? []), 'cursor' => $page->nextCursor];
             $body = Json::encode([...$message, 'params' => $params]);
             $next = $request->withBody($this->auth->services->http->streamFactory->createStream($body));
-            $page = self::parse($this->inSession($next, $handler, $token, $method))->result ?? null;
+            $page = self::parse($this->inSession($next, $handler, $principal, $method))->result ?? null;
             if (!$page instanceof \stdClass) {
                 return $this->error($id, -32603, 'permission_missing');
             }
@@ -494,17 +496,19 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
      * the first caller with a token claims it, and it then never changes its owner. The SDK binds
      * a session to one principal for good, so it is told the same one for both. It is told only
      * for a session that the cache knows: else the SDK compares the caller of the token itself.
+     * A token with other scopes, roles or team is another owner, and an owner holds at most
+     * 100 sessions.
      */
     private function inSession(
         ServerRequestInterface $request,
         RequestHandlerInterface $handler,
-        ?AccessToken $token,
+        ?ZitadelPrincipal $principal,
         string $method,
     ): ResponseInterface {
         $cache = $this->auth->services->cache;
         $key = fn(string $session): string => 'zitadel:mcp:session:' . hash('sha256', Json::encode([$this->resourceUrl->value, $session]));
         $session = $request->getHeaderLine('Mcp-Session-Id');
-        $anonymous = $token === null;
+        $anonymous = $principal === null;
         if ($session !== '') {
             $known = $key($session);
             $owner = $cache->get($known . ':owner');
@@ -512,24 +516,26 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
             // Somebody else learns nothing: the answer is the one for an unknown session.
             // A session that was claimed has an owner, and one that a token opened has an opener.
             $holder = $owner ?? $cache->get($known . ':opener');
-            $asked = $token === null ? null : hash('sha256', $token->getPrincipal());
+            $asked = $principal === null ? null : self::owner($principal);
             if ($holder === null ? !$open : $holder !== $asked) {
                 return $this->status(404);
             }
-            if ($token === null) {
+            if ($principal === null) {
                 $anonymous = true;
                 $cache->put($known . ':open', '1', self::SESSION_LIFE);
                 $this->anonymousSessions->used($known);
             } else {
-                $caller = hash('sha256', $token->getPrincipal());
                 if ($open && $cache->addIfAbsent($known . ':claim', self::SESSION_LIFE)) {
-                    $owner = $caller;
+                    $owner = $asked;
                 }
                 // Another request can claim at the same time, also one of the same caller.
                 $owner ??= $cache->get($known . ':owner');
-                $anonymous = $owner === $caller;
+                $anonymous = $owner === $asked;
                 if ($anonymous) {
-                    $cache->put($known . ':owner', $caller, self::SESSION_LIFE);
+                    $cache->put($known . ':owner', $asked, self::SESSION_LIFE);
+                    foreach ($this->ownedSessions->add($asked, $known, $session) as $dropped) {
+                        $this->end($request, $handler, $dropped);
+                    }
                 }
                 if ($open && $anonymous) {
                     $this->anonymousSessions->forget($known);
@@ -538,7 +544,7 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
         }
         // Only `initialize` opens a session.
         $reservation = null;
-        if ($token === null && $session === '' && $method === 'initialize') {
+        if ($principal === null && $session === '' && $method === 'initialize') {
             [$reservation, $dropped] = $this->anonymousSessions->reserve();
             if ($reservation === null) {
                 return $this->status(429);
@@ -556,21 +562,39 @@ final readonly class ZitadelMcpEndpoint implements MiddlewareInterface
                 $this->anonymousSessions->settle($reservation, $opened === '' ? null : $key($opened), $opened);
             }
         }
-        if ($token === null && $session === '' && $opened !== '') {
+        if ($principal === null && $session === '' && $opened !== '') {
             $cache->put($key($opened) . ':open', '1', self::SESSION_LIFE);
         }
-        if ($token !== null && $session === '' && $opened !== '') {
-            $cache->put($key($opened) . ':opener', hash('sha256', $token->getPrincipal()), self::SESSION_LIFE);
+        if ($principal !== null && $session === '' && $opened !== '') {
+            $owner = self::owner($principal);
+            $cache->put($key($opened) . ':opener', $owner, self::SESSION_LIFE);
+            foreach ($this->ownedSessions->add($owner, $key($opened), $opened) as $dropped) {
+                $this->end($request, $handler, $dropped);
+            }
         }
         // The opener stays as long as the session is in use.
-        if ($session !== '' && $token !== null && $cache->get($key($session) . ':opener') !== null) {
-            $cache->put($key($session) . ':opener', hash('sha256', $token->getPrincipal()), self::SESSION_LIFE);
+        if ($session !== '' && $principal !== null && $cache->get($key($session) . ':opener') !== null) {
+            $cache->put($key($session) . ':opener', self::owner($principal), self::SESSION_LIFE);
         }
         if ($session !== '' && $anonymous && $request->getMethod() === 'DELETE' && $response->getStatusCode() < 300) {
             $this->anonymousSessions->forget($key($session));
         }
 
         return $response;
+    }
+
+    /**
+     * The owner of a session: the caller and the rights it holds. Another token of the same user
+     * with other scopes, roles or team is another owner.
+     */
+    private static function owner(ZitadelPrincipal $principal): string
+    {
+        $scopes = array_map(static fn(ZitadelScope $scope): string => $scope->value, $principal->scopes);
+        sort($scopes);
+        $roles = array_map(static fn(ZitadelRole $role): string => $role->value, $principal->roles());
+        sort($roles);
+
+        return hash('sha256', Json::encode([$principal->id->value, $scopes, $roles, $principal->team?->value]));
     }
 
     /**

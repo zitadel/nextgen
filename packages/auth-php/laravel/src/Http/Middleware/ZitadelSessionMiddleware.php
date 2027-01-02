@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Laravel\Http\Middleware;
 
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -43,7 +44,28 @@ final readonly class ZitadelSessionMiddleware
             return $next($request);
         }
 
-        return $this->adapter->through($auth->sessionMiddleware(), $request, $next);
+        return $this->adapter->through($auth->sessionMiddleware(), $request, $this->rendered($next));
+    }
+
+    /**
+     * Reports and renders an error of the application inside the session, so that the renewed
+     * cookies of the session reach the browser with the error page.
+     *
+     * @param \Closure(Request): Response $next
+     * @return \Closure(Request): Response
+     */
+    private function rendered(\Closure $next): \Closure
+    {
+        return function (Request $request) use ($next): Response {
+            try {
+                return $next($request);
+            } catch (\Throwable $e) {
+                $handler = $this->app->make(ExceptionHandler::class);
+                $handler->report($e);
+
+                return $handler->render($request, $e);
+            }
+        };
     }
 
     /** The library loads the session on its own routes, and a renewal there would undo a logout. */

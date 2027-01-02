@@ -58,6 +58,11 @@ final readonly class ZitadelRemoteVerifier implements ZitadelTokenVerifierInterf
         if ($claims->get('active') !== true || $claims->get('token_type') === 'refresh_token') {
             throw $invalid;
         }
+        // Introspection answers in the form of RFC 7662, which may name no JWT type, so a required type must be named by the answer.
+        $type = $claims->get('typ');
+        if ($want->tokenType !== null && (!is_string($type) || strcasecmp($type, $want->tokenType) !== 0)) {
+            throw $invalid;
+        }
         $expiry = $claims->time('exp') ?? throw $invalid;
         if ($expiry + $this->leeway <= $now) {
             throw new ZitadelTokenExpiredException('The token expired.');

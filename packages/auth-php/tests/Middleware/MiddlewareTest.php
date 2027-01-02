@@ -58,6 +58,13 @@ final class MiddlewareTest extends AuthTestCase
         yield 'gives nothing without a session' => [static function (self $t): void {
             self::assertSame('', (string) $t->auth()->sessionMiddleware()->process($t->request(), self::echoing())->getBody());
         }];
+        yield 'gives nothing to a cross-site write' => [static function (self $t): void {
+            $auth = $t->auth();
+            $cookies = $t->logIn($auth)->cookies;
+            $request = $t->request($cookies, [], 'POST')->withHeader('Sec-Fetch-Site', 'cross-site');
+
+            self::assertSame('', (string) $auth->sessionMiddleware()->process($request, self::echoing())->getBody());
+        }];
         foreach (['refused' => [400, ''], 'failed' => [500, '+session']] as $name => [$status, $left]) {
             yield "names no caller after a {$name} renewal of an expired token" => [static function (self $t) use ($status, $left): void {
                 $auth = $t->auth();

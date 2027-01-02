@@ -359,6 +359,16 @@ final class LogoutTest extends AuthTestCase
         yield 'nonsense' => [static function (self $t): void {
             self::assertSame(400, $t->receiver()->receive($t->post('nonsense'))->getStatusCode());
         }];
+        yield 'a form body over the limit' => [static function (self $t): void {
+            $token = $t->issuer->sign(
+                ['aud' => self::CLIENT, 'jti' => 'j2', 'sid' => 'sid-1', 'events' => [self::EVENT => new \stdClass()]],
+                $t->clock->now()->getTimestamp(),
+                'logout+jwt',
+            );
+            $request = new ServerRequest('POST', 'https://app.example.com/auth/backchannel-logout', [], 'logout_token=' . $token . '&pad=' . str_repeat('a', 1_048_577));
+
+            self::assertSame(400, $t->receiver()->receive($request)->getStatusCode());
+        }];
         yield 'a nonce' => [static function (self $t): void {
             $receiver = $t->receiver();
 

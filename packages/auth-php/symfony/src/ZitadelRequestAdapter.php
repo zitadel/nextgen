@@ -9,7 +9,6 @@ use Nyholm\Psr7\ServerRequest;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
-use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -56,17 +55,15 @@ final readonly class ZitadelRequestAdapter
         return $psr;
     }
 
-    /** The whole request, for the parts that read a body. */
+    /**
+     * The request with its body as a stream. Nothing is read here: a part that reads the body does it
+     * in bounded chunks, so that a body is never buffered before the caller is checked.
+     */
     public function toPsrWithBody(Request $request): ServerRequestInterface
     {
-        // The bridge of Symfony sorts the query, which would break a signature over the request.
-        // So its request is used only for the body and the form fields.
-        $whole = new PsrHttpFactory($this->factory, $this->factory, $this->factory, $this->factory)->createRequest($request);
-
         return $this->toPsr($request)
-            ->withBody($whole->getBody())
-            ->withParsedBody($whole->getParsedBody())
-            ->withUploadedFiles($whole->getUploadedFiles());
+            ->withBody($this->factory->createStreamFromResource($request->getContent(true)))
+            ->withParsedBody($request->request->all() ?: null);
     }
 
     /** @param bool $streamed for a response whose body must not be buffered, such as an event stream */

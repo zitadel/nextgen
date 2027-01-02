@@ -53,6 +53,9 @@ final class ZitadelSessionMiddlewareTest extends TestCase
             return $principal instanceof ZitadelPrincipal ? $principal->id->value : 'guest';
         });
         Route::get('/end', static fn(): Response => response('ended')->withoutCookie('zitadel-session'));
+        Route::get('/boom', static function (): never {
+            throw new \RuntimeException('The application failed.');
+        });
     }
 
     public function testResolvesNothingForARequestWithoutASessionCookie(): void
@@ -65,6 +68,11 @@ final class ZitadelSessionMiddlewareTest extends TestCase
     public function testGivesTheCallerToTheApplication(): void
     {
         $this->actingAsZitadel('ada')->get('/who')->assertSee('ada');
+    }
+
+    public function testWritesTheSlidSessionCookieWhenTheApplicationFails(): void
+    {
+        $this->later()->get('/boom')->assertStatus(500)->assertCookie('zitadel-session', encrypted: false);
     }
 
     public function testWritesTheSlidSessionCookie(): void

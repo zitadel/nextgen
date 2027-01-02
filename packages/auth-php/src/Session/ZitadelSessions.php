@@ -163,7 +163,8 @@ final readonly class ZitadelSessions
             } catch (ZitadelRenewalRefusedException) {
                 return $this->refused($session, $now);
             } catch (ZitadelTemporaryException $e) {
-                $session = $session->withUnavailable($e);
+                // The old tokens are not written back, since another server may have renewed the login.
+                return [$session->withUnavailable($e), []];
             }
         }
         if (!$save) {

@@ -191,7 +191,11 @@ use Zitadel\Auth\Session\ZitadelUserSessionStoreInterface;
 use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
-/** Loads and renews the session, without requiring one. */
+/**
+ * Loads and renews the session, without requiring one. A cross-site write gets no session. The
+ * cookies of a renewal reach the browser only on a response that comes out of this middleware, so an
+ * error middleware of the application goes inside it, where it turns the exception into a response.
+ */
 function withSession(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandlerInterface $app): ResponseInterface
 {
     return $auth->sessionMiddleware()->process($request, $app);

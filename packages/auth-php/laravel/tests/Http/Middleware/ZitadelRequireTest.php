@@ -56,6 +56,7 @@ final class ZitadelRequireTest extends TestCase
             'allowed' => Gate::allows('is-ada'),
         ];
         Route::get('/required', $who)->middleware(ZitadelRequire::login());
+        Route::get('/signed-out', $ok)->middleware(ZitadelRequire::signedOut('/'));
         Route::get('/authenticated', $who)->middleware('auth:zitadel');
         Route::get('/open', $who);
         Route::match(['GET', 'POST'], '/login', $ok)->middleware(ZitadelRequire::login());
@@ -124,6 +125,11 @@ final class ZitadelRequireTest extends TestCase
             yield $path => ['GET', $path, 401];
         }
         yield '/reject' => ['GET', '/reject', 401];
+    }
+
+    public function testLetsASignedOutVisitorThroughASignedOutPage(): void
+    {
+        $this->get('/signed-out')->assertOk()->assertContent('ok');
     }
 
     #[DataProvider('guarded')]

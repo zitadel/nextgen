@@ -290,6 +290,25 @@ final class VerifierTest extends AuthTestCase
         $this->refusesTheIncompleteAnswer(['token_type' => 'refresh_token']);
     }
 
+    public function testRefusesAnOpaqueTokenWhenAResourceRequiresAType(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $this->issuer->answer('/introspect', ['active' => true, 'aud' => 'api', 'sub' => 'u', 'iss' => $this->issuer->issuer->value, 'exp' => $now + 300]);
+        $want = new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience('api')], 'at+jwt');
+        $this->expectException(ZitadelTokenInvalidException::class);
+
+        $this->auth()->verifiers->remote()->verify(new ZitadelAccessToken('t'), $want);
+    }
+
+    public function testAcceptsAnAnswerThatNamesTheRequiredType(): void
+    {
+        $now = $this->clock->now()->getTimestamp();
+        $this->issuer->answer('/introspect', ['active' => true, 'aud' => 'api', 'sub' => 'u', 'iss' => $this->issuer->issuer->value, 'exp' => $now + 300, 'typ' => 'at+jwt']);
+        $want = new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience('api')], 'at+jwt');
+
+        self::assertSame('u', $this->auth()->verifiers->remote()->verify(new ZitadelAccessToken('t'), $want)->id->value);
+    }
+
     /** @param array<string, mixed> $changes */
     #[DataProvider('incomplete')]
     public function testIntrospectionNeedsExpiryIssuerAndStart(array $changes, ?int $start = null, bool $accepted = false): void

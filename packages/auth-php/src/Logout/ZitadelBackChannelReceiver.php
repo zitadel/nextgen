@@ -32,6 +32,7 @@ use Zitadel\Auth\Telemetry\ZitadelAttributes;
 final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiverInterface
 {
     private const string EVENT = 'http://schemas.openid.net/event/backchannel-logout';
+    private const int MAX_BYTES = 1_048_576;
 
     /** @param list<ZitadelAlgorithmInterface> $algorithms */
     public function __construct(
@@ -76,7 +77,18 @@ final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver
         $body = $request->getParsedBody();
         $token = is_array($body) ? ($body['logout_token'] ?? null) : null;
         if ($token === null) {
-            parse_str((string) $request->getBody(), $form);
+            $stream = $request->getBody();
+            if ($stream->isSeekable()) {
+                $stream->rewind();
+            }
+            $raw = '';
+            while (!$stream->eof() && strlen($raw) <= self::MAX_BYTES) {
+                $raw .= $stream->read(8192);
+            }
+            if (strlen($raw) > self::MAX_BYTES) {
+                throw new ZitadelTokenInvalidException('The message is too large.');
+            }
+            parse_str($raw, $form);
             $token = $form['logout_token'] ?? null;
         }
         if (!is_string($token)) {

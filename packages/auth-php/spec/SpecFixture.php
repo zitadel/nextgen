@@ -15,6 +15,7 @@ use Zitadel\Auth\Config\ZitadelLifetime;
 use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -95,7 +96,7 @@ final class SpecFixture
             $web ? $lifetime : null,
         );
         $named = $options === null ? [] : $options(new SpecParts($server, $clock, $http, $cache, $sealer, $lifetime));
-        $arguments = ['clock' => $clock, 'logger' => $logger, ...$named];
+        $arguments = ['clock' => $clock, 'logger' => $logger, 'dialect' => new ZitadelV4Dialect(), ...$named];
         $auth = new ZitadelAuth($config, $http, $cache, self::options($arguments));
         $fixture = new self($auth, $server, $clock, $http, $transport, $router, $logger, $cache);
         if ($web) {

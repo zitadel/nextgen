@@ -182,6 +182,26 @@ final class SessionTest extends SessionTestCase
         self::assertSame('refresh-1', $sessions->load($this->request($cookies))?->tokens->refreshToken?->reveal());
     }
 
+    public function testATemporaryRenewalFailureWritesNoTokensBackToTheStore(): void
+    {
+        $store = new ZitadelMemoryStore();
+        $source = new ZitadelStoredSession($store, $this->sealer(), $this->lifetime(), $this->clock);
+        $now = $this->clock->now()->getTimestamp();
+        $login = $this->session()->withTokens(new ZitadelTokenSet(
+            new ZitadelAccessToken('access-old'),
+            $now + 10,
+            new ZitadelRefreshToken('refresh-old'),
+        ));
+        $cookies = $source->save($login);
+        $stored = $store->read($login->id);
+        $this->clock->advance(600);
+        $this->issuer->answer('/token', [], 503);
+
+        $this->sessions($source)->fresh($this->request($cookies));
+
+        self::assertSame($stored, $store->read($login->id));
+    }
+
     public function testNeverDeletesTheCookieAfterARefusal20sLaterGivesTryAgain(): void
     {
         $source = $this->cookieSource();

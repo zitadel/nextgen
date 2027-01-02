@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Laravel;
 
-use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use GuzzleHttp\Psr7\ServerRequest;
 use GuzzleHttp\Psr7\Utils;
@@ -14,7 +13,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
-use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
@@ -55,16 +53,15 @@ final readonly class ZitadelRequestAdapter
         return $psr;
     }
 
-    /** The whole request, for the parts that read a body. */
+    /**
+     * The request with its body as a stream. Nothing is read here: a part that reads the body does it
+     * in bounded chunks, so that a body is never buffered before the caller is checked.
+     */
     public function toPsrWithBody(Request $request): ServerRequestInterface
     {
-        $factory = new HttpFactory();
-        $whole = new PsrHttpFactory($factory, $factory, $factory, $factory)->createRequest($request);
-
         return $this->toPsr($request)
-            ->withBody($whole->getBody())
-            ->withParsedBody($whole->getParsedBody())
-            ->withUploadedFiles($whole->getUploadedFiles());
+            ->withBody(Utils::streamFor($request->getContent(true)))
+            ->withParsedBody($request->request->all() ?: null);
     }
 
     public function toLaravel(ResponseInterface $response): Response

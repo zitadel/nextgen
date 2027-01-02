@@ -271,6 +271,7 @@ final class FakesTest extends TestCase
     {
         $user = ZitadelFakeIssuer::create()->user('robot')
             ->asService()
+            ->inTeam(new ZitadelTeamId('team-1'))
             ->withRole(new ZitadelRole('admin'))
             ->withScope(new ZitadelScope('orders:read'));
         $request = $user->request(new Psr17Factory(), 'GET', 'https://api.test/');

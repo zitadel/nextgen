@@ -17,6 +17,7 @@ use Zitadel\Auth\Failure\ZitadelTryAgainException;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\Caller;
+use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
 use Zitadel\Auth\Session\ZitadelCookie;
@@ -61,6 +62,9 @@ final readonly class ZitadelSessionMiddleware implements MiddlewareInterface
                 return $this->http->responseFactory->createResponse(503)->withHeader('Retry-After', '5');
             }
             [$session, $cookies, $checked] = [null, [], $e];
+        }
+        if ($session !== null && CrossSite::writes($request, $this->sessions->host($request))) {
+            $session = null;
         }
         if ($hosted) {
             $request = $request->withAttribute(ZitadelSessions::CHECKED, [$this->sessions, $checked]);

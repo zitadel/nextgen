@@ -51,6 +51,13 @@ final class ZitadelRequestAdapterTest extends TestCase
         self::assertSame(['logout_token' => 'x'], $psr->getParsedBody());
     }
 
+    public function testReadsTheRawBodyAsAStream(): void
+    {
+        $request = Request::create('https://app.example.com/orders', 'POST', content: '{"a":1}');
+
+        self::assertSame('{"a":1}', (string) new ZitadelRequestAdapter()->toPsrWithBody($request)->getBody());
+    }
+
     public function testKeepsTheCookiesOfAPsrResponseUnchanged(): void
     {
         $response = new ZitadelRequestAdapter()->toLaravel(new PsrResponse(302, [

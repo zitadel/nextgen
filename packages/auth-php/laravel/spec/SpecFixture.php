@@ -17,9 +17,11 @@ use Orchestra\Testbench\Foundation\Application as Testbench;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use Zitadel\Auth\Authorize\ZitadelAssurance;
+use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Laravel\Http\Middleware\ZitadelRequire;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
 use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 /**
  * A Laravel application that logs in at the mock server, and a browser that visits it. Requests
@@ -62,6 +64,7 @@ final class SpecFixture
             'session_idle' => 3600,
             'session_max' => 7200,
         ]);
+        $app->instance(ZitadelAuthOptions::class, new ZitadelAuthOptions(dialect: new ZitadelV4Dialect()));
         if ($bindings !== null) {
             $bindings($app);
         }

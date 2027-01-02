@@ -402,7 +402,7 @@ final class GuardsTest extends AuthTestCase
                 }
             };
             $guards = $t->auth(new ZitadelAuthOptions(clock: $t->clock, authorizeSteps: [$step]))->guards;
-            $result = $guards->all($guards->login(), $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin());
+            $result = $guards->all($guards->login(), $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin()->withHeader('Accept', 'text/html'));
 
             self::assertInstanceOf(ZitadelRefuse::class, $result);
             self::assertSame([500, ZitadelErrorCode::ConfigInvalid], [$result->status, $result->errorCode]);
@@ -424,7 +424,7 @@ final class GuardsTest extends AuthTestCase
                 }
             };
             $guards = $t->auth(new ZitadelAuthOptions(clock: $t->clock, authorizeSteps: [$step]))->guards;
-            $result = $guards->all($guards->login(), $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin());
+            $result = $guards->all($guards->login(), $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin()->withHeader('Accept', 'text/html'));
 
             self::assertInstanceOf(ZitadelRefuse::class, $result);
             self::assertSame([503, ZitadelErrorCode::ServerUnavailable], [$result->status, $result->errorCode]);
@@ -1023,6 +1023,20 @@ final class GuardsTest extends AuthTestCase
         self::assertInstanceOf(ZitadelRefuse::class, $result);
         self::assertSame(403, $result->status);
         self::assertNull($result->challenge);
+    }
+
+    public function testLoginDoesNotPassAServiceTokenAfterAGuardFoundIt(): void
+    {
+        $auth = $this->auth();
+        $expectation = new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience('https://api.test')], 'at+jwt');
+        $token = $this->issuer->sign(['aud' => 'https://api.test', 'sub' => 'svc', 'client_id' => 'svc'], $this->clock->now()->getTimestamp());
+        $request = $this->request()->withHeader('Authorization', 'Bearer ' . $token);
+        $both = $auth->guards->reject([ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service], $expectation);
+
+        $result = $auth->guards->all($both, $auth->guards->login())->decide($request);
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(401, $result->status);
     }
 
     public function testAllRefusesAGuardThatFindsAnotherCaller(): void
