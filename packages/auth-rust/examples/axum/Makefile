@@ -15,4 +15,5 @@ serve:
 	ZITADEL_SECRET=0123456789abcdef0123456789abcdef \
 	ZITADEL_SESSION_IDLE=3600 \
 	ZITADEL_SESSION_MAX=86400 \
+	API_AUDIENCE=https://orders.example.com \
 	cargo run

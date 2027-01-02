@@ -108,16 +108,6 @@ testcontainers = { version = "0.29", features = ["http_wait_plain"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync", "test-util"] }
 url = "2"
 
-[[example]]
-name = "poem"
-path = "examples/poem.rs"
-required-features = ["poem", "mcp"]
-
-[[example]]
-name = "salvo"
-path = "examples/salvo.rs"
-required-features = ["salvo", "mcp"]
-
 [[test]]
 name = "spec"
 path = "tests/spec/main.rs"
@@ -149,5 +139,5 @@ opt-level = 3
 
 [workspace]
 members = ["examples/actix", "examples/api", "examples/axum", "examples/hosted", "examples/mcp",
-    "examples/warp", "examples/web"]
+    "examples/poem", "examples/salvo", "examples/warp", "examples/web"]
 exclude = ["fuzz"]

@@ -5354,6 +5354,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "zitadel-auth-example-poem-web"
+version = "0.0.0"
+dependencies = [
+ "http 1.6.0",
+ "poem",
+ "rmcp",
+ "schemars 1.2.3",
+ "serde",
+ "tokio",
+ "zitadel-auth",
+]
+
+[[package]]
+name = "zitadel-auth-example-salvo-web"
+version = "0.0.0"
+dependencies = [
+ "http 1.6.0",
+ "rmcp",
+ "salvo",
+ "schemars 1.2.3",
+ "serde",
+ "tokio",
+ "zitadel-auth",
+]
+
+[[package]]
 name = "zitadel-auth-example-warp-web"
 version = "0.0.0"
 dependencies = [
