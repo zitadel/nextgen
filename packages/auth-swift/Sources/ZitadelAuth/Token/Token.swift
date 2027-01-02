@@ -201,6 +201,8 @@ public final class ZitadelTokens: @unchecked Sendable {
     private let projectScopes: (@Sendable ([ZitadelProjectId]) -> [ZitadelScope])?
     private let lock = NSLock()
     private var sources: [String: ZitadelServiceTokenSource] = [:]
+    private var sourceOrder: [String] = []
+    private let maxSources = 100
     private let revocations = ZitadelRevocations()
 
     public init(
@@ -234,8 +236,12 @@ public final class ZitadelTokens: @unchecked Sendable {
     private func source(_ key: String, _ make: () -> ZitadelServiceTokenSource) -> ZitadelServiceTokenSource {
         lock.withLock {
             if let found = sources[key] { return found }
+            if sources.count >= maxSources, !sourceOrder.isEmpty {
+                sources[sourceOrder.removeFirst()] = nil
+            }
             let made = make()
             sources[key] = made
+            sourceOrder.append(key)
             return made
         }
     }

@@ -5,6 +5,8 @@ scratch = $(if $(SWIFT_SCRATCH_ROOT),--scratch-path $(SWIFT_SCRATCH_ROOT)/$(1))
 
 test:
 	swift test $(call scratch,library)
+	swift test --package-path vapor-adapter $(call scratch,vapor-adapter)
+	swift test --package-path hummingbird-adapter $(call scratch,hummingbird-adapter)
 	$(MAKE) spec
 
 adapters:

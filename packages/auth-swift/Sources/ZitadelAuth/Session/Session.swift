@@ -290,7 +290,7 @@ public struct ZitadelSessions: Sendable {
             return (next, true)
         } catch let error as ZitadelAuthError where error.code == .serverUnavailable {
             next.unavailable = error
-            return (next, true)
+            return (next, nil)
         } catch let error as ZitadelAuthError where error.code == .renewalRefused {
             return try await refused(session, expiresAt, error)
         }

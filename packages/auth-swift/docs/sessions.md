@@ -22,7 +22,7 @@ let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(sessionSource: st
 
 ## Renewal
 
-The library renews the access token before it expires. It renews once for parallel requests of one session. Use `auth.middleware()` to load and renew a session in your own handler. It also ends the cookie of a session that the server refuses.
+The library renews the access token before it expires. It renews once for parallel requests of one session. Use `auth.middleware()` to load and renew a session in your own handler. When the server cannot renew the token, the stored tokens and the cookie stay as they were, so that a later request renews again. It also ends the cookie of a session that the server refuses.
 
 ```swift
 return try await auth.middleware().handle(request) { _, caller in

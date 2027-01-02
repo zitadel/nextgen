@@ -74,6 +74,11 @@ private final class Collected: ResponseBodyWriter, @unchecked Sendable {
     consuming func finish(_ trailingHeaders: HTTPFields?) async throws {}
 }
 
+private func failure(_ error: any HTTPResponseError) -> ZitadelHttpResponse {
+    ZitadelHttpResponse(
+        status: error.status.code, headers: ZitadelHeaders(), body: Data(error.status.reasonPhrase.utf8))
+}
+
 /// Protects a route with a guard of ZITADEL.
 public struct ZitadelHummingbirdGuard<Context: RequestContext>: RouterMiddleware {
     private let guardian: any ZitadelGuardInterface
@@ -94,7 +99,13 @@ public struct ZitadelHummingbirdGuard<Context: RequestContext>: RouterMiddleware
         -> Response
     {
         let found = try await zitadelRequest(request, bodyLimit: 1024 * 1024)
-        let response = try await guardian.wrap(found) { _, caller in try await collected(handler(caller)) }
+        let response = try await guardian.wrap(found) { _, caller in
+            do {
+                return try await collected(handler(caller))
+            } catch let error as any HTTPResponseError {
+                return failure(error)
+            }
+        }
         return hummingbirdResponse(response)
     }
 }

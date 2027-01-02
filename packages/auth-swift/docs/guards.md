@@ -25,7 +25,11 @@ Guards that run after each other approve one caller. Every role, step-up and act
 
 A service token passes a guard only with `callers: [.service]` and an expectation.
 
-A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin. It answers 403. A request with a token is not affected.
+A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin. It answers 403. A request with a token is not affected. `ZitadelSessionMiddleware` gives such a request no session and no caller either.
+
+With `ZitadelAllGuards`, a `login()` after a guard that found a service caller does not pass that caller: the service token needs a guard that accepts services.
+
+When the handler of an adapter guard (`protect`) throws, the error becomes the response, with its status. The renewed session cookies still go out with it. With Hummingbird, only an error that conforms to `HTTPResponseError` keeps its status; another error is thrown on and its cookies are not sent.
 
 ## Ask for a stronger login
 

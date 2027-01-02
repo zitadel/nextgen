@@ -337,6 +337,17 @@ private struct Refusing: ZitadelUserSessionSource {
         #expect(await setup.call(all, headers).status == 200)
     }
 
+    @Test func doesNotLetALoginGuardInsideAllPassAServiceCaller() async throws {
+        let setup = try await Setup()
+        let all = try ZitadelAllGuards([
+            try setup.auth.guards.reject(
+                ZitadelRejectOptions(callers: [.user, .service], expectation: setup.expectation)),
+            try setup.auth.guards.login(),
+        ])
+        let headers = ZitadelHeaders([("authorization", try await setup.serviceToken())])
+        #expect(await setup.call(all, headers).status == 401)
+    }
+
     @Test func appliesTheCallersOfALaterAPIGuardToTheCheckedCaller() async throws {
         let setup = try await Setup()
         let headers = ZitadelHeaders([("authorization", try await setup.serviceToken())])
@@ -887,6 +898,22 @@ private func serve(_ guardian: any ZitadelGuardInterface, _ request: ZitadelHttp
     @Test func refusesSignInOnALoginGuardOutsideTheHostedMode() async throws {
         #expect(
             try await field { _ = try $0.login(signIn: ZitadelSignInOptions()) } == "config_invalid (signIn)")
+    }
+
+    @Test func refusesSignInInTheGuardPartsOutsideTheHostedMode() async throws {
+        let setup = try await Setup()
+        var parts = ZitadelGuardParts(dialect: setup.auth.dialect, verifier: setup.auth.tokenVerifier)
+        parts.signIn = ZitadelSignInOptions(flowPurpose: "reauth")
+        let error = #expect(throws: ZitadelAuthError.self) { _ = try ZitadelGuards(parts) }
+        #expect(error?.code == .configInvalid && error?.field == "signIn")
+    }
+
+    @Test func acceptsSignInInTheGuardPartsInTheHostedMode() async throws {
+        let setup = try await Setup()
+        var parts = ZitadelGuardParts(dialect: setup.auth.dialect, verifier: setup.auth.tokenVerifier)
+        parts.loginPath = "/login"
+        parts.signIn = ZitadelSignInOptions(flowPurpose: "reauth")
+        _ = try ZitadelGuards(parts)
     }
 
     @Test func refusesProblemDetailsOnARoleGuardOfAPage() async throws {

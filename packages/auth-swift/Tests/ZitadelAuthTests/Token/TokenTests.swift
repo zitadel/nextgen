@@ -321,6 +321,15 @@ private struct HeldTokenRequest: ZitadelHttpClient {
         #expect(tokens.service() as AnyObject === tokens.service() as AnyObject)
     }
 
+    @Test func forgetsTheOldestSourceOfTheScopesPastTheLimit() throws {
+        let tokens = try Setup().auth.tokens
+        let first = tokens.service(scopes: [try ZitadelScope("s0")]) as AnyObject
+        for index in 1...100 { _ = tokens.service(scopes: [try ZitadelScope("s\(index)")]) }
+        #expect(tokens.service(scopes: [try ZitadelScope("s0")]) as AnyObject !== first)
+        let last = tokens.service(scopes: [try ZitadelScope("s100")]) as AnyObject
+        #expect(tokens.service(scopes: [try ZitadelScope("s100")]) as AnyObject === last)
+    }
+
     @Test func hasTheFormAndTheKeyThatAllLibrariesShare() async throws {
         let issuer = ZitadelFakeIssuer()
         let cache = PutSpy(clock: issuer.clock)

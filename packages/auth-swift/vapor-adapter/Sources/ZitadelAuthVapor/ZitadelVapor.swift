@@ -60,6 +60,17 @@ private struct ApprovedCaller: StorageKey {
     typealias Value = ZitadelApproval
 }
 
+private func failure(_ error: any Error, _ request: Request) -> ZitadelHttpResponse {
+    request.logger.report(error: error)
+    let abort = error as? any AbortError
+    let status = abort?.status ?? .internalServerError
+    var headers = ZitadelHeaders()
+    for (name, value) in abort?.headers ?? HTTPHeaders() { headers.add(name, value) }
+    headers.set("content-type", "text/plain; charset=utf-8")
+    let text = abort?.reason ?? status.reasonPhrase
+    return ZitadelHttpResponse(status: Int(status.code), headers: headers, body: Data(text.utf8))
+}
+
 /// Protects a route with a guard of ZITADEL.
 public struct ZitadelVaporGuard: AsyncMiddleware {
     private let guardian: any ZitadelGuardInterface
@@ -79,7 +90,11 @@ public struct ZitadelVaporGuard: AsyncMiddleware {
         let response = try await ZitadelApproved.$caller.withValue(earlier) {
             try await guardian.wrap(found) { _, caller in
                 request.storage[ApprovedCaller.self] = ZitadelApproved.caller
-                return try await collected(handler(caller), request)
+                do {
+                    return try await collected(handler(caller), request)
+                } catch {
+                    return failure(error, request)
+                }
             }
         }
         return vaporResponse(response)

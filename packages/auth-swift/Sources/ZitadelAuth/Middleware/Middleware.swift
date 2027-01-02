@@ -26,6 +26,11 @@ public struct ZitadelSessionMiddleware: Sendable {
         if hosted, ownRoute(request.address?.path ?? "") {
             return try await next(request, ZitadelGuardContext(state: state))
         }
+        if crossSite(request, sessions) != nil {
+            return try await ZitadelApproved.$caller.withValue(nil) {
+                try await next(request, ZitadelGuardContext(state: state))
+            }
+        }
         var session: ZitadelUserSession?
         do {
             session = try await state.open(sessions, request).session

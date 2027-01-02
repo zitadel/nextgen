@@ -72,6 +72,7 @@ public struct ZitadelRemoteVerifier: ZitadelTokenVerifier {
         -> ZitadelPrincipal
     {
         try want.check()
+        guard want.tokenType == nil else { throw ZitadelAuthError(.tokenInvalid) }
         let key = "zitadel:introspection:\(sha256URL(token.reveal()))"
         var claims: ZitadelClaims?
         if cacheForSeconds > 0, let value = try? await services.cache.get(key) {

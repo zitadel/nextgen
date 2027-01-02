@@ -131,7 +131,7 @@ private func find(
         }
         if let mine = guardOwner(first), checked.owner == mine {
             // A login guard only reads the session, which an earlier one did.
-            if first is ZitadelLoginGuard {
+            if first is ZitadelLoginGuard, checked.principal.kind == .user {
                 return .proceed(ZitadelProceed(principal: checked.principal, session: checked.session))
             }
             if let reject = first as? ZitadelRejectGuard, reject.repeats(checked.session) {
@@ -533,7 +533,10 @@ public final class ZitadelAllGuards: ZitadelGuardInterface, WrappingGuard {
 public struct ZitadelGuards: Sendable {
     let parts: ZitadelGuardParts
 
-    public init(_ parts: ZitadelGuardParts) { self.parts = parts }
+    public init(_ parts: ZitadelGuardParts) throws {
+        if parts.loginPath == nil, parts.signIn != ZitadelSignInOptions() { throw ZitadelAuthError.config("signIn") }
+        self.parts = parts
+    }
 
     /// Only the login page of the hosted mode reads the sign-in options.
     public func login(signIn: ZitadelSignInOptions? = nil) throws -> ZitadelLoginGuard {

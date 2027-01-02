@@ -35,7 +35,7 @@ The initializer does not call the server. Call `try await auth.ready()` to fail 
 
 ## Serve the login routes
 
-With Hummingbird, one middleware serves `/auth/login`, the callback and logout, and loads the session of each request.
+With Hummingbird, one middleware serves `/auth/login`, the callback and logout, and passes other requests on. The guards open the session of each request.
 
 ```swift
 import Hummingbird

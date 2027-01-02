@@ -72,6 +72,7 @@ private let idleSeconds = 30.0 * 60
 // An unknown name reads the rules again at most this often.
 private let relistSeconds = 1.0
 private let maxSessionRules = 100
+private let maxOwnedSessions = 100
 private let modernProtocol = "2026-07-28"
 
 private func misspelled(_ value: ZitadelJSON, _ names: [String]) -> Bool {
@@ -98,10 +99,32 @@ private func ownerOf(_ principal: ZitadelPrincipal?) -> String {
     guard let principal else { return "anonymous" }
     let claims = principal.claims
     let client = claims["client_id"]?.string ?? claims["azp"]?.string
+    let scopes = principal.scopes.map(\.value).sorted()
+    let roles = principal.roles().map(\.value).sorted()
     return ZitadelJSON.array([
         .string(principal.kind.rawValue), claims["iss"] ?? .null, client.map(ZitadelJSON.string) ?? .null,
-        .string(principal.id.value),
+        .string(principal.id.value), .array(scopes.map { ZitadelJSON.string($0) }),
+        .array(roles.map { ZitadelJSON.string($0) }), principal.team.map { ZitadelJSON.string($0.value) } ?? .null,
     ]).text()
+}
+
+private struct OwnedSession {
+    let key: String
+    let session: String
+}
+
+private func ownedSessions(_ text: String?) -> [OwnedSession] {
+    guard let text, let list = (try? zitadelParseStrict(text))?.array else { return [] }
+    return list.compactMap { item in
+        guard let pair = item.array, pair.count == 2, let key = pair[0].string, let session = pair[1].string else {
+            return nil
+        }
+        return OwnedSession(key: key, session: session)
+    }
+}
+
+private func encodeOwnedSessions(_ list: [OwnedSession]) -> String {
+    ZitadelJSON.array(list.map { one in ZitadelJSON.array([.string(one.key), .string(one.session)]) }).text()
 }
 
 private func entryOf(_ method: String, _ params: ZitadelJSONObject) -> (list: ZitadelListKind, name: ZitadelJSON?)? {
@@ -479,6 +502,9 @@ public final class ZitadelMcpEndpoint: Sendable {
         {
             return refused
         }
+        if let made = answer.headers["mcp-session-id"], made != session, let principal {
+            await track(made, principal)
+        }
         let method = parsed?["method"]?.string ?? ""
         return await ListFilter(endpoint: self).filtered(
             answer,
@@ -537,6 +563,44 @@ public final class ZitadelMcpEndpoint: Sendable {
             await close(evicted.key, evicted.session)
         }
         return nil
+    }
+
+    private func track(_ session: String, _ principal: ZitadelPrincipal) async {
+        let cache = auth.services.cache
+        let locker = auth.services.locker
+        let key = sessionKey(session)
+        let owner = sha256(Data(ownerOf(principal).utf8)).map { String(format: "%02x", $0) }.joined()
+        let name = "zitadel:mcp:owned:" + owner
+        do {
+            let overflow = try await locker.withLock(name, leaseSeconds: 10, waitSeconds: 5) {
+                () async throws -> [OwnedSession] in
+                let text = try await cache.get(name)
+                var list = ownedSessions(text)
+                list.removeAll { $0.key == key }
+                list.append(OwnedSession(key: key, session: session))
+                let excess = max(0, list.count - maxOwnedSessions)
+                let dropped = Array(list.prefix(excess))
+                list.removeFirst(excess)
+                try await cache.put(name, encodeOwnedSessions(list), lifeSeconds: sessionSeconds)
+                return dropped
+            }
+            for one in overflow { await endOwned(one) }
+        } catch {
+            auth.services.warn(error)
+        }
+    }
+
+    private func endOwned(_ one: OwnedSession) async {
+        do {
+            try await auth.services.cache.put(one.key, "closed", lifeSeconds: sessionSeconds)
+        } catch {
+            auth.services.warn(error)
+            return
+        }
+        var headers = ZitadelHeaders()
+        headers.set("mcp-session-id", one.session)
+        _ = try? await handler.fetch(
+            ZitadelHttpRequest(method: "DELETE", url: options.resourceURL.value, headers: headers), authInfo: nil)
     }
 
     private func close(_ key: String, _ session: String) async {

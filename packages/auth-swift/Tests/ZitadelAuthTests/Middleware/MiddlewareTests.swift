@@ -178,6 +178,17 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
         }
         #expect(response.text == "none")
     }
+
+    @Test func hidesTheSessionAndTheCallerFromACrossSiteWrite() async throws {
+        let setup = try await Setup()
+        let request = ZitadelHttpRequest(
+            method: "POST", url: "https://app.example.com/",
+            headers: ["cookie": setup.cookie, "sec-fetch-site": "cross-site"])
+        let response = try await setup.auth.middleware().handle(request) { _, context in
+            page("\(context.principal?.id.value ?? "none"),\(context.session?.userId.value ?? "none")")
+        }
+        #expect(response.text == "none,none")
+    }
 }
 
 @Suite private struct ARequestHasOneCaller {

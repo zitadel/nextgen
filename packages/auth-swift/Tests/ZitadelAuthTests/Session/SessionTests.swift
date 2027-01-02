@@ -75,6 +75,17 @@ private func code(_ work: () throws -> Void) -> ZitadelErrorCode? {
         #expect(code { _ = try later.session?.accessToken() } == .serverUnavailable)
     }
 
+    @Test func keepsTheStoredRecordWhenTheServerIsDown() async throws {
+        let opened = try await openSessions(stored: true)
+        let saved = try await opened.sessions.load(request(opened.cookies))?.lastUsed
+        opened.issuer.answer("/token") { ZitadelHttpResponse(status: 503) }
+        opened.clock.advance(120)
+        _ = try await opened.sessions.open(request(opened.cookies))
+        let after = try await opened.sessions.load(request(opened.cookies))
+        #expect(after?.lastUsed == saved)
+        #expect(after?.tokens.refreshToken?.reveal() == "r")
+    }
+
     @Test(arguments: [false, true]) func clearsTheCookieOfAnExpiredSession(stored: Bool) async throws {
         let opened = try await openSessions(stored: stored)
         opened.clock.advance(660)

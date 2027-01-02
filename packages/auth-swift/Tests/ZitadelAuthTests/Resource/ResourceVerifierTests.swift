@@ -389,4 +389,19 @@ private func refusedByTheServer(_ extra: ZitadelJSONObject, without: [String] = 
         let inactive = ZitadelJSONObject([("active", false)])
         #expect(try await refusedByTheServer(inactive) == "token_invalid")
     }
+
+    @Test func refusesAnOpaqueTokenWhenTheResourceExpectsAType() async throws {
+        let issuer = ZitadelFakeIssuer()
+        let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
+        issuer.answer("/introspect") { ZitadelHttpResponse(status: 200, body: Data(#"{"active":true}"#.utf8)) }
+        let want = ZitadelExpectation(
+            issuer: try ZitadelIssuer(issuer.issuer), audiences: [try ZitadelAudience(issuer.clientId)],
+            tokenType: "at+jwt")
+        let code = await errorCode {
+            _ = try await ZitadelRemoteVerifier(auth.tokenClient, services: issuer.services)
+                .verify(try ZitadelAccessToken("opaque"), expecting: want)
+        }
+        #expect(code == "token_invalid")
+        #expect(issuer.requests.filter { $0.url.path == "/introspect" }.isEmpty)
+    }
 }

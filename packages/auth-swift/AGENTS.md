@@ -14,7 +14,7 @@ Run them from this directory.
 ## Frameworks
 
 - Hummingbird 2 and the official MCP Swift SDK are run by the specs; Vapor 4 is compiled only.
-- The adapter middlewares serve `auth.routes()` and load the session; adapter guards give `protect`.
+- The adapter middlewares serve `auth.routes()` and pass other requests on; adapter guards give `protect`, which opens the session of each request.
 
 ## Rules
 

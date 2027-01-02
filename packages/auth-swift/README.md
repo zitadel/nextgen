@@ -32,7 +32,7 @@ import ZitadelAuthHummingbird
 
 let auth = try ZitadelAuth(ZitadelAuthConfig.fromEnv())
 let router = Router()
-// /auth/login, the callback, logout and the session of each request.
+// /auth/login, the callback and logout. Other requests pass on.
 router.add(middleware: try ZitadelHummingbirdMiddleware<BasicRequestContext>(auth))
 ```
 

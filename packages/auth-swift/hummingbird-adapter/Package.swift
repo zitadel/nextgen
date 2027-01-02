@@ -15,6 +15,12 @@ let package = Package(
             dependencies: [
                 .product(name: "ZitadelAuth", package: "auth-swift"),
                 .product(name: "Hummingbird", package: "hummingbird"),
-            ])
+            ]),
+        .testTarget(
+            name: "ZitadelAuthHummingbirdTests",
+            dependencies: [
+                "ZitadelAuthHummingbird",
+                .product(name: "HummingbirdTesting", package: "hummingbird"),
+            ]),
     ]
 )

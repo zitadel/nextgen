@@ -26,6 +26,8 @@ let response = await endpoint.fetch(request)
 
 Send `/mcp` and `/.well-known/` to `endpoint.fetch`. The endpoint does not stream: it answers each request with one body. A token must name the server in its `aud` claim. By default the endpoint accepts the `resourceURL` there. On ZITADEL v4, set `audiences` to the project ID. The list replaces the resource address.
 
+A session belongs to the caller that opened it. Another user, another client, or the same user with other scopes, roles or team gets 404 for it, as for an unknown session. A user keeps at most 100 sessions: when one more opens, the oldest of that user is ended, and no other user loses a session.
+
 ## Require scopes per tool
 
 Put a rule in the `_meta` of a tool, prompt or resource (`ZitadelPolicyMeta`). A rule has `public`, `roles`, `scopes`, `callers`, `team`, `login`, `proof` or `visibleToEveryone`.

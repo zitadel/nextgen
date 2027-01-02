@@ -238,7 +238,7 @@ public final class ZitadelAuth: Sendable {
         webLogout = logout
         loopbackLogin = login ?? ZitadelLogin(parts)
         storedIndex = index
-        guards = ZitadelGuards(
+        guards = try ZitadelGuards(
             ZitadelGuardParts(
                 sessions: sessions, dialect: dialect, login: login, verifier: verifier, permissions: permissions,
                 clock: services.clock, leewaySeconds: config.leewaySeconds, mfaAcrValues: options.mfaAcrValues,

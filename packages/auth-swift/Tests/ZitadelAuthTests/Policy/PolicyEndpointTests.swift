@@ -1324,6 +1324,19 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
         #expect(try await use("first") == 200)
     }
 
+    @Test func refusesAnotherScopeOfTheSameUserAndClient() async throws {
+        let app = try await opened(["sub": "alice", "client_id": "first", "scope": "a"])
+        func use(_ scope: String) async throws -> Int {
+            try await app.request(
+                "ping", [:], ["sub": "alice", "client_id": "first", "scope": .string(scope)],
+                headers: ["mcp-session-id": "s1"]
+            ).status
+        }
+        #expect(try await use("a") == 200)
+        #expect(try await use("a b") == 404)
+        #expect(try await use("a") == 200)
+    }
+
     @Test func hidesTheSessionOfAUserFromACallerWithoutAToken() async throws {
         #expect(try await ping(opened(["sub": "alice"]), nil) == 404)
     }
@@ -1409,6 +1422,34 @@ private func ping(_ app: McpApp, _ user: String?) async throws -> Int {
     #expect(try await call(nil).status == 401)
     #expect(try await call(["sub": "alice"]).text.contains("plain by alice"))
     #expect(try await call(["sub": "bob"]).status == 404)
+}
+
+@Test private func endsTheOldestSessionOfAnOwnerPastTheLimit() async throws {
+    let counter = Box(0)
+    let ended = Box<[String]>([])
+    let app = try McpApp(
+        ClosureMcpHandler { request, _ in
+            if request.method == "DELETE" {
+                ended.change { $0.append(request.headers["mcp-session-id"] ?? "") }
+                return ZitadelHttpResponse(status: 204)
+            }
+            var headers = ZitadelHeaders()
+            if request.headers["mcp-session-id"] == nil {
+                let id = counter.change { (value: inout Int) -> String in
+                    value += 1
+                    return "s\(value)"
+                }
+                headers.set("mcp-session-id", id)
+            }
+            return ZitadelHttpResponse(status: 200, headers: headers)
+        })
+    _ = try await app.request("initialize", [:], ["sub": "bob"])
+    for _ in 0..<101 {
+        _ = try await app.request("initialize", [:], ["sub": "alice"])
+    }
+    #expect(ended.value == ["s2"])
+    #expect(try await app.request("ping", [:], ["sub": "alice"], headers: ["mcp-session-id": "s2"]).status == 404)
+    #expect(try await app.request("ping", [:], ["sub": "bob"], headers: ["mcp-session-id": "s1"]).status == 200)
 }
 
 @Test private func keepsTheRulesWhenALaterRequestAsksForAnotherServer() async throws {
