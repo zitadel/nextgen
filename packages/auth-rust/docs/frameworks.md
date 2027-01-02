@@ -111,6 +111,8 @@ A guard with a body limit reads the body up to that limit, and a larger body is 
 `protect` is the default. For a route that needs more than one filter after the guard, use the filter style: `ZitadelWarpRequire::new(guard).extract()` is a filter that gives `(ZitadelWarpPrincipal, Bytes)` or rejects with the refusal of the guard. Its refusal is a `ZitadelWarpRefusal`, and `ZitadelWarpRefusal::recover` turns it into a reply. `recover` handles only that refusal, so a method or path mismatch still falls through to the next route.
 
 ```rust
+use bytes::Bytes;
+use warp::reply::Response;
 use warp::Filter;
 use zitadel_auth::warp::{ZitadelWarpPrincipal, ZitadelWarpRefusal, ZitadelWarpRequire};
 
