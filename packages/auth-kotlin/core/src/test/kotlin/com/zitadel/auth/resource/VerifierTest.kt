@@ -80,6 +80,28 @@ class VerifierTest {
     }
 
     @Test
+    fun refusesAnOpaqueTokenThatDoesNotNameTheWantedType() {
+        introspects(emptyMap())
+        val verifier = ZitadelRemoteVerifier(auth.tokenClient())
+        val error = assertFailsWith<ZitadelAuthException> { verifier.verify(opaque, typed()) }
+        assertEquals(ZitadelErrorCode.TOKEN_INVALID, error.code())
+    }
+
+    @Test
+    fun acceptsAnOpaqueTokenThatNamesTheWantedType() {
+        introspects(mapOf("token_type" to "at+jwt"))
+        val verifier = ZitadelRemoteVerifier(auth.tokenClient())
+        assertEquals("u", verifier.verify(opaque, typed()).id.value)
+    }
+
+    private fun typed(): ZitadelExpectation =
+        ZitadelExpectation(
+            ZitadelIssuer.of(issuer.issuer()),
+            listOf(ZitadelAudience.of("app")),
+            "at+jwt",
+        )
+
+    @Test
     fun keepsAPositiveAnswerForTheGivenTime() {
         introspects(mapOf("amr" to listOf("pwd")))
         val verifier = ZitadelRemoteVerifier(auth.tokenClient(), 30, null)

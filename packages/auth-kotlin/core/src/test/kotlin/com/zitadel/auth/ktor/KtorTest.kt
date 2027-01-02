@@ -5,6 +5,10 @@ import com.zitadel.auth.auth.ZitadelAuthOptions
 import com.zitadel.auth.config.ZitadelAuthConfig
 import com.zitadel.auth.dialect.ZitadelExpectation
 import com.zitadel.auth.dialect.ZitadelPrincipal
+import com.zitadel.auth.failure.ZitadelErrorCode
+import com.zitadel.auth.guard.ZitadelGuard
+import com.zitadel.auth.guard.ZitadelProceed
+import com.zitadel.auth.guard.ZitadelRefuse
 import com.zitadel.auth.guard.ZitadelRejectOptions
 import com.zitadel.auth.identifier.ZitadelAudience
 import com.zitadel.auth.identifier.ZitadelIssuer
@@ -472,5 +476,133 @@ class KtorTest {
         val response = client.get("/api") { bearerAuth(fixture.issuer.token(ADA, AUDIENCE)) }
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("ada", response.bodyAsText())
+    }
+
+    @Test
+    fun optionalAuthenticateRefusesASentBadToken() = testApplication {
+        val fixture = Fixture()
+        application {
+            install(Authentication) {
+                zitadel("zitadel") {
+                    guard = fixture.auth.guards().role(fixture.admin, fixture.api, null)
+                }
+            }
+            routing {
+                authenticate("zitadel", optional = true) {
+                    get("/api") { call.respondText("anonymous") }
+                }
+            }
+        }
+        val response =
+            client.get("/api") { header(HttpHeaders.Authorization, "Bearer not-a-token") }
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+    }
+
+    @Test
+    fun optionalAuthenticateAnswersAFailureInsteadOfServingAnAnonymousCaller() = testApplication {
+        application {
+            install(Authentication) {
+                zitadel("zitadel") {
+                    guard = ZitadelGuard { _, _ ->
+                        ZitadelRefuse.of(503, ZitadelErrorCode.SERVER_UNAVAILABLE)
+                    }
+                }
+            }
+            routing {
+                authenticate("zitadel", optional = true) {
+                    get("/api") { call.respondText("anonymous") }
+                }
+            }
+        }
+        val response = client.get("/api") { bearerAuth("a-token-the-server-cannot-check") }
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+    }
+
+    @Test
+    fun authenticateProviderAnswersAServerFailureAndDoesNotRunTheRoute() = testApplication {
+        val reached = AtomicBoolean(false)
+        application {
+            install(Authentication) {
+                zitadel("zitadel") {
+                    guard = ZitadelGuard { _, _ ->
+                        ZitadelRefuse.of(503, ZitadelErrorCode.SERVER_UNAVAILABLE)
+                    }
+                }
+            }
+            routing {
+                authenticate("zitadel") {
+                    get("/api") {
+                        reached.set(true)
+                        call.respondText("served")
+                    }
+                }
+            }
+        }
+        val response = client.get("/api")
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        assertFalse(reached.get())
+    }
+
+    @Test
+    fun optionalAuthenticateServesACallerWithoutAToken() = testApplication {
+        val fixture = Fixture()
+        application {
+            install(Authentication) {
+                zitadel("zitadel") {
+                    guard = fixture.auth.guards().role(fixture.admin, fixture.api, null)
+                }
+            }
+            routing {
+                authenticate("zitadel", optional = true) {
+                    get("/api") {
+                        call.respondText(
+                            call.principal<ZitadelPrincipal>()?.id?.value ?: "anonymous",
+                        )
+                    }
+                }
+            }
+        }
+        val response = client.get("/api")
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("anonymous", response.bodyAsText())
+    }
+
+    @Test
+    fun signedOutVisitorReachesThePageThroughTheSignedOutGuard() = testApplication {
+        val fixture = Fixture()
+        application {
+            routing {
+                route("/page") {
+                    install(ZitadelGuardPlugin) { guard = fixture.auth.guards().signedOut("/home") }
+                    get { call.respondText(ZitadelKtor.principal(call)?.id?.value ?: "visitor") }
+                }
+            }
+        }
+        val response = client.get("/page")
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("visitor", response.bodyAsText())
+    }
+
+    @Test
+    fun renewedCookieIsSentWhenTheHandlerRaises() = testApplication {
+        application {
+            routing {
+                route("/page") {
+                    install(ZitadelGuardPlugin) {
+                        guard = ZitadelGuard { _, _ ->
+                            ZitadelProceed(null, null, mapOf("set-cookie" to "renewed=1; Path=/"))
+                        }
+                    }
+                    get { throw IllegalStateException("boom") }
+                }
+            }
+        }
+        val response = client.get("/page")
+        assertEquals(HttpStatusCode.InternalServerError, response.status)
+        assertTrue(
+            response.headers.getAll(HttpHeaders.SetCookie).orEmpty().any {
+                it.startsWith("renewed=1")
+            },
+        )
     }
 }

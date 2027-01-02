@@ -38,7 +38,7 @@ routing {
 }
 ```
 
-The adapter sets the status, the headers and the body of a refusal or a redirect. It does not add the `Authentication` plugin; the application brings `ktor-server-auth` 3.6 when it uses `authenticate`. Details are in [guards](guards.md).
+The adapter sets the status, the headers and the body of a refusal or a redirect. It does not add the `Authentication` plugin; the application brings `ktor-server-auth` 3.6 when it uses `authenticate`. With `authenticate(name, optional = true)`, a request without a token is served as an anonymous caller, but a bad token gets 401 and a failure of ZITADEL gets its status, such as 503; the optional route does not serve them. Details are in [guards](guards.md).
 
 ## MCP
 

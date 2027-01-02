@@ -103,6 +103,19 @@ class ZitadelSessionMiddlewareTest {
         }
 
         @Test
+        fun aChangeFromAnotherSiteGetsNoSessionNoUserAndNoCookie() {
+            val request =
+                ZitadelHttpRequest.of("POST", "$APP/")
+                    .withHeader("cookie", cookie())
+                    .withHeader("sec-fetch-site", "cross-site")
+            val opened = middleware.open(request)
+            assertNull(opened.response)
+            assertNull(opened.session)
+            assertNull(opened.principal)
+            assertTrue(opened.cookies.isEmpty())
+        }
+
+        @Test
         fun aCookieOfTheHandlerWins() {
             val response = ZitadelHttpResponse.of(200).addHeader("set-cookie", "a=handler; Path=/")
             val out =

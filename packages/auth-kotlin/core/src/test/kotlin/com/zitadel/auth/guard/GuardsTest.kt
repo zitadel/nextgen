@@ -792,13 +792,25 @@ class GuardsTest {
         @Test
         fun refusesAResourceGuardThatFindsAnotherCallerThanTheSession() {
             val all = ZitadelAllGuards(app.guards().login(), resource)
-            assertEquals(302, statusOf(all, mixed(admin(), emptyMap())))
+            assertEquals(401, statusOf(all, mixed(admin(), emptyMap())))
+        }
+
+        @Test
+        fun doesNotLetALoginGuardInsideAnActorGuardReuseAServiceCaller() {
+            val service = issuer.serviceToken("svc", "app")
+            val all =
+                ZitadelAllGuards(
+                    app.guards()
+                        .reject(tokens(ZitadelPrincipalKind.USER, ZitadelPrincipalKind.SERVICE)),
+                    app.guards().actor(emptyList()),
+                )
+            assertEquals(401, statusOf(all, bearer(service)))
         }
 
         @Test
         fun doesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller() {
             val all = ZitadelAllGuards(resource, auth().guards().role(ADMIN))
-            assertEquals(302, statusOf(all, mixed(admin(), emptyMap())))
+            assertEquals(401, statusOf(all, mixed(admin(), emptyMap())))
         }
 
         @Test
@@ -808,7 +820,7 @@ class GuardsTest {
             assertEquals(200, status(context.approve(resource, resource.decide(request, context))))
             val roleGuard = app.guards().role(ADMIN)
             assertEquals(
-                302,
+                401,
                 status(context.approve(roleGuard, roleGuard.decide(request, context))),
             )
         }

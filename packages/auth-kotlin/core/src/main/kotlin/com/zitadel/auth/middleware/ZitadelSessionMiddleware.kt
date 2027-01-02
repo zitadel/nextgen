@@ -5,6 +5,7 @@ import com.zitadel.auth.dialect.ZitadelPrincipal
 import com.zitadel.auth.failure.ZitadelAuthException
 import com.zitadel.auth.failure.ZitadelErrorCode
 import com.zitadel.auth.guard.ZitadelGuardContext
+import com.zitadel.auth.guard.ZitadelGuards
 import com.zitadel.auth.guard.ZitadelRefuse
 import com.zitadel.auth.port.ZitadelHttpRequest
 import com.zitadel.auth.port.ZitadelHttpResponse
@@ -51,6 +52,9 @@ class ZitadelSessionMiddleware(
         val context = ZitadelGuardContext()
         val hosted = sessions.hosted() != null
         if (hosted && ownRoute(request.url.path.orEmpty())) {
+            return Opened(null, null, null, context, emptyList())
+        }
+        if (ZitadelGuards.crossSite(request, sessions, false) != null) {
             return Opened(null, null, null, context, emptyList())
         }
         var found: ZitadelUserSession? = null

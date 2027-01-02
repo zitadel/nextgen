@@ -35,6 +35,9 @@ import java.util.HexFormat
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -142,6 +145,9 @@ class ZitadelMcpEndpoint(
         internal fun end() {
             val action =
                 synchronized(endLock) {
+                    if (finished) {
+                        return
+                    }
                     finished = true
                     ending
                 }
@@ -295,7 +301,7 @@ class ZitadelMcpEndpoint(
 
     private val anonymous = ConcurrentHashMap<String, Anonymous>()
     private val anonymousOrder = AtomicLong()
-    private val sessionRules = LinkedHashMap<String?, ListFilter.Rules>()
+    private val sessionRules = SessionRulesByOwner(MAX_SESSION_RULES)
     private val streams = ConcurrentHashMap<String, MutableSet<Events>>()
     @Volatile private var cachedRules: ListFilter.Rules? = null
     private val span = ThreadLocal<MutableMap<String, Any>>()
@@ -426,7 +432,7 @@ class ZitadelMcpEndpoint(
         options.scopes?.forEach { scopes.add(it.value) }
         val rules =
             try {
-                load(null, null)
+                load(null, null, null)
             } catch (e: RuntimeException) {
                 null
             }
@@ -703,7 +709,7 @@ class ZitadelMcpEndpoint(
         }
         val message = Json.map(parsed)
         val listing = Message.LISTINGS[message["method"].toString()]
-        return filter(token, context).filtered(answer, listing, principal, message["id"])
+        return filter(token, context, principal).filtered(answer, listing, principal, message["id"])
     }
 
     private fun openStream(
@@ -713,7 +719,7 @@ class ZitadelMcpEndpoint(
         session: String?,
     ): Events {
         val key = if (principal == null && session != null) sessionKey(session) else null
-        val stream = Events(filter(token, context), principal, key)
+        val stream = Events(filter(token, context, principal), principal, key)
         if (key != null) {
             streams.compute(key) { _, open ->
                 val all = open ?: ConcurrentHashMap.newKeySet<Events>()
@@ -729,7 +735,19 @@ class ZitadelMcpEndpoint(
                 stream.end()
             }
         }
+        endAtExpiry(stream, principal)
         return stream
+    }
+
+    /**
+     * Ends the stream when the token of its caller expires, as the stream of a token that is gone
+     * must not stay open. A token without an expiry keeps its stream until the server ends it.
+     */
+    private fun endAtExpiry(stream: Events, principal: ZitadelPrincipal?) {
+        val expires = principal?.claims?.get("exp") as? Number ?: return
+        val now = auth.services().clock.now().toEpochMilli()
+        val delay = maxOf(0L, (expires.toDouble() * 1000).toLong() - now)
+        expiries.schedule({ stream.end() }, delay, TimeUnit.MILLISECONDS)
     }
 
     private fun endStreams(key: String) {
@@ -746,7 +764,11 @@ class ZitadelMcpEndpoint(
         return out
     }
 
-    private fun filter(token: String?, context: Map<String, String>?): ListFilter =
+    private fun filter(
+        token: String?,
+        context: Map<String, String>?,
+        principal: ZitadelPrincipal?,
+    ): ListFilter =
         ListFilter(
             object : ListFilter.Source {
                 override fun visibleToEveryone(): Boolean = options.visibleToEveryone
@@ -758,7 +780,8 @@ class ZitadelMcpEndpoint(
                     }
                 }
 
-                override fun load(): ListFilter.Rules = this@ZitadelMcpEndpoint.load(token, context)
+                override fun load(): ListFilter.Rules =
+                    this@ZitadelMcpEndpoint.load(token, context, principal)
 
                 override fun call(method: String, params: Map<String, Any?>): Map<String, Any?> =
                     this@ZitadelMcpEndpoint.call(method, params, token, context)
@@ -774,14 +797,28 @@ class ZitadelMcpEndpoint(
     private fun sessionKey(session: String): String =
         "zitadel:mcp:session:" + HexFormat.of().formatHex(Bytes.sha256(Bytes.utf8(session)))
 
+    /**
+     * Who a session belongs to: the caller, with the team, roles and scopes it holds. A token with
+     * other rights than the ones that opened the session finds no session.
+     */
     private fun ownerOf(principal: ZitadelPrincipal?): String {
         if (principal == null) {
             return "anonymous"
         }
         val claims = principal.claims
         val client = claims.text("client_id") ?: claims.text("azp")
+        val roles = principal.roles().map { it.value }.sorted()
+        val scopes = principal.scopes.map { it.value }.sorted()
         return Json.write(
-            listOf(principal.kind.wire(), claims.text("iss"), client, principal.id.value),
+            listOf(
+                principal.kind.wire(),
+                claims.text("iss"),
+                client,
+                principal.id.value,
+                principal.team?.value,
+                roles,
+                scopes,
+            ),
         )
     }
 
@@ -1157,7 +1194,7 @@ class ZitadelMcpEndpoint(
         val names = ArrayList<String>()
         val completion = method == "completion/complete"
         try {
-            var rules = load(if (principal == null) null else token, context)
+            var rules = load(if (principal == null) null else token, context, principal)
             val forms = ArrayList<String>()
             if (name is String) {
                 forms.add(name)
@@ -1174,7 +1211,7 @@ class ZitadelMcpEndpoint(
             if (matches.isEmpty() && !options.rulesPerRequest && now - relisted >= 1000) {
                 relisted = now
                 cachedRules = null
-                rules = load(if (principal == null) null else token, context)
+                rules = load(if (principal == null) null else token, context, principal)
                 matches = find(rules, list, forms)
             }
             val served = if (completion) null else normal
@@ -1368,7 +1405,11 @@ class ZitadelMcpEndpoint(
         )
     }
 
-    private fun load(token: String?, context: Map<String, String>?): ListFilter.Rules {
+    private fun load(
+        token: String?,
+        context: Map<String, String>?,
+        principal: ZitadelPrincipal?,
+    ): ListFilter.Rules {
         if (options.rulesPerRequest) {
             return try {
                 list(token, null)
@@ -1389,21 +1430,20 @@ class ZitadelMcpEndpoint(
             return fresh
         } catch (e: RuntimeException) {
             val scope = context ?: throw e
-            return sessionRulesFor(scope)
+            return sessionRulesFor(scope, principal)
         }
     }
 
-    private fun sessionRulesFor(context: Map<String, String>): ListFilter.Rules =
+    private fun sessionRulesFor(
+        context: Map<String, String>,
+        principal: ZitadelPrincipal?,
+    ): ListFilter.Rules =
         synchronized(sessionRules) {
             val session = context["mcp-session-id"]
-            sessionRules[session]
+            sessionRules.get(session)
                 ?: run {
                     val found = list(null, context)
-                    if (sessionRules.size == MAX_SESSION_RULES) {
-                        val first = sessionRules.keys.iterator().next()
-                        sessionRules.remove(first)
-                    }
-                    sessionRules[session] = found
+                    sessionRules.put(ownerOf(principal), session, found)
                     found
                 }
         }
@@ -1621,6 +1661,11 @@ class ZitadelMcpEndpoint(
         private const val MAX_ANONYMOUS = 1000
         private const val IDLE_SECONDS = 30L * 60
         private const val MAX_SESSION_RULES = 100
+        private val expiries: ScheduledExecutorService by lazy {
+            Executors.newSingleThreadScheduledExecutor { task ->
+                Thread(task, "zitadel-mcp-expiry").apply { isDaemon = true }
+            }
+        }
         private const val MODERN = "2026-07-28"
 
         private val PARAMETER_HEADER = Regex("""(?i)mcp-param-[!#$%&'*+.^_`|~0-9a-z-]+""")
@@ -1656,5 +1701,47 @@ class ZitadelMcpEndpoint(
         }
 
         private fun String.strip(): String = trim { Character.isWhitespace(it) }
+    }
+}
+
+/**
+ * The rules that the server gave each MCP session, with the owner of the session. At most [limit]
+ * sessions are kept in all, and an owner at its limit gives up its own oldest session before any
+ * other owner's is dropped, so that one caller cannot evict the sessions of the others.
+ */
+internal class SessionRulesByOwner(private val limit: Int) {
+    private class Given(val owner: String, val rules: ListFilter.Rules)
+
+    private val given = LinkedHashMap<String?, Given>()
+
+    /** The rules that the server gave [session], or null when it gave none. */
+    fun get(session: String?): ListFilter.Rules? = given[session]?.rules
+
+    /** Forgets every rule, as a change of the server does. */
+    fun clear() {
+        given.clear()
+    }
+
+    /**
+     * Keeps the rules that the server gave [session] to [owner], and drops the ones that make room.
+     */
+    fun put(owner: String, session: String?, rules: ListFilter.Rules) {
+        if (given.values.count { it.owner == owner } >= limit) {
+            removeOldest { it.owner == owner }
+        }
+        if (given.size >= limit) {
+            removeOldest { true }
+        }
+        given[session] = Given(owner, rules)
+    }
+
+    private fun removeOldest(which: (Given) -> Boolean) {
+        val entries = given.entries.iterator()
+        while (entries.hasNext()) {
+            if (which(entries.next().value)) {
+                entries.remove()
+                return
+            }
+        }
     }
 }

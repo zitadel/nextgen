@@ -93,7 +93,7 @@ The adapter does not check DPoP or HTTP signature proofs on MCP requests yet. Th
 
 ## Sessions, origins and browser clients
 
-Each MCP session belongs to the principal that opened it. A call that names the session with the token of another caller gets 404 with no body. The binding lasts 24 hours. The adapter passes the `allowedHosts` list to the SDK and adds no origin check of its own.
+Each MCP session belongs to the caller that opened it: its kind, issuer, client, user ID, team, roles and scopes. A call that names the session with a token of another owner gets 404 with no body, and so does a session that has no owner. A token with other roles or scopes than the opener is another owner. The binding lasts 24 hours and is extended by each use. An owner keeps at most 100 sessions; its oldest one is closed when it opens one more. The adapter passes the `allowedHosts` list to the SDK and adds no origin check of its own.
 
 ## Production checklist
 
@@ -120,5 +120,5 @@ The client drops the reserved `urn:zitadel:`, `team:` and `idp:` scopes that a s
 - Per-tool, per-prompt and per-resource rules (callers, scopes, roles on each item, MFA) are not applied.
 - Proofs of possession (DPoP and HTTP signatures) are not checked on MCP requests.
 - Server cards, the AI catalog, consent addresses and the origin checks of the endpoint are not served.
-- The event stream of a `GET` is not filtered event by event.
+- The event stream of a `GET` is not filtered event by event, and it is not closed when the token of its caller expires.
 - Only streamable HTTP is adapted. The SSE transport is not.

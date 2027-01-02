@@ -32,7 +32,7 @@ def _read_body(environ: WSGIEnvironment) -> bytes:
     if length > 0:
         if length >= MAX_BODY:
             raise OversizeBody
-        body = stream.read(length)
+        body = bytes(stream.read(length))
     elif environ.get("wsgi.input_terminated"):
         # Without a length the body ends at the end of the input, read in bounded chunks.
         chunks: list[bytes] = []

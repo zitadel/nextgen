@@ -14,6 +14,7 @@ import com.zitadel.auth.failure.ZitadelErrorCode
 import com.zitadel.auth.grant.ZitadelTokenSet
 import com.zitadel.auth.identifier.ZitadelProjectId
 import com.zitadel.auth.identifier.ZitadelResourceUrl
+import com.zitadel.auth.identifier.ZitadelScope
 import com.zitadel.auth.internal.Json
 import com.zitadel.auth.internal.Params
 import com.zitadel.auth.jose.ZitadelJwt
@@ -401,6 +402,15 @@ class TokenTest {
         assertEquals(first, tokens.service(null, resource, null, null).token().reveal())
         clock.advance(Duration.ofHours(2))
         assertNotEquals(first, source.token().reveal())
+    }
+
+    @Test
+    fun theSourcesKeptAreBounded() {
+        val tokens = auth(false).tokens()
+        for (i in 0..300) {
+            tokens.service(listOf(ZitadelScope.of("scope:$i")), null, null, null)
+        }
+        assertEquals(256, tokens.sourceCount())
     }
 
     @Test

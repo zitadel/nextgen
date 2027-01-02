@@ -14,7 +14,7 @@ val api =
     )
 ```
 
-`service()` is a client-credentials token for the application. The source caches the token in memory and, when the application has a sealer, in the shared cache. It fetches the token again thirty seconds before it expires, and concurrent callers wait for one fetch. `token()` returns the cached token. The client adds the token only for the listed origins, and a request to another origin is sent without it. A client with no origins allows the origin of the first request.
+`service()` is a client-credentials token for the application. The source caches the token in memory and, when the application has a sealer, in the shared cache. It fetches the token again thirty seconds before it expires, and concurrent callers wait for one fetch. `token()` returns the cached token. The client adds the token only for the listed origins, and a request to another origin is sent without it. A client with no origins allows the origin of the first request. The library keeps at most 256 service token sources in memory, one for each set of scopes and resources; the least recently used source is dropped for a new one.
 
 `service(scopes, resource, projects, credential)` asks for a token of one API, with the scopes and the projects of that API. The credential is a `ZitadelSecretCredential`, a `ZitadelSignedCredential` (`private_key_jwt`) or your own `ZitadelCredential`.
 

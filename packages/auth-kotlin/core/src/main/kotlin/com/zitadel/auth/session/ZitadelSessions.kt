@@ -85,7 +85,7 @@ class ZitadelSessions(
     }
 
     private fun touch(session: ZitadelUserSession, next: ZitadelUserSession): ZitadelOpenedSession {
-        if (next.storage.refused) {
+        if (next.storage.refused || temporary(next)) {
             return ZitadelOpenedSession(next, emptyList())
         }
         val stale = clock.now().toEpochMilli() - next.lastUsed().toEpochMilli() >= 60_000L
@@ -95,6 +95,14 @@ class ZitadelSessions(
         val used = next.toBuilder().lastUsed(clock.now()).build()
         return ZitadelOpenedSession(used, source.save(used))
     }
+
+    /**
+     * Whether the last renewal failed for a reason that passes, such as a timeout or a 5xx of the
+     * server. The session then still holds the tokens it had, so they must not be saved over the
+     * store, where the newer tokens of another server may be.
+     */
+    private fun temporary(session: ZitadelUserSession): Boolean =
+        session.unavailableFailure()?.code() == ZitadelErrorCode.SERVER_UNAVAILABLE
 
     private fun renewable(session: ZitadelUserSession): Boolean {
         val expires = session.tokens().expiresAt

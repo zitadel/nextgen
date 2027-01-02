@@ -88,7 +88,7 @@ class ZitadelLocalVerifier(
             }
         }
 
-        private fun name(value: Any?): String =
+        internal fun name(value: Any?): String =
             value?.toString()?.lowercase(Locale.ROOT)?.replaceFirst(Regex("^application/"), "")
                 ?: ""
     }

@@ -307,6 +307,12 @@ private constructor(
     fun lastUsed(): Instant = fields.lastUsed
 
     /**
+     * The failure that a renewal left on the session, or null when the last renewal worked. It is
+     * the failure that the tokens throw when they are used.
+     */
+    internal fun unavailableFailure(): ZitadelAuthException? = fields.unavailable
+
+    /**
      * The tokens of the resources, by resource, as a read-only map. A resource that has no token
      * yet is not in the map.
      */

@@ -30,15 +30,41 @@ private const val SESSION_SECONDS = 24L * 60 * 60
 /** The prefix of the cache keys of sessions. It matches the Java and Kotlin endpoint. */
 private const val SESSION_PREFIX = "zitadel:mcp:session:"
 
+/** The most sessions that one owner keeps. The oldest of the owner is closed at the limit. */
+private const val MAX_SESSIONS_PER_OWNER = 100
+
 /** The configuration of [SessionOwnership]. */
 private class OwnershipConfig {
     var auth: ZitadelAuth? = null
 }
 
 /**
- * Binds each MCP session to the principal that created it. A call that names a session of another
- * caller is answered with 404, as the Java library does. A session is bound when the transport
- * sends its Mcp-Session-Id back, and the binding lasts [SESSION_SECONDS].
+ * The sessions of each owner, oldest first, so that an owner at its limit closes its own oldest
+ * session. A closed session belongs to nobody, so a call that names it is answered with 404.
+ */
+private class SessionsByOwner(private val auth: ZitadelAuth) {
+    private val sessions = HashMap<String, ArrayDeque<String>>()
+
+    /**
+     * Records a session that [owner] has just been given, and closes the owner's oldest at the
+     * limit.
+     */
+    @Synchronized
+    fun bind(owner: String, key: String) {
+        val owned = sessions.getOrPut(owner) { ArrayDeque() }
+        owned.addLast(key)
+        while (owned.size > MAX_SESSIONS_PER_OWNER) {
+            auth.services().cache.put(owned.removeFirst(), "closed", SESSION_SECONDS)
+        }
+    }
+}
+
+/**
+ * Binds each MCP session to the principal that created it. A call that names a session with no
+ * owner, or with the owner of another caller or of other rights, is answered with 404, and a
+ * session is never adopted by a caller. A session is bound when the transport sends its
+ * Mcp-Session-Id back, and the binding lasts [SESSION_SECONDS], which each use of the session
+ * renews.
  */
 private val SessionOwnership =
     createRouteScopedPlugin(
@@ -46,12 +72,16 @@ private val SessionOwnership =
         createConfiguration = ::OwnershipConfig,
     ) {
         val auth = pluginConfig.auth ?: throw ZitadelAuthException.config("auth")
+        val owners = SessionsByOwner(auth)
         onCall { call ->
             val session = call.request.headers[SESSION_HEADER] ?: return@onCall
             val caller = ZitadelKtor.principal(call) ?: return@onCall
-            val owner = auth.services().cache.get(sessionKey(session))
-            if (owner != null && owner != ownerOf(caller)) {
+            val key = sessionKey(session)
+            val owner = auth.services().cache.get(key)
+            if (owner == null || owner != ownerOf(caller)) {
                 ZitadelKtor.answer(call, ZitadelHttpResponse.of(404))
+            } else {
+                auth.services().cache.put(key, owner, SESSION_SECONDS)
             }
         }
         onCallRespond { call ->
@@ -59,7 +89,9 @@ private val SessionOwnership =
             val caller = ZitadelKtor.principal(call) ?: return@onCallRespond
             val key = sessionKey(session)
             if (auth.services().cache.get(key) == null) {
-                auth.services().cache.put(key, ownerOf(caller), SESSION_SECONDS)
+                val owner = ownerOf(caller)
+                auth.services().cache.put(key, owner, SESSION_SECONDS)
+                owners.bind(owner, key)
             }
         }
     }
@@ -110,9 +142,24 @@ fun Route.zitadelMcpMetadata(endpoint: ZitadelMcpEndpoint, path: String) {
 private fun sessionKey(session: String): String =
     SESSION_PREFIX + HexFormat.of().formatHex(Bytes.sha256(Bytes.utf8(session)))
 
-/** Who owns a session: the kind, the issuer, the client and the ID of its creator. */
+/**
+ * Who owns a session: the kind, the issuer, the client, the ID, the team, the roles and the scopes
+ * of its creator. A token with other rights than the ones that opened the session owns nothing.
+ */
 private fun ownerOf(principal: ZitadelPrincipal): String {
     val claims = principal.claims
     val client = claims.text("client_id") ?: claims.text("azp")
-    return Json.write(listOf(principal.kind.wire(), claims.text("iss"), client, principal.id.value))
+    val roles = principal.roles().map { it.value }.sorted()
+    val scopes = principal.scopes.map { it.value }.sorted()
+    return Json.write(
+        listOf(
+            principal.kind.wire(),
+            claims.text("iss"),
+            client,
+            principal.id.value,
+            principal.team?.value,
+            roles,
+            scopes,
+        ),
+    )
 }

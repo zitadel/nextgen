@@ -25,7 +25,13 @@ import com.zitadel.auth.session.ZitadelUserSession
 import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.util.Base64
-import java.util.concurrent.ConcurrentHashMap
+import java.util.Collections
+
+/**
+ * The most token sources that one [ZitadelTokens] keeps. The least recently used one is dropped at
+ * the limit, and a dropped source only loses the token it had in memory.
+ */
+private const val MAX_SOURCES = 256
 
 /**
  * The service, assertion and resource tokens of the application. Each source is cached per its
@@ -45,7 +51,14 @@ class ZitadelTokens(private val parts: Settings) {
                     ),
                 parts.services,
             )
-    private val sources: MutableMap<String, ZitadelServiceTokenSource> = ConcurrentHashMap()
+    private val sources: MutableMap<String, ZitadelServiceTokenSource> =
+        Collections.synchronizedMap(
+            object : LinkedHashMap<String, ZitadelServiceTokenSource>(16, 0.75f, true) {
+                override fun removeEldestEntry(
+                    eldest: MutableMap.MutableEntry<String, ZitadelServiceTokenSource>?,
+                ): Boolean = size > MAX_SOURCES
+            },
+        )
     private val revocations = ZitadelRevocations()
 
     /**
@@ -135,6 +148,9 @@ class ZitadelTokens(private val parts: Settings) {
             )
         }
     }
+
+    /** The number of token sources that are kept, for the test of their limit. */
+    internal fun sourceCount(): Int = sources.size
 
     /**
      * A token for the user named by the subject, from a JWT bearer assertion that the signer signs.

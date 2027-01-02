@@ -204,6 +204,17 @@ class SessionTest {
     }
 
     @Test
+    fun aTemporaryRenewalFailureDoesNotSaveTheOldTokens() {
+        val source = cookies()
+        val held = source.save(login(clock, "refresh-old"))
+        clock.advance(Duration.ofSeconds(580))
+        val opener = sessions(source, renewer(503, "{\"error\":\"temporarily_unavailable\"}"))
+        val opened = opener.open(request(held))
+        assertNotNull(opened.session)
+        assertTrue(opened.cookies.isEmpty(), "the old tokens were saved over the store")
+    }
+
+    @Test
     fun switchTeam() {
         val to = URI.create("/auth/login?team=b")
         val switcher = ZitadelSessions(cookies(), null, clock, { _, _ -> to }, null, 10L)

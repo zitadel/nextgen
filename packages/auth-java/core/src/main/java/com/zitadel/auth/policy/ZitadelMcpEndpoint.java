@@ -394,7 +394,7 @@ public final class ZitadelMcpEndpoint {
             options.scopes.forEach(s -> scopes.add(s.value()));
         }
         try {
-            ListFilter.Rules rules = load(null, null);
+            ListFilter.Rules rules = load(null, null, null);
             Stream.of(rules.tools(), rules.prompts(), rules.resources()).flatMap(List::stream).forEach(entry -> scopes
                     .addAll(Json.texts(Json.map(Json.map(entry.meta()).get(ZitadelPolicy.ACCESS_KEY)).get("scopes"))));
         } catch (RuntimeException e) {
@@ -1246,10 +1246,10 @@ public final class ZitadelMcpEndpoint {
                 return found.rules();
             }
             String owner = ownerOf(principal);
-            ListFilter.Rules rules = list(null, context);
+            ListFilter.Rules listed = list(null, context);
             forgetSessionRules(owner);
-            sessionRules.put(session, new SessionRules(owner, rules));
-            return rules;
+            sessionRules.put(session, new SessionRules(owner, listed));
+            return listed;
         }
     }
 

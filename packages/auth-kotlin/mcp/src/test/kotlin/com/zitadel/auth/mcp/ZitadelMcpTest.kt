@@ -147,6 +147,36 @@ class ZitadelMcpTest {
     }
 
     @Test
+    fun aSessionRefusesTheSameUserWithOtherRightsWith404() = testApplication {
+        val fixture = Fixture()
+        application { zitadelMcp(fixture.auth, PATH, fixture.guard, HOSTS) { fixture.server(it) } }
+        val created = rpc(INITIALIZE, fixture.bearer(ADA), null)
+        assertEquals(HttpStatusCode.OK, created.status, created.bodyAsText())
+        val session = assertNotNull(created.headers["Mcp-Session-Id"])
+        val withoutRoles = ZitadelFakeUser("ada", "t", emptyList(), emptyList(), false)
+        val other =
+            rpc(
+                """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""",
+                fixture.bearer(withoutRoles),
+                session,
+            )
+        assertEquals(HttpStatusCode.NotFound, other.status)
+    }
+
+    @Test
+    fun aSessionWithoutAnOwnerIsNeverAdopted() = testApplication {
+        val fixture = Fixture()
+        application { zitadelMcp(fixture.auth, PATH, fixture.guard, HOSTS) { fixture.server(it) } }
+        val response =
+            rpc(
+                """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""",
+                fixture.bearer(ADA),
+                "never-issued",
+            )
+        assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
     fun theCreatorOfASessionCallsToolsAndTheToolSeesTheCaller() = testApplication {
         val fixture = Fixture()
         application { zitadelMcp(fixture.auth, PATH, fixture.guard, HOSTS) { fixture.server(it) } }

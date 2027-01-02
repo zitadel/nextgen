@@ -3,6 +3,8 @@ package com.zitadel.auth.ktor
 import com.zitadel.auth.failure.ZitadelAuthException
 import com.zitadel.auth.guard.ZitadelGuard
 import com.zitadel.auth.port.ZitadelHttpResponse
+import com.zitadel.auth.resource.ZitadelSentToken
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.AuthenticationConfig
 import io.ktor.server.auth.AuthenticationContext
 import io.ktor.server.auth.AuthenticationFailedCause
@@ -23,7 +25,10 @@ class ZitadelAuthenticationConfig internal constructor(name: String?) :
  * its provider go on only when the guard lets them through, and the caller is then the principal of
  * the call: `call.principal<ZitadelPrincipal>()`. A refusal or a redirect of the guard is answered
  * with its own status, headers and body. A refusal for a caller that is signed in but not allowed
- * is a failure with invalid credentials, so it is never taken for a caller that did not sign in.
+ * is a failure with invalid credentials, so it is never taken for a caller that did not sign in. In
+ * an optional `authenticate` block, only a call without a token is served as an anonymous caller. A
+ * sent token that the guard refuses is a failure, and so is a refusal with a server status, such as
+ * 503, which is answered as that status and never served as anonymous.
  */
 class ZitadelAuthenticationProvider internal constructor(config: ZitadelAuthenticationConfig) :
     AuthenticationProvider(config) {
@@ -38,15 +43,28 @@ class ZitadelAuthenticationProvider internal constructor(config: ZitadelAuthenti
             context.principal(principal)
             return
         }
-        reject(context, answer ?: ZitadelHttpResponse.of(401))
+        reject(context, answer ?: ZitadelHttpResponse.of(401), sent(call))
     }
 
-    private fun reject(context: AuthenticationContext, answer: ZitadelHttpResponse) {
+    private suspend fun sent(call: ApplicationCall): Boolean =
+        when (val read = ZitadelKtor.read(call, -1)) {
+            is ZitadelKtor.Read.Ready -> {
+                val token = ZitadelSentToken.read(read.request)
+                token.invalid || token.token != null || token.scheme.isNotEmpty()
+            }
+            else -> false
+        }
+
+    private fun reject(
+        context: AuthenticationContext,
+        answer: ZitadelHttpResponse,
+        sent: Boolean,
+    ) {
         val cause =
-            if (answer.status == 403) {
-                AuthenticationFailedCause.InvalidCredentials
-            } else {
+            if (answer.status == 401 && !sent) {
                 AuthenticationFailedCause.NoCredentials
+            } else {
+                AuthenticationFailedCause.InvalidCredentials
             }
         context.challenge(key, cause) { challenge, call ->
             ZitadelKtor.answer(call, answer)

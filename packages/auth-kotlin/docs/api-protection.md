@@ -28,7 +28,7 @@ routing {
 }
 ```
 
-`auth.resource(address)` takes the default options: the address of the resource as the only audience, a user as the only kind of caller, and no scope, role, proof or verifier of its own. `ZitadelProtectedResource.Options.scopes("orders:read")` requires each of the given scopes. The options are audiences, token type, scopes, roles (all of them, in the active team), callers (default: users only), verifier, proof checkers and problem details (RFC 9457), in that order. Only users are callers unless you name `ZitadelPrincipalKind.SERVICE`.
+`auth.resource(address)` takes the default options: the address of the resource as the only audience, a user as the only kind of caller, and no scope, role, proof or verifier of its own. `ZitadelProtectedResource.Options.scopes("orders:read")` requires each of the given scopes. The token type, when you name one, is checked for every token, also an opaque token that is checked by introspection: the server must name that type, and a token that does not is refused. The options are audiences, token type, scopes, roles (all of them, in the active team), callers (default: users only), verifier, proof checkers and problem details (RFC 9457), in that order. Only users are callers unless you name `ZitadelPrincipalKind.SERVICE`.
 
 A JWT token is checked with the keys of the issuer. An opaque token is checked at the server by introspection. On ZITADEL v4 (with `ZitadelV4Dialect`), the project ID goes into `aud`, so add it to `audiences`.
 

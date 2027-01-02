@@ -44,9 +44,9 @@ private val ROLES_CASES =
         "e\",\"roles\":[\"admin\",\"reader\"]},\"kind\":\"user\",\"team\":\"acme\",\"roles\":{\"admin\":[\"ac" +
         "me\"],\"reader\":[\"acme\"]}},{\"name\":\"v5 service\",\"dialect\":\"v5\",\"claims\":{\"sub\":\"svc" +
         "\",\"client_id\":\"svc\",\"team_id\":\"acme\",\"roles\":[\"writer\"]},\"kind\":\"service\",\"team\":" +
-        "\"acme\",\"roles\":{\"writer\":[\"acme\"]}},{\"name\":\"v5 service with its client in the audience\"" +
+        "\"acme\",\"roles\":{\"writer\":[\"acme\"]}},{\"name\":\"v5 person with its client in the audience\"" +
         ",\"dialect\":\"v5\",\"claims\":{\"sub\":\"svc-id\",\"client_id\":\"job\",\"aud\":[\"job\"]},\"kind\"" +
-        ":\"service\",\"team\":\"\",\"roles\":{}}]"
+        ":\"user\",\"team\":\"\",\"roles\":{}}]"
 
 private fun v4(claims: String): ZitadelPrincipal =
     ZitadelV4Dialect()

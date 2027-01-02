@@ -45,6 +45,8 @@ import java.net.URI
 import java.time.Duration
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -1430,6 +1432,30 @@ internal class EndpointTest {
         }
 
         @Test
+        fun refusesACallerWithOtherRightsOrTeamWith404() {
+            val alice = claimsOf("alice")
+            assertEquals(200, initialize(alice + McpFixture.TEAM + McpFixture.ADMIN))
+            assertEquals(200, ping(alice + McpFixture.TEAM + McpFixture.ADMIN))
+            assertEquals(404, ping(alice + McpFixture.TEAM))
+            assertEquals(
+                404,
+                ping(
+                    alice +
+                        McpFixture.ADMIN +
+                        mapOf("urn:zitadel:iam:user:resourceowner:id" to "other"),
+                ),
+            )
+        }
+
+        @Test
+        fun refusesAnUnknownSessionWith404WhateverTheCaller() {
+            val request =
+                mcp.request("ping", emptyMap<String, Any>(), claimsOf("alice"))
+                    .withHeader("mcp-session-id", "never")
+            assertEquals(404, endpoint.handle(request).status)
+        }
+
+        @Test
         fun refusesAnotherClientOfTheSameUser() {
             val first = mapOf("sub" to "alice", "client_id" to "first")
             val second = mapOf("sub" to "alice", "client_id" to "second")
@@ -1840,6 +1866,65 @@ internal class EndpointTest {
                 listOf(404, 200, 200),
                 listOf(use("s2"), use("s1"), use("s1001")),
             )
+        }
+    }
+
+    class ARulesCacheKeepsTheSessionsOfEachOwner {
+        private val empty = ListFilter.Rules(emptyList(), emptyList(), emptyList())
+
+        @Test
+        fun dropsTheOldestSessionOfTheOwnerAtItsLimitAndKeepsTheOthers() {
+            val cache = SessionRulesByOwner(3)
+            cache.put("alice", "a1", empty)
+            cache.put("bob", "b1", empty)
+            cache.put("alice", "a2", empty)
+            cache.put("alice", "a3", empty)
+            assertNull(cache.get("a1"))
+            assertNotNull(cache.get("a2"))
+            assertNotNull(cache.get("b1"))
+        }
+
+        @Test
+        fun dropsTheOldestSessionOfAnyOwnerWhenTheCacheIsFull() {
+            val cache = SessionRulesByOwner(2)
+            cache.put("alice", "a1", empty)
+            cache.put("bob", "b1", empty)
+            cache.put("carol", "c1", empty)
+            assertNull(cache.get("a1"))
+            assertNotNull(cache.get("b1"))
+            assertNotNull(cache.get("c1"))
+        }
+
+        @Test
+        fun forgetsEveryRuleWhenTheServerChanges() {
+            val cache = SessionRulesByOwner(2)
+            cache.put("alice", "a1", empty)
+            cache.clear()
+            assertNull(cache.get("a1"))
+        }
+    }
+
+    class AnOpenStreamEndsWhenItsTokenExpires {
+        private val mcp = McpFixture()
+        private val endpoint =
+            mcp.endpoint(
+                sessionful(ZitadelMcpEndpoint.Handler { _, _ -> ZitadelHttpResponse.of(200) }),
+                options(),
+            )
+
+        @Test
+        fun endsTheStreamWhenTheTokenOfItsCallerExpires() {
+            val claims = mapOf("sub" to "ada", "exp" to mcp.clock.now().epochSecond + 1)
+            endpoint.handle(mcp.request("initialize", PARAMS, claims))
+            val events =
+                checkNotNull(
+                    endpoint
+                        .open(bare("GET", mcp, claims).withHeader("mcp-session-id", "s1"))
+                        .events,
+                )
+            val closed = CountDownLatch(1)
+            events.onEnd { closed.countDown() }
+            assertTrue(closed.await(10, TimeUnit.SECONDS), "the stream stayed open past its token")
         }
     }
 

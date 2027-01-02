@@ -18,9 +18,10 @@ import kotlin.math.floor
 /**
  * Verifies a token by asking the server to introspect it, for a token that is not a JWT. The answer
  * must be active, must not be a refresh token, must have an expiry that has not passed, must not be
- * valid later than a minute from now, and must name the issuer and one of the audiences of the
- * expectation. A positive answer is kept for [cacheForSeconds], and never longer than the token
- * lives. Zero seconds keeps nothing, and a null dialect means Nextgen (v5).
+ * valid later than a minute from now, must name the issuer and one of the audiences of the
+ * expectation, and must name the token type of the expectation when it has one. A positive answer
+ * is kept for [cacheForSeconds], and never longer than the token lives. Zero seconds keeps nothing,
+ * and a null dialect means Nextgen (v5).
  */
 class ZitadelRemoteVerifier(
     private val client: ZitadelTokenClient,
@@ -46,6 +47,10 @@ class ZitadelRemoteVerifier(
             claims["active"] != true ||
                 claims["token_type"].toString().equals("refresh_token", ignoreCase = true)
         ) {
+            throw invalid()
+        }
+        val wanted = want.tokenType
+        if (wanted != null && !namesType(claims["token_type"], wanted)) {
             throw invalid()
         }
         val exp = claims["exp"] as? Number ?: throw invalid()
@@ -86,4 +91,7 @@ class ZitadelRemoteVerifier(
 
     private fun invalid(): ZitadelAuthException =
         ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID)
+
+    private fun namesType(held: Any?, wanted: String): Boolean =
+        held is String && ZitadelLocalVerifier.name(held) == ZitadelLocalVerifier.name(wanted)
 }
