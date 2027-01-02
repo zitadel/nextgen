@@ -264,7 +264,9 @@ describe("toFastifyRoutes", () => {
   it("gives every method to the handler, and keeps the parser of another route", async () => {
     using server = await start((app) => {
       app.register(toFastifyRoutes(echo, ["/mcp"]));
-      app.post("/json", async (request) => request.body);
+      app.post("/json", async (request) => ({
+        parsed: (request.body as { a?: number }).a === 1,
+      }));
     });
     const methods = await Promise.all(
       ["GET", "POST", "DELETE"].map((method) => fetch(`${server.url}/mcp`, { method })),
@@ -275,7 +277,7 @@ describe("toFastifyRoutes", () => {
       headers: { "content-type": "application/json" },
       body: '{"a":1}',
     });
-    await expect(json.json()).resolves.toEqual({ a: 1 });
+    await expect(json.json()).resolves.toEqual({ parsed: true });
   });
 
   it("streams a response, so the client reads a chunk before the handler finishes", async () => {
