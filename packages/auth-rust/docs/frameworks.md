@@ -44,6 +44,46 @@ The session middleware, `.layer(auth.session_middleware()?)`, is optional. The g
 
 A bearer route answers an anonymous caller `401` and not a redirect, so do not protect an API with the login guard. Set `PORT` in the example when port 3000 is taken, and use the same port in `ZITADEL_REDIRECT_URL`. The MCP endpoint needs the `accept` header `application/json, text/event-stream`, and a client must start with `initialize`.
 
+## Actix Web
+
+A runnable example with every part of this section is in [examples/actix](../examples/actix/README.md).
+
+### Install
+
+Add the feature `actix`: `zitadel-auth = { version = "0.1", features = ["actix"] }`.
+
+### Setup
+
+Build one `ZitadelAuth` when the program starts. Inside the `HttpServer` closure, add `.configure(ZitadelActixRoutes::new(auth.clone()).configure())`, which mounts the login, callback and logout routes below `/auth`.
+
+### Protect
+
+A guard wraps a resource: `web::resource("/account").wrap(ZitadelActixRequire::new(guard)).route(web::get().to(account))`. The guard is `auth.guards().login()?`, or any guard of the library, and a caller that a guard refuses never reaches the handler.
+
+### Roles and scopes
+
+`auth.guards().role("admin")` and `auth.guards().scope("reports:read")` are permission guards, and each one wraps a resource like the login guard. A caller without the role or the scope is answered `403`, and an anonymous caller is answered `401` or a redirect to the login.
+
+### Read the user
+
+`ZitadelActixUserSession` holds the session and its `user_id`. `ZitadelActixPrincipal` holds the caller of a bearer token, and `caller.id()` reads its `sub`, and `caller.claim::<T>(name)` reads a custom claim of the verified token. `Option<...>` of either is `None` when no caller was found.
+
+### Refusals
+
+A refusal is an answer with its status, headers and body, and it does reach the application's error handling. `wrap(from_fn(app_errors))` on the `App` sees every refusal, so it can answer with its own page and keep the headers, as the example does. Use `ErrorHandlers` only with a body type that the resources produce, because the refusal of a resource has a different body type.
+
+### Sessions
+
+`ZitadelActixSession::new(auth)` is an optional middleware, for a page that also answers without a session. The guards find the session themselves. A renewed session cookie goes on the answer, also on a refusal.
+
+### Testing
+
+Turn on the feature `testkit` of `zitadel-auth` in `dev-dependencies`. `test::fake_user` makes a test request the request of a fake user or service, without a login. The example uses the mock login server of `examples/web` with `make serve`.
+
+### Gotchas
+
+The bearer API answers an anonymous caller `401` with a `WWW-Authenticate` header that names `/.well-known/oauth-protected-resource/api`, and this adapter does not serve that metadata document, so serve it from the application or remove the hint. This adapter has no MCP route. Set `PORT` in the example when port 3000 is taken, and use the same port in `ZITADEL_REDIRECT_URL`.
+
 ## Warp
 
 Turn on the feature `warp`. `ZitadelWarpRequire::new(guard).protect(matched, handler)` is the only way to protect a route. `matched` matches the method and the path and extracts one value, and `handler` gets that value, the `ZitadelWarpPrincipal` of the caller and the body that the guard read. The route is a filter that answers every outcome of the guard as a reply, so a refusal, a body over the limit and a failing request never fall through to another route of an `or`.
