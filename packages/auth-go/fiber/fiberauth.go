@@ -34,7 +34,7 @@ type Config struct {
 	// check. A request that the guard does check is refused or passed as usual.
 	Next func(c fiber.Ctx) bool
 	// ErrorHandler answers a request that a guard refused. The error it receives
-	// is a *Refusal. The status, the headers and the cookies of the refusal are
+	// is a *guard.Refusal. The status, the headers and the cookies of the refusal are
 	// already on the response when it runs, so the app's error handling keeps
 	// them. The handler behind the guard never runs for a refused request,
 	// whatever ErrorHandler returns. The status is set before it runs, so a nil
@@ -43,27 +43,11 @@ type Config struct {
 	ErrorHandler fiber.ErrorHandler
 }
 
-// Refusal is the answer that a guard gave to a request it refused. It is the
-// error that Config.ErrorHandler receives.
-type Refusal struct {
-	// Status is the HTTP status code of the refusal.
-	Status int
-	// Header holds the headers of the refusal, such as WWW-Authenticate and
-	// Set-Cookie. The headers are already on the response, except Content-Type,
-	// which DefaultErrorHandler sets only when it writes Body.
-	Header http.Header
-	// Body is the body of a problem response. It is empty otherwise.
-	Body []byte
-}
-
-// Error returns the status text of the refusal.
-func (r *Refusal) Error() string { return http.StatusText(r.Status) }
-
 // DefaultErrorHandler sends a refusal with its status and, for a problem
 // response, its body. Without a body it returns a fiber.Error, so the app's
 // error handler sends the status. Any other error is returned unchanged.
 func DefaultErrorHandler(c fiber.Ctx, err error) error {
-	refusal, ok := errors.AsType[*Refusal](err)
+	refusal, ok := errors.AsType[*guard.Refusal](err)
 	if !ok {
 		return err
 	}
@@ -196,7 +180,7 @@ func answer(c fiber.Ctx, rec *recorder, handle fiber.ErrorHandler) error {
 	}
 	copyHeader(c, rec.header, "Content-Type")
 	c.Status(rec.status)
-	return handle(c, &Refusal{Status: rec.status, Header: rec.header, Body: bytes.Clone(rec.body.Bytes())})
+	return handle(c, &guard.Refusal{Status: rec.status, Header: rec.header, Body: bytes.Clone(rec.body.Bytes())})
 }
 
 // copyHeader adds the headers to the response of c. The skipped header is left

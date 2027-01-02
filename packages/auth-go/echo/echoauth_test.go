@@ -319,11 +319,11 @@ func TestErrorHandlerReceivesTheRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got *echoauth.Refusal
+	var got *guard.Refusal
 	e := echo.New()
 	reached := new(atomic.Int32)
 	e.GET("/api", showFor(reached), echoauth.RequireWithConfig(reject, echoauth.Config{ErrorHandler: func(c *echo.Context, err error) error {
-		refusal, ok := errors.AsType[*echoauth.Refusal](err)
+		refusal, ok := errors.AsType[*guard.Refusal](err)
 		if !ok {
 			return err
 		}

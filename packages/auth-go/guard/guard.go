@@ -62,6 +62,21 @@ func Redirect(r login.ZitadelRedirect) ZitadelGuardResult {
 	return ZitadelGuardResult{outcome: redirect, redirect: r}
 }
 
+// Refusal is the answer that a guard gave to a request it refused. The error
+// handlers of the framework adapters receive it.
+type Refusal struct {
+	// Status is the HTTP status code of the refusal.
+	Status int
+	// Header holds the headers of the refusal, such as WWW-Authenticate and
+	// Set-Cookie. Content-Type is the type of Body.
+	Header http.Header
+	// Body is the body of a problem response. It is empty otherwise.
+	Body []byte
+}
+
+// Error returns the status text of the refusal.
+func (r *Refusal) Error() string { return http.StatusText(r.Status) }
+
 // ZitadelRefuseOption adds to a refusal.
 type ZitadelRefuseOption func(*ZitadelGuardResult)
 

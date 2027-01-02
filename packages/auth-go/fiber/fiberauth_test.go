@@ -337,11 +337,11 @@ func TestErrorHandlerReceivesTheRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got *fiberauth.Refusal
+	var got *guard.Refusal
 	router := fiber.New()
 	reached := new(atomic.Int32)
 	router.Get("/api", fiberauth.RequireWithConfig(reject, fiberauth.Config{ErrorHandler: func(c fiber.Ctx, err error) error {
-		refusal, ok := errors.AsType[*fiberauth.Refusal](err)
+		refusal, ok := errors.AsType[*guard.Refusal](err)
 		if !ok {
 			return err
 		}

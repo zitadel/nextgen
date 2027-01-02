@@ -13,7 +13,7 @@ The import path is `go.zitadel.com/auth/echo` and the package name is `echoauth`
 2. Call `echoauth.Register(e, a)` before you add your routes.
 3. Protect each route with `echoauth.Require` and a guard. Do not check the session by hand.
 4. Read the caller with `echoauth.CurrentPrincipal` or `echoauth.CurrentSession`. Both read `c.Get(echoauth.PrincipalKey)` and `c.Get(echoauth.SessionKey)` first.
-5. To answer a refused request yourself, use `echoauth.RequireWithConfig` with an `ErrorHandler` that takes a `*echoauth.Refusal`. Return `echoauth.DefaultErrorHandler(c, err)` to keep the default answer. Use `Skipper` only on a route that needs no check.
+5. To answer a refused request yourself, use `echoauth.RequireWithConfig` with an `ErrorHandler` that takes a `*guard.Refusal`. Return `echoauth.DefaultErrorHandler(c, err)` to keep the default answer. Use `Skipper` only on a route that needs no check.
 6. Echo applies `e.Use` to every route, including those added before `Register`.
 7. Log out with a `POST` to `/auth/logout`, for example from a form.
 8. Do not write secrets in code, and do not log a token.

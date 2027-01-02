@@ -29,7 +29,7 @@ Fiber applies the middleware of `router.Use` to the routes added after it, as Gi
 `fiberauth.RequireWithConfig` and `fiberauth.SessionWithConfig` take a `fiberauth.Config`. The zero value is the default, and `fiberauth.Require` and `fiberauth.Session` use it.
 
 - `Next` skips the middleware for a request when it returns true. A skipped guard checks nothing, so use it only for routes that need no check. It does not skip the other guards on the route.
-- `ErrorHandler` receives a `*fiberauth.Refusal` for each request that a guard refuses. The refusal has the status, the headers and the body of the answer. The status is set on the response before it runs, and `WWW-Authenticate` and the cookies are already on the response, so your error handling keeps them. The handler behind the guard never runs for a refused request, even when `ErrorHandler` returns nil. A nil `ErrorHandler` is `fiberauth.DefaultErrorHandler`, which returns a `fiber.Error`, so your app's error handler sends the status. A redirect to the login page is sent as it is, without `ErrorHandler`.
+- `ErrorHandler` receives a `*guard.Refusal` for each request that a guard refuses. The refusal has the status, the headers and the body of the answer. The status is set on the response before it runs, and `WWW-Authenticate` and the cookies are already on the response, so your error handling keeps them. The handler behind the guard never runs for a refused request, even when `ErrorHandler` returns nil. A nil `ErrorHandler` is `fiberauth.DefaultErrorHandler`, which returns a `fiber.Error`, so your app's error handler sends the status. A redirect to the login page is sent as it is, without `ErrorHandler`.
 
 ```go
 reject, err := a.Guards().Reject()
@@ -38,7 +38,7 @@ if err != nil {
 }
 app.Get("/api/orders", handler, fiberauth.RequireWithConfig(reject, fiberauth.Config{
 	ErrorHandler: func(c fiber.Ctx, err error) error {
-		refusal, ok := errors.AsType[*fiberauth.Refusal](err)
+		refusal, ok := errors.AsType[*guard.Refusal](err)
 		if !ok {
 			return err
 		}

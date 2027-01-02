@@ -29,7 +29,7 @@ Echo applies the middleware of `e.Use` to every route, including the routes that
 `echoauth.RequireWithConfig` and `echoauth.SessionWithConfig` take an `echoauth.Config`. The zero value is the default, and `echoauth.Require` and `echoauth.Session` use it.
 
 - `Skipper` skips the middleware for a request when it returns true. A skipped guard checks nothing, so use it only for routes that need no check. It does not skip the other guards on the route.
-- `ErrorHandler` receives an `*echoauth.Refusal` for each request that a guard refuses. The refusal has the status, the headers and the body of the answer. The status, `WWW-Authenticate` and the cookies are already on the response when it runs, so your error handling keeps them. The handler behind the guard never runs for a refused request, even when `ErrorHandler` returns nil. A nil `ErrorHandler` is `echoauth.DefaultErrorHandler`, which returns an `echo.HTTPError`, so your app's HTTP error handler sends the status. A redirect to the login page is sent as it is, without `ErrorHandler`.
+- `ErrorHandler` receives an `*guard.Refusal` for each request that a guard refuses. The refusal has the status, the headers and the body of the answer. The status, `WWW-Authenticate` and the cookies are already on the response when it runs, so your error handling keeps them. The handler behind the guard never runs for a refused request, even when `ErrorHandler` returns nil. A nil `ErrorHandler` is `echoauth.DefaultErrorHandler`, which returns an `echo.HTTPError`, so your app's HTTP error handler sends the status. A redirect to the login page is sent as it is, without `ErrorHandler`.
 
 ```go
 reject, err := a.Guards().Reject()
@@ -38,7 +38,7 @@ if err != nil {
 }
 e.GET("/api/orders", handler, echoauth.RequireWithConfig(reject, echoauth.Config{
 	ErrorHandler: func(c *echo.Context, err error) error {
-		refusal, ok := errors.AsType[*echoauth.Refusal](err)
+		refusal, ok := errors.AsType[*guard.Refusal](err)
 		if !ok {
 			return err
 		}
