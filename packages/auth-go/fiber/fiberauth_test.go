@@ -1,6 +1,8 @@
 package fiberauth_test
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"io"
 	"net"
@@ -536,6 +538,38 @@ func TestTheAppBodyLimitStillApplies(t *testing.T) {
 	_ = res.Body.Close()
 	if res.StatusCode != http.StatusRequestEntityTooLarge || reached.Load() != 0 {
 		t.Fatal("the app limit is the smaller one", res.StatusCode, reached.Load())
+	}
+}
+
+func TestEncodedBodyOnALimitedGuardIsRefusedBeforeTheHandler(t *testing.T) {
+	t.Parallel()
+	ada := fiberauthtest.NewFakeUser("ada")
+	a := newAuth(t)
+	reject, err := a.Guards().Reject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := fiber.New()
+	reached := new(atomic.Int32)
+	router.Use(ada.Middleware())
+	router.Post("/upload", fiberauth.Require(bodyLimited{reject, 64}), func(c fiber.Ctx) error {
+		reached.Add(1)
+		return c.SendString(strconv.Itoa(len(c.Body())))
+	})
+	var packed bytes.Buffer
+	zw := gzip.NewWriter(&packed)
+	if _, err := zw.Write(bytes.Repeat([]byte("a"), 4096)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if packed.Len() > 64 {
+		t.Fatal("the fixture must fit the limit once encoded", packed.Len())
+	}
+	code, _, body := send(t, router, http.MethodPost, "/upload", packed.String(), map[string]string{"Content-Encoding": "gzip"})
+	if code != http.StatusUnsupportedMediaType || reached.Load() != 0 {
+		t.Fatal("the decoded body passed the limit", code, body, reached.Load())
 	}
 }
 

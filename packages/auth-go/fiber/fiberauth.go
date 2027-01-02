@@ -116,24 +116,32 @@ func SessionWithConfig(a *auth.ZitadelAuth, config Config) fiber.Handler {
 	if err != nil {
 		panic(err)
 	}
-	return adapt(config, m.Handler)
+	return adapt(config, 0, m.Handler)
 }
 
 // Require applies one guard to a route. A guard with a body limit answers a
-// larger body with 413 before the handler runs.
+// larger body with 413 before the handler runs. A body with a Content-Encoding
+// is answered with 415 on such a route: Fiber decodes it in c.Body(), so the
+// limit could not hold for the bytes the handler reads.
 func Require(g guard.ZitadelGuard) fiber.Handler {
 	return RequireWithConfig(g, Config{})
 }
 
 // RequireWithConfig is Require with a Config.
 func RequireWithConfig(g guard.ZitadelGuard, config Config) fiber.Handler {
-	return adapt(config, guard.Middleware(g))
+	var limit int64
+	if l, ok := g.(guard.ZitadelBodyLimiter); ok {
+		limit = max(l.BodyLimit(), 0)
+	}
+	return adapt(config, limit, guard.Middleware(g))
 }
 
 // adapt runs a net/http middleware in front of a Fiber handler. The middleware
 // writes into a recorder, so a refusal is not sent until the config has seen it,
 // and the handler behind it runs only when the middleware passes the request on.
-func adapt(config Config, middleware func(http.Handler) http.Handler) fiber.Handler {
+// A positive limit refuses an encoded body, because Fiber's c.Body() decodes it
+// and the limit applies to the bytes the middleware reads, not to the decoded ones.
+func adapt(config Config, limit int64, middleware func(http.Handler) http.Handler) fiber.Handler {
 	handle := config.ErrorHandler
 	if handle == nil {
 		handle = DefaultErrorHandler
@@ -141,6 +149,11 @@ func adapt(config Config, middleware func(http.Handler) http.Handler) fiber.Hand
 	return func(c fiber.Ctx) error {
 		if config.Next != nil && config.Next(c) {
 			return c.Next()
+		}
+		if limit > 0 && c.Get("Content-Encoding") != "" {
+			rec := newRecorder()
+			rec.WriteHeader(http.StatusUnsupportedMediaType)
+			return answer(c, rec, handle)
 		}
 		r, err := adaptor.ConvertRequest(c, true)
 		if err != nil {
