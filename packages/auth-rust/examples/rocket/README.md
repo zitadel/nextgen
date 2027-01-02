@@ -52,7 +52,7 @@ PORT=3100 ZITADEL_ISSUER=http://localhost:8080/zitadel ZITADEL_CLIENT_ID=todo-se
 
 ```sh
 # Terminal 2: send the requests while the app runs.
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/account
+curl -s -o /dev/null -w "%{http_code}\n" -H "Accept: text/html" http://localhost:3100/account
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/api/orders
 ```
 

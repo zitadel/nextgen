@@ -465,6 +465,10 @@ use crate::port::ZitadelBody;
 
 /// An application of the hosted login with the settings of the environment.
 fn hosted_app(zitadel: &crate::session::source_tests::Zitadel) -> ZitadelAuth {
+    hosted_builder(zitadel).build().unwrap()
+}
+
+fn hosted_builder(zitadel: &crate::session::source_tests::Zitadel) -> ZitadelAuthBuilder {
     let variables = [
         ("ZITADEL_URL", "https://zitadel.test"),
         ("ZITADEL_PROJECT_ID", "abc"),
@@ -473,8 +477,6 @@ fn hosted_app(zitadel: &crate::session::source_tests::Zitadel) -> ZitadelAuth {
     .map(|(k, v)| (k.into(), v.into()));
     ZitadelAuth::builder(ZitadelAuthConfig::from_env(variables).unwrap())
         .http_client(zitadel.clone())
-        .build()
-        .unwrap()
 }
 
 const HOSTED_COOKIE: &str = "zitadel_session_abc=tok";
@@ -519,6 +521,18 @@ async fn routed(
 fn hosted_session(token: &str) -> ZitadelUserSession {
     let tokens = crate::grant::ZitadelTokenSet::new(ZitadelAccessToken::new(token), 0);
     ZitadelUserSession::new("s".parse().unwrap(), "ada".parse().unwrap(), tokens, 0)
+}
+
+#[test]
+fn the_hosted_mode_reads_the_next_version() {
+    let claims = serde_json::from_value(serde_json::json!({"sub": "ada", "team_id": "acme"}));
+    let claims = claims.unwrap();
+    let team = |auth: ZitadelAuth| auth.dialect().principal(&claims).unwrap().team;
+    let zitadel = crate::session::source_tests::Zitadel::live();
+
+    assert_eq!(team(hosted_app(&zitadel)).unwrap().as_str(), "acme");
+    let chosen = hosted_builder(&zitadel).dialect(crate::dialect::ZitadelV4Dialect);
+    assert_eq!(team(chosen.build().unwrap()), None);
 }
 
 #[tokio::test]
