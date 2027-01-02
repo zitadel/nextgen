@@ -206,16 +206,16 @@ final class DialectTest extends TestCase
             ],
         ],
         [
-            'name' => 'v5 service with its client in the audience',
+            'name' => 'v5 signed token of a person with its client in the audience',
             'dialect' => 'v5',
             'claims' => [
-                'sub' => 'svc-id',
+                'sub' => 'ada',
                 'client_id' => 'job',
                 'aud' => [
                     'job',
                 ],
             ],
-            'kind' => 'service',
+            'kind' => 'user',
             'team' => '',
             'roles' => [],
         ],
@@ -407,6 +407,27 @@ final class DialectTest extends TestCase
     public function testAnIntrospectedMachineIsNotAUser(array $claims, ZitadelPrincipalKind $kind): void
     {
         self::assertSame($kind, new ZitadelV4Dialect()->principal(new ZitadelClaims($claims))->kind);
+    }
+
+    /** @param array<string, mixed> $claims */
+    #[TestWith([['sub' => 'u', 'client_id' => 'app', 'aud' => ['app']], ZitadelPrincipalKind::User], 'the client in its own audience')]
+    #[TestWith([['sub' => 'u', 'client_id' => 'app', 'aud' => ['other']], ZitadelPrincipalKind::Service], 'the client in another audience')]
+    #[TestWith([['sub' => 'u', 'client_id' => '', 'aud' => ['']], ZitadelPrincipalKind::Service], 'an empty client and audience')]
+    #[TestWith([['sub' => 'u', 'aud' => ['u']], ZitadelPrincipalKind::Service], 'no client')]
+    #[TestWith([['sub' => 'u', 'client_id' => 'app', 'delegation_id' => 'd1'], ZitadelPrincipalKind::User], 'a delegation')]
+    #[TestWith([['sub' => 'u', 'client_id' => 'app', 'delegation_id' => ''], ZitadelPrincipalKind::Service], 'an empty delegation')]
+    #[TestWith([['sub' => 'job', 'client_id' => 'job', 'aud' => ['job']], ZitadelPrincipalKind::Service], 'a machine in its own audience')]
+    #[TestWith([['sub' => 'job', 'client_id' => 'job', 'delegation_id' => 'd1'], ZitadelPrincipalKind::Service], 'a machine with a delegation')]
+    public function testNextgenMarksAPersonByItsAudienceOrItsDelegation(array $claims, ZitadelPrincipalKind $kind): void
+    {
+        self::assertSame($kind, new ZitadelV5Dialect()->principal(new ZitadelClaims($claims))->kind);
+    }
+
+    public function testV4IgnoresTheDelegation(): void
+    {
+        $principal = new ZitadelV4Dialect()->principal(new ZitadelClaims(['sub' => 'u', 'client_id' => 'app', 'delegation_id' => 'd1']));
+
+        self::assertSame(ZitadelPrincipalKind::Service, $principal->kind);
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */

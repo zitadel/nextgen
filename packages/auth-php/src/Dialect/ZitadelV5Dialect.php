@@ -11,7 +11,8 @@ use Zitadel\Auth\Internal\PrincipalClaims;
 use Zitadel\Auth\Jose\ZitadelClaims;
 
 /**
- * ZITADEL nextgen: `team:` and `idp:` scopes, `team_id` and `roles` claims.
+ * Nextgen, the default: `team:` and `idp:` scopes, and the `team_id` and `roles` claims. A
+ * delegation and a client in its own audience mark a person.
  */
 final readonly class ZitadelV5Dialect implements ZitadelDialectInterface
 {
@@ -38,6 +39,12 @@ final readonly class ZitadelV5Dialect implements ZitadelDialectInterface
             $roles[$role] = $team === null ? [] : [$team];
         }
 
-        return PrincipalClaims::principal($claims, $team === null ? null : new ZitadelTeamId($team), $roles);
+        return PrincipalClaims::principal(
+            $claims,
+            $team === null ? null : new ZitadelTeamId($team),
+            $roles,
+            ownAudience: true,
+            delegation: true,
+        );
     }
 }

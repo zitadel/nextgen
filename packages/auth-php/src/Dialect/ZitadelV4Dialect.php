@@ -11,7 +11,7 @@ use Zitadel\Auth\Internal\PrincipalClaims;
 use Zitadel\Auth\Jose\ZitadelClaims;
 
 /**
- * ZITADEL v4: `urn:zitadel:` scopes and claims.
+ * ZITADEL v4, the opt-in dialect for the ZITADEL that runs today: `urn:zitadel:` scopes and claims.
  */
 final readonly class ZitadelV4Dialect implements ZitadelDialectInterface
 {

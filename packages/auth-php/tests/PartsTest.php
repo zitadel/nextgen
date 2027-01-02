@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests;
 
 use Zitadel\Auth\Credential\ZitadelPublicCredential;
-use Zitadel\Auth\Dialect\ZitadelV4Dialect;
+use Zitadel\Auth\Dialect\ZitadelV5Dialect;
 use Zitadel\Auth\Grant\ZitadelTokenClient;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Port\ZitadelFileLocker;
@@ -21,7 +21,7 @@ final class PartsTest extends AuthTestCase
         self::assertSame($this->cache, $auth->services->cache);
         self::assertInstanceOf(ZitadelFileLocker::class, $auth->services->locker);
         self::assertInstanceOf(ZitadelPublicCredential::class, $auth->credential);
-        self::assertInstanceOf(ZitadelV4Dialect::class, $auth->options->dialect);
+        self::assertInstanceOf(ZitadelV5Dialect::class, $auth->options->dialect);
     }
 
     public function testUsesThePartThatAnOptionNames(): void

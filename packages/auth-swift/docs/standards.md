@@ -24,4 +24,4 @@
 
 ## ZITADEL versions
 
-The default dialect is ZITADEL v4: `urn:zitadel:` scopes, roles as an object by name. `ZitadelV5Dialect` is for the next generation. Facts of v4 that matter: access tokens are opaque by default, a refresh token works once, and `resource` at login is ignored, so put the project ID into `audiences`.
+The default dialect is Nextgen, `ZitadelV5Dialect`: roles and the team come from the `roles` and `team_id` claims. ZITADEL v4 is opt-in with `ZitadelV4Dialect`, which reads `urn:zitadel:` scopes and roles as an object by name. A V5 token with a `delegation_id`, or with its client in its own `aud`, is a person, unless its `client_id` is the subject, or the username with no `sid`. V4 ignores `delegation_id`. Facts of v4 that matter: access tokens are opaque by default, a refresh token works once, and `resource` at login is ignored, so put the project ID into `audiences`.

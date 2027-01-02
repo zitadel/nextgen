@@ -8,7 +8,7 @@ import ZitadelAuth
     _ = try await app.get("/orders")
     let answer = try await app.send("/auth/logout", method: "POST", jar: app.jar)
     #expect(answer.location?.hasPrefix("\(app.server)/zitadel/endsession?") == true, "\(answer.status)")
-    #expect(try await app.send("/orders", jar: app.jar).status == 302)
+    #expect(try await app.send("/orders", headers: [("accept", "text/html")], jar: app.jar).status == 302)
 }
 
 @Test("refuses a logout by a link") private func RefusesALogoutByALink() async throws {

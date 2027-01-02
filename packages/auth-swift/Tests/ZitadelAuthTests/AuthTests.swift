@@ -28,6 +28,7 @@ private final class Browser: @unchecked Sendable {
         async throws -> ZitadelHttpResponse
     {
         var headers = headers
+        if !headers.contains("accept") { headers.set("accept", "text/html") }
         headers.set("cookie", jar.map { "\($0.key)=\($0.value)" }.joined(separator: "; "))
         let request = ZitadelHttpRequest(method: method, url: url, headers: headers, body: Data(body.utf8))
         let response: ZitadelHttpResponse
@@ -386,7 +387,10 @@ private struct HostedApp {
     func send(_ path: String, cookie: String = "tok", method: String = "GET") async throws -> ZitadelHttpResponse {
         let request = ZitadelHttpRequest(
             method: method, url: app + path,
-            headers: ["cookie": "__Host-zitadel_session_abc=\(cookie)", "sec-fetch-site": "same-origin"])
+            headers: [
+                "cookie": "__Host-zitadel_session_abc=\(cookie)", "sec-fetch-site": "same-origin",
+                "accept": "text/html",
+            ])
         if path != "/orders" { return try await auth.routes().handle(request) }
         return try await auth.guards.login().wrap(request) { _, context in
             .json(try await auth.me(context.session)!.profile())
@@ -431,7 +435,8 @@ private func ServesNoRoute(_ path: String) async throws {
 @Test private func Answers401WithoutARedirect() async throws {
     let guarded = try HostedApp().auth.guards.stepUp(ZitadelAssurance(mfa: true))
     let response = await guarded.wrap(
-        ZitadelHttpRequest(url: "\(app)/a", headers: ["cookie": "__Host-zitadel_session_abc=tok"])
+        ZitadelHttpRequest(
+            url: "\(app)/a", headers: ["cookie": "__Host-zitadel_session_abc=tok", "accept": "text/html"])
     ) { _, _ in ZitadelHttpResponse(status: 200) }
     #expect(response.status == 401 && response.headers["location"] == nil)
 }

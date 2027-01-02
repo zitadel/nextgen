@@ -36,7 +36,7 @@ private func outlive(_ app: App, _ clock: ZitadelFixedClock) async throws {
     try app.protect()
     _ = try await app.get("/orders")
     try await outlive(app, clock)
-    let ended = try await app.send("/orders", jar: app.jar)
+    let ended = try await app.send("/orders", headers: [("accept", "text/html")], jar: app.jar)
     #expect(ended.status == 302)
     #expect(ended.headers.values("set-cookie").contains { $0.contains("session=; Path=/; Max-Age=0") })
 }
@@ -47,5 +47,6 @@ private func outlive(_ app: App, _ clock: ZitadelFixedClock) async throws {
     try app.protect()
     _ = try await app.get("/orders")
     clock.advance(48 * 3600)
-    #expect(try await app.send("/orders", headers: [("cookie", app.jar.header)]).status == 302)
+    #expect(
+        try await app.send("/orders", headers: [("cookie", app.jar.header), ("accept", "text/html")]).status == 302)
 }

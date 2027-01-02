@@ -22,7 +22,8 @@ description: Add ZITADEL login, sessions, logout, route guards, API protection a
 - An HTTP client of your own must not follow redirects and must have a time limit.
 - Never print tokens or secrets.
 - With several servers give a shared cache, never `ZitadelMemoryCache`.
-- ZITADEL v4: set `audiences` to the project ID, and give the API a client secret. The list replaces the resource address.
+- The library reads Nextgen (`ZitadelV5Dialect`) by default. For ZITADEL v4, pass `dialect: ZitadelV4Dialect()` in `ZitadelAuthOptions`, set `audiences` to the project ID, and give the API a client secret. The list replaces the resource address.
+- A guard redirects only a browser page load (`GET` or `HEAD` that accepts `text/html`, with no `Authorization` header). Any other request gets 401 with `WWW-Authenticate`.
 - Do not write your own token checks. Use a guard, a resource or the endpoint.
 - Logout is `POST`.
 

@@ -60,7 +60,7 @@ public struct ZitadelRemoteVerifier: ZitadelTokenVerifier {
 
     public init(
         _ client: ZitadelTokenClient, services: ZitadelServices, cacheForSeconds: Int = 0,
-        dialect: any ZitadelDialect = ZitadelV4Dialect()
+        dialect: any ZitadelDialect = ZitadelV5Dialect()
     ) {
         self.client = client
         self.services = services

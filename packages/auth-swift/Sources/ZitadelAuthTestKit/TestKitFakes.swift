@@ -126,7 +126,8 @@ public struct ZitadelFakeUser: Sendable {
     public func withMfa() -> ZitadelFakeUser { with { $0.mfa = true } }
     public func asService() -> ZitadelFakeUser { with { $0.service = true } }
 
-    /// The claims of the tokens of this user. A claim set to `.null` is left out.
+    /// The claims of the tokens of this user, in the form of Nextgen and of ZITADEL v4.
+    /// A claim set to `.null` is left out.
     public func claims() -> ZitadelJSONObject {
         let team = self.team?.value ?? "team-1"
         var out = ZitadelJSONObject([("sub", .string(name))])
@@ -143,6 +144,8 @@ public struct ZitadelFakeUser: Sendable {
         out["urn:zitadel:iam:user:resourceowner:id"] = .string(team)
         out["urn:zitadel:iam:org:project:roles"] = .object(
             ZitadelJSONObject(roles.map { ($0.value, .object(ZitadelJSONObject([(team, "example.com")]))) }))
+        out["team_id"] = .string(team)
+        if !roles.isEmpty { out["roles"] = ZitadelJSON(roles.map(\.value)) }
         return out
     }
 

@@ -21,6 +21,8 @@ use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Guard\ZitadelAllGuards;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
+use Zitadel\Auth\Guard\ZitadelRejectGuard;
+use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelUserId;
@@ -161,7 +163,7 @@ final class MiddlewareTest extends AuthTestCase
 
         $response = $auth->guards->middleware($auth->guards->login())->process($request, $session);
 
-        self::assertSame(302, $response->getStatusCode());
+        self::assertSame(401, $response->getStatusCode());
         self::assertSame('', (string) $response->getBody());
     }
 
@@ -171,7 +173,7 @@ final class MiddlewareTest extends AuthTestCase
 
         $response = $auth->guards->middleware($auth->guards->login())->process($request, self::echoing());
 
-        self::assertSame(302, $response->getStatusCode());
+        self::assertSame(401, $response->getStatusCode());
         self::assertSame('', (string) $response->getBody());
     }
 
@@ -209,7 +211,22 @@ final class MiddlewareTest extends AuthTestCase
 
         $response = $auth->guards->middleware($auth->guards->login())->process($request, $session);
 
-        self::assertSame(302, $response->getStatusCode());
+        self::assertSame(401, $response->getStatusCode());
+    }
+
+    public function testASessionlessTokenGuardsCallerReachesTheHandlerBehindTheSessionMiddleware(): void
+    {
+        [$auth, , $request] = $this->twoInstances();
+        $guard = new ZitadelRejectGuard(
+            $auth->verifiers->local(),
+            [ZitadelPrincipalKind::User],
+            new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience('https://orders.example.com')]),
+        );
+        $session = self::chain($auth->sessionMiddleware(), self::echoing());
+
+        $response = $auth->guards->middleware($guard)->process($request, $session);
+
+        self::assertSame('bob', (string) $response->getBody());
     }
 
     /** @return array{ZitadelAuth, ZitadelGuardInterface} the instance and its guard of the API, which finds `$user` for any token */
@@ -373,7 +390,7 @@ final class MiddlewareTest extends AuthTestCase
 
             self::assertSame(302, $auth->routes()->handle($t->request(path: '/sign/login'))->getStatusCode());
             self::assertSame(404, $auth->routes()->handle($t->request(path: '/auth/login'))->getStatusCode());
-            $redirect = $auth->guards->login()->decide($t->request());
+            $redirect = $auth->guards->login()->decide($t->request()->withHeader('Accept', 'text/html'));
             self::assertInstanceOf(\Zitadel\Auth\Login\ZitadelRedirect::class, $redirect);
             self::assertStringStartsWith('/sign/login?', $redirect->location->toString());
         }];

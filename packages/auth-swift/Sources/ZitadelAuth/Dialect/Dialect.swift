@@ -110,8 +110,7 @@ private func texts(_ value: ZitadelJSON?) -> [String] {
 
 private func makePrincipal(
     _ claims: ZitadelClaims, _ token: ZitadelAccessToken?, team: String?, roles: [String: [ZitadelTeamId]],
-    // Only ZITADEL v4 signs person tokens that have no claim of the login.
-    audienceShowsLogin: Bool = false
+    delegationShowsLogin: Bool = false
 ) throws -> ZitadelPrincipal {
     guard let id = text(claims["sub"]) else { throw ZitadelAuthError(.tokenInvalid) }
     let clientId = text(claims["client_id"])
@@ -124,9 +123,11 @@ private func makePrincipal(
     let machine =
         clientId != nil
         && (clientId == id || (clientId == claims["username"]?.string && text(claims["sid"]) == nil))
+    let inOwnAudience = clientId.map { texts(claims["aud"]).contains($0) } == true
+    let delegated = delegationShowsLogin && text(claims["delegation_id"]) != nil
     let login =
         authTime != nil || text(claims["acr"]) != nil || !texts(claims["amr"]).isEmpty || text(claims["sid"]) != nil
-        || (audienceShowsLogin && clientId.map { texts(claims["aud"]).contains($0) } == true)
+        || inOwnAudience || delegated
     let scopeList = claims["scope"]?.string.map { $0.split(separator: " ").map(String.init) } ?? texts(claims["scope"])
     return ZitadelPrincipal(
         kind: !machine && login ? .user : .service, id: try ZitadelUserId(id),
@@ -155,8 +156,7 @@ public struct ZitadelV4Dialect: ZitadelDialect {
             roles[role] = (teams.object?.keys ?? []).compactMap { try? ZitadelTeamId($0) }
         }
         return try makePrincipal(
-            claims, token, team: text(claims["urn:zitadel:iam:user:resourceowner:id"]), roles: roles,
-            audienceShowsLogin: true)
+            claims, token, team: text(claims["urn:zitadel:iam:user:resourceowner:id"]), roles: roles)
     }
 }
 
@@ -175,6 +175,6 @@ public struct ZitadelV5Dialect: ZitadelDialect {
         let teams = (try team.map(ZitadelTeamId.init)).map { [$0] } ?? []
         var roles: [String: [ZitadelTeamId]] = [:]
         for role in texts(claims["roles"]) { roles[role] = teams }
-        return try makePrincipal(claims, token, team: team, roles: roles)
+        return try makePrincipal(claims, token, team: team, roles: roles, delegationShowsLogin: true)
     }
 }

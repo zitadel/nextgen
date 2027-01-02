@@ -68,7 +68,7 @@ final class LoginTest extends AuthTestCase
             self::assertSame('S256', $query['code_challenge_method'] ?? null);
         }];
         yield 'starts with the team, the login hint and the prompt' => [static function (self $t): void {
-            $redirect = $t->auth()->login->start(new ZitadelLoginStartOptions(
+            $redirect = $t->auth(new ZitadelAuthOptions(clock: $t->clock, dialect: new ZitadelV4Dialect()))->login->start(new ZitadelLoginStartOptions(
                 loginHint: 'a@b.c',
                 team: new ZitadelTeamId('t1'),
                 prompt: ZitadelPrompt::Login,
@@ -590,7 +590,7 @@ final class LoginTest extends AuthTestCase
     public static function theSessionKeepsTheResourcesOfTheLoginCases(): iterable
     {
         yield 'the login asks for them' => [static function (self $t): void {
-            $query = (string) $t->auth()->login->start(new ZitadelLoginStartOptions(
+            $query = (string) $t->auth(new ZitadelAuthOptions(clock: $t->clock, dialect: new ZitadelV4Dialect()))->login->start(new ZitadelLoginStartOptions(
                 resources: [new ZitadelResourceUrl('https://a.test'), new ZitadelResourceUrl('https://b.test')],
                 projects: ['https://b.test' => new ZitadelProjectId('287123')],
             ))->location->getRawQuery();

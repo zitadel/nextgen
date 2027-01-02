@@ -36,7 +36,7 @@ import ZitadelAuth
     _ = try await app.get("/orders")
     faults.state.change { $0.down = true }
     _ = try await app.send("/auth/logout", method: "POST", jar: app.jar)
-    #expect(try await app.send("/orders", jar: app.jar).status == 302)
+    #expect(try await app.send("/orders", headers: [("accept", "text/html")], jar: app.jar).status == 302)
 }
 
 @Test private func ATokenThatCannotBeRevokedIsReported() async throws {

@@ -46,7 +46,7 @@ let admin = try ZitadelAllGuards([
 ])
 ```
 
-A guard decides about a request with `decide`, runs your handler with `wrap`, or protects a route of Hummingbird or Vapor with the `protect` of the adapter guard. A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before. See [guards](docs/guards.md).
+A guard decides about a request with `decide`, runs your handler with `wrap`, or protects a route of Hummingbird or Vapor with the `protect` of the adapter guard. A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before. Only a browser page load (a `GET` or `HEAD` that accepts `text/html`, with no `Authorization` header) is redirected to the login. Any other request gets 401 with a `WWW-Authenticate` challenge. See [guards](docs/guards.md).
 
 ## Protect an API
 
@@ -72,6 +72,8 @@ The session is a sealed cookie, or a record in your store. Logout is `POST /auth
 `try await auth.can(principal, .role(ZitadelRole("admin")))` answers from the token. See [permission](docs/permission.md).
 
 ## Configuration
+
+The library reads Nextgen tokens by default. For ZITADEL v4, pass `dialect: ZitadelV4Dialect()` in `ZitadelAuthOptions`, or the roles and the team of a token are not read.
 
 | Variable | Meaning |
 | --- | --- |

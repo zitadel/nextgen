@@ -27,7 +27,7 @@ struct FailingStore: ZitadelUserSessionStore {
     _ = try await app.get("/orders")
     let cookie = app.jar.header
     _ = try await app.send("/auth/logout", method: "POST", jar: app.jar)
-    let again = try await app.send("/orders", headers: [("cookie", cookie)])
+    let again = try await app.send("/orders", headers: [("cookie", cookie), ("accept", "text/html")])
     #expect(again.status == 302)
 }
 
@@ -49,6 +49,6 @@ struct FailingStore: ZitadelUserSessionStore {
     let cookie = app.jar.header
     let other = try await stored()
     try other.protect()
-    let again = try await other.send("/orders", headers: [("cookie", cookie)])
+    let again = try await other.send("/orders", headers: [("cookie", cookie), ("accept", "text/html")])
     #expect(again.status == 302)
 }

@@ -35,8 +35,8 @@ private struct Setup {
 
     init(_ change: (inout ZitadelAuthOptions) -> Void = { _ in }, scopes: [ZitadelScope] = []) throws {
         issuer = ZitadelFakeIssuer()
-        var options = ZitadelAuthOptions(services: issuer.services)
-        change(&options)
+        var options = ZitadelAuthOptions(services: issuer.services, dialect: ZitadelV4Dialect())
+change(&options)
         var config = try issuer.config()
         config.scopes = scopes
         auth = try ZitadelAuth(config, options: options)

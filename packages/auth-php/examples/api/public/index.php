@@ -12,6 +12,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Guard\ZitadelAllGuards;
 use Zitadel\Auth\Guard\ZitadelPermissionGuard;
 use Zitadel\Auth\Identifier\ZitadelAudience;
@@ -22,6 +23,7 @@ use Zitadel\Auth\Permission\ZitadelRoleDecider;
 use Zitadel\Auth\Port\ZitadelHttpClient;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -35,6 +37,7 @@ $auth = new ZitadelAuth(
     ZitadelAuthConfig::fromEnv($env),
     ZitadelHttpClient::from($client, $factory),
     new ZitadelMemoryCache(),
+    new ZitadelAuthOptions(dialect: new ZitadelV4Dialect()),
 );
 
 $api = $auth->resource(

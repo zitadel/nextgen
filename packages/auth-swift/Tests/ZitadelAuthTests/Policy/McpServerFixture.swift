@@ -68,7 +68,8 @@ struct McpGate {
         _ change: (inout ZitadelMcpEndpointOptions, ZitadelFakeIssuer) throws -> Void = { _, _ in }
     ) throws {
         issuer = ZitadelFakeIssuer()
-        let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
+        let auth = try ZitadelAuth(
+            issuer.config(), options: ZitadelAuthOptions(services: issuer.services, dialect: ZitadelV4Dialect()))
         var options = ZitadelMcpEndpointOptions(resourceURL: try ZitadelResourceUrl(mcpURL))
         try change(&options, issuer)
         endpoint = try ZitadelMcpEndpoint(auth, server, options)
@@ -169,7 +170,7 @@ struct McpApp {
         var made = issuer.services
         services?(&made)
         var config = try issuer.config()
-        var authOptions = ZitadelAuthOptions(services: made, decider: decider)
+        var authOptions = ZitadelAuthOptions(services: made, decider: decider, dialect: ZitadelV4Dialect())
         if let issuerName {
             config.issuer = try ZitadelIssuer(issuerName)
             authOptions.serverMetadata = try ZitadelServerMetadata.parse(

@@ -8,8 +8,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Config\ZitadelSignInOptions;
 use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
-use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
+use Zitadel\Auth\Internal\BrowserPage;
 use Zitadel\Auth\Internal\Caller;
 use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Internal\SessionOwner;
@@ -20,9 +20,10 @@ use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelUserSession;
 
 /**
- * Needs a session. A GET or HEAD request goes to the login page, every other request gets 401.
- * In the hosted mode the login page is one of the application, and it gets the requested address
- * as `next` and the sign-in options.
+ * Needs a session. A page load of a browser, a GET or HEAD that accepts text/html without an
+ * `Authorization` header, goes to the login page. Any other request without a session gets 401 with
+ * a challenge. In the hosted mode the login page is one of the application, and it gets the
+ * requested address as `next` and the sign-in options.
  */
 final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
 {
@@ -68,9 +69,9 @@ final readonly class ZitadelLoginGuard implements ZitadelGuardInterface
     /** @param list<ZitadelCookie> $cookies */
     private function loginPage(ServerRequestInterface $request, array $cookies): ZitadelRedirect|ZitadelRefuse
     {
-        // Only a page load can go to the login page and come back.
-        if (!in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
-            return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired, cookies: $cookies);
+        // Only a page load of a browser can go to the login page and come back.
+        if (!BrowserPage::of($request)) {
+            return BrowserPage::unauthenticated($request, $cookies);
         }
         if ($this->sessions->hosted()) {
             return $this->hosted($request, $cookies);

@@ -103,8 +103,8 @@ final class ZitadelRequireTest extends TestCase
         yield 'the role' => ['/role', 200];
         yield 'the role in another team' => ['/team-role', 403];
         yield 'a scope with a comma' => ['/scope', 200];
-        yield 'a login without a second factor' => ['/mfa', 302];
-        yield 'a login of long ago' => ['/recent', 302];
+        yield 'a login without a second factor' => ['/mfa', 401];
+        yield 'a login of long ago' => ['/recent', 401];
         yield 'no actor' => ['/self', 200];
         yield 'a session at an API' => ['/reject', 200];
     }
@@ -119,9 +119,9 @@ final class ZitadelRequireTest extends TestCase
     public static function guarded(): iterable
     {
         yield '/login' => ['POST', '/login', 401];
-        // The login runs first, and it sends every GET to the login page.
+        // The login runs first. A GET that is no page load gets the challenge, not the login page.
         foreach (['/role', '/scope', '/mfa', '/self'] as $path) {
-            yield $path => ['GET', $path, 302];
+            yield $path => ['GET', $path, 401];
         }
         yield '/reject' => ['GET', '/reject', 401];
     }
@@ -209,8 +209,8 @@ final class ZitadelRequireTest extends TestCase
         Route::get('/sign-in', static fn(): string => 'sign in')->middleware('auth:zitadel');
         config()->set('zitadel.login_path', '/sign-in');
 
-        $this->get('/required')->assertRedirect('/sign-in?next=%2Frequired');
-        $this->get('/authenticated')->assertRedirect('/sign-in?next=%2Fauthenticated');
+        $this->get('/required', ['Accept' => 'text/html'])->assertRedirect('/sign-in?next=%2Frequired');
+        $this->get('/authenticated', ['Accept' => 'text/html'])->assertRedirect('/sign-in?next=%2Fauthenticated');
         $this->get('/sign-in')->assertStatus(500);
     }
 

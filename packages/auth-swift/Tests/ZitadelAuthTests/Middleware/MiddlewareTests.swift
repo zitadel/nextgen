@@ -17,7 +17,8 @@ private struct Setup {
     let cookie: String
 
     init() async throws {
-        auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
+        auth = try ZitadelAuth(
+            issuer.config(), options: ZitadelAuthOptions(services: issuer.services, dialect: ZitadelV4Dialect()))
         routes = try auth.routes()
         cookie = try await auth.sessions.save(try zitadelFakeUserSession(clock: issuer.clock))
             .map { String($0.prefix { $0 != ";" }) }.joined(separator: "; ")
@@ -245,7 +246,7 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
             outer, _ in
             try await middleware.handle(outer) { _, context in seen(context) }
         }
-        #expect(response.status == 302)
+        #expect(response.status == 401)
     }
 
     @Test func doesNotExposeTheFirstSessionToAnotherInstanceBehindAllGuards() async throws {
@@ -297,7 +298,7 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
         #expect(response.text != "ran")
     }
 
-    @Test func redirectsATokenAtTheLoginGuardOfAnotherInstance() async throws {
+    @Test func answers401ToATokenAtTheLoginGuardOfAnotherInstance() async throws {
         let found = try await Instances()
         let middleware = try found.other.middleware()
         let resource = found.resource
@@ -307,7 +308,7 @@ private func cookie(_ response: ZitadelHttpResponse) -> String {
                 try await resource.wrap(inner) { _, context in seen(context) }
             }
         }
-        #expect(response.status == 302)
+        #expect(response.status == 401)
     }
 }
 

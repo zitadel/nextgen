@@ -38,7 +38,26 @@ public struct ZitadelGuardParts: Sendable {
     }
 }
 
-private func isPageLoad(_ request: ZitadelHttpRequest) -> Bool { request.method == "GET" || request.method == "HEAD" }
+// A browser page load: a GET or HEAD without an Authorization header that accepts text/html.
+// A `*/*` accept does not count.
+private func isBrowserPage(_ request: ZitadelHttpRequest) -> Bool {
+    guard request.method == "GET" || request.method == "HEAD", !request.headers.contains("authorization") else {
+        return false
+    }
+    return request.headers.values("accept").contains { list in
+        list.split(separator: ",").contains { range in
+            let media = range.prefix { $0 != ";" }
+            return String(media).trimmingCharacters(in: .whitespaces).lowercased() == "text/html"
+        }
+    }
+}
+
+// The refusal of a caller that the login guard cannot send to the login page.
+private func unauthenticated() -> ZitadelRefuse {
+    ZitadelRefuse(
+        status: 401, code: .loginRequired,
+        challenges: bindingChallenges(ZitadelChallenge(), scheme: "", checkers: []))
+}
 
 private func samePath(_ one: String, _ other: String) -> Bool {
     func trimmed(_ path: String) -> Substring {
@@ -149,8 +168,8 @@ public final class ZitadelLoginGuard: ZitadelGuardInterface {
 
     private func login(_ request: ZitadelHttpRequest) async -> ZitadelGuardResult {
         if let loginPath = parts.loginPath { return page(request, loginPath) }
-        guard let login = parts.login, isPageLoad(request), let url = request.address else {
-            return .refuse(ZitadelRefuse(status: 401, code: .loginRequired))
+        guard let login = parts.login, isBrowserPage(request), let url = request.address else {
+            return .refuse(unauthenticated())
         }
         do {
             return .redirect(
@@ -162,8 +181,8 @@ public final class ZitadelLoginGuard: ZitadelGuardInterface {
 
     // The login page of the hosted mode, which the application serves.
     private func page(_ request: ZitadelHttpRequest, _ loginPath: String) -> ZitadelGuardResult {
-        guard isPageLoad(request), let url = request.address else {
-            return .refuse(ZitadelRefuse(status: 401, code: .loginRequired))
+        guard isBrowserPage(request), let url = request.address else {
+            return .refuse(unauthenticated())
         }
         do { try parts.signIn.check() } catch {
             return .refuse(ZitadelRefuse(status: 500, code: .configInvalid, cause: error))
@@ -428,9 +447,7 @@ public final class ZitadelAssuranceGuard: ZitadelGuardInterface, WrappingGuard {
             return result
         }
         // A browser with a session gets a new login, an API client gets the challenge.
-        if let login = parts.login, isPageLoad(request), proceed.session != nil,
-            request.headers["authorization"] == nil, let url = request.address
-        {
+        if let login = parts.login, isBrowserPage(request), proceed.session != nil, let url = request.address {
             do {
                 return .redirect(
                     try await login.start(

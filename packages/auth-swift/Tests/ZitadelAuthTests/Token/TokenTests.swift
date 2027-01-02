@@ -12,7 +12,11 @@ private struct Setup {
 
     init(v5: Bool = false) throws {
         var options = ZitadelAuthOptions(services: issuer.services)
-        if v5 { options.dialect = ZitadelV5Dialect() }
+        if v5 {
+            options.dialect = ZitadelV5Dialect()
+        } else {
+            options.dialect = ZitadelV4Dialect()
+        }
         auth = try ZitadelAuth(issuer.config(), options: options)
     }
 

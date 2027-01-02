@@ -13,7 +13,7 @@ private func expiring() async throws -> (App, Faults) {
 }
 
 private func again(_ app: App) async throws -> Int {
-    try await app.send("/orders", headers: [("cookie", app.jar.header)]).status
+    try await app.send("/orders", headers: [("cookie", app.jar.header), ("accept", "text/html")]).status
 }
 
 private func expiringOn(_ clock: ZitadelFixedClock) async throws -> (App, Faults) {

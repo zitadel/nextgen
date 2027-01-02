@@ -297,6 +297,34 @@ private let jwtCases: [Vector] = [
     }
 }
 
+@Test private func VerifiesAnEdDsaTokenWithTheKeyOfTheServer() async throws {
+    let clock = clockAt(ZitadelJSON(1800000000))
+    let seed = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+    let der = Data([48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32]) + seed
+    let pem = "-----BEGIN PRIVATE KEY-----\n\(der.base64EncodedString())\n-----END PRIVATE KEY-----"
+    let signer = try ZitadelPemSigner(pem: pem, algorithm: "EdDSA")
+    var jwk = try signer.publicKey().jwk
+    jwk["alg"] = nil
+    let keys = ZitadelJSON.object(ZitadelJSONObject([("keys", .array([.object(jwk)]))]))
+    let set = ZitadelKeySet(
+        url: "https://zitadel.example.com/keys",
+        services: ZitadelServices(http: always(200, keys), clock: clock))
+    let verifier = ZitadelLocalVerifier(
+        keys: { { try await set.keys($0) } }, dialect: ZitadelV5Dialect(), clock: clock)
+    let token = try await ZitadelJwt(clock: clock).sign(
+        [
+            "iss": "https://zitadel.example.com", "aud": "https://api.example.com", "sub": "ada",
+            "exp": ZitadelJSON(1800000600),
+        ], signer: signer)
+    let want = ZitadelExpectation(
+        issuer: try ZitadelIssuer("https://zitadel.example.com"),
+        audiences: [try ZitadelAudience("https://api.example.com")])
+    let code = await errorCode {
+        _ = try await verifier.verify(try ZitadelAccessToken(token), expecting: want)
+    }
+    #expect(code == nil)
+}
+
 private func refusedByTheServer(_ extra: ZitadelJSONObject, without: [String] = []) async throws -> String? {
     let issuer = ZitadelFakeIssuer()
     let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))

@@ -7,7 +7,7 @@ A guard decides about one request: it proceeds, redirects or refuses. `ZitadelGu
 | `login()` | A session. A GET or HEAD request goes to the login, other requests get 401 |
 | `reject()` | A session, or an access token when services are allowed. No login starts |
 | `role()`, `scope()`, `can()` | A caller with the role, the scope or the permission |
-| `stepUp()` | A strong or recent enough login. A GET or HEAD with a session starts a new login, other requests get the challenge |
+| `stepUp()` | A strong or recent enough login. A browser page load (GET or HEAD that accepts `text/html`) with a session starts a new login, other requests get the challenge |
 | `noActor()` | A caller who is not acting for somebody else |
 | `all()` | A request that every guard lets through, in order |
 

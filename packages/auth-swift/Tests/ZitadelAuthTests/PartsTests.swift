@@ -11,7 +11,14 @@ private struct Credential: ZitadelCredential {
 @Suite private struct PartsHaveDefaultsAndADecoratorSeesThem {
     @Test func fillsEveryPartWithADefault() throws {
         let parts = try Parts(ZitadelFakeIssuer().config(), ZitadelAuthOptions())
-        #expect(parts.credential is ZitadelPublicCredential && parts.dialect is ZitadelV4Dialect)
+        #expect(parts.credential is ZitadelPublicCredential && parts.dialect is ZitadelV5Dialect)
+    }
+
+    @Test func readsZitadelV4OnlyWhenAnOptionAsksForIt() throws {
+        var options = ZitadelAuthOptions()
+        options.dialect = ZitadelV4Dialect()
+        let parts = try Parts(ZitadelFakeIssuer().config(), options)
+        #expect(parts.dialect is ZitadelV4Dialect)
     }
 
     @Test func usesThePartThatAnOptionNames() throws {

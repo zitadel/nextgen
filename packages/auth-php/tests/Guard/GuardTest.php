@@ -96,6 +96,14 @@ final class GuardTest extends AuthTestCase
         self::assertSame(['Bearer', 'DPoP'], $refused->getHeader('WWW-Authenticate'));
     }
 
+    public function testALoginGuardWritesTheBearerChallengeToAGetThatIsNoPageLoad(): void
+    {
+        $response = $this->serve($this->auth()->guards->login());
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame(['Bearer'], $response->getHeader('WWW-Authenticate'));
+    }
+
     #[DataProvider('resultsCases')]
     public function testWritesAResult(\Closure $case): void
     {

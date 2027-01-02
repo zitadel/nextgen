@@ -31,6 +31,14 @@ final class PrincipalClaimsTest extends TestCase
         PrincipalClaims::principal(new ZitadelClaims([]), null, []);
     }
 
+    public function testADelegationMarksAPersonOnlyWhenItCounts(): void
+    {
+        $claims = new ZitadelClaims(['sub' => 'u', 'client_id' => 'app', 'delegation_id' => 'd1']);
+
+        self::assertSame(ZitadelPrincipalKind::Service, PrincipalClaims::principal($claims, null, [])->kind);
+        self::assertSame(ZitadelPrincipalKind::User, PrincipalClaims::principal($claims, null, [], delegation: true)->kind);
+    }
+
     /** @param array<string, mixed> $claims */
     #[DataProvider('clients')]
     public function testReadsTheClientOfAV4Token(array $claims, ZitadelPrincipalKind $kind): void

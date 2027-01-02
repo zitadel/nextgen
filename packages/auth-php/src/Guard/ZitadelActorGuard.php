@@ -8,6 +8,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Internal\BrowserPage;
 use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Session\ZitadelSessions;
 
@@ -29,7 +30,7 @@ final readonly class ZitadelActorGuard implements ZitadelGuardInterface
     {
         $principal = $request->getAttribute(ZitadelPrincipal::class);
         if (!$principal instanceof ZitadelPrincipal) {
-            return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired);
+            return BrowserPage::unauthenticated($request);
         }
         $refused = CrossSite::ofSession($request, $this->sessions?->host($request));
         if ($refused !== null) {

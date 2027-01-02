@@ -162,7 +162,7 @@ final class GuardsTest extends AuthTestCase
             'an opaque origin' => [['Origin' => 'null'], 'PUT', 403],
             'same origin' => [['Sec-Fetch-Site' => 'same-origin'], 'POST', 299],
             'own origin' => [['Origin' => 'https://app.example.com'], 'POST', 299],
-            'a read' => [['Sec-Fetch-Site' => 'cross-site'], 'GET', 299],
+            'a read' => [['Sec-Fetch-Site' => 'cross-site', 'Accept' => 'text/html'], 'GET', 299],
             'a write that the user typed' => [['Sec-Fetch-Site' => 'none'], 'POST', 299],
             'a write without a browser' => [[], 'DELETE', 299],
         ] as $name => [$headers, $method, $status]) {
@@ -242,9 +242,24 @@ final class GuardsTest extends AuthTestCase
         }];
         yield 'a permission guard asks for the login first' => [static function (self $t): void {
             $guards = $t->auth()->guards;
+            $page = $t->request()->withHeader('Accept', 'text/html');
             foreach ([$guards->role(new ZitadelRole('admin')), $guards->noActor(), $guards->stepUp(new ZitadelAssurance(mfa: true))] as $guard) {
-                self::assertInstanceOf(ZitadelRedirect::class, $guard->decide($t->request()));
+                self::assertInstanceOf(ZitadelRedirect::class, $guard->decide($page));
             }
+        }];
+        yield 'a permission guard answers a page load without a challenge' => [static function (self $t): void {
+            $guard = new ZitadelPermissionGuard(new \Zitadel\Auth\Permission\ZitadelRoleDecider(), new ZitadelRole('admin'));
+            $result = $guard->decide($t->request()->withHeader('Accept', 'text/html'));
+
+            self::assertInstanceOf(ZitadelRefuse::class, $result);
+            self::assertSame([401, null], [$result->status, $result->challenge?->toHeader()]);
+        }];
+        yield 'a permission guard answers another request with the challenge' => [static function (self $t): void {
+            $guard = new ZitadelPermissionGuard(new \Zitadel\Auth\Permission\ZitadelRoleDecider(), new ZitadelRole('admin'));
+            $result = $guard->decide($t->request()->withHeader('Accept', 'application/json'));
+
+            self::assertInstanceOf(ZitadelRefuse::class, $result);
+            self::assertSame([401, 'Bearer'], [$result->status, $result->challenge?->toHeader()]);
         }];
         yield 'a hosted write behind a proxy passes the inner guard' => [static function (self $t): void {
             $sessions = self::createStub(\Zitadel\Auth\Session\ZitadelUserSessionSourceInterface::class);
@@ -307,7 +322,7 @@ final class GuardsTest extends AuthTestCase
         }];
         yield 'step up sends a GET of a session to a new login' => [static function (self $t): void {
             $guards = $t->auth()->guards;
-            $result = $guards->all($guards->login(), $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin('GET'));
+            $result = $guards->all($guards->login(), $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin('GET')->withHeader('Accept', 'text/html'));
 
             self::assertInstanceOf(ZitadelRedirect::class, $result);
             self::assertStringContainsString('acr_values=mfa', $result->location->toString());
@@ -315,11 +330,18 @@ final class GuardsTest extends AuthTestCase
         }];
         yield 'step up sends a HEAD of a session to a new login' => [static function (self $t): void {
             $guards = $t->auth()->guards;
-            $result = $guards->all($guards->login(), $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin('HEAD'));
+            $result = $guards->all($guards->login(), $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin('HEAD')->withHeader('Accept', 'text/html'));
 
             self::assertInstanceOf(ZitadelRedirect::class, $result);
             self::assertStringContainsString('acr_values=mfa', $result->location->toString());
             self::assertNotSame([], $result->cookies);
+        }];
+        yield 'step up answers a GET of a session without Accept with the challenge' => [static function (self $t): void {
+            $guards = $t->auth()->guards;
+            $result = $guards->all($guards->login(), $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin('GET'));
+
+            self::assertInstanceOf(ZitadelRefuse::class, $result);
+            self::assertSame('Bearer error="insufficient_user_authentication", acr_values="mfa"', $result->challenge?->toHeader());
         }];
         yield 'step up keeps the cookies of an earlier guard' => [static function (self $t): void {
             $guards = $t->auth()->guards;
@@ -330,23 +352,31 @@ final class GuardsTest extends AuthTestCase
                     return new ZitadelProceed(cookies: [new ZitadelCookie('kept', 'yes', 60)]);
                 }
             };
-            $result = $guards->all($guards->login(), $earlier, $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin());
+            $result = $guards->all($guards->login(), $earlier, $guards->stepUp(new ZitadelAssurance(mfa: true)))->decide($t->asAdmin()->withHeader('Accept', 'text/html'));
 
             self::assertInstanceOf(ZitadelRedirect::class, $result);
             self::assertContains('kept', array_column($result->cookies, 'name'));
         }];
-        yield 'a GET without Accept goes to the login page' => [static function (self $t): void {
+        yield 'a GET without Accept gets 401 with a challenge, not the login page' => [static function (self $t): void {
             $result = $t->auth()->guards->login()->decide($t->request(path: '/orders'));
 
-            self::assertInstanceOf(ZitadelRedirect::class, $result);
+            self::assertInstanceOf(ZitadelRefuse::class, $result);
+            self::assertSame([401, 'Bearer'], [$result->status, $result->challenge?->toHeader()]);
         }];
-        yield 'a GET for JSON goes to the login page' => [static function (self $t): void {
+        yield 'a GET for JSON gets 401 with a challenge, not the login page' => [static function (self $t): void {
             $result = $t->auth()->guards->login()->decide($t->request(path: '/orders')->withHeader('Accept', 'application/json'));
 
-            self::assertInstanceOf(ZitadelRedirect::class, $result);
+            self::assertInstanceOf(ZitadelRefuse::class, $result);
+            self::assertSame([401, 'Bearer'], [$result->status, $result->challenge?->toHeader()]);
+        }];
+        yield 'a GET with a token gets 401, not the login page' => [static function (self $t): void {
+            $result = $t->auth()->guards->login()->decide($t->request(path: '/orders')->withHeader('Accept', 'text/html')->withHeader('Authorization', 'Bearer x'));
+
+            self::assertInstanceOf(ZitadelRefuse::class, $result);
+            self::assertSame(401, $result->status);
         }];
         yield 'a HEAD goes to the login page' => [static function (self $t): void {
-            $result = $t->auth()->guards->login()->decide($t->request(path: '/orders')->withMethod('HEAD'));
+            $result = $t->auth()->guards->login()->decide($t->request(path: '/orders')->withMethod('HEAD')->withHeader('Accept', 'text/html'));
 
             self::assertInstanceOf(ZitadelRedirect::class, $result);
         }];
@@ -451,7 +481,7 @@ final class GuardsTest extends AuthTestCase
             $t->decidesOnTheActor(true, 'eve', 403);
         }];
         yield 'nobody is logged in' => [static function (self $t): void {
-            self::assertInstanceOf(ZitadelRedirect::class, $t->auth()->guards->noActor()->decide($t->request()));
+            self::assertInstanceOf(ZitadelRedirect::class, $t->auth()->guards->noActor()->decide($t->request()->withHeader('Accept', 'text/html')));
         }];
     }
 
@@ -612,7 +642,7 @@ final class GuardsTest extends AuthTestCase
     public function testAHostedGuardSendsToTheLoginPage(): void
     {
         $auth = $this->hostedAuth();
-        $result = $auth->guards->login()->decide($this->browse('GET', '/reports?tab=open', [self::OWN => 'ended']));
+        $result = $auth->guards->login()->decide($this->browse('GET', '/reports?tab=open', [self::OWN => 'ended'], ['Accept' => 'text/html']));
 
         self::assertInstanceOf(ZitadelRedirect::class, $result);
         self::assertSame('/login?next=%2Freports%3Ftab%3Dopen', $result->location->toRawString());
@@ -622,7 +652,7 @@ final class GuardsTest extends AuthTestCase
     public function testAGuardCanHaveItsOwnSignInOptions(): void
     {
         $auth = $this->hostedAuth();
-        $result = $auth->guards->login(signIn: new ZitadelSignInOptions(flowPurpose: 'reauth', teamId: 'acme'))->decide($this->browse('GET', '/a'));
+        $result = $auth->guards->login(signIn: new ZitadelSignInOptions(flowPurpose: 'reauth', teamId: 'acme'))->decide($this->browse('GET', '/a', [], ['Accept' => 'text/html']));
 
         self::assertInstanceOf(ZitadelRedirect::class, $result);
         self::assertSame('/login?flow_purpose=reauth&next=%2Fa&team_id=acme', $result->location->toRawString());
@@ -634,6 +664,15 @@ final class GuardsTest extends AuthTestCase
 
         self::assertInstanceOf(ZitadelRefuse::class, $result);
         self::assertSame(401, $result->status);
+    }
+
+    public function testAHostedGuardAnswers401ToAGetThatIsNoPageLoad(): void
+    {
+        $result = $this->hostedAuth()->guards->login()->decide($this->browse('GET', '/a'));
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(401, $result->status);
+        self::assertSame('Bearer', $result->challenge?->toHeader());
     }
 
     public function testAHostedGuardAnswers503WithoutAVerdict(): void
@@ -656,7 +695,7 @@ final class GuardsTest extends AuthTestCase
 
     public function testALoginPageBehindItsGuardIsAnError(): void
     {
-        $result = $this->hostedAuth()->guards->login()->decide($this->browse('GET', '/login/'));
+        $result = $this->hostedAuth()->guards->login()->decide($this->browse('GET', '/login/', [], ['Accept' => 'text/html']));
 
         self::assertInstanceOf(ZitadelRefuse::class, $result);
         self::assertSame(500, $result->status);
@@ -857,8 +896,10 @@ final class GuardsTest extends AuthTestCase
     public function testRefusesAResourceGuardThatFindsAnotherCallerThanTheSession(): void
     {
         [$auth, $resource, $request] = $this->mixed();
+        $result = $auth->guards->all($auth->guards->login(), $resource)->decide($request);
 
-        self::assertInstanceOf(ZitadelRedirect::class, $auth->guards->all($auth->guards->login(), $resource)->decide($request));
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(401, $result->status);
     }
 
     public function testDoesNotPassTheRoleOfAnotherInstanceOnTheTokenCaller(): void
@@ -894,7 +935,7 @@ final class GuardsTest extends AuthTestCase
             }
         };
 
-        self::assertSame(302, $auth->guards->middleware($resource)->process($request, $handler)->getStatusCode());
+        self::assertSame(401, $auth->guards->middleware($resource)->process($request, $handler)->getStatusCode());
     }
 
     public function testKeepsTheCheckedCallerBehindTheSessionMiddleware(): void
@@ -1041,7 +1082,7 @@ final class GuardsTest extends AuthTestCase
     {
         $auth = $this->hostedAuth($this->hostedConfig(signIn: new ZitadelSignInOptions(teamId: 'acme')));
 
-        $result = $auth->guards->login(signIn: new ZitadelSignInOptions(flowPurpose: 'reauth'))->decide($this->browse('GET', '/a'));
+        $result = $auth->guards->login(signIn: new ZitadelSignInOptions(flowPurpose: 'reauth'))->decide($this->browse('GET', '/a', [], ['Accept' => 'text/html']));
 
         self::assertInstanceOf(ZitadelRedirect::class, $result);
         self::assertSame('/login?flow_purpose=reauth&next=%2Fa', $result->location->toRawString());
@@ -1079,7 +1120,7 @@ final class GuardsTest extends AuthTestCase
 
     private function asAdminOwnedBy(ZitadelAuth $auth): ServerRequestInterface
     {
-        $request = $this->asAdmin();
+        $request = $this->asAdmin()->withHeader('Accept', 'text/html');
         $session = $request->getAttribute(ZitadelUserSession::class);
         self::assertInstanceOf(ZitadelUserSession::class, $session);
         SessionOwner::keep($session, $auth->sessions);

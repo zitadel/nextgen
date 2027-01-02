@@ -11,7 +11,7 @@ return await admin.wrap(request) { _, caller in
 
 | Guard | Proceeds when |
 | --- | --- |
-| `login()` | the request has a session |
+| `login()` | the request has a session. A browser page load without one is redirected to the login |
 | `reject(options)` | the request has a session or a token. It never redirects. With `checkers`, it also checks proofs |
 | `role`, `scope`, `permission` | the caller holds the role, scope, or action |
 | `stepUp` | the login is strong or recent enough |
@@ -35,7 +35,7 @@ let pay = try auth.guards.stepUp(ZitadelAssurance(mfa: true, maxAgeSeconds: 300)
 let payApi = try auth.guards.stepUp(ZitadelAssurance(mfa: true), first: auth.guards.reject())
 ```
 
-A page is sent to a new login. An API answers 401 with `insufficient_user_authentication` (RFC 9470).
+Only a browser page load is redirected. It is a `GET` or `HEAD` that accepts `text/html` and has no `Authorization` header. A `*/*` accept does not count. Any other request is answered with 401 and a `WWW-Authenticate` challenge, and it is never redirected. That holds for the login, role, scope, permission, step-up and actor guards. A step-up guard answers an API 401 with `insufficient_user_authentication` (RFC 9470).
 
 ## Signed-out pages
 

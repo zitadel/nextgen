@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Dialect\ZitadelV5Dialect;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
@@ -33,6 +34,11 @@ final class OptionsTest extends AuthTestCase
         } catch (ZitadelConfigInvalidException $error) {
             self::assertSame('logoutReceivers', $error->field);
         }
+    }
+
+    public function testTheDefaultDialectIsNextgen(): void
+    {
+        self::assertInstanceOf(ZitadelV5Dialect::class, new ZitadelAuthOptions()->dialect);
     }
 
     public function testBuildsWithAnEs256Key(): void

@@ -225,7 +225,7 @@ final class ZitadelServiceProviderTest extends TestCase
         $this->settings();
         Route::get('/account', static fn(): string => 'ok')->middleware(Authenticate::class . ':zitadel');
 
-        $this->get('/account')->assertRedirect('/auth/login?return_to=%2Faccount');
+        $this->get('/account', ['Accept' => 'text/html'])->assertRedirect('/auth/login?return_to=%2Faccount');
     }
 
     public function testOffersTheSettingsAndRoutesToPublish(): void
@@ -493,8 +493,8 @@ final class ZitadelServiceProviderTest extends TestCase
         Route::get('/orders', static fn(): string => 'orders')->middleware('web', Authenticate::class . ':zitadel');
         Route::get('/reports', static fn(): string => 'reports')->middleware(ZitadelRequire::login(new ZitadelSignInOptions(teamId: 'acme')));
 
-        $this->get('/orders')->assertRedirect('/login?next=%2Forders');
-        $this->get('/reports')->assertRedirect('/login?next=%2Freports&team_id=acme');
+        $this->get('/orders', ['Accept' => 'text/html'])->assertRedirect('/login?next=%2Forders');
+        $this->get('/reports', ['Accept' => 'text/html'])->assertRedirect('/login?next=%2Freports&team_id=acme');
     }
 
     public function testAnswers503OnTheLoginPageWhenZitadelFails(): void

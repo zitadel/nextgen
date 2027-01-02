@@ -54,7 +54,7 @@ final class ZitadelBundleTest extends TestCase
         ]);
 
         try {
-            $response = $kernel->handle(Request::create('/who?tab=1'));
+            $response = $kernel->handle(Request::create('/who?tab=1', server: ['HTTP_ACCEPT' => 'text/html']));
             self::assertSame('/login?next=%2Fwho%3Ftab%3D1', $response->headers->get('Location'));
             self::assertSame(404, $kernel->handle(Request::create('/auth/login'))->getStatusCode());
         } finally {

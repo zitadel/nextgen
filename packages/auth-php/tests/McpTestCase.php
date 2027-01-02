@@ -22,6 +22,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
+use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelSessionId;
@@ -32,6 +33,8 @@ use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Policy\ZitadelTeamRule;
 use Zitadel\Auth\Session\ZitadelUserSession;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 abstract class McpTestCase extends AuthTestCase
 {
@@ -616,6 +619,12 @@ abstract class McpTestCase extends AuthTestCase
     protected function guard(bool $listing = false, array $origins = []): ZitadelMcpEndpoint
     {
         return new ZitadelMcpEndpoint($this->auth(), $this->catalog(), new ZitadelResourceUrl(self::URL), anonymousListing: $listing, origins: $origins);
+    }
+
+    #[\Override]
+    protected function auth(?ZitadelAuthOptions $options = null): ZitadelAuth
+    {
+        return parent::auth($options ?? new ZitadelAuthOptions(clock: $this->clock, dialect: new ZitadelV4Dialect()));
     }
 
     /** @param array<string, mixed> $claims */

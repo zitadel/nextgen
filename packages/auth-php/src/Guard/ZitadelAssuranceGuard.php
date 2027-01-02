@@ -12,6 +12,7 @@ use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelChallenge;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Internal\BrowserPage;
 use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
@@ -45,7 +46,7 @@ final readonly class ZitadelAssuranceGuard implements ZitadelGuardInterface
     {
         $principal = $request->getAttribute(ZitadelPrincipal::class);
         if (!$principal instanceof ZitadelPrincipal) {
-            return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired);
+            return BrowserPage::unauthenticated($request);
         }
         $refused = CrossSite::ofSession($request, $this->sessions?->host($request));
         if ($refused !== null) {
@@ -65,7 +66,7 @@ final readonly class ZitadelAssuranceGuard implements ZitadelGuardInterface
         if (
             $this->login !== null
             && $request->getAttribute(ZitadelUserSession::class) instanceof ZitadelUserSession
-            && in_array($request->getMethod(), ['GET', 'HEAD'], true)
+            && BrowserPage::of($request)
         ) {
             return $this->newLogin($this->login, $request);
         }

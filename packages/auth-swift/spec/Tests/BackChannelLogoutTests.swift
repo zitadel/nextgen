@@ -50,5 +50,5 @@ private func deliver(_ app: App, _ message: String) async throws -> Int {
     try app.protect()
     #expect(try await app.get("/orders").text == "ada")
     #expect(try await deliver(app, logoutToken()) == 200)
-    #expect(try await app.send("/orders", jar: app.jar).status == 302)
+    #expect(try await app.send("/orders", headers: [("accept", "text/html")], jar: app.jar).status == 302)
 }

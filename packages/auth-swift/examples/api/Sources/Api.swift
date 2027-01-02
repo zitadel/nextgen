@@ -16,7 +16,8 @@ private func response(_ answer: ZitadelHttpResponse) -> Response {
 @main
 enum Api {
     static func main() async throws {
-        let auth = try ZitadelAuth(ZitadelAuthConfig.fromEnv())
+        let auth = try ZitadelAuth(
+            ZitadelAuthConfig.fromEnv(), options: ZitadelAuthOptions(dialect: ZitadelV4Dialect()))
         // The audience of the token when it is not the address of the API, for example
         // the ID of a ZITADEL project.
         let audience = ProcessInfo.processInfo.environment["API_AUDIENCE"] ?? ""

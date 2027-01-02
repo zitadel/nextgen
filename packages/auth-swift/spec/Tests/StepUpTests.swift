@@ -7,7 +7,7 @@ import ZitadelAuthTestKit
     let app = try await App.start()
     _ = try await app.get("/auth/login")
     try app.protect("/pay", app.auth.guards.stepUp(ZitadelAssurance(mfa: true)))
-    let answer = try await app.send("/pay", jar: app.jar)
+    let answer = try await app.send("/pay", headers: [("accept", "text/html")], jar: app.jar)
     #expect(answer.status == 302)
     #expect(answer.location?.contains("acr_values=mfa") == true)
 }
@@ -18,7 +18,7 @@ import ZitadelAuthTestKit
     _ = try await app.get("/auth/login")
     try app.protect("/safe", app.auth.guards.stepUp(ZitadelAssurance(maxAgeSeconds: 60)))
     clock.advance(180)
-    let answer = try await app.send("/safe", jar: app.jar)
+    let answer = try await app.send("/safe", headers: [("accept", "text/html")], jar: app.jar)
     #expect(answer.location?.contains("max_age=60") == true)
 }
 

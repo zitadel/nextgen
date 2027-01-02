@@ -14,7 +14,7 @@ use Zitadel\Auth\Authorize\ZitadelAuthorizeStepInterface;
 use Zitadel\Auth\Credential\ZitadelCredentialInterface;
 use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
-use Zitadel\Auth\Dialect\ZitadelV4Dialect;
+use Zitadel\Auth\Dialect\ZitadelV5Dialect;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Jose\ZitadelAlgorithmInterface;
 use Zitadel\Auth\Jose\ZitadelPublicKey;
@@ -40,6 +40,8 @@ final readonly class ZitadelAuthOptions
      * @param list<ZitadelAuthorizeStepInterface> $authorizeSteps
      * @param list<ZitadelLoginHookInterface> $loginHooks
      * @param list<string> $mfaAcrValues
+     * @param ZitadelDialectInterface $dialect the scopes and claims: Nextgen by default, and
+     *                                        `new ZitadelV4Dialect()` for ZITADEL v4
      * @param list<string> $allowedPrivateHosts hosts that can have a private address, also when a
      *                                          remote document names them
      * @param ZitadelTokenVerifierInterface|null $tokenVerifier checks the access tokens of `guards->reject()`
@@ -65,7 +67,7 @@ final readonly class ZitadelAuthOptions
         public ClockInterface $clock = new Internal\SystemClock(),
         public CryptoSafeEngine $random = new Secure(),
         public LoggerInterface $logger = new NullLogger(),
-        public ZitadelDialectInterface $dialect = new ZitadelV4Dialect(),
+        public ZitadelDialectInterface $dialect = new ZitadelV5Dialect(),
         public ?ZitadelDeciderInterface $decider = null,
         public array $algorithms = [],
         public array $authorizeSteps = [],

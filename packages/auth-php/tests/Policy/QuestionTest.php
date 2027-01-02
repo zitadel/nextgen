@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Policy;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
@@ -53,7 +54,7 @@ final class QuestionTest extends McpTestCase
     public function testOffersALinkOnAListedConsentOrigin(): void
     {
         $listed = 'https://consent.example.com/page';
-        $options = new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['https://consent.example.com']);
+        $options = new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['https://consent.example.com'], dialect: new ZitadelV4Dialect());
         $endpoint = new ZitadelMcpEndpoint($this->auth($options), $this->catalog(), new ZitadelResourceUrl(self::URL));
         $offered = $endpoint->askConsent($this->context('u', true), new ZitadelServerRefusedException('refused', consentUrl: $listed));
 
@@ -64,7 +65,7 @@ final class QuestionTest extends McpTestCase
     #[DataProvider('refusesTheLinkCases')]
     public function testRefusesTheLink(string $consent): void
     {
-        $options = new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['https://consent.example.com']);
+        $options = new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['https://consent.example.com'], dialect: new ZitadelV4Dialect());
         $endpoint = new ZitadelMcpEndpoint($this->auth($options), $this->catalog(), new ZitadelResourceUrl(self::URL));
 
         $this->throws(ZitadelServerRefusedException::class, fn() => $endpoint->askConsent($this->context('u', true), new ZitadelServerRefusedException('refused', consentUrl: $consent)));
@@ -81,7 +82,7 @@ final class QuestionTest extends McpTestCase
     public function testRefusesAConsentOriginThatIsNotAnHttpsOrigin(): void
     {
         $this->throws(ZitadelConfigInvalidException::class, fn() => new ZitadelMcpEndpoint(
-            $this->auth(new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['http://consent.example.com'])),
+            $this->auth(new ZitadelAuthOptions(clock: $this->clock, consentOrigins: ['http://consent.example.com'], dialect: new ZitadelV4Dialect())),
             $this->catalog(),
             new ZitadelResourceUrl(self::URL),
         ));

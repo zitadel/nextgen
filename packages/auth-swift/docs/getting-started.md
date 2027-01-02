@@ -52,7 +52,7 @@ router.get("/orders") { request, _ in
 }
 ```
 
-On Zitadel v4, access tokens carry the project ID as audience. Set `audiences` of an API to the project ID.
+The library reads Nextgen by default. On Zitadel v4, pass `dialect: ZitadelV4Dialect()` in `ZitadelAuthOptions`, and set `audiences` of an API to the project ID, because access tokens carry the project ID as audience.
 
 The supported frameworks are in [frameworks.md](frameworks.md).
 

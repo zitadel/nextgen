@@ -949,7 +949,8 @@ private let bothInTeam: ZitadelJSON = [
         // The fake issuer leaves a `null` claim out, so the token is signed here.
         let signer = zitadelFakeSigner()
         let issuer = ZitadelFakeIssuer(signer: signer)
-        let auth = try ZitadelAuth(issuer.config(), options: ZitadelAuthOptions(services: issuer.services))
+        let auth = try ZitadelAuth(
+            issuer.config(), options: ZitadelAuthOptions(services: issuer.services, dialect: ZitadelV4Dialect()))
         var options = ZitadelMcpEndpointOptions(resourceURL: try ZitadelResourceUrl(mcpURL))
         options.audiences = [try ZitadelAudience(issuer.clientId)]
         options.proofs = [Loose()]

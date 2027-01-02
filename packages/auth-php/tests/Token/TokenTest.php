@@ -15,6 +15,7 @@ use Zitadel\Auth\Credential\ZitadelRefreshToken;
 use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Credential\ZitadelSecretCredential;
+use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Dialect\ZitadelV5Dialect;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
@@ -351,7 +352,7 @@ final class TokenTest extends AuthTestCase
                     return $request->withHeader('Proof', 'yes');
                 }
             };
-            $auth = $t->auth(new ZitadelAuthOptions(clock: $t->clock, proofSender: $proof));
+            $auth = $t->auth(new ZitadelAuthOptions(clock: $t->clock, proofSender: $proof, dialect: new ZitadelV4Dialect()));
             $inner = new ZitadelScriptedTransport(static fn(): Response => new Response());
             $session = $t->logIn($auth)->session;
             $t->issuer->answer('/token', ['access_token' => 'a', 'token_type' => 'Bearer']);
@@ -366,7 +367,7 @@ final class TokenTest extends AuthTestCase
                     return $request->withHeader('Proof', 'yes');
                 }
             };
-            $auth = $t->auth(new ZitadelAuthOptions(clock: $t->clock, proofSender: $proof));
+            $auth = $t->auth(new ZitadelAuthOptions(clock: $t->clock, proofSender: $proof, dialect: new ZitadelV4Dialect()));
             $inner = new ZitadelScriptedTransport(static fn(): Response => new Response());
             $session = $t->logIn($auth)->session;
             $t->issuer->answer('/token', ['access_token' => 'a', 'token_type' => 'Bearer']);
@@ -495,7 +496,7 @@ final class TokenTest extends AuthTestCase
             $this->config(),
             ZitadelHttpClient::from($server, $this->factory),
             $this->cache,
-            new ZitadelAuthOptions(clock: $this->clock, serverMetadata: DpopServer::metadata($this->issuer->issuer), dpop: $key),
+            new ZitadelAuthOptions(clock: $this->clock, serverMetadata: DpopServer::metadata($this->issuer->issuer), dpop: $key, dialect: new ZitadelV4Dialect()),
         );
         $key = DpopKeys::es256();
 
@@ -518,7 +519,7 @@ final class TokenTest extends AuthTestCase
             $this->config(),
             ZitadelHttpClient::from($server, $this->factory),
             $this->cache,
-            new ZitadelAuthOptions(clock: $this->clock, serverMetadata: DpopServer::metadata($this->issuer->issuer), dpop: $key),
+            new ZitadelAuthOptions(clock: $this->clock, serverMetadata: DpopServer::metadata($this->issuer->issuer), dpop: $key, dialect: new ZitadelV4Dialect()),
         );
         $key = DpopKeys::es256();
 
@@ -537,7 +538,13 @@ final class TokenTest extends AuthTestCase
 
     private function authWith(HookedCache $cache, ?ZitadelFixedClock $clock = null): ZitadelAuth
     {
-        return new ZitadelAuth($this->config(), $this->http(), $cache, new ZitadelAuthOptions(clock: $clock ?? $this->clock));
+        return new ZitadelAuth($this->config(), $this->http(), $cache, new ZitadelAuthOptions(clock: $clock ?? $this->clock, dialect: new ZitadelV4Dialect()));
+    }
+
+    #[\Override]
+    protected function auth(?ZitadelAuthOptions $options = null): ZitadelAuth
+    {
+        return parent::auth($options ?? new ZitadelAuthOptions(clock: $this->clock, dialect: new ZitadelV4Dialect()));
     }
 
     private function answers(string $token): void

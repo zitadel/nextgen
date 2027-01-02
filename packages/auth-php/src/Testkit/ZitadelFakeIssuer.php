@@ -153,7 +153,7 @@ final class ZitadelFakeIssuer implements ClientInterface
         );
     }
 
-    /** @return array<string, mixed> claims in the form of ZITADEL v4 */
+    /** @return array<string, mixed> claims in the form of Nextgen and of ZITADEL v4 */
     private function claims(ZitadelFakeUser $user, int $now): array
     {
         $team = $user->team->value ?? 'team-1';
@@ -166,7 +166,8 @@ final class ZitadelFakeIssuer implements ClientInterface
         return [
             'sub' => $user->id->value,
             ...($user->service ? [] : ['auth_time' => $now, 'acr' => $user->mfa ? 'mfa' : 'pwd', 'amr' => $user->mfa ? ['pwd', 'mfa'] : ['pwd']]),
-            ...($user->team === null ? [] : ['urn:zitadel:iam:user:resourceowner:id' => $user->team->value]),
+            ...($user->team === null ? [] : ['team_id' => $user->team->value, 'urn:zitadel:iam:user:resourceowner:id' => $user->team->value]),
+            ...($roles === [] ? [] : ['roles' => array_keys($roles)]),
             ...($roles === [] ? [] : ['urn:zitadel:iam:org:project:roles' => $roles]),
             ...($scopes === '' ? [] : ['scope' => $scopes]),
         ];

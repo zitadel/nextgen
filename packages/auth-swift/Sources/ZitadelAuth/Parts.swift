@@ -13,7 +13,7 @@ struct Parts {
             throw ZitadelAuthError.config("clientSecret, credential")
         }
         services = options.services
-        dialect = options.dialect ?? ZitadelV4Dialect()
+        dialect = options.dialect ?? ZitadelV5Dialect()
         // The hosted mode has no client, and never calls with its credential.
         self.clientId = try config.clientId ?? ZitadelClientId("hosted")
         if let given = options.credential {

@@ -111,6 +111,8 @@ function adminWithRecentMfa(ZitadelAuth $auth, ServerRequestInterface $request, 
 }
 ```
 
+A browser page load (a GET or HEAD request that accepts `text/html` and carries no `Authorization` header) without a session goes to the login page. Any other request gets 401 with a `WWW-Authenticate` challenge, so an API never receives a redirect.
+
 ## Protect an API
 
 `resource` accepts bearer tokens for one address. It checks signed tokens locally and asks ZITADEL about opaque ones, which needs a client secret. ZITADEL v4 puts the project ID into `aud`, so set `audiences` to it. The list replaces the resource address. See [docs/api-protection.md](docs/api-protection.md), also for webhooks and signed requests, and [docs/stolen-token-protection.md](docs/stolen-token-protection.md).
@@ -282,7 +284,7 @@ function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
 | `clock` | PSR-20 clock | system time |
 | `random` | Cryptographic random source | `Random\Engine\Secure` |
 | `logger` | PSR-3 logger | no logs |
-| `dialect` | ZITADEL version | `ZitadelV4Dialect` |
+| `dialect` | ZITADEL version: Nextgen, or `new ZitadelV4Dialect()` for ZITADEL v4 | `ZitadelV5Dialect` (Nextgen) |
 | `decider` | Answers questions about actions and objects | none |
 | `algorithms` | Accepted signature types | RS256, PS256, ES256, ES384, EdDSA |
 | `authorizeSteps` | Own steps of the login request | none |

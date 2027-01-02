@@ -22,7 +22,8 @@ enum Web {
         let sessions = ZitadelStoredSession(
             store: ZitadelMemoryStore(), sealer: try ZitadelSealer(secrets), lifetime: lifetime,
             secure: config.redirectURL?.hasPrefix("https:") == true)
-        let auth = try ZitadelAuth(config, options: ZitadelAuthOptions(sessionSource: sessions))
+        let auth = try ZitadelAuth(
+            config, options: ZitadelAuthOptions(sessionSource: sessions, dialect: ZitadelV4Dialect()))
         let signedIn = ZitadelHummingbirdGuard<BasicRequestContext>(try auth.guards.login())
 
         let router = Router()

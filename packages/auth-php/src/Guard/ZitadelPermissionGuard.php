@@ -13,6 +13,7 @@ use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Internal\BrowserPage;
 use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
@@ -53,7 +54,7 @@ final readonly class ZitadelPermissionGuard implements ZitadelGuardInterface
     {
         $principal = $request->getAttribute(ZitadelPrincipal::class);
         if (!$principal instanceof ZitadelPrincipal) {
-            return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired);
+            return BrowserPage::unauthenticated($request);
         }
         $refused = CrossSite::ofSession($request, $this->sessions?->host($request));
         if ($refused !== null) {

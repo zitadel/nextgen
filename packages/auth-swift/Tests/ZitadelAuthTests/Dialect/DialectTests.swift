@@ -132,10 +132,64 @@ import ZitadelAuthTestKit
                 "roles": ["writer": ["acme"]],
             ]),
         Vector(
-            id: "v5 service with its client in the audience",
+            id: "v5 person with its client in the audience",
             value: [
                 "dialect": "v5",
                 "claims": ["sub": "svc-id", "client_id": "job", "aud": ["job"]],
+                "kind": "user",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v5 person with a delegation",
+            value: [
+                "dialect": "v5",
+                "claims": ["sub": "u", "client_id": "app", "delegation_id": "d1"],
+                "kind": "user",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v5 service with an empty delegation",
+            value: [
+                "dialect": "v5",
+                "claims": ["sub": "u", "client_id": "app", "delegation_id": ""],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v5 client named as the username without a session is a machine",
+            value: [
+                "dialect": "v5",
+                "claims": ["sub": "u", "client_id": "app", "username": "app", "amr": ["pwd"]],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v5 client named as the username with a session is a person",
+            value: [
+                "dialect": "v5",
+                "claims": ["sub": "u", "client_id": "app", "username": "app", "sid": "s1", "amr": ["pwd"]],
+                "kind": "user",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v5 service whose client is its subject and in its audience",
+            value: [
+                "dialect": "v5",
+                "claims": ["sub": "job", "client_id": "job", "aud": ["job"], "delegation_id": "d1"],
+                "kind": "service",
+                "team": "",
+                "roles": [:],
+            ]),
+        Vector(
+            id: "v4 service with a delegation",
+            value: [
+                "dialect": "v4",
+                "claims": ["sub": "u", "client_id": "app", "delegation_id": "d1"],
                 "kind": "service",
                 "team": "",
                 "roles": [:],

@@ -22,13 +22,15 @@ final class PrincipalClaims
 {
     /**
      * @param array<array-key, list<string>> $roles
-     * @param bool $ownAudience ZITADEL v4: a client in its own audience marks a person
+     * @param bool $ownAudience a client in its own audience marks a person (ZITADEL v4 and Nextgen)
+     * @param bool $delegation a delegation marks a person (Nextgen only)
      */
     public static function principal(
         ZitadelClaims $claims,
         ?ZitadelTeamId $team,
         array $roles,
         bool $ownAudience = false,
+        bool $delegation = false,
     ): ZitadelPrincipal {
         $subject = $claims->string('sub') ?? throw new ZitadelTokenInvalidException('The token has no subject.');
         $scopes = $claims->strings('scope');
@@ -46,13 +48,15 @@ final class PrincipalClaims
         $amr = $claims->strings('amr');
         $authTime = $claims->time('auth_time');
         $actor = $claims->map('act')['sub'] ?? null;
-        // A machine token of ZITADEL v4 names the account of the machine as client_id. A signed
-        // token of a person there has no claim of the login, but its audience holds the
-        // application in client_id; a machine is never in its own audience.
+        // A machine token names the account of the machine as client_id. A signed token of a person
+        // there has no claim of the login, but its audience holds the application in client_id, or
+        // it has a delegation; a machine is never in its own audience and never has a delegation
+        // that makes it a person.
         $machine = $clientId !== null && ($clientId === $subject
             || ($clientId === $claims->string('username') && $claims->string('sid') === null));
-        $person = $authTime !== null || $acr !== null || $amr !== [] || $claims->string('sid') !== null
-            || ($ownAudience && $clientId !== null && in_array($clientId, $claims->strings('aud'), true));
+        $own = $ownAudience && $clientId !== null && in_array($clientId, $claims->strings('aud'), true);
+        $delegated = $delegation && $claims->string('delegation_id') !== null;
+        $person = $authTime !== null || $acr !== null || $amr !== [] || $claims->string('sid') !== null || $own || $delegated;
 
         return new ZitadelPrincipal(
             kind: $person && !$machine ? ZitadelPrincipalKind::User : ZitadelPrincipalKind::Service,

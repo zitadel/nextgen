@@ -215,6 +215,8 @@ struct App: Sendable {
             issuer: try ZitadelIssuer("\(server)/\(issuer)"), clientId: try ZitadelClientId("test-client"),
             clientSecret: try ZitadelSecret("test-client-secret"), redirectURL: "\(url)/auth/callback",
             secrets: [try ZitadelSecret(seal)], lifetime: try lifetime())
+        var options = options
+        if options.dialect == nil { options.dialect = ZitadelV4Dialect() }
         let auth = try ZitadelAuth(config, options: options)
         let adapter = try ZitadelHummingbirdMiddleware<BasicRequestContext>(auth)
         middleware.change { $0 = adapter }
@@ -274,13 +276,16 @@ struct App: Sendable {
     }
 
     /// As a browser: with its cookies, following redirects.
-    func get(_ path: String) async throws -> Answer { try await send(path, follow: true, jar: jar) }
+    func get(_ path: String) async throws -> Answer {
+        try await send(path, headers: [("accept", "text/html")], follow: true, jar: jar)
+    }
 
     /// Follows a login up to the address that leads back to the application.
     func callback(_ path: String = "/orders") async throws -> String {
         var location = path
         while !location.contains("/auth/callback") {
-            guard let next = try await send(location, jar: jar).location else { throw ZitadelAuthError(.loginRefused) }
+            let next = try await send(location, headers: [("accept", "text/html")], jar: jar).location
+            guard let next else { throw ZitadelAuthError(.loginRefused) }
             location = next
         }
         return location

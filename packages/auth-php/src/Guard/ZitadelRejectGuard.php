@@ -11,7 +11,7 @@ use Zitadel\Auth\Dialect\ZitadelExpectation;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
-use Zitadel\Auth\Dialect\ZitadelV4Dialect;
+use Zitadel\Auth\Dialect\ZitadelV5Dialect;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
@@ -45,7 +45,7 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
         private array $callers = [ZitadelPrincipalKind::User],
         private ?ZitadelExpectation $expectation = null,
         private ?ZitadelSessions $sessions = null,
-        private ZitadelDialectInterface $dialect = new ZitadelV4Dialect(),
+        private ZitadelDialectInterface $dialect = new ZitadelV5Dialect(),
         private ?ZitadelResourceUrl $address = null,
         private array $proofs = [],
     ) {

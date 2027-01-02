@@ -17,6 +17,8 @@ public struct ZitadelAuthOptions: Sendable {
     public var tokenVerifier: (any ZitadelTokenVerifier)?
     public var decider: (any ZitadelDecider)?
     public var defaultGuard: (any ZitadelGuardInterface)?
+    /// Reads the claims of another ZITADEL version. Without one the library reads Nextgen, the
+    /// `ZitadelV5Dialect`; pass `ZitadelV4Dialect()` for ZITADEL v4.
     public var dialect: (any ZitadelDialect)?
     public var mfaAcrValues: [String]
     public var serverMetadata: ZitadelServerMetadata?

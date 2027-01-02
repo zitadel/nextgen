@@ -8,7 +8,7 @@ use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
-use Zitadel\Auth\Dialect\ZitadelV4Dialect;
+use Zitadel\Auth\Dialect\ZitadelV5Dialect;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
@@ -86,7 +86,7 @@ final readonly class ZitadelFakeUser
             ->withHeader('Authorization', 'Bearer ' . $this->token($path)->reveal());
 
         return $this->service
-            ? $request->withAttribute(ZitadelPrincipal::class, new ZitadelV4Dialect()->principal(
+            ? $request->withAttribute(ZitadelPrincipal::class, new ZitadelV5Dialect()->principal(
                 ZitadelJwt::parse($this->token($path)->reveal())->claims,
             ))
             : $request->withAttribute(ZitadelUserSession::class, ($this->login)($this));

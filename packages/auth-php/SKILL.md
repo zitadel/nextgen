@@ -116,6 +116,8 @@ function adminWithRecentMfa(ZitadelAuth $auth, ServerRequestInterface $request, 
 }
 ```
 
+A browser page load (a GET or HEAD request that accepts `text/html` and carries no `Authorization` header) without a session goes to the login page. Any other request gets 401 with a `WWW-Authenticate` challenge, so an API never receives a redirect.
+
 A guard refuses a write with a session cookie from another origin with 403, so call such a route with a token.
 
 Details: [guards](docs/guards.md).

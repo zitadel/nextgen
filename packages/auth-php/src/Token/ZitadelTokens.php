@@ -10,6 +10,7 @@ use Zitadel\Auth\Credential\ZitadelRefreshToken;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
+use Zitadel\Auth\Dialect\ZitadelV5Dialect;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
@@ -52,7 +53,7 @@ final readonly class ZitadelTokens
         private ZitadelServices $services,
         private array $secrets = [],
         private ?ZitadelProofSenderInterface $proof = null,
-        private ZitadelDialectInterface $dialect = new ZitadelV4Dialect(),
+        private ZitadelDialectInterface $dialect = new ZitadelV5Dialect(),
         private ?ZitadelClientId $clientId = null,
     ) {}
 

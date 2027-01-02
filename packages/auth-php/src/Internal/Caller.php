@@ -41,12 +41,15 @@ final class Caller
         return $owner instanceof ZitadelSessions && $owner !== $sessions;
     }
 
-    /** Whether the instance of `$sessions` is not the one that found the caller. */
+    /**
+     * Whether another instance with sessions found the caller. A guard without sessions, such as a
+     * token guard of a resource, leaves the caller to every instance.
+     */
     public static function elsewhere(ZitadelPrincipal $principal, ZitadelSessions $sessions): bool
     {
         $owner = isset(self::$owners[$principal]) ? self::$owners[$principal]->get() : null;
 
-        return $owner !== null && $owner !== $sessions;
+        return $owner instanceof ZitadelSessions && $owner !== $sessions;
     }
 
     /** Whether every check of one caller gives the same answer for the other. */

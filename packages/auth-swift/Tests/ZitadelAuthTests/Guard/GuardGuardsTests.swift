@@ -59,7 +59,9 @@ private struct Setup {
         var config = try issuer.config()
         if let secret { config.secrets = [try ZitadelSecret(secret)] }
         auth = try ZitadelAuth(
-            config, options: ZitadelAuthOptions(services: services, sessionSource: source, decider: decider))
+            config,
+            options: ZitadelAuthOptions(
+                services: services, sessionSource: source, decider: decider, dialect: ZitadelV4Dialect()))
         var user = try zitadelFakeUserSession(team: team, claims: claims, clock: issuer.clock)
         user.amr = amr
         user.actor = try actor.map(ZitadelUserId.init)
@@ -117,9 +119,79 @@ private struct Refusing: ZitadelUserSessionSource {
 
     @Test func sendsAUserWithoutASessionToTheLogin() async throws {
         let setup = try await Setup()
-        let response = await setup.call(try setup.auth.guards.login())
+        let response = await setup.call(try setup.auth.guards.login(), ZitadelHeaders([("accept", "text/html")]))
         #expect(response.status == 302 && response.headers["location"]?.contains("/authorize?") == true)
         #expect(response.headers.values("set-cookie").first?.contains("zitadel-attempt") == true)
+    }
+
+    @Test func answers401WithAChallengeToAGetWithoutAnAcceptHeader() async throws {
+        let setup = try await Setup()
+        let response = await setup.call(try setup.auth.guards.login())
+        #expect(response.status == 401 && response.headers["www-authenticate"] == "Bearer")
+        #expect(response.headers["location"] == nil)
+    }
+
+    @Test(arguments: [
+        ("*/*", "GET", [String: String]()),
+        ("application/json", "GET", [:]),
+        ("text/html", "POST", [:]),
+        ("text/html", "GET", ["authorization": "Bearer x"]),
+    ])
+    func answers401WithAChallengeToANonBrowserRequest(_ accept: String, _ method: String, _ extra: [String: String])
+        async throws
+    {
+        let setup = try await Setup()
+        var headers = ZitadelHeaders([("accept", accept)])
+        for (name, value) in extra { headers.set(name, value) }
+        let response = await setup.call(try setup.auth.guards.login(), headers, method: method)
+        #expect(response.status == 401 && response.headers["www-authenticate"] == "Bearer")
+    }
+
+    @Test func answers401WithAStepUpChallengeToAGetWithoutAnAcceptHeader() async throws {
+        let setup = try await Setup()
+        let response = await setup.call(try setup.auth.guards.stepUp(ZitadelAssurance(mfa: true)), cookie: true)
+        #expect(response.status == 401 && response.headers["location"] == nil)
+        #expect(response.headers["www-authenticate"]?.contains("insufficient_user_authentication") == true)
+    }
+
+    @Test func answers401WithAChallengeToAnActorGuardWithoutASession() async throws {
+        let setup = try await Setup()
+        let response = await setup.call(setup.auth.guards.actor())
+        #expect(response.status == 401 && response.headers["www-authenticate"] == "Bearer")
+        #expect(response.headers["location"] == nil)
+    }
+
+    @Test func answers401WithAChallengeToAPermissionGuardWithoutASession() async throws {
+        let setup = try await Setup()
+        let response = await setup.call(try setup.auth.guards.permission(ZitadelAction("edit")))
+        #expect(response.status == 401 && response.headers["www-authenticate"] == "Bearer")
+        #expect(response.headers["location"] == nil)
+    }
+
+    @Test func redirectsAHeadPageLoadThatAcceptsHtmlInAList() async throws {
+        let setup = try await Setup()
+        let headers = ZitadelHeaders([("accept", "application/json, text/html;q=0.9")])
+        let response = await setup.call(try setup.auth.guards.login(), headers, method: "HEAD")
+        #expect(response.status == 302 && response.headers["location"]?.contains("/authorize?") == true)
+    }
+
+    @Test func answers401ToAnAuthorizedPageLoadThatAcceptsHtml() async throws {
+        let setup = try await Setup()
+        let headers = ZitadelHeaders([("accept", "text/html"), ("authorization", "Bearer x")])
+        let response = await setup.call(try setup.auth.guards.login(), headers)
+        #expect(response.status == 401 && response.headers["www-authenticate"] == "Bearer")
+    }
+
+    @Test func answers401ToARoleGuardOfANonBrowserRequest() async throws {
+        let setup = try await Setup()
+        let response = await setup.call(try setup.auth.guards.role(try admin()))
+        #expect(response.status == 401 && response.headers["www-authenticate"] == "Bearer")
+    }
+
+    @Test func answers401ToAScopeGuardOfANonBrowserRequest() async throws {
+        let setup = try await Setup()
+        let response = await setup.call(try setup.auth.guards.scope(try ZitadelScope("orders:read")))
+        #expect(response.status == 401 && response.headers["www-authenticate"] == "Bearer")
     }
 
     @Test func answers401OnAnAPIRoute() async throws {
@@ -154,7 +226,9 @@ private struct Refusing: ZitadelUserSessionSource {
 
     @Test func startsANewLoginForAWebSessionThatIsTooWeak() async throws {
         let setup = try await Setup()
-        let response = await setup.call(try setup.auth.guards.stepUp(ZitadelAssurance(mfa: true)), cookie: true)
+        let response = await setup.call(
+            try setup.auth.guards.stepUp(ZitadelAssurance(mfa: true)), ZitadelHeaders([("accept", "text/html")]),
+            cookie: true)
         #expect(response.headers["location"]?.contains("acr_values=mfa") == true)
     }
 
@@ -227,7 +301,8 @@ private struct Refusing: ZitadelUserSessionSource {
         let guardian: any ZitadelGuardInterface =
             stepUp
             ? try setup.auth.guards.stepUp(ZitadelAssurance(mfa: true)) : try setup.auth.guards.login()
-        #expect(await setup.call(guardian, method: "POST", cookie: stepUp).status == 401)
+        let headers = ZitadelHeaders([("accept", "text/html")])
+        #expect(await setup.call(guardian, headers, method: "POST", cookie: stepUp).status == 401)
     }
 
     @Test func runsTheInnerGuardAlsoWithACallerThatAMiddlewareFound() async throws {
@@ -288,7 +363,7 @@ private struct Refusing: ZitadelUserSessionSource {
     @Test func doesNotPassTheLoginOfAnotherInstanceOnTheCallerOfThisOne() async throws {
         let mine = try await Setup()
         let theirs = try await Setup(secret: String(repeating: "z", count: 32))
-        var headers = ZitadelHeaders()
+        var headers = ZitadelHeaders([("accept", "text/html")])
         headers.set("cookie", mine.cookie)
         #expect(await mine.call(try ZitadelAllGuards([try mine.auth.guards.login()]), headers).status == 200)
         let all = try ZitadelAllGuards([try mine.auth.guards.login(), try theirs.auth.guards.login()])
@@ -394,7 +469,7 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         let all = try ZitadelAllGuards([try mixed.setup.auth.guards.login(), mixed.resource])
         var headers = mixed.headers
         headers.set("cookie", mixed.setup.cookie)
-        #expect(await mixed.setup.call(all, headers).status == 302)
+        #expect(await mixed.setup.call(all, headers).status == 401)
     }
 
     @Test func refusesStackedGuardsThatFindDifferentCallers() async throws {
@@ -405,13 +480,14 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         let response = await mixed.resource.wrap(ZitadelHttpRequest(url: url, headers: headers)) { request, _ in
             await inner.wrap(request) { _, _ in ZitadelHttpResponse(status: 200) }
         }
-        #expect(response.status == 302)
+        #expect(response.status == 401)
     }
 
-    @Test func redirectsALoginGuardThatHasATokenInsteadOfReadingTheCookie() async throws {
+    @Test func answers401ToALoginGuardThatHasATokenInsteadOfReadingTheCookie() async throws {
         let mixed = try await Mixed(try await adminSession())
         let response = await mixed.call(try mixed.setup.auth.guards.login())
-        #expect(response.status == 302 && response.headers["location"]?.contains("/authorize?") == true)
+        #expect(response.status == 401 && response.headers["location"] == nil)
+        #expect(response.headers["www-authenticate"] == "Bearer")
     }
 
     @Test func doesNotPassTheRoleOfAnotherInstanceOnTheCallerOfThisOne() async throws {
@@ -438,10 +514,10 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         let all = try ZitadelAllGuards([mixed.resource, try other.auth.guards.role(try admin())])
         var headers = mixed.headers
         headers.set("cookie", other.cookie)
-        #expect(await mixed.setup.call(all, headers).status == 302)
+        #expect(await mixed.setup.call(all, headers).status == 401)
     }
 
-    @Test func redirectsAStackedLoginGuardThatHasATokenInsteadOfReadingTheCookie() async throws {
+    @Test func answers401ToAStackedLoginGuardThatHasATokenInsteadOfReadingTheCookie() async throws {
         let mixed = try await Mixed(try await adminSession())
         let login = try mixed.setup.auth.guards.login()
         var headers = mixed.headers
@@ -449,7 +525,7 @@ private func adminSession(amr: [String] = []) async throws -> Setup {
         let response = await mixed.resource.wrap(ZitadelHttpRequest(url: url, headers: headers)) { request, _ in
             await login.wrap(request) { _, _ in ZitadelHttpResponse(status: 200) }
         }
-        #expect(response.status == 302)
+        #expect(response.status == 401)
     }
 
     @Test func aSessionMiddlewareOfAnotherInstanceDoesNotTakeTheCallerOfThisOne() async throws {
@@ -593,7 +669,7 @@ private struct Hosted {
     {
         let request = ZitadelHttpRequest(
             method: method, url: "https://app.example.com\(target)",
-            headers: ["cookie": "__Host-zitadel_session_abc=tok"])
+            headers: ["cookie": "__Host-zitadel_session_abc=tok", "accept": "text/html"])
         return await guardian.wrap(request) { _, context in
             ZitadelHttpResponse(status: 200, body: Data((context.principal?.id.value ?? "nobody").utf8))
         }

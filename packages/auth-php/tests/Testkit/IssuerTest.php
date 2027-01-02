@@ -10,6 +10,7 @@ use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelServerSessionId;
+use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Jose\ZitadelJwt;
 use Zitadel\Auth\Jose\ZitadelStandardAlgorithms;
@@ -109,6 +110,13 @@ final class IssuerTest extends AuthTestCase
             $claims = ZitadelJwt::parse($token)->claims;
             self::assertSame('ada', $claims->string('sub'));
             self::assertArrayHasKey('urn:zitadel:iam:org:project:roles', $claims->all());
+        }];
+        yield 'a token names the team and the roles of Nextgen' => [static function (self $t): void {
+            $token = $t->issuer->user('ada')->inTeam(new ZitadelTeamId('acme'))->withRole(new ZitadelRole('admin'))->token('https://api')->reveal();
+            $claims = ZitadelJwt::parse($token)->claims;
+
+            self::assertSame('acme', $claims->string('team_id'));
+            self::assertSame(['admin'], $claims->strings('roles'));
         }];
         yield 'a set answer and the last form' => [static function (self $t): void {
             $t->issuer->answer('/token', ['a' => 1], 400);
