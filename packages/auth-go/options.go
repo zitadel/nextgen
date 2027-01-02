@@ -139,8 +139,8 @@ func WithDefaultGuard(g guard.ZitadelGuard) ZitadelOption {
 	return func(s *settings) { s.defaultGuard = g }
 }
 
-// WithDialect reads another ZITADEL version. Without it the hosted login reads the
-// next version, and any other application reads v4.
+// WithDialect reads another ZITADEL version. Without it the library reads
+// Nextgen; pass dialect.NewV4() for ZITADEL v4.
 func WithDialect(d dialect.ZitadelDialect) ZitadelOption {
 	return func(s *settings) { s.parts.Dialect = d }
 }

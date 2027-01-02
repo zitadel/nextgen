@@ -132,7 +132,7 @@ Sessions: use the stored session for back-channel logout. A lapsed session is re
 
 Testing: call the handlers with `net/http/httptest` in a `_test.go` file, and give them tokens from `testkit`. Import `testkit` only in test files. Do not mock the guards.
 
-Gotchas: a resource accepts only its own address as audience unless you pass `resource.WithAudiences`. A ZITADEL v4 token has no `scope` claim, so a route with scopes needs `resource.WithIntrospection()`. A role counts only in a team. Since Go 1.22 `http.ServeMux` picks the most specific pattern whatever the order of `mux.Handle`, and a pattern without a method matches every method, so write `POST /api/orders` for a route that takes one method.
+Gotchas: the library reads Nextgen by default, so a v4 server needs `auth.WithDialect(dialect.NewV4())`. A resource accepts only its own address as audience unless you pass `resource.WithAudiences`. A ZITADEL v4 token has no `scope` claim, so a route with scopes needs `resource.WithIntrospection()`. A role counts only in a team. Since Go 1.22 `http.ServeMux` picks the most specific pattern whatever the order of `mux.Handle`, and a pattern without a method matches every method, so write `POST /api/orders` for a route that takes one method.
 
 ## Login
 

@@ -647,6 +647,8 @@ Some calls take a struct:
 
 ### Zitadel v4
 
+The library reads Nextgen by default. For v4, pass `auth.WithDialect(dialect.NewV4())`, or its team and roles are not read.
+
 A signed access token of v4 has no `scope`, `amr` or `auth_time` claim. The library counts it as the token of a user when its `aud` contains its `client_id`, which is true for a login and false for a machine. This was tested with Zitadel v4.2.0. A route that needs scopes or a strong login needs introspection for v4 tokens: use `resource.WithIntrospection()` or `policy.WithIntrospection()`.
 
 ## Testing

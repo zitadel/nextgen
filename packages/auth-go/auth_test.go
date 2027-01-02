@@ -382,6 +382,14 @@ func TestTheHostedModeReadsTheNextVersion(t *testing.T) {
 	}
 }
 
+func TestTheDefaultReadsNextgen(t *testing.T) {
+	t.Parallel()
+	_, _, application := serve(t)
+	if _, ok := application.Dialect().(dialect.ZitadelV5Dialect); !ok {
+		t.Fatalf("%T", application.Dialect())
+	}
+}
+
 // hostedApp starts an application of the hosted mode from the environment, with
 // a server that signs ada in.
 func hostedApp(t *testing.T) (*httptest.Server, *auth.ZitadelAuth) {

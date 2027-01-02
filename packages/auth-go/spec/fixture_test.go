@@ -18,6 +18,7 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
@@ -49,7 +50,7 @@ func newApp(t *testing.T, issuer string, opts ...auth.ZitadelOption) app {
 	a, err := auth.New(config.ZitadelAuthConfig{
 		Issuer: identifier.ZitadelIssuer(server + "/" + issuer), ClientID: "test-client", ClientSecret: secret,
 		RedirectURL: web.URL + "/auth/callback", Secrets: []credential.ZitadelSecret{seal}, Lifetime: lifetime,
-	}, opts...)
+	}, append([]auth.ZitadelOption{auth.WithDialect(dialect.NewV4())}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

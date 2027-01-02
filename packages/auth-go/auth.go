@@ -95,6 +95,9 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 			return nil, err
 		}
 	}
+	if s.parts.Dialect == nil {
+		s.parts.Dialect = dialect.NewV5()
+	}
 	if s.parts.Algorithms == nil {
 		s.parts.Algorithms = jose.StandardAlgorithms()
 	}
@@ -119,13 +122,6 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 	// In hosted mode the login runs in the web components, so there is no OIDC
 	// login.
 	_, isHosted := s.parts.SessionSource.(*session.ZitadelHostedSession)
-	if s.parts.Dialect == nil {
-		if isHosted {
-			s.parts.Dialect = dialect.NewV5()
-		} else {
-			s.parts.Dialect = dialect.NewV4()
-		}
-	}
 
 	var sealer credential.ZitadelSealer
 	if len(cfg.Secrets) > 0 {

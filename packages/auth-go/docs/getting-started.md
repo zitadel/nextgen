@@ -30,7 +30,7 @@ mux.Handle("/auth/", a.Routes())
 mux.Handle("/orders", guard.Middleware(a.Guards().Login())(handler))
 ```
 
-Zitadel v4 and the next version of Zitadel both work. The hosted login reads the next version by itself. Any other application reads v4, so use `auth.WithDialect(dialect.NewV5())` for the next version.
+Zitadel v4 and the next version of Zitadel both work. The library reads the next version (Nextgen) by default. For v4, pass `auth.WithDialect(dialect.NewV4())`.
 
 ## Supported frameworks
 

@@ -60,7 +60,7 @@ func WithProjects(projects ...identifier.ZitadelProjectID) ZitadelSourceOption {
 type ZitadelTokensParts struct {
 	// LoginURL gives the address of a login for an API, or is nil.
 	LoginURL func(resource identifier.ZitadelResourceURL) *url.URL
-	// Dialect of the server. Without one it is ZITADEL v4.
+	// Dialect of the server. Without one it is Nextgen.
 	Dialect  dialect.ZitadelDialect
 	Services port.ZitadelServices
 	Tokens   *grant.ZitadelTokenClient
@@ -387,10 +387,7 @@ func (t *ZitadelTokens) AccessTokenFor(ctx context.Context, s session.ZitadelUse
 	if s.Tokens.RefreshToken.IsZero() || t.parts.Renewer == nil {
 		return s, failure.New(failure.CodeLoginRequired)
 	}
-	v4 := t.parts.Dialect == nil
-	if !v4 {
-		_, v4 = t.parts.Dialect.(dialect.ZitadelV4Dialect)
-	}
+	_, v4 := t.parts.Dialect.(dialect.ZitadelV4Dialect)
 	renewed, err := t.parts.Renewer.Renew(ctx, grant.ZitadelRefreshGrant{
 		RefreshToken: s.Tokens.RefreshToken, Resource: resource, Scopes: slices.Clone(set.Scopes),
 	})

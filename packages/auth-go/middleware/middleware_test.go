@@ -485,7 +485,7 @@ func (a accepting) Verify(context.Context, credential.ZitadelAccessToken, dialec
 func routesOfTheApplication(t *testing.T) http.Handler {
 	t.Helper()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
-	a, err := auth.New(issuer.Config())
+	a, err := auth.New(issuer.Config(), auth.WithDialect(dialect.NewV4()))
 	if err != nil {
 		t.Fatal(err)
 	}

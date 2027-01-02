@@ -154,7 +154,7 @@ func NewFakeUser(id identifier.ZitadelUserID, opts ...ZitadelFakeUserOption) Zit
 	return u
 }
 
-// claims are the claims of the user, in the form of ZITADEL v4.
+// claims are the claims of the user, in the form of Nextgen and of ZITADEL v4.
 func (u ZitadelFakeUser) claims(now time.Time) jose.ZitadelClaims {
 	c := jose.ZitadelClaims{"sub": string(u.ID), "auth_time": float64(now.Unix()), "acr": "pwd", "amr": []any{"pwd"}}
 	if u.MFA {
@@ -162,6 +162,7 @@ func (u ZitadelFakeUser) claims(now time.Time) jose.ZitadelClaims {
 	}
 	if u.Team != "" {
 		c["urn:zitadel:iam:user:resourceowner:id"] = string(u.Team)
+		c["team_id"] = string(u.Team)
 	}
 	if len(u.Roles) > 0 {
 		org := string(u.Team)
@@ -173,6 +174,11 @@ func (u ZitadelFakeUser) claims(now time.Time) jose.ZitadelClaims {
 			roles[string(r)] = map[string]any{org: org}
 		}
 		c["urn:zitadel:iam:org:project:roles"] = roles
+		names := []any{}
+		for _, r := range u.Roles {
+			names = append(names, string(r))
+		}
+		c["roles"] = names
 	}
 	return c
 }

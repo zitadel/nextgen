@@ -32,7 +32,7 @@ Do not commit `.env`.
 
 ### A real Zitadel
 
-Put the values of your application into the same names, and set these things in Zitadel (tested with v4.2.0):
+Put the values of your application into the same names, and set these things in Zitadel (tested with v4.2.0, which also needs `auth.WithDialect(dialect.NewV4())` in the program):
 
 - The application is a web application with the grant types "authorization code" and "refresh token".
 - Its redirect URI is `http://localhost:3000/auth/callback`, and its post-logout URI is `http://localhost:3000/auth/logout/callback`. For `http` addresses, turn on the development mode of the application.
