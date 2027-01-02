@@ -4,13 +4,15 @@ use http_body_util::BodyExt;
 use super::*;
 use crate::dialect::{ZitadelDialect as _, ZitadelV5Dialect};
 use crate::guard::{
-    ZitadelGuard, ZitadelGuardExt, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed,
-    ZitadelRefuse, from_fn,
+    ZitadelAllGuards, ZitadelGuard, ZitadelGuardExt, ZitadelGuardRequest, ZitadelGuardResult,
+    ZitadelPermissionGuard, ZitadelProceed, ZitadelRefuse, from_fn,
 };
 use crate::testkit::ZitadelFakeUser;
+use crate::testkit::callers::{named_caller, role_guard, scope_guard};
 use axum::Router;
 use axum::body::Body;
 use axum::routing::get;
+use std::sync::Arc;
 use tower_layer::Layer as _;
 use tower_service::Service as _;
 
@@ -293,4 +295,63 @@ async fn right_role_reaches_the_handler_with_the_principal() {
     let (status, _, body) = answer("right-role").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, "ok");
+}
+
+fn gated(second: ZitadelPermissionGuard) -> ZitadelAllGuards {
+    ZitadelAllGuards::new([
+        Arc::new(named_caller()) as Arc<dyn ZitadelGuard>,
+        Arc::new(second),
+    ])
+    .expect("guards")
+}
+
+async fn axum_status(guard: ZitadelAllGuards, user: Option<&str>) -> StatusCode {
+    let mut guarded =
+        ZitadelGuardExt::into_layer(guard).layer(Router::new().route("/gated", get(caller)));
+    let mut request = http::Request::get("/gated");
+    if let Some(user) = user {
+        request = request.header("x-user", user);
+    }
+    let request = request.body(Body::empty()).expect("a request");
+    guarded.call(request).await.expect("an answer").status()
+}
+
+#[tokio::test]
+async fn an_anonymous_caller_is_refused_before_the_role_check() {
+    assert_eq!(
+        axum_status(gated(role_guard("admin")), None).await,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[tokio::test]
+async fn a_caller_without_the_role_is_forbidden() {
+    assert_eq!(
+        axum_status(gated(role_guard("admin")), Some("reader")).await,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn a_caller_with_the_role_reaches_the_handler() {
+    assert_eq!(
+        axum_status(gated(role_guard("admin")), Some("admin")).await,
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn a_caller_without_the_scope_is_forbidden() {
+    assert_eq!(
+        axum_status(gated(scope_guard("orders:write")), Some("admin")).await,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn a_caller_with_the_scope_reaches_the_handler() {
+    assert_eq!(
+        axum_status(gated(scope_guard("orders:read")), Some("admin")).await,
+        StatusCode::OK
+    );
 }

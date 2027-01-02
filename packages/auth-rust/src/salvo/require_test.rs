@@ -15,8 +15,10 @@ use super::*;
 use crate::dialect::{ZitadelDialect as _, ZitadelPrincipal, ZitadelV5Dialect};
 use crate::failure::ZitadelAuthError;
 use crate::guard::{
-    ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, ZitadelRefuse, from_fn,
+    ZitadelAllGuards, ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult,
+    ZitadelPermissionGuard, ZitadelProceed, ZitadelRefuse, from_fn,
 };
+use crate::testkit::callers::{named_caller, role_guard, scope_guard};
 
 fn principal(sub: &str) -> ZitadelPrincipal {
     let claims = json!({"sub": sub, "sid": "s"});
@@ -514,4 +516,65 @@ async fn a_refusal_keeps_its_headers_through_the_catcher() {
         .and_then(|v| v.to_str().ok());
     assert!(cookie.is_some_and(|c| c.starts_with("probe=1")));
     assert_eq!(answer.take_string().await.unwrap_or_default(), "caught");
+}
+
+fn gated(second: ZitadelPermissionGuard) -> ZitadelAllGuards {
+    ZitadelAllGuards::new([
+        Arc::new(named_caller()) as Arc<dyn ZitadelGuard>,
+        Arc::new(second),
+    ])
+    .expect("guards")
+}
+
+async fn salvo_status(guard: ZitadelAllGuards, user: Option<&str>) -> Option<StatusCode> {
+    let service = Service::new(
+        Router::with_path("gated")
+            .hoop(ZitadelSalvoRequire::new(guard))
+            .get(private_goal),
+    );
+    let mut request = TestClient::get("http://127.0.0.1/gated");
+    if let Some(user) = user {
+        request = request.add_header("x-user", user, true);
+    }
+    request.send(&service).await.status_code
+}
+
+#[tokio::test]
+async fn an_anonymous_caller_is_refused_before_the_role_check() {
+    assert_eq!(
+        salvo_status(gated(role_guard("admin")), None).await,
+        Some(StatusCode::UNAUTHORIZED)
+    );
+}
+
+#[tokio::test]
+async fn a_caller_without_the_role_is_forbidden() {
+    assert_eq!(
+        salvo_status(gated(role_guard("admin")), Some("reader")).await,
+        Some(StatusCode::FORBIDDEN)
+    );
+}
+
+#[tokio::test]
+async fn a_caller_with_the_role_reaches_the_handler() {
+    assert_eq!(
+        salvo_status(gated(role_guard("admin")), Some("admin")).await,
+        Some(StatusCode::OK)
+    );
+}
+
+#[tokio::test]
+async fn a_caller_without_the_scope_is_forbidden() {
+    assert_eq!(
+        salvo_status(gated(scope_guard("orders:write")), Some("admin")).await,
+        Some(StatusCode::FORBIDDEN)
+    );
+}
+
+#[tokio::test]
+async fn a_caller_with_the_scope_reaches_the_handler() {
+    assert_eq!(
+        salvo_status(gated(scope_guard("orders:read")), Some("admin")).await,
+        Some(StatusCode::OK)
+    );
 }

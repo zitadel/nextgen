@@ -7,6 +7,8 @@ mod fakes;
 mod issuer;
 #[cfg(test)]
 pub(crate) use fakes::keys;
+#[cfg(test)]
+pub(crate) mod callers;
 
 #[cfg(feature = "tokio")]
 pub use contracts::*;

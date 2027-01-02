@@ -2,7 +2,11 @@ use super::*;
 use crate::actix::{ZitadelActixError, ZitadelActixPrincipal};
 use crate::dialect::{ZitadelDialect as _, ZitadelPrincipal, ZitadelV5Dialect};
 use crate::failure::ZitadelAuthError;
-use crate::guard::{ZitadelGuardRequest, ZitadelRefuse, ZitadelRejectGuard, from_fn};
+use crate::guard::{
+    ZitadelAllGuards, ZitadelGuardRequest, ZitadelPermissionGuard, ZitadelRefuse,
+    ZitadelRejectGuard, from_fn,
+};
+use crate::testkit::callers::{named_caller, role_guard, scope_guard};
 use actix_web::body::MessageBody;
 use actix_web::dev::ServiceResponse;
 use actix_web::http::header::{HeaderName, HeaderValue};
@@ -265,5 +269,69 @@ async fn a_caller_that_another_guard_refuses_keeps_its_answer_through_the_error_
             .get("x-typed")
             .and_then(|v| v.to_str().ok()),
         Some("yes")
+    );
+}
+
+fn gated(second: ZitadelPermissionGuard) -> ZitadelAllGuards {
+    ZitadelAllGuards::new([
+        Arc::new(named_caller()) as Arc<dyn ZitadelGuard>,
+        Arc::new(second),
+    ])
+    .expect("guards")
+}
+
+async fn status_of(guard: ZitadelAllGuards, user: Option<&'static str>) -> u16 {
+    let app = test::init_service(
+        App::new().service(
+            web::resource("/gated")
+                .wrap(ZitadelActixRequire::new(guard))
+                .to(handler),
+        ),
+    )
+    .await;
+    let mut request = test::TestRequest::get().uri("/gated");
+    if let Some(user) = user {
+        request = request.insert_header(("x-user", user));
+    }
+    test::call_service(&app, request.to_request())
+        .await
+        .status()
+        .as_u16()
+}
+
+#[actix_web::test]
+async fn an_anonymous_caller_is_refused_before_the_role_check() {
+    assert_eq!(status_of(gated(role_guard("admin")), None).await, 401);
+}
+
+#[actix_web::test]
+async fn a_caller_without_the_role_is_forbidden() {
+    assert_eq!(
+        status_of(gated(role_guard("admin")), Some("reader")).await,
+        403
+    );
+}
+
+#[actix_web::test]
+async fn a_caller_with_the_role_reaches_the_handler() {
+    assert_eq!(
+        status_of(gated(role_guard("admin")), Some("admin")).await,
+        200
+    );
+}
+
+#[actix_web::test]
+async fn a_caller_without_the_scope_is_forbidden() {
+    assert_eq!(
+        status_of(gated(scope_guard("orders:write")), Some("admin")).await,
+        403
+    );
+}
+
+#[actix_web::test]
+async fn a_caller_with_the_scope_reaches_the_handler() {
+    assert_eq!(
+        status_of(gated(scope_guard("orders:read")), Some("admin")).await,
+        200
     );
 }

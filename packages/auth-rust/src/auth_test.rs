@@ -771,3 +771,112 @@ mod the_shared_routes {
         assert_eq!(stored.status(), StatusCode::BAD_REQUEST);
     }
 }
+
+mod short_forms {
+    use super::*;
+    use crate::guard::{ZitadelGuardRequest, ZitadelGuardResult, ZitadelPermissionGuard};
+
+    fn api_app() -> App {
+        let clock = ZitadelFixedClock::at(1_000_000);
+        let issuer = ZitadelFakeIssuer::new(clock.clone());
+        let config = ZitadelAuthConfig::new(
+            ZitadelFakeIssuer::ISSUER.parse().unwrap(),
+            "client".parse().unwrap(),
+        );
+        let auth = ZitadelAuth::builder(config)
+            .http_client(issuer.clone())
+            .clock(clock)
+            .build()
+            .unwrap();
+        App {
+            auth,
+            issuer,
+            jar: std::collections::BTreeMap::new(),
+        }
+    }
+
+    async fn principal_of(app: &App, user: &ZitadelFakeUser) -> crate::dialect::ZitadelPrincipal {
+        let address: ZitadelResourceUrl = "https://orders.example.com".parse().unwrap();
+        let api = app.auth.resource(address.clone());
+        let token = app.issuer.access_token(user, address.as_str(), 3600).await;
+        api.verify(&ZitadelAccessToken::new(token)).await.unwrap()
+    }
+
+    async fn decide(
+        guard: Result<ZitadelPermissionGuard>,
+        principal: crate::dialect::ZitadelPrincipal,
+    ) -> ZitadelGuardResult {
+        let mut parts = http::Request::new(()).into_parts().0;
+        parts.extensions.insert(principal);
+        guard.unwrap().decide(ZitadelGuardRequest::new(parts)).await
+    }
+
+    fn refused(result: &ZitadelGuardResult) -> Option<StatusCode> {
+        match result {
+            ZitadelGuardResult::Refuse(refuse) => Some(refuse.status),
+            _ => None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_role_passes_a_caller_that_holds_it() {
+        let app = api_app();
+        let user = ZitadelFakeUser::new("ada")
+            .team("acme")
+            .role("admin", "acme");
+        let principal = principal_of(&app, &user).await;
+        let result = decide(app.auth.guards().role("admin"), principal).await;
+        assert!(matches!(result, ZitadelGuardResult::Proceed(_)));
+    }
+
+    #[tokio::test]
+    async fn a_role_refuses_a_caller_without_it() {
+        let app = api_app();
+        let user = ZitadelFakeUser::new("ada")
+            .team("acme")
+            .role("reader", "acme");
+        let principal = principal_of(&app, &user).await;
+        let result = decide(app.auth.guards().role("admin"), principal).await;
+        assert_eq!(refused(&result), Some(StatusCode::FORBIDDEN));
+    }
+
+    #[tokio::test]
+    async fn a_role_is_held_in_the_team_of_the_caller() {
+        let app = api_app();
+        let user = ZitadelFakeUser::new("ada")
+            .team("acme")
+            .role("admin", "other");
+        let principal = principal_of(&app, &user).await;
+        let result = decide(app.auth.guards().role("admin"), principal).await;
+        assert_eq!(refused(&result), Some(StatusCode::FORBIDDEN));
+    }
+
+    #[tokio::test]
+    async fn a_scope_passes_a_token_that_carries_it() {
+        let app = api_app();
+        let user = ZitadelFakeUser::new("ada")
+            .team("acme")
+            .scope("orders:read");
+        let principal = principal_of(&app, &user).await;
+        let result = decide(app.auth.guards().scope("orders:read"), principal).await;
+        assert!(matches!(result, ZitadelGuardResult::Proceed(_)));
+    }
+
+    #[tokio::test]
+    async fn a_scope_refuses_a_token_without_it() {
+        let app = api_app();
+        let user = ZitadelFakeUser::new("ada")
+            .team("acme")
+            .scope("orders:write");
+        let principal = principal_of(&app, &user).await;
+        let result = decide(app.auth.guards().scope("orders:read"), principal).await;
+        assert_eq!(refused(&result), Some(StatusCode::FORBIDDEN));
+    }
+
+    #[tokio::test]
+    async fn an_empty_role_or_scope_is_refused_when_it_is_built() {
+        let app = api_app();
+        assert_eq!(code(app.auth.guards().role("")), INVALID);
+        assert_eq!(code(app.auth.guards().scope("")), INVALID);
+    }
+}

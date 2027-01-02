@@ -13,9 +13,11 @@ use super::*;
 use crate::dialect::{ZitadelDialect as _, ZitadelPrincipal, ZitadelV5Dialect};
 use crate::failure::ZitadelAuthError;
 use crate::guard::{
-    ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, ZitadelRefuse, from_fn,
+    ZitadelAllGuards, ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult,
+    ZitadelPermissionGuard, ZitadelProceed, ZitadelRefuse, from_fn,
 };
 use crate::poem::{ZitadelPoemPrincipal, ZitadelPoemRefusal};
+use crate::testkit::callers::{named_caller, role_guard, scope_guard};
 
 fn principal(sub: &str) -> ZitadelPrincipal {
     let claims = json!({"sub": sub, "sid": "s"});
@@ -497,4 +499,65 @@ async fn a_refusal_keeps_its_headers_through_the_application_handler() {
         .get(SET_COOKIE)
         .and_then(|v| v.to_str().ok());
     assert!(cookie.is_some_and(|c| c.starts_with("probe=1")));
+}
+
+fn gated(second: ZitadelPermissionGuard) -> ZitadelAllGuards {
+    ZitadelAllGuards::new([
+        Arc::new(named_caller()) as Arc<dyn ZitadelGuard>,
+        Arc::new(second),
+    ])
+    .expect("guards")
+}
+
+async fn poem_status(guard: ZitadelAllGuards, user: Option<&str>) -> StatusCode {
+    let app = Route::new().at(
+        "/gated",
+        counting(Arc::new(AtomicUsize::new(0))).with(ZitadelPoemRequire::new(guard)),
+    );
+    let client = TestClient::new(app);
+    let mut request = client.get("/gated");
+    if let Some(user) = user {
+        request = request.header("x-user", user);
+    }
+    request.send().await.0.status()
+}
+
+#[tokio::test]
+async fn an_anonymous_caller_is_refused_before_the_role_check() {
+    assert_eq!(
+        poem_status(gated(role_guard("admin")), None).await,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[tokio::test]
+async fn a_caller_without_the_role_is_forbidden() {
+    assert_eq!(
+        poem_status(gated(role_guard("admin")), Some("reader")).await,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn a_caller_with_the_role_reaches_the_handler() {
+    assert_eq!(
+        poem_status(gated(role_guard("admin")), Some("admin")).await,
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn a_caller_without_the_scope_is_forbidden() {
+    assert_eq!(
+        poem_status(gated(scope_guard("orders:write")), Some("admin")).await,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn a_caller_with_the_scope_reaches_the_handler() {
+    assert_eq!(
+        poem_status(gated(scope_guard("orders:read")), Some("admin")).await,
+        StatusCode::OK
+    );
 }

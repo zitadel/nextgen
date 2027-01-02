@@ -19,7 +19,7 @@ use crate::guard::{
     ZitadelPermissionGuard, ZitadelRejectGuard, ZitadelSignedOutGuard,
 };
 use crate::hosted::ZitadelHostedProxy;
-use crate::identifier::{ZitadelResourceUrl, ZitadelScope, ZitadelUserId};
+use crate::identifier::{ZitadelResourceUrl, ZitadelRole, ZitadelScope, ZitadelUserId};
 use crate::jose::{
     Keys, ZitadelAlgorithm, ZitadelKeySet, ZitadelSigner, ZitadelStandardAlgorithms,
 };
@@ -709,6 +709,25 @@ impl ZitadelGuards<'_> {
     /// A role, a scope or an action.
     pub fn permission(&self, subject: impl Into<ZitadelSubject>) -> Result<ZitadelPermissionGuard> {
         self.auth.permission_guard(subject)
+    }
+
+    /// A role that the caller holds in its team. Short for [`permission`](Self::permission).
+    ///
+    /// # Errors
+    /// `config_invalid` for an empty role.
+    pub fn role(&self, role: &str) -> Result<ZitadelPermissionGuard> {
+        self.permission(ZitadelRole::new(role))
+    }
+
+    /// A scope that the token carries. Short for [`permission`](Self::permission).
+    ///
+    /// # Errors
+    /// `config_invalid` for an empty scope.
+    pub fn scope(&self, scope: &str) -> Result<ZitadelPermissionGuard> {
+        if scope.is_empty() {
+            return Err(ZitadelAuthError::config_invalid("scope"));
+        }
+        self.permission(ZitadelScope::new(scope))
     }
 
     /// A stronger or newer login.

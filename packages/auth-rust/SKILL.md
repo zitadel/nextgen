@@ -82,6 +82,8 @@ A command-line tool uses `ZitadelLoopbackLogin::new(auth.login()).login(open).aw
 | Guard | Use |
 | --- | --- |
 | `auth.guards().login()` | a user with a session |
+| `auth.guards().role(name)` | a role that the caller holds in its team |
+| `auth.guards().scope(name)` | a scope that the token carries |
 | `auth.guards().permission(subject)` | a role, a scope or an action |
 | `auth.guards().step_up(assurance)` | a stronger or newer login |
 | `auth.guards().reject()` | a session or a token, with 401 or 403 and no login page |

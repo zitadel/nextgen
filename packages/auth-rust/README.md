@@ -110,14 +110,13 @@ use axum::routing::{get, post};
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::authorize::ZitadelAssurance;
 use zitadel_auth::guard::{ZitadelAllGuards, ZitadelGuardExt as _};
-use zitadel_auth::permission::ZitadelSubject;
 
 fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
-    let admin = auth.guards().permission(ZitadelSubject::Role("admin".parse()?))?;
+    let admin = auth.guards().role("admin")?;
     let strong = auth.guards().step_up(ZitadelAssurance::new().mfa())?;
     let own = auth.guards().actor(|_| false); // nobody can act for the user
     let both = ZitadelAllGuards::new([
-        auth.guards().permission(ZitadelSubject::Role("admin".parse()?))?.into_shared(),
+        auth.guards().role("admin")?.into_shared(),
         own.into_shared(),
     ])?;
     Ok(Router::new()

@@ -6,10 +6,12 @@ use serde_json::json;
 use crate::dialect::{ZitadelDialect as _, ZitadelV5Dialect};
 use crate::failure::ZitadelAuthError;
 use crate::guard::{
-    ZitadelAllGuards, ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed,
-    ZitadelRejectGuard, from_fn,
+    ZitadelAllGuards, ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult,
+    ZitadelPermissionGuard, ZitadelProceed, ZitadelRejectGuard, from_fn,
 };
 use crate::rocket::{ZitadelRocketPrincipal, ZitadelRocketRequire, ZitadelRocketSetupError};
+use crate::testkit::callers::{named_caller, role_guard, scope_guard};
+use std::sync::Arc;
 
 fn principal(sub: &str) -> crate::dialect::ZitadelPrincipal {
     let claims = json!({"sub": sub, "sid": "s"});
@@ -307,5 +309,72 @@ fn a_protected_route_without_the_fairing_is_a_server_error() {
         let answer = client.get("/private").dispatch().await;
 
         assert_eq!(answer.status(), Status::InternalServerError);
+    });
+}
+
+fn gated(second: ZitadelPermissionGuard) -> ZitadelAllGuards {
+    ZitadelAllGuards::new([
+        Arc::new(named_caller()) as Arc<dyn ZitadelGuard>,
+        Arc::new(second),
+    ])
+    .expect("guards")
+}
+
+async fn rocket_status(guard: ZitadelAllGuards, user: Option<&'static str>) -> Status {
+    let client = Client::untracked(app(guard)).await.expect("a client");
+    let mut request = client.get("/private");
+    if let Some(user) = user {
+        request = request.header(Header::new("x-user", user));
+    }
+    request.dispatch().await.status()
+}
+
+#[test]
+fn an_anonymous_caller_is_refused_before_the_role_check() {
+    rocket::async_test(async {
+        assert_eq!(
+            rocket_status(gated(role_guard("admin")), None).await,
+            Status::Unauthorized
+        );
+    });
+}
+
+#[test]
+fn a_caller_without_the_role_is_forbidden() {
+    rocket::async_test(async {
+        assert_eq!(
+            rocket_status(gated(role_guard("admin")), Some("reader")).await,
+            Status::Forbidden
+        );
+    });
+}
+
+#[test]
+fn a_caller_with_the_role_reaches_the_handler() {
+    rocket::async_test(async {
+        assert_eq!(
+            rocket_status(gated(role_guard("admin")), Some("admin")).await,
+            Status::Ok
+        );
+    });
+}
+
+#[test]
+fn a_caller_without_the_scope_is_forbidden() {
+    rocket::async_test(async {
+        assert_eq!(
+            rocket_status(gated(scope_guard("orders:write")), Some("admin")).await,
+            Status::Forbidden
+        );
+    });
+}
+
+#[test]
+fn a_caller_with_the_scope_reaches_the_handler() {
+    rocket::async_test(async {
+        assert_eq!(
+            rocket_status(gated(scope_guard("orders:read")), Some("admin")).await,
+            Status::Ok
+        );
     });
 }

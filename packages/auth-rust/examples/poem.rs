@@ -11,7 +11,6 @@ use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
-use zitadel_auth::permission::ZitadelSubject;
 use zitadel_auth::poem::{
     ZitadelPoemMcp, ZitadelPoemPrincipal, ZitadelPoemRequire, ZitadelPoemRoutes,
 };
@@ -40,8 +39,7 @@ fn admin() -> impl Endpoint<Output = &'static str> {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
     let login = auth.guards().login()?;
-    let admin_role: zitadel_auth::identifier::ZitadelRole = "admin".parse()?;
-    let admin_guard = auth.guards().permission(ZitadelSubject::from(admin_role))?;
+    let admin_guard = auth.guards().role("admin")?;
 
     let endpoint = ZitadelMcpEndpoint::builder(&auth)
         .resource_url(RESOURCE.parse()?)

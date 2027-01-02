@@ -11,7 +11,6 @@ use salvo::http::errors::StatusError;
 use salvo::{Depot, Listener, Router, Server, Service, handler};
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
-use zitadel_auth::permission::ZitadelSubject;
 use zitadel_auth::policy::{ZitadelMcpEndpoint, ZitadelMcpServer};
 use zitadel_auth::salvo::{
     ZitadelSalvoDepotExt, ZitadelSalvoMcp, ZitadelSalvoRequire, ZitadelSalvoRoutes,
@@ -41,8 +40,7 @@ fn admin() -> &'static str {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
     let login = auth.guards().login()?;
-    let admin_role: zitadel_auth::identifier::ZitadelRole = "admin".parse()?;
-    let admin_guard = auth.guards().permission(ZitadelSubject::from(admin_role))?;
+    let admin_guard = auth.guards().role("admin")?;
 
     let endpoint = ZitadelMcpEndpoint::builder(&auth)
         .resource_url(RESOURCE.parse()?)
