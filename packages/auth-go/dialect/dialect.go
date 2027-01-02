@@ -242,11 +242,17 @@ func (ZitadelV5Dialect) Scopes(team identifier.ZitadelTeamID, idpHint identifier
 	return out
 }
 
-// Principal reads the claims team_id and roles.
+// Principal reads the claims team_id and roles. A token with a delegation_id, or
+// with its client in the audience, is one of a person unless it is a machine's.
 func (ZitadelV5Dialect) Principal(claims jose.ZitadelClaims, token credential.ZitadelAccessToken) (ZitadelPrincipal, error) {
 	p, err := common(claims, token)
 	if err != nil {
 		return p, err
+	}
+	client := claims.String("client_id")
+	own := client != "" && slices.Contains(claims.Strings("aud"), client)
+	if (own || claims.String("delegation_id") != "") && !machine(claims, client) {
+		p.kind = UserKind()
 	}
 	p.team = identifier.ZitadelTeamID(claims.String("team_id"))
 	for _, role := range claims.Strings("roles") {

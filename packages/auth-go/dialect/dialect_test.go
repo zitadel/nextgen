@@ -175,6 +175,38 @@ func TestReads(t *testing.T) {
 	}
 }
 
+func TestV5TellsAPersonWithoutASession(t *testing.T) {
+	t.Parallel()
+	api := []any{"https://api.example.com"}
+	own := []any{"app"}
+	for name, c := range map[string]struct {
+		claims jose.ZitadelClaims
+		want   dialect.ZitadelPrincipalKind
+	}{
+		"a delegation":                  {jose.ZitadelClaims{"sub": "1", "client_id": "app", "aud": api, "delegation_id": "d"}, dialect.UserKind()},
+		"a token for the client":        {jose.ZitadelClaims{"sub": "1", "client_id": "app", "aud": own}, dialect.UserKind()},
+		"a machine in its own audience": {jose.ZitadelClaims{"sub": "app", "client_id": "app", "aud": own}, dialect.ServiceKind()},
+		"a machine with a delegation":   {jose.ZitadelClaims{"sub": "app", "client_id": "app", "aud": api, "delegation_id": "d"}, dialect.ServiceKind()},
+		"another audience":              {jose.ZitadelClaims{"sub": "1", "client_id": "app", "aud": api}, dialect.ServiceKind()},
+		"an empty delegation":           {jose.ZitadelClaims{"sub": "1", "client_id": "app", "aud": api, "delegation_id": ""}, dialect.ServiceKind()},
+		"no client":                     {jose.ZitadelClaims{"sub": "1", "aud": []any{""}}, dialect.ServiceKind()},
+	} {
+		p, err := dialect.NewV5().Principal(c.claims, credential.ZitadelAccessToken{})
+		if err != nil || p.Kind() != c.want {
+			t.Error(name, p.Kind(), err)
+		}
+	}
+}
+
+func TestV4IgnoresADelegation(t *testing.T) {
+	t.Parallel()
+	claims := jose.ZitadelClaims{"sub": "1", "client_id": "app", "delegation_id": "d"}
+	p, err := dialect.NewV4().Principal(claims, credential.ZitadelAccessToken{})
+	if err != nil || p.Kind() != dialect.ServiceKind() {
+		t.Error(p.Kind(), err)
+	}
+}
+
 func TestReadsAnIntrospectedMachine(t *testing.T) {
 	t.Parallel()
 	login := []any{"pwd"}
@@ -389,7 +421,7 @@ func TestRoleVectors(t *testing.T) {
 			},
 		},
 		{
-			Name:    "v5 service with its client in the audience",
+			Name:    "v5 person with its client in the audience",
 			Dialect: "v5",
 			Claims: jose.ZitadelClaims{
 				"sub":       "svc-id",
@@ -398,7 +430,7 @@ func TestRoleVectors(t *testing.T) {
 					"job",
 				},
 			},
-			Kind:  "service",
+			Kind:  "user",
 			Team:  "",
 			Roles: map[identifier.ZitadelRole][]identifier.ZitadelTeamID{},
 		},
