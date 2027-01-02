@@ -14,10 +14,10 @@ use warp::http::StatusCode;
 use warp::reply::Response;
 use warp::{Filter, Rejection, Reply};
 use zitadel_auth::ZitadelAudience;
+use zitadel_auth::ZitadelProtectedResource;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::policy::{ZitadelMcpEndpoint, ZitadelMcpServer, ZitadelPolicy, caller, create};
-use zitadel_auth::ZitadelProtectedResource;
 use zitadel_auth::warp::{
     ZitadelWarpPrincipal, ZitadelWarpRefusal, ZitadelWarpRequire, mcp, routes,
 };

@@ -7,10 +7,10 @@ use actix_web::dev::{ServiceRequest, ServiceResponse};
 use actix_web::http::StatusCode;
 use actix_web::middleware::{Next, from_fn};
 use actix_web::{App, HttpResponse, HttpServer, web};
+use zitadel_auth::ZitadelAudience;
 use zitadel_auth::actix::{
     ZitadelActixPrincipal, ZitadelActixRequire, ZitadelActixRoutes, ZitadelActixUserSession,
 };
-use zitadel_auth::ZitadelAudience;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 
