@@ -143,82 +143,120 @@ Gotchas: the method and path filters come before the guard, and a `recover` belo
 
 ## Rocket
 
-Turn on the feature `rocket`, and attach the fairing once: `rocket::build().attach(ZitadelRocketRequire::fairing())`. `ZitadelRocketRequire::new(guard).protect(routes![...])` returns the routes, each behind the guard, and `mount` takes them in place of the plain routes. A refusal of the guard is an error of the route, so the catchers of the application answer it, and the fairing writes the headers of the guard on that answer, also a renewed session cookie on a failing route. Without the fairing a protected route answers `500`.
+A runnable example with every part of this section is in [examples/rocket](../examples/rocket/README.md).
 
-```rust
-use rocket::{get, routes};
-use zitadel_auth::rocket::{ZitadelRocketPrincipal, ZitadelRocketRequire};
+### Install
 
-#[get("/private")]
-fn private(caller: ZitadelRocketPrincipal) -> String {
-    format!("hello {}", caller.principal().id())
-}
+Add the feature `rocket` for the guards, the request guard of the caller and the routes, and `mcp` for the MCP endpoint: `zitadel-auth = { version = "0.1", features = ["rocket", "mcp"] }`.
 
-let guard = ZitadelRocketRequire::new(auth.guards().login()?);
-let routes = guard.protect(routes![private])?;
-rocket::build()
-    .attach(ZitadelRocketRequire::fairing())
-    .mount("/", routes);
-```
+### Setup
 
-`protect` returns `ZitadelRocketSetupError::BodyGuard` for a guard with a body limit, because Rocket does not give a body that a guard has read back to the route. Use a guard without a body limit on Rocket routes. A request whose URI or `Host` header is not valid is answered `400`, and the guard does not run. Two protected routes that a request reaches in turn must admit the same caller, or the second is refused with `403`. A route that forwards does not leave its caller to the route that follows it.
+Build one `ZitadelAuth` when the program starts, from the environment. Attach the fairing once with `.attach(ZitadelRocketRequire::fairing())`, and mount the login routes with `zitadel_auth::rocket::routes(&auth.routes()?)` on `/`. They match their own base path, so the other routes of the application still answer the requests outside it.
 
-With the features `rocket` and `mcp`, the functions `zitadel_auth::rocket::mcp(path, &endpoint, &service)` and `metadata(path, &endpoint, &document)` return the routes of an MCP endpoint, which the request body reads up to the body limit of the endpoint. The answer streams to the client as it is produced.
+### Protect
 
-The login, callback and logout routes of `auth.routes()` are `zitadel_auth::rocket::routes(&handler)`, which returns the routes under the base path of the handler, such as `/auth/`. Mount them on `/`, for example `rocket::build().mount("/", routes(&auth.routes()?))`. The routes match the base path by their own path, so the routes of the application outside it still answer.
+`ZitadelRocketRequire::new(guard).protect(routes![...])?` returns the routes, each behind the guard, and `mount` takes them in place of the plain routes. Put each protected group in its own call, as the example does, so that a guard never protects a route of another group.
+
+### Roles and scopes
+
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are guards like the login guard, and each one protects a group of routes. A caller without the role or the scope is answered `403`, and an anonymous caller `401` or a redirect to the login.
+
+### Read the user
+
+`ZitadelRocketPrincipal` is a request guard. It gives the caller that the guard of the route approved, and it answers `401` without one. `principal().id()` reads the `sub` of the caller, and `principal().claim::<T>(name)` reads a custom claim of the verified token.
+
+### Refusals
+
+A refusal is an error of the route, so the catchers of the application answer it. The example registers `catchers![unauthorized, forbidden]`, which write a page of their own for `401` and `403`. The fairing adds the headers of the guard to that answer, such as the challenge of a bearer token, and a catcher keeps the status that it is registered for.
+
+### Sessions
+
+The guards load and renew the session themselves, and the fairing writes the session cookies on the answer, also on a failing route and on a catcher. Rocket has no session middleware of the adapter, and none is needed for the pages that the guards protect.
+
+### Testing
+
+Enable the feature `testkit` of `zitadel-auth` in the dev dependencies, and test the routes with a Rocket client, `rocket::local::asynchronous::Client`, with the fakes of the testkit, as the tests of this crate do. The example uses the mock login server of `examples/web` with `make serve`.
+
+### Gotchas
+
+A guard that reads the body cannot protect a route: `protect` returns `ZitadelRocketSetupError::BodyGuard`, because Rocket does not give the route a body that a guard has read. A request whose URI or `Host` header is not valid is answered `400`, and the guard does not run. Two protected routes that one request reaches in turn must admit the same caller, or the second is refused with `403`. The example serves the metadata document of the API, `/.well-known/oauth-protected-resource/api`, with `metadata`, so the challenge of a bearer token names a document that answers. The MCP endpoint needs the `accept` header `application/json, text/event-stream`, and a client must start with `initialize`. Set `PORT` when port 3000 is taken, and use the same port in `ZITADEL_REDIRECT_URL`.
 
 ## Poem
 
-Turn on the feature `poem`. `ZitadelPoemRequire::new(guard)` is a middleware: put it on an endpoint with `.with(...)`, and a request that the guard refuses never reaches the endpoint. The caller that the guard approves is read with the extractor `ZitadelPoemPrincipal`, which answers `401` without one. The session that the guard loaded is in the request as `ZitadelUserSession`.
+A runnable example with every part of this section is in [examples/poem](../examples/poem/README.md).
 
-```rust
-use poem::{EndpointExt, Route, get, handler};
-use zitadel_auth::poem::{ZitadelPoemPrincipal, ZitadelPoemRequire, ZitadelPoemRoutes};
+### Install
 
-#[handler]
-fn private(caller: ZitadelPoemPrincipal) -> String {
-    format!("hello {}", caller.principal().id().as_str())
-}
+Add the feature `poem` for the middleware, the extractor and the routes, and `mcp` for the MCP endpoint: `zitadel-auth = { version = "0.1", features = ["poem", "mcp"] }`.
 
-let guard = auth.guards().login()?;
-let app = Route::new()
-    .nest("/auth", ZitadelPoemRoutes::new(auth.routes()?))
-    .at("/private", get(private.with(ZitadelPoemRequire::new(guard))));
-```
+### Setup
 
-`ZitadelPoemRoutes::new(auth.routes()?)` serves the login routes. Mount it with `nest` on the prefix of the routes, as above. The routes read the whole path of the request, which Poem keeps in `original_uri`, so a route that is nested still matches.
+Build one `ZitadelAuth` when the program starts, from the environment. Mount the login routes with `nest("/auth", ZitadelPoemRoutes::new(auth.routes()?))`. Mount them with `nest` on the prefix of the routes, because the handler matches the whole path of the request.
 
-A guard loads the session for the routes that it protects. For the routes that no guard protects, wrap them with the session middleware, `.with(ZitadelPoemSession::new(&auth)?)`. It loads and renews the session as the session middleware of `tower` does, and the handler reads it from the request: `req.extensions().get::<ZitadelUserSession>()` is `None` without a session, and a session that the middleware renews comes back with its cookies on the answer. A route that needs a session must also have a guard, because the middleware does not refuse a request without one.
+### Protect
 
-Two middlewares in a row approve one caller together. A request that an outer guard approves for one caller and an inner guard approves for another is refused, and a refusal of the inner guard stops the request in the same way. A guard that reads the body has its body limit applied: a body over the limit is answered `413`, and a body that cannot be read is answered `400`. The endpoint still reads the same body after the guard, because the guard puts the bytes back. A handler that fails keeps the headers and cookies of the guard, such as a renewed session cookie.
+`ZitadelPoemRequire::new(guard)` is a middleware: put it on an endpoint with `.with(...)`, as `get(account.with(ZitadelPoemRequire::new(login)))`. A request that the guard refuses never reaches the endpoint. Each endpoint gets its own middleware, so a guard never protects an endpoint of another route.
 
-With the features `poem` and `mcp`, `ZitadelPoemMcp::new(&endpoint, factory, sessions, config)` serves the MCP endpoint, and `ZitadelPoemMcp::metadata(&endpoint)` serves its metadata document. The adapter builds the checked service of the endpoint itself, so no service is mounted without its checks, and it reads each request body up to the body limit of the endpoint: a larger body is answered `413`. Route them on their own paths, as the example does. The answer streams to the client.
+### Roles and scopes
 
-Run the example in `examples/poem.rs` with `cargo run --example poem --all-features`, after you set the configuration in the environment. It listens on port 3010, serves the login routes under `/auth`, a page for a signed-in user at `/home`, a page that needs the role `admin` at `/admin`, and the MCP endpoint at `/mcp`. Without a caller, `/mcp` answers `401` with a `WWW-Authenticate` header, and the browser pages redirect to the sign-in page.
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are permission guards, and each one is a middleware like the login guard. A caller without the role or the scope is answered `403`, and an anonymous caller `401` or a redirect to the login.
+
+### Read the user
+
+`ZitadelPoemPrincipal` is an extractor. It gives the caller that the guard of the endpoint approved, and it answers `401` without one. `principal().id()` reads the `sub` of the caller, and `principal().claim::<T>(name)` reads a custom claim of the verified token. The session that the guard loaded is in the request as `ZitadelUserSession`.
+
+### Refusals
+
+A refusal is a `ZitadelPoemRefusal` error, with its status, its headers and its body. `catch_error` of the application sees it. The example answers `401` and `403` with a page of its own, and keeps the headers of the refusal, such as the challenge of a bearer token. Every other refusal, such as the redirect to the login page, is answered as the guard set it.
+
+### Sessions
+
+A guard loads and renews the session of the endpoints that it protects, and the session cookies go on the answer, also on a refusal. For an endpoint that no guard protects but that reads the session, wrap it with `ZitadelPoemSession::new(&auth)?`. The handler then reads the session with `req.extensions().get::<ZitadelUserSession>()`.
+
+### Testing
+
+Enable the feature `testkit` of `zitadel-auth` in the dev dependencies, and test the endpoints with the fakes of the testkit, so that a test needs no login server. The example uses the mock login server of `examples/web` with `make serve`.
+
+### Gotchas
+
+A bearer route answers an anonymous caller `401`, so do not protect an API with the login guard. This adapter does not serve the metadata document of the API, `/.well-known/oauth-protected-resource/api`, and the example does not serve it either, although the `401` challenge names it. Serve that document from the application, or remove the hint. The MCP endpoint needs the `accept` header `application/json, text/event-stream`, and a client must start with `initialize`. Set `PORT` when port 3000 is taken, and use the same port in `ZITADEL_REDIRECT_URL`.
 
 ## Salvo
 
-Turn on the feature `salvo`. `ZitadelSalvoRequire::new(guard)` is a hoop: put it on a router with `.hoop(...)`. A refusal is written as the answer and stops the chain, so the handler never runs. A caller that the guard approves is put into the depot before the handler runs. The handler reads it with `depot.zitadel_principal()`, from the trait `ZitadelSalvoDepotExt`, which answers `401` without a caller, so a route that is not behind the hoop never runs with an empty caller.
+A runnable example with every part of this section is in [examples/salvo](../examples/salvo/README.md).
 
-```rust
-use salvo::http::errors::StatusError;
-use salvo::{Depot, Router, handler};
-use zitadel_auth::salvo::{ZitadelSalvoDepotExt, ZitadelSalvoRequire, ZitadelSalvoRoutes};
+### Install
 
-#[handler]
-async fn private(depot: &mut Depot) -> Result<String, StatusError> {
-    let caller = depot.zitadel_principal()?;
-    Ok(caller.principal().id().as_str().to_owned())
-}
+Add the feature `salvo` for the hoops, the depot extension and the routes, and `mcp` for the MCP endpoint: `zitadel-auth = { version = "0.1", features = ["salvo", "mcp"] }`.
 
-let guard = auth.guards().login()?;
-let router = Router::new()
-    .push(Router::with_path("auth/{**rest}").goal(ZitadelSalvoRoutes::new(auth.routes()?)))
-    .push(Router::with_path("private").hoop(ZitadelSalvoRequire::new(guard)).goal(private));
-```
+### Setup
 
-Salvo gives the routes the whole path of the request, so the login routes and the paths of the MCP endpoint match without a prefix. The rules of the Poem section about stacked hoops, the body limit, the `413` and `400` answers, and the headers of a failing handler apply to Salvo too. A hoop that proceeds calls the rest of the chain, then adds the headers and cookies of the guard to the answer.
+Build one `ZitadelAuth` when the program starts, from the environment. Mount the login routes on a router with the prefix of the routes, `Router::with_path("auth/{**rest}").goal(ZitadelSalvoRoutes::new(auth.routes()?))`. The handler matches the whole path of the request, so the routes of the MCP endpoint match without a prefix too.
 
-A route that no hoop protects can put `ZitadelSalvoSession::new(&auth)?` on its router, which loads and renews the session as the Poem session middleware does. The handler reads the session with `req.extensions().get::<ZitadelUserSession>()`.
+### Protect
 
-With the features `salvo` and `mcp`, `ZitadelSalvoMcp::new(&endpoint, factory, sessions, config)` and `ZitadelSalvoMcp::metadata(&endpoint)` are handlers for the MCP endpoint and its metadata document, built and read as for Poem. The example in `examples/salvo.rs` runs with `cargo run --example salvo --all-features` and listens on port 3011, with the same routes as the Poem example.
+`ZitadelSalvoRequire::new(guard)` is a hoop: put it on a router with `.hoop(...)`, as `Router::with_path("account").hoop(ZitadelSalvoRequire::new(login)).goal(account)`. A refusal is written as the answer and stops the chain, so the handler never runs.
+
+### Roles and scopes
+
+`auth.guards().role("admin")?` and `auth.guards().scope("reports:read")?` are permission guards, and each one is a hoop like the login guard. A caller without the role or the scope is answered `403`, and an anonymous caller `401` or a redirect to the login.
+
+### Read the user
+
+A caller that the hoop approves is put into the depot before the handler runs. The handler reads it with `depot.zitadel_principal()?`, from the trait `ZitadelSalvoDepotExt`, which answers `401` without a caller. `principal().id()` reads the `sub` of the caller.
+
+### Refusals
+
+A refusal has its status and headers but no body, and Salvo then runs the catchers of the application. The example sets `Catcher::default().hoop(app_errors)` on the service. Its hoop writes the page for `401` and `403`, and keeps the status and the headers of the refusal, such as the challenge of a bearer token. The other statuses are left as they are.
+
+### Sessions
+
+A hoop that proceeds adds the headers and cookies of the guard to the answer, also on a failing handler. For a router that no hoop protects but that reads the session, put `ZitadelSalvoSession::new(&auth)?` on it, and the handler reads the session with `req.extensions().get::<ZitadelUserSession>()`.
+
+### Testing
+
+Enable the feature `testkit` of `zitadel-auth` in the dev dependencies, and test the routes with the fakes of the testkit, so that a test needs no login server. The example uses the mock login server of `examples/web` with `make serve`.
+
+### Gotchas
+
+A bearer route answers an anonymous caller `401`, so do not protect an API with the login guard. This adapter does not serve the metadata document of the API, `/.well-known/oauth-protected-resource/api`, and the example does not serve it either, although the `401` challenge names it. Serve that document from the application, or remove the hint. Stacked hoops approve one caller together, and a refusal of the inner hoop stops the request in the same way. The MCP endpoint needs the `accept` header `application/json, text/event-stream`, and a client must start with `initialize`. Set `PORT` when port 3000 is taken, and use the same port in `ZITADEL_REDIRECT_URL`.

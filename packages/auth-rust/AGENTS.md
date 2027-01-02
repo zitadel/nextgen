@@ -8,8 +8,7 @@ Supported frameworks: `tower` is built in, and axum and Actix Web are features o
 - Code that every `tower` server can use stays in `zitadel-auth`, also MCP and telemetry.
 - Code for one framework goes into its own module behind an optional feature: `axum`, `actix`,
   `warp`, `rocket`, `poem` or `salvo`. The default build depends on none of them.
-- `examples/` shows the main crate alone, on `tower` and `hyper`. `examples/poem.rs` and
-  `examples/salvo.rs` are the examples of the Poem and Salvo adapters, built with their features.
+- `examples/` shows the main crate alone, on `tower` and `hyper`.
   Each framework has its own `README.md` and `SKILL.md` in `src/<framework>/`, and one runnable
   example app in `examples/<framework>/`, with a `make serve` target.
 

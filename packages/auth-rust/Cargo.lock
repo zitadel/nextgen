@@ -5367,6 +5367,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "zitadel-auth-example-rocket-web"
+version = "0.0.0"
+dependencies = [
+ "http 1.6.0",
+ "rmcp",
+ "rocket",
+ "schemars 1.2.3",
+ "serde",
+ "zitadel-auth",
+]
+
+[[package]]
 name = "zitadel-auth-example-salvo-web"
 version = "0.0.0"
 dependencies = [

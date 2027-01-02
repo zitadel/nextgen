@@ -139,5 +139,5 @@ opt-level = 3
 
 [workspace]
 members = ["examples/actix", "examples/api", "examples/axum", "examples/hosted", "examples/mcp",
-    "examples/poem", "examples/salvo", "examples/warp", "examples/web"]
+    "examples/poem", "examples/rocket", "examples/salvo", "examples/warp", "examples/web"]
 exclude = ["fuzz"]
