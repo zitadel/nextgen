@@ -386,6 +386,27 @@ func TestErrorHandlerReturningNilNeverReachesTheHandler(t *testing.T) {
 	}
 }
 
+func TestErrorHandlerCallingNextNeverReachesTheHandler(t *testing.T) {
+	t.Parallel()
+	a := newAuth(t)
+	reject, err := a.Guards().Reject()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := fiber.New()
+	reached := new(atomic.Int32)
+	router.Get("/api", fiberauth.RequireWithConfig(reject, fiberauth.Config{ErrorHandler: func(c fiber.Ctx, _ error) error {
+		return c.Next()
+	}}), func(c fiber.Ctx) error {
+		reached.Add(1)
+		return c.SendString("in")
+	})
+	code, _, body := send(t, router, http.MethodGet, "/api", "", nil)
+	if code != http.StatusUnauthorized || body == "in" || reached.Load() != 0 {
+		t.Fatal(code, body, reached.Load())
+	}
+}
+
 func TestDefaultErrorHandlerKeepsTheChallengeAndCookies(t *testing.T) {
 	t.Parallel()
 	a := newAuth(t)

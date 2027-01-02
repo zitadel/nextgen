@@ -190,8 +190,17 @@ func answer(c fiber.Ctx, rec *recorder, handle fiber.ErrorHandler) error {
 	}
 	copyHeader(c, rec.header, "Content-Type")
 	c.Status(rec.status)
-	return handle(c, &guard.Refusal{Status: rec.status, Header: rec.header, Body: bytes.Clone(rec.body.Bytes())})
+	return handle(refused{c}, &guard.Refusal{Status: rec.status, Header: rec.header, Body: bytes.Clone(rec.body.Bytes())})
 }
+
+// refused is the context that an ErrorHandler gets for a refusal. Its Next does
+// nothing, so that no handler behind the guard can run for a refused request.
+type refused struct {
+	fiber.Ctx
+}
+
+// Next does nothing: the handler behind the guard never runs for a refusal.
+func (refused) Next() error { return nil }
 
 // copyHeader adds the headers to the response of c. The skipped header is left
 // out, so that the caller can set it itself.
