@@ -2214,6 +2214,12 @@ importers:
         specifier: 'catalog:'
         version: 0.93.0
 
+  packages/auth-kotlin:
+    devDependencies:
+      '@devcontainers/cli':
+        specifier: 'catalog:'
+        version: 0.93.0
+
   packages/auth-node:
     devDependencies:
       '@edge-runtime/vm':

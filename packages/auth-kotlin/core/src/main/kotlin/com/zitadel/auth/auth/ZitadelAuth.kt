@@ -186,7 +186,7 @@ class ZitadelAuth(
      */
     fun services(): ZitadelServices = services
 
-    /** The dialect of the server, which is Zitadel v4 unless the options replace it. */
+    /** The dialect of the server, which is Nextgen (v5) unless the options replace it. */
     fun dialect(): ZitadelDialect = dialect
 
     /** The client that calls the token, introspection and revocation endpoints. */

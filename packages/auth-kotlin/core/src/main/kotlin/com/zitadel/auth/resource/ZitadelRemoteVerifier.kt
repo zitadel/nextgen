@@ -5,7 +5,7 @@ import com.zitadel.auth.dialect.ZitadelDialect
 import com.zitadel.auth.dialect.ZitadelExpectation
 import com.zitadel.auth.dialect.ZitadelPrincipal
 import com.zitadel.auth.dialect.ZitadelTokenVerifier
-import com.zitadel.auth.dialect.ZitadelV4Dialect
+import com.zitadel.auth.dialect.ZitadelV5Dialect
 import com.zitadel.auth.failure.ZitadelAuthException
 import com.zitadel.auth.failure.ZitadelErrorCode
 import com.zitadel.auth.grant.ZitadelTokenClient
@@ -20,14 +20,14 @@ import kotlin.math.floor
  * must be active, must not be a refresh token, must have an expiry that has not passed, must not be
  * valid later than a minute from now, and must name the issuer and one of the audiences of the
  * expectation. A positive answer is kept for [cacheForSeconds], and never longer than the token
- * lives. Zero seconds keeps nothing, and a null dialect means ZITADEL v4.
+ * lives. Zero seconds keeps nothing, and a null dialect means Nextgen (v5).
  */
 class ZitadelRemoteVerifier(
     private val client: ZitadelTokenClient,
     private val cacheForSeconds: Long = 0L,
     dialect: ZitadelDialect? = null,
 ) : ZitadelTokenVerifier {
-    private val dialect: ZitadelDialect = dialect ?: ZitadelV4Dialect()
+    private val dialect: ZitadelDialect = dialect ?: ZitadelV5Dialect()
     private val services: ZitadelServices = client.services
 
     /**

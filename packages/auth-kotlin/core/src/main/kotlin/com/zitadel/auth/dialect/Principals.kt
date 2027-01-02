@@ -20,8 +20,9 @@ import java.time.Instant
 internal object Principals {
     /**
      * The principal of the claims, with the team and the roles that the dialect has read. The
-     * audience shows the login only for a version that signs person tokens without a login claim. A
-     * claim of an unexpected type is ignored, so it never makes a caller a person.
+     * audience shows the login only for a version that signs person tokens without a login claim,
+     * and a delegation shows the login only for a version that names its delegations. A claim of an
+     * unexpected type is ignored, so it never makes a caller a person.
      *
      * @throws ZitadelAuthException `token_invalid` when the claims name no subject
      */
@@ -31,6 +32,7 @@ internal object Principals {
         team: String?,
         roles: Map<String, List<ZitadelTeamId>>,
         audienceShowsLogin: Boolean,
+        delegationShowsLogin: Boolean = false,
     ): ZitadelPrincipal {
         val id = claims.text("sub") ?: throw ZitadelAuthException(ZitadelErrorCode.TOKEN_INVALID)
         val clientId = claims.text("client_id")
@@ -47,7 +49,8 @@ internal object Principals {
                     claims.text("sid") != null ||
                     (audienceShowsLogin &&
                         clientId != null &&
-                        claims.texts("aud").contains(clientId)))
+                        claims.texts("aud").contains(clientId)) ||
+                    (delegationShowsLogin && claims.text("delegation_id") != null))
         val scopes =
             (claims.get("scope") as? String)?.split(" ")?.filter { it.isNotEmpty() }
                 ?: claims.texts("scope")

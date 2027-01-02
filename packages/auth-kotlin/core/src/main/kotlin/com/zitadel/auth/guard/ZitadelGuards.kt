@@ -4,6 +4,7 @@ import com.zitadel.auth.authorize.ZitadelAssurance
 import com.zitadel.auth.config.ZitadelSignInOptions
 import com.zitadel.auth.credential.ZitadelAccessToken
 import com.zitadel.auth.failure.ZitadelAuthException
+import com.zitadel.auth.failure.ZitadelChallenge
 import com.zitadel.auth.failure.ZitadelErrorCode
 import com.zitadel.auth.identifier.ZitadelRole
 import com.zitadel.auth.identifier.ZitadelScope
@@ -15,6 +16,7 @@ import com.zitadel.auth.permission.ZitadelAction
 import com.zitadel.auth.permission.ZitadelObjectRef
 import com.zitadel.auth.permission.ZitadelSubject
 import com.zitadel.auth.port.ZitadelHttpRequest
+import com.zitadel.auth.resource.ZitadelBinding
 import com.zitadel.auth.session.ZitadelSessions
 import java.net.URI
 import java.util.regex.Pattern
@@ -145,11 +147,58 @@ class ZitadelGuards(private val parts: ZitadelGuardParts) {
         private val TRAILING_SLASHES: Regex = Regex("/+$")
 
         /**
-         * True for a page load, which is a GET or a HEAD request. Only a page load is sent to a
-         * login page, so that a write from a browser is never answered with a redirect.
+         * True for a browser page load: a GET or a HEAD request with no Authorization header, which
+         * accepts `text/html`. Only a browser page load is sent to a login page, so that an API
+         * caller, a write or a bearer token is never answered with a redirect. A wildcard media
+         * range, such as the one of a fetch from a script, does not make a request a page load.
          */
-        internal fun pageLoad(request: ZitadelHttpRequest): Boolean =
-            request.method == "GET" || request.method == "HEAD"
+        internal fun browserPage(request: ZitadelHttpRequest): Boolean {
+            if (request.method != "GET" && request.method != "HEAD") {
+                return false
+            }
+            if (request.headerValues("authorization").isNotEmpty()) {
+                return false
+            }
+            return request.headerValues("accept").any { accept ->
+                accept.split(",").any { part ->
+                    part.substringBefore(";").trim().equals("text/html", ignoreCase = true)
+                }
+            }
+        }
+
+        /**
+         * The refusal of a request that is not a browser page load and has no session: a 401 with
+         * the `WWW-Authenticate` challenges of the library, so that the caller can authenticate.
+         */
+        internal fun unauthorized(): ZitadelRefuse =
+            ZitadelRefuse.of(
+                401,
+                ZitadelErrorCode.LOGIN_REQUIRED,
+                ZitadelBinding.challenges(ZitadelChallenge.builder().build(), "", emptyList()),
+                emptyMap(),
+                false,
+                null,
+            )
+
+        /**
+         * The answer of a guard that is not a browser page load. A redirect, or a 401 that names
+         * no challenge, becomes the [unauthorized] refusal with its challenges, so that a bearer or
+         * a non-HTML caller is never sent to a login page. Any other result is returned as it is.
+         */
+        internal fun browserRedirect(
+            request: ZitadelHttpRequest,
+            result: ZitadelGuardResult,
+        ): ZitadelGuardResult {
+            if (browserPage(request)) {
+                return result
+            }
+            val missing =
+                result is ZitadelRefuse &&
+                    result.status == 401 &&
+                    result.code == ZitadelErrorCode.LOGIN_REQUIRED &&
+                    !result.headers.containsKey("www-authenticate")
+            return if (result is ZitadelRedirect || missing) unauthorized() else result
+        }
 
         /** The path and the query of the request, as a login page returns to it. */
         internal fun target(request: ZitadelHttpRequest): String {

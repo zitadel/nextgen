@@ -52,9 +52,8 @@ class ZitadelAssuranceGuard(
         val login = parts.login
         if (
             login != null &&
-                ZitadelGuards.pageLoad(request) &&
-                result.session != null &&
-                request.header("authorization") == null
+                ZitadelGuards.browserPage(request) &&
+                result.session != null
         ) {
             try {
                 return login.start(request, ZitadelGuards.target(request), assurance)

@@ -11,10 +11,11 @@ import java.util.TreeMap
 
 /**
  * Lets a signed-in user through and sends the others to the login. A session that the server
- * refused, or whose renewal was refused, is treated as no session. On a cross-site change from a
- * browser the request is refused with 403, and a login that cannot start is refused with the error
- * of the login. With a login page, the user is sent to the page with the address of the request as
- * `next`.
+ * refused, or whose renewal was refused, is treated as no session. Only a browser page load is sent
+ * to the login; any other request without a session is refused with 401 and a challenge. On a
+ * cross-site change from a browser the request is refused with 403, and a login that cannot start
+ * is refused with the error of the login. With a login page, the user is sent to the page with the
+ * address of the request as `next`.
  */
 class ZitadelLoginGuard(private val parts: ZitadelGuardParts) : ZitadelGuard {
     /**
@@ -69,14 +70,14 @@ class ZitadelLoginGuard(private val parts: ZitadelGuardParts) : ZitadelGuard {
     }
 
     private fun login(request: ZitadelHttpRequest): ZitadelGuardResult {
+        if (!ZitadelGuards.browserPage(request)) {
+            return ZitadelGuards.unauthorized()
+        }
         val path = parts.loginPath
         if (path != null) {
             return page(request, path)
         }
-        val login = parts.login
-        if (login == null || !ZitadelGuards.pageLoad(request)) {
-            return ZitadelRefuse.of(401, ZitadelErrorCode.LOGIN_REQUIRED)
-        }
+        val login = parts.login ?: return ZitadelRefuse.of(401, ZitadelErrorCode.LOGIN_REQUIRED)
         try {
             return login.start(request, ZitadelGuards.target(request), null)
         } catch (e: ZitadelAuthException) {
@@ -85,9 +86,6 @@ class ZitadelLoginGuard(private val parts: ZitadelGuardParts) : ZitadelGuard {
     }
 
     private fun page(request: ZitadelHttpRequest, path: String): ZitadelGuardResult {
-        if (!ZitadelGuards.pageLoad(request)) {
-            return ZitadelRefuse.of(401, ZitadelErrorCode.LOGIN_REQUIRED)
-        }
         val signIn = parts.signIn ?: ZitadelSignInOptions.none()
         try {
             signIn.check()

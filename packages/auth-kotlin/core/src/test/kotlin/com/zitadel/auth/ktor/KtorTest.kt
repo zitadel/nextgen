@@ -278,7 +278,10 @@ class KtorTest {
                 }
             }
         }
-        val response = createClient { followRedirects = false }.get("/page")
+        val response =
+            createClient { followRedirects = false }.get("/page") {
+                header(HttpHeaders.Accept, "text/html")
+            }
         assertEquals(HttpStatusCode.Found, response.status)
         assertTrue(
             response.headers[HttpHeaders.Location]
@@ -286,6 +289,33 @@ class KtorTest {
                 .startsWith("https://zitadel.example.com"),
         )
         assertNotNull(response.headers[HttpHeaders.SetCookie])
+    }
+
+    @Test
+    fun loginGuardRefusesANonHtmlRequestWith401AndAChallenge() = testApplication {
+        val fixture = Fixture()
+        val reached = AtomicBoolean(false)
+        application {
+            routing {
+                route("/page") {
+                    install(ZitadelGuardPlugin) {
+                        guard = fixture.auth.guards().login()
+                    }
+                    get {
+                        reached.set(true)
+                        call.respondText("ok")
+                    }
+                }
+            }
+        }
+        val response =
+            createClient { followRedirects = false }.get("/page") {
+                header(HttpHeaders.Accept, "application/json")
+            }
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        assertNotNull(response.headers[HttpHeaders.WWWAuthenticate])
+        assertEquals("", response.bodyAsText())
+        assertFalse(reached.get())
     }
 
     @Test

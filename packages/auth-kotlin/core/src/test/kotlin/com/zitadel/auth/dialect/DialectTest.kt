@@ -133,6 +133,48 @@ class DialectTest {
     }
 
     @Test
+    fun v5PersonWhoseClientIsInTheAudienceHasNoLoginClaim() {
+        val p =
+            ZitadelV5Dialect()
+                .principal(
+                    ZitadelClaims(
+                        Json.`object`(
+                            "{\"sub\":\"u\",\"client_id\":\"app\",\"aud\":[\"app\"]}",
+                        ),
+                    ),
+                )
+        assertEquals("user", p.kind.wire())
+    }
+
+    @Test
+    fun v5PersonWithADelegationHasNoLoginClaim() {
+        val p =
+            ZitadelV5Dialect()
+                .principal(
+                    ZitadelClaims(
+                        Json.`object`(
+                            "{\"sub\":\"u\",\"client_id\":\"app\",\"delegation_id\":\"d\"}",
+                        ),
+                    ),
+                )
+        assertEquals("user", p.kind.wire())
+    }
+
+    @Test
+    fun v5MachineWhoseClientIsItsSubjectIsAService() {
+        val p =
+            ZitadelV5Dialect()
+                .principal(
+                    ZitadelClaims(
+                        Json.`object`(
+                            "{\"sub\":\"app\",\"client_id\":\"app\",\"aud\":[\"app\"]}",
+                        ),
+                    ),
+                )
+        assertEquals("service", p.kind.wire())
+    }
+
+    @Test
     fun v5Principal() {
         val p =
             ZitadelV5Dialect()

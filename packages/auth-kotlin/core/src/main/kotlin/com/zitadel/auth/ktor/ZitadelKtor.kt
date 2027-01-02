@@ -16,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.PipelineRequest
 import io.ktor.server.request.contentLength
+import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.util.AttributeKey
 import io.ktor.utils.io.ByteReadChannel
@@ -47,6 +48,9 @@ object ZitadelKtor {
     /** The body that was read for the guards of a signed call, kept for the handler. */
     internal val BODY = AttributeKey<ByteArray>("com.zitadel.auth.body")
 
+    /** The refusal that a guard gave for the call, kept for the status handlers of the app. */
+    internal val REFUSAL = AttributeKey<ZitadelRefuse>("com.zitadel.auth.refusal")
+
     /**
      * The signed-in caller of the call, or null when no guard of the route let a caller through.
      */
@@ -59,8 +63,17 @@ object ZitadelKtor {
     fun session(call: ApplicationCall): ZitadelUserSession? = call.attributes.getOrNull(SESSION)
 
     /**
-     * Answers the call with the status, the headers and the body of the response. The length is
-     * counted by Ktor, and the content type is passed on as the content type of the body.
+     * The refusal that a guard gave for the call, or null when no guard refused it. The refusal
+     * names its status and its error code, so a status handler of the application can tell a
+     * missing role from a missing token.
+     */
+    fun refusal(call: ApplicationCall): ZitadelRefuse? = call.attributes.getOrNull(REFUSAL)
+
+    /**
+     * Answers the call with the status, the headers and the body of the response. A response with
+     * no body is sent as its bare status, so that a status handler of the application, such as the
+     * one of the StatusPages plugin, sees the refusal. A response with a body keeps its content
+     * type, and Ktor counts its length.
      */
     suspend fun answer(call: ApplicationCall, response: ZitadelHttpResponse) {
         response.headers.forEach { (name, values) ->
@@ -71,11 +84,16 @@ object ZitadelKtor {
                 values.forEach { value -> call.response.headers.append(name, value) }
             }
         }
-        call.respondBytes(
-            bytes = response.body,
-            contentType = response.header(HttpHeaders.ContentType)?.let(ContentType::parse),
-            status = HttpStatusCode.fromValue(response.status),
-        )
+        val status = HttpStatusCode.fromValue(response.status)
+        if (response.body.isEmpty()) {
+            call.respond(status)
+        } else {
+            call.respondBytes(
+                bytes = response.body,
+                contentType = response.header(HttpHeaders.ContentType)?.let(ContentType::parse),
+                status = status,
+            )
+        }
     }
 
     /**
@@ -207,7 +225,10 @@ object ZitadelKtor {
                         .withHeader(HttpHeaders.CacheControl, "no-store")
                 withCookies(response, cookies + secured)
             }
-            is ZitadelRefuse -> withCookies(result.toResponse(), cookies)
+            is ZitadelRefuse -> {
+                call.attributes.put(REFUSAL, result)
+                withCookies(result.toResponse(), cookies)
+            }
         }
     }
 

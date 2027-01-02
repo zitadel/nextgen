@@ -111,10 +111,12 @@ data class ZitadelFakeUser(
             claims["scope"] = scopes.joinToString(" ")
         }
         claims["urn:zitadel:iam:user:resourceowner:id"] = team
+        claims["team_id"] = team
         val granted = linkedMapOf<String, Any?>()
         roles.forEach { role -> granted[role] = mapOf(team to "example.com") }
         if (granted.isNotEmpty()) {
             claims["urn:zitadel:iam:org:project:roles"] = granted
+            claims["roles"] = roles.toList()
         }
         return claims
     }

@@ -122,6 +122,7 @@ private fun hosted(status: Int, signIn: ZitadelSignInOptions?): ZitadelGuards {
 private fun page(target: String): ZitadelHttpRequest =
     ZitadelHttpRequest.get("https://app.example.com$target")
         .withHeader("cookie", "__Host-zitadel_session_abc=tok")
+        .withHeader("accept", "text/html")
 
 class GuardsTest {
     private val clock = ZitadelFixedClock(1_800_000_000L)
@@ -171,7 +172,8 @@ class GuardsTest {
     private fun cookie(user: ZitadelFakeUser): String? =
         user.request("GET", "/", clock).header("cookie")
 
-    private fun get(): ZitadelHttpRequest = ZitadelHttpRequest.get(GUARD_URL)
+    private fun get(): ZitadelHttpRequest =
+        ZitadelHttpRequest.get(GUARD_URL).withHeader("accept", "text/html")
 
     private fun signedIn(user: ZitadelFakeUser): ZitadelHttpRequest =
         get().withHeader("cookie", cookie(user))
@@ -210,6 +212,34 @@ class GuardsTest {
             val missing = auth.guards().reject().decide(get())
             assertEquals(401, status(missing))
             assertEquals("Bearer", challenge(missing))
+        }
+
+        @Test
+        fun answers401WithAChallengeToALoginForANonHtmlPageLoad() {
+            val request = ZitadelHttpRequest.get(GUARD_URL).withHeader("accept", "application/json")
+            val refused = login.decide(request)
+            assertEquals(401, status(refused))
+            assertEquals("Bearer", challenge(refused))
+        }
+
+        @Test
+        fun answers401WithAChallengeToALoginForAWildcardAccept() {
+            val request = ZitadelHttpRequest.get(GUARD_URL).withHeader("accept", "*/*")
+            assertEquals(401, status(login.decide(request)))
+        }
+
+        @Test
+        fun answers401WithAChallengeToALoginForAWrite() {
+            val request =
+                ZitadelHttpRequest.of("POST", GUARD_URL).withHeader("accept", "text/html")
+            assertEquals(401, status(login.decide(request)))
+        }
+
+        @Test
+        fun answers401WithAChallengeToARoleGuardForABearerCallerWithoutASession() {
+            val refused = auth.guards().role(ADMIN).decide(bearer(apiToken()))
+            assertEquals(401, status(refused))
+            assertEquals("Bearer", challenge(refused))
         }
 
         @Test
@@ -642,7 +672,7 @@ class GuardsTest {
 
         @Test
         fun refusesABadTokenNextToAGoodCookie() {
-            assertEquals(302, statusOf(app.guards().login(), badTokenBesideACookie()))
+            assertEquals(401, statusOf(app.guards().login(), badTokenBesideACookie()))
         }
 
         @Test
@@ -656,7 +686,7 @@ class GuardsTest {
         fun doesNotUseTheCookieOfALoginGuardNextToAToken() {
             assertEquals(200, statusOf(app.guards().login(), signedIn()))
             val withCookie = bearer(apiToken()).withHeader("cookie", cookie(user()))
-            assertEquals(302, statusOf(app.guards().login(), withCookie))
+            assertEquals(401, statusOf(app.guards().login(), withCookie))
         }
 
         @Test
@@ -819,7 +849,7 @@ class GuardsTest {
                     first.guards().reject(tokens()),
                     second.guards().actor(emptyList()),
                 )
-            assertEquals(302, statusOf(all, bearer(apiToken())))
+            assertEquals(401, statusOf(all, bearer(apiToken())))
         }
     }
 

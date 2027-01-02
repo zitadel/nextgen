@@ -22,7 +22,8 @@ class ZitadelAuthenticationConfig internal constructor(name: String?) :
  * The Ktor authentication provider of the library. The calls of an `authenticate` block that names
  * its provider go on only when the guard lets them through, and the caller is then the principal of
  * the call: `call.principal<ZitadelPrincipal>()`. A refusal or a redirect of the guard is answered
- * with its own status, headers and body.
+ * with its own status, headers and body. A refusal for a caller that is signed in but not allowed
+ * is a failure with invalid credentials, so it is never taken for a caller that did not sign in.
  */
 class ZitadelAuthenticationProvider internal constructor(config: ZitadelAuthenticationConfig) :
     AuthenticationProvider(config) {
@@ -41,7 +42,13 @@ class ZitadelAuthenticationProvider internal constructor(config: ZitadelAuthenti
     }
 
     private fun reject(context: AuthenticationContext, answer: ZitadelHttpResponse) {
-        context.challenge(key, AuthenticationFailedCause.NoCredentials) { challenge, call ->
+        val cause =
+            if (answer.status == 403) {
+                AuthenticationFailedCause.InvalidCredentials
+            } else {
+                AuthenticationFailedCause.NoCredentials
+            }
+        context.challenge(key, cause) { challenge, call ->
             ZitadelKtor.answer(call, answer)
             challenge.complete()
         }

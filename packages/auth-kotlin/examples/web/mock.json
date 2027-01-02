@@ -1,0 +1,27 @@
+{
+  "interactiveLogin": true,
+  "rotateRefreshToken": true,
+  "authorizationResponseIssuer": true,
+  "tokenCallbacks": [
+    {
+      "issuerId": "zitadel",
+      "tokenExpiry": 3600,
+      "requestMappings": [
+        {
+          "requestParam": "grant_type",
+          "match": "*",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "sub": "ada",
+            "amr": ["pwd"],
+            "aud": ["web-example"],
+            "client_id": "web-example",
+            "team_id": "org-1",
+            "roles": ["admin"],
+            "scope": "reports:read"
+          }
+        }
+      ]
+    }
+  ]
+}

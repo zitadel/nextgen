@@ -180,7 +180,7 @@ class ZitadelAuthOptions(
          */
         fun defaultGuard(value: ZitadelGuard?): Builder = apply { defaultGuard = value }
 
-        /** The dialect of the server. A null value keeps the Zitadel v4 dialect. */
+        /** The dialect of the server. A null value reads Nextgen, the v5 dialect. Pass ZitadelV4Dialect for v4. */
         fun dialect(value: ZitadelDialect?): Builder = apply { dialect = value }
 
         /** The ACR values that count as a second factor. A null value keeps `mfa`. */

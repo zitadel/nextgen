@@ -98,7 +98,13 @@ abstract class ZitadelChained internal constructor(internal val first: ZitadelGu
         request: ZitadelHttpRequest,
         context: ZitadelGuardContext,
     ): ZitadelGuardResult =
-        onCaller(if (context.chainChecked) context.chainPrincipal else null, find(request, context))
+        ZitadelGuards.browserRedirect(
+            request,
+            onCaller(
+                if (context.chainChecked) context.chainPrincipal else null,
+                find(request, context),
+            ),
+        )
 
     private fun find(
         request: ZitadelHttpRequest,

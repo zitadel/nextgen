@@ -5,7 +5,7 @@ import com.zitadel.auth.credential.ZitadelCredential
 import com.zitadel.auth.credential.ZitadelPublicCredential
 import com.zitadel.auth.credential.ZitadelSecretCredential
 import com.zitadel.auth.dialect.ZitadelDialect
-import com.zitadel.auth.dialect.ZitadelV4Dialect
+import com.zitadel.auth.dialect.ZitadelV5Dialect
 import com.zitadel.auth.failure.ZitadelAuthException
 import com.zitadel.auth.identifier.ZitadelClientId
 import com.zitadel.auth.port.ZitadelServices
@@ -55,7 +55,7 @@ class ZitadelParts(
                         if (secret != null) ZitadelSecretCredential(name, secret)
                         else ZitadelPublicCredential(name)
                     }
-            return ZitadelParts(services, options.dialect ?: ZitadelV4Dialect(), credential)
+            return ZitadelParts(services, options.dialect ?: ZitadelV5Dialect(), credential)
         }
     }
 }
