@@ -13,7 +13,5 @@ rmcp = { version = "3", default-features = false, features = [
     "transport-streamable-http-server",
 ] }
 salvo = { version = "1.3", default-features = false, features = ["server", "http1"] }
-schemars = "1"
-serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 zitadel-auth = { path = "../..", features = ["salvo", "mcp"] }

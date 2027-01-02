@@ -224,7 +224,9 @@ describe("toFastifyHook", () => {
 
 describe("toFastifyRoutes", () => {
   const echo = async (request: Request) =>
-    new Response(`${request.method} ${new URL(request.url).pathname} ${await request.text()}`);
+    new Response(`${request.method} ${new URL(request.url).pathname} ${await request.text()}`, {
+      headers: { "content-type": "text/plain", "x-content-type-options": "nosniff" },
+    });
 
   it("gives a form post to the handler as it was sent", async () => {
     using server = await start((app) => {

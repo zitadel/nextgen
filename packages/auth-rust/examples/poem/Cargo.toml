@@ -8,8 +8,6 @@ license = "MIT"
 [dependencies]
 http = "1"
 poem = "3.1"
-schemars = "1"
-serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 zitadel-auth = { path = "../..", features = ["poem", "mcp"] }
 rmcp = { version = "3", default-features = false, features = [

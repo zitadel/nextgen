@@ -13,6 +13,4 @@ rmcp = { version = "3", default-features = false, features = [
     "transport-streamable-http-server",
 ] }
 rocket = "0.5"
-schemars = "1"
-serde = { version = "1", features = ["derive"] }
 zitadel-auth = { path = "../..", features = ["rocket", "mcp"] }

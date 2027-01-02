@@ -5321,8 +5321,6 @@ dependencies = [
  "axum",
  "http 1.6.0",
  "rmcp",
- "schemars 1.2.3",
- "serde",
  "tokio",
  "zitadel-auth",
 ]
@@ -5360,8 +5358,6 @@ dependencies = [
  "http 1.6.0",
  "poem",
  "rmcp",
- "schemars 1.2.3",
- "serde",
  "tokio",
  "zitadel-auth",
 ]
@@ -5373,8 +5369,6 @@ dependencies = [
  "http 1.6.0",
  "rmcp",
  "rocket",
- "schemars 1.2.3",
- "serde",
  "zitadel-auth",
 ]
 
@@ -5385,8 +5379,6 @@ dependencies = [
  "http 1.6.0",
  "rmcp",
  "salvo",
- "schemars 1.2.3",
- "serde",
  "tokio",
  "zitadel-auth",
 ]
@@ -5398,8 +5390,6 @@ dependencies = [
  "bytes",
  "http 1.6.0",
  "rmcp",
- "schemars 1.2.3",
- "serde",
  "tokio",
  "warp",
  "zitadel-auth",
