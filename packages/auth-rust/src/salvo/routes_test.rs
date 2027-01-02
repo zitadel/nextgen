@@ -4,7 +4,7 @@ use salvo::test::TestClient;
 use salvo::{Router, Service};
 
 use super::*;
-use crate::adapter::web_auth;
+use crate::testkit::web::web_auth;
 use crate::testkit::{ZitadelFakeIssuer, ZitadelFixedClock};
 
 #[cfg(feature = "mcp-rmcp-3")]

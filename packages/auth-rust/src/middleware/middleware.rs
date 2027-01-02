@@ -228,12 +228,18 @@ pub struct ZitadelRouteHandler {
 
 impl ZitadelRouteHandler {
     /// The largest body of a logout message.
-    const MESSAGE_LIMIT: usize = 1024 * 1024;
+    pub(crate) const MESSAGE_LIMIT: usize = 1024 * 1024;
 
     pub(crate) fn new(routes: Routes) -> Self {
         Self {
             routes: Arc::new(routes),
         }
+    }
+
+    /// The path that the routes are served under, such as `/auth/`. A request outside it is not
+    /// one of the routes.
+    pub fn base(&self) -> &str {
+        &self.routes.base
     }
 
     /// The name of the route that a path asks for. A mount can strip the prefix.

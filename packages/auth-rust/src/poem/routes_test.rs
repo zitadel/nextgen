@@ -3,7 +3,7 @@ use poem::Route;
 use poem::listener::{Acceptor, Listener, TcpListener};
 
 use super::*;
-use crate::adapter::web_auth;
+use crate::testkit::web::web_auth;
 use crate::testkit::{ZitadelFakeIssuer, ZitadelFixedClock};
 
 #[cfg(feature = "mcp-rmcp-3")]

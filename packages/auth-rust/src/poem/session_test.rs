@@ -6,8 +6,8 @@ use poem::test::TestClient;
 use poem::{EndpointExt, Request, Route, handler};
 
 use super::*;
-use crate::adapter::web_auth;
 use crate::session::ZitadelUserSession;
+use crate::testkit::web::web_auth;
 use crate::testkit::{ZitadelFakeUser, ZitadelFixedClock};
 
 #[handler]

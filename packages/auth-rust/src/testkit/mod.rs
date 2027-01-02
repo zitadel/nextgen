@@ -9,6 +9,8 @@ mod issuer;
 pub(crate) use fakes::keys;
 #[cfg(test)]
 pub(crate) mod callers;
+#[cfg(all(test, feature = "tokio"))]
+pub(crate) mod web;
 
 #[cfg(feature = "tokio")]
 pub use contracts::*;

@@ -49,6 +49,8 @@ The order of the filters decides the result. Put the method and the path first, 
 
 The route must end in a `Response`. `caller.reply(..)` writes the headers and cookies of the guard into it, so a renewed session cookie reaches the client. The debug output of `ZitadelWarpPrincipal` hides the caller.
 
+The login, callback and logout routes of `auth.routes()` are `zitadel_auth::warp::routes(handler)`, a filter under the base path of the handler, such as `/auth/`. Mount it on every path and keep the other routes of the application after it: a request outside the base path is rejected as not found and reaches them. `ZitadelAuth::routes` builds the handler.
+
 With the features `warp` and `mcp`, the function `zitadel_auth::warp::mcp(service)` serves an MCP endpoint as a filter. Mount the endpoint on its path, for example `warp::path!("mcp").and(mcp(service))`, and its metadata document on its own path with `mcp(endpoint.metadata())`. The request and the answer stream, and the endpoint enforces its own body limit.
 
 ## Rocket
@@ -74,6 +76,8 @@ rocket::build()
 `protect` returns `ZitadelRocketSetupError::BodyGuard` for a guard with a body limit, because Rocket does not give a body that a guard has read back to the route. Use a guard without a body limit on Rocket routes. A request whose URI or `Host` header is not valid is answered `400`, and the guard does not run. Two protected routes that a request reaches in turn must admit the same caller, or the second is refused with `403`. A route that forwards does not leave its caller to the route that follows it.
 
 With the features `rocket` and `mcp`, the functions `zitadel_auth::rocket::mcp(path, &endpoint, &service)` and `metadata(path, &endpoint, &document)` return the routes of an MCP endpoint, which the request body reads up to the body limit of the endpoint. The answer streams to the client as it is produced.
+
+The login, callback and logout routes of `auth.routes()` are `zitadel_auth::rocket::routes(&handler)`, which returns the routes under the base path of the handler, such as `/auth/`. Mount them on `/`, for example `rocket::build().mount("/", routes(&auth.routes()?))`. The routes match the base path by their own path, so the routes of the application outside it still answer.
 
 ## Poem
 
