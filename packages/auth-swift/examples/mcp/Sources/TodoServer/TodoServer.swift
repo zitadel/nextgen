@@ -84,8 +84,7 @@ private func makeServer(_ authInfo: ZitadelMcpAuthInfo?) async throws -> Server 
 }
 
 private func endpoint() throws -> ZitadelMcpEndpoint {
-    let auth = try ZitadelAuth(
-        ZitadelAuthConfig.fromEnv(), options: ZitadelAuthOptions(dialect: ZitadelV4Dialect()))
+    let auth = try ZitadelAuth(ZitadelAuthConfig.fromEnv())
     return try ZitadelMcpEndpoint(
         auth, ZitadelMcpSDKHandler(makeServer),
         ZitadelMcpEndpointOptions(

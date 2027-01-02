@@ -38,6 +38,7 @@ async def orders(request: Request) -> PlainTextResponse:
 app = Starlette(
     routes=[Route("/.well-known/oauth-protected-resource", metadata), Route("/orders", orders)]
 )
+app.router.redirect_slashes = False
 install(app, auth)
 
 if __name__ == "__main__":

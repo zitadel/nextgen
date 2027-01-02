@@ -9,7 +9,7 @@ Run this command in this folder:
 ```sh
 docker run --rm -d --name zitadel-mock -p 127.0.0.1:8080:8080 \
   -e JSON_CONFIG_PATH=/config.json \
-  -v "$PWD/../spec/Fixtures/navikt/config.json:/config.json:ro" \
+  -v "$PWD/web/mock.json:/config.json:ro" \
   ghcr.io/zitadel/mock-oauth2-server:8.1.0-zitadel.5
 ```
 
@@ -19,20 +19,20 @@ Make a file `.env` in this folder with these lines. The values are test values f
 
 ```sh
 ZITADEL_ISSUER=http://localhost:8080/zitadel
-ZITADEL_CLIENT_ID=test-client
-ZITADEL_CLIENT_SECRET=test-client-secret
+ZITADEL_CLIENT_ID=web-example
+ZITADEL_CLIENT_SECRET=demo-secret
 ZITADEL_REDIRECT_URL=http://localhost:3000/auth/callback
 ZITADEL_SECRET=0123456789abcdef0123456789abcdef
 ZITADEL_SESSION_IDLE=3600
 ZITADEL_SESSION_MAX=86400
-API_AUDIENCE=https://orders.example.com
+API_AUDIENCE=web-example
 ```
 
 Do not commit `.env`.
 
 ### A real Zitadel
 
-Put the values of your application into the same names. The web app, the API and the MCP server pin `ZitadelV4Dialect`, because these examples run against ZITADEL v4. Set these things in Zitadel (tested with v4.2.0):
+Put the values of your application into the same names. Set these things in Zitadel (tested with v4.2.0, which also needs `ZitadelAuthOptions(dialect: ZitadelV4Dialect())` passed to `ZitadelAuth` in the program of the web app and the API):
 
 - The application is a web application with the grant types "authorization code" and "refresh token".
 - Its redirect URI is `http://localhost:3000/auth/callback`, and its post-logout URI is `http://localhost:3000/auth/logout/callback`. For `http` addresses, turn on the development mode of the application.
@@ -51,7 +51,7 @@ swift run web    # or swift run api
 
 ## Log in
 
-Open <http://localhost:3000> in a browser. The mock server logs you in as `ada` without a form, and the page says `Hello ada`. The page <http://localhost:3000/token> shows your access token. Put it into a variable:
+Open <http://localhost:3000> in a browser. The mock server shows a form: type `ada` and press Sign-in, and the page says `Hello ada`. The web program has no page that shows a token. Get a token with the client credentials grant of the mock, as [the web example](web/README.md) does, and put it into a variable:
 
 ```sh
 TOKEN=paste-the-token-here

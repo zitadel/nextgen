@@ -3,7 +3,8 @@
 
 use std::convert::Infallible;
 
-use http::{Request, Response, StatusCode};
+use http::header::CONTENT_TYPE;
+use http::{HeaderValue, Request, Response, StatusCode};
 use hyper::body::{Bytes, Incoming};
 use hyper::server::conn::http1;
 use hyper_util::rt::TokioIo;
@@ -44,6 +45,10 @@ where
 fn text(status: StatusCode, text: String) -> Response<ZitadelBody> {
     let mut response = Response::new(ZitadelBody::from(Bytes::from(text)));
     *response.status_mut() = status;
+    response.headers_mut().insert(
+        CONTENT_TYPE,
+        HeaderValue::from_static("text/plain; charset=utf-8"),
+    );
     response
 }
 
@@ -63,7 +68,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .roles(["admin".parse::<ZitadelRole>()?]);
     // The audience of the token when it is not the address of the API, for example the ID of a
     // Zitadel project.
-    if let Ok(audience) = std::env::var("API_AUDIENCE") {
+    if let Some(audience) = std::env::var("API_AUDIENCE")
+        .ok()
+        .filter(|value| !value.is_empty())
+    {
         api = api.audiences([audience.parse::<ZitadelAudience>()?]);
     }
     let document = api.document();
@@ -78,6 +86,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
-    serve("127.0.0.1:3001", app).await?;
+    serve("localhost:3001", app).await?;
     Ok(())
 }

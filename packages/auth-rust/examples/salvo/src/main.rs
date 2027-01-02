@@ -1,8 +1,4 @@
-//! A Salvo application that shows each part of `zitadel-auth`: a PKCE login and logout, a page for
-//! a signed-in user, a bearer API, a role rule, a scope rule, the application's own error page and
-//! an MCP endpoint.
-
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use rmcp::handler::server::tool::Extension;
 use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
@@ -13,65 +9,150 @@ use salvo::conn::TcpListener;
 use salvo::http::StatusCode;
 use salvo::http::errors::StatusError;
 use salvo::writing::Text;
-use salvo::{Depot, Listener, Response, Router, Server, Service, handler};
-use zitadel_auth::ZitadelAudience;
+use salvo::{Depot, Listener, Request, Response, Router, Server, Service, handler};
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::policy::{ZitadelMcpEndpoint, ZitadelMcpServer, ZitadelPolicy, caller, create};
 use zitadel_auth::salvo::{
     ZitadelSalvoDepotExt, ZitadelSalvoMcp, ZitadelSalvoRequire, ZitadelSalvoRoutes,
 };
+use zitadel_auth::{
+    ZitadelAudience, ZitadelResourceDocument, ZitadelResourceUrl, ZitadelRole, ZitadelScope,
+};
 
-/// The home page. It is open to everyone and links to the pages.
-#[handler]
-fn home() -> Text<&'static str> {
-    Text::Html(
-        "<p>Welcome. <a href=\"/account\">Log in</a></p><ul><li><a href=\"/account\">Account</a></li><li><a href=\"/admin\">Admin</a></li><li><a href=\"/reports\">Reports</a></li></ul>",
+const ORIGIN: &str = "http://localhost:3000";
+
+static API_METADATA: OnceLock<String> = OnceLock::new();
+
+fn html_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+fn json_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c < ' ' => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn page(title: &str, body: &str) -> String {
+    format!(
+        "<!doctype html>\n<meta charset=\"utf-8\">\n<title>{title}</title>\n<h1>{title}</h1>\n{body}\n"
     )
 }
 
-/// The signed-in page. The user ID comes from the login server, so it is not escaped here.
+fn metadata_json(document: &ZitadelResourceDocument) -> String {
+    let servers: Vec<String> = document
+        .authorization_servers
+        .iter()
+        .map(|issuer| json_string(issuer.as_str()))
+        .collect();
+    let scopes: Vec<String> = document
+        .scopes_supported
+        .iter()
+        .map(|scope| json_string(scope.as_str()))
+        .collect();
+    format!(
+        "{{\"resource\": {}, \"authorization_servers\": [{}], \"scopes_supported\": [{}], \"bearer_methods_supported\": [{}]}}\n",
+        json_string(document.resource.as_str()),
+        servers.join(", "),
+        scopes.join(", "),
+        document
+            .bearer_methods_supported
+            .iter()
+            .map(|method| json_string(method))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+}
+
 #[handler]
-fn account(depot: &mut Depot) -> Result<Text<String>, StatusError> {
+fn home(depot: &mut Depot) -> Result<Text<String>, StatusError> {
     let caller = depot.zitadel_principal()?;
-    Ok(Text::Html(format!(
-        r#"<p>Hello {}</p><form method="post" action="/auth/logout"><button>Log out</button></form>"#,
-        caller.principal().id().as_str()
+    Ok(Text::Html(page(
+        "Signed in",
+        &format!(
+            "<p>Hello {}.</p>\n<form method=\"post\" action=\"/auth/logout\"><button type=\"submit\">Sign out</button></form>",
+            html_escape(caller.principal().id().as_str())
+        ),
     )))
 }
 
-/// Needs the role `admin` in the team of the caller.
 #[handler]
-fn admin() -> &'static str {
-    "Admins only\n"
-}
-
-/// Needs the scope `reports:read` in the token.
-#[handler]
-fn reports() -> &'static str {
-    "Reports\n"
-}
-
-/// The bearer API. It answers the caller of the token that the guard checked.
-#[handler]
-fn orders(depot: &mut Depot) -> Result<String, StatusError> {
+fn todos(depot: &mut Depot) -> Result<Text<String>, StatusError> {
     let caller = depot.zitadel_principal()?;
-    Ok(format!("Orders of {}\n", caller.principal().id().as_str()))
+    Ok(Text::Json(format!(
+        "{{\"caller\": {}, \"todos\": [\"Write the report\", \"Review the pull request\"]}}\n",
+        json_string(caller.principal().id().as_str())
+    )))
 }
 
-/// The application's own error page. Salvo gives a refusal without a body, so this catcher writes
-/// the page for status `401` and `403`, and keeps the status and the headers of the refusal, such
-/// as the challenge of a bearer token and a renewed cookie. Every other status is left as it is.
 #[handler]
-fn app_errors(res: &mut Response) {
+fn admin_api(depot: &mut Depot) -> Result<Text<String>, StatusError> {
+    let caller = depot.zitadel_principal()?;
+    Ok(Text::Json(format!(
+        "{{\"caller\": {}, \"role\": \"admin\"}}\n",
+        json_string(caller.principal().id().as_str())
+    )))
+}
+
+#[handler]
+fn reports(depot: &mut Depot) -> Result<Text<String>, StatusError> {
+    let caller = depot.zitadel_principal()?;
+    Ok(Text::Html(page(
+        "Reports",
+        &format!(
+            "<p>Reports for {}.</p>",
+            html_escape(caller.principal().id().as_str())
+        ),
+    )))
+}
+
+#[handler]
+fn api_metadata() -> Text<String> {
+    Text::Json(API_METADATA.get().cloned().unwrap_or_default())
+}
+
+#[handler]
+fn app_errors(req: &mut Request, res: &mut Response) {
+    let path = req.uri().path().to_owned();
     let status = res.status_code.unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    if status != StatusCode::UNAUTHORIZED && status != StatusCode::FORBIDDEN {
+    if !matches!(path.as_str(), "/api/todos" | "/api/admin" | "/reports")
+        || !(status == StatusCode::UNAUTHORIZED
+            || status == StatusCode::FORBIDDEN
+            || status.is_server_error())
+    {
         return;
     }
-    res.render(Text::Html(format!(
-        "<h1>{}</h1><p>Log in with an account that may see this page.</p>",
-        status.canonical_reason().unwrap_or("Error")
-    )));
+    let message = match status {
+        StatusCode::UNAUTHORIZED => "Send a valid bearer token to use this route.",
+        StatusCode::FORBIDDEN => {
+            "Your token does not have the scope or role that this route needs."
+        }
+        _ => "The server could not check your access. Try again later.",
+    };
+    if path.starts_with("/api/") {
+        res.render(Text::Json(format!(
+            "{{\"status\": {}, \"message\": \"{message}\"}}\n",
+            status.as_u16()
+        )));
+    } else {
+        res.render(Text::Html(page(
+            status.canonical_reason().unwrap_or_default(),
+            &format!("<p>{message}</p>\n<p><a href=\"/\">Back to the start</a></p>"),
+        )));
+    }
 }
 
 #[derive(Clone)]
@@ -100,22 +181,35 @@ impl ServerHandler for Reports {}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_owned());
-    let origin = format!("http://localhost:{port}");
+    let origin = std::env::var("APP_ORIGIN")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| ORIGIN.to_owned());
+    let rest = origin
+        .split_once("://")
+        .map_or(origin.as_str(), |(_, rest)| rest);
+    let authority = rest.split('/').next().unwrap_or_default().to_owned();
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
+    let audience = auth
+        .config()
+        .client_id()
+        .as_str()
+        .parse::<ZitadelAudience>()?;
+    let api: ZitadelResourceUrl = format!("{origin}/api").parse()?;
     let login = auth.guards().login()?;
     let admin_guard = auth.guards().role("admin")?;
-    let scope_guard = auth.guards().scope("reports:read")?;
-    let mut api = auth.resource(format!("{origin}/api").parse()?);
-    // The audience of the token when it is not the address of the API, for example the ID of a
-    // Zitadel project.
-    if let Ok(audience) = std::env::var("API_AUDIENCE") {
-        api = api.audiences([audience.parse::<ZitadelAudience>()?]);
-    }
+    let todos_api = auth
+        .resource(api.clone())
+        .audiences([audience.clone()])
+        .scopes(["todos:read".parse::<ZitadelScope>()?]);
+    let admin_api_guard = auth
+        .resource(api)
+        .audiences([audience])
+        .roles(["admin".parse::<ZitadelRole>()?]);
+    API_METADATA.get_or_init(|| metadata_json(&todos_api.document()));
     let endpoint = ZitadelMcpEndpoint::builder(&auth)
         .resource_url(format!("{origin}/mcp").parse()?)
         .tools(Reports::tool_router())
-        .visible_to_everyone(true)
         .build()?;
     let reports_server = Reports;
     let mcp = ZitadelSalvoMcp::new(
@@ -126,28 +220,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let router = Router::new()
-        .push(Router::with_path("/").get(home))
+        .push(
+            Router::with_path("/")
+                .hoop(ZitadelSalvoRequire::new(login))
+                .get(home),
+        )
         .push(Router::with_path("auth/{**rest}").goal(ZitadelSalvoRoutes::new(auth.routes()?)))
         .push(
-            Router::with_path("account")
-                .hoop(ZitadelSalvoRequire::new(login))
-                .goal(account),
+            Router::with_path("api/todos")
+                .hoop(ZitadelSalvoRequire::new(todos_api.guard()))
+                .get(todos),
         )
         .push(
-            Router::with_path("admin")
-                .hoop(ZitadelSalvoRequire::new(admin_guard))
-                .goal(admin),
+            Router::with_path("api/admin")
+                .hoop(ZitadelSalvoRequire::new(admin_api_guard.guard()))
+                .get(admin_api),
         )
         .push(
             Router::with_path("reports")
-                .hoop(ZitadelSalvoRequire::new(scope_guard))
-                .goal(reports),
+                .hoop(ZitadelSalvoRequire::new(admin_guard))
+                .get(reports),
         )
-        .push(
-            Router::with_path("api/orders")
-                .hoop(ZitadelSalvoRequire::new(api.guard()))
-                .goal(orders),
-        )
+        .push(Router::with_path(".well-known/oauth-protected-resource/api").goal(api_metadata))
         .push(Router::with_path("mcp").goal(mcp))
         .push(
             Router::with_path(".well-known/oauth-protected-resource/mcp")
@@ -156,7 +250,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let service = Service::new(router).catcher(Catcher::default().hoop(app_errors));
 
     println!("listening on {origin}");
-    let acceptor = TcpListener::new(format!("127.0.0.1:{port}")).bind().await;
+    let acceptor = TcpListener::new(authority).bind().await;
     Server::new(acceptor).serve(service).await;
     Ok(())
 }

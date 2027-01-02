@@ -1,129 +1,236 @@
-//! An Actix Web application that shows each part of `zitadel-auth`: a PKCE login and logout, a
-//! page for a signed-in user, a bearer API, a role rule, a scope rule and the application's own
-//! error page.
-
 use actix_web::body::{BoxBody, MessageBody};
 use actix_web::dev::{ServiceRequest, ServiceResponse};
 use actix_web::http::StatusCode;
+use actix_web::http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use actix_web::middleware::{Next, from_fn};
 use actix_web::{App, HttpResponse, HttpServer, web};
-use zitadel_auth::ZitadelAudience;
 use zitadel_auth::actix::{
     ZitadelActixPrincipal, ZitadelActixRequire, ZitadelActixRoutes, ZitadelActixUserSession,
 };
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
+use zitadel_auth::{
+    ZitadelAudience, ZitadelResourceDocument, ZitadelResourceUrl, ZitadelRole, ZitadelScope,
+};
+
+const ORIGIN: &str = "http://localhost:3000";
+
+fn html_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+fn json_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c < ' ' => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn page(title: &str, body: &str) -> String {
+    format!(
+        "<!doctype html>\n<meta charset=\"utf-8\">\n<title>{title}</title>\n<h1>{title}</h1>\n{body}\n"
+    )
+}
 
 fn html(body: String) -> HttpResponse {
-    HttpResponse::Ok().content_type("text/html").body(body)
+    HttpResponse::Ok()
+        .content_type("text/html; charset=utf-8")
+        .body(body)
 }
 
-/// The home page. It greets a signed-in user and links to the pages.
-async fn home(session: Option<ZitadelActixUserSession>) -> HttpResponse {
-    let greeting = session.map_or_else(
-        || "Welcome. <a href=\"/account\">Log in</a>".to_owned(),
-        |session| format!("Welcome back {}.", session.user_id),
-    );
-    html(format!(
-        "<p>{greeting}</p><ul><li><a href=\"/account\">Account</a></li><li><a href=\"/admin\">Admin</a></li><li><a href=\"/reports\">Reports</a></li></ul>"
+fn json(body: String) -> HttpResponse {
+    HttpResponse::Ok()
+        .content_type("application/json")
+        .body(body)
+}
+
+fn api_metadata(document: &ZitadelResourceDocument) -> String {
+    let servers: Vec<String> = document
+        .authorization_servers
+        .iter()
+        .map(|issuer| json_string(issuer.as_str()))
+        .collect();
+    let scopes: Vec<String> = document
+        .scopes_supported
+        .iter()
+        .map(|scope| json_string(scope.as_str()))
+        .collect();
+    let methods: Vec<String> = document
+        .bearer_methods_supported
+        .iter()
+        .map(|method| json_string(method))
+        .collect();
+    format!(
+        "{{\"resource\": {}, \"authorization_servers\": [{}], \"scopes_supported\": [{}], \"bearer_methods_supported\": [{}]}}\n",
+        json_string(document.resource.as_str()),
+        servers.join(", "),
+        scopes.join(", "),
+        methods.join(", ")
+    )
+}
+
+async fn home(session: ZitadelActixUserSession) -> HttpResponse {
+    html(page(
+        "Signed in",
+        &format!(
+            "<p>Hello {}.</p>\n<form method=\"post\" action=\"/auth/logout\"><button type=\"submit\">Sign out</button></form>",
+            html_escape(&session.user_id.to_string())
+        ),
     ))
 }
 
-/// The signed-in page. The user ID comes from the login server, so it is not escaped here.
-async fn account(session: ZitadelActixUserSession) -> HttpResponse {
-    html(format!(
-        r#"<p>Hello {}</p><form method="post" action="/auth/logout"><button>Log out</button></form>"#,
-        session.user_id
+async fn todos(caller: ZitadelActixPrincipal) -> HttpResponse {
+    json(format!(
+        "{{\"caller\": {}, \"todos\": [\"Write the report\", \"Review the pull request\"]}}\n",
+        json_string(&caller.id().to_string())
     ))
 }
 
-/// Needs the role `admin` in the team of the caller.
-async fn admin() -> HttpResponse {
-    html("<p>Admins only</p>".to_owned())
+async fn admin_api(caller: ZitadelActixPrincipal) -> HttpResponse {
+    json(format!(
+        "{{\"caller\": {}, \"role\": \"admin\"}}\n",
+        json_string(&caller.id().to_string())
+    ))
 }
 
-/// Needs the scope `reports:read` in the token.
-async fn reports() -> HttpResponse {
-    html("<p>Reports</p>".to_owned())
+async fn reports(session: ZitadelActixUserSession) -> HttpResponse {
+    html(page(
+        "Reports",
+        &format!(
+            "<p>Reports for {}.</p>",
+            html_escape(&session.user_id.to_string())
+        ),
+    ))
 }
 
-/// The bearer API. It answers the caller of the token that the guard checked.
-async fn orders(caller: ZitadelActixPrincipal) -> HttpResponse {
-    HttpResponse::Ok().body(format!("Orders of {}\n", caller.id()))
+async fn api_document(metadata: web::Data<String>) -> HttpResponse {
+    json(metadata.get_ref().clone())
 }
 
-/// The application's own error page. It sees every refusal of a guard and keeps its status and
-/// its headers, such as the challenge of a bearer token and a renewed cookie, and replaces its
-/// empty body.
 async fn app_errors(
     request: ServiceRequest,
     next: Next<impl MessageBody + 'static>,
 ) -> Result<ServiceResponse<BoxBody>, actix_web::Error> {
+    let path = request.path().to_owned();
     let response = next.call(request).await?;
     let status = response.status();
-    if status != StatusCode::UNAUTHORIZED && status != StatusCode::FORBIDDEN {
+    let api = path.starts_with("/api/");
+    if !matches!(path.as_str(), "/api/todos" | "/api/admin" | "/reports")
+        || !(status == StatusCode::UNAUTHORIZED
+            || status == StatusCode::FORBIDDEN
+            || status.is_server_error())
+    {
         return Ok(response.map_into_boxed_body());
     }
+    let message = match status {
+        StatusCode::UNAUTHORIZED => "Send a valid bearer token to use this route.",
+        StatusCode::FORBIDDEN => {
+            "Your token does not have the scope or role that this route needs."
+        }
+        _ => "The server could not check your access. Try again later.",
+    };
+    let (content_type, body) = if api {
+        (
+            "application/json",
+            format!(
+                "{{\"status\": {}, \"message\": \"{message}\"}}\n",
+                status.as_u16()
+            ),
+        )
+    } else {
+        (
+            "text/html; charset=utf-8",
+            page(
+                status.canonical_reason().unwrap_or_default(),
+                &format!("<p>{message}</p>\n<p><a href=\"/\">Back to the start</a></p>"),
+            ),
+        )
+    };
     let (request, refusal) = response.into_parts();
-    let mut page = HttpResponse::build(status)
-        .content_type("text/html")
-        .body(format!(
-            "<h1>{}</h1><p>Log in with an account that may see this page.</p>",
-            status.canonical_reason().unwrap_or("Error")
-        ));
+    let mut answer = HttpResponse::build(status)
+        .content_type(content_type)
+        .body(body);
     for (name, value) in refusal.headers() {
-        page.headers_mut().append(name.clone(), value.clone());
+        if *name != CONTENT_TYPE && *name != CONTENT_LENGTH {
+            answer.headers_mut().append(name.clone(), value.clone());
+        }
     }
-    Ok(ServiceResponse::new(request, page).map_into_boxed_body())
+    Ok(ServiceResponse::new(request, answer).map_into_boxed_body())
 }
 
 #[actix_web::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_owned());
+    let origin = std::env::var("APP_ORIGIN")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| ORIGIN.to_owned());
+    let rest = origin
+        .split_once("://")
+        .map_or(origin.as_str(), |(_, rest)| rest);
+    let authority = rest.split('/').next().unwrap_or_default().to_owned();
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
+    let audience = auth
+        .config()
+        .client_id()
+        .as_str()
+        .parse::<ZitadelAudience>()?;
+    let api: ZitadelResourceUrl = format!("{origin}/api").parse()?;
+    let todos_api = auth
+        .resource(api.clone())
+        .audiences([audience.clone()])
+        .scopes(["todos:read".parse::<ZitadelScope>()?]);
+    let admin_api_resource = auth
+        .resource(api)
+        .audiences([audience])
+        .roles(["admin".parse::<ZitadelRole>()?]);
+    let metadata = api_metadata(&todos_api.document());
     let login = auth.guards().login()?;
-    auth.guards().role("admin")?;
-    auth.guards().scope("reports:read")?;
-    let mut api = auth.resource(format!("http://localhost:{port}/api").parse()?);
-    // The audience of the token when it is not the address of the API, for example the ID of a
-    // Zitadel project.
-    if let Ok(audience) = std::env::var("API_AUDIENCE") {
-        api = api.audiences([audience.parse::<ZitadelAudience>()?]);
-    }
-    let bearer = api.guard();
+    let todos_guard = todos_api.guard();
+    let admin_api_guard = admin_api_resource.guard();
     HttpServer::new(move || {
         App::new()
             .wrap(from_fn(app_errors))
             .configure(ZitadelActixRoutes::new(auth.clone()).configure())
-            .route("/", web::get().to(home))
+            .app_data(web::Data::new(metadata.clone()))
             .service(
-                web::resource("/account")
+                web::resource("/")
                     .wrap(ZitadelActixRequire::new(login.clone()))
-                    .route(web::get().to(account)),
+                    .route(web::get().to(home)),
             )
             .service(
-                web::resource("/admin")
-                    .wrap(ZitadelActixRequire::new(
-                        auth.guards().role("admin").expect("the role guard"),
-                    ))
-                    .route(web::get().to(admin)),
+                web::resource("/api/todos")
+                    .wrap(ZitadelActixRequire::new(todos_guard.clone()))
+                    .route(web::get().to(todos)),
+            )
+            .service(
+                web::resource("/api/admin")
+                    .wrap(ZitadelActixRequire::new(admin_api_guard.clone()))
+                    .route(web::get().to(admin_api)),
             )
             .service(
                 web::resource("/reports")
                     .wrap(ZitadelActixRequire::new(
-                        auth.guards()
-                            .scope("reports:read")
-                            .expect("the scope guard"),
+                        auth.guards().role("admin").expect("the role guard"),
                     ))
                     .route(web::get().to(reports)),
             )
-            .service(
-                web::resource("/api/orders")
-                    .wrap(ZitadelActixRequire::new(bearer.clone()))
-                    .route(web::get().to(orders)),
+            .route(
+                "/.well-known/oauth-protected-resource/api",
+                web::get().to(api_document),
             )
     })
-    .bind(format!("127.0.0.1:{port}"))?
+    .bind(authority)?
     .run()
     .await?;
     Ok(())

@@ -21,8 +21,6 @@ Press Ctrl+C to stop the server.
 | `add_todo` | the scope `todos:write` |
 | `delete_todo` | the scope `todos:delete` |
 
-The example sets `visible_to_everyone(true)`, so a client sees all tools before the login. A call still needs a token and passes the rules. Do not copy this setting if your tool names must stay private.
-
 ## Check without a token
 
 With the server running, the metadata answers 200 and a tool call answers 401.

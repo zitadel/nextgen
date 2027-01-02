@@ -13,26 +13,30 @@ docker run --rm -d --name zitadel-mock -p 127.0.0.1:8080:8080 \
   ghcr.io/zitadel/mock-oauth2-server:8.1.0-zitadel.5
 ```
 
+Stop this mock before you run `make serve` in [web](web), because both use port 8080.
+
 ## Write the configuration
 
 Make a file `.env` in this folder with these lines. The values are test values for the mock server.
 
 ```sh
 ZITADEL_ISSUER=http://localhost:8080/zitadel
-ZITADEL_CLIENT_ID=test-client
-ZITADEL_CLIENT_SECRET=test-client-secret
+ZITADEL_CLIENT_ID=web-example
+ZITADEL_CLIENT_SECRET=demo-secret
 ZITADEL_REDIRECT_URL=http://localhost:3000/auth/callback
 ZITADEL_SECRET=0123456789abcdef0123456789abcdef
 ZITADEL_SESSION_IDLE=3600
 ZITADEL_SESSION_MAX=86400
-API_AUDIENCE=https://orders.example.com
+API_AUDIENCE=web-example
 ```
 
 Do not commit `.env`.
 
+The mock signs the tokens for the client `web-example`, so `API_AUDIENCE` is set to that client ID. Without `API_AUDIENCE`, the API expects the audience `http://localhost:3001`, and the tokens of the mock do not match it.
+
 ### A real Zitadel
 
-Put the values of your application into the same names, and set these things in Zitadel (tested with v4.2.0):
+Put the values of your application into the same names, and set these things in Zitadel (tested with v4.2.0, which also needs `ZitadelAuthOptions(dialect=ZitadelV4Dialect())` in the program, with `ZitadelAuthOptions` from `zitadel_auth.options` and `ZitadelV4Dialect` from `zitadel_auth.dialect.dialect`):
 
 - The application is a web application with the grant types "authorization code" and "refresh token".
 - Its redirect URI is `http://localhost:3000/auth/callback`, and its post-logout URI is `http://localhost:3000/auth/logout/callback`. For `http` addresses, turn on the development mode of the application.
@@ -51,10 +55,12 @@ uv run --all-extras python web/main.py    # or api/main.py
 
 ## Log in
 
-Open <http://localhost:3000> in a browser. The mock server logs you in as `ada` without a form, and the page says `Hello ada`. The page <http://localhost:3000/token> shows your access token. Put it into a variable:
+Open <http://localhost:3000> in a browser. The mock server shows a form: type `ada` and press Sign-in, and the page says `Hello ada`.
+
+Get a token with the client credentials grant of the mock, as [the web example](web/README.md) describes, and put it into a variable:
 
 ```sh
-TOKEN=paste-the-token-here
+TOKEN=$(curl -s -X POST "http://localhost:8080/zitadel/token" -d "grant_type=client_credentials&client_id=web-example&client_secret=demo-secret" | python3 -c 'import sys, json; print(json.load(sys.stdin)["access_token"])')
 ```
 
 ## Call the API

@@ -5,10 +5,12 @@ each tool asks for before the SDK sees the call.
 """
 
 import os
+from typing import Annotated
 
 import uvicorn
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent
+from pydantic import Field
 
 from zitadel_auth.auth import ZitadelAuth
 from zitadel_auth.config.config import ZitadelAuthConfig
@@ -40,7 +42,10 @@ def list_todos() -> CallToolResult:
 
 
 @server.tool(description="Adds a to-do.", meta=create(scopes=["todos:write"]))
-def add_todo(listId: str, title: str) -> CallToolResult:  # noqa: N803
+def add_todo(
+    listId: Annotated[str, Field(description="the ID of the list")],  # noqa: N803
+    title: Annotated[str, Field(description="what there is to do")],
+) -> CallToolResult:
     global added
     if listId not in lists:
         return text(f"there is no list {listId}", error=True)
@@ -50,7 +55,10 @@ def add_todo(listId: str, title: str) -> CallToolResult:  # noqa: N803
 
 
 @server.tool(description="Deletes a to-do.", meta=create(scopes=["todos:delete"]))
-def delete_todo(listId: str, todoId: str) -> CallToolResult:  # noqa: N803
+def delete_todo(
+    listId: Annotated[str, Field(description="the ID of the list")],  # noqa: N803
+    todoId: Annotated[str, Field(description="the ID of the to-do in that list")],  # noqa: N803
+) -> CallToolResult:
     for index, (id, _) in enumerate(lists.get(listId, [])):
         if id == todoId:
             del lists[listId][index]

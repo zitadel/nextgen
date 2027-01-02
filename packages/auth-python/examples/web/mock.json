@@ -1,23 +1,46 @@
 {
-  "interactiveLogin": false,
+  "interactiveLogin": true,
   "rotateRefreshToken": true,
+  "authorizationResponseIssuer": true,
   "tokenCallbacks": [
     {
       "issuerId": "zitadel",
       "tokenExpiry": 3600,
       "requestMappings": [
         {
-          "requestParam": "scope",
-          "match": "logout",
-          "typeHeader": "logout+jwt",
+          "requestParam": "client_id",
+          "match": "no-scope",
+          "typeHeader": "at+jwt",
           "claims": {
             "sub": "ada",
-            "aud": [
-              "test-client"
+            "amr": [
+              "pwd"
             ],
-            "events": {
-              "http://schemas.openid.net/event/backchannel-logout": {}
-            }
+            "aud": [
+              "web-example"
+            ],
+            "client_id": "web-example",
+            "team_id": "org-1",
+            "roles": [
+              "admin"
+            ]
+          }
+        },
+        {
+          "requestParam": "client_id",
+          "match": "no-role",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "sub": "ada",
+            "amr": [
+              "pwd"
+            ],
+            "aud": [
+              "web-example"
+            ],
+            "client_id": "web-example",
+            "scope": "todos:read",
+            "team_id": "org-1"
           }
         },
         {
@@ -26,39 +49,17 @@
           "typeHeader": "at+jwt",
           "claims": {
             "sub": "ada",
-            "aud": [
-              "https://orders.example.com",
-              "test-client"
-            ],
             "amr": [
               "pwd"
             ],
-            "urn:zitadel:iam:user:resourceowner:id": "acme",
-            "urn:zitadel:iam:org:project:roles": {
-              "admin": {
-                "acme": "acme.example.com"
-              }
-            }
-          }
-        }
-      ]
-    },
-    {
-      "issuerId": "short",
-      "tokenExpiry": 20,
-      "requestMappings": [
-        {
-          "requestParam": "grant_type",
-          "match": "*",
-          "typeHeader": "at+jwt",
-          "claims": {
-            "sub": "ada",
             "aud": [
-              "https://orders.example.com",
-              "test-client"
+              "web-example"
             ],
-            "amr": [
-              "pwd"
+            "client_id": "web-example",
+            "scope": "todos:read",
+            "team_id": "org-1",
+            "roles": [
+              "admin"
             ]
           }
         }

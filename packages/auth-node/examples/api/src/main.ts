@@ -2,22 +2,38 @@ import { createServer } from "node:http";
 
 import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
 import { wrap } from "@zitadel/auth/guard";
-import { ZitadelAudience, ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import { ZitadelAudience, ZitadelResourceUrl, ZitadelRole } from "@zitadel/auth/identifier";
 import { toNodeHandler } from "@zitadel/auth/node";
 
 const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env));
-const orders = auth.resource(ZitadelResourceUrl.from("http://localhost:3000"), {
-  audiences: [ZitadelAudience.from(process.env.ZITADEL_AUDIENCE ?? "")],
+const audience = process.env.API_AUDIENCE;
+const orders = auth.resource(ZitadelResourceUrl.from("http://localhost:3001"), {
+  roles: [ZitadelRole.from("admin")],
+  ...(audience !== undefined && audience !== "" && { audiences: [ZitadelAudience.from(audience)] }),
 });
 
-const guarded = wrap(orders.guard(), async (_request, { principal }) => Response.json(principal));
-const metadata = new URL(orders.document.url).pathname;
+const listOrders = wrap(orders.guard(), async (_request, { principal }) => {
+  return new Response(`Orders of ${principal?.id ?? ""}\n`, {
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+});
+
+function notFound(): Response {
+  return new Response("404 page not found\n", {
+    status: 404,
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+}
 
 createServer(
   toNodeHandler(async (request) => {
-    if (new URL(request.url).pathname === metadata) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/.well-known/oauth-protected-resource") {
       return orders.document.toResponse();
     }
-    return guarded(request);
+    if (pathname === "/orders") {
+      return listOrders(request);
+    }
+    return notFound();
   }),
-).listen(3000);
+).listen(3001, "localhost");

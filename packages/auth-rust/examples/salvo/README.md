@@ -1,59 +1,55 @@
-# salvo example
+# Salvo example
 
-A Salvo application that shows each part of `zitadel-auth` with the features `salvo` and `mcp`: a PKCE login and logout, a page for a signed-in user, a bearer API, a role rule, a scope rule, the application's own error page and an MCP endpoint. The [Salvo section of the frameworks guide](../../docs/frameworks.md#salvo) explains each part.
+This program shows `zitadel-auth` with Salvo. It serves the same routes as the [web example](../web/README.md) on `APP_ORIGIN`, which defaults to `http://localhost:3000`: the login and logout routes, the signed-in page, two bearer APIs, the reports page with the role rule, the metadata of the API, and the application's own answers to refusals. It uses the Salvo router with a catcher that writes the refusals of the application. It also serves the MCP endpoint of the [MCP example](../mcp/README.md).
 
-Routes of the application on port 3000: `/` (home, open to everyone), `/account` (signed in), `/admin` (role `admin`), `/reports` (scope `reports:read`), `/api/orders` (bearer token), `/mcp` (MCP endpoint), `/auth/login`, `/auth/callback` and `/auth/logout` (login routes).
+## Routes
 
-## Run it against the mock login server
+| Path | Guard | Answer for a refused request |
+| --- | --- | --- |
+| `/` | signed in | Without a session the browser is sent to the login page (302). |
+| `/auth/*` | served by `auth.routes()` | Not guarded by the application. |
+| `GET /api/todos` | bearer token with the scope `todos:read` | JSON `{"status": 401 or 403, "message": "..."}`, with the headers of the refusal. |
+| `GET /api/admin` | bearer token with the role `admin` | The same JSON. |
+| `GET /reports` | browser page with the role `admin` | HTML page with the status and a message, with the headers of the refusal. |
+| `GET /.well-known/oauth-protected-resource/api` | public | The RFC 9728 metadata of the API, with `scopes_supported`. |
+| `/mcp` | bearer token, the MCP tools | The MCP endpoint, see [the MCP example](../mcp/README.md). |
 
-You need Docker, `make`, Rust and `python3`, which reads the token in the bearer API step. The ports 8080 and 3000 on `localhost` must be free. Run this command in this folder:
+## Run it with the mock
+
+Docker and Rust must be available. `make serve` in this folder starts the mock login server from `compose.yaml` in the [web example](../web/) and then the application, and stops both when you press Ctrl+C. The values in the `Makefile` and `mock.json` are test values for the mock only.
 
 ```sh
 make serve
 ```
 
-Open <http://localhost:3000> and follow the link to your account. The mock login server shows a form. Type any name and leave the claims field empty. The mock signs you in as `ada`, who has the role `admin` and the scope `reports:read`, so `/admin` and `/reports` answer too. Press Ctrl+C to stop the application and the login server.
-
-## Call the bearer API
-
-While `make serve` runs, a token of the mock carries the audience of the API. In another terminal:
+The application listens on `APP_ORIGIN`, which defaults to `http://localhost:3000`, and the mock on `MOCK_PORT`, which defaults to 8080. When those ports are taken, set both:
 
 ```sh
-TOKEN=$(curl -s -X POST http://localhost:8080/zitadel/token -d grant_type=client_credentials \
-  -d client_id=todo-server -d client_secret=demo-secret | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
-curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/orders
-curl -i http://localhost:3000/api/orders
+make serve APP_ORIGIN=http://localhost:13000 MOCK_PORT=18080
 ```
 
-The first request answers `200` with `Orders of ada`, and the second `401` with a `WWW-Authenticate` challenge.
+Open the application at the origin and sign in. The mock shows a form, and a name such as `ada` signs the user in.
 
-## Run it against your own ZITADEL
+## Try it
 
-Copy [.env.example](.env.example) to `.env`, fill in the values of your application, and run the program from this folder:
+Get a token for the API with the client credentials grant of the mock, and put the `access_token` of the answer into `TOKEN`:
 
 ```sh
-set -a; . ./.env; set +a
-cargo run
+curl -s -X POST http://localhost:8080/zitadel/token -d 'grant_type=client_credentials&client_id=web-example&client_secret=demo-secret'
+TOKEN=paste-the-access-token-here
 ```
 
-Set `PORT` to use another port. `API_AUDIENCE` is the audience of the bearer token when it is not the address of the API, for example the ID of your project. Do not commit `.env`.
-
-## Check that it boots without a login server
-
-Without a login server, a page that needs a session redirects to the login, and the bearer route answers `401`:
+Expected answers, with the application running:
 
 ```sh
-# Terminal 1: start the app. Press Ctrl+C there when you are done.
-PORT=3100 ZITADEL_ISSUER=http://localhost:8080/zitadel ZITADEL_CLIENT_ID=todo-server \
-  ZITADEL_CLIENT_SECRET=demo-secret ZITADEL_REDIRECT_URL=http://localhost:3100/auth/callback \
-  ZITADEL_SECRET=0123456789abcdef0123456789abcdef ZITADEL_SESSION_IDLE=3600 \
-  ZITADEL_SESSION_MAX=86400 cargo run
+curl -i http://localhost:3000/api/todos                                   # 401, JSON
+curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/todos # 200, JSON with the caller
+curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/admin # 200, JSON with the role admin
+curl -i http://localhost:3000/.well-known/oauth-protected-resource/api    # 200, metadata
 ```
 
-```sh
-# Terminal 2: send the requests while the app runs.
-curl -s -o /dev/null -w "%{http_code}\n" -H "Accept: text/html" http://localhost:3100/account
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/api/orders
-```
+To try the refusals, ask for a token with `client_id=no-scope` in place of `web-example`: that token has the role `admin` and not the scope `todos:read`, so `/api/todos` answers 403. Ask with `client_id=no-role` for a token that has the scope and not the role, so `/api/admin` answers 403.
 
-The first request prints `302` and the second `401`.
+## Files
+
+`src/main.rs` holds the whole application.

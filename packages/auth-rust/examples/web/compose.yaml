@@ -1,8 +1,8 @@
-name: todo-demo
+name: zitadel-example-web
 services:
   mock:
     image: ghcr.io/zitadel/mock-oauth2-server:8.1.0-zitadel.5
-    ports: ["127.0.0.1:8080:8080"]
+    ports: ["127.0.0.1:${MOCK_PORT:-8080}:8080"]
     environment:
       JSON_CONFIG_PATH: /config.json
     volumes: ["./mock.json:/config.json:ro"]

@@ -1,67 +1,149 @@
-//! A Rocket application that shows each part of `zitadel-auth`: a PKCE login and logout, a page for
-//! a signed-in user, a bearer API, a role rule, a scope rule, the application's own error page and
-//! an MCP endpoint.
-
 use std::sync::Arc;
 
 use rmcp::handler::server::tool::Extension;
 use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
-use rocket::response::content::RawHtml;
-use rocket::{Route, catch, catchers, get, routes};
+use rocket::http::Status;
+use rocket::response::Responder;
+use rocket::response::content::{RawHtml, RawJson};
+use rocket::{Request, Route, catch, catchers, get, routes};
 use zitadel_auth::ZitadelAudience;
+use zitadel_auth::ZitadelResourceUrl;
+use zitadel_auth::ZitadelRole;
+use zitadel_auth::ZitadelScope;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::policy::{ZitadelMcpEndpoint, ZitadelMcpServer, ZitadelPolicy, caller, create};
 use zitadel_auth::rocket::{ZitadelRocketPrincipal, ZitadelRocketRequire};
 
-/// The home page. It is open to everyone and links to the pages.
-#[get("/")]
-fn home() -> RawHtml<&'static str> {
-    RawHtml(
-        "<p>Welcome. <a href=\"/account\">Log in</a></p><ul><li><a href=\"/account\">Account</a></li><li><a href=\"/admin\">Admin</a></li><li><a href=\"/reports\">Reports</a></li></ul>",
+const ORIGIN: &str = "http://localhost:3000";
+
+fn html_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+fn json_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c < ' ' => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn page(title: &str, body: &str) -> String {
+    format!(
+        "<!doctype html>\n<meta charset=\"utf-8\">\n<title>{title}</title>\n<h1>{title}</h1>\n{body}\n"
     )
 }
 
-/// The signed-in page. The user ID comes from the login server, so it is not escaped here.
-#[get("/account")]
-fn account(caller: ZitadelRocketPrincipal) -> RawHtml<String> {
-    RawHtml(format!(
-        r#"<p>Hello {}</p><form method="post" action="/auth/logout"><button>Log out</button></form>"#,
-        caller.principal().id().as_str()
+#[get("/")]
+fn home(caller: ZitadelRocketPrincipal) -> RawHtml<String> {
+    RawHtml(page(
+        "Signed in",
+        &format!(
+            "<p>Hello {}.</p>\n<form method=\"post\" action=\"/auth/logout\"><button type=\"submit\">Sign out</button></form>",
+            html_escape(caller.principal().id().as_str())
+        ),
     ))
 }
 
-/// Needs the role `admin` in the team of the caller.
-#[get("/admin")]
-fn admin() -> &'static str {
-    "Admins only\n"
+#[get("/api/todos")]
+fn todos(caller: ZitadelRocketPrincipal) -> RawJson<String> {
+    RawJson(format!(
+        "{{\"caller\": {}, \"todos\": [\"Write the report\", \"Review the pull request\"]}}\n",
+        json_string(caller.principal().id().as_str())
+    ))
 }
 
-/// Needs the scope `reports:read` in the token.
+#[get("/api/admin")]
+fn admin_api(caller: ZitadelRocketPrincipal) -> RawJson<String> {
+    RawJson(format!(
+        "{{\"caller\": {}, \"role\": \"admin\"}}\n",
+        json_string(caller.principal().id().as_str())
+    ))
+}
+
 #[get("/reports")]
-fn reports() -> &'static str {
-    "Reports\n"
+fn reports(caller: ZitadelRocketPrincipal) -> RawHtml<String> {
+    RawHtml(page(
+        "Reports",
+        &format!(
+            "<p>Reports for {}.</p>",
+            html_escape(caller.principal().id().as_str())
+        ),
+    ))
 }
 
-/// The bearer API. It answers the caller of the token that the guard checked.
-#[get("/api/orders")]
-fn orders(caller: ZitadelRocketPrincipal) -> String {
-    format!("Orders of {}\n", caller.principal().id().as_str())
+enum Refusal {
+    Json(Status, String),
+    Html(Status, String),
+    Plain(Status),
 }
 
-/// The application's own page for a refusal with status `401`. The headers of the refusal, such as
-/// the challenge of a bearer token, are added by the fairing of the guards.
+impl<'r> Responder<'r, 'static> for Refusal {
+    fn respond_to(self, request: &'r Request<'_>) -> rocket::response::Result<'static> {
+        match self {
+            Self::Json(status, body) => (status, RawJson(body)).respond_to(request),
+            Self::Html(status, body) => (status, RawHtml(body)).respond_to(request),
+            Self::Plain(status) => status.respond_to(request),
+        }
+    }
+}
+
+fn refusal(request: &Request<'_>, status: Status) -> Refusal {
+    let path = request.uri().path().as_str();
+    if !matches!(path, "/api/todos" | "/api/admin" | "/reports") {
+        return Refusal::Plain(status);
+    }
+    let api = path.starts_with("/api/");
+    let message = match status {
+        Status::Unauthorized => "Send a valid bearer token to use this route.",
+        Status::Forbidden => "Your token does not have the scope or role that this route needs.",
+        _ => "The server could not check your access. Try again later.",
+    };
+    if api {
+        Refusal::Json(
+            status,
+            format!(
+                "{{\"status\": {}, \"message\": \"{message}\"}}\n",
+                status.code
+            ),
+        )
+    } else {
+        Refusal::Html(
+            status,
+            page(
+                status.reason().unwrap_or_default(),
+                &format!("<p>{message}</p>\n<p><a href=\"/\">Back to the start</a></p>"),
+            ),
+        )
+    }
+}
+
 #[catch(401)]
-fn unauthorized() -> RawHtml<&'static str> {
-    RawHtml("<h1>Unauthorized</h1><p>Log in with an account that may see this page.</p>")
+fn unauthorized(request: &Request<'_>) -> Refusal {
+    refusal(request, Status::Unauthorized)
 }
 
-/// The application's own page for a refusal with status `403`.
 #[catch(403)]
-fn forbidden() -> RawHtml<&'static str> {
-    RawHtml("<h1>Forbidden</h1><p>Log in with an account that may see this page.</p>")
+fn forbidden(request: &Request<'_>) -> Refusal {
+    refusal(request, Status::Forbidden)
+}
+
+#[catch(500)]
+fn failed(request: &Request<'_>) -> Refusal {
+    refusal(request, Status::InternalServerError)
 }
 
 #[derive(Clone)]
@@ -90,33 +172,41 @@ impl ServerHandler for Reports {}
 
 #[rocket::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let port: u16 = std::env::var("PORT")
-        .unwrap_or_else(|_| "3000".to_owned())
-        .parse()?;
-    let origin = format!("http://localhost:{port}");
+    let origin = std::env::var("APP_ORIGIN")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| ORIGIN.to_owned());
+    let rest = origin
+        .split_once("://")
+        .map_or(origin.as_str(), |(_, rest)| rest);
+    let port: u16 = rest
+        .rsplit_once(':')
+        .map_or(Ok(80), |(_, port)| port.parse())?;
     let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
-    let mut api = auth.resource(format!("{origin}/api").parse()?);
-    // The audience of the token when it is not the address of the API, for example the ID of a
-    // Zitadel project.
-    if let Ok(audience) = std::env::var("API_AUDIENCE") {
-        api = api.audiences([audience.parse::<ZitadelAudience>()?]);
-    }
+    let audience = auth
+        .config()
+        .client_id()
+        .as_str()
+        .parse::<ZitadelAudience>()?;
+    let api: ZitadelResourceUrl = format!("{origin}/api").parse()?;
+    let todos_api = auth
+        .resource(api.clone())
+        .audiences([audience.clone()])
+        .scopes(["todos:read".parse::<ZitadelScope>()?]);
+    let admin_api_resource = auth
+        .resource(api)
+        .audiences([audience])
+        .roles(["admin".parse::<ZitadelRole>()?]);
+    let reports_server = Reports;
     let endpoint = ZitadelMcpEndpoint::builder(&auth)
         .resource_url(format!("{origin}/mcp").parse()?)
         .tools(Reports::tool_router())
-        .visible_to_everyone(true)
         .build()?;
-    let reports_server = Reports;
     let service = endpoint.serve(
         move |_: &_| Ok(ZitadelMcpServer::new(reports_server.clone())),
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default(),
     );
-
-    let login = ZitadelRocketRequire::new(auth.guards().login()?);
-    let admin_role = ZitadelRocketRequire::new(auth.guards().role("admin")?);
-    let scope = ZitadelRocketRequire::new(auth.guards().scope("reports:read")?);
-    let bearer = ZitadelRocketRequire::new(api.guard());
     let mut mcp_routes: Vec<Route> = zitadel_auth::rocket::mcp("/mcp", &endpoint, &service);
     mcp_routes.push(zitadel_auth::rocket::metadata(
         "/.well-known/oauth-protected-resource/mcp",
@@ -126,20 +216,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     mcp_routes.push(zitadel_auth::rocket::metadata(
         "/.well-known/oauth-protected-resource/api",
         &endpoint,
-        &api.document(),
+        &todos_api.document(),
     ));
 
+    let login = ZitadelRocketRequire::new(auth.guards().login()?);
+    let todos_guard = ZitadelRocketRequire::new(todos_api.guard());
+    let admin_api_guard = ZitadelRocketRequire::new(admin_api_resource.guard());
+    let admin_page = ZitadelRocketRequire::new(auth.guards().role("admin")?);
     let figment = rocket::Config::figment().merge(("port", port));
     let _rocket = rocket::custom(figment)
         .attach(ZitadelRocketRequire::fairing())
-        .mount("/", routes![home])
-        .mount("/", login.protect(routes![account])?)
-        .mount("/", admin_role.protect(routes![admin])?)
-        .mount("/", scope.protect(routes![reports])?)
-        .mount("/", bearer.protect(routes![orders])?)
+        .mount("/", login.protect(routes![home])?)
+        .mount("/", todos_guard.protect(routes![todos])?)
+        .mount("/", admin_api_guard.protect(routes![admin_api])?)
+        .mount("/", admin_page.protect(routes![reports])?)
         .mount("/", zitadel_auth::rocket::routes(&auth.routes()?))
         .mount("/", mcp_routes)
-        .register("/", catchers![unauthorized, forbidden])
+        .register("/", catchers![unauthorized, forbidden, failed])
         .launch()
         .await?;
     Ok(())

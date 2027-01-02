@@ -139,7 +139,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let endpoint = ZitadelMcpEndpoint::builder(&auth)
         .resource_url(RESOURCE.parse()?)
         .tools(Todos::tool_router())
-        .visible_to_everyone(true)
         .build()?;
     let service = endpoint.serve(
         server,
