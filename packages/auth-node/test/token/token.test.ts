@@ -1,6 +1,6 @@
 import { ZitadelIssuer, ZitadelProjectId, ZitadelScope } from "../../src/identifier/identifier.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
-import { ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
+import { ZitadelV4Dialect, ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelSealer } from "../../src/credential/credential.ts";
 import { fakeUser, fakeSigner } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
@@ -9,9 +9,13 @@ import { ZitadelAccessToken, ZitadelRefreshToken } from "../../src/credential/to
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import type { ZitadelSigner } from "../../src/jose/jose.ts";
 
-async function setup() {
+async function setup(dialect?: ZitadelV4Dialect) {
   const issuer = await ZitadelFakeIssuer.create();
-  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+  const auth = new ZitadelAuth(issuer.config(), {
+    fetch: issuer.fetch,
+    clock: issuer.clock,
+    ...(dialect && { dialect }),
+  });
   const tokenCalls = () => issuer.requests.filter((one) => one.url.pathname === "/token");
   return { issuer, auth, tokenCalls };
 }
@@ -152,7 +156,11 @@ describe("AResourceWithoutAGrantOnNextgenNeedsALogin", () => {
         },
       },
     ],
-    ["keeps the refusal of the target on ZITADEL v4", undefined, { code: "server_refused" }],
+    [
+      "keeps the refusal of the target on ZITADEL v4",
+      new ZitadelV4Dialect(),
+      { code: "server_refused" },
+    ],
   ])("%s", async (_name, dialect, expected) => {
     const { issuer } = await setup();
     const auth = new ZitadelAuth(issuer.config(), {
@@ -220,7 +228,7 @@ describe("AccessTokenForChecksTheAudienceOfANewToken", () => {
     ["without the project", "287", "999"],
     ["with another audience only", "287", "https://api.example"],
   ])("refuses a new v4 token %s", async (_name, project, audience) => {
-    const { auth, issuer } = await setup();
+    const { auth, issuer } = await setup(new ZitadelV4Dialect());
     const access = await issuer.token({ aud: audience });
     issuer.answers.set("/token", () =>
       Response.json({ access_token: access, token_type: "Bearer", expires_in: 60 }),
@@ -232,7 +240,7 @@ describe("AccessTokenForChecksTheAudienceOfANewToken", () => {
   });
 
   it("accepts a new v4 token with the project", async () => {
-    const { auth, issuer } = await setup();
+    const { auth, issuer } = await setup(new ZitadelV4Dialect());
     const access = await issuer.token({ aud: ["287"] });
     issuer.answers.set("/token", () =>
       Response.json({ access_token: access, token_type: "Bearer", expires_in: 60 }),
@@ -315,7 +323,7 @@ describe("ResourceVectorAudiences", () => {
     const auth = new ZitadelAuth(issuer.config(), {
       fetch: issuer.fetch,
       clock: issuer.clock,
-      ...(!v4 && { dialect: new ZitadelV5Dialect() }),
+      dialect: v4 ? new ZitadelV4Dialect() : new ZitadelV5Dialect(),
     });
     const access = await issuer.token({ aud: one.aud });
     issuer.answers.set("/token", () =>
@@ -440,6 +448,7 @@ describe("ServiceTokensAreCachedUntilTheyExpire", () => {
     const bodies: string[] = [];
     const auth = new ZitadelAuth(issuer.config(), {
       clock: issuer.clock,
+      dialect: new ZitadelV4Dialect(),
       fetch: async (input, init) => {
         const request = new Request(input, init);
         if (request.url.endsWith("/token")) {

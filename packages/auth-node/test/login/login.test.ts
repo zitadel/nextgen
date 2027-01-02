@@ -5,6 +5,7 @@ import {
   ZitadelScope,
   ZitadelTeamId,
 } from "../../src/identifier/identifier.ts";
+import { ZitadelV4Dialect } from "../../src/dialect/dialect.ts";
 import type { ZitadelAuthOptions } from "../../src/options.ts";
 import { ZitadelFakeUser } from "../../src/testkit/fakes.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/issuer.ts";
@@ -34,7 +35,11 @@ async function setup(options: ZitadelAuthOptions = {}) {
 
 async function fresh() {
   const issuer = await ZitadelFakeIssuer.create();
-  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+  const auth = new ZitadelAuth(issuer.config(), {
+    fetch: issuer.fetch,
+    clock: issuer.clock,
+    dialect: new ZitadelV4Dialect(),
+  });
   return { issuer, auth };
 }
 
@@ -46,7 +51,7 @@ describe("Login", () => {
     }
   });
   it("starts with PKCE, state, nonce and the scopes", async () => {
-    const { begin } = await setup();
+    const { begin } = await setup({ dialect: new ZitadelV4Dialect() });
     const { location, redirect } = await begin({ team: "t1", loginHint: "a@b.c", prompt: "login" });
     const params = location.searchParams;
     expect(params.get("response_type")).toBe("code");

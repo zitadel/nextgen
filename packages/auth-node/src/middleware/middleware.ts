@@ -98,7 +98,11 @@ export class ZitadelSessionMiddleware {
       return withSessionCookies(response, sessionCookies(request));
     }
     return withSessionCookies(
-      await next(request, { principal: kept ?? principal, session, signal: request.signal }),
+      await next(request, {
+        principal: principal === undefined ? undefined : (kept ?? principal),
+        session,
+        signal: request.signal,
+      }),
       sessionCookies(request),
     );
   }

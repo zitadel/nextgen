@@ -32,7 +32,7 @@ use Zitadel\Auth\ZitadelAuth;
 require __DIR__ . '/../vendor/autoload.php';
 
 $env = getenv();
-$origin = ($env['APP_ORIGIN'] ?? '') ?: 'http://localhost:3000';
+$origin = ($env['APP_ORIGIN'] ?? '') !== '' ? $env['APP_ORIGIN'] : 'http://localhost:3000';
 $audience = new ZitadelAudience($env['ZITADEL_CLIENT_ID'] ?? '');
 $factory = new Psr17Factory();
 $client = new Client(['timeout' => 10, 'connect_timeout' => 5, 'allow_redirects' => false]);
@@ -127,8 +127,10 @@ $protect = static function (ZitadelGuardInterface $guard, \Closure $handle) use 
         $response = $auth->guards->middleware($guard)->process($request, $handler(
             static function (ServerRequestInterface $request) use ($handle, &$proceeded): ResponseInterface {
                 $proceeded = true;
+                /** @var ResponseInterface $response */
+                $response = $handle($request);
 
-                return $handle($request);
+                return $response;
             },
         ));
 

@@ -24,7 +24,7 @@ import {
 } from "../../src/identifier/identifier.ts";
 import { create } from "../../src/policy/policy.ts";
 import { ZitadelAccessToken } from "../../src/credential/credential.ts";
-import { ZitadelV5Dialect, ZitadelPrincipal } from "../../src/dialect/dialect.ts";
+import { ZitadelV4Dialect, ZitadelV5Dialect, ZitadelPrincipal } from "../../src/dialect/dialect.ts";
 import {
   caller,
   ZitadelMcpEndpoint,
@@ -82,6 +82,7 @@ async function setup(options: Partial<ZitadelMcpEndpointOptions> = {}, decider?:
   const auth = new ZitadelAuth(issuer.config(), {
     fetch: issuer.fetch,
     clock: issuer.clock,
+    dialect: new ZitadelV4Dialect(),
     ...(decider === undefined ? {} : { decider }),
   });
   const gate = new ZitadelMcpEndpoint(auth, createMcpHandler(server), {
@@ -170,6 +171,7 @@ const bypass = (() => {
     const auth = new ZitadelAuth(issuer.config(), {
       fetch: issuer.fetch,
       clock: issuer.clock,
+      dialect: new ZitadelV4Dialect(),
       ...(decider === undefined ? {} : { decider }),
     });
     const gate = new ZitadelMcpEndpoint(auth, handler, {
@@ -1020,7 +1022,11 @@ const mcpVectors = (() => {
   };
   async function gate() {
     const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const auth = new ZitadelAuth(issuer.config(), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+      dialect: new ZitadelV4Dialect(),
+    });
     const protectedServer = new ZitadelMcpEndpoint(auth, createMcpHandler(made), {
       resourceUrl: ZitadelResourceUrl.from(url),
     });
@@ -1531,7 +1537,11 @@ const sharedVectors = (() => {
     handler: ConstructorParameters<typeof ZitadelMcpEndpoint>[1] = createMcpHandler(made),
   ) {
     const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const auth = new ZitadelAuth(issuer.config(), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+      dialect: new ZitadelV4Dialect(),
+    });
     const resourceUrl = ZitadelResourceUrl.from(options.resourceUrl ?? url);
     const built = new ZitadelMcpEndpoint(auth, handler, {
       audiences: [ZitadelAudience.from(issuer.clientId)],

@@ -5,7 +5,7 @@ import {
   ZitadelSecret,
 } from "../../src/credential/credential.ts";
 import { claimCaller, wrap } from "../../src/guard/guard.ts";
-import type { ZitadelPrincipal } from "../../src/dialect/dialect.ts";
+import { ZitadelV4Dialect, type ZitadelPrincipal } from "../../src/dialect/dialect.ts";
 import { ZitadelAllGuards } from "../../src/guard/guards.ts";
 import { ZitadelProjectId, ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
@@ -18,7 +18,11 @@ const base = `${app}/auth`;
 
 async function setup() {
   const issuer = await ZitadelFakeIssuer.create();
-  const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+  const auth = new ZitadelAuth(issuer.config(), {
+    fetch: issuer.fetch,
+    clock: issuer.clock,
+    dialect: new ZitadelV4Dialect(),
+  });
   const user = fakeUser({ clock: issuer.clock });
   const cookie = (await auth.sessions.save(user)).map((one) => one.split(";")[0]).join("; ");
   return { issuer, auth, cookie, routes: auth.routes() };

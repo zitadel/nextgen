@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 
 import { ZitadelAuth } from "../../src/auth.ts";
+import { ZitadelV4Dialect } from "../../src/dialect/dialect.ts";
 import type { ZitadelGuard } from "../../src/guard/guard.ts";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelAllGuards } from "../../src/guard/guards.ts";
@@ -151,7 +152,11 @@ describe.each([
 ])("toNodeMiddleware on %s", (_name, framework) => {
   async function start() {
     const issuer = await ZitadelFakeIssuer.create();
-    const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+    const auth = new ZitadelAuth(issuer.config(), {
+      fetch: issuer.fetch,
+      clock: issuer.clock,
+      dialect: new ZitadelV4Dialect(),
+    });
     const app = framework();
     app.use("/auth", toNodeHandler(auth.routes()));
     app.get("/me", toNodeMiddleware(auth.guards.login()), (req, res) => {
@@ -339,7 +344,7 @@ describe.each([
   });
 
   it.each([
-    ["does not use the cookie at a login guard next to a token", "/chain", 302, ""],
+    ["does not use the cookie at a login guard next to a token", "/chain", 401, ""],
     ["hands the token caller to the handler behind the session middleware", "/kept", 200, "bob"],
   ])("%s", async (_name, path, status, body) => {
     using app = await start();

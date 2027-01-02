@@ -413,7 +413,9 @@ describe("ARoleGuardNeedsATeam", () => {
     [{}, 403],
     [{ claims: roles }, 403],
   ])("answers %j with %s", async (fields, status) => {
-    const { auth, call, cookie } = await setup(fields as never);
+    const { auth, call, cookie } = await setup(fields as never, {
+      dialect: new ZitadelV4Dialect(),
+    });
     expect((await call(auth.guards.role(admin), { cookie })).status).toBe(status);
   });
 

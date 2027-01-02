@@ -295,14 +295,14 @@ const roles = (
         },
       },
       {
-        name: "v5 service with its client in the audience",
+        name: "v5 person with its client in the audience",
         dialect: "v5",
         claims: {
           sub: "svc-id",
           client_id: "job",
           aud: ["job"],
         },
-        kind: "service",
+        kind: "user",
         team: "",
         roles: {},
       },
