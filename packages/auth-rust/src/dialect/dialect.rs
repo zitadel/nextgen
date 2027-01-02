@@ -93,6 +93,20 @@ impl ZitadelPrincipal {
         self.scopes.contains(scope)
     }
 
+    /// One custom claim of the verified token, read as `T`. A claim that the token does not have
+    /// is `None`. A claim of another shape is an error, so it is never taken for a missing claim.
+    /// Only a principal reads this, because only a verified token makes one.
+    ///
+    /// # Errors
+    ///
+    /// Returns the deserialization error when the claim does not have the shape of `T`.
+    pub fn claim<T: serde::de::DeserializeOwned>(
+        &self,
+        name: &str,
+    ) -> std::result::Result<Option<T>, serde_json::Error> {
+        self.claims.get(name).map(T::deserialize).transpose()
+    }
+
     fn from_claims(
         claims: &ZitadelClaims,
         team: Option<ZitadelTeamId>,

@@ -426,3 +426,54 @@ fn every_case_has_no_other_role() {
 fn json_roles() -> serde_json::Value {
     serde_json::json!({ "cases": serde_json::Value::Array(vec![serde_json::json!({ "name": serde_json::Value::from("v4 user"), "dialect": serde_json::Value::from("v4"), "claims": serde_json::json!({ "sub": serde_json::Value::from("1"), "client_id": serde_json::Value::from("2@shop"), "amr": serde_json::Value::Array(vec![serde_json::Value::from("pwd")]), "urn:zitadel:iam:user:resourceowner:id": serde_json::Value::from("acme"), "urn:zitadel:iam:org:project:roles": serde_json::json!({ "admin": serde_json::json!({ "acme": serde_json::Value::from("acme.example.com") }), "reader": serde_json::json!({ "other": serde_json::Value::from("other.example.com") }) }) }), "kind": serde_json::Value::from("user"), "team": serde_json::Value::from("acme"), "roles": serde_json::json!({ "admin": serde_json::Value::Array(vec![serde_json::Value::from("acme")]), "reader": serde_json::Value::Array(vec![serde_json::Value::from("other")]) }) }), serde_json::json!({ "name": serde_json::Value::from("v4 token without login claims"), "dialect": serde_json::Value::from("v4"), "claims": serde_json::json!({ "sub": serde_json::Value::from("1"), "client_id": serde_json::Value::from("2@shop") }), "kind": serde_json::Value::from("service"), "team": serde_json::Value::from(""), "roles": serde_json::json!({}) }), serde_json::json!({ "name": serde_json::Value::from("v4 introspected machine"), "dialect": serde_json::Value::from("v4"), "claims": serde_json::json!({ "sub": serde_json::Value::from("3"), "client_id": serde_json::Value::from("job"), "username": serde_json::Value::from("job"), "amr": serde_json::Value::Array(vec![serde_json::Value::from("pwd")]), "auth_time": serde_json::Value::from(1700000000) }), "kind": serde_json::Value::from("service"), "team": serde_json::Value::from(""), "roles": serde_json::json!({}) }), serde_json::json!({ "name": serde_json::Value::from("client credentials"), "dialect": serde_json::Value::from("v4"), "claims": serde_json::json!({ "sub": serde_json::Value::from("job"), "client_id": serde_json::Value::from("job"), "amr": serde_json::Value::Array(vec![serde_json::Value::from("pwd")]) }), "kind": serde_json::Value::from("service"), "team": serde_json::Value::from(""), "roles": serde_json::json!({}) }), serde_json::json!({ "name": serde_json::Value::from("v4 signed token of a person"), "dialect": serde_json::Value::from("v4"), "claims": serde_json::json!({ "sub": serde_json::Value::from("1"), "client_id": serde_json::Value::from("2"), "aud": serde_json::Value::Array(vec![serde_json::Value::from("9"), serde_json::Value::from("2"), serde_json::Value::from("7")]) }), "kind": serde_json::Value::from("user"), "team": serde_json::Value::from(""), "roles": serde_json::json!({}) }), serde_json::json!({ "name": serde_json::Value::from("v4 signed token of a machine"), "dialect": serde_json::Value::from("v4"), "claims": serde_json::json!({ "sub": serde_json::Value::from("3"), "client_id": serde_json::Value::from("job"), "aud": serde_json::Value::Array(vec![serde_json::Value::from("7")]) }), "kind": serde_json::Value::from("service"), "team": serde_json::Value::from(""), "roles": serde_json::json!({}) }), serde_json::json!({ "name": serde_json::Value::from("v4 personal access token"), "dialect": serde_json::Value::from("v4"), "claims": serde_json::json!({ "sub": serde_json::Value::from("405716508086960131"), "aud": serde_json::Value::Array(vec![serde_json::Value::from("405716530299404291"), serde_json::Value::from("405716530249072643")]) }), "kind": serde_json::Value::from("service"), "team": serde_json::Value::from(""), "roles": serde_json::json!({}) }), serde_json::json!({ "name": serde_json::Value::from("v4 jwt-bearer machine"), "dialect": serde_json::Value::from("v4"), "claims": serde_json::json!({ "sub": serde_json::Value::from("405716508086960131"), "client_id": serde_json::Value::from("api-user"), "username": serde_json::Value::from("api-user"), "aud": serde_json::Value::Array(vec![serde_json::Value::from("405716530249072643")]), "auth_time": serde_json::Value::from(1798321896) }), "kind": serde_json::Value::from("service"), "team": serde_json::Value::from(""), "roles": serde_json::json!({}) }), serde_json::json!({ "name": serde_json::Value::from("v5 user with roles"), "dialect": serde_json::Value::from("v5"), "claims": serde_json::json!({ "sub": serde_json::Value::from("u1"), "client_id": serde_json::Value::from("app"), "sid": serde_json::Value::from("z1"), "team_id": serde_json::Value::from("acme"), "roles": serde_json::Value::Array(vec![serde_json::Value::from("admin"), serde_json::Value::from("reader")]) }), "kind": serde_json::Value::from("user"), "team": serde_json::Value::from("acme"), "roles": serde_json::json!({ "admin": serde_json::Value::Array(vec![serde_json::Value::from("acme")]), "reader": serde_json::Value::Array(vec![serde_json::Value::from("acme")]) }) }), serde_json::json!({ "name": serde_json::Value::from("v5 service"), "dialect": serde_json::Value::from("v5"), "claims": serde_json::json!({ "sub": serde_json::Value::from("svc"), "client_id": serde_json::Value::from("svc"), "team_id": serde_json::Value::from("acme"), "roles": serde_json::Value::Array(vec![serde_json::Value::from("writer")]) }), "kind": serde_json::Value::from("service"), "team": serde_json::Value::from("acme"), "roles": serde_json::json!({ "writer": serde_json::Value::Array(vec![serde_json::Value::from("acme")]) }) }), serde_json::json!({ "name": serde_json::Value::from("v5 service with its client in the audience"), "dialect": serde_json::Value::from("v5"), "claims": serde_json::json!({ "sub": serde_json::Value::from("svc-id"), "client_id": serde_json::Value::from("job"), "aud": serde_json::Value::Array(vec![serde_json::Value::from("job")]) }), "kind": serde_json::Value::from("service"), "team": serde_json::Value::from(""), "roles": serde_json::json!({}) })]) })
 }
+
+mod custom_claims {
+    use super::*;
+    use serde::Deserialize;
+
+    #[derive(Debug, PartialEq, Deserialize)]
+    struct Tenant {
+        name: String,
+        tier: u8,
+    }
+
+    fn caller() -> ZitadelPrincipal {
+        v4(json!({
+            "sub": "u",
+            "https://example.com/tenant": {"name": "acme", "tier": 2},
+            "https://example.com/flags": ["beta"],
+            "https://example.com/bad": {"name": 7},
+        }))
+    }
+
+    #[test]
+    fn reads_a_typed_claim() {
+        let tenant: Option<Tenant> = caller().claim("https://example.com/tenant").unwrap();
+        assert_eq!(
+            tenant,
+            Some(Tenant {
+                name: "acme".to_owned(),
+                tier: 2,
+            })
+        );
+    }
+
+    #[test]
+    fn reads_a_list_claim() {
+        let flags: Option<Vec<String>> = caller().claim("https://example.com/flags").unwrap();
+        assert_eq!(flags, Some(vec!["beta".to_owned()]));
+    }
+
+    #[test]
+    fn a_missing_claim_is_none() {
+        let missing: Option<Tenant> = caller().claim("https://example.com/none").unwrap();
+        assert_eq!(missing, None);
+    }
+
+    #[test]
+    fn a_claim_of_another_shape_is_an_error() {
+        let result: std::result::Result<Option<Tenant>, _> =
+            caller().claim("https://example.com/bad");
+        assert!(result.is_err());
+    }
+}

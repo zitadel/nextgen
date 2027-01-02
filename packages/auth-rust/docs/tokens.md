@@ -17,3 +17,5 @@ A secret or a token that you serialize is written as `[redacted]`. `reveal()` re
 `ZitadelServiceTokenSource::credential(credential)` uses another credential for one source. That source has no shared cache.
 
 `ZitadelRevocation::new(client).revoke(token)` cancels an access or refresh token (RFC 7009). The service token sources of the client give it no more, and it is removed from the cache.
+
+Your own claims of a token are read with `principal.claim::<T>(name)`, where `T` is any type that `serde` can deserialize. It returns `Ok(None)` when the token does not have the claim and an error when the claim has another shape. Only a principal reads claims this way, because a principal is made only from a token whose signature and times were checked. Every connector gives its principal: `ZitadelAxumPrincipal` and `ZitadelActixPrincipal` deref to it, and Warp, Rocket, Poem and Salvo return it from `principal()`.
