@@ -53,6 +53,7 @@ import kotlinx.io.readByteArray
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 private const val DEFAULT_ORIGIN = "http://localhost:3000"
 private const val DEFAULT_PORT = 3000
