@@ -135,11 +135,8 @@ impl ZitadelPrincipal {
             || claims.string("sid").is_some();
         // ZITADEL v4 answers introspection of a machine token with `amr` and `auth_time` too.
         // There `client_id` is the account name of the machine.
-        let machine = client_id.is_some_and(|c| {
-            c == subject || (Some(c) == claims.string("username") && claims.string("sid").is_none())
-        });
         Ok(Self {
-            kind: if person && !machine {
+            kind: if person && !machine(claims, subject) {
                 ZitadelPrincipalKind::User
             } else {
                 ZitadelPrincipalKind::Service
@@ -174,6 +171,12 @@ pub trait ZitadelDialect: Send + Sync {
     ) -> Vec<ZitadelScope>;
     /// The caller that the claims describe.
     fn principal(&self, claims: &ZitadelClaims) -> Result<ZitadelPrincipal>;
+}
+
+fn machine(claims: &ZitadelClaims, subject: &str) -> bool {
+    claims.string("client_id").is_some_and(|c| {
+        c == subject || (Some(c) == claims.string("username") && claims.string("sid").is_none())
+    })
 }
 
 fn parsed(names: &[String]) -> Vec<ZitadelScope> {
@@ -232,8 +235,7 @@ impl ZitadelDialect for ZitadelV4Dialect {
         // the application in `client_id`. A machine is never in its own audience.
         if let Some(client) = claims.string("client_id")
             && claims.strings("aud").contains(&client)
-            && client != principal.id.as_str()
-            && (claims.string("username") != Some(client) || claims.string("sid").is_some())
+            && !machine(claims, principal.id.as_str())
         {
             principal.kind = ZitadelPrincipalKind::User;
         }
@@ -270,7 +272,16 @@ impl ZitadelDialect for ZitadelV5Dialect {
             .into_iter()
             .map(|role| (role.to_owned(), teams.clone()))
             .collect();
-        ZitadelPrincipal::from_claims(claims, team, roles)
+        let mut principal = ZitadelPrincipal::from_claims(claims, team, roles)?;
+        let client = claims.string("client_id").filter(|c| !c.is_empty());
+        let own = client.is_some_and(|c| claims.strings("aud").contains(&c));
+        let delegated = claims
+            .string("delegation_id")
+            .is_some_and(|id| !id.is_empty());
+        if (own || delegated) && !machine(claims, principal.id.as_str()) {
+            principal.kind = ZitadelPrincipalKind::User;
+        }
+        Ok(principal)
     }
 }
 
