@@ -1,0 +1,37 @@
+{
+  "interactiveLogin": true,
+  "rotateRefreshToken": true,
+  "authorizationResponseIssuer": true,
+  "tokenCallbacks": [
+    {
+      "issuerId": "zitadel",
+      "tokenExpiry": 3600,
+      "requestMappings": [
+        {
+          "requestParam": "grant_type",
+          "match": "client_credentials",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "sub": "service",
+            "aud": ["https://orders.example.com", "web-example"],
+            "amr": ["pwd"],
+            "scope": "todos:read",
+            "urn:zitadel:iam:user:resourceowner:id": "acme",
+            "urn:zitadel:iam:org:project:roles": { "admin": { "acme": "acme.example.com" } }
+          }
+        },
+        {
+          "requestParam": "grant_type",
+          "match": "*",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "aud": ["https://orders.example.com", "web-example"],
+            "amr": ["pwd"],
+            "scope": "todos:read",
+            "urn:zitadel:iam:user:resourceowner:id": "acme"
+          }
+        }
+      ]
+    }
+  ]
+}
