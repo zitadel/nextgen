@@ -79,7 +79,7 @@ More: [login](docs/login.md) and [web components](docs/web-components.md).
 
 A guard decides about each request. `RequireZitadel` runs your endpoint only if the guard agrees.
 
-A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before.
+A request with a `Bearer` or `DPoP` token is decided by the token alone: the session cookie is not read, and a bad token is refused. Without such a header the cookie works as before. A login, role, scope, permission, step-up or actor guard redirects only a browser page load, a GET or HEAD that accepts `text/html` and has no `Authorization` header. Any other request without a session gets 401 with a `WWW-Authenticate` challenge.
 
 ```csharp
 app.MapGet("/admin", () => "ok").RequireZitadel(auth.Guards.Role(ZitadelRole.From("admin")));

@@ -8,6 +8,7 @@ public class GuardsTest
 {
     private const string Url = "https://app.example.com/orders?a=1";
     private static readonly ZitadelRole Admin = ZitadelRole.From("admin");
+    private static readonly (string, string) Page = ("accept", "text/html");
 
     private sealed record Seen(int Status, string Body, HttpResponseMessage Response)
     {
@@ -115,14 +116,14 @@ public class GuardsTest
         public async Task ALoginGuardInAChainDoesNotUseTheCookieNextToAToken()
         {
             var (world, resource) = await StartAsync();
-            Assert.Equal(302, (await MixedAsync(world, new ZitadelAllGuards(world.Guards.Login(), resource))).Status);
+            Assert.Equal(401, (await MixedAsync(world, new ZitadelAllGuards(world.Guards.Login(), resource))).Status);
         }
 
         [Fact]
         public async Task ALoginGuardIgnoresTheCookieNextToAToken()
         {
             var (world, _) = await StartAsync();
-            Assert.Equal(302, (await world.SignedAsync(world.Guards.Login(), null, ("authorization", "Bearer abc"))).Status);
+            Assert.Equal(401, (await world.SignedAsync(world.Guards.Login(), null, ("authorization", "Bearer abc"))).Status);
         }
 
         [Fact]
@@ -142,7 +143,7 @@ public class GuardsTest
             var other = await World.StartAsync(Member("t"));
             var both = new ZitadelAllGuards(resource, other.Guards.Role(Admin));
             world.Cookie = other.Cookie;
-            Assert.Equal(302, (await MixedAsync(world, both)).Status);
+            Assert.Equal(401, (await MixedAsync(world, both)).Status);
         }
     }
 
@@ -200,7 +201,7 @@ public class GuardsTest
         var world = await World.StartAsync();
         var (guards, expectation) = (world.Guards, world.Expectation);
         Assert.Equal("user-1", (await world.SignedAsync(guards.Login())).Body);
-        var login = await world.CallAsync(guards.Login());
+        var login = await world.CallAsync(guards.Login(), null, Page);
         Assert.Equal(302, login.Status);
         Assert.Contains("/authorize?", login.Header("location"), StringComparison.Ordinal);
         Assert.Contains("zitadel-attempt", login.Header("set-cookie"), StringComparison.Ordinal);
@@ -217,7 +218,7 @@ public class GuardsTest
         var token = await world.ApiAsync();
         var weak = await world.CallAsync(guards.StepUp(new(Mfa: true), users), null, token);
         Assert.Contains("insufficient_user_authentication", weak.Header("www-authenticate"), StringComparison.Ordinal);
-        Assert.Contains("acr_values=mfa", (await world.SignedAsync(guards.StepUp(new(Mfa: true)))).Header("location"), StringComparison.Ordinal);
+        Assert.Contains("acr_values=mfa", (await world.SignedAsync(guards.StepUp(new(Mfa: true)), null, Page)).Header("location"), StringComparison.Ordinal);
         var strong = await World.StartAsync(u => u with { Amr = ["mfa"] });
         Assert.Equal(200, (await strong.SignedAsync(strong.Guards.StepUp(new(Mfa: true)))).Status);
         Code("config_invalid", () => guards.StepUp(new(MaxAgeSeconds: 0)));
@@ -304,6 +305,51 @@ public class GuardsTest
         Assert.Equal(401, (await world.SignedAsync(all)).Status);
     }
 
+    [Theory]
+    [InlineData("GET", "text/html", 302)]
+    [InlineData("HEAD", "text/html, application/xhtml+xml;q=0.9", 302)]
+    [InlineData("GET", "application/json", 401)]
+    [InlineData("POST", "text/html", 401)]
+    public async Task ARedirectsOnlyABrowserPageLoad(string method, string accept, int status)
+    {
+        var world = await World.StartAsync();
+        var seen = await world.CallAsync(world.Guards.Login(), new HttpMethod(method), ("accept", accept));
+        Assert.Equal(status, seen.Status);
+    }
+
+    [Fact]
+    public async Task AMissingAcceptIsNotABrowserPage()
+    {
+        var world = await World.StartAsync();
+        var seen = await world.CallAsync(world.Guards.Login());
+        Assert.Equal((401, "Bearer"), (seen.Status, seen.Header("www-authenticate")));
+    }
+
+    [Fact]
+    public async Task ATokenCallerIsNotSentToTheLoginPage()
+    {
+        var world = await World.StartAsync();
+        var seen = await world.CallAsync(world.Guards.Login(), null, Page, ("authorization", "Bearer abc"));
+        Assert.Equal((401, "Bearer"), (seen.Status, seen.Header("www-authenticate")));
+    }
+
+    [Fact]
+    public async Task AStepUpOfAnApiCallerIsChallengedNotRedirected()
+    {
+        var world = await World.StartAsync();
+        var seen = await world.SignedAsync(world.Guards.StepUp(new(Mfa: true)));
+        Assert.Equal(401, seen.Status);
+        Assert.Contains("insufficient_user_authentication", seen.Header("www-authenticate"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARoleOfAnApiCallerIsChallengedNotRedirected()
+    {
+        var world = await World.StartAsync(Member("t"));
+        var seen = await world.CallAsync(world.Guards.Role(Admin));
+        Assert.Equal((401, "Bearer"), (seen.Status, seen.Header("www-authenticate")));
+    }
+
     private sealed class Decides(Func<bool> allowed) : IZitadelDecider
     {
         public Task<IReadOnlyList<ZitadelAnswer>> DecideAsync(IReadOnlyList<ZitadelQuestion> questions, CancellationToken cancellationToken = default) =>
@@ -353,8 +399,8 @@ public class GuardsTest
             new() { Http = new Stub(_ => Task.FromResult(Stub.Json("""{"session_id":"s","project_id":"abc","user_id":"ada"}""", status))) });
 
         public ZitadelGuards Guards => Auth.Guards;
-        public Task<Seen> DecideAsync(IZitadelGuard guard, string target, HttpMethod? method = null) =>
-            ServeAsync(guard, Request(target, method, ("cookie", "__Host-zitadel_session_abc=tok")));
+        public Task<Seen> DecideAsync(IZitadelGuard guard, string target, HttpMethod? method = null, params (string, string)[] headers) =>
+            ServeAsync(guard, Request(target, method, [("cookie", "__Host-zitadel_session_abc=tok"), .. headers]));
     }
 
     [Fact]
@@ -368,7 +414,7 @@ public class GuardsTest
     public async Task AHostedGuardSendsToTheLoginPage()
     {
         var hosted = new Hosted(401, new(TeamId: "acme"));
-        var response = await hosted.DecideAsync(hosted.Guards.Login(), "/reports?tab=open");
+        var response = await hosted.DecideAsync(hosted.Guards.Login(), "/reports?tab=open", null, Page);
         Assert.Equal((302, "/login?next=%2Freports%3Ftab%3Dopen&team_id=acme"), (response.Status, response.Header("location")));
         Assert.Single(response.Response.SetCookies());
         Assert.Equal("private, no-store", response.Header("cache-control"));
@@ -378,9 +424,9 @@ public class GuardsTest
     public async Task AGuardCanHaveItsOwnSignInOptions()
     {
         var hosted = new Hosted(401);
-        var response = await hosted.DecideAsync(hosted.Guards.Login(new(FlowPurpose: "reauth")), "/a");
+        var response = await hosted.DecideAsync(hosted.Guards.Login(new(FlowPurpose: "reauth")), "/a", null, Page);
         Assert.Equal("/login?flow_purpose=reauth&next=%2Fa", response.Header("location"));
-        Assert.Equal(500, (await hosted.DecideAsync(hosted.Guards.Login(new(FlowPurpose: "other")), "/a")).Status);
+        Assert.Equal(500, (await hosted.DecideAsync(hosted.Guards.Login(new(FlowPurpose: "other")), "/a", null, Page)).Status);
     }
 
     [Fact]
@@ -391,10 +437,18 @@ public class GuardsTest
     }
 
     [Fact]
+    public async Task AHostedApiCallerIsChallengedNotRedirected()
+    {
+        var hosted = new Hosted(401);
+        var response = await hosted.DecideAsync(hosted.Guards.Login(), "/a", null, ("accept", "application/json"));
+        Assert.Equal((401, "Bearer"), (response.Status, response.Header("www-authenticate")));
+    }
+
+    [Fact]
     public async Task ALoginPageBehindItsGuardIsAnError()
     {
         var hosted = new Hosted(401);
-        Assert.Equal(500, (await hosted.DecideAsync(hosted.Guards.Login(), "/login/")).Status);
+        Assert.Equal(500, (await hosted.DecideAsync(hosted.Guards.Login(), "/login/", null, Page)).Status);
     }
 
     [Fact]
@@ -572,7 +626,7 @@ public class GuardsTest
             var world = await World.StartAsync(Member("t"));
             var other = new ZitadelAuth(world.Issuer.Config() with { Secrets = [ZitadelSecret.From(OtherSecret)] }, world.Issuer.Options());
             var all = new ZitadelAllGuards(world.Guards.Login(), other.Guards.Role(Admin));
-            Assert.Equal(302, (await world.SignedAsync(all)).Status);
+            Assert.Equal(401, (await world.SignedAsync(all)).Status);
         }
 
         [Fact]

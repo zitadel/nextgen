@@ -182,7 +182,7 @@ public class DialectTest
           }
         },
         {
-          "name": "v5 service with its client in the audience",
+          "name": "v5 person with its client in the audience",
           "dialect": "v5",
           "claims": {
             "sub": "svc-id",
@@ -191,7 +191,7 @@ public class DialectTest
               "job"
             ]
           },
-          "kind": "service",
+          "kind": "user",
           "team": "",
           "roles": {}
         }
@@ -333,4 +333,19 @@ public class DialectTest
     [InlineData("""{"sub":"1","client_id":"ada","username":"ada","sid":"s"}""", ZitadelPrincipalKind.User)]
     [InlineData("""{"sub":"job","client_id":"job","sid":"s"}""", ZitadelPrincipalKind.Service)]
     public void ReadsAnIntrospectedToken(string claims, ZitadelPrincipalKind kind) => Assert.Equal(kind, Read(V4, claims).Kind);
+
+    [Theory]
+    [InlineData("""{"sub":"1","client_id":"app","aud":["https://api.example.com"],"delegation_id":"d"}""", ZitadelPrincipalKind.User)]
+    [InlineData("""{"sub":"1","client_id":"app","aud":["app"]}""", ZitadelPrincipalKind.User)]
+    [InlineData("""{"sub":"app","client_id":"app","aud":["app"]}""", ZitadelPrincipalKind.Service)]
+    [InlineData("""{"sub":"app","client_id":"app","aud":["https://api.example.com"],"delegation_id":"d"}""", ZitadelPrincipalKind.Service)]
+    [InlineData("""{"sub":"1","client_id":"app","aud":["https://api.example.com"]}""", ZitadelPrincipalKind.Service)]
+    [InlineData("""{"sub":"1","client_id":"app","aud":["https://api.example.com"],"delegation_id":""}""", ZitadelPrincipalKind.Service)]
+    [InlineData("""{"sub":"1","aud":[""]}""", ZitadelPrincipalKind.Service)]
+    public void V5TellsAPersonWithoutASession(string claims, ZitadelPrincipalKind kind) =>
+        Assert.Equal(kind, Read(new ZitadelV5Dialect(), claims).Kind);
+
+    [Fact]
+    public void V4IgnoresADelegation() =>
+        Assert.Equal(ZitadelPrincipalKind.Service, Read(V4, """{"sub":"1","client_id":"app","delegation_id":"d"}""").Kind);
 }

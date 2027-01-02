@@ -57,7 +57,7 @@ public class MiddlewareTest
             });
 
         public Task<HttpResponseMessage> VisitAsync(string path, string cookie, bool guarded = false) =>
-            _auth.Middleware().HandleAsync(Get(path, ("cookie", $"{cookie}=tok")), async (request, _, _) =>
+            _auth.Middleware().HandleAsync(Get(path, ("cookie", $"{cookie}=tok"), ("accept", "text/html")), async (request, _, _) =>
             {
                 if (guarded)
                 {

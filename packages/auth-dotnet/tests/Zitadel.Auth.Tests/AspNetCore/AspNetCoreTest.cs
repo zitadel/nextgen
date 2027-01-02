@@ -82,7 +82,7 @@ public class AspNetCoreTest
     public async Task ALoginGuardNextToATokenDoesNotUseTheCookie()
     {
         var (status, _) = await TokenNextToSessionAsync(stacked: true);
-        Assert.Equal(HttpStatusCode.Found, status);
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class AspNetCoreTest
     public Task TheLoginGuardOfAStackDoesNotUseTheCookieNextToAToken() => OneCallerAsync(async (first, second, client, request) =>
     {
         using var response = await client.SendAsync(request("/guards"), TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     });
 
     [Fact]

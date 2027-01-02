@@ -98,6 +98,8 @@ public sealed class App : IAsyncDisposable
         Url = url;
         Browser = new HttpClient(new SocketsHttpHandler { CookieContainer = Jar, MaxAutomaticRedirections = 20 });
         Stay = new HttpClient(new SocketsHttpHandler { CookieContainer = Jar, AllowAutoRedirect = false });
+        Browser.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+        Stay.DefaultRequestHeaders.Accept.ParseAdd("text/html");
     }
 
     public ZitadelAuth Auth { get; }
@@ -161,6 +163,7 @@ public sealed class App : IAsyncDisposable
     {
         using var client = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         using var request = new HttpRequestMessage(method, Url + path);
+        request.Headers.TryAddWithoutValidation("accept", "text/html");
         if (cookies is not null) request.Headers.TryAddWithoutValidation("cookie", cookies);
         return await client.SendAsync(request);
     }

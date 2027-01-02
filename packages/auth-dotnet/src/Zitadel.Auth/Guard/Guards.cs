@@ -63,7 +63,17 @@ internal static class GuardChain
 
     public static object? OwnerOf(IZitadelGuard guard) => Authenticating(guard) is IOwnedGuard owned ? owned.Owner : null;
 
-    public static bool IsPageLoad(HttpRequestMessage request) => request.Method.Method is "GET" or "HEAD";
+    /// <summary>A GET or HEAD page load of a browser: it has no Authorization header and accepts text/html.</summary>
+    public static bool IsBrowserPage(HttpRequestMessage request) =>
+        request.Method.Method is "GET" or "HEAD" && Messages.Header(request, "authorization") is null && AcceptsHtml(request);
+
+    private static bool AcceptsHtml(HttpRequestMessage request) =>
+        request.Headers.NonValidated.TryGetValues("accept", out var values)
+        && values.SelectMany(value => value.Split(',')).Any(part => part.Split(';')[0].Trim().Equals("text/html", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The refusal of a request that has no caller and is not a browser page load: 401 with a challenge, never a redirect.</summary>
+    public static ZitadelRefuse Unauthenticated() => ZitadelRefuse.Of(401, ZitadelErrorCode.LoginRequired, Binding.Challenges(new(), "", []));
+
     public static bool SamePath(string one, string other) => one.TrimEnd('/') == other.TrimEnd('/');
     public static ZitadelRefuse Loop(string field) => ZitadelRefuse.Of(500, ZitadelErrorCode.ConfigInvalid, cause: ZitadelAuthException.Config(field));
 }
@@ -105,9 +115,9 @@ public sealed class ZitadelLoginGuard : IZitadelGuard, IOwnedGuard
     private async Task<ZitadelGuardResult> LoginAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var url = request.RequestUri!;
+        if (!GuardChain.IsBrowserPage(request)) return GuardChain.Unauthenticated();
         if (_parts.LoginPath is { } loginPath)
         {
-            if (!GuardChain.IsPageLoad(request)) return ZitadelRefuse.Of(401, ZitadelErrorCode.LoginRequired);
             var signIn = _parts.SignIn ?? new();
             try { signIn.Check(); }
             catch (ZitadelAuthException error) { return ZitadelRefuse.Of(500, ZitadelErrorCode.ConfigInvalid, cause: error); }
@@ -116,7 +126,7 @@ public sealed class ZitadelLoginGuard : IZitadelGuard, IOwnedGuard
                 ? GuardChain.Loop("loginPath")
                 : new ZitadelRedirectResult(new Uri(location, UriKind.Relative), []);
         }
-        if (_parts.Login is null || !GuardChain.IsPageLoad(request)) return ZitadelRefuse.Of(401, ZitadelErrorCode.LoginRequired);
+        if (_parts.Login is null) return ZitadelRefuse.Of(401, ZitadelErrorCode.LoginRequired);
         try
         {
             var redirect = await _parts.Login.StartAsync(new ZitadelLoginStartOptions { ReturnTo = url.PathAndQuery }, request, cancellationToken).ConfigureAwait(false);
@@ -351,7 +361,7 @@ public sealed class ZitadelAssuranceGuard : IZitadelGuard, IWrappingGuard
         var result = await GuardChain.CurrentAsync(First, request, context, cancellationToken).ConfigureAwait(false);
         if (result is not ZitadelProceed proceed) return result;
         if (proceed.Principal is { } p && _assurance.Met(p.Acr, p.Amr, p.AuthTime, _parts.Clock.Now(), _parts.Leeway, _parts.MfaAcrValues)) return result;
-        if (_parts.Login is { } login && GuardChain.IsPageLoad(request) && proceed.Session is not null && Messages.Header(request, "authorization") is null)
+        if (_parts.Login is { } login && GuardChain.IsBrowserPage(request) && proceed.Session is not null)
         {
             try
             {

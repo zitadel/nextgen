@@ -35,8 +35,8 @@ var pay = auth.Guards.StepUp(new ZitadelAssurance(Mfa: true, MaxAgeSeconds: 300)
 var payApi = auth.Guards.StepUp(new ZitadelAssurance(Mfa: true), auth.Guards.Reject());
 ```
 
-A page is sent to a new login. An API answers 401 with `insufficient_user_authentication` (RFC 9470).
+A browser page load is sent to a new login. A page load is a GET or HEAD that accepts `text/html` and has no `Authorization` header. Any other request without a session gets 401 with a `WWW-Authenticate` challenge. An API answers 401 with `insufficient_user_authentication` (RFC 9470).
 
 ## Signed-out pages
 
-`auth.Guards.SignedOut("/home")` passes a request without a session, and sends a signed-in user to the path that you give. It serves pages such as the login page of the [hosted login](web-components.md). In that mode `auth.Guards.Login(signIn)` sends a page load without a session to the login page of your application.
+`auth.Guards.SignedOut("/home")` passes a request without a session, and sends a signed-in user to the path that you give. It serves pages such as the login page of the [hosted login](web-components.md). In that mode `auth.Guards.Login(signIn)` sends a browser page load without a session to the login page of your application, and answers any other request with 401 and a challenge.

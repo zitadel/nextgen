@@ -92,15 +92,16 @@ internal static class Principals
     public static IReadOnlyList<string> Texts(ZitadelClaims claims, string name) => [.. claims.Strings(name).Where(v => v.Length > 0)];
 
     public static ZitadelPrincipal Create(ZitadelClaims claims, ZitadelAccessToken? token, string? team,
-        IReadOnlyDictionary<string, IReadOnlyList<ZitadelTeamId>> roles, bool audienceShowsLogin)
+        IReadOnlyDictionary<string, IReadOnlyList<ZitadelTeamId>> roles, bool audienceShowsLogin, bool delegationShowsLogin = false)
     {
         var id = Text(claims, "sub") ?? throw new ZitadelAuthException(ZitadelErrorCode.TokenInvalid);
         var clientId = Text(claims, "client_id");
         long? authTime = claims.Get("auth_time") is { ValueKind: JsonValueKind.Number } time && Math.Abs(time.GetDouble()) < 2e11 ? (long)time.GetDouble() : null;
         var machine = clientId is not null && (clientId == id
             || (clientId == claims.String("username") && Text(claims, "sid") is null));
+        var delegated = delegationShowsLogin && Text(claims, "delegation_id") is not null;
         var person = !machine && (authTime is not null || Text(claims, "acr") is not null || Texts(claims, "amr").Count > 0
-            || Text(claims, "sid") is not null || (audienceShowsLogin && clientId is not null && Texts(claims, "aud").Contains(clientId)));
+            || Text(claims, "sid") is not null || delegated || (audienceShowsLogin && clientId is not null && Texts(claims, "aud").Contains(clientId)));
         var scopes = claims.String("scope") is { } list ? list.Split(' ') : [.. Texts(claims, "scope")];
         string? actor = claims.Get("act") is { ValueKind: JsonValueKind.Object } act ? Text(new ZitadelClaims(act), "sub") : null;
         return new ZitadelPrincipal(
@@ -161,6 +162,6 @@ public sealed class ZitadelV5Dialect : IZitadelDialect
         var team = Principals.Text(claims, "team_id");
         IReadOnlyList<ZitadelTeamId> teams = team is null ? [] : [ZitadelTeamId.From(team)];
         var roles = Principals.Texts(claims, "roles").Distinct().ToDictionary(role => role, _ => teams, StringComparer.Ordinal);
-        return Principals.Create(claims, token, team, roles, false);
+        return Principals.Create(claims, token, team, roles, audienceShowsLogin: true, delegationShowsLogin: true);
     }
 }

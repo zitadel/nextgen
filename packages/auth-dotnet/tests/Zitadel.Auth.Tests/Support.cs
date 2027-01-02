@@ -85,7 +85,7 @@ internal sealed class Browser
     public async Task<HttpResponseMessage> SendAsync(string url, HttpMethod? method = null, HttpContent? content = null,
         params (string, string)[] headers)
     {
-        var request = Support.Request(url, method, headers);
+        var request = Support.Request(url, method, [("accept", "text/html"), .. headers]);
         request.Content = content;
         request.Headers.TryAddWithoutValidation("cookie", string.Join("; ", _jar.Select(c => $"{c.Key}={c.Value}")));
         HttpResponseMessage response;
@@ -157,7 +157,7 @@ internal sealed class HostedApp
     }
 
     public static HttpRequestMessage Request(string path, string cookie = "tok", HttpMethod? method = null) =>
-        Support.Request(path, method, ("cookie", $"__Host-zitadel_session_abc={cookie}"), ("sec-fetch-site", "same-origin"));
+        Support.Request(path, method, ("cookie", $"__Host-zitadel_session_abc={cookie}"), ("sec-fetch-site", "same-origin"), ("accept", "text/html"));
 
     public async Task<HttpResponseMessage> SendAsync(string path, string cookie = "tok", HttpMethod? method = null)
     {

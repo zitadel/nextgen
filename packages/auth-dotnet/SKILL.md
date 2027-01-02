@@ -34,7 +34,7 @@ app.UseZitadel();
 
 ## Protect routes
 
-A guard decides about each request, and `RequireZitadel` runs the endpoint only when the guard agrees. Use `auth.Guards.Login()`, `auth.Guards.Role(...)`, `auth.Guards.Scope(...)` or `auth.Guards.StepUp(...)`. A request with a `Bearer` or `DPoP` token is decided by the token alone, and a bad token is refused. More: [guards](docs/guards.md) and [frameworks](docs/frameworks.md).
+A guard decides about each request, and `RequireZitadel` runs the endpoint only when the guard agrees. Use `auth.Guards.Login()`, `auth.Guards.Role(...)`, `auth.Guards.Scope(...)` or `auth.Guards.StepUp(...)`. A request with a `Bearer` or `DPoP` token is decided by the token alone, and a bad token is refused. Only a browser page load (GET or HEAD that accepts `text/html`, with no `Authorization` header) is redirected to the login. Any other request without a session gets 401 with a `WWW-Authenticate` challenge. More: [guards](docs/guards.md) and [frameworks](docs/frameworks.md).
 
 ## Protect an API
 
