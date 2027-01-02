@@ -6,16 +6,16 @@ use http::{HeaderValue, StatusCode};
 use poem::endpoint::make;
 use poem::listener::Listener;
 use poem::test::TestClient;
-use poem::{Endpoint, EndpointExt, Request, Route, handler};
+use poem::{Endpoint, EndpointExt, Request, Response, Route, handler};
 use serde_json::json;
 
 use super::*;
 use crate::dialect::{ZitadelDialect as _, ZitadelPrincipal, ZitadelV5Dialect};
 use crate::failure::ZitadelAuthError;
 use crate::guard::{
-    ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, from_fn,
+    ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, ZitadelRefuse, from_fn,
 };
-use crate::poem::ZitadelPoemPrincipal;
+use crate::poem::{ZitadelPoemPrincipal, ZitadelPoemRefusal};
 
 fn principal(sub: &str) -> ZitadelPrincipal {
     let claims = json!({"sub": sub, "sid": "s"});
@@ -381,4 +381,120 @@ async fn a_host_that_is_not_an_authority_is_refused_with_400_before_the_handler(
 
     answer.assert_status(StatusCode::BAD_REQUEST);
     assert_eq!(hits.load(Ordering::SeqCst), 0);
+}
+
+/// Decides by the `x-case` header, as the checks of a role or a scope do.
+fn by_case() -> impl ZitadelGuard {
+    from_fn(|request: ZitadelGuardRequest| async move {
+        let case = request
+            .parts
+            .headers
+            .get("x-case")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_owned();
+        match case.as_str() {
+            "bad-token" => ZitadelGuardResult::refuse(ZitadelAuthError::token_invalid(
+                "the token is not valid",
+            )),
+            "wrong-role" => {
+                let mut refuse =
+                    ZitadelRefuse::from(ZitadelAuthError::permission_missing(Vec::new()));
+                refuse
+                    .headers
+                    .append(SET_COOKIE, HeaderValue::from_static("probe=1; Path=/"));
+                ZitadelGuardResult::Refuse(refuse)
+            }
+            "missing-scope" => {
+                ZitadelGuardResult::refuse(ZitadelAuthError::permission_missing(vec![
+                    "read".to_owned(),
+                ]))
+            }
+            "right-role" => approve("ada"),
+            _ => ZitadelGuardResult::refuse(ZitadelAuthError::login_required(None)),
+        }
+    })
+}
+
+/// The application's own handling of a refusal: it adds a header and keeps the refusal's own.
+async fn handled(refusal: ZitadelPoemRefusal) -> Response {
+    let mut response = refusal.as_response();
+    response
+        .headers_mut()
+        .insert("x-handled", HeaderValue::from_static("yes"));
+    response
+}
+
+/// Asks the guarded route with one case, behind the `catch_error` of the application.
+async fn answer(case: &str) -> poem::test::TestResponse {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let app = Route::new().at(
+        "/private",
+        counting(Arc::clone(&hits))
+            .with(ZitadelPoemRequire::new(by_case()))
+            .catch_error(handled),
+    );
+    TestClient::new(app)
+        .get("/private")
+        .header("x-case", case)
+        .send()
+        .await
+}
+
+#[tokio::test]
+async fn anonymous_is_refused_with_its_challenge() {
+    let answer = answer("anonymous").await;
+    answer.assert_status(StatusCode::UNAUTHORIZED);
+    assert!(answer.0.headers().contains_key("www-authenticate"));
+}
+
+#[tokio::test]
+async fn bad_token_is_refused_with_invalid_token() {
+    let answer = answer("bad-token").await;
+    answer.assert_status(StatusCode::UNAUTHORIZED);
+    let challenge = answer
+        .0
+        .headers()
+        .get("www-authenticate")
+        .and_then(|v| v.to_str().ok());
+    assert!(challenge.is_some_and(|c| c.contains("invalid_token")));
+}
+
+#[tokio::test]
+async fn wrong_role_is_forbidden() {
+    let answer = answer("wrong-role").await;
+    answer.assert_status(StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn missing_scope_is_forbidden() {
+    let answer = answer("missing-scope").await;
+    answer.assert_status(StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn right_role_reaches_the_handler() {
+    let answer = answer("right-role").await;
+    answer.assert_status(StatusCode::OK);
+    assert!(!answer.0.headers().contains_key("x-handled"));
+}
+
+#[tokio::test]
+async fn a_refusal_keeps_its_headers_through_the_application_handler() {
+    let answer = answer("wrong-role").await;
+    answer.assert_status(StatusCode::FORBIDDEN);
+    assert_eq!(
+        answer
+            .0
+            .headers()
+            .get("x-handled")
+            .and_then(|v| v.to_str().ok()),
+        Some("yes")
+    );
+    let cookie = answer
+        .0
+        .headers()
+        .get(SET_COOKIE)
+        .and_then(|v| v.to_str().ok());
+    assert!(cookie.is_some_and(|c| c.starts_with("probe=1")));
 }

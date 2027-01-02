@@ -560,8 +560,10 @@ pub(crate) enum Decided {
         /// The headers of the answer: cookies of the guard and the other ones.
         headers: HeaderMap,
     },
-    /// The request ends with this answer.
-    Answer(http::Response<ZitadelBody>),
+    /// The browser goes elsewhere, with the answer of the redirect.
+    Redirect(http::Response<ZitadelBody>),
+    /// The request ends here with the answer of the refusal.
+    Refuse(http::Response<ZitadelBody>),
 }
 
 #[cfg(any(feature = "warp", feature = "rocket"))]
@@ -623,7 +625,7 @@ pub(crate) async fn decide_with(
         ZitadelGuardResult::Redirect(redirect) => {
             let mut response: http::Response<ZitadelBody> = redirect.found();
             secure_cookies(local, response.headers_mut());
-            Decided::Answer(response)
+            Decided::Redirect(response)
         }
         ZitadelGuardResult::Refuse(refuse) => {
             tracing::warn!(
@@ -633,13 +635,14 @@ pub(crate) async fn decide_with(
             );
             let mut response = refuse.into_response();
             secure_cookies(local, response.headers_mut());
-            Decided::Answer(response)
+            Decided::Refuse(response)
         }
     };
     (decided, seen.parts.extensions)
 }
 
 #[cfg(any(
+    feature = "actix",
     feature = "warp",
     feature = "rocket",
     feature = "poem",

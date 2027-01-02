@@ -185,7 +185,7 @@ where
     };
     let seen = reads.then(|| body.clone());
     match decide(guard, parts, seen).await {
-        Decided::Answer(answer) => into_warp(buffered(answer).await),
+        Decided::Redirect(answer) | Decided::Refuse(answer) => into_warp(buffered(answer).await),
         Decided::Proceed {
             principal: Some(principal),
             headers,

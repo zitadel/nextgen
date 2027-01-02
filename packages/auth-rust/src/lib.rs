@@ -74,8 +74,8 @@ pub use self::poem::ZitadelPoemMcp;
 #[cfg(feature = "poem")]
 #[cfg_attr(docsrs, doc(cfg(feature = "poem")))]
 pub use self::poem::{
-    ZitadelPoemPrincipal, ZitadelPoemRequire, ZitadelPoemRoutes, ZitadelPoemSession,
-    ZitadelPoemSessionEndpoint,
+    ZitadelPoemPrincipal, ZitadelPoemRefusal, ZitadelPoemRequire, ZitadelPoemRoutes,
+    ZitadelPoemSession, ZitadelPoemSessionEndpoint,
 };
 #[cfg(feature = "rocket")]
 #[cfg_attr(docsrs, doc(cfg(feature = "rocket")))]

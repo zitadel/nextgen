@@ -7,7 +7,7 @@ mod routes;
 mod session;
 
 pub use principal::ZitadelPoemPrincipal;
-pub use require::{ZitadelPoemEndpoint, ZitadelPoemRequire};
+pub use require::{ZitadelPoemEndpoint, ZitadelPoemRefusal, ZitadelPoemRequire};
 #[cfg(feature = "mcp-rmcp-3")]
 pub use routes::ZitadelPoemMcp;
 pub use routes::ZitadelPoemRoutes;

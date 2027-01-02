@@ -3,6 +3,8 @@
 use std::sync::Arc;
 
 use bytes::Bytes;
+use http::HeaderMap;
+use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use http_body_util::{BodyExt, LengthLimitError, Limited};
 use salvo::http::{ReqBody, StatusCode};
 use salvo::{Depot, FlowCtrl, Handler, Request, Response, async_trait};
@@ -12,8 +14,9 @@ use crate::adapter;
 use crate::failure::ZitadelAuthError;
 use crate::guard::{Decided, ZitadelGuard, ZitadelRefuse, buffered, decide_with};
 
-/// A hoop that protects the routes under it with a guard. A refusal is written as the answer and
-/// stops the chain, so the handler never runs. A caller that the guard approves is put into the
+/// A hoop that protects the routes under it with a guard. A refusal keeps its status and headers,
+/// has no body, and stops the chain, so the handler never runs and the catchers of the application
+/// write the body. A caller that the guard approves is put into the
 /// depot, where [`crate::salvo::ZitadelSalvoDepotExt::zitadel_principal`] reads it.
 #[derive(Clone)]
 pub struct ZitadelSalvoRequire {
@@ -69,9 +72,12 @@ impl Handler for ZitadelSalvoRequire {
         let (decided, extensions) = decide_with(self.guard.as_ref(), parts, seen).await;
         adapter::sync(&extensions, req.extensions_mut());
         match decided {
-            Decided::Answer(answer) => {
+            Decided::Redirect(answer) => {
                 write(res, buffered(answer).await);
                 ctrl.skip_rest();
+            }
+            Decided::Refuse(answer) => {
+                refuse_answer(res, ctrl, buffered(answer).await, &HeaderMap::new());
             }
             Decided::Proceed {
                 principal: Some(principal),
@@ -82,11 +88,11 @@ impl Handler for ZitadelSalvoRequire {
                 adapter::merge(res.headers_mut(), &headers);
             }
             Decided::Proceed {
-                principal: None, ..
+                principal: None,
+                headers,
             } => {
                 let refusal = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
-                write(res, buffered(refusal.into_response()).await);
-                ctrl.skip_rest();
+                refuse_answer(res, ctrl, buffered(refusal.into_response()).await, &headers);
             }
         }
     }
@@ -111,6 +117,25 @@ async fn read_body(body: ReqBody, limit: usize) -> Result<Bytes, BodyError> {
 
 pub(super) fn refuse(res: &mut Response, ctrl: &mut FlowCtrl, status: StatusCode) {
     res.status_code(status);
+    ctrl.skip_rest();
+}
+
+/// Writes a refusal with its status and headers, but without a body. Salvo runs its catchers for
+/// an error without a body, so the application writes the answer. The headers that describe the
+/// body of the refusal are dropped, and those of the chain are added.
+fn refuse_answer(
+    res: &mut Response,
+    ctrl: &mut FlowCtrl,
+    answer: http::Response<Bytes>,
+    headers: &HeaderMap,
+) {
+    let (parts, _) = answer.into_parts();
+    let mut own = parts.headers;
+    own.remove(CONTENT_TYPE);
+    own.remove(CONTENT_LENGTH);
+    res.status_code(parts.status);
+    adapter::merge(res.headers_mut(), &own);
+    adapter::merge(res.headers_mut(), headers);
     ctrl.skip_rest();
 }
 

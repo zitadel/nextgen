@@ -7,6 +7,7 @@ use actix_web::dev::{Service, ServiceRequest, ServiceResponse, Transform, forwar
 use actix_web::error::PayloadError;
 use actix_web::{FromRequest, HttpMessage, web};
 
+use super::error::refused;
 use super::request::{Approved, BoxedPayloadStream, GuardOwner, LocalFuture, SessionUser, parts};
 use super::response::{append, response, secure_headers, set_own_cookies};
 use crate::dialect::ZitadelPrincipal;
@@ -117,8 +118,9 @@ where
                     if let Some(refuse) = another {
                         let mut answer = refuse.into_response();
                         secure_headers(&secure, answer.headers_mut());
-                        let answer = response(answer).await;
-                        return Ok(request.into_response(answer).map_into_right_body());
+                        return Ok(request
+                            .error_response(refused(answer).await)
+                            .map_into_right_body());
                     }
                     request.extensions_mut().insert(GuardOwner(owner));
                     // A caller of a token is not the user of a session cookie.
@@ -154,8 +156,9 @@ where
                 ZitadelGuardResult::Refuse(refuse) => {
                     let mut answer = refuse.into_response();
                     secure_headers(&secure, answer.headers_mut());
-                    let answer = response(answer).await;
-                    Ok(request.into_response(answer).map_into_right_body())
+                    Ok(request
+                        .error_response(refused(answer).await)
+                        .map_into_right_body())
                 }
             }
         })

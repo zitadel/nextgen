@@ -104,7 +104,7 @@ impl Handler for Guarded {
             return Outcome::Error(Status::BadRequest);
         };
         match decide(self.guard.as_ref(), parts, None).await {
-            Decided::Answer(answer) => {
+            Decided::Redirect(answer) | Decided::Refuse(answer) => {
                 let (head, body) = buffered(answer).await.into_parts();
                 if head.status.is_redirection() {
                     return Outcome::Success(respond(head.status.as_u16(), &head.headers, &body));
