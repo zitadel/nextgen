@@ -5,7 +5,6 @@ package fiberauth
 import (
 	"bytes"
 	"errors"
-	"io"
 	"net/http"
 	"strings"
 
@@ -93,31 +92,24 @@ func SessionWithConfig(a *auth.ZitadelAuth, config Config) fiber.Handler {
 	if err != nil {
 		panic(err)
 	}
-	return adapt(config, m.Handler, 0)
+	return adapt(config, m.Handler)
 }
 
-// Require applies one guard to a route. Fiber handlers read the body that the
-// server has already buffered, so a guard with a body limit is enforced here: a
-// larger body is answered with 413 before the handler runs.
+// Require applies one guard to a route. A guard with a body limit answers a
+// larger body with 413 before the handler runs.
 func Require(g guard.ZitadelGuard) fiber.Handler {
 	return RequireWithConfig(g, Config{})
 }
 
 // RequireWithConfig is Require with a Config.
 func RequireWithConfig(g guard.ZitadelGuard, config Config) fiber.Handler {
-	var limit int64
-	if limited, ok := g.(guard.ZitadelBodyLimiter); ok {
-		limit = limited.BodyLimit()
-	}
-	return adapt(config, guard.Middleware(g), limit)
+	return adapt(config, guard.Middleware(g))
 }
 
 // adapt runs a net/http middleware in front of a Fiber handler. The middleware
 // writes into a recorder, so a refusal is not sent until the config has seen it,
 // and the handler behind it runs only when the middleware passes the request on.
-// A body limit above zero is checked after the middleware passes the request, on
-// the body as it was read, and a larger body is answered with 413.
-func adapt(config Config, middleware func(http.Handler) http.Handler, limit int64) fiber.Handler {
+func adapt(config Config, middleware func(http.Handler) http.Handler) fiber.Handler {
 	handle := config.ErrorHandler
 	if handle == nil {
 		handle = DefaultErrorHandler
@@ -139,9 +131,6 @@ func adapt(config Config, middleware func(http.Handler) http.Handler, limit int6
 			return answer(c, rec, handle)
 		}
 		copyHeader(c, rec.header, "")
-		if err := readWithin(passed, limit); err != nil {
-			return err
-		}
 		ctx := passed.Context()
 		c.SetContext(ctx)
 		if p, ok := guard.PrincipalFrom(ctx); ok {
@@ -152,22 +141,6 @@ func adapt(config Config, middleware func(http.Handler) http.Handler, limit int6
 		}
 		return c.Next()
 	}
-}
-
-// readWithin reads the body of a request that a guard passed, when the guard has
-// a body limit. A body over the limit is 413. Any other read error is returned
-// as it is, so the app's error handler decides its status.
-func readWithin(r *http.Request, limit int64) error {
-	if limit <= 0 || r.Body == nil {
-		return nil
-	}
-	if _, err := io.Copy(io.Discard, r.Body); err != nil {
-		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-			return fiber.NewError(http.StatusRequestEntityTooLarge, http.StatusText(http.StatusRequestEntityTooLarge))
-		}
-		return err
-	}
-	return nil
 }
 
 // answer sends what a middleware wrote when it did not pass the request on. A

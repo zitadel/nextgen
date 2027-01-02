@@ -3,7 +3,11 @@
 package guard
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -206,9 +210,15 @@ func (r ZitadelGuardResult) Write(w http.ResponseWriter, request *http.Request) 
 // setCookie writes a cookie that only travels over https, except to the own
 // machine, where development runs on http.
 func setCookie(w http.ResponseWriter, r *http.Request, c *http.Cookie) {
+	http.SetCookie(w, cookieFor(r, c))
+}
+
+// cookieFor is the cookie as it is sent: Secure, unless the request is for the
+// own machine.
+func cookieFor(r *http.Request, c *http.Cookie) *http.Cookie {
 	out := *c
 	out.Secure = c.Secure || !wire.Loopback((&url.URL{Host: r.Host}).Hostname())
-	http.SetCookie(w, &out)
+	return &out
 }
 
 // Context returns a context with the caller and the session of the result.
@@ -264,24 +274,153 @@ func PrincipalFrom(ctx context.Context) (dialect.ZitadelPrincipal, bool) {
 }
 
 // Middleware protects a handler with a guard. Stacked guards approve one caller.
-func Middleware(g ZitadelGuard) func(http.Handler) http.Handler {
+// A guard with a body limit answers a larger body with 413 before the handler
+// runs, and the handler reads the same bytes as before.
+func Middleware(g ZitadelGuard, opts ...MiddlewareOption) func(http.Handler) http.Handler {
+	var o middlewareOptions
+	for _, f := range opts {
+		f(&o)
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if g == nil {
-				ZitadelGuardResult{}.Write(w, r)
+				respond(w, r, ZitadelGuardResult{}, o.handle)
 				return
 			}
-			if l, ok := g.(ZitadelBodyLimiter); ok && r.Body != nil && l.BodyLimit() > 0 {
-				r.Body = http.MaxBytesReader(w, r.Body, l.BodyLimit())
+			limit := bodyLimit(g)
+			if limit > 0 && r.Body != nil {
+				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}
 			result := chained(r, g.Decide(r))
-			result.Write(w, r)
-			if result.Allowed() {
-				next.ServeHTTP(w, r.WithContext(approve(r, g, result)))
+			var body []byte
+			if result.Allowed() && limit > 0 && r.Body != nil {
+				b, err := io.ReadAll(r.Body)
+				if err != nil {
+					result = bodyError(result, err)
+				}
+				body = b
 			}
+			if !result.Allowed() {
+				respond(w, r, result, o.handle)
+				return
+			}
+			result.Write(w, r)
+			passed := r.WithContext(approve(r, g, result))
+			if body != nil {
+				passed.Body = io.NopCloser(bytes.NewReader(body))
+			}
+			next.ServeHTTP(w, passed)
 		})
 	}
 }
+
+// bodyLimit is the largest body that the guard lets through, or zero.
+func bodyLimit(g ZitadelGuard) int64 {
+	if l, ok := g.(ZitadelBodyLimiter); ok {
+		return max(l.BodyLimit(), 0)
+	}
+	return 0
+}
+
+// bodyError refuses a request whose body could not be read within the limit: 413
+// for a body over the limit, and 500 for any other read error.
+func bodyError(result ZitadelGuardResult, err error) ZitadelGuardResult {
+	status := http.StatusInternalServerError
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		status = http.StatusRequestEntityTooLarge
+	}
+	return Refuse(status, "", WithCause(err)).WithCookies(result.cookies...).WithHeaders(result.header)
+}
+
+// MiddlewareOption changes how a Middleware answers.
+type MiddlewareOption func(*middlewareOptions)
+
+type middlewareOptions struct{ handle ErrorHandler }
+
+// ErrorHandler answers a request that a guard refused. The status, the headers
+// and the cookies of the refusal are already on w when it runs, except
+// Content-Type, which the handler sets when it writes Body. The handler behind
+// the guard never runs for a refused request. If the handler writes no response,
+// the status of the refusal is sent with no body.
+type ErrorHandler func(w http.ResponseWriter, r *http.Request, refusal *Refusal)
+
+// WithErrorHandler lets the app answer a refused request with its own error
+// handling. Without it, a refusal is written as it is.
+func WithErrorHandler(handle ErrorHandler) MiddlewareOption {
+	return func(o *middlewareOptions) { o.handle = handle }
+}
+
+// respond writes the answer of a guard that did not pass the request on. A
+// redirect, and every refusal without an ErrorHandler, is written as it is.
+func respond(w http.ResponseWriter, r *http.Request, result ZitadelGuardResult, handle ErrorHandler) {
+	if handle == nil || result.outcome != refuse {
+		result.Write(w, r)
+		return
+	}
+	refusal := result.refusal(r)
+	for name, values := range refusal.Header {
+		if name == "Content-Type" {
+			continue
+		}
+		for _, v := range values {
+			w.Header().Add(name, v)
+		}
+	}
+	answer := &answerWriter{ResponseWriter: w}
+	handle(answer, r, refusal)
+	if !answer.wrote {
+		w.WriteHeader(refusal.Status)
+	}
+}
+
+// refusal is the answer of a refused result as an ErrorHandler receives it.
+func (r ZitadelGuardResult) refusal(request *http.Request) *Refusal {
+	header := r.header.Clone()
+	if header == nil {
+		header = http.Header{}
+	}
+	for _, c := range r.cookies {
+		header.Add("Set-Cookie", cookieFor(request, c).String())
+	}
+	status := r.status
+	if status < http.StatusBadRequest {
+		status = http.StatusInternalServerError
+	}
+	out := &Refusal{Status: status, Header: header}
+	if len(r.cookies) > 0 {
+		header.Set("Cache-Control", "private, no-store")
+	}
+	if r.problem != nil {
+		body, err := json.Marshal(r.problem)
+		if err == nil {
+			out.Body = body
+		}
+		header.Set("Content-Type", "application/problem+json")
+		header.Set("Cache-Control", "no-store")
+	}
+	return out
+}
+
+// answerWriter records whether the error handler wrote a response.
+type answerWriter struct {
+	http.ResponseWriter
+	wrote bool
+}
+
+// WriteHeader records that a response was written.
+func (w *answerWriter) WriteHeader(status int) {
+	w.wrote = true
+	w.ResponseWriter.WriteHeader(status)
+}
+
+// Write records that a response was written.
+func (w *answerWriter) Write(p []byte) (int, error) {
+	w.wrote = true
+	return w.ResponseWriter.Write(p)
+}
+
+// Unwrap returns the writer behind it, for http.ResponseController.
+func (w *answerWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // token68 are the characters of a Bearer token (RFC 9110).
 const token68 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~+/="

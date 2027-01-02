@@ -3,7 +3,7 @@ package guard_test
 import (
 	"context"
 	"errors"
-	"go.zitadel.com/auth/login"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -18,6 +18,7 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/testkit"
@@ -554,5 +555,128 @@ func TestCookiesOnAppLocalhostAreSecure(t *testing.T) {
 	}
 	if insecure.Secure {
 		t.Error("the cookie of the caller was changed")
+	}
+}
+
+type limited struct {
+	guard.ZitadelGuard
+	limit int64
+}
+
+func (l limited) BodyLimit() int64 { return l.limit }
+
+type brokenBody struct{}
+
+func (brokenBody) Read([]byte) (int, error) { return 0, errors.New("broken") }
+
+func serveWithHandler(g guard.ZitadelGuard, handle guard.ErrorHandler, r *http.Request, reached *bool) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	guard.Middleware(g, guard.WithErrorHandler(handle))(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*reached = true
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write(body)
+	})).ServeHTTP(w, r)
+	return w
+}
+
+func TestErrorHandlerReceivesTheRefusalWithItsHeadersAndCookies(t *testing.T) {
+	t.Parallel()
+	g := fixed(guard.Refuse(401, failure.CodeLoginRequired, guard.WithHeader("WWW-Authenticate", "Bearer")).
+		WithCookies(&http.Cookie{Name: "c", Value: "v"}))
+	var got *guard.Refusal
+	reached := false
+	w := serveWithHandler(g, func(w http.ResponseWriter, _ *http.Request, refusal *guard.Refusal) {
+		got = refusal
+		if w.Header().Get("WWW-Authenticate") != "Bearer" || !strings.Contains(w.Header().Get("Set-Cookie"), "c=v") {
+			t.Error("headers are not on the response", w.Header())
+		}
+		w.WriteHeader(http.StatusTeapot)
+	}, get(), &reached)
+	if w.Code != http.StatusTeapot || reached {
+		t.Fatal(w.Code, reached)
+	}
+	if got == nil || got.Status != http.StatusUnauthorized || got.Error() != "Unauthorized" || !strings.Contains(got.Header.Get("Set-Cookie"), "c=v") {
+		t.Fatal(got)
+	}
+}
+
+func TestErrorHandlerThatWritesNothingSendsTheStatus(t *testing.T) {
+	t.Parallel()
+	reached := false
+	w := serveWithHandler(fixed(guard.Refuse(403, failure.CodePermissionMissing)), func(http.ResponseWriter, *http.Request, *guard.Refusal) {}, get(), &reached)
+	if w.Code != http.StatusForbidden || reached {
+		t.Fatal(w.Code, reached)
+	}
+}
+
+func TestRedirectIsSentWithoutTheErrorHandler(t *testing.T) {
+	t.Parallel()
+	reached := false
+	location := &url.URL{Path: "/login"}
+	g := fixed(guard.Redirect(login.ZitadelRedirect{Location: location}))
+	w := serveWithHandler(g, func(http.ResponseWriter, *http.Request, *guard.Refusal) {
+		t.Error("a redirect is not a refusal")
+	}, get(), &reached)
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/login" || reached {
+		t.Fatal(w.Code, w.Header(), reached)
+	}
+}
+
+func TestOversizedBodyIsRefusedWith413BeforeTheHandler(t *testing.T) {
+	t.Parallel()
+	reached := false
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("12345"))
+	w := serveWithHandler(limited{fixed(guard.Proceed(dialect.ZitadelPrincipal{}, nil)), 4}, nil, r, &reached)
+	if w.Code != http.StatusRequestEntityTooLarge || reached {
+		t.Fatal(w.Code, reached)
+	}
+}
+
+func TestAnOversizedBodyOfARefusedRequestIsNotRead(t *testing.T) {
+	t.Parallel()
+	reached := false
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("12345"))
+	w := serveWithHandler(limited{fixed(guard.Refuse(401, failure.CodeLoginRequired)), 4}, nil, r, &reached)
+	if w.Code != http.StatusUnauthorized || reached {
+		t.Fatal(w.Code, reached)
+	}
+}
+
+func TestBodyWithinTheLimitReachesTheHandlerWhole(t *testing.T) {
+	t.Parallel()
+	reached := false
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("1234"))
+	w := serveWithHandler(limited{fixed(guard.Proceed(dialect.ZitadelPrincipal{}, nil)), 4}, nil, r, &reached)
+	if w.Code != http.StatusOK || w.Body.String() != "1234" || !reached {
+		t.Fatal(w.Code, w.Body, reached)
+	}
+}
+
+func TestOversizedRefusalKeepsTheCookies(t *testing.T) {
+	t.Parallel()
+	reached := false
+	var got *guard.Refusal
+	g := limited{fixed(guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithCookies(&http.Cookie{Name: "c", Value: "v"})), 4}
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("12345"))
+	serveWithHandler(g, func(w http.ResponseWriter, _ *http.Request, refusal *guard.Refusal) {
+		got = refusal
+	}, r, &reached)
+	if got == nil || got.Status != http.StatusRequestEntityTooLarge || !strings.Contains(got.Header.Get("Set-Cookie"), "c=v") || reached {
+		t.Fatal(got, reached)
+	}
+}
+
+func TestReadErrorOfAnAllowedBodyIsA500(t *testing.T) {
+	t.Parallel()
+	reached := false
+	r := httptest.NewRequest(http.MethodPost, "/", nil)
+	r.Body = io.NopCloser(brokenBody{})
+	w := serveWithHandler(limited{fixed(guard.Proceed(dialect.ZitadelPrincipal{}, nil)), 4}, nil, r, &reached)
+	if w.Code != http.StatusInternalServerError || reached {
+		t.Fatal(w.Code, reached)
 	}
 }
