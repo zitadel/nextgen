@@ -8,7 +8,19 @@
       "tokenExpiry": 3600,
       "requestMappings": [
         { "requestParam": "client_id", "match": "no-scope", "typeHeader": "at+jwt", "claims": { "amr": ["pwd"] } },
-        { "requestParam": "grant_type", "match": "*", "typeHeader": "at+jwt", "claims": { "amr": ["pwd"], "scope": "todos:read" } }
+        {
+          "requestParam": "grant_type",
+          "match": "*",
+          "typeHeader": "at+jwt",
+          "claims": {
+            "amr": ["pwd"],
+            "sub": "ada",
+            "scope": "todos:read reports:read",
+            "aud": ["https://orders.example.com", "todo-server", "web-example"],
+            "urn:zitadel:iam:user:resourceowner:id": "acme",
+            "urn:zitadel:iam:org:project:roles": { "admin": { "acme": "acme.example.com" } }
+          }
+        }
       ]
     }
   ]
