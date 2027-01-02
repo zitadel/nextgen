@@ -94,7 +94,10 @@ describe("toFastifyHook", () => {
     using server = await start((app) => {
       app.get("/me", { onRequest: toFastifyHook(auth.guards.login()) }, async () => "ran");
     });
-    const response = await fetch(`${server.url}/me`, { redirect: "manual" });
+    const response = await fetch(`${server.url}/me`, {
+      redirect: "manual",
+      headers: { accept: "text/html" },
+    });
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBeTruthy();
   });
@@ -224,9 +227,11 @@ describe("toFastifyHook", () => {
 
 describe("toFastifyRoutes", () => {
   const echo = async (request: Request) =>
-    new Response(`${request.method} ${new URL(request.url).pathname} ${await request.text()}`, {
-      headers: { "content-type": "text/plain", "x-content-type-options": "nosniff" },
-    });
+    new Response(
+      encodeURIComponent(
+        `${request.method} ${new URL(request.url).pathname} ${await request.text()}`,
+      ),
+    );
 
   it("gives a form post to the handler as it was sent", async () => {
     using server = await start((app) => {
@@ -238,7 +243,9 @@ describe("toFastifyRoutes", () => {
       body: "id_token_hint=a&state=b",
     });
     expect(response.status).toBe(200);
-    await expect(response.text()).resolves.toBe("POST /auth/logout id_token_hint=a&state=b");
+    await expect(response.text()).resolves.toBe(
+      encodeURIComponent("POST /auth/logout id_token_hint=a&state=b"),
+    );
   });
 
   it("gives a JSON body to the handler as the exact bytes that were sent", async () => {
@@ -251,7 +258,7 @@ describe("toFastifyRoutes", () => {
       headers: { "content-type": "application/json" },
       body: sent,
     });
-    await expect(response.text()).resolves.toBe(`POST /mcp ${sent}`);
+    await expect(response.text()).resolves.toBe(encodeURIComponent(`POST /mcp ${sent}`));
   });
 
   it("gives every method to the handler, and keeps the parser of another route", async () => {
