@@ -1,6 +1,6 @@
 ---
-name: zitadel-auth-actix
-description: Use when adding ZITADEL login, logout, protected pages or API protection to a Rust application that uses Actix Web, with the zitadel-auth-actix crate.
+name: zitadel-auth-rust-actix
+description: Use when adding ZITADEL login, logout, protected pages or API protection to a Rust application that uses Actix Web, with the zitadel-auth crate and its actix feature.
 ---
 
 # ZITADEL auth for Actix Web
@@ -18,7 +18,6 @@ description: Use when adding ZITADEL login, logout, protected pages or API prote
 
 ```toml
 [dependencies]
-zitadel-auth = "0.1"
 zitadel-auth = { version = "0.1", features = ["actix"] }
 ```
 
@@ -61,7 +60,7 @@ fn app(
 }
 ```
 
-`ZitadelActixRoutes::configure` mounts the login, callback and logout routes below `/auth`. `ZitadelActixRequire` puts a guard in front of a resource. `ZitadelActixUserSession` holds the session and `ZitadelActixPrincipal` holds the caller. A guard or the session middleware puts them into the request. A request without what a handler asks for gets status 401 and an empty body.
+`ZitadelActixRoutes::configure` mounts the login, callback and logout routes below `/auth`. `ZitadelActixRequire` puts a guard in front of a resource. `ZitadelActixUserSession` holds the session and `ZitadelActixPrincipal` holds the caller. A guard or the session middleware puts them into the request. A handler that takes them answers a request without a caller with status 401 and an empty body, and a guard sends a page load without a session to the login page with status 302.
 
 ## Optional sessions
 
@@ -95,7 +94,7 @@ use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::{ZitadelActixPrincipal, ZitadelActixRequire};
 
 async fn orders(caller: ZitadelActixPrincipal) -> String {
-    format!("Orders of {}\n", caller.id)
+    format!("Orders of {}\n", caller.id())
 }
 
 fn app(

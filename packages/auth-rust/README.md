@@ -20,14 +20,13 @@ Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works 
 
 ```toml
 [dependencies]
-zitadel-auth = { version = "0.1", features = ["mcp"] }
-zitadel-auth = { version = "0.1", features = ["axum"] } # for axum
+zitadel-auth = { version = "0.1", features = ["mcp", "axum"] } # add the feature of your adapter
 
 [dev-dependencies]
 zitadel-auth = { version = "0.1", features = ["testkit"] }
 ```
 
-The features `tokio` and `reqwest` are on by default. The other features are `mcp`, `opentelemetry` and `testkit`, `warp`, `rocket`, `poem`, `salvo`, `axum` and `actix` for the adapters in the table above, which are off by default. The MCP routes of each adapter need the feature `mcp` too. For Actix Web, add the crate `zitadel-auth-actix` instead of `zitadel-auth-axum`.
+The features `tokio` and `reqwest` are on by default. The other features are `mcp`, `opentelemetry` and `testkit`, `warp`, `rocket`, `poem`, `salvo`, `axum` and `actix` for the adapters in the table above, which are off by default. The MCP routes of each adapter need the feature `mcp` too. Each adapter is a feature of `zitadel-auth`, so one crate serves every framework.
 
 ## Quick start
 
@@ -127,7 +126,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-`login` sends a `GET` or `HEAD` request without a session to the login page and answers other requests with 401. `reject` answers 401 or 403 without a login page. `step_up` asks for a stronger or newer login (RFC 9470). These guards are for browsers that hold a session. An access token alone is no session, so on an API a request with a valid token is sent to the login page; protect an API with the resource guard in [Protect an API](#protect-an-api) instead. You can implement `ZitadelGuard` for your own rule. See [guards](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/guards.md). Actix Web uses `ZitadelRequire`, see [its README](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/actix/README.md).
+`login` sends a `GET` or `HEAD` request without a session to the login page and answers other requests with 401. `reject` answers 401 or 403 without a login page. `step_up` asks for a stronger or newer login (RFC 9470). These guards are for browsers that hold a session. An access token alone is no session, so on an API a request with a valid token is sent to the login page; protect an API with the resource guard in [Protect an API](#protect-an-api) instead. You can implement `ZitadelGuard` for your own rule. See [guards](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/guards.md). Actix Web uses `ZitadelActixRequire`, see [its README](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/src/actix/README.md).
 
 ## Protect an API
 
@@ -141,7 +140,7 @@ use zitadel_auth::guard::ZitadelGuardExt as _;
 use zitadel_auth::ZitadelAxumPrincipal;
 
 async fn orders(caller: ZitadelAxumPrincipal) -> String {
-    format!("Orders of {}", caller.id)
+    format!("Orders of {}", caller.id())
 }
 
 fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {

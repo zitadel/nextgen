@@ -1,6 +1,6 @@
 ---
 name: zitadel-auth-rust
-description: Use when adding ZITADEL login, logout, token checks, permissions or MCP protection to a Rust program with the zitadel-auth crate, with axum, Actix Web or another tower server.
+description: Use when adding ZITADEL login, logout, token checks, permissions or MCP protection to a Rust program with the zitadel-auth crate, with axum, Actix Web, Warp, Rocket, Poem, Salvo or another tower server.
 ---
 
 # ZITADEL auth for Rust
@@ -17,12 +17,11 @@ description: Use when adding ZITADEL login, logout, token checks, permissions or
 
 ## Getting started
 
-Add the crate. The features `mcp` and `testkit` are optional. Guards, the session middleware and the login routes are `tower` services, so any `tower` server uses them. For axum, enable the `axum` feature of `zitadel-auth` for the extractors. For Actix Web, enable the `actix` feature of `zitadel-auth`. Each of these two crates has its own `SKILL.md` and `README.md`.
+Add the crate. The features `mcp` and `testkit` are optional. Guards, the session middleware and the login routes are `tower` services, so any `tower` server uses them. For axum, enable the `axum` feature of `zitadel-auth` for the extractors. For Actix Web, enable the `actix` feature. Each adapter has its own `SKILL.md` and `README.md` under `src/<framework>/`.
 
 ```toml
 [dependencies]
-zitadel-auth = { version = "0.1", features = ["mcp"] }
-zitadel-auth = { version = "0.1", features = ["axum"] }
+zitadel-auth = { version = "0.1", features = ["mcp", "axum"] }
 ```
 
 ```rust,no_run
@@ -107,7 +106,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-These guards are for browsers that hold a session. On an API, a request with an access token and no session goes to the login page, so protect the API with the resource guard under "Protect an API" instead. The permission and step-up guards find the session themselves. A guard refuses a write with a session from another origin with 403, so call such a route with a token. For Actix Web use `zitadel-auth-actix` with `ZitadelRequire` and `ZitadelSessionMiddleware`. For Warp enable the feature `warp`, and for Rocket the feature `rocket`; `docs/frameworks.md` shows both.
+These guards are for browsers that hold a session. On an API, a request with an access token and no session goes to the login page, so protect the API with the resource guard under "Protect an API" instead. The permission and step-up guards find the session themselves. A guard refuses a write with a session from another origin with 403, so call such a route with a token. For Actix Web enable the feature `actix` and use `ZitadelActixRequire` and `ZitadelActixSession`. For Warp, Rocket, Poem and Salvo enable the feature of that framework; each one has a `SKILL.md` and `README.md` under `src/<framework>/`, and `docs/frameworks.md` shows all of them.
 
 ## Protect an API
 
@@ -119,7 +118,7 @@ use zitadel_auth::guard::ZitadelGuardExt as _;
 use zitadel_auth::ZitadelAxumPrincipal;
 
 async fn orders(caller: ZitadelAxumPrincipal) -> String {
-    format!("Orders of {}", caller.id)
+    format!("Orders of {}", caller.id())
 }
 
 fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
