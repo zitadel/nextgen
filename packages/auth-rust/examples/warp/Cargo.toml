@@ -1,0 +1,20 @@
+[package]
+name = "zitadel-auth-example-warp-web"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+bytes = "1"
+http = "1"
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+warp = { version = "0.4", features = ["server"] }
+zitadel-auth = { path = "../..", features = ["warp", "mcp"] }
+rmcp = { version = "3", default-features = false, features = [
+    "server",
+    "macros",
+    "transport-streamable-http-server",
+] }

@@ -1,0 +1,39 @@
+# warp example
+
+A Warp application that shows each part of `zitadel-auth` with the features `warp` and `mcp`: a PKCE login and logout, a page for a signed-in user in the filter style, a bearer API, a role rule and a scope rule in the `protect` style, the application's own not-found page and an MCP endpoint. The [Warp section of the frameworks guide](../../docs/frameworks.md#warp) explains each part.
+
+Routes of the application on port 3000: `/` (home, open to everyone), `/account` (signed in), `/admin` (role `admin`), `/reports` (scope `reports:read`), `/api/orders` (bearer token), `/mcp` (MCP endpoint), and the login routes under `/auth/`.
+
+## Run it against the mock login server
+
+You need Docker, `make` and Rust. The ports 8080 and 3000 on `localhost` must be free. Run this command in this folder:
+
+```sh
+make serve
+```
+
+Open <http://localhost:3000> and follow the link to your account. The mock login server shows a form. Type a user name, for example `alice`, and leave the second field empty. Press Ctrl+C to stop the application and the login server.
+
+## Run it against your own ZITADEL
+
+Copy [.env.example](.env.example) to `.env`, fill in the values of your application, and run the program from this folder:
+
+```sh
+set -a; . ./.env; set +a
+cargo run
+```
+
+Set `PORT` to use another port. Do not commit `.env`.
+
+## Check that it boots
+
+```sh
+PORT=3102 ZITADEL_ISSUER=http://localhost:8080/zitadel ZITADEL_CLIENT_ID=todo-server \
+  ZITADEL_CLIENT_SECRET=demo-secret ZITADEL_REDIRECT_URL=http://localhost:3102/auth/callback \
+  ZITADEL_SECRET=0123456789abcdef0123456789abcdef ZITADEL_SESSION_IDLE=3600 \
+  ZITADEL_SESSION_MAX=86400 cargo run &
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3102/
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3102/api/orders
+```
+
+The first command prints `200` and the second `401`.

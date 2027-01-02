@@ -133,6 +133,14 @@ The login, callback and logout routes of `auth.routes()` are `zitadel_auth::warp
 
 With the features `warp` and `mcp`, the function `zitadel_auth::warp::mcp(service)` serves an MCP endpoint as a filter. Mount the endpoint on its path, for example `warp::path!("mcp").and(mcp(service))`, and its metadata document on its own path with `mcp(endpoint.metadata())`. The request and the answer stream, and the endpoint enforces its own body limit.
 
+### Warp: install, setup and the rest
+
+A runnable example with every part of this section is in [examples/warp](../examples/warp/README.md).
+
+Install with the feature `warp`, and `mcp` for the MCP endpoint. Setup: mount the login routes with `zitadel_auth::warp::routes(auth.routes()?)` on every path, before the other routes, since a request outside the base path is rejected as not found. Protect: `protect` is the default, and the filter style is described above. Roles and scopes: `ZitadelWarpRequire::new(auth.guards().role("admin")?)` and `scope("reports:read")` answer `403` to a caller without them, and an anonymous caller `401`, in either style. Read the user: `ZitadelWarpPrincipal::principal()` gives the caller, and `principal().claim::<T>(name)` reads a custom claim. Refusals: a refusal of `protect` is a reply, and a refusal of `extract` ends its branch with `ZitadelWarpRefusal::recover`, while any other rejection goes on to the next route. Sessions: a renewed session cookie goes on the answer through `ZitadelWarpPrincipal::reply`, and `protect` writes it for you. Testing: enable `testkit` of `zitadel-auth` in `dev-dependencies` and test the routes with `warp::test::request()`, as the tests of this crate do.
+
+Gotchas: the method and path filters come before the guard, and a `recover` belongs on the branch of the guard and not on the whole `or`. A branch with `recover` ends its chain. The MCP endpoint needs the `accept` header `application/json, text/event-stream`, and a client must start with `initialize`. Set `PORT` in the example when port 3000 is taken.
+
 ## Rocket
 
 Turn on the feature `rocket`, and attach the fairing once: `rocket::build().attach(ZitadelRocketRequire::fairing())`. `ZitadelRocketRequire::new(guard).protect(routes![...])` returns the routes, each behind the guard, and `mount` takes them in place of the plain routes. A refusal of the guard is an error of the route, so the catchers of the application answer it, and the fairing writes the headers of the guard on that answer, also a renewed session cookie on a failing route. Without the fairing a protected route answers `500`.
